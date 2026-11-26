@@ -27,3 +27,8 @@ Append one line per decision: date, decision, short reason. Never edit old lines
 | 2026-11-05 | One stage = one branch = one PR; stacked PRs merged oldest first with merge commits | Easy review |
 | 2026-11-23 | The repo is the project memory: `AGENTS.md`, `docs/plan.md`, `docs/decisions.md`, `docs/progress.json`, all public | Works for every tool and parallel session; graders may see it |
 | 2026-11-23 | No AI attribution in commits or PRs, enforced by a `commit-msg` hook | Owner rule |
+| 2026-11-26 | EX3 centrepiece: "your lecturer, searchable": Ask the lecture (cited answers), exam-hint radar, mock exam in the lecturer's style, Send to Hub, timestamp links | Uses the data only Kitzur has; makes the AI features evaluable |
+| 2026-11-26 | Retrieval (FTS5 trigram) runs in the backend; the AI service only receives the selected segments | Only the backend touches the database |
+| 2026-11-26 | Live progress comes from stored job events of real pipeline steps, each with a measured fact | No fabricated progress; auditable |
+| 2026-11-26 | Also in EX3: Cmd+K search, Daily 10 with streak heatmap, topic map. Dropped: text-to-speech | Owner choice |
+| 2026-11-26 | Zoom deep links only if the 3.0 spike proves HIT's player supports a start time | Not verified yet |

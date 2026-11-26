@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-23",
+ "updated": "2026-11-26",
  "stages": [
   {
    "id": "1.1",
@@ -130,9 +130,17 @@
    "note": "plan.md, decisions.md, progress.json, /stage /finish-stage /review commands, commit-msg guard"
   },
   {
+   "id": "3.0",
+   "phase": "EX3",
+   "title": "Spike (owner, 10 min): does HIT's Zoom player open at a time?",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  },
+  {
    "id": "3.1",
    "phase": "EX3",
-   "title": "ai-service scaffold: FastAPI, Pydantic AI, AI_MODEL switch, offline tests",
+   "title": "ai-service/ scaffold: FastAPI, Pydantic AI, AI_MODEL (test = TestModel, or an OpenRouter...",
    "status": "todo",
    "agent": "",
    "note": ""
@@ -140,7 +148,7 @@
   {
    "id": "3.2",
    "phase": "EX3",
-   "title": "Lecture summary agent with output validators",
+   "title": "Jobs with real progress: Job + append-only JobEvent tables, 202 + GET /jobs/{id}, live...",
    "status": "todo",
    "agent": "",
    "note": ""
@@ -148,7 +156,7 @@
   {
    "id": "3.3",
    "phase": "EX3",
-   "title": "Backend jobs: 202 + polling, idempotency, restart recovery, error mapping",
+   "title": "Lecture pipeline: summary, questions and the \"זה יהיה במבחן\" radar, every item with a...",
    "status": "todo",
    "agent": "",
    "note": ""
@@ -156,7 +164,7 @@
   {
    "id": "3.4",
    "phase": "EX3",
-   "title": "AI outputs as HTML documents (Jinja2), view and download",
+   "title": "Ask the lecture: backend retrieves segments (SQLite FTS5, trigram tokenizer), AI answers...",
    "status": "todo",
    "agent": "",
    "note": ""
@@ -164,7 +172,7 @@
   {
    "id": "3.5",
    "phase": "EX3",
-   "title": "Course analysis agent: deliverables, exam topics, suggested tasks",
+   "title": "Cmd+K search (Mantine Spotlight) over lectures, tasks and materials",
    "status": "todo",
    "agent": "",
    "note": ""
@@ -172,7 +180,7 @@
   {
    "id": "3.6",
    "phase": "EX3",
-   "title": "Readiness report and dashboard",
+   "title": "Mock exam in the lecturer's style: learns format from past exams, generates a timed exam...",
    "status": "todo",
    "agent": "",
    "note": ""
@@ -180,7 +188,7 @@
   {
    "id": "3.7",
    "phase": "EX3",
-   "title": "Generated questions into Practice, linked to topics",
+   "title": "Readiness, Daily 10 (spaced repetition) with a streak heatmap, topic map",
    "status": "todo",
    "agent": "",
    "note": ""
@@ -188,7 +196,7 @@
   {
    "id": "3.8",
    "phase": "EX3",
-   "title": "Evals: 10 synthetic Hebrew cases, dated results",
+   "title": "Send to Hub from the Kitzur extension (Kitzur repo) + live arrival in the Hub",
    "status": "todo",
    "agent": "",
    "note": ""
@@ -196,7 +204,7 @@
   {
    "id": "3.9",
    "phase": "EX3",
-   "title": "Compose with 3 services, failure drills, runbook",
+   "title": "Evals",
    "status": "todo",
    "agent": "",
    "note": ""
@@ -204,7 +212,15 @@
   {
    "id": "3.10",
    "phase": "EX3",
-   "title": "CI, clean-checkout script, release candidate, rehearsal, v1.0.0",
+   "title": "Compose with 3 services, failure drills, runbook",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  },
+  {
+   "id": "3.11",
+   "phase": "EX3",
+   "title": "CI and release",
    "status": "todo",
    "agent": "",
    "note": ""
