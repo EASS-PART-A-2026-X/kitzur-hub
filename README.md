@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-58%25%20%2818%2F31%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 2/15 · now: 3.2 Basic CI: tests, lint, typecheck, em dash check for all three services
+[![progress](https://img.shields.io/badge/progress-61%25%20%2819%2F31%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 3/15 · next: 3.3 Jobs with real progress: Job + append-only JobEvent, 202 + GET /jobs/{id}, SSE events
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
