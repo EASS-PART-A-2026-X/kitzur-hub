@@ -149,8 +149,8 @@
    "id": "3.2",
    "phase": "EX3",
    "title": "Basic CI: tests, lint, typecheck, em dash check for all three services",
-   "status": "todo",
-   "agent": "",
+   "status": "in_progress",
+   "agent": "claude",
    "note": ""
   },
   {
