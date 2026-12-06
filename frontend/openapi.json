@@ -31,6 +31,32 @@
         }
       }
     },
+    "/health/ai": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health Ai",
+        "description": "Report whether the AI service answers, without touching the database.\n\nArgs:\n    ai: AI service client.\n\nReturns:\n    ``{\"status\": \"ok\"}`` when the AI service is up.\n\nRaises:\n    HTTPException: 503 when the AI service is down or slow.",
+        "operationId": "health_ai_health_ai_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Ai Health Ai Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/courses": {
       "get": {
         "tags": [

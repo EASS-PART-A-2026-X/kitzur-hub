@@ -141,9 +141,9 @@
    "id": "3.1",
    "phase": "EX3",
    "title": "ai-service/ scaffold: FastAPI, Pydantic AI, AI_MODEL, NDJSON contract, backend client, third service in Compose",
-   "status": "todo",
-   "agent": "",
-   "note": ""
+   "status": "done",
+   "agent": "claude",
+   "note": "ai-service with general answer agent, NDJSON stream contract, backend AIClient with 503/502 mapping, /health/ai, third service in Compose"
   },
   {
    "id": "3.2",
