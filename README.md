@@ -4,6 +4,10 @@ A study hub for one university course: import lecture transcripts, track deadlin
 
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
+<!-- progress:start -->
+[![progress](https://img.shields.io/badge/progress-62%25%20%2816%2F26%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 0/10 · next: 3.1 ai-service scaffold: FastAPI, Pydantic AI, AI_MODEL switch, offline tests
+<!-- progress:end -->
+
 > **Status: EX2 (frontend + backend).** The AI service arrives in EX3.
 
 ## Product sketch
@@ -197,7 +201,7 @@ frontend/       React app (src/), tests/ (Vitest), e2e/ (Playwright), Dockerfile
 compose.yaml    backend + frontend with health checks and the data volume
 samples/        transcripts and a syllabus for upload demos
 scripts/        progress.py (stage tracker), check_no_em_dash.py (style check), hooks/ (commit-msg guard)
-docs/           plan.md (what is left), decisions.md (decision log), progress.json (stage status)
+docs/           plan.md (what is left), decisions.md (decision log), progress.json (stage status), progress.html (its dashboard)
 .claude/        Claude Code settings and commands (/stage, /finish-stage, /review)
 AGENTS.md       rules, workflow and lessons learned for AI coding agents working in this repo
 ```
