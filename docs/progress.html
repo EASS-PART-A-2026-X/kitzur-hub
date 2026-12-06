@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitzur Hub progress</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1b1f24; --muted: #6a737d; --line: #e3e6ea;
+    --done: #2f9e44; --doing: #1c7ed6; --todo: #adb5bd; --blocked: #e03131;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111418; --card: #1a1e24; --ink: #e6e8eb; --muted: #8b949e; --line: #2a3038; --todo: #4a525c; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 920px; margin: 0 auto; padding: 40px 20px 64px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 22px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .top { display: grid; grid-template-columns: auto 1fr; gap: 20px; margin: 20px 0; }
+  .ring { position: relative; width: 168px; height: 168px; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring .pct { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .ring .pct b { font-size: 36px; line-height: 1; }
+  .side { display: grid; gap: 14px; align-content: start; }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 4px; }
+  .now { font-size: 17px; font-weight: 600; }
+  .phase { display: grid; grid-template-columns: 44px 1fr 56px; align-items: center; gap: 10px; font-size: 13px; }
+  .bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; display: flex; }
+  .bar span { height: 100%; }
+  section { margin-top: 28px; }
+  h2 { font-size: 15px; margin: 0 0 10px; display: flex; gap: 8px; align-items: baseline; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); }
+  li:first-child { border-top: 0; }
+  li.current { background: color-mix(in srgb, var(--doing) 8%, transparent); border-radius: 10px; }
+  .id { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .title { font-weight: 500; }
+  .note { color: var(--muted); font-size: 13px; }
+  .pill { font-size: 12px; padding: 2px 9px; border-radius: 99px; height: fit-content; white-space: nowrap; color: #fff; }
+  .pill.done { background: var(--done); } .pill.in_progress { background: var(--doing); }
+  .pill.blocked { background: var(--blocked); } .pill.todo { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .list { padding: 6px; }
+  @media (max-width: 600px) {
+    .top { grid-template-columns: 1fr; justify-items: center; }
+    .side { width: 100%; }
+    li { grid-template-columns: 36px 1fr; }
+    li .pill { grid-column: 2; justify-self: start; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Kitzur Hub: where we stand</h1>
+    <span class="muted" id="updated"></span>
+  </header>
+  <div class="top card">
+    <div class="ring">
+      <svg width="168" height="168" viewBox="0 0 168 168">
+        <circle cx="84" cy="84" r="72" fill="none" stroke="var(--line)" stroke-width="14"/>
+        <circle id="arc" cx="84" cy="84" r="72" fill="none" stroke="var(--done)" stroke-width="14" stroke-linecap="round"/>
+      </svg>
+      <div class="pct"><b id="pct"></b><span class="muted" id="count"></span></div>
+    </div>
+    <div class="side">
+      <div><div class="label" id="now-label"></div><div class="now" id="now"></div></div>
+      <div id="phases" class="side"></div>
+    </div>
+  </div>
+  <div id="stages"></div>
+  <p class="muted">Generated from <code>docs/progress.json</code> by <code>scripts/progress.py</code>. Do not edit the data block by hand.</p>
+</main>
+
+<!-- Kept in sync by scripts/progress.py: everything between these tags is replaced on every save. -->
+<script type="application/json" id="progress">
+{
+ "updated": "2026-12-06",
+ "stages": [
+  {
+   "id": "1.1",
+   "phase": "EX1",
+   "title": "Scaffold: repo layout, AGENTS.md, tracking, backend uv project, /health",
+   "status": "done",
+   "agent": "claude",
+   "note": "Repo layout, AGENTS.md, progress tracker, backend uv project, /health + test"
+  },
+  {
+   "id": "1.2",
+   "phase": "EX1",
+   "title": "Models: Course, Lecture, Task tables + Create/Update/Public schemas",
+   "status": "done",
+   "agent": "claude",
+   "note": "3 tables + Create/Update/Public schemas, PATCH null rule, 11 tests"
+  },
+  {
+   "id": "1.3",
+   "phase": "EX1",
+   "title": "Persistence + CRUD: SQLite, lifespan, seed, routes, restart test",
+   "status": "done",
+   "agent": "claude",
+   "note": "SQLite engine factory, idempotent seed, CRUD for courses/lectures/tasks, restart test, 33 tests"
+  },
+  {
+   "id": "1.4",
+   "phase": "EX1",
+   "title": "Importers: kitzur md, Zoom JSON, vtt, txt, anonymization, import endpoint",
+   "status": "done",
+   "agent": "claude",
+   "note": "4 importers (md/json/vtt/txt), whitelist, anonymization, merge, import endpoint 201/409/413/415/422, seed lectures, 62 tests"
+  },
+  {
+   "id": "1.5",
+   "phase": "EX1",
+   "title": "Docker: Dockerfile, non-root, volume, survive rm + run",
+   "status": "done",
+   "agent": "gitam",
+   "note": "Verified on Mac: build OK, /health ok, import 201, data survives container replacement (3 lectures), uid=10001"
+  },
+  {
+   "id": "1.6",
+   "phase": "EX1",
+   "title": "Docs + verify: README, full EX1 verify block, submit",
+   "status": "done",
+   "agent": "claude",
+   "note": "README (sketch, run, test, API, AI use, OSS evidence); clean-copy verify: uv lock --check, 62 tests, ruff, em-dash. Waiting on 1.5 Docker check, then submit."
+  },
+  {
+   "id": "2.1",
+   "phase": "EX2",
+   "title": "Frontend scaffold: Vite, React, TS, Mantine, router, i18n, API client, QueryState",
+   "status": "done",
+   "agent": "claude",
+   "note": "Vite+React+TS, Mantine RTL, router, i18next (typed keys), API client + generated types, error model, QueryState, 16 tests, build OK"
+  },
+  {
+   "id": "2.2",
+   "phase": "EX2",
+   "title": "Backend: Material model, PDF/TXT/MD extraction, endpoints, tests",
+   "status": "done",
+   "agent": "claude",
+   "note": "Material model, pypdf extraction (mirrored-bracket fix, word-per-line join), 5 endpoints, 89 backend tests, OpenAPI + TS types regenerated"
+  },
+  {
+   "id": "2.3",
+   "phase": "EX2",
+   "title": "Backend: Question + Attempt, server-side grading, seeded EASS questions",
+   "status": "done",
+   "agent": "claude",
+   "note": "Question + Attempt, least-practiced practice sessions, server grading, summary, 12 seeded EASS questions, 104 backend tests"
+  },
+  {
+   "id": "2.4",
+   "phase": "EX2",
+   "title": "Courses page, course layout, Tasks tab (4 states)",
+   "status": "done",
+   "agent": "claude",
+   "note": "Course cards with counts (backend), course page with tabs, Tasks tab CRUD with inline status, days-left badges, 29 frontend tests, screenshots checked"
+  },
+  {
+   "id": "2.5",
+   "phase": "EX2",
+   "title": "Lectures tab: drop zone, list, transcript viewer with search and edit",
+   "status": "done",
+   "agent": "claude",
+   "note": "Drop zone with per-file results, lecture list, transcript viewer with search, edit, delete; RTL text fix"
+  },
+  {
+   "id": "2.6",
+   "phase": "EX2",
+   "title": "Materials tab + Practice tab",
+   "status": "done",
+   "agent": "claude",
+   "note": "Material upload by kind with text preview; practice sessions with server grading and a score"
+  },
+  {
+   "id": "2.7",
+   "phase": "EX2",
+   "title": "Tests: components + MSW, Playwright e2e, break-it checks",
+   "status": "done",
+   "agent": "claude",
+   "note": "3 e2e flows against a real backend; 8 guards proven by deliberately breaking them"
+  },
+  {
+   "id": "2.8",
+   "phase": "EX2",
+   "title": "Docker (nginx) + compose (2 services), README, clean-clone verify, submit",
+   "status": "done",
+   "agent": "claude",
+   "note": "nginx image with /api proxy, compose for both services, gateway errors shown as server unavailable"
+  },
+  {
+   "id": "2.9",
+   "phase": "EX2",
+   "title": "Code review, docstring audit, AGENTS.md / README / guide update, lessons learned",
+   "status": "done",
+   "agent": "claude",
+   "note": "JSDoc audit clean, dead code removed, practice setup via QueryState, AGENTS.md rewritten with lessons learned"
+  },
+  {
+   "id": "2.10",
+   "phase": "EX2",
+   "title": "Project system: docs/plan.md, decisions log, progress.json, Claude Code commands, no-attribution guard",
+   "status": "done",
+   "agent": "claude",
+   "note": "plan.md, decisions.md, progress.json, /stage /finish-stage /review commands, commit-msg guard"
+  },
+  {
+   "id": "3.0",
+   "phase": "EX3",
+   "title": "EX3 plan revision; Zoom startTime spike tried and failed (no deep links)",
+   "status": "done",
+   "agent": "claude",
+   "note": "Plan revised with the owner: mock exam centrepiece, solvers, synthetic demo course; Zoom links and extension moved to backlog"
+  },
+  {
+   "id": "3.1",
+   "phase": "EX3",
+   "title": "ai-service/ scaffold: FastAPI, Pydantic AI, AI_MODEL, NDJSON contract, backend client, third service in Compose",
+   "status": "done",
+   "agent": "claude",
+   "note": "ai-service with general answer agent, NDJSON stream contract, backend AIClient with 503/502 mapping, /health/ai, third service in Compose"
+  },
+  {
+   "id": "3.2",
+   "phase": "EX3",
+   "title": "Basic CI: tests, lint, typecheck, em dash check for all three services",
+   "status": "in_progress",
+   "agent": "claude",
+   "note": ""
+  },
+  {
+   "id": "3.3",
+   "phase": "EX3",
+   "title": "Jobs with real progress: Job + append-only JobEvent, 202 + GET /jobs/{id}, SSE events",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  },
+  {
+   "id": "3.4",
+   "phase": "EX3",
+   "title": "Ask the lecture: FTS5 trigram retrieval, cited answers, labelled general answer when unsupported",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  },
+  {
+   "id": "3.5",
+   "phase": "EX3",
+   "title": "Question model v2 + Practice: parts, stimuli (table, graph, LaTeX), choice / final / rubric",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  },
+  {
+   "id": "3.6",
+   "phase": "EX3",
+   "title": "Solver library: knapsack, KMP, Prim, MST threshold, Huffman, BFS/DFS",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  },
+  {
+   "id": "3.7",
+   "phase": "EX3",
+   "title": "Exam templates: from past exams, newest first, owner-confirmed",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  },
+  {
+   "id": "3.8",
+   "phase": "EX3",
+   "title": "Mock exam: pattern variants, solver-checked keys, timed taking, results with rewatch links",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  },
+  {
+   "id": "3.9",
+   "phase": "EX3",
+   "title": "Evals: synthetic sets, offline replay and live mode, dated results",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  },
+  {
+   "id": "3.10",
+   "phase": "EX3",
+   "title": "Lecture pipeline: summary, practice cards, \"זה יהיה במבחן\" radar with timestamps",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  },
+  {
+   "id": "3.11",
+   "phase": "EX3",
+   "title": "Readiness, Daily 10 with a streak heatmap, topic map",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  },
+  {
+   "id": "3.12",
+   "phase": "EX3",
+   "title": "Cmd+K search (Mantine Spotlight) over lectures, tasks and materials",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  },
+  {
+   "id": "3.13",
+   "phase": "EX3",
+   "title": "Failure drills and runbook",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  },
+  {
+   "id": "3.14",
+   "phase": "EX3",
+   "title": "Release: clean checkout, rc tag, AI-use note, English video, v1.0.0",
+   "status": "todo",
+   "agent": "",
+   "note": ""
+  }
+ ]
+}
+</script>
+
+<script>
+/**
+ * Create an element with a class and text content (never HTML, so notes stay plain text).
+ * @param {string} tag Element name.
+ * @param {string} cls Class list.
+ * @param {string} [text] Text content.
+ * @returns {HTMLElement} The new element.
+ */
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/**
+ * Count stages per status.
+ * @param {Array<{status: string}>} stages Stage entries.
+ * @returns {Record<string, number>} Counts keyed by status.
+ */
+function tally(stages) {
+  const counts = { done: 0, in_progress: 0, todo: 0, blocked: 0 };
+  for (const s of stages) counts[s.status] = (counts[s.status] || 0) + 1;
+  return counts;
+}
+
+/** Render the whole page from the embedded tracker. */
+function render() {
+  const data = JSON.parse(document.getElementById("progress").textContent);
+  const stages = data.stages || [];
+  const all = tally(stages);
+  const pct = stages.length ? Math.round((all.done / stages.length) * 100) : 0;
+
+  document.getElementById("updated").textContent = "Updated " + (data.updated || "?");
+  document.getElementById("pct").textContent = pct + "%";
+  document.getElementById("count").textContent = all.done + " of " + stages.length + " stages";
+  const arc = document.getElementById("arc");
+  const length = 2 * Math.PI * 72;
+  arc.setAttribute("stroke-dasharray", (length * pct) / 100 + " " + length);
+  if (pct === 0) arc.setAttribute("stroke-opacity", "0");
+
+  // The current stage is the one being worked on; when none is, it is the next one to start.
+  const current = stages.find((s) => s.status === "in_progress") || stages.find((s) => s.status !== "done");
+  document.getElementById("now-label").textContent = current?.status === "in_progress" ? "In progress" : "Up next";
+  document.getElementById("now").textContent = current ? current.id + "  " + current.title : "All stages done";
+
+  const phases = [...new Set(stages.map((s) => s.phase))];
+  const phaseBox = document.getElementById("phases");
+  const list = document.getElementById("stages");
+  for (const phase of phases) {
+    const items = stages.filter((s) => s.phase === phase);
+    const c = tally(items);
+    const row = el("div", "phase");
+    row.append(el("b", "", phase));
+    const bar = el("div", "bar");
+    for (const [status, color] of [["done", "--done"], ["in_progress", "--doing"], ["blocked", "--blocked"]]) {
+      const part = el("span", "");
+      part.style.width = (c[status] / items.length) * 100 + "%";
+      part.style.background = "var(" + color + ")";
+      bar.append(part);
+    }
+    row.append(bar, el("span", "muted", c.done + "/" + items.length));
+    phaseBox.append(row);
+
+    const section = el("section", "");
+    const h = el("h2", "", phase);
+    h.append(el("span", "muted", c.done + " of " + items.length + " done"));
+    const ol = el("ol", "card list");
+    for (const s of items) {
+      const li = el("li", s === current ? "current" : "");
+      const body = el("div", "");
+      body.append(el("div", "title", s.title));
+      if (s.note) body.append(el("div", "note", s.note));
+      const who = s.agent ? " · " + s.agent : "";
+      li.append(el("span", "id", s.id), body, el("span", "pill " + s.status, s.status.replace("_", " ") + who));
+      ol.append(li);
+    }
+    section.append(h, ol);
+    list.append(section);
+  }
+}
+
+render();
+</script>
+</body>
+</html>

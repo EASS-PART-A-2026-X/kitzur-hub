@@ -4,6 +4,10 @@ A study hub for one university course: import lecture transcripts, track deadlin
 
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
+<!-- progress:start -->
+[![progress](https://img.shields.io/badge/progress-58%25%20%2818%2F31%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 2/15 · now: 3.2 Basic CI: tests, lint, typecheck, em dash check for all three services
+<!-- progress:end -->
+
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
 
 ## Product sketch
@@ -229,7 +233,7 @@ ai-service/     Pydantic AI agents behind a streaming NDJSON contract (app/), te
 compose.yaml    backend + frontend + ai-service with health checks and the data volume
 samples/        transcripts and a syllabus for upload demos
 scripts/        progress.py (stage tracker), check_no_em_dash.py (style check), hooks/ (commit-msg guard)
-docs/           plan.md (what is left), decisions.md (decision log), progress.json (stage status)
+docs/           plan.md (what is left), decisions.md (decision log), progress.json (stage status), progress.html (its dashboard)
 .claude/        Claude Code settings and commands (/stage, /finish-stage, /review)
 AGENTS.md       rules, workflow and lessons learned for AI coding agents working in this repo
 ```
