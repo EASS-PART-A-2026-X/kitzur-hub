@@ -9,7 +9,7 @@ Kitzur Hub: an EASS (HIT) course product, grown over three assignments.
 |---|---|---|
 | `backend/` | FastAPI, SQLModel, SQLite, pypdf | EX1 |
 | `frontend/` | React 19, TypeScript, Mantine (RTL), TanStack Query, i18next, served by nginx | EX2 |
-| `ai-service/` | Pydantic AI on OpenRouter | EX3 (not started) |
+| `ai-service/` | Pydantic AI on OpenRouter | EX3 |
 
 ## Project memory (read in this order, only as needed)
 | File | Holds | Update when |
@@ -102,14 +102,22 @@ Backend (from `backend/`):
 uv sync                      # install
 uv run fastapi dev           # run on :8000
 uv run pytest                # tests
-uv run ruff check .. && uv run ruff format --check ..
+uv run ruff check . && uv run ruff format --check .
+```
+
+AI service (from `ai-service/`):
+```bash
+uv sync                      # install
+uv run fastapi dev --port 8001
+uv run pytest                # offline tests only
+uv run ruff check . && uv run ruff format --check .
 ```
 Running inside a Linux VM against a macOS checkout? Keep the venv out of the repo
 (`export UV_PROJECT_ENVIRONMENT=$HOME/.venvs/kitzur-hub-backend`) and keep `node_modules` in a
 separate copy: macOS and Linux need different native binaries.
 
 ## Before finishing any stage
-1. Backend: pytest and ruff pass. Frontend: tests, lint, typecheck and build pass.
+1. Backend and AI service: pytest and ruff pass. Frontend: tests, lint, typecheck and build pass.
 2. `python scripts/check_no_em_dash.py` passes.
 3. UI changes were looked at in a real browser (desktop and phone width), not only in tests.
 4. The stage summary says what was done, how, what to understand, and what was not verified.

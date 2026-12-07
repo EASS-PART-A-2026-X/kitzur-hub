@@ -469,3 +469,81 @@ class PracticeSummary(SQLModel):
     attempts: int
     correct_attempts: int
     accuracy: float | None
+
+
+# Job (background AI work with stored progress events)
+
+
+class JobKind(StrEnum):
+    """What a job runs."""
+
+    GENERAL_ANSWER = "general_answer"
+
+
+class JobStatus(StrEnum):
+    """Lifecycle of a job: queued, then running, then done or failed."""
+
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class Job(SQLModel, table=True):
+    """One background run. Its progress lives in ``JobEvent`` rows."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    kind: JobKind
+    status: JobStatus = JobStatus.QUEUED
+    input: dict[str, Any] = Field(sa_column=Column(JSON, nullable=False))
+    result: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
+    error: str | None = None
+    created_at: datetime
+    finished_at: datetime | None = None
+
+
+class JobEvent(SQLModel, table=True):
+    """One step of a job, written where the work happens. Rows are never updated.
+
+    ``seq`` numbers the events of one job from 1 and doubles as the SSE event id.
+    ``data`` holds the measured facts of the step (for example ``{"chars": 3120}``).
+    """
+
+    __table_args__ = (UniqueConstraint("job_id", "seq"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    job_id: int = Field(foreign_key="job.id", index=True, ondelete="CASCADE")
+    seq: int = Field(ge=1)
+    type: str = Field(max_length=40)
+    data: dict[str, Any] = Field(sa_column=Column(JSON, nullable=False))
+    at: datetime
+
+
+class GeneralAnswerCreate(SQLModel):
+    """POST /jobs/general-answer body."""
+
+    model_config = STRICT
+
+    # Mirrors QUESTION_MAX in the AI service contract.
+    question: str = Field(min_length=1, max_length=500)
+
+
+class JobPublic(SQLModel):
+    """A job's state and, once done, its result."""
+
+    id: int
+    kind: JobKind
+    status: JobStatus
+    result: dict[str, Any] | None
+    error: str | None
+    created_at: datetime
+    finished_at: datetime | None
+
+
+class JobEventPublic(SQLModel):
+    """One stored progress event, as sent over the event stream."""
+
+    seq: int
+    type: str
+    data: dict[str, Any]
+    at: datetime

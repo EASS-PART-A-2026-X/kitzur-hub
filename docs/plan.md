@@ -24,22 +24,23 @@ Revised with the owner on 2026-12-04. Stages on separate folders can run in para
 | 3.1 | `ai-service/` scaffold: FastAPI, Pydantic AI, `AI_MODEL` (`test` = TestModel, or an OpenRouter GLM slug), streaming NDJSON contract; backend client; third service in Compose | `/health`; tests pass offline with `ALLOW_MODEL_REQUESTS = False`; AI port not published; AI down maps to a quick 503 |
 | 3.2 | Basic CI: backend, AI service and frontend tests, lint, typecheck, em dash check | `ci.yml` green on the PR; runs with no API key and no network calls from tests |
 | 3.3 | Jobs with real progress: `Job` + append-only `JobEvent` tables, 202 + `GET /jobs/{id}`, live stream `GET /jobs/{id}/events` (SSE) | See "Real progress" below; tests assert the exact event sequence; restart marks stuck jobs failed |
-| 3.4 | Ask the lecture: SQLite FTS5 index (trigram tokenizer) over segments, AI answers with citations | Every citation exists in the retrieved segments (validator); unsupported questions answer "לא נאמר בהרצאות" plus a short general AI answer, labelled as not from the lectures and never cited; "▶ 34:12" opens the transcript at that moment |
+| 3.3b | Durable job queue and pipeline runner: bounded worker pool, atomic claim, leases + fencing, retries, immediate prior-boot startup recovery, DB-capable `Context` + atomic `on_commit`, `course_id` + `GET /jobs`, `429` backpressure, `GET /health/jobs`, SQLite WAL | Plan `docs/superpowers/plans/2026-12-07-job-queue.md`: concurrency, fencing, atomic `on_commit`, crash recovery and live retry SSE tests pass; break-it checks pass |
+| 3.4 | Ask the lecture: SQLite FTS5 index (trigram tokenizer) over segments, AI answers with citations; plugs into `PIPELINES` (`ctx.engine` for retrieval) with the first live progress UI (`GET /jobs` reconnect on reload, `429` error handling, per-attempt reset on retry) | Every citation exists in the retrieved segments (validator); unsupported questions answer "לא נאמר בהרצאות" plus a short general AI answer, labelled as not from the lectures and never cited; "▶ 34:12" opens the transcript at that moment |
 | 3.5 | Question model v2 and Practice: question, parts, sub-parts, stimuli, three answer types; "practice this lecture" cards use it | See "Mock exam" rules 1 to 3; existing questions migrated; graphs, tables and math (KaTeX) render in RTL; no AI in this stage |
 | 3.6 | Solver library (backend): computes answer keys for computational parts | Pure functions with tests for 0/1 knapsack (value, table, chosen set), KMP prefix function, Prim order from a start vertex, "edge in every MST" threshold, Huffman codes with a tie rule, BFS/DFS trees with a neighbour order |
-| 3.7 | Exam templates: past exams in, a course template out | AI proposes the template from the newest exam (older ones weigh less); the owner reviews and edits it; stored per course; runs as a job with real progress |
-| 3.8 | Mock exam: pattern variants of the lecturer's questions; take it timed, grade it, see results | See "Mock exam" rules 4 to 8 |
+| 3.7 | Exam templates: past exams in, a course template out; adds the seeded synthetic "Algorithms 1 (demo)" course (synthetic lecture segments and past exam) for graders | AI proposes the template from the newest exam (older ones weigh less); runs in `PIPELINES` (`ctx.engine` + atomic `on_commit`); the owner reviews and edits it; stored per course |
+| 3.8 | Mock exam: pattern variants of the lecturer's questions; take it timed, grade it, see results (verified on the seeded "Algorithms 1 (demo)" course) | See "Mock exam" rules 4 to 8; generation runs in `PIPELINES` (`ctx.engine` + atomic `on_commit`) |
 | 3.9 | Evals | See "Evals" below; dated results in the README |
-| 3.10 | Lecture pipeline: summary, practice cards and the "זה יהיה במבחן" radar, every item with a timestamp | Radar = regex pre-filter + AI classification; items quote the transcript; radar hits feed mock exam topic weights |
+| 3.10 | Lecture pipeline: summary, practice cards and the "זה יהיה במבחן" radar, every item with a timestamp | Runs in `PIPELINES` (`ctx.engine` + atomic `on_commit`); radar = regex pre-filter + AI classification; items quote the transcript; radar hits feed mock exam topic weights |
 | 3.11 | Readiness, Daily 10 (spaced repetition) with a streak heatmap, topic map | Deterministic score and schedule (no AI); untaught or unpractised topics shown red |
 | 3.12 | Cmd+K search (Mantine Spotlight) over lectures, tasks and materials | Reuses the 3.4 index; keyboard only works end to end |
-| 3.13 | Failure drills and runbook | AI down and backend down drills documented and tested; runbook in the repo |
+| 3.13 | Failure drills and runbook | AI down, backend down, backend kill + job recovery, queue full (`429`) and `/health/jobs` drills documented and tested; runbook in the repo |
 | 3.14 | Release | `scripts/clean-checkout.sh`, `v1.0.0-rc.1`, rehearsal, README AI-use note, English video linked, `v1.0.0` |
 
-Never cut: 3.1 to 3.9, 3.13, 3.14. Cut order (first cut first): 3.12, 3.11 topic map, 3.11 heatmap,
+Never cut: 3.1 to 3.9 (including 3.3b), 3.13, 3.14. Cut order (first cut first): 3.12, 3.11 topic map, 3.11 heatmap,
 3.11 Daily 10, 3.10 summary (keep the radar if possible).
 
-Rough calendar: 3.1 to 3.3 by 11 Dec, 3.4 to 3.6 by 18 Dec, 3.7 and 3.8 by 25 Dec (integration clinic
+Rough calendar: 3.1 to 3.3b by 11 Dec, 3.4 to 3.6 by 18 Dec (3.5 and 3.6 can run in parallel worktrees), 3.7 and 3.8 by 25 Dec (integration clinic
 28 Dec), 3.9 and 3.10 by 31 Dec, 3.11 and 3.12 if time allows, 3.13 and 3.14 by 8 Jan (video included).
 
 ### Real progress, not a fake bar (stage 3.3 rules)
