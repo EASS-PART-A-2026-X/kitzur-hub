@@ -5,10 +5,10 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-55%25%20%2817%2F31%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 1/15 · next: 3.1 ai-service/ scaffold: FastAPI, Pydantic AI, AI_MODEL, NDJSON contract, backend client, third service in Compose
+[![progress](https://img.shields.io/badge/progress-61%25%20%2819%2F31%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 3/15 · next: 3.3 Jobs with real progress: Job + append-only JobEvent, 202 + GET /jobs/{id}, SSE events
 <!-- progress:end -->
 
-> **Status: EX2 (frontend + backend).** The AI service arrives in EX3.
+> **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
 
 ## Product sketch
 
@@ -46,7 +46,7 @@ Requirements: Docker Desktop. For local development also [uv](https://docs.astra
 ### With Docker Compose (recommended)
 
 ```bash
-docker compose up --build --wait     # both services healthy
+docker compose up --build --wait     # all three services healthy
 open http://localhost:8501           # the app; the API is also on http://localhost:8000
 ```
 
@@ -54,9 +54,10 @@ open http://localhost:8501           # the app; the API is also on http://localh
 - **Ports** can be changed with `FRONTEND_PORT` and `BACKEND_PORT` (see `.env.example`).
 - **How the browser reaches the API:** nginx in the frontend container serves the app and forwards `/api/*` to the backend, so the browser only ever talks to one origin (no CORS).
 
-### Locally (two terminals)
+### Locally (three terminals)
 
 ```bash
+cd ai-service && uv sync && uv run fastapi dev --port 8001   # AI service (AI_MODEL=test by default)
 cd backend && uv sync && uv run fastapi dev    # API on http://localhost:8000, docs at /docs
 cd frontend && npm ci && npm run dev           # app on http://localhost:5173 (proxies /api to :8000)
 ```
@@ -79,8 +80,11 @@ docker run -d --name backend -p 127.0.0.1:8000:8000 -v backend-data:/app/data ki
 | `BACKEND_PORT` | `8000` | Host port of the API in Compose |
 | `FRONTEND_PORT` | `8501` | Host port of the app in Compose |
 | `BACKEND_URL` | `http://localhost:8000` | Where the Vite dev server proxies `/api` (local development only) |
+| `AI_SERVICE_URL` | `http://localhost:8001` (Compose: `http://ai-service:8001`) | Where the backend reaches the AI service |
+| `AI_MODEL` | `test` | Model of the AI service. `test` = TestModel (no key, no network); a real run uses e.g. `openrouter:z-ai/glm-5.3-flash` |
+| `OPENROUTER_API_KEY` | empty | Only for a real OpenRouter model; keep it in the git-ignored `.env` |
 
-All settings are listed in [`.env.example`](.env.example). No secrets are needed for EX2.
+All settings are listed in [`.env.example`](.env.example). With the default `AI_MODEL=test` no secret is needed. The AI service has no published port: only the backend calls it.
 
 ## Test
 
@@ -90,6 +94,13 @@ cd backend
 uv run pytest                                 # each test uses its own temporary database
 uv run ruff check . && uv run ruff format --check .
 python3 ../scripts/check_no_em_dash.py        # repo style rule
+```
+
+### AI service
+```bash
+cd ai-service
+uv run pytest                                 # fake models only; a real model request raises
+uv run ruff check . && uv run ruff format --check .
 ```
 
 ### Frontend
@@ -108,6 +119,12 @@ npm run e2e                       # starts a fresh backend (own SQLite file) and
 ```
 `npm run e2e` replays the operational principle: create a course, drop `samples/lecture-03.transcript.md`, reload, open it and search it. It also adds, completes and deletes a task, and answers a graded practice question. To test a running stack instead (for example Docker Compose), set `E2E_BASE_URL=http://localhost:8501`.
 
+### Continuous integration
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`, with four parallel jobs:
+**backend** and **ai-service** (locked `uv sync`, pytest, ruff), **frontend** (`npm ci`, Biome, typecheck, Vitest, build) and **style** (no em dashes).
+It also fails when `frontend/openapi.json` or `src/api/schema.d.ts` is out of date with the backend code. CI uses no secrets and no real model (`AI_MODEL` stays `test`).
+The Playwright end-to-end run and the Docker build are not in CI yet.
+
 ### Break it on purpose
 Each guard below was removed once to confirm that a test fails without it.
 
@@ -121,12 +138,17 @@ Each guard below was removed once to confirm that a test fails without it.
 | Mixed Hebrew/English text renders right to left (`lib/text.ts`) | `text.test.ts` |
 | The server, not the client, grades answers (`routers/questions.py`) | `test_questions.py` |
 | Mirrored PDF brackets are fixed (`materials.py`) | `test_materials.py` |
+| A 4xx from the AI service is a contract break (502), not an outage (503) (`ai_client.py`) | `test_ai_client.py` |
+| An AI stream without a result is rejected (`ai_client.py`) | `test_ai_client.py` |
+| A route changed without re-exporting the schema (`scripts/export_openapi.py`) | CI step "OpenAPI schema matches the code" |
+| A failed model run ends the stream with an `error` event (`ai-service/app/main.py`) | `test_general_answer.py` |
 
 ## API
 
 | Method             | Path                                               | Success       | Errors                  |
 | ------------------ | -------------------------------------------------- | ------------- | ----------------------- |
 | GET                | `/health`                                          | 200           |                         |
+| GET                | `/health/ai` (is the AI service up?)               | 200           | 503                     |
 | GET, POST          | `/courses`                                         | 200, 201      | 422                     |
 | GET, PATCH, DELETE | `/courses/{id}`                                    | 200, 200, 204 | 404, 422                |
 | GET                | `/courses/{id}/lectures`                           | 200           | 404                     |
@@ -136,6 +158,15 @@ Each guard below was removed once to confirm that a test fails without it.
 | GET, PATCH, DELETE | `/tasks/{id}`                                      | 200, 200, 204 | 404, 422                |
 
 Lists accept `limit` (1-100, default 50) and `offset`. Request bodies reject unknown fields. PATCH changes only the fields sent; `null` clears optional fields and is rejected for required ones.
+
+### AI service contract
+
+The AI service (`:8001`, internal) streams every agent run as NDJSON, one event per line:
+`started` (model name), `progress` (`chars` of output received so far, a measured count), then exactly one
+`result` or `error`. `POST /answer/general` takes `{"question": "..."}` (1-500 characters) and returns a short
+general answer, which the backend will label as not from the lectures. The backend's client (`app/ai_client.py`)
+validates every event and maps failures: unreachable, timed out, 5xx or an `error` event become 503; a 4xx or a
+line that breaks the contract becomes 502.
 
 ### Transcript import
 
@@ -198,7 +229,8 @@ Browser (http://localhost:8501), with what the user sees:
 ```text
 backend/        FastAPI app (app/), tests/, scripts/ (anonymizer, OpenAPI export), Dockerfile, uv.lock
 frontend/       React app (src/), tests/ (Vitest), e2e/ (Playwright), Dockerfile, nginx.conf
-compose.yaml    backend + frontend with health checks and the data volume
+ai-service/     Pydantic AI agents behind a streaming NDJSON contract (app/), tests/, Dockerfile
+compose.yaml    backend + frontend + ai-service with health checks and the data volume
 samples/        transcripts and a syllabus for upload demos
 scripts/        progress.py (stage tracker), check_no_em_dash.py (style check), hooks/ (commit-msg guard)
 docs/           plan.md (what is left), decisions.md (decision log), progress.json (stage status), progress.html (its dashboard)

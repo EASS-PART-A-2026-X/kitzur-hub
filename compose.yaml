@@ -1,4 +1,4 @@
-# Kitzur Hub: backend (FastAPI + SQLite) and frontend (React behind nginx).
+# Kitzur Hub: backend (FastAPI + SQLite), frontend (React behind nginx), AI service (Pydantic AI).
 # Start: docker compose up --build --wait   then open http://localhost:8501
 name: kitzur-hub
 
@@ -7,6 +7,7 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/app.db}
+      AI_SERVICE_URL: http://ai-service:8001
     volumes:
       - backend-data:/app/data
     ports:
@@ -21,6 +22,15 @@ services:
       # nginx resolves "backend" at startup, so wait until the API answers /health.
       backend:
         condition: service_healthy
+    restart: unless-stopped
+
+  # No published port: only the backend reaches it, over the Compose network.
+  # The backend does not depend on it, so an AI outage leaves the rest of the app usable.
+  ai-service:
+    build: ./ai-service
+    environment:
+      AI_MODEL: ${AI_MODEL:-test}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
     restart: unless-stopped
 
 volumes:

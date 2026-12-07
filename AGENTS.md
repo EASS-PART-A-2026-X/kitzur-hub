@@ -83,7 +83,8 @@ owner's local course guide (gitignored); it mirrors the tracker but is not neede
 - When stages are stacked (each branch built on the previous one), merge PRs oldest first with a
   merge commit (`gh pr merge <branch> --merge --delete-branch`), so the next PR keeps a clean diff.
 - Parallel sessions: one `git worktree` per stage, and claim the stage in the tracker first.
-- Commit and push are done by the owner unless he asks otherwise.
+- Commit and push are done by the owner unless he asks otherwise. Standing request (2026-12-06):
+  `/finish-stage` commits, pushes the stage branch and opens its PR.
 
 ## Claude Code commands
 `/stage <id>` claims and starts a stage, `/finish-stage <id>` verifies, records and summarizes it,
@@ -129,3 +130,5 @@ Each one cost time once. Turn new ones into a rule here.
 | jsdom: Mantine modals animate, `scrollIntoView` is missing, uploaded files lose their names | Use `tests/render.tsx` (Mantine test env), the setup polyfills, and let mocks tell files apart by content |
 | The owner's computer went to sleep mid-stage | Commit at the end of every stage and keep work reproducible from a clean clone |
 | Commits carried an AI co-author line against the owner's rule | The `commit-msg` hook blocks it; tool defaults are never trusted for this |
+| Uncommitted work from another task (merged separately) rode along when switching stage branches | One worktree per task; before staging, check `git status` holds only this stage's files |
+| Stacked stage branches missed a PR merged into `main`, and a scripted commit sealed a merge with conflict markers | Merge `main` into the oldest unmerged stage branch, then down the stack; never auto-commit while `git status` shows a conflict |

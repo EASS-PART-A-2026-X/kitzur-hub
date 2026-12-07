@@ -1,0 +1,36 @@
+[project]
+name = "kitzur-hub-ai-service"
+version = "0.1.0"
+description = "Kitzur Hub AI service: Pydantic AI agents behind an HTTP contract."
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "fastapi[standard]>=0.165.2",
+    "pydantic-ai-slim[openrouter]>=2.79.0",
+]
+
+[tool.fastapi]
+entrypoint = "app.main:app"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+filterwarnings = ["error"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+# Same rules as the backend; D: docstrings everywhere (project hard rule).
+select = ["E", "F", "I", "UP", "B", "SIM", "D", "RUF"]
+# RUF001-003: Hebrew letters are flagged as look-alikes of Latin ones.
+ignore = ["D203", "D213", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"

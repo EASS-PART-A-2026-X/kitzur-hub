@@ -1,0 +1,11 @@
+{
+  "venvPath": "backend",
+  "venv": ".venv",
+  "executionEnvironments": [
+    {
+      "root": "ai-service",
+      "extraPaths": ["ai-service/.venv/lib/python3.14/site-packages"]
+    },
+    { "root": "backend" }
+  ]
+}

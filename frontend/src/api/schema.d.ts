@@ -27,6 +27,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health Ai
+         * @description Report whether the AI service answers, without touching the database.
+         *
+         *     Args:
+         *         ai: AI service client.
+         *
+         *     Returns:
+         *         ``{"status": "ok"}`` when the AI service is up.
+         *
+         *     Raises:
+         *         HTTPException: 503 when the AI service is down or slow.
+         */
+        get: operations["health_ai_health_ai_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/courses": {
         parameters: {
             query?: never;
@@ -841,6 +870,28 @@ export interface components {
 export type $defs = Record<string, never>;
 export interface operations {
     health_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    health_ai_health_ai_get: {
         parameters: {
             query?: never;
             header?: never;
