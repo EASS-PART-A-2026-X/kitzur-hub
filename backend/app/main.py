@@ -3,26 +3,39 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from sqlmodel import SQLModel
 
-from app.ai_client import AIFactoryDep, AIServiceUnavailable
+from app.ai_client import AIClient, AIFactoryDep, AIServiceUnavailable, get_ai_factory
 from app.db import database_url, make_engine
-from app.jobs import fail_unfinished
+from app.models import JobsHealth
+from app.queue import Clock, QueueSettings, utcnow
+from app.queue import stats as queue_stats
 from app.routers import courses, jobs, lectures, materials, questions, tasks
 from app.seed import seed
+from app.worker import WorkerPool
 
 
-def create_app(url: str | None = None, *, seed_demo: bool = True) -> FastAPI:
-    """Build an app bound to its own database.
+def create_app(
+    url: str | None = None,
+    *,
+    seed_demo: bool = True,
+    start_workers: bool = True,
+    queue_settings: QueueSettings | None = None,
+    clock: Clock = utcnow,
+) -> FastAPI:
+    """Build an app bound to its own database and job worker pool.
 
     Developer note: a factory (instead of one global engine) lets every test get
-    a fresh database and lets the restart test open the same file twice, the way
+    a fresh database and lets restart tests open the same file twice, the way
     a container restart would.
 
     Args:
         url: Database URL. Defaults to ``DATABASE_URL`` from the environment.
         seed_demo: Insert demo data into an empty database on startup.
+        start_workers: Start background worker threads during lifespan startup.
+        queue_settings: Optional queue configuration; defaults to ``QueueSettings.from_env()``.
+        clock: Aware-UTC clock used by the queue, worker pool, and stats endpoints.
 
     Returns:
         A configured FastAPI app.
@@ -30,14 +43,30 @@ def create_app(url: str | None = None, *, seed_demo: bool = True) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        """Create tables, seed, fail jobs a previous run left unfinished; dispose on shutdown."""
+        """Initialize DB, recover interrupted jobs, start workers; stop and dispose on exit."""
         engine = make_engine(url or database_url())
         SQLModel.metadata.create_all(engine)
         if seed_demo:
             seed(engine)
-        fail_unfinished(engine)
+
+        settings = queue_settings if queue_settings is not None else QueueSettings.from_env()
+
+        def resolve_ai() -> AIClient:
+            """Resolve the active AI factory dynamically so test overrides apply to workers."""
+            factory = app.dependency_overrides.get(get_ai_factory, get_ai_factory)()
+            return factory()
+
+        workers = WorkerPool(engine, resolve_ai, settings, clock=clock)
+        workers.recover_on_startup()
+        if start_workers:
+            workers.start()
+
         app.state.engine = engine
+        app.state.queue_settings = settings
+        app.state.clock = clock
+        app.state.workers = workers
         yield
+        workers.stop()
         engine.dispose()
 
     app = FastAPI(title="Kitzur Hub API", version="0.1.0", lifespan=lifespan)
@@ -74,6 +103,27 @@ def create_app(url: str | None = None, *, seed_demo: bool = True) -> FastAPI:
         finally:
             ai.close()
         return {"status": "ok"}
+
+    @app.get("/health/jobs", tags=["health"], response_model=JobsHealth)
+    def health_jobs(request: Request) -> JobsHealth:
+        """Report worker pool liveness and queue depth metrics.
+
+        Args:
+            request: Current request (its app owns the engine, clock, and workers).
+
+        Returns:
+            Live worker count, queued/running job counts, and oldest queued job age.
+        """
+        queued, running, oldest = queue_stats(
+            request.app.state.engine,
+            request.app.state.clock,
+        )
+        return JobsHealth(
+            workers_alive=request.app.state.workers.alive(),
+            queued=queued,
+            running=running,
+            oldest_queued_seconds=oldest,
+        )
 
     app.include_router(courses.router)
     app.include_router(lectures.router)

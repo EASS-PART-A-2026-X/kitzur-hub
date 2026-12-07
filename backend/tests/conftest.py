@@ -1,6 +1,7 @@
 """Shared fixtures: every test gets its own empty SQLite file."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,23 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 COURSE = {"name": "EASS", "code": "EASS-X", "semester": "2027A"}
+
+
+class FakeClock:
+    """Mutable aware-UTC clock for deterministic queue, worker, and route tests."""
+
+    def __init__(self, start: datetime | None = None) -> None:
+        """Initialize the clock at ``start`` or a fixed UTC instant."""
+        self.now = start or datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
+
+    def __call__(self) -> datetime:
+        """Return the current fake UTC instant."""
+        return self.now
+
+    def advance(self, seconds: float) -> datetime:
+        """Advance the clock by ``seconds`` and return the new instant."""
+        self.now = self.now + timedelta(seconds=seconds)
+        return self.now
 
 
 @pytest.fixture
@@ -23,7 +41,7 @@ def client(db_url: str) -> Iterator[TestClient]:
 
     The ``with`` block runs the app's lifespan, which creates the tables.
     """
-    with TestClient(create_app(db_url, seed_demo=False)) as test_client:
+    with TestClient(create_app(db_url, seed_demo=False, start_workers=False)) as test_client:
         yield test_client
 
 

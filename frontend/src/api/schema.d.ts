@@ -56,6 +56,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health Jobs
+         * @description Report worker pool liveness and queue depth metrics.
+         *
+         *     Args:
+         *         request: Current request (its app owns the engine, clock, and workers).
+         *
+         *     Returns:
+         *         Live worker count, queued/running job counts, and oldest queued job age.
+         */
+        get: operations["health_jobs_health_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/courses": {
         parameters: {
             query?: never;
@@ -417,6 +443,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Jobs
+         * @description List jobs newest first, optionally filtered by course and status.
+         *
+         *     Args:
+         *         session: Open session.
+         *         course_id: Optional owning course filter.
+         *         status: Optional lifecycle status filter.
+         *         limit: Maximum number of jobs returned.
+         *         offset: Pagination offset.
+         *
+         *     Returns:
+         *         Matching jobs ordered newest first.
+         */
+        get: operations["list_jobs_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/general-answer": {
         parameters: {
             query?: never;
@@ -428,20 +484,18 @@ export interface paths {
         put?: never;
         /**
          * Create General Answer
-         * @description Start a job that fetches a short general (non-lecture) answer.
+         * @description Enqueue a job that fetches a short general (non-lecture) answer.
          *
          *     Args:
          *         body: The question.
-         *         session: Open session.
-         *         request: Current request (its app owns the engine).
-         *         background: Runs the job after the response is sent.
+         *         request: Current request (its app owns the engine, queue settings, and workers).
          *         make_ai: Opens an AI service client.
          *
          *     Returns:
          *         The queued job; follow it at ``/jobs/{id}/events``.
          *
          *     Raises:
-         *         HTTPException: 503 (no job created) when the AI service is down.
+         *         HTTPException: 503 when the AI service is down, or 429 when the queue is full.
          */
         post: operations["create_general_answer_jobs_general_answer_post"];
         delete?: never;
@@ -640,6 +694,10 @@ export interface components {
             id: number;
             kind: components["schemas"]["JobKind"];
             status: components["schemas"]["JobStatus"];
+            /** Course Id */
+            course_id: number | null;
+            /** Attempt */
+            attempt: number;
             /** Result */
             result: {
                 [key: string]: unknown;
@@ -660,6 +718,20 @@ export interface components {
          * @enum {string}
          */
         JobStatus: "queued" | "running" | "done" | "failed";
+        /**
+         * JobsHealth
+         * @description Queue and worker pool health reported by GET /health/jobs.
+         */
+        JobsHealth: {
+            /** Workers Alive */
+            workers_alive: number;
+            /** Queued */
+            queued: number;
+            /** Running */
+            running: number;
+            /** Oldest Queued Seconds */
+            oldest_queued_seconds: number | null;
+        };
         /**
          * LectureDetail
          * @description Lecture in single-item responses: metadata plus the transcript.
@@ -1045,6 +1117,26 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    health_jobs_health_jobs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobsHealth"];
                 };
             };
         };
@@ -1973,6 +2065,40 @@ export interface operations {
             };
         };
     };
+    list_jobs_jobs_get: {
+        parameters: {
+            query?: {
+                course_id?: number | null;
+                status?: components["schemas"]["JobStatus"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPublic"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_general_answer_jobs_general_answer_post: {
         parameters: {
             query?: never;
@@ -2003,6 +2129,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -8,15 +8,40 @@ Each resource follows the same pattern:
     <Name>Public  response body (always includes id)
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Any, ClassVar, Self
 
-from pydantic import ConfigDict, NaiveDatetime, model_validator
-from sqlalchemy import JSON, Column, UniqueConstraint
+from pydantic import NaiveDatetime, model_validator
+from sqlalchemy import JSON, Column, DateTime, Dialect, Index, TypeDecorator, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
+from sqlmodel._compat import SQLModelConfig
 
-STRICT = ConfigDict(extra="forbid", str_strip_whitespace=True)
+# SQLModel types model_config as SQLModelConfig, which a plain pydantic ConfigDict does not satisfy.
+STRICT = SQLModelConfig(extra="forbid", str_strip_whitespace=True)
+
+
+class UTCDateTime(TypeDecorator[datetime]):
+    """Store timezone-aware UTC datetimes as naive UTC in SQLite and restore UTC on read."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        """Reject naive datetimes and strip tzinfo after converting to UTC."""
+        if value is None:
+            return None
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("UTCDateTime requires a timezone-aware datetime")
+        return value.astimezone(UTC).replace(tzinfo=None)
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        """Attach UTC tzinfo to timestamps read back from the database."""
+        if value is None:
+            return None
+        if value.tzinfo is None or value.utcoffset() is None:
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
 
 
 class TaskKind(StrEnum):
@@ -492,14 +517,24 @@ class JobStatus(StrEnum):
 class Job(SQLModel, table=True):
     """One background run. Its progress lives in ``JobEvent`` rows."""
 
+    __table_args__ = (Index("ix_job_status_available", "status", "available_at", "id"),)
+
     id: int | None = Field(default=None, primary_key=True)
     kind: JobKind
     status: JobStatus = JobStatus.QUEUED
+    course_id: int | None = Field(
+        default=None, foreign_key="course.id", index=True, ondelete="CASCADE"
+    )
+    attempt: int = 0
+    worker: str | None = None
+    lease_until: datetime | None = Field(default=None, sa_type=UTCDateTime)
+    available_at: datetime = Field(default_factory=lambda: datetime.now(UTC), sa_type=UTCDateTime)
+    started_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
     input: dict[str, Any] = Field(sa_column=Column(JSON, nullable=False))
     result: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
     error: str | None = None
-    created_at: datetime
-    finished_at: datetime | None = None
+    created_at: datetime = Field(sa_type=UTCDateTime)
+    finished_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
 
 
 class JobEvent(SQLModel, table=True):
@@ -516,7 +551,7 @@ class JobEvent(SQLModel, table=True):
     seq: int = Field(ge=1)
     type: str = Field(max_length=40)
     data: dict[str, Any] = Field(sa_column=Column(JSON, nullable=False))
-    at: datetime
+    at: datetime = Field(sa_type=UTCDateTime)
 
 
 class GeneralAnswerCreate(SQLModel):
@@ -534,6 +569,8 @@ class JobPublic(SQLModel):
     id: int
     kind: JobKind
     status: JobStatus
+    course_id: int | None
+    attempt: int
     result: dict[str, Any] | None
     error: str | None
     created_at: datetime
@@ -547,3 +584,12 @@ class JobEventPublic(SQLModel):
     type: str
     data: dict[str, Any]
     at: datetime
+
+
+class JobsHealth(SQLModel):
+    """Queue and worker pool health reported by GET /health/jobs."""
+
+    workers_alive: int
+    queued: int
+    running: int
+    oldest_queued_seconds: float | None

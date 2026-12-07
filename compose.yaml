@@ -8,6 +8,12 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/app.db}
       AI_SERVICE_URL: http://ai-service:8001
+      JOB_WORKERS: ${JOB_WORKERS:-2}
+      JOB_QUEUE_MAX: ${JOB_QUEUE_MAX:-20}
+      JOB_LEASE_SECONDS: ${JOB_LEASE_SECONDS:-60}
+      JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-3}
+      JOB_POLL_SECONDS: ${JOB_POLL_SECONDS:-1.0}
+      JOB_RECOVER_ON_STARTUP: ${JOB_RECOVER_ON_STARTUP:-true}
     volumes:
       - backend-data:/app/data
     ports:
