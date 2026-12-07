@@ -5,10 +5,10 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-58%25%20%2818%2F31%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 2/15 · next: 3.2 Basic CI: tests, lint, typecheck, em dash check for all three services
+[![progress](https://img.shields.io/badge/progress-61%25%20%2819%2F31%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 3/15 · next: 3.3 Jobs with real progress: Job + append-only JobEvent, 202 + GET /jobs/{id}, SSE events
 <!-- progress:end -->
 
-> **Status: EX2 (frontend + backend).** The AI service arrives in EX3.
+> **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
 
 ## Product sketch
 
@@ -119,6 +119,12 @@ npm run e2e                       # starts a fresh backend (own SQLite file) and
 ```
 `npm run e2e` replays the operational principle: create a course, drop `samples/lecture-03.transcript.md`, reload, open it and search it. It also adds, completes and deletes a task, and answers a graded practice question. To test a running stack instead (for example Docker Compose), set `E2E_BASE_URL=http://localhost:8501`.
 
+### Continuous integration
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`, with four parallel jobs:
+**backend** and **ai-service** (locked `uv sync`, pytest, ruff), **frontend** (`npm ci`, Biome, typecheck, Vitest, build) and **style** (no em dashes).
+It also fails when `frontend/openapi.json` or `src/api/schema.d.ts` is out of date with the backend code. CI uses no secrets and no real model (`AI_MODEL` stays `test`).
+The Playwright end-to-end run and the Docker build are not in CI yet.
+
 ### Break it on purpose
 Each guard below was removed once to confirm that a test fails without it.
 
@@ -134,6 +140,7 @@ Each guard below was removed once to confirm that a test fails without it.
 | Mirrored PDF brackets are fixed (`materials.py`) | `test_materials.py` |
 | A 4xx from the AI service is a contract break (502), not an outage (503) (`ai_client.py`) | `test_ai_client.py` |
 | An AI stream without a result is rejected (`ai_client.py`) | `test_ai_client.py` |
+| A route changed without re-exporting the schema (`scripts/export_openapi.py`) | CI step "OpenAPI schema matches the code" |
 | A failed model run ends the stream with an `error` event (`ai-service/app/main.py`) | `test_general_answer.py` |
 
 ## API
