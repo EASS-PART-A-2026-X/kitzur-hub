@@ -1,0 +1,62 @@
+# Backend
+
+FastAPI + SQLModel + SQLite. This is the only service allowed to touch the database. It handles all CRUD routes, transcript and PDF parsing, practice grading, and the background job queue that calls `ai-service`.
+
+## Where things live
+
+- `app/main.py`: app factory (`create_app`), lifespan startup/shutdown, `/health`, `/health/ai`, `/health/jobs`.
+- `app/db.py`: SQLite engine setup (WAL mode, `busy_timeout=5000`, `foreign_keys=ON`, `synchronous=NORMAL`).
+- `app/models.py`: tables and request/response schemas (`Base` -> table / `Create` / `Update` / `Public`).
+- `app/routers/`: HTTP endpoints (courses, lectures, tasks, materials, questions, jobs).
+- `app/importers/` and `app/materials.py`: transcript parsers (`.md`, `.json`, `.vtt`, `.txt`) and material extraction (`.pdf`, `.txt`, `.md`). Slow PDF parsing runs in a thread pool so it never blocks the event loop.
+- `app/ai_client.py`: talks to `ai-service` over NDJSON and maps outages/timeouts/5xx to 503 and broken output to 502.
+- `app/queue.py`, `app/pipelines.py`, `app/worker.py`: the durable job queue (details below).
+
+## How the job queue works
+
+AI calls can take 1-3 minutes, so we cannot hold an HTTP request open or spawn unlimited FastAPI `BackgroundTasks` (too many requests would melt the server, and a restart would leave jobs stuck). We also did not want to add Redis or Celery for a small SQLite app.
+
+Instead, the `job` table in SQLite **is** the queue. Three files split the work cleanly:
+
+1. **`app/queue.py` (the only writer of job state):**
+   Handles enqueueing, claiming, renewing leases, completing, retrying, sweeping stuck jobs, and queue stats. Nothing else mutates `Job.status` or lease columns.
+2. **`app/pipelines.py` (the recipes):**
+   Maps each `JobKind` to a function, whether it is safe to retry (`retry_safe`), and its timeout. Each recipe gets a `Context` with `ctx.engine` (for reading course/lecture data) and `ctx.event(...)` (to record real progress steps). When finished, it returns a `PipelineResult` with an optional `on_commit(session)` callback so new domain rows save in the exact same transaction as `Job.DONE`.
+3. **`app/worker.py` (the workers):**
+   A fixed pool of daemon threads (`JOB_WORKERS=2` by default) started in the FastAPI lifespan. At most 2 jobs run at once; everything else waits in line.
+
+### Step-by-step lifecycle
+
+1. **Enqueue (`POST` -> `202`):**
+   We ping `ai-service` first (`503` if down, no job created). Then `enqueue()` starts a SQLite `BEGIN IMMEDIATE` write transaction, checks if `queued >= JOB_QUEUE_MAX` (returns `429` with `Retry-After: 5` if full), inserts the `queued` job plus its first `queued` event, and wakes a sleeping worker.
+2. **Claim:**
+   A worker grabs the oldest `queued` job whose `available_at <= now` using one atomic `UPDATE ... RETURNING`. Two workers can never grab the same job. Claiming bumps `attempt`, writes the worker's name, and sets a 60s `lease_until` deadline.
+3. **Progress + lease renewal:**
+   Every real pipeline step (`ai_request_sent`, `chars_received`, etc.) calls `ctx.event(...)`, which checks the per-job timeout, writes a `JobEvent` row, and extends `lease_until` by another 60s. `GET /jobs/{id}/events` streams these rows over SSE and supports `Last-Event-ID` reconnects.
+4. **Fencing (stopping zombie workers):**
+   Before writing an event, finishing, or failing, `queue.py` runs `UPDATE job ... WHERE id=:id AND status='running' AND worker=:worker AND attempt=:attempt` first. If `rowcount == 0`, another worker already took over; `queue.py` raises `LeaseLost` and the stale worker backs off without corrupting the job.
+5. **Finish (`complete`):**
+   Marks the job `done`, runs `on_commit(session)` if present, and appends the final event in one transaction. Either the job and its domain rows all save, or none of them do.
+6. **Errors and retries (`retry_or_fail`):**
+   - Temporary error (like `ai_unavailable`) on a `retry_safe` pipeline with attempts left (max 3): goes back to `queued` with `available_at = now + 2**attempt` seconds (`2s`, then `4s`). The SSE stream stays open across retries and streams the next attempt.
+   - Non-retryable error (bad output, timeout), unexpected crash, or out of attempts: marked `failed`. The worker logs the crash and keeps running for the next job.
+7. **Hangs and restarts (`sweep_expired` + startup recovery):**
+   - If a worker hangs for more than `JOB_LEASE_SECONDS`, the next sweep marks `lease_expired` and requeues it (or fails it if not `retry_safe`).
+   - Each backend boot gives its workers a fresh random `boot_id` prefix. On startup, if `JOB_RECOVER_ON_STARTUP=true` (default for single-node SQLite), any `running` job from a previous boot is requeued immediately with `delay_seconds=0` instead of waiting 60s for its lease to expire.
+
+### Why a few specific choices were made
+
+- **WAL + `busy_timeout=5000`:** API requests, 2 workers, sweeps, and SSE readers hit SQLite at the same time. WAL lets readers run alongside a writer, and `busy_timeout` avoids instant `database is locked` errors.
+- **`429` instead of `503` when full:** The frontend treats `503` as "service is down". Using `429` + `Retry-After: 5` lets the UI tell the user the queue is busy without falsely saying the server crashed.
+- **`UTCDateTime` column type:** Rejects naive datetimes on write, stores clean UTC in SQLite so SQL comparisons match, and serializes `Z` in JSON so Israel-time formatting in the frontend never shifts by 2 hours.
+- **Scale-out path:** If this ever outgrows one container, swap SQLite for Postgres (`SELECT ... FOR UPDATE SKIP LOCKED` and DB `NOW()`), set `JOB_RECOVER_ON_STARTUP=false`, and run `WorkerPool` in a separate worker container.
+
+## Local commands
+
+```bash
+uv sync
+uv run fastapi dev                                   # API on :8000
+uv run pytest                                        # each test gets its own temp SQLite file
+uv run ruff check . && uv run ruff format --check .
+uv run python -m scripts.export_openapi              # run after any API change
+```

@@ -1,10 +1,12 @@
-"""Jobs with real progress: exact event sequences, failures, restart, and the SSE stream."""
+"""Jobs with real progress: queue routes, retries, startup recovery, health, and SSE stream."""
 
 import asyncio
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlmodel import Session
@@ -12,7 +14,10 @@ from sqlmodel import Session
 from app.db import make_engine
 from app.main import create_app
 from app.models import Job, JobKind, JobStatus
+from app.pipelines import PIPELINES, Pipeline, general_answer
+from app.queue import QueueSettings, claim, enqueue
 from app.routers.jobs import event_stream
+from tests.conftest import COURSE, FakeClock
 from tests.fake_ai import FAILED_RUN, GOOD, Handler, ndjson, refused, use_ai
 
 QUESTION = {"question": "מה זה BFS?"}
@@ -38,12 +43,10 @@ def ai_service(stream: bytes) -> Handler:
 
 
 def run(client: TestClient, stream: bytes) -> dict:
-    """Start a general-answer job against a fake AI stream.
-
-    TestClient runs background tasks before returning, so the job has finished.
+    """Enqueue a general-answer job and execute one worker cycle against ``stream``.
 
     Args:
-        client: App test client.
+        client: App test client (started with ``start_workers=False``).
         stream: What the fake AI service streams.
 
     Returns:
@@ -52,7 +55,10 @@ def run(client: TestClient, stream: bytes) -> dict:
     use_ai(client, ai_service(stream))
     response = client.post("/jobs/general-answer", json=QUESTION)
     assert response.status_code == 202
-    return response.json()
+    job = response.json()
+    assert isinstance(client.app, FastAPI)
+    assert client.app.state.workers.run_once("test-w1") is True
+    return job
 
 
 def events(client: TestClient, job_id: int, last_event_id: int | None = None) -> list[tuple]:
@@ -73,7 +79,9 @@ def events(client: TestClient, job_id: int, last_event_id: int | None = None) ->
     messages = []
     for block in filter(None, response.text.strip().split("\n\n")):
         fields = dict(line.split(": ", 1) for line in block.splitlines())
-        messages.append((int(fields["id"]), fields["event"], json.loads(fields["data"])["data"]))
+        payload = json.loads(fields["data"])
+        assert payload["at"].endswith("Z")
+        messages.append((int(fields["id"]), fields["event"], payload["data"]))
     return messages
 
 
@@ -81,38 +89,76 @@ def test_successful_run_records_the_exact_sequence(client: TestClient) -> None:
     """Every event comes from a real step and carries its measured fact."""
     job = run(client, GOOD)
     assert job["status"] == "queued"
+    assert job["attempt"] == 0
+    assert job["course_id"] is None
+    assert job["created_at"].endswith("Z")
 
     assert events(client, job["id"]) == [
-        (1, "ai_request_sent", {"model": "test"}),
-        (2, "chars_received", {"chars": 4}),
-        (3, "chars_received", {"chars": 9}),
-        (4, "answer_saved", {"chars": len("תשובה כללית")}),
+        (1, "queued", {"position": 1}),
+        (2, "attempt_started", {"attempt": 1}),
+        (3, "ai_request_sent", {"model": "test"}),
+        (4, "chars_received", {"chars": 4}),
+        (5, "chars_received", {"chars": 9}),
+        (6, "answer_saved", {"chars": len("תשובה כללית")}),
     ]
     done = client.get(f"/jobs/{job['id']}").json()
     assert done["status"] == "done"
+    assert done["attempt"] == 1
     assert done["result"] == {"answer": "תשובה כללית"}
-    assert done["finished_at"] is not None
+    assert done["created_at"].endswith("Z")
+    assert done["finished_at"].endswith("Z")
 
 
-def test_failed_run_ends_with_a_failed_event(client: TestClient) -> None:
-    """An error event from the AI service fails the job; no answer is saved."""
-    job = run(client, FAILED_RUN)
+def test_failed_run_ends_with_a_failed_event(db_url: str) -> None:
+    """Retryable AI failures retry with backoff and fail with max_attempts once exhausted."""
+    clock = FakeClock()
+    app = create_app(db_url, seed_demo=False, start_workers=False, clock=clock)
+    with TestClient(app) as client:
+        use_ai(client, ai_service(FAILED_RUN))
+        response = client.post("/jobs/general-answer", json=QUESTION)
+        assert response.status_code == 202
+        job = response.json()
 
-    assert events(client, job["id"]) == [
-        (1, "ai_request_sent", {"model": "m"}),
-        (2, "failed", {"reason": "ai_unavailable"}),
-    ]
-    failed = client.get(f"/jobs/{job['id']}").json()
-    assert failed["status"] == "failed"
-    assert failed["result"] is None
-    assert failed["error"] == "AI service unavailable"
+        assert isinstance(client.app, FastAPI)
+        assert client.app.state.workers.run_once("test-w1") is True
+        clock.advance(2)
+        assert client.app.state.workers.run_once("test-w1") is True
+        clock.advance(4)
+        assert client.app.state.workers.run_once("test-w1") is True
+
+        assert events(client, job["id"]) == [
+            (1, "queued", {"position": 1}),
+            (2, "attempt_started", {"attempt": 1}),
+            (3, "ai_request_sent", {"model": "m"}),
+            (4, "retry_scheduled", {"attempt": 1, "delay_seconds": 2, "reason": "ai_unavailable"}),
+            (5, "attempt_started", {"attempt": 2}),
+            (6, "ai_request_sent", {"model": "m"}),
+            (7, "retry_scheduled", {"attempt": 2, "delay_seconds": 4, "reason": "ai_unavailable"}),
+            (8, "attempt_started", {"attempt": 3}),
+            (9, "ai_request_sent", {"model": "m"}),
+            (10, "failed", {"reason": "max_attempts"}),
+        ]
+        failed = client.get(f"/jobs/{job['id']}").json()
+        assert failed["status"] == "failed"
+        assert failed["attempt"] == 3
+        assert failed["result"] is None
+        assert failed["error"] == "AI service unavailable"
+        assert failed["finished_at"].endswith("Z")
 
 
 def test_contract_break_fails_as_bad_output(client: TestClient) -> None:
-    """A stream without a result is a contract break, not an outage."""
+    """A stream without a result is a contract break, failing immediately without retry."""
     job = run(client, ndjson({"type": "started", "model": "m"}))
 
-    assert events(client, job["id"])[-1] == (2, "failed", {"reason": "ai_bad_output"})
+    assert events(client, job["id"]) == [
+        (1, "queued", {"position": 1}),
+        (2, "attempt_started", {"attempt": 1}),
+        (3, "ai_request_sent", {"model": "m"}),
+        (4, "failed", {"reason": "ai_bad_output"}),
+    ]
+    failed = client.get(f"/jobs/{job['id']}").json()
+    assert failed["status"] == "failed"
+    assert failed["attempt"] == 1
 
 
 def test_ai_down_is_503_and_no_job_is_created(client: TestClient) -> None:
@@ -130,7 +176,7 @@ def test_last_event_id_resumes_after_it(client: TestClient) -> None:
     """A reconnecting client gets only the events it has not seen."""
     job = run(client, GOOD)
 
-    assert [m[0] for m in events(client, job["id"], last_event_id=2)] == [3, 4]
+    assert [m[0] for m in events(client, job["id"], last_event_id=2)] == [3, 4, 5, 6]
 
 
 def test_invalid_question_is_422_with_no_ai_call(client: TestClient) -> None:
@@ -154,33 +200,187 @@ def test_unknown_job_is_404(client: TestClient) -> None:
     assert client.get("/jobs/99/events").status_code == 404
 
 
-def test_restart_fails_unfinished_jobs(db_url: str) -> None:
-    """A job left running by a stopped process is failed on the next start."""
-    engine = make_engine(db_url)
-    with TestClient(create_app(db_url, seed_demo=False)):
-        pass
-    with Session(engine) as session:
-        session.add(
-            Job(
-                kind=JobKind.GENERAL_ANSWER,
-                status=JobStatus.RUNNING,
-                input=QUESTION,
-                created_at=datetime.now(UTC),
-            )
-        )
-        session.commit()
-    engine.dispose()
+def test_restart_recovers_unfinished_jobs(db_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Startup recovery requeues retry-safe prior-boot jobs and fails unsafe ones immediately."""
+    clock = FakeClock()
+    settings = QueueSettings()
 
-    with TestClient(create_app(db_url, seed_demo=False)) as restarted:
-        job = restarted.get("/jobs/1").json()
-        assert job["status"] == "failed"
-        assert job["error"] == "interrupted by a restart"
-        assert events(restarted, 1) == [(1, "failed", {"reason": "restart"})]
+    with TestClient(create_app(db_url, seed_demo=False, start_workers=False, clock=clock)):
+        pass
+
+    engine = make_engine(db_url)
+    try:
+        safe_job = enqueue(engine, JobKind.GENERAL_ANSWER, QUESTION, settings, clock)
+        assert safe_job.id is not None
+        assert claim(engine, "prior-boot-w1", settings, clock) is not None
+    finally:
+        engine.dispose()
+
+    with TestClient(
+        create_app(db_url, seed_demo=False, start_workers=False, clock=clock)
+    ) as restarted:
+        recovered = restarted.get(f"/jobs/{safe_job.id}").json()
+        assert recovered["status"] == "queued"
+        assert recovered["attempt"] == 1
+
+        use_ai(restarted, ai_service(GOOD))
+        assert isinstance(restarted.app, FastAPI)
+        assert restarted.app.state.workers.run_once("restarted-w1") is True
+        done = restarted.get(f"/jobs/{safe_job.id}").json()
+        assert done["status"] == "done"
+        assert done["attempt"] == 2
+        assert done["result"] == {"answer": "תשובה כללית"}
+        assert events(restarted, safe_job.id) == [
+            (1, "queued", {"position": 1}),
+            (2, "attempt_started", {"attempt": 1}),
+            (3, "lease_expired", {"attempt": 1}),
+            (4, "retry_scheduled", {"attempt": 1, "delay_seconds": 0, "reason": "lease_expired"}),
+            (5, "attempt_started", {"attempt": 2}),
+            (6, "ai_request_sent", {"model": "test"}),
+            (7, "chars_received", {"chars": 4}),
+            (8, "chars_received", {"chars": 9}),
+            (9, "answer_saved", {"chars": len("תשובה כללית")}),
+        ]
+
+    engine = make_engine(db_url)
+    try:
+        unsafe_job = enqueue(engine, JobKind.GENERAL_ANSWER, QUESTION, settings, clock)
+        assert unsafe_job.id is not None
+        assert claim(engine, "prior-boot-w2", settings, clock) is not None
+    finally:
+        engine.dispose()
+
+    monkeypatch.setitem(
+        PIPELINES,
+        JobKind.GENERAL_ANSWER,
+        Pipeline(run=general_answer, retry_safe=False, timeout_seconds=120),
+    )
+    with TestClient(
+        create_app(db_url, seed_demo=False, start_workers=False, clock=clock)
+    ) as restarted_unsafe:
+        failed = restarted_unsafe.get(f"/jobs/{unsafe_job.id}").json()
+        assert failed["status"] == "failed"
+        assert failed["error"] == "Job lease expired"
+        assert events(restarted_unsafe, unsafe_job.id) == [
+            (1, "queued", {"position": 1}),
+            (2, "attempt_started", {"attempt": 1}),
+            (3, "lease_expired", {"attempt": 1}),
+            (4, "failed", {"reason": "lease_expired"}),
+        ]
+
+
+def test_queue_full_is_429_with_retry_after(db_url: str) -> None:
+    """Exceeding queue_max returns HTTP 429 with Retry-After header."""
+    app = create_app(
+        db_url,
+        seed_demo=False,
+        start_workers=False,
+        queue_settings=QueueSettings(queue_max=2),
+    )
+    with TestClient(app) as client:
+        use_ai(client, ai_service(GOOD))
+        assert client.post("/jobs/general-answer", json=QUESTION).status_code == 202
+        assert client.post("/jobs/general-answer", json=QUESTION).status_code == 202
+
+        rejected = client.post("/jobs/general-answer", json=QUESTION)
+        assert rejected.status_code == 429
+        assert rejected.json() == {"detail": "Job queue is full, try again soon"}
+        assert rejected.headers["retry-after"] == "5"
+
+        assert isinstance(client.app, FastAPI)
+        assert client.app.state.workers.run_once("test-w1") is True
+        assert client.post("/jobs/general-answer", json=QUESTION).status_code == 202
+
+
+def test_list_jobs_filters_by_course_and_status(client: TestClient) -> None:
+    """GET /jobs orders newest first and filters by course_id, status, limit, and offset."""
+    c1 = client.post("/courses", json=COURSE).json()["id"]
+    c2 = client.post("/courses", json={**COURSE, "code": "EASS-2"}).json()["id"]
+
+    assert isinstance(client.app, FastAPI)
+    engine = client.app.state.engine
+    settings = client.app.state.queue_settings
+    clock = client.app.state.clock
+
+    j1 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "1"}, settings, clock, course_id=c1)
+    assert j1.id is not None
+    use_ai(client, ai_service(GOOD))
+    assert client.app.state.workers.run_once("test-w1") is True
+
+    j2 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "2"}, settings, clock, course_id=c2)
+    assert j2.id is not None
+    use_ai(client, ai_service(ndjson({"type": "started", "model": "m"})))
+    assert client.app.state.workers.run_once("test-w1") is True
+
+    j3 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "3"}, settings, clock, course_id=c1)
+    j4 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "4"}, settings, clock)
+    assert j3.id is not None and j4.id is not None
+
+    all_jobs = client.get("/jobs").json()
+    assert [item["id"] for item in all_jobs] == [j4.id, j3.id, j2.id, j1.id]
+    assert all(item["created_at"].endswith("Z") for item in all_jobs)
+
+    assert [item["id"] for item in client.get(f"/jobs?course_id={c1}").json()] == [j3.id, j1.id]
+    assert [item["id"] for item in client.get("/jobs?status=done").json()] == [j1.id]
+    assert [item["id"] for item in client.get("/jobs?status=failed").json()] == [j2.id]
+    assert [item["id"] for item in client.get(f"/jobs?course_id={c1}&status=queued").json()] == [
+        j3.id
+    ]
+    assert [item["id"] for item in client.get("/jobs?limit=2&offset=1").json()] == [j3.id, j2.id]
+
+
+def test_health_jobs_reports_typed_stats(db_url: str, tmp_path: Path) -> None:
+    """GET /health/jobs reports live workers, queue counts, and oldest queued age."""
+    clock = FakeClock()
+    app = create_app(db_url, seed_demo=False, start_workers=False, clock=clock)
+    with TestClient(app) as client:
+        assert client.get("/health/jobs").json() == {
+            "workers_alive": 0,
+            "queued": 0,
+            "running": 0,
+            "oldest_queued_seconds": None,
+        }
+
+        use_ai(client, ai_service(GOOD))
+        assert client.post("/jobs/general-answer", json=QUESTION).status_code == 202
+        clock.advance(10)
+        assert client.post("/jobs/general-answer", json=QUESTION).status_code == 202
+        clock.advance(5)
+
+        assert client.get("/health/jobs").json() == {
+            "workers_alive": 0,
+            "queued": 2,
+            "running": 0,
+            "oldest_queued_seconds": 15.0,
+        }
+
+        assert isinstance(client.app, FastAPI)
+        assert (
+            claim(client.app.state.engine, "manual-w1", client.app.state.queue_settings, clock)
+            is not None
+        )
+        assert client.get("/health/jobs").json() == {
+            "workers_alive": 0,
+            "queued": 1,
+            "running": 1,
+            "oldest_queued_seconds": 5.0,
+        }
+
+    live_db_url = f"sqlite:///{tmp_path / 'live.db'}"
+    live_app = create_app(
+        live_db_url,
+        seed_demo=False,
+        start_workers=True,
+        queue_settings=QueueSettings(workers=2, poll_seconds=0.05),
+    )
+    with TestClient(live_app) as live_client:
+        health = live_client.get("/health/jobs").json()
+        assert health["workers_alive"] == 2
 
 
 def test_heartbeat_is_typed_and_carries_no_progress(db_url: str) -> None:
     """While a job runs and nothing happens, the stream sends typed heartbeats only."""
-    with TestClient(create_app(db_url, seed_demo=False)) as client:
+    with TestClient(create_app(db_url, seed_demo=False, start_workers=False)) as client:
         assert isinstance(client.app, FastAPI)
         engine = client.app.state.engine
         with Session(engine) as session:
@@ -204,3 +404,61 @@ def test_heartbeat_is_typed_and_carries_no_progress(db_url: str) -> None:
             return message
 
         assert asyncio.run(first_message()) == "event: heartbeat\ndata: {}\n\n"
+
+
+def test_stream_follows_a_retry_to_the_end(db_url: str) -> None:
+    """SSE stream stays open across retry_scheduled and delivers attempt 2 through done."""
+    clock = FakeClock()
+    streams = iter([FAILED_RUN, GOOD])
+    app = create_app(db_url, seed_demo=False, start_workers=False, clock=clock)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/health":
+            return httpx.Response(200, json={"status": "ok"})
+        return httpx.Response(200, content=next(streams))
+
+    with TestClient(app) as client:
+        use_ai(client, handler)
+        response = client.post("/jobs/general-answer", json=QUESTION)
+        assert response.status_code == 202
+        job_id = response.json()["id"]
+
+        assert isinstance(client.app, FastAPI)
+        engine = client.app.state.engine
+        workers = client.app.state.workers
+
+        async def collect_live() -> list[tuple[int, str, dict, str]]:
+            received: list[tuple[int, str, dict, str]] = []
+
+            async def driver() -> None:
+                await asyncio.sleep(0.01)
+                assert workers.run_once("test-w1") is True
+                await asyncio.sleep(0.02)
+                clock.advance(2)
+                assert workers.run_once("test-w1") is True
+
+            task = asyncio.create_task(driver())
+            try:
+                async for block in event_stream(engine, job_id, 0, poll=0.005, heartbeat=10.0):
+                    fields = dict(line.split(": ", 1) for line in block.strip().splitlines())
+                    payload = json.loads(fields["data"])
+                    received.append(
+                        (int(fields["id"]), fields["event"], payload["data"], payload["at"])
+                    )
+            finally:
+                await task
+            return received
+
+        received = asyncio.run(collect_live())
+        assert all(at.endswith("Z") for _, _, _, at in received)
+        assert [(seq, kind, data) for seq, kind, data, _ in received] == [
+            (1, "queued", {"position": 1}),
+            (2, "attempt_started", {"attempt": 1}),
+            (3, "ai_request_sent", {"model": "m"}),
+            (4, "retry_scheduled", {"attempt": 1, "delay_seconds": 2, "reason": "ai_unavailable"}),
+            (5, "attempt_started", {"attempt": 2}),
+            (6, "ai_request_sent", {"model": "test"}),
+            (7, "chars_received", {"chars": 4}),
+            (8, "chars_received", {"chars": 9}),
+            (9, "answer_saved", {"chars": len("תשובה כללית")}),
+        ]

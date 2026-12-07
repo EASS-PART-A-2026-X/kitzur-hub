@@ -23,10 +23,12 @@ def database_url() -> str:
 def make_engine(url: str) -> Engine:
     """Create an engine, preparing SQLite-specific settings.
 
-    Developer note: SQLite ignores foreign keys unless every connection runs
-    ``PRAGMA foreign_keys=ON``. Without it, a task could point at a deleted course.
-    ``check_same_thread=False`` is needed because FastAPI serves sync endpoints
-    from a thread pool; each request still gets its own session.
+    Developer note: workers, sweeps and HTTP requests write concurrently. Setting
+    ``PRAGMA busy_timeout=5000`` before ``PRAGMA journal_mode=WAL`` prevents
+    connect races, ``PRAGMA foreign_keys=ON`` keeps cascade deletes enforced, and
+    ``PRAGMA synchronous=NORMAL`` trades unneeded fsyncs in WAL mode for speed.
+    ``check_same_thread=False`` lets FastAPI sync endpoints and worker threads
+    share the engine while each keeps its own session.
 
     Args:
         url: SQLAlchemy database URL.
@@ -38,15 +40,22 @@ def make_engine(url: str) -> Engine:
         return create_engine(url)
 
     path = url.removeprefix("sqlite:///")
-    if path and path != url and not path.startswith(":memory:"):
+    is_file = bool(path and path != url and not path.startswith(":memory:"))
+    if is_file:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
 
     engine = create_engine(url, connect_args={"check_same_thread": False})
 
     @event.listens_for(engine, "connect")
-    def enable_foreign_keys(dbapi_connection, _record) -> None:
-        """Turn on foreign key enforcement for every new SQLite connection."""
+    def configure_sqlite(dbapi_connection, _record) -> None:
+        """Apply per-connection SQLite pragmas in safe order."""
+        dbapi_connection.execute("PRAGMA busy_timeout=5000")
         dbapi_connection.execute("PRAGMA foreign_keys=ON")
+        dbapi_connection.execute("PRAGMA synchronous=NORMAL")
+
+    if is_file:
+        with engine.connect() as conn:
+            conn.exec_driver_sql("PRAGMA journal_mode=WAL")
 
     return engine
 

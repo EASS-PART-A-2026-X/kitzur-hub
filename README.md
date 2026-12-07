@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-62%25%20%2820%2F32%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 4/16 · next: 3.3b Durable job queue: bounded workers, leases + fencing, retries, DB-capable pipelines, /health/jobs
+[![progress](https://img.shields.io/badge/progress-66%25%20%2821%2F32%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 5/16 · next: 3.4 Ask the lecture: FTS5 trigram retrieval, cited answers, labelled general answer when unsupported
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -83,6 +83,12 @@ docker run -d --name backend -p 127.0.0.1:8000:8000 -v backend-data:/app/data ki
 | `AI_SERVICE_URL` | `http://localhost:8001` (Compose: `http://ai-service:8001`) | Where the backend reaches the AI service |
 | `AI_MODEL` | `test` | Model of the AI service. `test` = TestModel (no key, no network); a real run uses e.g. `openrouter:z-ai/glm-5.3-flash` |
 | `OPENROUTER_API_KEY` | empty | Only for a real OpenRouter model; keep it in the git-ignored `.env` |
+| `JOB_WORKERS` | `2` | Number of background job worker threads in the backend |
+| `JOB_QUEUE_MAX` | `20` | Maximum queued jobs before `POST` returns `429` |
+| `JOB_LEASE_SECONDS` | `60` | Seconds before an idle running job's lease expires |
+| `JOB_MAX_ATTEMPTS` | `3` | Maximum attempts for retry-safe jobs before failing with `max_attempts` |
+| `JOB_POLL_SECONDS` | `1.0` | Worker idle poll interval in seconds |
+| `JOB_RECOVER_ON_STARTUP` | `true` | Immediately recover prior-boot running jobs on backend startup |
 
 All settings are listed in [`.env.example`](.env.example). With the default `AI_MODEL=test` no secret is needed. The AI service has no published port: only the backend calls it.
 
@@ -141,8 +147,10 @@ Each guard below was removed once to confirm that a test fails without it.
 | A 4xx from the AI service is a contract break (502), not an outage (503) (`ai_client.py`) | `test_ai_client.py` |
 | An AI stream without a result is rejected (`ai_client.py`) | `test_ai_client.py` |
 | A route changed without re-exporting the schema (`scripts/export_openapi.py`) | CI step "OpenAPI schema matches the code" |
-| Every pipeline step records its event (`jobs.py`: dropping `chars_received`) | `test_jobs.py` (exact sequence) |
-| A restart fails jobs left running (`main.py` lifespan) | `test_jobs.py` |
+| Every pipeline step records its event (`pipelines.py`: dropping `chars_received`) | `test_pipelines.py`, `test_jobs.py` (exact sequence) |
+| Lease fencing checks both `attempt` and `worker` (`queue.py`) | `test_queue.py` (stale-worker same-name and other-name tests) |
+| An unhandled pipeline crash fails the job without killing the worker (`worker.py`) | `test_worker.py` (`test_crash_fails_the_job_and_the_loop_survives`) |
+| Startup recovers jobs left running by a prior boot (`main.py` lifespan) | `test_jobs.py` (`test_restart_recovers_unfinished_jobs`) |
 | A failed model run ends the stream with an `error` event (`ai-service/app/main.py`) | `test_general_answer.py` |
 
 ## API
@@ -151,7 +159,9 @@ Each guard below was removed once to confirm that a test fails without it.
 | ------------------ | -------------------------------------------------- | ------------- | ----------------------- |
 | GET                | `/health`                                          | 200           |                         |
 | GET                | `/health/ai` (is the AI service up?)               | 200           | 503                     |
-| POST               | `/jobs/general-answer`                             | 202           | 422, 503                |
+| GET                | `/health/jobs` (worker count and queue depth)      | 200           |                         |
+| GET                | `/jobs` (`?course_id=&status=`)                    | 200           | 422                     |
+| POST               | `/jobs/general-answer`                             | 202           | 422, 429, 503           |
 | GET                | `/jobs/{id}`                                       | 200           | 404                     |
 | GET                | `/jobs/{id}/events` (Server-Sent Events)           | 200           | 404                     |
 | GET, POST          | `/courses`                                         | 200, 201      | 422                     |
@@ -173,21 +183,15 @@ general answer, which the backend will label as not from the lectures. The backe
 validates every event and maps failures: unreachable, timed out, 5xx or an `error` event become 503; a 4xx or a
 line that breaks the contract becomes 502.
 
-### Jobs with real progress
+### Jobs and the queue
 
-Slow AI work runs as a background job. `POST` returns `202` with the job (`queued`); the job then
-moves to `running` and ends `done` (with `result`) or `failed` (with `error`). If the AI service is
-down, `POST` answers `503` at once and creates no job.
+Slow AI work runs from a durable SQLite queue (`Job` + append-only `JobEvent`, WAL mode with `busy_timeout=5000`), worked by a bounded pool of daemon threads (`app/queue.py`, `app/worker.py`, `app/pipelines.py`). `POST` returns `202` with the queued job (or `503` at once when the AI service is down, or `429` with `Retry-After: 5` when the queue reaches `JOB_QUEUE_MAX`). Workers claim jobs atomically, renew their lease on every event, and fence every queue write by `(worker, attempt)` so a slow or stale worker can never overwrite a reclaimed job.
 
-Each real step of the pipeline appends one stored event with a measured fact, never a timer or an
-estimate. The general-answer job writes `ai_request_sent` (`model`), `chars_received` (`chars`, once
-per AI progress event), then `answer_saved` (`chars`) or `failed` (`reason`: `ai_unavailable`,
-`ai_bad_output` or `restart`). A backend restart fails every job it left unfinished.
+Transient failures on retry-safe pipelines schedule a retry with exponential backoff (`2 ** attempt` seconds, up to `JOB_MAX_ATTEMPTS`). Expired leases are swept back to `queued` (or `failed` for non-retry-safe kinds). On startup, prior-boot `running` jobs are recovered immediately when `JOB_RECOVER_ON_STARTUP=true` instead of waiting for the lease timeout. `GET /jobs` lists jobs newest first (filterable by `course_id` and `status`), and `GET /health/jobs` reports `workers_alive`, `queued`, `running`, and `oldest_queued_seconds`.
 
-`GET /jobs/{id}/events` is the live view of those rows: it replays the stored events, follows new
-ones until the job ends, and sends a typed `heartbeat` after 15 s of silence (no id, no progress).
-Each event's SSE `id` is its sequence number, so a reconnecting browser (`Last-Event-ID`) resumes
-where it stopped. Try it: `curl -N localhost:8000/jobs/1/events`.
+Each real step appends one stored event with a measured fact, never a timer or an estimate: `queued` (`position`), `attempt_started` (`attempt`), pipeline events (`ai_request_sent`, `chars_received`, `answer_saved`), `retry_scheduled`, `lease_expired`, or `failed` (`reason`). `GET /jobs/{id}/events` replays stored events, stays open across retries until the job ends (`done` or `failed`), sends a typed `heartbeat` after 15 s of silence, and supports `Last-Event-ID` resume. Try it: `curl -N localhost:8000/jobs/1/events`.
+
+If upgrading a local SQLite database created before the queue columns were added, reset it once (`docker compose down -v`, or delete `backend/data/app.db`) because `create_all` does not alter existing tables.
 
 ### Transcript import
 

@@ -57,6 +57,28 @@
         }
       }
     },
+    "/health/jobs": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health Jobs",
+        "description": "Report worker pool liveness and queue depth metrics.\n\nArgs:\n    request: Current request (its app owns the engine, clock, and workers).\n\nReturns:\n    Live worker count, queued/running job counts, and oldest queued job age.",
+        "operationId": "health_jobs_health_jobs_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobsHealth"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/courses": {
       "get": {
         "tags": [
@@ -1488,13 +1510,106 @@
         }
       }
     },
+    "/jobs": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "List Jobs",
+        "description": "List jobs newest first, optionally filtered by course and status.\n\nArgs:\n    session: Open session.\n    course_id: Optional owning course filter.\n    status: Optional lifecycle status filter.\n    limit: Maximum number of jobs returned.\n    offset: Pagination offset.\n\nReturns:\n    Matching jobs ordered newest first.",
+        "operationId": "list_jobs_jobs_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/JobStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobPublic"
+                  },
+                  "title": "Response List Jobs Jobs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/jobs/general-answer": {
       "post": {
         "tags": [
           "jobs"
         ],
         "summary": "Create General Answer",
-        "description": "Start a job that fetches a short general (non-lecture) answer.\n\nArgs:\n    body: The question.\n    session: Open session.\n    request: Current request (its app owns the engine).\n    background: Runs the job after the response is sent.\n    make_ai: Opens an AI service client.\n\nReturns:\n    The queued job; follow it at ``/jobs/{id}/events``.\n\nRaises:\n    HTTPException: 503 (no job created) when the AI service is down.",
+        "description": "Enqueue a job that fetches a short general (non-lecture) answer.\n\nArgs:\n    body: The question.\n    request: Current request (its app owns the engine, queue settings, and workers).\n    make_ai: Opens an AI service client.\n\nReturns:\n    The queued job; follow it at ``/jobs/{id}/events``.\n\nRaises:\n    HTTPException: 503 when the AI service is down, or 429 when the queue is full.",
         "operationId": "create_general_answer_jobs_general_answer_post",
         "requestBody": {
           "content": {
@@ -1516,6 +1631,12 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable"
           },
           "422": {
             "description": "Validation Error",
@@ -1971,6 +2092,21 @@
           "status": {
             "$ref": "#/components/schemas/JobStatus"
           },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
           "result": {
             "anyOf": [
               {
@@ -2017,6 +2153,8 @@
           "id",
           "kind",
           "status",
+          "course_id",
+          "attempt",
           "result",
           "error",
           "created_at",
@@ -2035,6 +2173,42 @@
         ],
         "title": "JobStatus",
         "description": "Lifecycle of a job: queued, then running, then done or failed."
+      },
+      "JobsHealth": {
+        "properties": {
+          "workers_alive": {
+            "type": "integer",
+            "title": "Workers Alive"
+          },
+          "queued": {
+            "type": "integer",
+            "title": "Queued"
+          },
+          "running": {
+            "type": "integer",
+            "title": "Running"
+          },
+          "oldest_queued_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Queued Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workers_alive",
+          "queued",
+          "running",
+          "oldest_queued_seconds"
+        ],
+        "title": "JobsHealth",
+        "description": "Queue and worker pool health reported by GET /health/jobs."
       },
       "LectureDetail": {
         "properties": {

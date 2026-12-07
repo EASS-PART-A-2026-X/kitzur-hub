@@ -1,19 +1,27 @@
-"""Background jobs: start one, read its state, follow its stored events live (SSE)."""
+"""Background jobs: enqueue work, list jobs, read state, and follow stored events (SSE)."""
 
 import asyncio
-from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from collections.abc import AsyncGenerator
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request, status
+from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import status as http_status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import Engine
 from sqlmodel import Session, col, select
 
 from app.ai_client import AIFactoryDep, AIServiceUnavailable
-from app.deps import SessionDep, get_or_404
-from app.jobs import FINISHED, run_general_answer
-from app.models import GeneralAnswerCreate, Job, JobEvent, JobEventPublic, JobKind, JobPublic
+from app.deps import Limit, Offset, SessionDep, get_or_404
+from app.models import (
+    GeneralAnswerCreate,
+    Job,
+    JobEvent,
+    JobEventPublic,
+    JobKind,
+    JobPublic,
+    JobStatus,
+)
+from app.queue import FINISHED, QueueFull, enqueue
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -26,49 +34,84 @@ SSE_HEADERS = {
 }
 
 
-@router.post("/general-answer", status_code=status.HTTP_202_ACCEPTED, response_model=JobPublic)
+@router.get("", response_model=list[JobPublic])
+def list_jobs(
+    session: SessionDep,
+    course_id: int | None = None,
+    status: JobStatus | None = None,
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> list[Job]:
+    """List jobs newest first, optionally filtered by course and status.
+
+    Args:
+        session: Open session.
+        course_id: Optional owning course filter.
+        status: Optional lifecycle status filter.
+        limit: Maximum number of jobs returned.
+        offset: Pagination offset.
+
+    Returns:
+        Matching jobs ordered newest first.
+    """
+    query = select(Job)
+    if course_id is not None:
+        query = query.where(Job.course_id == course_id)
+    if status is not None:
+        query = query.where(Job.status == status)
+    return list(session.exec(query.order_by(col(Job.id).desc()).offset(offset).limit(limit)))
+
+
+@router.post(
+    "/general-answer",
+    status_code=http_status.HTTP_202_ACCEPTED,
+    response_model=JobPublic,
+    responses={429: {}, 503: {}},
+)
 def create_general_answer(
     body: GeneralAnswerCreate,
-    session: SessionDep,
     request: Request,
-    background: BackgroundTasks,
     make_ai: AIFactoryDep,
 ) -> Job:
-    """Start a job that fetches a short general (non-lecture) answer.
+    """Enqueue a job that fetches a short general (non-lecture) answer.
 
     Args:
         body: The question.
-        session: Open session.
-        request: Current request (its app owns the engine).
-        background: Runs the job after the response is sent.
+        request: Current request (its app owns the engine, queue settings, and workers).
         make_ai: Opens an AI service client.
 
     Returns:
         The queued job; follow it at ``/jobs/{id}/events``.
 
     Raises:
-        HTTPException: 503 (no job created) when the AI service is down.
+        HTTPException: 503 when the AI service is down, or 429 when the queue is full.
     """
     ai = make_ai()
     try:
         ai.health()
     except AIServiceUnavailable as exc:
         raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI service unavailable"
+            http_status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI service unavailable"
         ) from exc
     finally:
         ai.close()
 
-    job = Job(
-        kind=JobKind.GENERAL_ANSWER,
-        input={"question": body.question},
-        created_at=datetime.now(UTC),
-    )
-    session.add(job)
-    session.commit()
-    session.refresh(job)
-    assert job.id is not None
-    background.add_task(run_general_answer, request.app.state.engine, job.id, make_ai)
+    try:
+        job = enqueue(
+            request.app.state.engine,
+            JobKind.GENERAL_ANSWER,
+            {"question": body.question},
+            request.app.state.queue_settings,
+            request.app.state.clock,
+        )
+    except QueueFull as exc:
+        raise HTTPException(
+            http_status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Job queue is full, try again soon",
+            headers={"Retry-After": "5"},
+        ) from exc
+
+    request.app.state.workers.wake()
     return job
 
 
@@ -105,7 +148,7 @@ async def event_stream(
     after: int,
     poll: float = POLL_SECONDS,
     heartbeat: float = HEARTBEAT_SECONDS,
-) -> AsyncIterator[str]:
+) -> AsyncGenerator[str]:
     """Replay a job's stored events after ``after``, then follow new ones until it ends.
 
     Developer note: the job status is read before the events. The final event is

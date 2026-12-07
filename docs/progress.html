@@ -246,9 +246,9 @@
    "id": "3.3b",
    "phase": "EX3",
    "title": "Durable job queue: bounded workers, leases + fencing, retries, DB-capable pipelines, /health/jobs",
-   "status": "todo",
-   "agent": "",
-   "note": ""
+   "status": "done",
+   "agent": "gitam",
+   "note": "SQLite durable job queue (WAL + BEGIN IMMEDIATE), atomic claim, (worker, attempt) fencing, DB-capable pipelines with atomic on_commit, bounded WorkerPool, GET /jobs, GET /health/jobs, 429 backpressure, startup recovery, module READMEs"
   },
   {
    "id": "3.4",
