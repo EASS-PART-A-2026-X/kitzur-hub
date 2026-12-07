@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06",
+ "updated": "2026-12-07",
  "stages": [
   {
    "id": "1.1",
@@ -157,6 +157,14 @@
    "id": "3.3",
    "phase": "EX3",
    "title": "Jobs with real progress: Job + append-only JobEvent, 202 + GET /jobs/{id}, SSE events",
+   "status": "done",
+   "agent": "claude",
+   "note": "Job + JobEvent, 202 general-answer job, GET /jobs/{id}, SSE replay with Last-Event-ID and heartbeats, restart sweep; 9 tests"
+  },
+  {
+   "id": "3.3b",
+   "phase": "EX3",
+   "title": "Durable job queue: bounded workers, leases + fencing, retries, DB-capable pipelines, /health/jobs",
    "status": "todo",
    "agent": "",
    "note": ""
@@ -188,7 +196,7 @@
   {
    "id": "3.7",
    "phase": "EX3",
-   "title": "Exam templates: from past exams, newest first, owner-confirmed",
+   "title": "Exam templates: from past exams, newest first, owner-confirmed, plus seeded Algorithms 1 demo course",
    "status": "todo",
    "agent": "",
    "note": ""

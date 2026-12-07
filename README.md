@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-61%25%20%2819%2F31%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 3/15 · next: 3.3 Jobs with real progress: Job + append-only JobEvent, 202 + GET /jobs/{id}, SSE events
+[![progress](https://img.shields.io/badge/progress-62%25%20%2820%2F32%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 4/16 · next: 3.3b Durable job queue: bounded workers, leases + fencing, retries, DB-capable pipelines, /health/jobs
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -14,13 +14,13 @@ EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/ki
 
 **Purpose.** A student's course knowledge is scattered across hours of Zoom recordings, a syllabus PDF and old exams, so it is hard to know what is left to do and what the exam actually weighs.
 
-**Operational principle.** After I drop the syllabus and two past exams and press _Analyze_, the course deadlines and exam topics appear; after I drop a lecture transcript and press _Summarize_, its Hebrew summary and practice questions are linked to those topics; after I practise, my readiness score and "study next" list update, and everything is still there tomorrow.
+**Operational principle.** After I import a course's lecture transcripts and past exams, I can ask questions and get cited Hebrew answers that jump straight to the lecturer's exact timestamp ("your lecturer, searchable"), extract the course's exam template, generate and take a timed mock exam in the lecturer's style with solver-checked keys, and track what to study next, with everything still there tomorrow.
 
 **User stories.**
 
-1. As a student, I can drop a lecture transcript so that I get a Hebrew summary, flashcards and multiple-choice questions.
-2. As a student, I can drop the syllabus and past exams so that I see every deliverable, its due date and which topics the exam weighs most.
-3. As a student, I can practise questions weighted by exam importance so that I know what to study before the exam.
+1. As a student, I can ask a question over my lecture transcripts and get a cited Hebrew answer (with timestamp links into the transcript), or a clearly labelled general answer when the lectures did not cover it.
+2. As a student, I can upload past exams to build a course exam template and take a timed mock exam in the lecturer's style with deterministic grading and rubric self-checks.
+3. As a student, I can drop a lecture transcript to get a Hebrew summary, practice questions and "this will be on the exam" hints linked to timestamps, and track deadlines and readiness.
 
 **Data (EX1).**
 
@@ -30,7 +30,7 @@ EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/ki
 | Lecture | title (str, 1-200), held_on (date, optional), source_format (md/json/vtt/txt), segments (list of {start_sec, end_sec, speaker, text 1-5000}), duration_sec, sha256                 |
 | Task    | title (str, 1-200), kind (hw/exam/project/quiz/other), due_at (local datetime, optional), weight_pct (0-100, optional), status (todo/doing/done), origin (manual/syllabus/lecture) |
 
-**AI service (EX3).** Turns messy Hebrew course text into validated, structured study data: a lecture summary with questions, and a course plan (deliverables and exam topics).
+**AI service (EX3).** Turns messy Hebrew course text into validated, structured study data: cited lecture answers (plus labelled general fallbacks), exam templates, pattern-variant mock exams, and lecture summaries with exam-hint radar items.
 
 **Data flow.**
 
@@ -141,6 +141,8 @@ Each guard below was removed once to confirm that a test fails without it.
 | A 4xx from the AI service is a contract break (502), not an outage (503) (`ai_client.py`) | `test_ai_client.py` |
 | An AI stream without a result is rejected (`ai_client.py`) | `test_ai_client.py` |
 | A route changed without re-exporting the schema (`scripts/export_openapi.py`) | CI step "OpenAPI schema matches the code" |
+| Every pipeline step records its event (`jobs.py`: dropping `chars_received`) | `test_jobs.py` (exact sequence) |
+| A restart fails jobs left running (`main.py` lifespan) | `test_jobs.py` |
 | A failed model run ends the stream with an `error` event (`ai-service/app/main.py`) | `test_general_answer.py` |
 
 ## API
@@ -149,6 +151,9 @@ Each guard below was removed once to confirm that a test fails without it.
 | ------------------ | -------------------------------------------------- | ------------- | ----------------------- |
 | GET                | `/health`                                          | 200           |                         |
 | GET                | `/health/ai` (is the AI service up?)               | 200           | 503                     |
+| POST               | `/jobs/general-answer`                             | 202           | 422, 503                |
+| GET                | `/jobs/{id}`                                       | 200           | 404                     |
+| GET                | `/jobs/{id}/events` (Server-Sent Events)           | 200           | 404                     |
 | GET, POST          | `/courses`                                         | 200, 201      | 422                     |
 | GET, PATCH, DELETE | `/courses/{id}`                                    | 200, 200, 204 | 404, 422                |
 | GET                | `/courses/{id}/lectures`                           | 200           | 404                     |
@@ -167,6 +172,22 @@ The AI service (`:8001`, internal) streams every agent run as NDJSON, one event 
 general answer, which the backend will label as not from the lectures. The backend's client (`app/ai_client.py`)
 validates every event and maps failures: unreachable, timed out, 5xx or an `error` event become 503; a 4xx or a
 line that breaks the contract becomes 502.
+
+### Jobs with real progress
+
+Slow AI work runs as a background job. `POST` returns `202` with the job (`queued`); the job then
+moves to `running` and ends `done` (with `result`) or `failed` (with `error`). If the AI service is
+down, `POST` answers `503` at once and creates no job.
+
+Each real step of the pipeline appends one stored event with a measured fact, never a timer or an
+estimate. The general-answer job writes `ai_request_sent` (`model`), `chars_received` (`chars`, once
+per AI progress event), then `answer_saved` (`chars`) or `failed` (`reason`: `ai_unavailable`,
+`ai_bad_output` or `restart`). A backend restart fails every job it left unfinished.
+
+`GET /jobs/{id}/events` is the live view of those rows: it replays the stored events, follows new
+ones until the job ends, and sends a typed `heartbeat` after 15 s of silence (no id, no progress).
+Each event's SSE `id` is its sequence number, so a reconnecting browser (`Last-Event-ID`) resumes
+where it stopped. Try it: `curl -N localhost:8000/jobs/1/events`.
 
 ### Transcript import
 

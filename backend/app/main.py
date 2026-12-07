@@ -6,9 +6,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, status
 from sqlmodel import SQLModel
 
-from app.ai_client import AIClientDep, AIServiceUnavailable
+from app.ai_client import AIFactoryDep, AIServiceUnavailable
 from app.db import database_url, make_engine
-from app.routers import courses, lectures, materials, questions, tasks
+from app.jobs import fail_unfinished
+from app.routers import courses, jobs, lectures, materials, questions, tasks
 from app.seed import seed
 
 
@@ -29,11 +30,12 @@ def create_app(url: str | None = None, *, seed_demo: bool = True) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        """Create tables and seed on startup, release connections on shutdown."""
+        """Create tables, seed, fail jobs a previous run left unfinished; dispose on shutdown."""
         engine = make_engine(url or database_url())
         SQLModel.metadata.create_all(engine)
         if seed_demo:
             seed(engine)
+        fail_unfinished(engine)
         app.state.engine = engine
         yield
         engine.dispose()
@@ -50,11 +52,11 @@ def create_app(url: str | None = None, *, seed_demo: bool = True) -> FastAPI:
         return {"status": "ok"}
 
     @app.get("/health/ai", tags=["health"])
-    def health_ai(ai: AIClientDep) -> dict[str, str]:
+    def health_ai(make_ai: AIFactoryDep) -> dict[str, str]:
         """Report whether the AI service answers, without touching the database.
 
         Args:
-            ai: AI service client.
+            make_ai: Opens an AI service client.
 
         Returns:
             ``{"status": "ok"}`` when the AI service is up.
@@ -62,12 +64,15 @@ def create_app(url: str | None = None, *, seed_demo: bool = True) -> FastAPI:
         Raises:
             HTTPException: 503 when the AI service is down or slow.
         """
+        ai = make_ai()
         try:
             ai.health()
         except AIServiceUnavailable as exc:
             raise HTTPException(
                 status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI service unavailable"
             ) from exc
+        finally:
+            ai.close()
         return {"status": "ok"}
 
     app.include_router(courses.router)
@@ -75,6 +80,7 @@ def create_app(url: str | None = None, *, seed_demo: bool = True) -> FastAPI:
     app.include_router(tasks.router)
     app.include_router(materials.router)
     app.include_router(questions.router)
+    app.include_router(jobs.router)
     return app
 
 

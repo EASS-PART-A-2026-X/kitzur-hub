@@ -1,11 +1,9 @@
 """The AI service client and GET /health/ai, with the AI service faked by MockTransport."""
 
 import json
-from collections.abc import Callable
 
 import httpx
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.ai_client import (
@@ -16,53 +14,8 @@ from app.ai_client import (
     Progress,
     Result,
     Started,
-    get_ai_client,
 )
-
-Handler = Callable[[httpx.Request], httpx.Response]
-
-
-def ndjson(*events: dict) -> bytes:
-    """Encode events the way the AI service streams them.
-
-    Args:
-        events: Event objects.
-
-    Returns:
-        One JSON object per line.
-    """
-    return "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events).encode()
-
-
-def fake(handler: Handler) -> AIClient:
-    """Return a client whose AI service is ``handler``.
-
-    Args:
-        handler: Receives each request and returns the response.
-
-    Returns:
-        A client that never touches the network.
-    """
-    return AIClient(transport=httpx.MockTransport(handler))
-
-
-def refused(request: httpx.Request) -> httpx.Response:
-    """Behave like a stopped AI service."""
-    raise httpx.ConnectError("connection refused", request=request)
-
-
-def silent(request: httpx.Request) -> httpx.Response:
-    """Behave like an AI service that accepts the connection but never answers."""
-    raise httpx.ReadTimeout("no answer", request=request)
-
-
-FAILED_RUN = ndjson({"type": "started", "model": "m"}, {"type": "error", "detail": "x"})
-GOOD = ndjson(
-    {"type": "started", "model": "test"},
-    {"type": "progress", "chars": 4},
-    {"type": "progress", "chars": 9},
-    {"type": "result", "answer": "תשובה כללית"},
-)
+from tests.fake_ai import FAILED_RUN, GOOD, Handler, fake, ndjson, refused, silent, use_ai
 
 
 def test_stream_yields_validated_events_in_order() -> None:
@@ -125,18 +78,6 @@ def test_timeouts_are_explicit() -> None:
     client = AIClient()
     assert client._http.timeout == TIMEOUT
     client.close()
-
-
-def use_ai(client: TestClient, handler: Handler) -> None:
-    """Make the app's AI client talk to ``handler``.
-
-    Args:
-        client: App test client.
-        handler: Fake AI service.
-    """
-    app = client.app
-    assert isinstance(app, FastAPI)
-    app.dependency_overrides[get_ai_client] = lambda: fake(handler)
 
 
 def test_health_ai_ok(client: TestClient) -> None:

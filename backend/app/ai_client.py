@@ -1,7 +1,7 @@
 """Backend to AI service client: explicit timeouts, typed errors, validated NDJSON events."""
 
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Annotated, Literal
 
 import httpx
@@ -136,17 +136,16 @@ class AIClient:
         raise AIServiceBadOutput("ai-service stream ended without a result")
 
 
-def get_ai_client() -> Iterator[AIClient]:
-    """Yield a client for one request and close it afterwards.
+def get_ai_factory() -> Callable[[], AIClient]:
+    """FastAPI dependency: how to open an AI client.
 
-    Yields:
-        An ``AIClient`` bound to ``AI_SERVICE_URL``.
+    Developer note: a factory instead of an open client, because background jobs
+    outlive the request and must open and close their own client. Tests override it.
+
+    Returns:
+        A callable that opens an ``AIClient`` bound to ``AI_SERVICE_URL``.
     """
-    client = AIClient()
-    try:
-        yield client
-    finally:
-        client.close()
+    return AIClient
 
 
-AIClientDep = Annotated[AIClient, Depends(get_ai_client)]
+AIFactoryDep = Annotated[Callable[[], AIClient], Depends(get_ai_factory)]

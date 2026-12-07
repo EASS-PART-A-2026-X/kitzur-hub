@@ -39,7 +39,7 @@ export interface paths {
          * @description Report whether the AI service answers, without touching the database.
          *
          *     Args:
-         *         ai: AI service client.
+         *         make_ai: Opens an AI service client.
          *
          *     Returns:
          *         ``{"status": "ok"}`` when the AI service is up.
@@ -417,6 +417,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/general-answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create General Answer
+         * @description Start a job that fetches a short general (non-lecture) answer.
+         *
+         *     Args:
+         *         body: The question.
+         *         session: Open session.
+         *         request: Current request (its app owns the engine).
+         *         background: Runs the job after the response is sent.
+         *         make_ai: Opens an AI service client.
+         *
+         *     Returns:
+         *         The queued job; follow it at ``/jobs/{id}/events``.
+         *
+         *     Raises:
+         *         HTTPException: 503 (no job created) when the AI service is down.
+         */
+        post: operations["create_general_answer_jobs_general_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Job
+         * @description Read a job's status and, once done, its result.
+         *
+         *     Args:
+         *         job_id: Job id.
+         *         session: Open session.
+         *
+         *     Returns:
+         *         The job.
+         */
+        get: operations["read_job_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow Job
+         * @description Stream a job's progress as Server-Sent Events.
+         *
+         *     A finished job replays its stored events and the stream ends; a running job
+         *     streams new events as the pipeline writes them. A reconnecting browser sends
+         *     ``Last-Event-ID`` and receives only the events after it.
+         *
+         *     Args:
+         *         job_id: Job id.
+         *         session: Open session.
+         *         request: Current request (its app owns the engine).
+         *         last_event_id: ``seq`` of the last event the client already has.
+         *
+         *     Returns:
+         *         A ``text/event-stream`` response.
+         */
+        get: operations["follow_job_jobs__job_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -519,11 +612,54 @@ export interface components {
             /** Exam Date */
             exam_date?: string | null;
         };
+        /**
+         * GeneralAnswerCreate
+         * @description POST /jobs/general-answer body.
+         */
+        GeneralAnswerCreate: {
+            /** Question */
+            question: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * JobKind
+         * @description What a job runs.
+         * @enum {string}
+         */
+        JobKind: "general_answer";
+        /**
+         * JobPublic
+         * @description A job's state and, once done, its result.
+         */
+        JobPublic: {
+            /** Id */
+            id: number;
+            kind: components["schemas"]["JobKind"];
+            status: components["schemas"]["JobStatus"];
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            } | null;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /**
+         * JobStatus
+         * @description Lifecycle of a job: queued, then running, then done or failed.
+         * @enum {string}
+         */
+        JobStatus: "queued" | "running" | "done" | "failed";
         /**
          * LectureDetail
          * @description Lecture in single-item responses: metadata plus the transcript.
@@ -1824,6 +1960,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttemptResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_general_answer_jobs_general_answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneralAnswerCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPublic"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_job_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPublic"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_job_jobs__job_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "last-event-id"?: number;
+            };
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Validation Error */

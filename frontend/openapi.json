@@ -37,7 +37,7 @@
           "health"
         ],
         "summary": "Health Ai",
-        "description": "Report whether the AI service answers, without touching the database.\n\nArgs:\n    ai: AI service client.\n\nReturns:\n    ``{\"status\": \"ok\"}`` when the AI service is up.\n\nRaises:\n    HTTPException: 503 when the AI service is down or slow.",
+        "description": "Report whether the AI service answers, without touching the database.\n\nArgs:\n    make_ai: Opens an AI service client.\n\nReturns:\n    ``{\"status\": \"ok\"}`` when the AI service is up.\n\nRaises:\n    HTTPException: 503 when the AI service is down or slow.",
         "operationId": "health_ai_health_ai_get",
         "responses": {
           "200": {
@@ -1487,6 +1487,141 @@
           }
         }
       }
+    },
+    "/jobs/general-answer": {
+      "post": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Create General Answer",
+        "description": "Start a job that fetches a short general (non-lecture) answer.\n\nArgs:\n    body: The question.\n    session: Open session.\n    request: Current request (its app owns the engine).\n    background: Runs the job after the response is sent.\n    make_ai: Opens an AI service client.\n\nReturns:\n    The queued job; follow it at ``/jobs/{id}/events``.\n\nRaises:\n    HTTPException: 503 (no job created) when the AI service is down.",
+        "operationId": "create_general_answer_jobs_general_answer_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeneralAnswerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Read Job",
+        "description": "Read a job's status and, once done, its result.\n\nArgs:\n    job_id: Job id.\n    session: Open session.\n\nReturns:\n    The job.",
+        "operationId": "read_job_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}/events": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Follow Job",
+        "description": "Stream a job's progress as Server-Sent Events.\n\nA finished job replays its stored events and the stream ends; a running job\nstreams new events as the pipeline writes them. A reconnecting browser sends\n``Last-Event-ID`` and receives only the events after it.\n\nArgs:\n    job_id: Job id.\n    session: Open session.\n    request: Current request (its app owns the engine).\n    last_event_id: ``seq`` of the last event the client already has.\n\nReturns:\n    A ``text/event-stream`` response.",
+        "operationId": "follow_job_jobs__job_id__events_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "last-event-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1786,6 +1921,23 @@
         "title": "CourseUpdate",
         "description": "PATCH /courses/{id} body."
       },
+      "GeneralAnswerCreate": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "GeneralAnswerCreate",
+        "description": "POST /jobs/general-answer body."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1798,6 +1950,91 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "JobKind": {
+        "type": "string",
+        "enum": [
+          "general_answer"
+        ],
+        "title": "JobKind",
+        "description": "What a job runs."
+      },
+      "JobPublic": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/JobKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "result",
+          "error",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "JobPublic",
+        "description": "A job's state and, once done, its result."
+      },
+      "JobStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "running",
+          "done",
+          "failed"
+        ],
+        "title": "JobStatus",
+        "description": "Lifecycle of a job: queued, then running, then done or failed."
       },
       "LectureDetail": {
         "properties": {
