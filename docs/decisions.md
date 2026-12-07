@@ -27,3 +27,19 @@ Append one line per decision: date, decision, short reason. Never edit old lines
 | 2026-11-05 | One stage = one branch = one PR; stacked PRs merged oldest first with merge commits | Easy review |
 | 2026-11-23 | The repo is the project memory: `AGENTS.md`, `docs/plan.md`, `docs/decisions.md`, `docs/progress.json`, all public | Works for every tool and parallel session; graders may see it |
 | 2026-11-23 | No AI attribution in commits or PRs, enforced by a `commit-msg` hook | Owner rule |
+| 2026-11-26 | EX3 centrepiece: "your lecturer, searchable": Ask the lecture (cited answers), exam-hint radar, mock exam in the lecturer's style, Send to Hub, timestamp links | Uses the data only Kitzur has; makes the AI features evaluable |
+| 2026-11-26 | Retrieval (FTS5 trigram) runs in the backend; the AI service only receives the selected segments | Only the backend touches the database |
+| 2026-11-26 | Live progress comes from stored job events of real pipeline steps, each with a measured fact | No fabricated progress; auditable |
+| 2026-11-26 | Also in EX3: Cmd+K search, Daily 10 with streak heatmap, topic map. Dropped: text-to-speech | Owner choice |
+| 2026-11-26 | Zoom deep links only if the 3.0 spike proves HIT's player supports a start time | Not verified yet |
+| 2026-12-04 | No Zoom deep links in EX3: "▶ 34:12" opens the Hub transcript at that moment | The owner's spike could not open HIT's player at a start time |
+| 2026-12-04 | Send to Hub from the Kitzur extension removed from EX3 (backlog) | Graders cannot test it without HIT Zoom access; time goes to the mock exam |
+| 2026-12-04 | Unsupported questions answer "לא נאמר בהרצאות" plus a short general AI answer, labelled as not from the lectures and never cited | Still useful to the student, without passing AI knowledge off as the lecturer's |
+| 2026-12-04 | Mock exam is the EX3 centrepiece: first mode is pattern variants of the newest exams' questions; fresh questions on topics later | Course exams keep the same structure for years; variants are closest to the real exam and can be checked |
+| 2026-12-04 | Question model v2: exam, question, part, sub-part with points, "choose k of n" and a cap; stimuli stored as data (table, graph, string, LaTeX) and drawn by the frontend | Real exams (Algorithms 1) need all of these |
+| 2026-12-04 | Three answer types: `choice` and `final` graded by code, `rubric` self-graded against a model solution; no AI grading of free text. Supersedes "multiple choice and flashcards only" for practice | Keeps grading deterministic while covering proofs and math |
+| 2026-12-04 | Answer keys for computational parts come from a backend solver library (fixed code); without a solver the AI solves twice and a mismatch drops the part | AI-generated math is often wrong |
+| 2026-12-04 | One exam template per course, from the newest exam, older exams weigh less; the owner confirms it | Formats change slowly over years |
+| 2026-12-04 | Real exams stay in `private/`; committed evals and demo data use synthetic exams in the same structure; evals run offline by replaying recorded outputs | Rule 7; graders run evals without a key |
+| 2026-12-04 | The AI service joins Compose in 3.1 and basic CI comes right after it | Catch integration and regression problems early, not in the last week |
+| 2026-12-06 | Graders see the mock exam on a seeded synthetic "Algorithms 1 (demo)" course: synthetic lecture segments and a synthetic past exam in the real structure, next to the EASS course | The EASS course has no past exam; real exams and transcripts stay private |
