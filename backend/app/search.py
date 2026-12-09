@@ -201,6 +201,19 @@ def _prune_weak_tail(hits: list[tuple[int, int, float]]) -> list[tuple[int, int,
     return strong if len(strong) >= 2 else hits
 
 
+def _token_pattern(token: str) -> re.Pattern[str]:
+    """Compile a matcher for one token: whole-word for ASCII, substring for Hebrew.
+
+    Args:
+        token: Lowercase query token.
+
+    Returns:
+        Case-insensitive compiled pattern.
+    """
+    pattern = rf"\b{re.escape(token)}\b" if token.isascii() else re.escape(token)
+    return re.compile(pattern, re.IGNORECASE)
+
+
 def _scan_hits(
     lectures: list[Lecture], tokens: list[str], limit: int
 ) -> list[tuple[int, int, float]]:
@@ -217,11 +230,7 @@ def _scan_hits(
     Returns:
         Hits ranked by how many tokens a segment contains (score is minus that count).
     """
-    patterns = [
-        re.compile(rf"\b{re.escape(t)}\b" if t.isascii() else re.escape(t), re.IGNORECASE)
-        for t in tokens
-        if len(t) >= FALLBACK_MIN
-    ]
+    patterns = [_token_pattern(t) for t in tokens if len(t) >= FALLBACK_MIN]
     hits: list[tuple[int, int, float]] = []
     for lecture in lectures:
         assert lecture.id is not None
@@ -231,6 +240,56 @@ def _scan_hits(
                 hits.append((lecture.id, i, -float(found)))
     hits.sort(key=lambda h: h[2])
     return hits[:limit]
+
+
+def _merge_short_hits(
+    fts_hits: list[tuple[int, int, float]],
+    lectures: list[Lecture],
+    tokens: list[str],
+    short: list[str],
+    limit: int,
+) -> list[tuple[int, int, float]]:
+    """Merge 2-char token matches ahead of FTS-only hits so short terms are not dropped.
+
+    Developer note: FTS5 trigram skips tokens shorter than 3 characters, so a query like
+    "מה המרצה אמר על AI?" would otherwise match only the longer Hebrew filler words.
+
+    Args:
+        fts_hits: Ranked hits from the trigram index.
+        lectures: Lectures in scope.
+        tokens: All query tokens.
+        short: Tokens of length 2 that the trigram index could not match.
+        limit: Maximum combined hits.
+
+    Returns:
+        Deduplicated hits with short-token matches prioritized by total token overlap.
+    """
+    short_patterns = [_token_pattern(t) for t in short]
+    other_patterns = [_token_pattern(t) for t in tokens if len(t) >= TRIGRAM_MIN]
+    fts_scores = {(lec, idx): score for lec, idx, score in fts_hits}
+
+    short_hits: list[tuple[int, int, float]] = []
+    for lecture in lectures:
+        assert lecture.id is not None
+        for i, seg in enumerate(lecture.segments):
+            short_count = sum(p.search(seg["text"]) is not None for p in short_patterns)
+            if not short_count:
+                continue
+            other_count = sum(p.search(seg["text"]) is not None for p in other_patterns)
+            # Negative score keeps the strongest-first convention; FTS BM25 breaks ties.
+            tie = fts_scores.get((lecture.id, i), 0.0) * 1e-4
+            short_hits.append((lecture.id, i, -float(short_count + other_count) + tie))
+
+    if not short_hits:
+        return fts_hits
+    short_hits.sort(key=lambda h: h[2])
+    seen = {(lec, idx) for lec, idx, _ in short_hits[:limit]}
+    combined = list(short_hits[:limit])
+    for hit in fts_hits:
+        if (hit[0], hit[1]) not in seen:
+            combined.append(hit)
+            seen.add((hit[0], hit[1]))
+    return combined[:limit]
 
 
 def window(text_: str, tokens: list[str], threshold: int) -> str:
@@ -307,13 +366,17 @@ def search_segments(
     if not tokens:
         return []
     hits = _prune_weak_tail(_fts_hits(session, course_id, tokens, lecture_id, limit * 3))
+    short = [t for t in tokens if FALLBACK_MIN <= len(t) < TRIGRAM_MIN]
     lectures: dict[int, Lecture] = {}
-    if not hits:
+    if not hits or short:
         scope = select(Lecture).where(Lecture.course_id == course_id)
         if lecture_id is not None:
             scope = scope.where(Lecture.id == lecture_id)
         lectures = {lec.id: lec for lec in session.exec(scope) if lec.id is not None}
-        hits = _scan_hits(list(lectures.values()), tokens, limit * 3)
+        if not hits:
+            hits = _scan_hits(list(lectures.values()), tokens, limit * 3)
+        elif short:
+            hits = _merge_short_hits(hits, list(lectures.values()), tokens, short, limit * 3)
 
     found: list[RetrievedSegment] = []
     used = 0

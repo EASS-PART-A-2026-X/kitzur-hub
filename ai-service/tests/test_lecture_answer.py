@@ -9,7 +9,12 @@ from pydantic import TypeAdapter
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 
-from app.agents import OFFLINE_UNSUPPORTED_MARKER, lecture_agent
+from app.agents import (
+    OFFLINE_UNSUPPORTED_MARKER,
+    build_model_settings,
+    lecture_agent,
+    resolve_model_name,
+)
 from app.schemas import MAX_SEGMENTS, LectureStreamEvent
 
 EVENTS = TypeAdapter(LectureStreamEvent)
@@ -208,3 +213,29 @@ def test_invalid_request_is_422(client: TestClient, body: dict) -> None:
     """Bad input is rejected before any model run."""
     with lecture_agent.override(model=FunctionModel(lambda *_: pytest.fail("model called"))):
         assert client.post("/answer/lecture", json=body).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (None, "test"),
+        ("", "test"),
+        ("test", "test"),
+        ("z-ai/glm-5.3-flash", "openrouter:z-ai/glm-5.3-flash"),
+        (" openrouter:z-ai/glm-5.3-flash ", "openrouter:z-ai/glm-5.3-flash"),
+        ("openai:gpt-5-mini", "openai:gpt-5-mini"),
+    ],
+)
+def test_resolve_model_name_normalizes_openrouter_slugs(raw: str | None, expected: str) -> None:
+    """Bare OpenRouter slugs gain the ``openrouter:`` prefix; explicit providers stay untouched."""
+    assert resolve_model_name(raw) == expected
+
+
+def test_build_model_settings_caps_openrouter_reasoning() -> None:
+    """OpenRouter requests cap reasoning effort to low; other models keep plain max_tokens."""
+    or_settings = build_model_settings("openrouter:z-ai/glm-5.3-flash", 2000)
+    assert or_settings["max_tokens"] == 2000
+    assert or_settings.get("openrouter_reasoning") == {"effort": "low"}
+
+    test_settings = build_model_settings("test", 1000)
+    assert test_settings == {"max_tokens": 1000}

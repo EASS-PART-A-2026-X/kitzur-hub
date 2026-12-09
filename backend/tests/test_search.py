@@ -144,6 +144,25 @@ def test_short_latin_tokens_match_whole_words_only(client: TestClient, course_id
     assert search(engine, course_id, "AI") == [(lec, 1)]
 
 
+def test_short_tokens_are_not_dropped_when_longer_words_also_match(
+    client: TestClient, course_id: int
+) -> None:
+    """A 2-char term like AI still ranks first even when longer filler words hit FTS5."""
+    engine = engine_of(client)
+    lec = add_lecture(
+        engine,
+        course_id,
+        [
+            "המרצה אמר שלום",
+            "המרצה אמר משהו על האמריקאי",
+            "בקורס הזה עובדים עם AI בכל תרגיל",
+        ],
+    )
+
+    hits = search(engine, course_id, "מה המרצה אמר על AI בקורס?")
+    assert hits[0] == (lec, 2)
+
+
 def test_geresh_and_gershayim_stay_inside_hebrew_words(client: TestClient, course_id: int) -> None:
     """צ'אט and מנכ"ל are single tokens, so they match their segment, not 2-letter junk."""
     assert tokenize("מה זה צ'אט של מנכ\"ל?") == ["צ'אט", 'מנכ"ל']
