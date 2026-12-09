@@ -1,0 +1,348 @@
+"""Lecture transcript search: SQLite FTS5 trigram index, sync helpers, and windowed retrieval.
+
+Developer note: the trigram tokenizer matches any 3-character substring, so a Hebrew
+query word finds the same word with prefixes (``ב``, ``ל``, ``ה``) or suffixes attached,
+which a word tokenizer would miss.
+"""
+
+import re
+from dataclasses import dataclass
+
+from sqlalchemy import Engine, text
+from sqlmodel import Session, col, select
+
+from app.models import Lecture
+
+FTS_DDL = """
+CREATE VIRTUAL TABLE IF NOT EXISTS segment_fts USING fts5(
+    text,
+    course_id UNINDEXED,
+    lecture_id UNINDEXED,
+    seg_index UNINDEXED,
+    tokenize='trigram'
+)
+"""
+
+STOP_WORDS = frozenset(
+    {
+        "מה", "מי", "איך", "למה", "מתי", "איפה", "האם", "את", "של", "על", "עם", "אל", "או",
+        "גם", "כי", "אם", "זה", "זו", "זאת", "הוא", "היא", "הם", "הן", "יש", "אין", "לא", "כן",
+        "כל", "רק", "עוד", "כמו", "אבל", "אז", "אני", "אתה", "אנחנו", "the", "is", "are",
+        "what", "how", "why", "and", "or", "in", "on", "of", "to", "for", "a", "an",
+    }
+)  # fmt: skip
+# Geresh and gershayim stay inside Hebrew words (צ'אט, מנכ"ל) instead of splitting them.
+WORD = re.compile(r"[א-ת]+(?:['\"׳״][א-ת]+)*|[A-Za-z0-9]+")
+TRIGRAM_MIN = 3
+FALLBACK_MIN = 2
+# A hit whose BM25 magnitude is below this share of the best one is noise.
+WEAK_TAIL_RATIO = 0.25
+WINDOW_BEFORE = 400
+WINDOW_AFTER = 500
+ELLIPSIS = "..."
+
+
+@dataclass(frozen=True)
+class RetrievedSegment:
+    """One transcript segment selected for a question, with a prompt-sized excerpt."""
+
+    lecture_id: int
+    lecture_title: str
+    seg_index: int
+    start_sec: float
+    end_sec: float
+    speaker: str
+    excerpt: str
+    score: float
+
+
+def format_time(seconds: float) -> str:
+    """Format seconds from the start of a recording as a compact timestamp.
+
+    Args:
+        seconds: Offset in seconds.
+
+    Returns:
+        ``MM:SS``, or ``H:MM:SS`` from one hour on.
+    """
+    total = int(seconds)
+    hours, rest = divmod(total, 3600)
+    minutes, secs = divmod(rest, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes:02d}:{secs:02d}"
+
+
+def tokenize(query: str) -> list[str]:
+    """Split a question into unique lowercase search words without stop words.
+
+    Args:
+        query: Free-text question.
+
+    Returns:
+        Words in first-seen order.
+    """
+    words = (w.lower() for w in WORD.findall(query))
+    return list(dict.fromkeys(w for w in words if w not in STOP_WORDS))
+
+
+def ensure_search_index(engine: Engine) -> None:
+    """Create ``segment_fts`` if missing and index every lecture that has no rows yet.
+
+    Developer note: the backfill lets an existing ``app.db`` from before this table
+    existed upgrade on startup without being deleted.
+
+    Args:
+        engine: Database engine.
+    """
+    with Session(engine) as session:
+        session.connection().exec_driver_sql(FTS_DDL)
+        indexed = {
+            row[0]
+            for row in session.connection().execute(
+                text("SELECT DISTINCT lecture_id FROM segment_fts")
+            )
+        }
+        for lecture in session.exec(select(Lecture).where(col(Lecture.id).not_in(indexed))):
+            index_lecture(session, lecture)
+        session.commit()
+
+
+def index_lecture(session: Session, lecture: Lecture) -> None:
+    """Replace a lecture's index rows inside the caller's transaction.
+
+    Args:
+        session: Open session; the caller commits.
+        lecture: Lecture with an assigned id.
+    """
+    assert lecture.id is not None
+    delete_lecture_index(session, lecture.id)
+    rows = [
+        {"text": seg["text"], "course_id": lecture.course_id, "lecture_id": lecture.id, "i": i}
+        for i, seg in enumerate(lecture.segments)
+    ]
+    if rows:
+        session.connection().execute(
+            text(
+                "INSERT INTO segment_fts (text, course_id, lecture_id, seg_index) "
+                "VALUES (:text, :course_id, :lecture_id, :i)"
+            ),
+            rows,
+        )
+
+
+def delete_lecture_index(session: Session, lecture_id: int) -> None:
+    """Remove a lecture's index rows (FTS5 tables ignore ``ON DELETE CASCADE``).
+
+    Args:
+        session: Open session; the caller commits.
+        lecture_id: Lecture id.
+    """
+    session.connection().execute(
+        text("DELETE FROM segment_fts WHERE lecture_id = :id"), {"id": lecture_id}
+    )
+
+
+def delete_course_index(session: Session, course_id: int) -> None:
+    """Remove every index row of a course.
+
+    Args:
+        session: Open session; the caller commits.
+        course_id: Course id.
+    """
+    session.connection().execute(
+        text("DELETE FROM segment_fts WHERE course_id = :id"), {"id": course_id}
+    )
+
+
+def _fts_hits(
+    session: Session, course_id: int, tokens: list[str], lecture_id: int | None, limit: int
+) -> list[tuple[int, int, float]]:
+    """Rank segments by BM25 over an ``OR`` of the trigram-sized tokens.
+
+    Args:
+        session: Open session.
+        course_id: Course to search in.
+        tokens: Query words.
+        lecture_id: Optional single lecture scope.
+        limit: Maximum candidates.
+
+    Returns:
+        ``(lecture_id, seg_index, score)`` rows, strongest first (most negative score).
+    """
+    terms = [t for t in tokens if len(t) >= TRIGRAM_MIN]
+    if not terms:
+        return []
+    match = " OR ".join('"' + t.replace('"', '""') + '"' for t in terms)
+    sql = (
+        "SELECT lecture_id, seg_index, bm25(segment_fts) AS score FROM segment_fts "
+        "WHERE segment_fts MATCH :match AND course_id = :course_id"
+    )
+    params: dict[str, object] = {"match": match, "course_id": course_id, "limit": limit}
+    if lecture_id is not None:
+        sql += " AND lecture_id = :lecture_id"
+        params["lecture_id"] = lecture_id
+    sql += " ORDER BY score LIMIT :limit"
+    rows = session.connection().execute(text(sql), params)
+    return [(int(lec), int(idx), float(score)) for lec, idx, score in rows]
+
+
+def _prune_weak_tail(hits: list[tuple[int, int, float]]) -> list[tuple[int, int, float]]:
+    """Drop hits far weaker than the best one, when at least two strong hits remain.
+
+    Args:
+        hits: Ranked hits, strongest first.
+
+    Returns:
+        The hits worth sending to the model.
+    """
+    if not hits:
+        return hits
+    floor = abs(hits[0][2]) * WEAK_TAIL_RATIO
+    strong = [h for h in hits if abs(h[2]) >= floor]
+    return strong if len(strong) >= 2 else hits
+
+
+def _scan_hits(
+    lectures: list[Lecture], tokens: list[str], limit: int
+) -> list[tuple[int, int, float]]:
+    """Case-insensitive scan for tokens too short for the trigram index.
+
+    Developer note: Latin tokens must match whole words, or ``ai`` would hit "again" and
+    ``pr`` would hit "print". Hebrew tokens stay substrings because of attached prefixes.
+
+    Args:
+        lectures: Lectures in scope.
+        tokens: Query words.
+        limit: Maximum hits.
+
+    Returns:
+        Hits ranked by how many tokens a segment contains (score is minus that count).
+    """
+    patterns = [
+        re.compile(rf"\b{re.escape(t)}\b" if t.isascii() else re.escape(t), re.IGNORECASE)
+        for t in tokens
+        if len(t) >= FALLBACK_MIN
+    ]
+    hits: list[tuple[int, int, float]] = []
+    for lecture in lectures:
+        assert lecture.id is not None
+        for i, seg in enumerate(lecture.segments):
+            found = sum(p.search(seg["text"]) is not None for p in patterns)
+            if found:
+                hits.append((lecture.id, i, -float(found)))
+    hits.sort(key=lambda h: h[2])
+    return hits[:limit]
+
+
+def window(text_: str, tokens: list[str], threshold: int) -> str:
+    """Cut a long segment down to the part around the first query word.
+
+    Args:
+        text_: Segment text.
+        tokens: Query words.
+        threshold: Texts up to this length are returned whole.
+
+    Returns:
+        The text, or a word-aligned slice around the match with ``...`` where trimmed.
+    """
+    if len(text_) <= threshold:
+        return text_
+    lowered = text_.lower()
+    positions = [p for p in (lowered.find(t) for t in tokens) if p >= 0]
+    pos = min(positions, default=0)
+    start = max(0, pos - WINDOW_BEFORE)
+    end = min(len(text_), pos + WINDOW_AFTER)
+    if start > 0:
+        space = text_.find(" ", start, pos)
+        start = space + 1 if space >= 0 else start
+    if end < len(text_):
+        space = text_.rfind(" ", pos, end)
+        end = space if space > pos else end
+    prefix = ELLIPSIS if start > 0 else ""
+    suffix = ELLIPSIS if end < len(text_) else ""
+    return prefix + text_[start:end].strip() + suffix
+
+
+def _cut(excerpt: str, size: int) -> str:
+    """Shorten an excerpt to at most ``size`` characters at a word boundary.
+
+    Args:
+        excerpt: Excerpt text.
+        size: Maximum length including the trailing ``...``.
+
+    Returns:
+        The shortened excerpt.
+    """
+    body = excerpt[: size - len(ELLIPSIS)]
+    space = body.rfind(" ")
+    if space > 0:
+        body = body[:space]
+    return body.rstrip() + ELLIPSIS
+
+
+def search_segments(
+    session: Session,
+    course_id: int,
+    query: str,
+    *,
+    lecture_id: int | None = None,
+    limit: int = 5,
+    max_total_chars: int = 4500,
+    window_threshold: int = 900,
+) -> list[RetrievedSegment]:
+    """Find the transcript segments most relevant to a question, sized for a prompt.
+
+    Args:
+        session: Open session.
+        course_id: Course to search in.
+        query: The student question.
+        lecture_id: Optional single lecture scope.
+        limit: Maximum segments returned.
+        max_total_chars: Budget for the sum of excerpt lengths.
+        window_threshold: Segments longer than this are windowed around the match.
+
+    Returns:
+        Up to ``limit`` segments, strongest first, within ``max_total_chars``.
+    """
+    tokens = tokenize(query)
+    if not tokens:
+        return []
+    hits = _prune_weak_tail(_fts_hits(session, course_id, tokens, lecture_id, limit * 3))
+    lectures: dict[int, Lecture] = {}
+    if not hits:
+        scope = select(Lecture).where(Lecture.course_id == course_id)
+        if lecture_id is not None:
+            scope = scope.where(Lecture.id == lecture_id)
+        lectures = {lec.id: lec for lec in session.exec(scope) if lec.id is not None}
+        hits = _scan_hits(list(lectures.values()), tokens, limit * 3)
+
+    found: list[RetrievedSegment] = []
+    used = 0
+    for lec_id, idx, score in hits[:limit]:
+        lecture = lectures.get(lec_id) or session.get(Lecture, lec_id)
+        if lecture is None or idx >= len(lecture.segments):
+            continue
+        lectures[lec_id] = lecture
+        seg = lecture.segments[idx]
+        excerpt = window(seg["text"], tokens, window_threshold)
+        room = max_total_chars - used
+        last = len(excerpt) > room
+        if last:
+            if found and room < 2 * len(ELLIPSIS) + 1:
+                break
+            excerpt = _cut(excerpt, room)
+        found.append(
+            RetrievedSegment(
+                lecture_id=lec_id,
+                lecture_title=lecture.title,
+                seg_index=idx,
+                start_sec=float(seg["start_sec"]),
+                end_sec=float(seg["end_sec"]),
+                speaker=str(seg["speaker"]),
+                excerpt=excerpt,
+                score=score,
+            )
+        )
+        used += len(excerpt)
+        if last:
+            break
+    return found

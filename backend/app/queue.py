@@ -33,6 +33,7 @@ class Lease:
     kind: JobKind
     input: dict[str, Any]
     started_at: datetime
+    course_id: int | None = None
 
 
 def utcnow() -> datetime:
@@ -287,7 +288,12 @@ def claim(engine: Engine, worker: str, settings: QueueSettings, clock: Clock) ->
             started_at=now,
         )
         .returning(
-            col(Job.id), col(Job.attempt), col(Job.kind), col(Job.input), col(Job.started_at)
+            col(Job.id),
+            col(Job.attempt),
+            col(Job.kind),
+            col(Job.input),
+            col(Job.started_at),
+            col(Job.course_id),
         )
     )
     with Session(engine) as session:
@@ -295,7 +301,7 @@ def claim(engine: Engine, worker: str, settings: QueueSettings, clock: Clock) ->
         if row is None:
             session.rollback()
             return None
-        job_id, attempt, kind, job_input, started_at = row
+        job_id, attempt, kind, job_input, started_at, course_id = row
         assert job_id is not None and started_at is not None
         _append_events(session, job_id, now, ("attempt_started", {"attempt": attempt}))
         session.commit()
@@ -306,6 +312,7 @@ def claim(engine: Engine, worker: str, settings: QueueSettings, clock: Clock) ->
         kind=kind,
         input=job_input,
         started_at=started_at,
+        course_id=course_id,
     )
 
 

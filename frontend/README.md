@@ -22,6 +22,14 @@ Each folder has one job so UI components stay clean and easy to test:
 - **One `<QueryState>` wrapper:** Every data view handles loading, error with retry, empty state with next step, and content the same way.
 - **`dirOf(text)` instead of `dir="auto"`:** Mixed Hebrew/English strings that start with an English word (like "BFS אלגוריתם") render backwards under `dir="auto"`. `lib/text.ts` picks RTL whenever the text contains Hebrew.
 - **Same-origin `/api` behind nginx:** No CORS setup needed, and tests can verify real proxy failures (like a 502 when the backend stops).
+- **Queue and AI errors get their own messages:** `429` becomes `rate_limited` ("queue is full, wait a few seconds"), and a `503` with FastAPI's JSON `detail` becomes `service_unavailable` (AI service down). A `502`/`503`/`504` without `detail` came from nginx, so it stays `unreachable` (or `unknown_outcome` for a write that timed out).
+
+## Ask the lecture
+
+- **Ask tab (`pages/AskTab.tsx`):** Sits next to "הרצאות". The student asks across all lectures or one (`?lectureId=` prefills it). Submit stays disabled while a course question is queued or running, so impatient clicks never start a second paid AI job.
+- **Live progress (`useJobEvents` in `hooks/useAskLecture.ts`):** Opens an `EventSource` on `/api/jobs/{id}/events`. The backend sends named events, so each type has its own listener (`onmessage` would see nothing). Only measured facts are shown (segments found, characters received), never a fake percentage. A new `attempt_started` clears the failed attempt's steps, and `chars_received` updates in place.
+- **Reload reconnect:** The running job is read from `GET /jobs`, not kept in local state, so a reload or a second tab reconnects and the stream replays every stored event. If the browser gives up on the stream (nginx `502` during a restart), the hook refetches and reopens it after a short wait.
+- **Transcript deep links:** Citation chips (`▶ MM:SS`) open `/lectures/:id?seg=<index>`; `?t=<seconds>` picks the block at that time. `LecturePage` renders enough blocks to reach the target (even past the first 200), clears the search, scrolls to it and highlights it (`data-highlighted="true"`).
 
 ## Local commands
 

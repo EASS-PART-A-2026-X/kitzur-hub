@@ -13,12 +13,20 @@ from app.ai_client import (
     AIClient,
     AIServiceBadOutput,
     AIServiceUnavailable,
+    LectureResult,
     Progress,
     Result,
     Started,
+    ValidatorRetry,
 )
 from app.models import JobKind
 from app.queue import Clock, Lease, QueueSettings
+from app.search import RetrievedSegment, format_time, search_segments
+
+# Mirrors MAX_CITATIONS and QUOTE_MAX in ai-service/app/schemas.py.
+MAX_CITATIONS = 3
+QUOTE_MAX = 120
+QUOTE_TRIM = ".…\"'״׳ "
 
 
 class JobError(Exception):
@@ -124,6 +132,228 @@ def general_answer(ctx: Context) -> PipelineResult:
     )
 
 
+def _clip(text: str) -> str:
+    """Shorten text to ``QUOTE_MAX`` characters at a word boundary.
+
+    Args:
+        text: Verbatim lecture text.
+
+    Returns:
+        The text, or its longest word-aligned prefix that fits.
+    """
+    if len(text) <= QUOTE_MAX:
+        return text
+    head = text[:QUOTE_MAX]
+    space = head.rfind(" ")
+    return head[:space] if space > 0 else head
+
+
+def grounded_quote(quote: str, excerpt: str) -> str:
+    """Return the model's quote only if the lecturer really said it, else a slice of the excerpt.
+
+    Developer note: the chip shows the quote as the lecturer's words, so a paraphrase or an
+    invented sentence must never be saved as one. Whitespace, ellipses and quote marks are
+    normalized first so a faithful quote with different spacing still counts.
+
+    Args:
+        quote: Quote from the model.
+        excerpt: Excerpt that was sent to the model for this segment.
+
+    Returns:
+        A verbatim piece of the excerpt, at most ``QUOTE_MAX`` characters.
+    """
+    source = " ".join(excerpt.split()).strip(QUOTE_TRIM)
+    cleaned = " ".join(quote.split()).strip(QUOTE_TRIM)
+    return _clip(cleaned if cleaned and cleaned in source else source)
+
+
+def validate_lecture_result(
+    raw: LectureResult, segment_map: dict[str, RetrievedSegment]
+) -> dict[str, Any]:
+    """Check a grounded answer against the retrieved segments and resolve its citations.
+
+    Developer note: the AI service validates citations too, but this is the source of
+    truth. A model that invents a segment ref, or attaches citations to an answer it
+    says the lectures do not support, must never reach the saved result. A quote that is
+    not in the excerpt is replaced by a verbatim slice of it.
+
+    Args:
+        raw: The model's final result.
+        segment_map: Segments sent to the model, by their opaque ref (``S1``...).
+
+    Returns:
+        The job result: ``supported``, ``answer``, resolved ``citations``, ``general_answer``.
+
+    Raises:
+        JobError: ``ai_bad_output`` for a malformed result, ``invalid_citation`` for a ref
+            that was never sent. Neither is retryable.
+    """
+    if not raw.supported:
+        if not (raw.general_answer and raw.general_answer.strip()):
+            raise JobError(
+                "ai_bad_output", "Unsupported answer missing general fallback", retryable=False
+            )
+        return {
+            "supported": False,
+            "answer": None,
+            "citations": [],
+            "general_answer": raw.general_answer.strip(),
+        }
+
+    if not (raw.answer and raw.answer.strip()) or not 1 <= len(raw.citations) <= MAX_CITATIONS:
+        raise JobError(
+            "ai_bad_output", "Supported answer needs text and 1 to 3 citations", retryable=False
+        )
+    resolved: list[dict[str, Any]] = []
+    seen: set[tuple[int, int]] = set()
+    for citation in raw.citations:
+        seg = segment_map.get(citation.segment_ref)
+        if seg is None:
+            raise JobError(
+                "invalid_citation",
+                f"Citation references unknown segment {citation.segment_ref!r}",
+                retryable=False,
+            )
+        key = (seg.lecture_id, seg.seg_index)
+        if key in seen:
+            continue
+        seen.add(key)
+        resolved.append(
+            {
+                "lecture_id": seg.lecture_id,
+                "lecture_title": seg.lecture_title,
+                "seg_index": seg.seg_index,
+                "start_sec": seg.start_sec,
+                "end_sec": seg.end_sec,
+                "speaker": seg.speaker,
+                "quote": grounded_quote(citation.quote, seg.excerpt),
+            }
+        )
+    return {
+        "supported": True,
+        "answer": raw.answer.strip(),
+        "citations": resolved,
+        "general_answer": None,
+    }
+
+
+def _general_fallback(ctx: Context, ai: AIClient, question: str) -> PipelineResult:
+    """Answer from general knowledge when retrieval found nothing in the lectures.
+
+    Args:
+        ctx: Pipeline execution context.
+        ai: Open AI client.
+        question: The student question.
+
+    Returns:
+        An unsupported result carrying only ``general_answer``.
+    """
+    answer = ""
+    for item in ai.stream_general_answer(question):
+        match item:
+            case Started():
+                ctx.event("ai_request_sent", model=item.model, mode="general")
+            case Progress():
+                ctx.event("chars_received", chars=item.chars)
+            case Result():
+                answer = item.answer
+    return PipelineResult(
+        result={"supported": False, "answer": None, "citations": [], "general_answer": answer},
+        event_type="answer_saved",
+        event_facts={"supported": False, "citations": 0, "chars": len(answer)},
+    )
+
+
+def _grounded_answer(
+    ctx: Context, ai: AIClient, question: str, hits: list[RetrievedSegment]
+) -> PipelineResult:
+    """Answer from the retrieved segments and validate the citations.
+
+    Args:
+        ctx: Pipeline execution context.
+        ai: Open AI client.
+        question: The student question.
+        hits: Retrieved segments, strongest first.
+
+    Returns:
+        The validated result.
+
+    Raises:
+        JobError: Validation failed.
+    """
+    segment_map = {f"S{i}": seg for i, seg in enumerate(hits, start=1)}
+    payload = [
+        {
+            "ref": ref,
+            "time": format_time(seg.start_sec),
+            "speaker": seg.speaker,
+            "text": seg.excerpt,
+        }
+        for ref, seg in segment_map.items()
+    ]
+    raw: LectureResult | None = None
+    for item in ai.stream_lecture_answer(question, payload):
+        match item:
+            case Started():
+                ctx.event("ai_request_sent", model=item.model, mode="lecture")
+            case Progress():
+                ctx.event("chars_received", chars=item.chars)
+            case ValidatorRetry():
+                ctx.event("validator_retry", retry=item.retry, reason=item.reason)
+            case LectureResult():
+                raw = item
+    assert raw is not None, "the client raises when a stream ends without a result"
+    validated = validate_lecture_result(raw, segment_map)
+    return PipelineResult(
+        result=validated,
+        event_type="answer_saved",
+        event_facts={
+            "supported": validated["supported"],
+            "citations": len(validated["citations"]),
+            "chars": len(validated["answer"] or validated["general_answer"] or ""),
+        },
+    )
+
+
+def ask_lecture(ctx: Context) -> PipelineResult:
+    """Answer a course question from its lectures, or from general knowledge when they lack it.
+
+    Developer note: with zero retrieval hits the grounded prompt is skipped entirely and
+    the cheaper general endpoint is called, so no tokens are spent on empty context.
+
+    Args:
+        ctx: Pipeline execution context; input holds ``question`` and ``lecture_id``.
+
+    Returns:
+        The validated answer and ``answer_saved`` final event descriptor.
+
+    Raises:
+        JobError: Mapped from AI outages (retryable), contract breaks, bad citations, or timeouts.
+    """
+    question = ctx.lease.input["question"]
+    lecture_id = ctx.lease.input.get("lecture_id")
+    course_id = ctx.lease.course_id
+    assert course_id is not None
+    with Session(ctx.engine) as session:
+        hits = search_segments(session, course_id, question, lecture_id=lecture_id)
+    ctx.event("segments_retrieved", segments=len(hits), lectures=len({h.lecture_id for h in hits}))
+
+    ai = ctx.make_ai()
+    try:
+        if not hits:
+            return _general_fallback(ctx, ai, question)
+        return _grounded_answer(ctx, ai, question, hits)
+    except AIServiceUnavailable as exc:
+        raise JobError("ai_unavailable", "AI service unavailable", retryable=True) from exc
+    except AIServiceBadOutput as exc:
+        raise JobError(
+            "ai_bad_output", "AI service returned invalid output", retryable=False
+        ) from exc
+    finally:
+        ai.close()
+
+
 PIPELINES: dict[JobKind, Pipeline] = {
     JobKind.GENERAL_ANSWER: Pipeline(run=general_answer, retry_safe=True, timeout_seconds=120),
+    JobKind.ASK_LECTURE: Pipeline(run=ask_lecture, retry_safe=True, timeout_seconds=120),
 }

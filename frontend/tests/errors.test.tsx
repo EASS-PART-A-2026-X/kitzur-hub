@@ -1,9 +1,25 @@
 /**
  * Error classification in the API layer.
  */
+import { renderHook } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { ApiError, fromNetworkFailure, fromResponse } from "../src/api/errors";
-import { shouldRetry } from "../src/app/queryClient";
+import { Providers } from "../src/app/Providers";
+import { createQueryClient, shouldRetry } from "../src/app/queryClient";
+import { useErrorMessage } from "../src/hooks/useErrorMessage";
+
+/**
+ * App providers (i18n included) for hook tests.
+ *
+ * @param props Children to wrap.
+ * @returns The wrapped children.
+ */
+const Wrapper = ({ children }: { children: ReactNode }) => (
+  <Providers queryClient={createQueryClient()} env="test">
+    {children}
+  </Providers>
+);
 
 const FASTAPI_422 = {
   detail: [
@@ -60,6 +76,32 @@ describe("gateway errors from the proxy", () => {
 
   it("keeps a backend's own 502 (JSON detail) as a server error", () => {
     expect(fromResponse(502, { detail: "AI returned invalid data" }).kind).toBe("server");
+  });
+});
+
+describe("queue and AI service errors", () => {
+  it("maps 429 to rate_limited and a FastAPI 503 to service_unavailable", () => {
+    expect(fromResponse(429, { detail: "Job queue is full" }, "POST").kind).toBe("rate_limited");
+    expect(fromResponse(503, { detail: "AI service unavailable" }, "POST").kind).toBe(
+      "service_unavailable",
+    );
+  });
+
+  it("keeps a proxy 502/503 without detail as unreachable", () => {
+    expect(fromResponse(503, "<html>Service Unavailable</html>", "POST").kind).toBe("unreachable");
+    expect(fromResponse(502, "<html>Bad Gateway</html>", "POST").kind).toBe("unreachable");
+  });
+
+  it("gives each kind its own Hebrew message", () => {
+    const { result } = renderHook(() => useErrorMessage(), { wrapper: Wrapper });
+    const message = (error: ApiError) => result.current(error).summary;
+    expect(message(fromResponse(429, { detail: "full" }))).toBe(
+      "התור מלא כרגע. המתינו כמה שניות ונסו שוב.",
+    );
+    expect(message(fromResponse(503, { detail: "AI service unavailable" }))).toBe(
+      "שירות ה-AI לא זמין כרגע. נסו שוב מאוחר יותר.",
+    );
+    expect(message(fromResponse(503, undefined))).toBe("השרת לא זמין כרגע. בדקו שהוא רץ ונסו שוב.");
   });
 });
 

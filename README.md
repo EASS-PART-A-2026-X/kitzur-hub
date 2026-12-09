@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-66%25%20%2821%2F32%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 5/16 · next: 3.4 Ask the lecture: FTS5 trigram retrieval, cited answers, labelled general answer when unsupported
+[![progress](https://img.shields.io/badge/progress-69%25%20%2822%2F32%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 6/16 · next: 3.5 Question model v2 + Practice: parts, stimuli (table, graph, LaTeX), choice / final / rubric
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -136,10 +136,10 @@ Each guard below was removed once to confirm that a test fails without it.
 
 | Guard | Test that fails |
 |---|---|
-| A write with no reply is "maybe saved", not "server down" (`api/errors.ts`) | `errors.test.ts`, `tasks-tab.test.tsx` |
+| A write with no reply is "maybe saved", not "server down" (`api/errors.ts`) | `errors.test.tsx`, `tasks-tab.test.tsx` |
 | Lists refresh after a write, even a failed one (`hooks/useTasks.ts`) | `tasks-tab.test.tsx` |
 | Server validation errors appear on the form field (`hooks/useServerErrors.ts`) | `courses-page.test.tsx` |
-| 404 and 422 are never retried (`app/queryClient.ts`) | `errors.test.ts` |
+| 404 and 422 are never retried (`app/queryClient.ts`) | `errors.test.tsx` |
 | Deadlines use the Israeli calendar day (`lib/dates.ts`) | `dates.test.ts` |
 | Mixed Hebrew/English text renders right to left (`lib/text.ts`) | `text.test.ts` |
 | The server, not the client, grades answers (`routers/questions.py`) | `test_questions.py` |
@@ -152,6 +152,8 @@ Each guard below was removed once to confirm that a test fails without it.
 | An unhandled pipeline crash fails the job without killing the worker (`worker.py`) | `test_worker.py` (`test_crash_fails_the_job_and_the_loop_survives`) |
 | Startup recovers jobs left running by a prior boot (`main.py` lifespan) | `test_jobs.py` (`test_restart_recovers_unfinished_jobs`) |
 | A failed model run ends the stream with an `error` event (`ai-service/app/main.py`) | `test_general_answer.py` |
+| Hallucinated citation refs are rejected by the backend (`pipelines.py`) | `test_ask_lecture.py` (`test_hallucinated_citation_fails_the_job`) |
+| SSE progress resets on a new attempt, 429 maps to `rate_limited`, deep link expands paging (`useAskLecture.ts`, `errors.ts`, `LecturePage.tsx`) | `ask-lecture.test.tsx`, `errors.test.tsx`, `lecture-page.test.tsx` |
 
 ## API
 
@@ -160,8 +162,9 @@ Each guard below was removed once to confirm that a test fails without it.
 | GET                | `/health`                                          | 200           |                         |
 | GET                | `/health/ai` (is the AI service up?)               | 200           | 503                     |
 | GET                | `/health/jobs` (worker count and queue depth)      | 200           |                         |
-| GET                | `/jobs` (`?course_id=&status=`)                    | 200           | 422                     |
+| GET                | `/jobs` (`?course_id=&kind=&status=`)              | 200           | 422                     |
 | POST               | `/jobs/general-answer`                             | 202           | 422, 429, 503           |
+| POST               | `/courses/{id}/ask`                                | 202           | 404, 422, 429, 503      |
 | GET                | `/jobs/{id}`                                       | 200           | 404                     |
 | GET                | `/jobs/{id}/events` (Server-Sent Events)           | 200           | 404                     |
 | GET, POST          | `/courses`                                         | 200, 201      | 422                     |

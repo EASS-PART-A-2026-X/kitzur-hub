@@ -6,9 +6,27 @@ from collections.abc import AsyncIterator
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
+from pydantic_ai import (
+    AgentRunResultEvent,
+    AgentStreamEvent,
+    PartDeltaEvent,
+    PartStartEvent,
+    UnexpectedModelBehavior,
+)
+from pydantic_ai.messages import TextPart, TextPartDelta, ToolCallPart, ToolCallPartDelta
 
-from app.agents import AI_MODEL, general_agent
-from app.schemas import Failed, GeneralAnswerRequest, Progress, Result, Started
+from app.agents import AI_MODEL, LectureAgentDeps, general_agent, lecture_agent
+from app.schemas import (
+    Failed,
+    GeneralAnswerRequest,
+    LectureAnswerOutput,
+    LectureAnswerRequest,
+    LectureResult,
+    Progress,
+    Result,
+    Started,
+    ValidatorRetry,
+)
 
 NDJSON = "application/x-ndjson"
 
@@ -56,6 +74,92 @@ async def general_answer_events(question: str) -> AsyncIterator[str]:
     yield line(Result(answer=answer))
 
 
+def lecture_prompt(body: LectureAnswerRequest) -> str:
+    """Format the question and excerpts as compact prompt lines.
+
+    Args:
+        body: The validated question and lecture excerpts.
+
+    Returns:
+        The user prompt, one ``[ref | time | speaker] text`` line per excerpt.
+    """
+    lines = [f"[{s.ref} | {s.time} | {s.speaker}] {s.text}" for s in body.segments]
+    return f"שאלה: {body.question}\n\nקטעי הרצאה:\n" + "\n".join(lines)
+
+
+def received_chars(event: AgentStreamEvent | AgentRunResultEvent) -> int:
+    """Count the output characters a stream event adds.
+
+    Args:
+        event: One event from ``lecture_agent.run_stream_events``.
+
+    Returns:
+        The number of new text or tool argument characters, 0 for other events.
+    """
+    if isinstance(event, PartStartEvent):
+        part = event.part
+        if isinstance(part, ToolCallPart):
+            return len(part.args_as_json_str()) if part.args else 0
+        return len(part.content) if isinstance(part, TextPart) else 0
+    if isinstance(event, PartDeltaEvent):
+        delta = event.delta
+        if isinstance(delta, ToolCallPartDelta) and isinstance(delta.args_delta, str):
+            return len(delta.args_delta)
+        return len(delta.content_delta) if isinstance(delta, TextPartDelta) else 0
+    return 0
+
+
+async def lecture_answer_events(body: LectureAnswerRequest) -> AsyncIterator[str]:
+    """Run the grounded lecture agent and yield its stream events.
+
+    Developer note: ``run_stream()`` cannot retry after an output validator rejects the
+    streamed output, so this uses ``run_stream_events()``, which streams the same deltas
+    and runs the whole graph, retries included. The validator reports retries through a
+    callback that only queues them; they are drained here between model events.
+
+    Args:
+        body: The validated question and lecture excerpts.
+
+    Yields:
+        NDJSON lines: ``started``, ``progress`` and ``validator_retry`` events, then
+        ``result`` or ``error`` (``code="validation"`` once the retries are used up).
+    """
+    yield line(Started(model=AI_MODEL))
+    retries: list[ValidatorRetry] = []
+    deps = LectureAgentDeps(
+        allowed_refs=frozenset(s.ref for s in body.segments),
+        on_retry=lambda n, reason: retries.append(ValidatorRetry(retry=n, reason=reason)),
+    )
+    chars = 0
+    output: LectureAnswerOutput | None = None
+    try:
+        async with lecture_agent.run_stream_events(lecture_prompt(body), deps=deps) as stream:
+            async for event in stream:
+                while retries:
+                    yield line(retries.pop(0))
+                if added := received_chars(event):
+                    chars += added
+                    yield line(Progress(chars=chars))
+                if isinstance(event, AgentRunResultEvent):
+                    output = event.result.output
+        if output is None:
+            raise RuntimeError("run ended without a result")
+    except UnexpectedModelBehavior:
+        # Retrying the job would pay for the same rejected answers again, so the backend
+        # needs to tell this apart from a provider failure.
+        logger.exception("lecture answer failed validation")
+        failure = Failed(detail="model output validation failed", code="validation")
+    except Exception:
+        logger.exception("lecture answer run failed")
+        failure = Failed(detail="model run failed", code="provider")
+    else:
+        yield line(LectureResult(**output.model_dump()))
+        return
+    for retry in retries:
+        yield line(retry)
+    yield line(failure)
+
+
 @app.get("/health", tags=["health"])
 def health() -> dict[str, str]:
     """Report that the process is up.
@@ -77,3 +181,16 @@ async def answer_general(body: GeneralAnswerRequest) -> StreamingResponse:
         An NDJSON stream of ``app.schemas.StreamEvent`` lines.
     """
     return StreamingResponse(general_answer_events(body.question), media_type=NDJSON)
+
+
+@app.post("/answer/lecture", tags=["agents"])
+async def answer_lecture(body: LectureAnswerRequest) -> StreamingResponse:
+    """Stream an answer grounded in the given lecture excerpts, with citations.
+
+    Args:
+        body: The student question and the retrieved lecture excerpts.
+
+    Returns:
+        An NDJSON stream of ``app.schemas.LectureStreamEvent`` lines.
+    """
+    return StreamingResponse(lecture_answer_events(body), media_type=NDJSON)

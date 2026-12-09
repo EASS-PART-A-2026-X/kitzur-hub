@@ -3,6 +3,7 @@
  */
 import { Navigate, type RouteObject } from "react-router";
 import { COURSE_TABS, ROUTE_PATTERNS } from "../config/constants";
+import { AskTab } from "../pages/AskTab";
 import { CourseLayout } from "../pages/CourseLayout";
 import { CoursesPage } from "../pages/CoursesPage";
 import { LecturePage } from "../pages/LecturePage";
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <Navigate to={COURSE_TABS[0]} replace /> },
           { path: "lectures", element: <LecturesTab /> },
+          { path: "ask", element: <AskTab /> },
           { path: "tasks", element: <TasksTab /> },
           { path: "materials", element: <MaterialsTab /> },
           { path: "practice", element: <PracticeTab /> },

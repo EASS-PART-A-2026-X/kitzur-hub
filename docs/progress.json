@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07",
+ "updated": "2026-12-09",
  "stages": [
   {
    "id": "1.1",
@@ -173,9 +173,9 @@
    "id": "3.4",
    "phase": "EX3",
    "title": "Ask the lecture: FTS5 trigram retrieval, cited answers, labelled general answer when unsupported",
-   "status": "todo",
-   "agent": "",
-   "note": ""
+   "status": "done",
+   "agent": "gitam",
+   "note": "FTS5 trigram search, grounded cited lecture answers with labelled general fallback, Ask tab with live SSE progress and transcript deep links (192 backend, 20 ai-service, 72 frontend tests)"
   },
   {
    "id": "3.5",

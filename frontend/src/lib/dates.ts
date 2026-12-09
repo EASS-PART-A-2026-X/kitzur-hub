@@ -80,3 +80,18 @@ export function formatInstantDate(iso: string, language: string): string {
     new Date(iso),
   );
 }
+
+/**
+ * Format a real instant (with a time zone) as an Israeli date and time.
+ *
+ * @param iso ISO timestamp with an offset or "Z".
+ * @param language UI language code.
+ * @returns A localized date and time.
+ */
+export function formatInstantDateTime(iso: string, language: string): string {
+  return new Intl.DateTimeFormat(language, {
+    timeZone: TIME_ZONE,
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(iso));
+}

@@ -1,0 +1,148 @@
+/**
+ * Course tab "ask the lecture": ask a question, follow the job live, read recent answers.
+ */
+import { Alert, Button, Group, Paper, Select, Stack, Text, Textarea, Title } from "@mantine/core";
+import { IconSend } from "@tabler/icons-react";
+import { type FormEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
+import type { Job, Lecture } from "../api/types";
+import { AskAnswerCard } from "../components/AskAnswerCard";
+import { JobProgressCard } from "../components/JobProgressCard";
+import { QueryState } from "../components/QueryState";
+import { FIELD_LIMITS } from "../config/constants";
+import { isActiveJob, useAskJobs, useAskLecture, useJobEvents } from "../hooks/useAskLecture";
+import { useCurrentCourse } from "../hooks/useCourseRoute";
+import { useErrorMessage } from "../hooks/useErrorMessage";
+import { useLectures } from "../hooks/useLectures";
+
+/** Select value for "all lectures" (Mantine options need a non-empty value). */
+const ALL = "all";
+
+/**
+ * The ask tab: form, live progress of the running job, and recent answers.
+ *
+ * Developer note: the running job is found in the job list, not kept in local
+ * state, so a page reload (or a second tab) reconnects to its event stream.
+ *
+ * @returns The tab content.
+ */
+export function AskTab() {
+  const { t } = useTranslation();
+  const course = useCurrentCourse();
+  const [params] = useSearchParams();
+  const lectures = useLectures(course.id);
+  const jobs = useAskJobs(course.id);
+  const ask = useAskLecture(course.id);
+  const describeError = useErrorMessage();
+  const [question, setQuestion] = useState("");
+  const [picked, setPicked] = useState<string | null>(null);
+  const active = jobs.data?.find(isActiveJob) ?? null;
+  const progress = useJobEvents(active?.id ?? null);
+
+  const lectureList = lectures.data ?? [];
+  const fromUrl = params.get("lectureId");
+  const scope =
+    picked ?? (lectureList.some((l) => String(l.id) === fromUrl) && fromUrl ? fromUrl : ALL);
+  const busy = ask.isPending || active !== null;
+  const trimmed = question.trim();
+
+  /**
+   * Send the question unless one is already in progress.
+   *
+   * @param event Form submit event.
+   */
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!trimmed || busy) return;
+    ask.mutate(
+      { question: trimmed, lecture_id: scope === ALL ? null : Number(scope) },
+      { onSuccess: () => setQuestion("") },
+    );
+  };
+
+  return (
+    <Stack>
+      <Paper withBorder p="md" component="form" onSubmit={submit}>
+        <Stack>
+          <Textarea
+            label={t("ask.question")}
+            placeholder={t("ask.placeholder")}
+            value={question}
+            onChange={(event) => setQuestion(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                submit(event);
+              }
+            }}
+            maxLength={FIELD_LIMITS.question}
+            rows={3}
+            dir={question ? "auto" : "rtl"}
+          />
+          <Group align="flex-end">
+            <Select
+              label={t("ask.scope")}
+              value={scope}
+              allowDeselect={false}
+              data={[
+                { value: ALL, label: t("ask.allLectures") },
+                ...lectureList.map((lecture) => ({
+                  value: String(lecture.id),
+                  label: lecture.title,
+                })),
+              ]}
+              onChange={setPicked}
+              style={{ flex: 1 }}
+            />
+            <Button
+              type="submit"
+              leftSection={<IconSend size={16} />}
+              loading={ask.isPending}
+              disabled={!trimmed || busy}
+            >
+              {t("ask.submit")}
+            </Button>
+          </Group>
+          {busy && (
+            <Text size="xs" c="dimmed">
+              {t("ask.busy")}
+            </Text>
+          )}
+          {ask.isError && (
+            <Alert color="red" role="alert">
+              {describeError(ask.error).summary}
+            </Alert>
+          )}
+        </Stack>
+      </Paper>
+
+      {active && progress && <JobProgressCard progress={progress} />}
+
+      <Title order={4}>{t("ask.recent")}</Title>
+      <QueryState query={jobs} isEmpty={(data) => data.every(isActiveJob)} empty={t("ask.empty")}>
+        {(data) => <AnswerList jobs={data} lectures={lectureList} />}
+      </QueryState>
+    </Stack>
+  );
+}
+
+/**
+ * Finished jobs, newest first, each with the title of the lecture it was limited to.
+ *
+ * @param props Jobs from the list and the course's lectures.
+ * @returns The list.
+ */
+function AnswerList({ jobs, lectures }: { jobs: Job[]; lectures: Lecture[] }) {
+  const titles = new Map(lectures.map((lecture) => [lecture.id, lecture.title]));
+  return (
+    <Stack>
+      {jobs
+        .filter((job) => !isActiveJob(job))
+        .map((job) => {
+          const lectureId = job.input.lecture_id;
+          const scopeTitle = typeof lectureId === "number" ? (titles.get(lectureId) ?? null) : null;
+          return <AskAnswerCard key={job.id} job={job} scopeTitle={scopeTitle} />;
+        })}
+    </Stack>
+  );
+}

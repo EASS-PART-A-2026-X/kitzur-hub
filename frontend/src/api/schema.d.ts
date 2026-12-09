@@ -122,7 +122,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Course
-         * @description Delete a course together with its lectures and tasks.
+         * @description Delete a course together with its lectures, tasks and search index rows.
          */
         delete: operations["delete_course_courses__course_id__delete"];
         options?: never;
@@ -200,7 +200,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Lecture
-         * @description Delete a lecture.
+         * @description Delete a lecture and its search index rows.
          */
         delete: operations["delete_lecture_lectures__lecture_id__delete"];
         options?: never;
@@ -452,12 +452,13 @@ export interface paths {
         };
         /**
          * List Jobs
-         * @description List jobs newest first, optionally filtered by course and status.
+         * @description List jobs newest first, optionally filtered by course, status and kind.
          *
          *     Args:
          *         session: Open session.
          *         course_id: Optional owning course filter.
          *         status: Optional lifecycle status filter.
+         *         kind: Optional job kind filter.
          *         limit: Maximum number of jobs returned.
          *         offset: Pagination offset.
          *
@@ -564,10 +565,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/courses/{course_id}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Course
+         * @description Enqueue a job that answers a question from the course's lectures.
+         *
+         *     Args:
+         *         course_id: Course to search in.
+         *         body: The question and an optional single lecture scope.
+         *         session: Open session.
+         *         request: Current request (its app owns the engine, queue settings, and workers).
+         *         make_ai: Opens an AI service client.
+         *
+         *     Returns:
+         *         The queued job; follow it at ``/jobs/{id}/events``.
+         *
+         *     Raises:
+         *         HTTPException: 404 unknown course or a lecture outside it, 503 when the AI
+         *             service is down, or 429 when the queue is full.
+         */
+        post: operations["ask_course_courses__course_id__ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AskLectureCreate
+         * @description POST /courses/{id}/ask body: a question, optionally scoped to one lecture.
+         */
+        AskLectureCreate: {
+            /** Question */
+            question: string;
+            /** Lecture Id */
+            lecture_id?: number | null;
+        };
         /**
          * AttemptCreate
          * @description POST /questions/{id}/attempts body.
@@ -684,10 +729,10 @@ export interface components {
          * @description What a job runs.
          * @enum {string}
          */
-        JobKind: "general_answer";
+        JobKind: "general_answer" | "ask_lecture";
         /**
          * JobPublic
-         * @description A job's state and, once done, its result.
+         * @description A job's state, input parameters, and, once done, its result.
          */
         JobPublic: {
             /** Id */
@@ -698,6 +743,10 @@ export interface components {
             course_id: number | null;
             /** Attempt */
             attempt: number;
+            /** Input */
+            input: {
+                [key: string]: unknown;
+            };
             /** Result */
             result: {
                 [key: string]: unknown;
@@ -2070,6 +2119,7 @@ export interface operations {
             query?: {
                 course_id?: number | null;
                 status?: components["schemas"]["JobStatus"] | null;
+                kind?: components["schemas"]["JobKind"] | null;
                 limit?: number;
                 offset?: number;
             };
@@ -2207,6 +2257,62 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    ask_course_courses__course_id__ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskLectureCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPublic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

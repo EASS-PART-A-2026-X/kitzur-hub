@@ -7,10 +7,20 @@ FastAPI + SQLModel + SQLite. This is the only service allowed to touch the datab
 - `app/main.py`: app factory (`create_app`), lifespan startup/shutdown, `/health`, `/health/ai`, `/health/jobs`.
 - `app/db.py`: SQLite engine setup (WAL mode, `busy_timeout=5000`, `foreign_keys=ON`, `synchronous=NORMAL`).
 - `app/models.py`: tables and request/response schemas (`Base` -> table / `Create` / `Update` / `Public`).
-- `app/routers/`: HTTP endpoints (courses, lectures, tasks, materials, questions, jobs).
+- `app/routers/`: HTTP endpoints (courses, lectures, tasks, materials, questions, jobs, ask).
+- `app/search.py`: lecture search over the `segment_fts` table (details below).
 - `app/importers/` and `app/materials.py`: transcript parsers (`.md`, `.json`, `.vtt`, `.txt`) and material extraction (`.pdf`, `.txt`, `.md`). Slow PDF parsing runs in a thread pool so it never blocks the event loop.
 - `app/ai_client.py`: talks to `ai-service` over NDJSON and maps outages/timeouts/5xx to 503 and broken output to 502.
 - `app/queue.py`, `app/pipelines.py`, `app/worker.py`: the durable job queue (details below).
+
+## Ask the lecture (search + `ask_lecture` pipeline)
+
+`POST /courses/{id}/ask` queues an `ask_lecture` job. The pipeline answers only from what the lecturer said, or says the lectures did not cover it.
+
+- **Search (`app/search.py`):** `segment_fts` is an SQLite FTS5 table with the `trigram` tokenizer, so `דוקר` also finds `בדוקר` and `דוקרים`. It is filled on import and seed, backfilled on startup for older databases, and cleared by hand on lecture and course delete (FTS5 tables ignore `ON DELETE CASCADE`). Questions lose stop words and run as a BM25-ranked `OR` query. Two-letter terms like `AI` fall back to a whole-word scan.
+- **Small prompts:** at most 5 segments and 4,500 characters. Segments over 900 characters are cut to a window around the match.
+- **Pipeline (`app/pipelines.py`):** no hits skips the grounded call and asks `/answer/general`. Otherwise the segments go to `/answer/lecture` as `S1`..`S5`.
+- **Citation validator (`validate_lecture_result`):** the backend's final check. A ref that was never sent fails the job (`invalid_citation`). A quote that is not in the excerpt is replaced by real lecture text. An unsupported answer is always saved with no citations. AI-side validation failures are bad output, so the job is not retried.
 
 ## How the job queue works
 
