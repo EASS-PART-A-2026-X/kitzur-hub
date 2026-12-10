@@ -1,19 +1,9 @@
 /**
  * Transcript viewer: lecture details, search with highlighting, edit and delete.
  */
-import {
-  Badge,
-  Button,
-  Group,
-  Highlight,
-  Paper,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-} from "@mantine/core";
+import { Button, Group, Highlight, Text, TextInput } from "@mantine/core";
 import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
-import { IconPencil, IconSearch, IconTrash } from "@tabler/icons-react";
+import { IconSearch } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
@@ -23,20 +13,18 @@ import { LectureFormModal } from "../components/LectureFormModal";
 import { QueryState } from "../components/QueryState";
 import { ROUTES, SEARCH_DEBOUNCE_MS, TRANSCRIPT_PAGE_SIZE } from "../config/constants";
 import { useDeleteLecture, useLecture } from "../hooks/useLectures";
+import { useOpenedLectures } from "../hooks/useLocalMemory";
 import { useNotify } from "../hooks/useNotify";
 import { formatLocal } from "../lib/dates";
 import { formatClock } from "../lib/format";
 import { dirOf } from "../lib/text";
 import { NotFoundPage } from "./NotFoundPage";
 
-/** Speaker label (as stored by the backend) to translation key and badge color. */
-const SPEAKERS: Record<
-  Segment["speaker"],
-  { key: "lecturer" | "student" | "unknown"; color: string }
-> = {
-  מרצה: { key: "lecturer", color: "blue" },
-  "סטודנט/ית": { key: "student", color: "teal" },
-  "לא ידוע": { key: "unknown", color: "gray" },
+/** Speaker label (as stored by the backend) to translation key; the lecturer is the default voice. */
+const SPEAKERS: Record<Segment["speaker"], "lecturer" | "student" | "unknown"> = {
+  מרצה: "lecturer",
+  "סטודנט/ית": "student",
+  "לא ידוע": "unknown",
 };
 
 /**
@@ -58,6 +46,14 @@ export function LecturePage() {
  */
 function LoadedLecture({ lectureId }: { lectureId: number }) {
   const lecture = useLecture(lectureId);
+  const { markOpened } = useOpenedLectures();
+  const loaded = lecture.isSuccess;
+
+  // Only a lecture that actually loaded counts as opened (not a 404 or a failed request).
+  useEffect(() => {
+    if (loaded) markOpened(lectureId);
+  }, [loaded, lectureId, markOpened]);
+
   return (
     <QueryState query={lecture} skeletonRows={6}>
       {(data) => <LectureView lecture={data} />}
@@ -114,56 +110,55 @@ function LectureView({ lecture }: { lecture: LectureDetail }) {
     });
 
   return (
-    <Stack>
-      <Group justify="space-between" align="flex-start">
-        <Stack gap={4}>
-          <Title order={2} dir={dirOf(lecture.title)}>
-            {lecture.title}
-          </Title>
-          <Text c="dimmed" size="sm">
+    <div className="kh-page">
+      <header className="kh-title-block">
+        <div>
+          <p className="kh-meta kh-figures">
             {lecture.held_on ? formatLocal(lecture.held_on, i18n.language) : t("lectures.noDate")}
             {" · "}
-            {formatClock(lecture.duration_sec)}
+            <span className="kh-ts">{formatClock(lecture.duration_sec)}</span>
             {" · "}
             {t("lectures.segments", { count: lecture.segment_count })}
-          </Text>
-        </Stack>
+          </p>
+          <h1 dir={dirOf(lecture.title)}>{lecture.title}</h1>
+        </div>
         <Group gap="xs">
-          <Button variant="default" leftSection={<IconPencil size={16} />} onClick={edit.open}>
+          <Button variant="default" onClick={edit.open}>
             {t("common.edit")}
           </Button>
-          <Button
-            variant="light"
-            color="red"
-            leftSection={<IconTrash size={16} />}
-            onClick={confirm.open}
-          >
+          <Button variant="default" onClick={confirm.open}>
             {t("common.delete")}
           </Button>
         </Group>
-      </Group>
+      </header>
 
-      <TextInput
-        leftSection={<IconSearch size={16} />}
-        placeholder={t("lectures.searchPlaceholder")}
-        aria-label={t("lectures.searchPlaceholder")}
-        value={query}
-        onChange={(event) => setQuery(event.currentTarget.value)}
-        dir="auto"
-      />
-      {debounced && (
-        <Text size="sm" c="dimmed" aria-live="polite">
-          {t("lectures.matches", { count: visible.length })}
-        </Text>
-      )}
+      <div>
+        <TextInput
+          leftSection={<IconSearch size={16} />}
+          placeholder={t("lectures.searchPlaceholder")}
+          aria-label={t("lectures.searchPlaceholder")}
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          dir="auto"
+        />
+        {debounced && (
+          <Text size="sm" c="dimmed" mt="xs" aria-live="polite">
+            {t("lectures.matches", { count: visible.length })}
+          </Text>
+        )}
+      </div>
 
-      <Stack gap="xs">
+      <ol className="kh-transcript" aria-label={t("lectures.transcript")}>
         {visible.slice(0, shown).map(({ segment, position }) => (
           <SegmentRow key={position} segment={segment} highlight={debounced} />
         ))}
-      </Stack>
+      </ol>
       {visible.length > shown && (
-        <Button variant="light" onClick={() => setShown((n) => n + TRANSCRIPT_PAGE_SIZE)}>
+        <Button
+          variant="default"
+          style={{ alignSelf: "flex-start" }}
+          onClick={() => setShown((n) => n + TRANSCRIPT_PAGE_SIZE)}
+        >
           {t("lectures.showMore", { count: visible.length - shown })}
         </Button>
       )}
@@ -177,32 +172,34 @@ function LectureView({ lecture }: { lecture: LectureDetail }) {
         onConfirm={deleteLecture}
         onClose={confirm.close}
       />
-    </Stack>
+    </div>
   );
 }
 
 /**
- * One transcript block: time, speaker role and text with search matches marked.
+ * One transcript row: start time, then the text with search matches marked. Only voices other
+ * than the lecturer are named, so the lecture reads as one voice with interruptions.
  *
  * @param props The segment and the active search term.
- * @returns The block.
+ * @returns The row.
  */
 function SegmentRow({ segment, highlight }: { segment: Segment; highlight: string }) {
   const { t } = useTranslation();
   const speaker = SPEAKERS[segment.speaker];
   return (
-    <Paper p="sm" withBorder>
-      <Group gap="xs" mb={4}>
-        <Text size="xs" c="dimmed" ff="monospace">
-          {formatClock(segment.start_sec)}
-        </Text>
-        <Badge size="xs" variant="light" color={speaker.color}>
-          {t(`lectures.speakers.${speaker.key}`)}
-        </Badge>
-      </Group>
-      <Highlight highlight={highlight} dir={dirOf(segment.text)} size="sm">
-        {segment.text}
-      </Highlight>
-    </Paper>
+    <li>
+      <span className="kh-ts">{formatClock(segment.start_sec)}</span>
+      <p dir={dirOf(segment.text)}>
+        {speaker !== "lecturer" && (
+          <>
+            <span className="kh-muted">{t(`lectures.speakers.${speaker}`)}</span>
+            {": "}
+          </>
+        )}
+        <Highlight component="span" highlight={highlight} inherit>
+          {segment.text}
+        </Highlight>
+      </p>
+    </li>
   );
 }

@@ -1,8 +1,7 @@
 /**
  * Per-file outcome of an upload queue.
  */
-import { Anchor, Button, Group, Loader, Paper, Stack, Text, ThemeIcon } from "@mantine/core";
-import { IconCheck, IconX } from "@tabler/icons-react";
+import { Anchor, Group, Loader, Stack, Text, UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -20,7 +19,7 @@ interface UploadResultsProps<T> {
 }
 
 /**
- * Show each file with a spinner, a success line or the translated error.
+ * Show each file with a spinner, a success line or the translated error in red.
  *
  * @param props Rows and how to describe them.
  * @returns The list, or nothing when the queue is empty.
@@ -36,45 +35,37 @@ export function UploadResults<T>({
   if (rows.length === 0) return null;
   const busy = rows.some((row) => row.status === "waiting" || row.status === "uploading");
   return (
-    <Paper withBorder p="sm" aria-live="polite">
-      <Stack gap="xs">
-        {rows.map((row) => {
-          const link = linkFor(row);
-          return (
-            <Group key={row.key} gap="sm" wrap="nowrap">
-              {row.status === "done" ? (
-                <ThemeIcon color="teal" size="sm" radius="xl">
-                  <IconCheck size={14} />
-                </ThemeIcon>
-              ) : row.status === "error" ? (
-                <ThemeIcon color="red" size="sm" radius="xl">
-                  <IconX size={14} />
-                </ThemeIcon>
-              ) : (
-                <Loader size="xs" />
-              )}
-              <Text size="sm" fw={500} dir={dirOf(row.name)}>
-                {row.name}
-              </Text>
-              <Text size="sm" c={row.status === "error" ? "red" : "dimmed"}>
-                {row.status === "done" && row.result !== undefined && describeSuccess(row.result)}
-                {row.status === "error" && describeError(row.error).summary}
-                {row.status === "waiting" && t("upload.waiting")}
-              </Text>
-              {link && (
-                <Anchor component={Link} to={link} size="sm">
-                  {t("upload.open")}
-                </Anchor>
-              )}
-            </Group>
-          );
-        })}
-        {!busy && (
-          <Button variant="subtle" size="xs" onClick={onClear} style={{ alignSelf: "flex-start" }}>
-            {t("upload.clear")}
-          </Button>
-        )}
-      </Stack>
-    </Paper>
+    <Stack gap="xs" aria-live="polite">
+      {rows.map((row) => {
+        const link = linkFor(row);
+        return (
+          <Group key={row.key} gap="sm" wrap="nowrap" align="baseline">
+            {(row.status === "waiting" || row.status === "uploading") && <Loader size="xs" />}
+            <Text size="sm" fw={500} dir={dirOf(row.name)}>
+              {row.name}
+            </Text>
+            <Text size="sm" className={row.status === "error" ? "kh-error" : "kh-muted"}>
+              {row.status === "done" && row.result !== undefined && describeSuccess(row.result)}
+              {row.status === "error" && describeError(row.error).summary}
+              {row.status === "waiting" && t("upload.waiting")}
+            </Text>
+            {link && (
+              <Anchor component={Link} to={link} size="sm" c="var(--kh-text)" underline="always">
+                {t("upload.open")}
+              </Anchor>
+            )}
+          </Group>
+        );
+      })}
+      {!busy && (
+        <UnstyledButton
+          className="kh-text-action"
+          onClick={onClear}
+          style={{ alignSelf: "flex-start" }}
+        >
+          {t("upload.clear")}
+        </UnstyledButton>
+      )}
+    </Stack>
   );
 }

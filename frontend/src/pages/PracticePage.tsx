@@ -1,8 +1,7 @@
 /**
  * Practice page: choose options, answer a session of questions, see the score.
  */
-import { Button, Group, Paper, Progress, Stack, Text, Title } from "@mantine/core";
-import { IconArrowLeft, IconRefresh } from "@tabler/icons-react";
+import { Button, Group, Progress, Stack, Text, Title, UnstyledButton } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AttemptResult, PracticeQuestion } from "../api/types";
@@ -92,11 +91,11 @@ function PracticeSession({ courseId, questions, onRestart, onExit }: PracticeSes
 
   if (questions.length === 0) {
     return (
-      <Stack align="flex-start">
+      <Stack gap="xs" align="flex-start">
         <Text c="dimmed">{t("practice.noQuestions")}</Text>
-        <Button variant="default" onClick={onExit}>
+        <UnstyledButton className="kh-text-action" onClick={onExit}>
           {t("practice.back")}
-        </Button>
+        </UnstyledButton>
       </Stack>
     );
   }
@@ -104,20 +103,16 @@ function PracticeSession({ courseId, questions, onRestart, onExit }: PracticeSes
   if (position >= questions.length) {
     const correct = Object.values(results).filter((r) => r.correct).length;
     return (
-      <Paper withBorder p="lg">
-        <Stack align="flex-start">
-          <Title order={3}>{t("practice.done")}</Title>
-          <Text size="lg">{t("practice.score", { correct, total: questions.length })}</Text>
-          <Group>
-            <Button leftSection={<IconRefresh size={16} />} onClick={onRestart}>
-              {t("practice.again")}
-            </Button>
-            <Button variant="default" onClick={onExit}>
-              {t("practice.back")}
-            </Button>
-          </Group>
-        </Stack>
-      </Paper>
+      <Stack align="flex-start">
+        <Title order={2}>{t("practice.done")}</Title>
+        <Text size="lg">{t("practice.score", { correct, total: questions.length })}</Text>
+        <Group>
+          <Button onClick={onRestart}>{t("practice.again")}</Button>
+          <Button variant="default" onClick={onExit}>
+            {t("practice.back")}
+          </Button>
+        </Group>
+      </Stack>
     );
   }
 
@@ -126,14 +121,14 @@ function PracticeSession({ courseId, questions, onRestart, onExit }: PracticeSes
   return (
     <Stack>
       <Group justify="space-between">
-        <Text size="sm" c="dimmed">
+        <Text size="sm" c="dimmed" className="kh-figures">
           {t("practice.progress", { current: position + 1, total: questions.length })}
         </Text>
-        <Button variant="subtle" size="xs" onClick={onExit}>
+        <UnstyledButton className="kh-text-action" onClick={onExit}>
           {t("practice.stop")}
-        </Button>
+        </UnstyledButton>
       </Group>
-      <Progress value={(position / questions.length) * 100} aria-hidden />
+      <Progress value={(position / questions.length) * 100} size="xs" aria-hidden />
       <QuestionCard
         // Remount per question so a flashcard starts hidden and no option is pre-selected.
         key={question.id}
@@ -151,11 +146,7 @@ function PracticeSession({ courseId, questions, onRestart, onExit }: PracticeSes
         }
       />
       {result && (
-        <Button
-          rightSection={<IconArrowLeft size={16} />}
-          onClick={() => setPosition((p) => p + 1)}
-          style={{ alignSelf: "flex-end" }}
-        >
+        <Button onClick={() => setPosition((p) => p + 1)} style={{ alignSelf: "flex-end" }}>
           {position + 1 < questions.length ? t("practice.next") : t("practice.finish")}
         </Button>
       )}

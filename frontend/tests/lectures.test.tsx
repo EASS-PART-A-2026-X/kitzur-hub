@@ -5,6 +5,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
+import { STORAGE_KEYS } from "../src/config/constants";
 import { LECTURE, LECTURE_DETAIL } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
@@ -19,12 +20,24 @@ describe("Lecture page", () => {
     server.use(http.get(apiUrl("/lectures/5"), () => HttpResponse.json(LECTURE_DETAIL)));
   };
 
-  it("shows the transcript with speaker roles", async () => {
+  it("shows the transcript as timed rows, naming only voices other than the lecturer", async () => {
     serveDetail();
     renderRoute(PAGE);
-    expect(await screen.findByText("היום נדבר על HTTP ועל קודי סטטוס.")).toBeInTheDocument();
-    expect(screen.getAllByText("מרצה")).toHaveLength(2);
-    expect(screen.getByText("סטודנט/ית")).toBeInTheDocument();
+    const transcript = await screen.findByRole("list", { name: "תמלול" });
+    const rows = within(transcript).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("0:00");
+    expect(within(transcript).queryByText("מרצה")).not.toBeInTheDocument();
+    expect(within(rows[1]).getByText("סטודנט/ית")).toBeInTheDocument();
+  });
+
+  it("remembers the lecture as opened once it loads", async () => {
+    serveDetail();
+    renderRoute(PAGE);
+    await screen.findByText("היום נדבר על HTTP ועל קודי סטטוס.");
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.openedLectures) ?? "[]")).toEqual([5]),
+    );
   });
 
   it("filters the transcript by search and counts the matches", async () => {
