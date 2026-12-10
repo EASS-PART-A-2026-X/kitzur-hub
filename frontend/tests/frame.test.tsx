@@ -254,7 +254,7 @@ describe("Course side column", () => {
   });
 });
 
-describe("Desk placeholder", () => {
+describe("Desk course actions", () => {
   it("edits the course", async () => {
     let patched: unknown = null;
     serveFrame();

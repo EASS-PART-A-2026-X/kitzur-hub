@@ -1,0 +1,96 @@
+/**
+ * The course Desk: exam countdown, the one next step and the schedule.
+ */
+import { screen, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Course, Task } from "../src/api/types";
+import { COURSE, LECTURE, TASK } from "./fixtures";
+import { serveFrame } from "./msw/frame";
+import { apiUrl, server } from "./msw/server";
+import { renderRoute } from "./render";
+
+// 2026-12-10 12:00 in Israel (UTC+2 in December).
+const NOW = new Date("2026-12-10T10:00:00Z");
+
+/** A task fixture due at the given wall-clock time. */
+function task(id: number, title: string, dueAt: string, status: Task["status"] = "todo"): Task {
+  return { ...TASK, id, title, due_at: dueAt, status };
+}
+
+/** The exam countdown region. */
+const countdown = () => screen.findByRole("region", { name: "ספירה לאחור למבחן" });
+
+beforeEach(() => {
+  // Only Date is faked, so MSW and React keep their real timers.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => vi.useRealTimers());
+
+describe("Desk", () => {
+  it("shows days to the exam", async () => {
+    const course: Course = { ...COURSE, exam_date: "2026-12-22" };
+    serveFrame({ courses: [course] });
+    renderRoute("/courses/1");
+    const region = await countdown();
+    const days = within(region).getByText("12");
+    expect(days).toHaveClass("kh-num");
+    expect(within(region).getByText("22.12.2026")).toHaveClass("kh-num");
+  });
+
+  it("says when there is no exam date", async () => {
+    serveFrame();
+    renderRoute("/courses/1");
+    const region = await countdown();
+    expect(within(region).getByText("עוד אין תאריך מבחן")).toBeInTheDocument();
+    expect(within(region).getByRole("button", { name: "הוספת תאריך מבחן" })).toBeInTheDocument();
+    expect(region.textContent).not.toMatch(/\d/);
+  });
+
+  it("renders the next step with one primary button", async () => {
+    serveFrame({ lectures: [LECTURE] });
+    const { container } = renderRoute("/courses/1");
+    const next = await screen.findByRole("region", { name: "הצעד הבא" });
+    const open = await within(next).findByRole("link", { name: "לפתיחת ההרצאה" });
+    expect(open).toHaveAttribute("href", "/courses/1/lectures/5");
+    expect(within(next).getByText(LECTURE.title)).toHaveAttribute("dir", "rtl");
+    const primary = container.querySelectorAll('[data-variant="filled"]');
+    expect(primary).toHaveLength(1);
+    expect(primary[0]).toBe(open);
+  });
+
+  it("lists open tasks by due date in the schedule table", async () => {
+    serveFrame({
+      tasks: [
+        task(1, "Later", "2026-12-19T23:59:00"),
+        task(2, "Done already", "2026-12-11T23:59:00", "done"),
+        task(3, "Overdue", "2026-12-08T23:59:00"),
+        task(4, "Soon", "2026-12-14T23:59:00", "doing"),
+      ],
+    });
+    renderRoute("/courses/1");
+    const schedule = await screen.findByRole("region", { name: "לוח הזמנים" });
+    const rows = (await within(schedule).findAllByRole("row")).slice(1);
+    expect(rows.map((row) => within(row).getAllByRole("cell")[1].textContent)).toEqual([
+      "Overdue",
+      "Soon",
+      "Later",
+    ]);
+    expect(within(rows[0]).getByText("08.12")).toHaveClass("kh-overdue");
+    expect(within(rows[1]).getByText("בעוד 4 ימים")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("בעבודה")).toBeInTheDocument();
+  });
+
+  it("offers practice as the next step when nothing else is due", async () => {
+    serveFrame();
+    server.use(http.get(apiUrl("/courses/1/tasks"), () => HttpResponse.json([])));
+    renderRoute("/courses/1");
+    const next = await screen.findByRole("region", { name: "הצעד הבא" });
+    expect(await within(next).findByRole("link", { name: "לתרגול" })).toHaveAttribute(
+      "href",
+      "/courses/1/practice",
+    );
+  });
+});

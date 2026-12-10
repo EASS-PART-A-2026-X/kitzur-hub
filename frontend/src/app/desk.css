@@ -1,0 +1,190 @@
+/* The course Desk (Night Studio). Logical properties only: the UI is RTL. */
+.kh-desk {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.kh-desk h1,
+.kh-desk h2,
+.kh-desk p {
+  margin: 0;
+}
+
+.kh-muted {
+  color: var(--kh-muted);
+}
+
+.kh-small {
+  font-size: 14px;
+}
+
+.kh-text {
+  color: var(--kh-text);
+}
+
+.kh-overdue {
+  color: var(--kh-error);
+}
+
+.kh-on-exam {
+  color: var(--kh-accent);
+}
+
+.kh-text-link {
+  color: var(--kh-muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.kh-text-link:hover {
+  color: var(--kh-text);
+  text-decoration: underline;
+}
+
+.kh-desk-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 24px;
+}
+
+.kh-desk-title {
+  font-weight: 700;
+  font-size: 44px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.kh-desk-actions {
+  display: flex;
+  gap: 16px;
+  margin-block-start: 8px;
+}
+
+.kh-countdown {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.kh-countdown .kh-countdown-number {
+  font-size: 88px;
+  font-weight: 500;
+  line-height: 0.9;
+  color: var(--kh-accent);
+}
+
+.kh-countdown-label {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  font-size: 15px;
+}
+
+.kh-countdown-label .kh-num {
+  font-size: 14px;
+}
+
+.kh-next {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding-block: 28px;
+  border-block: 1px solid var(--kh-raised);
+}
+
+.kh-next-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.kh-eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--kh-muted);
+}
+
+.kh-next-title {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* Facts are separate spans; the dot between them is decoration, not text. */
+.kh-facts > * + *::before {
+  content: "·";
+  margin-inline: 6px;
+  color: var(--kh-muted);
+}
+
+.kh-facts .kh-num {
+  font-size: 14px;
+}
+
+.kh-schedule {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kh-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.kh-section-head h2 {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.kh-table-scroll {
+  overflow-x: auto;
+}
+
+.kh-table {
+  inline-size: 100%;
+  min-inline-size: 560px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.kh-table th {
+  padding-block: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--kh-muted);
+  text-align: start;
+}
+
+.kh-table td {
+  padding-block: 14px;
+  padding-inline-end: 12px;
+  border-block-start: 1px solid var(--kh-raised);
+}
+
+.kh-table .kh-num {
+  font-size: 15px;
+}
+
+@media (max-width: 600px) {
+  .kh-desk {
+    gap: 28px;
+  }
+
+  .kh-desk-title {
+    font-size: 32px;
+  }
+
+  .kh-countdown .kh-countdown-number {
+    font-size: 64px;
+  }
+}

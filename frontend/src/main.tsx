@@ -13,6 +13,7 @@ import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/frank-ruhl-libre/900.css";
 import "./app/tokens.css";
 import "./app/frame.css";
+import "./app/desk.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
