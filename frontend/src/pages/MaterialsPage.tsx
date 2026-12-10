@@ -1,5 +1,5 @@
 /**
- * Materials tab: upload syllabus and past exams, check the extracted text, manage the list.
+ * Materials page: upload syllabus and past exams, check the extracted text, manage the list.
  */
 import { ActionIcon, Group, Paper, SegmentedControl, Select, Stack, Text } from "@mantine/core";
 import { IconEye, IconTrash } from "@tabler/icons-react";
@@ -28,9 +28,9 @@ import { dirOf } from "../lib/text";
 /**
  * Upload materials of the chosen kind and list everything uploaded so far.
  *
- * @returns The tab content.
+ * @returns The page content.
  */
-export function MaterialsTab() {
+export function MaterialsPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
   const notify = useNotify();

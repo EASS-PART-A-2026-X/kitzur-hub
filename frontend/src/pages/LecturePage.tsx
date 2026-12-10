@@ -2,7 +2,6 @@
  * Transcript viewer: lecture details, search with highlighting, edit and delete.
  */
 import {
-  Anchor,
   Badge,
   Button,
   Group,
@@ -14,10 +13,10 @@ import {
   Title,
 } from "@mantine/core";
 import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
-import { IconArrowRight, IconPencil, IconSearch, IconTrash } from "@tabler/icons-react";
+import { IconPencil, IconSearch, IconTrash } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import type { LectureDetail, Segment } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { LectureFormModal } from "../components/LectureFormModal";
@@ -82,7 +81,6 @@ function LectureView({ lecture }: { lecture: LectureDetail }) {
   const [query, setQuery] = useState("");
   const [debounced] = useDebouncedValue(query.trim(), SEARCH_DEBOUNCE_MS);
   const [shown, setShown] = useState(TRANSCRIPT_PAGE_SIZE);
-  const backTo = ROUTES.courseTab(lecture.course_id, "lectures");
 
   // Filtering 1000+ segments is cheap; rendering them all is not, so the list
   // is shown in pages and the search is debounced.
@@ -107,7 +105,7 @@ function LectureView({ lecture }: { lecture: LectureDetail }) {
     remove.mutate(undefined, {
       onSuccess: () => {
         notify.success(t("lectures.deleted"));
-        navigate(backTo);
+        navigate(ROUTES.course(lecture.course_id));
       },
       onError: (error) => {
         confirm.close();
@@ -117,12 +115,6 @@ function LectureView({ lecture }: { lecture: LectureDetail }) {
 
   return (
     <Stack>
-      <Anchor component={Link} to={backTo} size="sm">
-        <Group gap={4}>
-          <IconArrowRight size={14} />
-          {t("lectures.back")}
-        </Group>
-      </Anchor>
       <Group justify="space-between" align="flex-start">
         <Stack gap={4}>
           <Title order={2} dir={dirOf(lecture.title)}>

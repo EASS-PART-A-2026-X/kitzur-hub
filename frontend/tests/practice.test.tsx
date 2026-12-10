@@ -1,11 +1,12 @@
 /**
- * Practice tab: setup, a graded multiple choice question, a flashcard, the score.
+ * Practice page: setup, a graded multiple choice question, a flashcard, the score.
  */
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { COURSE, FLASHCARD, LECTURE, MCQ } from "./fixtures";
+import { FLASHCARD, LECTURE, MCQ } from "./fixtures";
+import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 
@@ -25,9 +26,8 @@ const SUMMARY = {
  */
 function servePractice(questions: unknown[]) {
   const seen = { query: "" };
+  serveFrame({ lectures: [LECTURE] });
   server.use(
-    http.get(apiUrl("/courses/1"), () => HttpResponse.json(COURSE)),
-    http.get(apiUrl("/courses/1/lectures"), () => HttpResponse.json([LECTURE])),
     http.get(apiUrl("/courses/1/practice/summary"), () => HttpResponse.json(SUMMARY)),
     http.get(apiUrl("/courses/1/practice"), ({ request }) => {
       seen.query = new URL(request.url).search;
@@ -37,7 +37,7 @@ function servePractice(questions: unknown[]) {
   return seen;
 }
 
-describe("Practice tab", () => {
+describe("Practice page", () => {
   it("runs a session: graded multiple choice, then a self-graded flashcard, then the score", async () => {
     const seen = servePractice([MCQ, FLASHCARD]);
     const sent: unknown[] = [];

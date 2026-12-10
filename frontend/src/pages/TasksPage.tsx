@@ -1,5 +1,5 @@
 /**
- * Tasks tab: status filter, task list, and create/edit/delete.
+ * Tasks page: status filter, task list, and create/edit/delete.
  */
 import { Button, Group, SegmentedControl, Stack } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
@@ -21,9 +21,9 @@ const ALL = "all";
 /**
  * List the course's tasks with the shared four states.
  *
- * @returns The tab content.
+ * @returns The page content.
  */
-export function TasksTab() {
+export function TasksPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
   const notify = useNotify();

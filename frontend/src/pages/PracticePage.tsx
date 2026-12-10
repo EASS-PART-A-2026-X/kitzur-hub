@@ -1,5 +1,5 @@
 /**
- * Practice tab: choose options, answer a session of questions, see the score.
+ * Practice page: choose options, answer a session of questions, see the score.
  */
 import { Button, Group, Paper, Progress, Stack, Text, Title } from "@mantine/core";
 import { IconArrowLeft, IconRefresh } from "@tabler/icons-react";
@@ -23,9 +23,9 @@ import {
 /**
  * Switch between setup and an active session.
  *
- * @returns The tab content.
+ * @returns The page content.
  */
-export function PracticeTab() {
+export function PracticePage() {
   const course = useCurrentCourse();
   const lectures = useLectures(course.id);
   const summary = usePracticeSummary(course.id);
