@@ -1,8 +1,7 @@
 /**
  * Materials page: upload syllabus and past exams, check the extracted text, manage the list.
  */
-import { ActionIcon, Group, Paper, SegmentedControl, Select, Stack, Text } from "@mantine/core";
-import { IconEye, IconTrash } from "@tabler/icons-react";
+import { Button, Group, SegmentedControl, Select, Text } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/errors";
@@ -54,7 +53,7 @@ export function MaterialsPage() {
   };
 
   return (
-    <Stack>
+    <div className="kh-page">
       <Group gap="sm">
         <Text size="sm" fw={500}>
           {t("materials.uploadAs")}
@@ -87,7 +86,7 @@ export function MaterialsPage() {
       />
       <QueryState query={materials} empty={t("materials.empty")}>
         {(items) => (
-          <Stack gap="xs">
+          <ul className="kh-rows" aria-label={t("materials.listLabel")}>
             {items.map((material) => (
               <MaterialRow
                 key={material.id}
@@ -102,7 +101,7 @@ export function MaterialsPage() {
                 onDelete={() => setDeleting(material)}
               />
             ))}
-          </Stack>
+          </ul>
         )}
       </QueryState>
 
@@ -115,7 +114,7 @@ export function MaterialsPage() {
         onConfirm={confirmDelete}
         onClose={() => setDeleting(null)}
       />
-    </Stack>
+    </div>
   );
 }
 
@@ -135,49 +134,49 @@ interface MaterialRowProps {
 function MaterialRow({ material, onKindChange, onPreview, onDelete }: MaterialRowProps) {
   const { t, i18n } = useTranslation();
   return (
-    <Paper withBorder p="sm">
-      <Group justify="space-between" gap="xs">
-        <Stack gap={2}>
-          <Text fw={500} dir={dirOf(material.filename)}>
-            {material.filename}
-          </Text>
-          <Text size="sm" c="dimmed">
+    <li>
+      <div>
+        <div className="kh-row-title" dir={dirOf(material.filename)}>
+          {material.filename}
+        </div>
+        <div className="kh-row-meta">
+          <span className="kh-figures">
             {material.page_count
               ? t("materials.pages", { count: material.page_count })
               : t("materials.textFile")}
-            {" · "}
-            {t("materials.chars", { count: material.char_count })}
-            {" · "}
+          </span>
+          <span className="kh-figures">{t("materials.chars", { count: material.char_count })}</span>
+          <span className="kh-figures">
             {formatInstantDate(material.created_at, i18n.language)}
-          </Text>
-        </Stack>
-        <Group gap="xs" wrap="nowrap">
-          <Select
-            aria-label={`${t("materials.kind")}: ${material.filename}`}
-            size="xs"
-            w={130}
-            value={material.kind}
-            allowDeselect={false}
-            data={MATERIAL_KINDS.map((k) => ({ value: k, label: t(`materials.kinds.${k}`) }))}
-            onChange={(value) => value && onKindChange(value as MaterialKind)}
-          />
-          <ActionIcon
-            variant="subtle"
-            aria-label={`${t("materials.preview")}: ${material.filename}`}
-            onClick={onPreview}
-          >
-            <IconEye size={18} />
-          </ActionIcon>
-          <ActionIcon
-            variant="subtle"
-            color="red"
-            aria-label={`${t("common.delete")}: ${material.filename}`}
-            onClick={onDelete}
-          >
-            <IconTrash size={18} />
-          </ActionIcon>
-        </Group>
-      </Group>
-    </Paper>
+          </span>
+        </div>
+      </div>
+      <div className="kh-row-actions">
+        <Select
+          aria-label={`${t("materials.kind")}: ${material.filename}`}
+          w={130}
+          value={material.kind}
+          allowDeselect={false}
+          data={MATERIAL_KINDS.map((k) => ({ value: k, label: t(`materials.kinds.${k}`) }))}
+          onChange={(value) => value && onKindChange(value as MaterialKind)}
+        />
+        <Button
+          variant="subtle"
+          color="dark"
+          aria-label={`${t("materials.preview")}: ${material.filename}`}
+          onClick={onPreview}
+        >
+          {t("materials.preview")}
+        </Button>
+        <Button
+          variant="subtle"
+          color="dark"
+          aria-label={`${t("common.delete")}: ${material.filename}`}
+          onClick={onDelete}
+        >
+          {t("common.delete")}
+        </Button>
+      </div>
+    </li>
   );
 }

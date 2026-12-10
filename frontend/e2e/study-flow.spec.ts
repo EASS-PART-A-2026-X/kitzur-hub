@@ -84,6 +84,6 @@ test("the seeded course can be practised and an answer is graded", async ({ page
   await page.getByRole("button", { name: "התחלת תרגול" }).click();
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible();
 
-  await page.locator(".mantine-Paper-root .mantine-Button-root").first().click();
+  await page.getByRole("group", { name: "אפשרויות תשובה" }).getByRole("button").first().click();
   await expect(page.getByRole("button", { name: /לשאלה הבאה|לסיכום/ })).toBeVisible();
 });

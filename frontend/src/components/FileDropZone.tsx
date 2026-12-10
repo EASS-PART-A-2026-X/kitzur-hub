@@ -3,7 +3,6 @@
  */
 import { Button, Group, Stack, Text } from "@mantine/core";
 import { Dropzone, type FileRejection } from "@mantine/dropzone";
-import { IconUpload } from "@tabler/icons-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { MAX_UPLOAD_BYTES } from "../config/constants";
@@ -36,9 +35,9 @@ export function FileDropZone({ title, hint, onFiles, onTooLarge }: FileDropZoneP
       maxSize={MAX_UPLOAD_BYTES}
       multiple
       activateOnClick={false}
+      className="kh-dropzone"
     >
-      <Group justify="center" gap="lg" mih={110} style={{ pointerEvents: "none" }}>
-        <IconUpload size={36} stroke={1.5} />
+      <Group justify="space-between" gap="lg" mih={88} style={{ pointerEvents: "none" }}>
         <Stack gap={4}>
           <Text fw={500}>{title}</Text>
           <Text size="sm" c="dimmed">
@@ -46,7 +45,7 @@ export function FileDropZone({ title, hint, onFiles, onTooLarge }: FileDropZoneP
           </Text>
         </Stack>
         <Button
-          variant="light"
+          variant="default"
           style={{ pointerEvents: "all" }}
           onClick={() => openRef.current?.()}
         >
