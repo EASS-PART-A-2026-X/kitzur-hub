@@ -72,6 +72,12 @@ export const TRANSCRIPT_PAGE_SIZE = 200;
 /** How long a success toast stays on screen. */
 export const TOAST_MS = 3000;
 
+/** Browser-local storage keys. Convenience memory only; the server never reads them. */
+export const STORAGE_KEYS = {
+  lastCourse: "kh.lastCourse",
+  openedLectures: "kh.openedLectures",
+} as const;
+
 /** Route patterns for the router. */
 export const ROUTE_PATTERNS = {
   courses: "/",
