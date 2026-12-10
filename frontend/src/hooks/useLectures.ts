@@ -42,7 +42,7 @@ export function useLecture(lectureId: number) {
 }
 
 /**
- * Refetch lecture lists and course cards (lecture counts) after a write.
+ * Refetch lecture lists and course queries (their lecture counts) after a write.
  *
  * @returns The invalidation function.
  */

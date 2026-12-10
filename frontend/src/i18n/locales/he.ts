@@ -16,7 +16,6 @@ const he = {
     delete: "מחיקה",
   },
   courses: {
-    title: "הקורסים שלי",
     empty: "עוד אין קורסים. צרו קורס ראשון כדי להתחיל.",
     new: "קורס חדש",
     edit: "עריכת קורס",
@@ -25,7 +24,6 @@ const he = {
     deleted: "הקורס נמחק.",
     deleteTitle: "מחיקת קורס",
     deleteConfirm: 'למחוק את "{{name}}"? כל ההרצאות, המשימות והחומרים שלו יימחקו לצמיתות.',
-    examDate: "מבחן: {{date}}",
     fields: {
       name: "שם הקורס",
       code: "קוד קורס",
@@ -39,6 +37,7 @@ const he = {
     lectures: "הרצאות",
     addLecture: "הוספת הרצאה",
     switchCourse: "החלפת קורס",
+    menu: "תפריט הקורס",
     newCourse: "קורס חדש",
     sections: {
       tasks: "משימות",
@@ -165,12 +164,6 @@ const he = {
     fields: {
       title: "כותרת",
       heldOn: "תאריך ההרצאה",
-    },
-    formats: {
-      md: "Kitzur",
-      json: "Zoom JSON",
-      vtt: "VTT",
-      txt: "טקסט",
     },
     speakers: {
       lecturer: "מרצה",

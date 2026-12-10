@@ -5,7 +5,7 @@ import { Menu, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconChevronDown, IconPlus } from "@tabler/icons-react";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import type { Course, Lecture } from "../api/types";
@@ -34,10 +34,15 @@ export function CourseSidebar({ course, courses, lectures }: CourseSidebarProps)
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const [adding, add] = useDisclosure(false);
+  const [menuOpen, menu] = useDisclosure(false);
+  const menuId = useId();
 
-  // A link in the upload results navigates away; the dialog should not stay on top.
+  // A link in the upload results or the folded menu navigates away; neither should stay open.
   // biome-ignore lint/correctness/useExhaustiveDependencies: close only when the URL changes
-  useEffect(() => add.close(), [pathname]);
+  useEffect(() => {
+    add.close();
+    menu.close();
+  }, [pathname]);
 
   return (
     <nav className="kh-side" aria-label={t("nav.label")}>
@@ -48,37 +53,50 @@ export function CourseSidebar({ course, courses, lectures }: CourseSidebarProps)
       <NavLink to={ROUTES.course(course.id)} end className="kh-side-link">
         {t("nav.desk")}
       </NavLink>
+      <button
+        type="button"
+        className="kh-side-link kh-side-toggle"
+        aria-expanded={menuOpen}
+        aria-controls={menuId}
+        onClick={menu.toggle}
+      >
+        {t("nav.menu")}
+        <IconChevronDown size={14} aria-hidden />
+      </button>
 
-      <p className="kh-side-label">{t("nav.lectures")}</p>
-      <QueryState query={lectures} skeletonRows={3} empty={t("lectures.empty")}>
-        {(items) => (
-          <ol className="kh-side-list">
-            {items.map((lecture, index) => (
-              <li key={lecture.id}>
-                <NavLink
-                  to={ROUTES.lecture(course.id, lecture.id)}
-                  className="kh-side-link kh-lecture-link"
-                >
-                  <span className="kh-num">{String(index + 1).padStart(2, "0")}</span>
-                  <span className="kh-truncate" dir={dirOf(lecture.title)}>
-                    {lecture.title}
-                  </span>
-                </NavLink>
-              </li>
-            ))}
-          </ol>
-        )}
-      </QueryState>
-      <UnstyledButton className="kh-side-link" onClick={add.open}>
-        {t("nav.addLecture")}
-      </UnstyledButton>
+      {/* On phones this part folds behind the toggle above, so the page is not pushed down. */}
+      <div id={menuId} className="kh-side-more" data-open={menuOpen || undefined}>
+        <p className="kh-side-label">{t("nav.lectures")}</p>
+        <QueryState query={lectures} skeletonRows={3} empty={t("lectures.empty")}>
+          {(items) => (
+            <ol className="kh-side-list">
+              {items.map((lecture, index) => (
+                <li key={lecture.id}>
+                  <NavLink
+                    to={ROUTES.lecture(course.id, lecture.id)}
+                    className="kh-side-link kh-lecture-link"
+                  >
+                    <span className="kh-num">{String(index + 1).padStart(2, "0")}</span>
+                    <span className="kh-truncate" dir={dirOf(lecture.title)}>
+                      {lecture.title}
+                    </span>
+                  </NavLink>
+                </li>
+              ))}
+            </ol>
+          )}
+        </QueryState>
+        <UnstyledButton className="kh-side-link" onClick={add.open}>
+          {t("nav.addLecture")}
+        </UnstyledButton>
 
-      <div className="kh-side-foot">
-        {COURSE_SECTIONS.map((section) => (
-          <NavLink key={section} to={ROUTES.section(course.id, section)} className="kh-side-link">
-            {t(`nav.sections.${section}`)}
-          </NavLink>
-        ))}
+        <div className="kh-side-foot">
+          {COURSE_SECTIONS.map((section) => (
+            <NavLink key={section} to={ROUTES.section(course.id, section)} className="kh-side-link">
+              {t(`nav.sections.${section}`)}
+            </NavLink>
+          ))}
+        </div>
       </div>
 
       <AddLectureModal courseId={course.id} opened={adding} onClose={add.close} />
@@ -116,7 +134,12 @@ function CourseSwitcher({ course, courses }: { course: Course; courses: Course[]
         </Menu.Target>
         <Menu.Dropdown>
           {others.map((other) => (
-            <Menu.Item key={other.id} component={Link} to={ROUTES.course(other.id)}>
+            <Menu.Item
+              key={other.id}
+              component={Link}
+              to={ROUTES.course(other.id)}
+              styles={{ itemLabel: { minInlineSize: 0 } }}
+            >
               <span className="kh-truncate" dir={dirOf(other.name)}>
                 {other.name}
               </span>

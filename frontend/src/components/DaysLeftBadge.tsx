@@ -4,6 +4,7 @@
 import { useTranslation } from "react-i18next";
 import { DEADLINE_SOON_DAYS } from "../config/constants";
 import { daysUntil } from "../lib/dates";
+import { relativeDays } from "../lib/format";
 
 interface DaysLeftBadgeProps {
   /** Wall-clock deadline ("YYYY-MM-DDTHH:mm:ss"). */
@@ -22,11 +23,6 @@ export function DaysLeftBadge({ dueAt, done = false }: DaysLeftBadgeProps) {
   const { t } = useTranslation();
   if (done) return null;
   const days = daysUntil(dueAt);
-  let label: string;
-  if (days === 0) label = t("deadline.today");
-  else if (days === 1) label = t("deadline.tomorrow");
-  else if (days > 0) label = t("deadline.inDays", { count: days });
-  else label = t("deadline.overdue", { count: -days });
   const tone = days < 0 ? "kh-error" : days <= DEADLINE_SOON_DAYS ? "kh-soon" : "kh-muted";
-  return <span className={tone}>{label}</span>;
+  return <span className={tone}>{relativeDays(t, days)}</span>;
 }

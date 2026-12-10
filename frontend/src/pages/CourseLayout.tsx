@@ -27,7 +27,8 @@ export function CourseLayout() {
       </ContentPanel>
     );
   }
-  return <LoadedCourse courseId={courseId} />;
+  // Keyed so a course switch starts fresh: no state (upload results, open dialogs) leaks across.
+  return <LoadedCourse key={courseId} courseId={courseId} />;
 }
 
 /**
@@ -46,13 +47,16 @@ function LoadedCourse({ courseId }: { courseId: number }) {
     if (found) remember(courseId);
   }, [found, courseId, remember]);
 
-  const body = (
-    <QueryState query={course} skeletonRows={4}>
-      {(data) => <CourseFrame course={data} />}
-    </QueryState>
+  // Once the course has loaded, a failed background refetch keeps the frame: unmounting it
+  // would throw away an open practice session or a half-filled form.
+  if (course.data) return <CourseFrame course={course.data} />;
+  return (
+    <ContentPanel>
+      <QueryState query={course} skeletonRows={4}>
+        {(data) => <CourseFrame course={data} />}
+      </QueryState>
+    </ContentPanel>
   );
-  // The loaded frame brings its own side column and panel; other states sit in a panel.
-  return found ? body : <ContentPanel>{body}</ContentPanel>;
 }
 
 /**

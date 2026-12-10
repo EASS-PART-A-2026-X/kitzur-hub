@@ -80,6 +80,30 @@ describe("Lecture page", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/courses/1"));
   });
 
+  it("treats a lecture from another course as not found", async () => {
+    serveFrame({ lectures: [LECTURE] });
+    server.use(
+      http.get(apiUrl("/lectures/7"), () =>
+        HttpResponse.json({ ...LECTURE_DETAIL, id: 7, course_id: 2 }),
+      ),
+    );
+    renderRoute("/courses/1/lectures/7");
+    expect(await screen.findByText("העמוד לא נמצא")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "תמלול" })).not.toBeInTheDocument();
+  });
+
+  it("asks before deleting with a readable, non-filled confirm action", async () => {
+    serveDetail();
+    renderRoute(PAGE);
+    await userEvent.click(await screen.findByRole("button", { name: "מחיקה" }));
+    const dialog = await screen.findByRole("dialog");
+    const buttons = within(dialog).getAllByRole("button", { name: /ביטול|מחיקה/ });
+    const confirm = within(dialog).getByRole("button", { name: "מחיקה" });
+    expect(buttons.at(-1)).toBe(confirm);
+    expect(confirm).not.toHaveAttribute("data-variant", "filled");
+    expect(confirm).toHaveClass("kh-danger-action");
+  });
+
   it("treats a malformed id as not found", async () => {
     serveFrame();
     renderRoute("/courses/1/lectures/abc");

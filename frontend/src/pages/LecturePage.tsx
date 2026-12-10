@@ -12,6 +12,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { LectureFormModal } from "../components/LectureFormModal";
 import { QueryState } from "../components/QueryState";
 import { ROUTES, SEARCH_DEBOUNCE_MS, TRANSCRIPT_PAGE_SIZE } from "../config/constants";
+import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useDeleteLecture, useLecture } from "../hooks/useLectures";
 import { useOpenedLectures } from "../hooks/useLocalMemory";
 import { useNotify } from "../hooks/useNotify";
@@ -42,12 +43,13 @@ export function LecturePage() {
  * Lecture loader with the shared query states.
  *
  * @param props Lecture id.
- * @returns Loading, error or the viewer.
+ * @returns Loading, error, the viewer, or not found for a lecture of another course.
  */
 function LoadedLecture({ lectureId }: { lectureId: number }) {
   const lecture = useLecture(lectureId);
+  const course = useCurrentCourse();
   const { markOpened } = useOpenedLectures();
-  const loaded = lecture.isSuccess;
+  const loaded = lecture.isSuccess && lecture.data.course_id === course.id;
 
   // Only a lecture that actually loaded counts as opened (not a 404 or a failed request).
   useEffect(() => {
@@ -56,7 +58,10 @@ function LoadedLecture({ lectureId }: { lectureId: number }) {
 
   return (
     <QueryState query={lecture} skeletonRows={6}>
-      {(data) => <LectureView lecture={data} />}
+      {(data) =>
+        // A lecture is only shown under its own course, never under whatever course the URL names.
+        data.course_id === course.id ? <LectureView lecture={data} /> : <NotFoundPage />
+      }
     </QueryState>
   );
 }

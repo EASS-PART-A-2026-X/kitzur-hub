@@ -243,6 +243,26 @@ describe("Course side column", () => {
     );
   });
 
+  it("folds the lectures and sections behind one menu toggle on narrow screens", async () => {
+    serveFrame({ lectures: [LECTURE] });
+    server.use(http.get(apiUrl("/lectures/5"), () => HttpResponse.json(LECTURE_DETAIL)));
+    renderRoute("/courses/1");
+    const nav = await sideColumn();
+    const toggle = within(nav).getByRole("button", { name: "תפריט הקורס" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const panel = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
+    expect(panel).not.toBeNull();
+    expect(panel).not.toHaveAttribute("data-open");
+    expect(within(panel as HTMLElement).getByRole("link", { name: "משימות" })).toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(panel).toHaveAttribute("data-open");
+    // The course switcher and desk link stay outside the folded part.
+    expect(panel).not.toContainElement(within(nav).getByRole("link", { name: "השולחן של הקורס" }));
+    await userEvent.click(within(panel as HTMLElement).getByRole("link", { name: /HTTP/ }));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("switches to another course from the course menu", async () => {
     serveFrame({ courses: [COURSE, OTHER] });
     const { router } = renderRoute("/courses/1");
@@ -251,6 +271,59 @@ describe("Course side column", () => {
     expect(await screen.findByRole("heading", { level: 1, name: OTHER.name })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/courses/2");
     expect(localStorage.getItem(STORAGE_KEYS.lastCourse)).toBe("2");
+  });
+});
+
+describe("Course frame lifecycle", () => {
+  it("does not carry upload results from one course into another", async () => {
+    serveFrame({ courses: [COURSE, OTHER] });
+    server.use(
+      http.post(apiUrl("/courses/1/lectures/import"), () =>
+        HttpResponse.json(LECTURE, { status: 201 }),
+      ),
+    );
+    // Course 2 is visited first, so its data is cached and switching back renders at once.
+    renderRoute("/courses/2");
+    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "החלפת קורס" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: new RegExp(COURSE.name) }));
+    expect(await screen.findByRole("heading", { level: 1, name: COURSE.name })).toBeInTheDocument();
+    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "הוספת הרצאה" }));
+    const dialog = await screen.findByRole("dialog");
+    const input = dialog.querySelector<HTMLInputElement>('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(input, new File(["x"], "a.md", { type: "text/plain" }));
+    expect(await within(dialog).findByRole("link", { name: "פתיחה" })).toBeInTheDocument();
+
+    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "החלפת קורס" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: new RegExp(OTHER.name) }));
+    expect(await screen.findByRole("heading", { level: 1, name: OTHER.name })).toBeInTheDocument();
+    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "הוספת הרצאה" }));
+    const second = await screen.findByRole("dialog");
+    expect(within(second).queryByRole("link", { name: "פתיחה" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the frame and the open page when a background refetch fails", async () => {
+    let failing = false;
+    serveFrame();
+    server.use(
+      http.get(apiUrl("/courses/1"), () =>
+        failing
+          ? HttpResponse.json({ detail: "boom" }, { status: 404 })
+          : HttpResponse.json(COURSE),
+      ),
+      http.patch(apiUrl("/courses/1"), () => {
+        failing = true;
+        return HttpResponse.json(COURSE);
+      }),
+    );
+    renderRoute("/courses/1");
+    await userEvent.click(await screen.findByRole("button", { name: "עריכה" }));
+    await userEvent.click(screen.getByRole("button", { name: "שמירה" }));
+    await waitFor(() => expect(failing).toBe(true));
+    // Give the invalidated course query time to refetch and fail.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.queryByRole("button", { name: "נסו שוב" })).not.toBeInTheDocument();
+    expect(await sideColumn()).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: COURSE.name })).toBeInTheDocument();
   });
 });
 

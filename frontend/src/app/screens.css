@@ -37,8 +37,18 @@
   text-decoration-color: currentColor;
 }
 
+.kh-text-action:focus-visible {
+  outline: 2px solid var(--kh-accent);
+  outline-offset: 2px;
+}
+
 .kh-text-action:disabled {
   color: var(--kh-muted);
+}
+
+/* A destructive confirm: outlined, error-coloured text (about 6.8:1 on the default button). */
+.kh-danger-action {
+  color: var(--kh-error);
 }
 
 .kh-dropzone {
