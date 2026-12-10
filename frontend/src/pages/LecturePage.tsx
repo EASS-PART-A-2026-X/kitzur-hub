@@ -35,7 +35,7 @@ const SPEAKERS: Record<
   Segment["speaker"],
   { key: "lecturer" | "student" | "unknown"; color: string }
 > = {
-  מרצה: { key: "lecturer", color: "indigo" },
+  מרצה: { key: "lecturer", color: "blue" },
   "סטודנט/ית": { key: "student", color: "teal" },
   "לא ידוע": { key: "unknown", color: "gray" },
 };
