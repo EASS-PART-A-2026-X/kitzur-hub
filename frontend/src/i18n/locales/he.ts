@@ -46,7 +46,7 @@ const he = {
     },
   },
   desk: {
-    meta: "סמסטר {{semester}} · {{code}}",
+    semester: "סמסטר",
     countdown: "ספירה לאחור למבחן",
     daysToExam_one: "יום למבחן",
     daysToExam_two: "ימים למבחן",

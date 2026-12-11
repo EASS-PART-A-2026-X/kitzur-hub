@@ -40,6 +40,49 @@ describe("Desk", () => {
     expect(within(region).getByText("22.12.2026")).toHaveClass("kh-num");
   });
 
+  it("says the exam is today", async () => {
+    serveFrame({ courses: [{ ...COURSE, exam_date: "2026-12-10" }] });
+    renderRoute("/courses/1");
+    const region = await countdown();
+    expect(within(region).getByText("המבחן היום")).toBeInTheDocument();
+    expect(within(region).queryByText("0")).not.toBeInTheDocument();
+  });
+
+  it("says the exam has passed", async () => {
+    serveFrame({ courses: [{ ...COURSE, exam_date: "2026-12-09" }] });
+    renderRoute("/courses/1");
+    const region = await countdown();
+    expect(within(region).getByText("המבחן כבר עבר")).toBeInTheDocument();
+    expect(within(region).getByText("09.12.2026")).toBeInTheDocument();
+  });
+
+  it("keeps undated tasks after dated ones in the schedule", async () => {
+    serveFrame({
+      tasks: [
+        { ...TASK, id: 1, title: "No date A", due_at: null },
+        task(2, "Dated", "2026-12-19T23:59:00"),
+        { ...TASK, id: 3, title: "No date B", due_at: null },
+      ],
+    });
+    renderRoute("/courses/1");
+    const schedule = await screen.findByRole("region", { name: "לוח הזמנים" });
+    const rows = (await within(schedule).findAllByRole("row")).slice(1);
+    expect(rows.map((row) => within(row).getAllByRole("cell")[1].textContent)).toEqual([
+      "Dated",
+      "No date A",
+      "No date B",
+    ]);
+  });
+
+  it("isolates the semester and code from the Hebrew around them", async () => {
+    serveFrame({ courses: [{ ...COURSE, semester: "2027A", code: "CS-101" }] });
+    renderRoute("/courses/1");
+    const heading = await screen.findByRole("heading", { level: 1, name: COURSE.name });
+    const meta = heading.previousElementSibling as HTMLElement;
+    expect(within(meta).getByText("CS-101")).toHaveAttribute("dir", "ltr");
+    expect(within(meta).getByText("2027A")).toHaveAttribute("dir", "ltr");
+  });
+
   it("says when there is no exam date", async () => {
     serveFrame();
     renderRoute("/courses/1");

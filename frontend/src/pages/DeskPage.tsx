@@ -59,8 +59,12 @@ export function DeskPage() {
     <div className="kh-desk">
       <header className="kh-desk-head">
         <div>
-          <p className="kh-muted kh-small">
-            {t("desk.meta", { semester: course.semester, code: course.code })}
+          {/* User values sit in their own direction runs, so "CS-101" never reorders the line. */}
+          <p className="kh-muted kh-small kh-facts">
+            <span>
+              {t("desk.semester")} <bdi dir={dirOf(course.semester)}>{course.semester}</bdi>
+            </span>
+            <bdi dir={dirOf(course.code)}>{course.code}</bdi>
           </p>
           <h1 className="kh-desk-title" dir={dirOf(course.name)}>
             {course.name}
@@ -117,6 +121,7 @@ function openByDueDate(tasks: Task[]): Task[] {
   return tasks
     .filter((task) => task.status !== "done")
     .sort((a, b) => {
+      if (a.due_at == null && b.due_at == null) return 0;
       if (a.due_at == null || b.due_at == null) return a.due_at == null ? 1 : -1;
       return a.due_at.localeCompare(b.due_at);
     });
@@ -185,8 +190,7 @@ function describeStep(
 ): StepView {
   if (step.kind === "task") {
     const { task } = step;
-    // pickNextStep only chooses tasks that have a deadline.
-    const due = task.due_at as string;
+    const due = task.due_at;
     const days = daysUntil(due);
     return {
       title: task.title,

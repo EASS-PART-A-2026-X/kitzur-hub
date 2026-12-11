@@ -7,7 +7,7 @@ import { daysUntil } from "./dates";
 
 /** What the student should do next. */
 export type NextStep =
-  | { kind: "task"; task: Task }
+  | { kind: "task"; task: Task & { due_at: string } }
   | { kind: "lecture"; lecture: Lecture }
   | { kind: "mockExam" };
 

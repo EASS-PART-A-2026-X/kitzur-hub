@@ -56,7 +56,7 @@ owner's local course guide (gitignored); it mirrors the tracker but is not neede
      (`keys.ts`), friendly type names (`types.ts`). `schema.d.ts` is generated: never edit it.
    - `hooks/`: all data access and shared logic. Components never call `api` directly.
    - `components/` (and `components/practice/`): reusable UI with no data fetching.
-   - `pages/`: one route or tab each, composed from hooks and components.
+   - `pages/`: one route each, composed from hooks and components.
    - `lib/`: pure helpers (`dates.ts` Israel time, `format.ts`, `text.ts` direction).
    - `app/`: providers, theme, router, query client policy. `i18n/`: setup and locale files.
 3. Every data view renders through `<QueryState>` (loading, error with retry, empty with a next step, content).

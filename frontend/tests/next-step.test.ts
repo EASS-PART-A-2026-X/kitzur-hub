@@ -42,6 +42,26 @@ describe("pickNextStep", () => {
     expect(step.kind).toBe("task");
   });
 
+  it("counts a task due on the third day as urgent", () => {
+    const step = pickNextStep(
+      [task(1, "2026-12-13T23:59:00")],
+      [lecture(5, "2026-12-01")],
+      NONE,
+      NOW,
+    );
+    expect(step).toMatchObject({ kind: "task", task: { id: 1 } });
+  });
+
+  it("does not count a task due on the fourth day", () => {
+    const step = pickNextStep(
+      [task(1, "2026-12-14T00:00:00")],
+      [lecture(5, "2026-12-01")],
+      NONE,
+      NOW,
+    );
+    expect(step).toMatchObject({ kind: "lecture", lecture: { id: 5 } });
+  });
+
   it("chooses the earlier due of two qualifying tasks", () => {
     const step = pickNextStep(
       [task(1, "2026-12-13T09:00:00"), task(2, "2026-12-11T09:00:00", "doing")],

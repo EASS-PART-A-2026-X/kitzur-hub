@@ -36,7 +36,8 @@ const SPEAKERS: Record<Segment["speaker"], "lecturer" | "student" | "unknown"> =
 export function LecturePage() {
   const id = Number(useParams().lectureId);
   if (!Number.isInteger(id) || id <= 0) return <NotFoundPage />;
-  return <LoadedLecture lectureId={id} />;
+  // Keyed so moving to another lecture starts fresh: no search or page count carries over.
+  return <LoadedLecture key={id} lectureId={id} />;
 }
 
 /**

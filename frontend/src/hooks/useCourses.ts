@@ -95,7 +95,7 @@ export function useDeleteCourse(courseId: number) {
       ),
     onSuccess: () => {
       client.removeQueries({ queryKey: queryKeys.courses.detail(courseId) });
-      // Drop it from the cached list now: home redirects from that list before the refetch lands.
+      // Drop it from the cached list too, so home never redirects to it if the refetch fails.
       client.setQueryData<Course[]>(queryKeys.courses.list(), (list) =>
         list?.filter((course) => course.id !== courseId),
       );

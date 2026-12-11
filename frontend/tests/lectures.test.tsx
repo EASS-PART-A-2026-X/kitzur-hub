@@ -52,6 +52,29 @@ describe("Lecture page", () => {
     expect(await screen.findByText("לא נמצאו קטעים תואמים")).toBeInTheDocument();
   });
 
+  it("starts the next lecture fresh, even when it is already cached", async () => {
+    const second = { ...LECTURE_DETAIL, id: 6, title: "הרצאה שנייה" };
+    serveFrame({ lectures: [LECTURE, second] });
+    server.use(
+      http.get(apiUrl("/lectures/5"), () => HttpResponse.json(LECTURE_DETAIL)),
+      http.get(apiUrl("/lectures/6"), () => HttpResponse.json(second)),
+    );
+    renderRoute("/courses/1/lectures/6");
+    await screen.findByRole("heading", { level: 1, name: "הרצאה שנייה" });
+    const nav = await screen.findByRole("navigation", { name: "הקורס" });
+    await userEvent.click(within(nav).getByRole("link", { name: /שיעור 2/ }));
+    await screen.findByRole("heading", { level: 1, name: LECTURE.title });
+    await userEvent.type(screen.getByRole("textbox", { name: "חיפוש בתמלול" }), "xyz");
+    expect(await screen.findByText("לא נמצאו קטעים תואמים")).toBeInTheDocument();
+
+    await userEvent.click(within(nav).getByRole("link", { name: /הרצאה שנייה/ }));
+    await screen.findByRole("heading", { level: 1, name: "הרצאה שנייה" });
+    expect(screen.getByRole("textbox", { name: "חיפוש בתמלול" })).toHaveValue("");
+    expect(
+      within(screen.getByRole("list", { name: "תמלול" })).getAllByRole("listitem"),
+    ).toHaveLength(3);
+  });
+
   it("renames the lecture", async () => {
     let patched: unknown = null;
     serveDetail();

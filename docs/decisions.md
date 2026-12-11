@@ -55,3 +55,4 @@ Append one line per decision: date, decision, short reason. Never edit old lines
 | 2026-12-10 | The side column is the course (switcher, lectures list, Tasks, Materials, Practice, Mock exam); the Desk is one course's home and the app opens on the last course; course card grid and course tabs removed | Owner choice; one navigation model for the demo story |
 | 2026-12-10 | The Desk's next step is a fixed rule: a task due within 3 days or overdue, else the newest unopened lecture, else a mock exam | Deterministic, no AI, never empty on video |
 | 2026-12-10 | Stage 3.3c (redesign) runs now in its own worktree; stages 3.4 onward build in the new system | Avoids building screens twice before the video |
+| 2026-12-11 | The side column has no "Mock exam" link until stage 3.8 ships the route; until then the Desk's mock-exam step opens Practice | No dead links in the demo; the spec's link arrives with its page |

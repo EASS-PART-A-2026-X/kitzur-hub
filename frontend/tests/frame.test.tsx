@@ -304,13 +304,14 @@ describe("Course frame lifecycle", () => {
 
   it("keeps the frame and the open page when a background refetch fails", async () => {
     let failing = false;
+    let failedGets = 0;
     serveFrame();
     server.use(
-      http.get(apiUrl("/courses/1"), () =>
-        failing
-          ? HttpResponse.json({ detail: "boom" }, { status: 404 })
-          : HttpResponse.json(COURSE),
-      ),
+      http.get(apiUrl("/courses/1"), () => {
+        if (!failing) return HttpResponse.json(COURSE);
+        failedGets += 1;
+        return HttpResponse.json({ detail: "boom" }, { status: 404 });
+      }),
       http.patch(apiUrl("/courses/1"), () => {
         failing = true;
         return HttpResponse.json(COURSE);
@@ -319,9 +320,8 @@ describe("Course frame lifecycle", () => {
     renderRoute("/courses/1");
     await userEvent.click(await screen.findByRole("button", { name: "עריכה" }));
     await userEvent.click(screen.getByRole("button", { name: "שמירה" }));
-    await waitFor(() => expect(failing).toBe(true));
-    // Give the invalidated course query time to refetch and fail.
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    // Wait for the invalidated course query to refetch and fail.
+    await waitFor(() => expect(failedGets).toBeGreaterThan(0));
     expect(screen.queryByRole("button", { name: "נסו שוב" })).not.toBeInTheDocument();
     expect(await sideColumn()).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: COURSE.name })).toBeInTheDocument();
