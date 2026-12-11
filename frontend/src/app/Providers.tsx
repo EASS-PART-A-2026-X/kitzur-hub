@@ -26,7 +26,7 @@ export function Providers({ queryClient, children, env = "default" }: ProvidersP
   return (
     <I18nextProvider i18n={i18n}>
       <DirectionProvider initialDirection={i18n.dir()}>
-        <MantineProvider theme={theme} env={env}>
+        <MantineProvider theme={theme} env={env} forceColorScheme="dark">
           <Notifications position="top-center" />
           <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
         </MantineProvider>

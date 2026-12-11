@@ -1,17 +1,7 @@
 /**
- * Practice options and course totals, shown before a session starts.
+ * Practice options and a one-line summary of the course totals, shown before a session starts.
  */
-import {
-  Button,
-  Group,
-  Paper,
-  SegmentedControl,
-  Select,
-  SimpleGrid,
-  Stack,
-  Text,
-} from "@mantine/core";
-import { IconPlayerPlay } from "@tabler/icons-react";
+import { Button, Group, SegmentedControl, Select, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import type { Lecture, PracticeSummary, QuestionType } from "../../api/types";
 import { PRACTICE_COUNTS } from "../../config/constants";
@@ -41,88 +31,66 @@ export function PracticeSetup({
   summary,
 }: PracticeSetupProps) {
   const { t } = useTranslation();
-  const accuracy = summary?.accuracy;
   return (
-    <Stack>
+    <Stack gap="lg">
       {summary && (
-        <SimpleGrid cols={{ base: 2, sm: 4 }}>
-          <Stat label={t("practice.stats.questions")} value={summary.questions} />
-          <Stat label={t("practice.stats.attempted")} value={summary.attempted_questions} />
-          <Stat label={t("practice.stats.attempts")} value={summary.attempts} />
-          <Stat
-            label={t("practice.stats.accuracy")}
-            value={accuracy == null ? "-" : `${Math.round(accuracy * 100)}%`}
-          />
-        </SimpleGrid>
+        <Text size="lg">
+          {summary.attempted_questions > 0 && summary.accuracy != null
+            ? t("practice.summary", {
+                attempted: summary.attempted_questions,
+                total: summary.questions,
+                accuracy: Math.round(summary.accuracy * 100),
+              })
+            : t("practice.summaryFresh", { count: summary.questions })}
+        </Text>
       )}
-      <Paper withBorder p="md">
-        <Stack>
-          <Select
-            label={t("practice.lecture")}
-            value={options.lectureId ? String(options.lectureId) : ALL}
-            allowDeselect={false}
-            data={[
-              { value: ALL, label: t("practice.allLectures") },
-              ...lectures.map((lecture) => ({ value: String(lecture.id), label: lecture.title })),
-            ]}
-            onChange={(value) =>
-              onChange({ ...options, lectureId: value && value !== ALL ? Number(value) : null })
-            }
-          />
-          <Group grow align="flex-end">
-            <Stack gap={4}>
-              <Text size="sm" fw={500}>
-                {t("practice.type")}
-              </Text>
-              <SegmentedControl
-                aria-label={t("practice.type")}
-                value={options.type ?? ALL}
-                onChange={(value) =>
-                  onChange({ ...options, type: value === ALL ? null : (value as QuestionType) })
-                }
-                data={[
-                  { value: ALL, label: t("practice.types.all") },
-                  { value: "mcq", label: t("practice.types.mcq") },
-                  { value: "flashcard", label: t("practice.types.flashcard") },
-                ]}
-              />
-            </Stack>
-            <Stack gap={4}>
-              <Text size="sm" fw={500}>
-                {t("practice.count")}
-              </Text>
-              <SegmentedControl
-                aria-label={t("practice.count")}
-                value={String(options.count)}
-                onChange={(value) => onChange({ ...options, count: Number(value) })}
-                data={PRACTICE_COUNTS.map((n) => ({ value: String(n), label: String(n) }))}
-              />
-            </Stack>
-          </Group>
-          <Button leftSection={<IconPlayerPlay size={16} />} onClick={onStart}>
-            {t("practice.start")}
-          </Button>
-        </Stack>
-      </Paper>
+      <Stack className="kh-panel-line">
+        <Select
+          label={t("practice.lecture")}
+          value={options.lectureId ? String(options.lectureId) : ALL}
+          allowDeselect={false}
+          data={[
+            { value: ALL, label: t("practice.allLectures") },
+            ...lectures.map((lecture) => ({ value: String(lecture.id), label: lecture.title })),
+          ]}
+          onChange={(value) =>
+            onChange({ ...options, lectureId: value && value !== ALL ? Number(value) : null })
+          }
+        />
+        <Group align="flex-end" gap="lg">
+          <Stack gap={4}>
+            <Text size="sm" fw={500}>
+              {t("practice.type")}
+            </Text>
+            <SegmentedControl
+              aria-label={t("practice.type")}
+              value={options.type ?? ALL}
+              onChange={(value) =>
+                onChange({ ...options, type: value === ALL ? null : (value as QuestionType) })
+              }
+              data={[
+                { value: ALL, label: t("practice.types.all") },
+                { value: "mcq", label: t("practice.types.mcq") },
+                { value: "flashcard", label: t("practice.types.flashcard") },
+              ]}
+            />
+          </Stack>
+          <Stack gap={4}>
+            <Text size="sm" fw={500}>
+              {t("practice.count")}
+            </Text>
+            <SegmentedControl
+              aria-label={t("practice.count")}
+              value={String(options.count)}
+              onChange={(value) => onChange({ ...options, count: Number(value) })}
+              data={PRACTICE_COUNTS.map((n) => ({ value: String(n), label: String(n) }))}
+            />
+          </Stack>
+        </Group>
+        <Button onClick={onStart} style={{ alignSelf: "flex-start" }}>
+          {t("practice.start")}
+        </Button>
+      </Stack>
     </Stack>
-  );
-}
-
-/**
- * One number with its label.
- *
- * @param props Label and value.
- * @returns The stat tile.
- */
-function Stat({ label, value }: { label: string; value: number | string }) {
-  return (
-    <Paper withBorder p="sm">
-      <Text size="xs" c="dimmed">
-        {label}
-      </Text>
-      <Text size="xl" fw={600}>
-        {value}
-      </Text>
-    </Paper>
   );
 }

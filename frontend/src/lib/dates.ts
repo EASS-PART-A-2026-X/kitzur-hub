@@ -49,6 +49,18 @@ export function formatLocal(local: string, language: string): string {
 }
 
 /**
+ * Format a wall-clock value as a compact numeric date, as written (no zone shift).
+ *
+ * @param local "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm[:ss]".
+ * @param withYear Append the year.
+ * @returns "DD.MM" or "DD.MM.YYYY".
+ */
+export function formatNumericDate(local: string, withYear = false): string {
+  const [year, month, day] = local.slice(0, 10).split("-");
+  return withYear ? `${day}.${month}.${year}` : `${day}.${month}`;
+}
+
+/**
  * Convert an API datetime to the value a datetime-local input expects.
  *
  * @param local API value or null.

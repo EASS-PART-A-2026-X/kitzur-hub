@@ -1,0 +1,66 @@
+/**
+ * "Add lecture" dialog: transcript drop zone and per-file upload results.
+ */
+import { Modal, Stack } from "@mantine/core";
+import { useTranslation } from "react-i18next";
+import { ApiError } from "../api/errors";
+import type { Lecture } from "../api/types";
+import { ROUTES, TRANSCRIPT_EXTENSIONS } from "../config/constants";
+import { useImportLecture } from "../hooks/useLectures";
+import { type UploadRow, useUploadQueue } from "../hooks/useUploadQueue";
+import { FileDropZone } from "./FileDropZone";
+import { UploadResults } from "./UploadResults";
+
+interface AddLectureModalProps {
+  courseId: number;
+  opened: boolean;
+  onClose: () => void;
+}
+
+/**
+ * Import transcripts into a course. Uploads keep running if the dialog is closed.
+ *
+ * @param props Course and open state.
+ * @returns The dialog.
+ */
+export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalProps) {
+  const { t } = useTranslation();
+  const importLecture = useImportLecture(courseId);
+  const queue = useUploadQueue(importLecture.mutateAsync);
+
+  /**
+   * Where an upload row should link: the new lecture, or the existing one on a 409.
+   *
+   * @param row Upload row.
+   * @returns A lecture URL or null.
+   */
+  const lectureLink = (row: UploadRow<Lecture>): string | null => {
+    if (row.status === "done" && row.result) return ROUTES.lecture(courseId, row.result.id);
+    if (row.error instanceof ApiError && row.error.kind === "conflict") {
+      const existing = (row.error.detail as { lecture_id?: unknown } | null)?.lecture_id;
+      if (typeof existing === "number") return ROUTES.lecture(courseId, existing);
+    }
+    return null;
+  };
+
+  return (
+    <Modal opened={opened} onClose={onClose} title={t("nav.addLecture")} size="lg">
+      <Stack>
+        <FileDropZone
+          title={t("lectures.dropTitle")}
+          hint={t("lectures.dropHint", { formats: TRANSCRIPT_EXTENSIONS.join(" ") })}
+          onFiles={(files) => void queue.add(files)}
+          onTooLarge={(names) => queue.reject(names, new ApiError("too_large", null))}
+        />
+        <UploadResults
+          rows={queue.rows}
+          linkFor={lectureLink}
+          describeSuccess={(lecture) =>
+            t("lectures.imported", { count: lecture.segment_count, title: lecture.title })
+          }
+          onClear={queue.clearFinished}
+        />
+      </Stack>
+    </Modal>
+  );
+}

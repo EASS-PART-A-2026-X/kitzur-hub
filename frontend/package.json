@@ -19,6 +19,9 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource/frank-ruhl-libre": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans-hebrew": "^5.3.1",
     "@mantine/core": "^9.7.4",
     "@mantine/dropzone": "^9.7.4",
     "@mantine/form": "^9.7.5",

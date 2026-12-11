@@ -1,10 +1,10 @@
 /**
- * Route helpers shared by the course page and its tabs.
+ * Route helpers shared by the course frame and its pages.
  */
 import { useOutletContext, useParams } from "react-router";
 import type { Course } from "../api/types";
 
-/** What CourseLayout passes down to its tab routes. */
+/** What CourseLayout passes down to its child routes. */
 export interface CourseOutletContext {
   course: Course;
 }
@@ -21,7 +21,7 @@ export function useCourseId(): number | null {
 }
 
 /**
- * The course loaded by CourseLayout, for use inside its tabs.
+ * The course loaded by CourseLayout, for use inside its child routes.
  *
  * @returns The current course.
  */

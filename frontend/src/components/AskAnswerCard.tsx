@@ -1,7 +1,7 @@
 /**
  * One asked question with its answer: cited, unsupported (general knowledge), or failed.
  */
-import { Alert, Anchor, Badge, Button, Group, Paper, Stack, Text } from "@mantine/core";
+import { Anchor, Group, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { type Job, type LectureCitation, parseAskResult } from "../api/types";
@@ -11,6 +11,8 @@ import { formatClock } from "../lib/format";
 import { dirOf } from "../lib/text";
 
 interface AskAnswerCardProps {
+  /** The course the question was asked in; citation links open its lectures. */
+  courseId: number;
   /** A finished ask_lecture job. */
   job: Job;
   /** Title of the lecture the question was limited to, or null for all lectures. */
@@ -23,13 +25,13 @@ interface AskAnswerCardProps {
  * @param props The job and its lecture scope.
  * @returns The card.
  */
-export function AskAnswerCard({ job, scopeTitle }: AskAnswerCardProps) {
+export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps) {
   const { t, i18n } = useTranslation();
   const question = typeof job.input.question === "string" ? job.input.question : "";
   const result = parseAskResult(job.result);
 
   return (
-    <Paper withBorder p="md" component="article">
+    <article className="kh-ask-card">
       <Stack gap="sm">
         <Stack gap={2}>
           <Text fw={600} dir={dirOf(question)}>
@@ -48,9 +50,9 @@ export function AskAnswerCard({ job, scopeTitle }: AskAnswerCardProps) {
           </Group>
         </Stack>
         {job.status === "failed" || result === null ? (
-          <Alert color="red" role="alert">
+          <Text className="kh-error" role="alert">
             {t("ask.failed")}
-          </Alert>
+          </Text>
         ) : result.supported ? (
           <>
             <Text style={{ whiteSpace: "pre-wrap" }} dir={dirOf(result.answer)}>
@@ -63,6 +65,7 @@ export function AskAnswerCard({ job, scopeTitle }: AskAnswerCardProps) {
               {result.citations.map((citation) => (
                 <CitationRow
                   key={`${citation.lecture_id}-${citation.seg_index}`}
+                  courseId={courseId}
                   citation={citation}
                 />
               ))}
@@ -70,11 +73,9 @@ export function AskAnswerCard({ job, scopeTitle }: AskAnswerCardProps) {
           </>
         ) : (
           <>
-            <Badge color="gray" variant="light" size="lg">
-              {t("ask.unsupported")}
-            </Badge>
+            <Text fw={600}>{t("ask.unsupported")}</Text>
             {result.general_answer && (
-              <Paper p="sm" bg="var(--mantine-color-gray-light)" data-testid="general-answer">
+              <div className="kh-answer" data-testid="general-answer">
                 <Stack gap={4}>
                   <Text size="xs" fw={500} c="dimmed">
                     {t("ask.generalLabel")}
@@ -87,35 +88,41 @@ export function AskAnswerCard({ job, scopeTitle }: AskAnswerCardProps) {
                     {result.general_answer}
                   </Text>
                 </Stack>
-              </Paper>
+              </div>
             )}
           </>
         )}
       </Stack>
-    </Paper>
+    </article>
   );
 }
 
 /**
  * One citation: a time chip that opens the transcript at that block, and the quote.
  *
- * @param props The citation.
+ * @param props The course and the citation.
  * @returns The row.
  */
-function CitationRow({ citation }: { citation: LectureCitation }) {
+function CitationRow({ courseId, citation }: { courseId: number; citation: LectureCitation }) {
   const { t } = useTranslation();
-  const to = ROUTES.lectureSegment(citation.lecture_id, citation.seg_index);
+  const to = ROUTES.lectureSegment(courseId, citation.lecture_id, citation.seg_index);
   return (
-    <Stack gap={2} ps="sm" style={{ borderInlineStart: "2px solid var(--mantine-color-indigo-4)" }}>
+    <Stack gap={4} className="kh-citation">
       <Group gap="xs">
-        <Button component={Link} to={to} size="compact-xs" variant="light" dir="ltr">
+        <Link to={to} className="kh-text-action kh-ts">
           {t("ask.playAt", { time: formatClock(citation.start_sec) })}
-        </Button>
-        <Anchor component={Link} to={to} size="sm" dir={dirOf(citation.lecture_title)}>
+        </Link>
+        <Anchor
+          component={Link}
+          to={to}
+          size="sm"
+          c="var(--kh-muted)"
+          dir={dirOf(citation.lecture_title)}
+        >
           {citation.lecture_title}
         </Anchor>
       </Group>
-      <Text size="sm" c="dimmed" dir={dirOf(citation.quote)}>
+      <Text className="kh-quote" dir={dirOf(citation.quote)}>
         {citation.quote}
       </Text>
     </Stack>

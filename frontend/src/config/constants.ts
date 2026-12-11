@@ -46,11 +46,11 @@ export const FIELD_LIMITS = {
   question: 500,
 } as const;
 
-/** Course page tabs, in display order. The first one is the default. */
-export const COURSE_TABS = ["lectures", "ask", "tasks", "materials", "practice"] as const;
+/** Course sections linked from the side column, in display order. Each is a route under the course. */
+export const COURSE_SECTIONS = ["ask", "tasks", "materials", "practice"] as const;
 
-/** One tab of the course page. */
-export type CourseTab = (typeof COURSE_TABS)[number];
+/** One section of a course. */
+export type CourseSection = (typeof COURSE_SECTIONS)[number];
 
 /** Course material kinds and accepted files. Mirrors backend MaterialKind / EXTRACTORS. */
 export const MATERIAL_KINDS = ["syllabus", "past_exam"] as const;
@@ -82,20 +82,28 @@ export const SSE_RECONNECT_MS = 1500;
 /** How long a success toast stays on screen. */
 export const TOAST_MS = 3000;
 
+/** Browser-local storage keys. Convenience memory only; the server never reads them. */
+export const STORAGE_KEYS = {
+  lastCourse: "kh.lastCourse",
+  openedLectures: "kh.openedLectures",
+} as const;
+
 /** Route patterns for the router. */
 export const ROUTE_PATTERNS = {
-  courses: "/",
+  home: "/",
   course: "/courses/:courseId",
-  lecture: "/lectures/:lectureId",
+  /** Relative to the course route. */
+  lecture: "lectures/:lectureId",
 } as const;
 
 /** Route builders for links, so links and the router cannot drift apart. */
 export const ROUTES = {
-  courses: "/",
+  home: "/",
   course: (courseId: number) => `/courses/${courseId}`,
-  courseTab: (courseId: number, tab: CourseTab) => `/courses/${courseId}/${tab}`,
-  lecture: (lectureId: number) => `/lectures/${lectureId}`,
+  section: (courseId: number, section: CourseSection) => `/courses/${courseId}/${section}`,
+  lecture: (courseId: number, lectureId: number) => `/courses/${courseId}/lectures/${lectureId}`,
   askLecture: (courseId: number, lectureId?: number) =>
     lectureId ? `/courses/${courseId}/ask?lectureId=${lectureId}` : `/courses/${courseId}/ask`,
-  lectureSegment: (lectureId: number, segIndex: number) => `/lectures/${lectureId}?seg=${segIndex}`,
+  lectureSegment: (courseId: number, lectureId: number, segIndex: number) =>
+    `/courses/${courseId}/lectures/${lectureId}?seg=${segIndex}`,
 } as const;

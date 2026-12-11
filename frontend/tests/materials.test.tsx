@@ -1,12 +1,13 @@
 /**
- * Materials tab: upload with a kind, list, text preview, kind change.
+ * Materials page: upload with a kind, list, text preview, kind change.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import type { Material } from "../src/api/types";
-import { COURSE, MATERIAL } from "./fixtures";
+import { MATERIAL } from "./fixtures";
+import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 
@@ -16,17 +17,15 @@ import { renderRoute } from "./render";
  * @param materials Materials to list; tests mutate it to simulate uploads.
  */
 function serveMaterials(materials: Material[]) {
-  server.use(
-    http.get(apiUrl("/courses/1"), () => HttpResponse.json(COURSE)),
-    http.get(apiUrl("/courses/1/materials"), () => HttpResponse.json(materials)),
-  );
+  serveFrame();
+  server.use(http.get(apiUrl("/courses/1/materials"), () => HttpResponse.json(materials)));
 }
 
 /** The hidden file input inside the drop zone. */
 const fileInput = () =>
   document.querySelector<HTMLInputElement>('input[type="file"]') as HTMLInputElement;
 
-describe("Materials tab", () => {
+describe("Materials page", () => {
   it("lists materials with their size", async () => {
     serveMaterials([MATERIAL]);
     renderRoute("/courses/1/materials");

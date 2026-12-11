@@ -1,12 +1,13 @@
 /**
- * Ask the lecture tab: asking, live SSE progress, reload reconnect, answers and errors.
+ * Ask the lectures page: asking, live SSE progress, reload reconnect, answers and errors.
  */
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskLectureResult, Job } from "../src/api/types";
-import { COURSE, LECTURE } from "./fixtures";
+import { LECTURE } from "./fixtures";
+import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 
@@ -96,11 +97,8 @@ const SUPPORTED: AskLectureResult = {
  * @param jobs Jobs to list, newest first; tests replace items to simulate progress.
  */
 function serveAsk(jobs: Job[]) {
-  server.use(
-    http.get(apiUrl("/courses/1"), () => HttpResponse.json(COURSE)),
-    http.get(apiUrl("/courses/1/lectures"), () => HttpResponse.json([LECTURE])),
-    http.get(apiUrl("/jobs"), () => HttpResponse.json(jobs)),
-  );
+  serveFrame({ lectures: [LECTURE] });
+  server.use(http.get(apiUrl("/jobs"), () => HttpResponse.json(jobs)));
 }
 
 /** The single open stream, once the app has opened it. */
@@ -109,7 +107,7 @@ async function openStream(): Promise<FakeEventSource> {
   return FakeEventSource.instances[0];
 }
 
-const submitButton = () => screen.getByRole("button", { name: "שאל" });
+const submitButton = () => screen.getByRole("button", { name: "שאלו" });
 
 beforeEach(() => {
   FakeEventSource.instances = [];
@@ -117,13 +115,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("Ask tab", () => {
-  it("sits next to the lectures tab and shows how to start", async () => {
+describe("Ask page", () => {
+  it("is the first course section and shows how to start", async () => {
     serveAsk([]);
     renderRoute("/courses/1/ask");
     expect(await screen.findByText(/עוד לא נשאלו שאלות/)).toBeInTheDocument();
-    const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
-    expect(tabs.slice(0, 2)).toEqual(["הרצאות", "שאל את ההרצאה"]);
+    const nav = screen.getByRole("navigation", { name: "הקורס" });
+    const sections = within(nav).getAllByRole("link", { name: /שאלו|משימות|חומרי|תרגול/ });
+    expect(sections[0]).toHaveTextContent("שאלו את ההרצאות");
+    expect(sections[0]).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { level: 1, name: "שאלו את ההרצאות" })).toBeInTheDocument();
     expect(submitButton()).toBeDisabled();
     expect(FakeEventSource.instances).toHaveLength(0);
   });
@@ -169,7 +170,7 @@ describe("Ask tab", () => {
     expect(screen.getByText("PATCH מעדכן רק את השדות")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "▶ 12:34" })).toHaveAttribute(
       "href",
-      "/lectures/5?seg=2",
+      "/courses/1/lectures/5?seg=2",
     );
   });
 

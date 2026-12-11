@@ -93,7 +93,13 @@ export function useDeleteCourse(courseId: number) {
       request("DELETE", () =>
         api.DELETE("/courses/{course_id}", { params: { path: { course_id: courseId } } }),
       ),
-    onSuccess: () => client.removeQueries({ queryKey: queryKeys.courses.detail(courseId) }),
+    onSuccess: () => {
+      client.removeQueries({ queryKey: queryKeys.courses.detail(courseId) });
+      // Drop it from the cached list too, so home never redirects to it if the refetch fails.
+      client.setQueryData<Course[]>(queryKeys.courses.list(), (list) =>
+        list?.filter((course) => course.id !== courseId),
+      );
+    },
     onSettled: () => client.invalidateQueries({ queryKey: queryKeys.courses.list() }),
   });
 }

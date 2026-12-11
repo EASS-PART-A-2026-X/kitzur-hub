@@ -12,15 +12,16 @@ import { routes } from "../src/app/routes";
  * Render the app's routes at a given URL with fresh providers.
  *
  * @param path Initial URL.
- * @returns Testing Library's render result.
+ * @returns Testing Library's render result plus the router, to read the current URL.
  */
 export function renderRoute(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  return render(
+  const result = render(
     <Providers queryClient={createQueryClient()} env="test">
       <RouterProvider router={router} />
     </Providers>,
   );
+  return { ...result, router };
 }
 
 /**

@@ -56,7 +56,7 @@ owner's local course guide (gitignored); it mirrors the tracker but is not neede
      (`keys.ts`), friendly type names (`types.ts`). `schema.d.ts` is generated: never edit it.
    - `hooks/`: all data access and shared logic. Components never call `api` directly.
    - `components/` (and `components/practice/`): reusable UI with no data fetching.
-   - `pages/`: one route or tab each, composed from hooks and components.
+   - `pages/`: one route each, composed from hooks and components.
    - `lib/`: pure helpers (`dates.ts` Israel time, `format.ts`, `text.ts` direction).
    - `app/`: providers, theme, router, query client policy. `i18n/`: setup and locale files.
 3. Every data view renders through `<QueryState>` (loading, error with retry, empty with a next step, content).
@@ -140,3 +140,4 @@ Each one cost time once. Turn new ones into a rule here.
 | Commits carried an AI co-author line against the owner's rule | The `commit-msg` hook blocks it; tool defaults are never trusted for this |
 | Uncommitted work from another task (merged separately) rode along when switching stage branches | One worktree per task; before staging, check `git status` holds only this stage's files |
 | Stacked stage branches missed a PR merged into `main`, and a scripted commit sealed a merge with conflict markers | Merge `main` into the oldest unmerged stage branch, then down the stack; never auto-commit while `git status` shows a conflict |
+| The 3.3c redesign and 3.4 both branched from `main` and both rewrote routes and the lecture page; 3.4's citation links would 404 after a naive merge | A stage that changes routes or the app frame merges before other UI stages branch; when one is already open, port it onto the new routes and click every link in a browser |

@@ -1,7 +1,7 @@
 /**
  * Live progress of an "ask the lecture" job, built only from measured job events.
  */
-import { Badge, Group, Loader, Paper, Stack, Text } from "@mantine/core";
+import { Group, Loader, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import type { JobProgress, JobStep } from "../hooks/useAskLecture";
 
@@ -47,19 +47,19 @@ function stepText(step: JobStep, t: ReturnType<typeof useTranslation>["t"]): str
 export function JobProgressCard({ progress }: { progress: JobProgress }) {
   const { t } = useTranslation();
   return (
-    <Paper withBorder p="md" aria-live="polite" data-testid="job-progress">
+    <section className="kh-answer" aria-live="polite" data-testid="job-progress">
       <Stack gap="xs">
         <Group gap="xs">
           <Loader size="xs" />
           <Text fw={500}>{t("ask.progress.title")}</Text>
           {progress.attempt > 1 && (
-            <Badge color="orange" variant="light">
+            <Text size="sm" className="kh-muted">
               {t("ask.progress.attempt", { attempt: progress.attempt })}
-            </Badge>
+            </Text>
           )}
         </Group>
         {progress.attempt > 1 && (
-          <Text size="sm" c="orange">
+          <Text size="sm" className="kh-error">
             {t("ask.progress.retryNote")}
           </Text>
         )}
@@ -72,6 +72,6 @@ export function JobProgressCard({ progress }: { progress: JobProgress }) {
           ))}
         </Stack>
       </Stack>
-    </Paper>
+    </section>
   );
 }

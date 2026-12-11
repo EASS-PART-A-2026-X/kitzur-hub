@@ -1,14 +1,14 @@
 /**
- * Course tab "ask the lecture": ask a question, follow the job live, read recent answers.
+ * Course section "ask the lectures": ask a question, follow the job live, read recent answers.
  */
-import { Alert, Button, Group, Paper, Select, Stack, Text, Textarea, Title } from "@mantine/core";
-import { IconSend } from "@tabler/icons-react";
+import { Button, Group, Select, Stack, Text, Textarea, Title } from "@mantine/core";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import type { Job, Lecture } from "../api/types";
 import { AskAnswerCard } from "../components/AskAnswerCard";
 import { JobProgressCard } from "../components/JobProgressCard";
+import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { FIELD_LIMITS } from "../config/constants";
 import { isActiveJob, useAskJobs, useAskLecture, useJobEvents } from "../hooks/useAskLecture";
@@ -20,14 +20,14 @@ import { useLectures } from "../hooks/useLectures";
 const ALL = "all";
 
 /**
- * The ask tab: form, live progress of the running job, and recent answers.
+ * The ask page: form, live progress of the running job, and recent answers.
  *
  * Developer note: the running job is found in the job list, not kept in local
  * state, so a page reload (or a second tab) reconnects to its event stream.
  *
- * @returns The tab content.
+ * @returns The page content.
  */
-export function AskTab() {
+export function AskPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
   const [params] = useSearchParams();
@@ -62,8 +62,9 @@ export function AskTab() {
   };
 
   return (
-    <Stack>
-      <Paper withBorder p="md" component="form" onSubmit={submit}>
+    <div className="kh-page">
+      <PageTitle>{t("nav.sections.ask")}</PageTitle>
+      <form onSubmit={submit}>
         <Stack>
           <Textarea
             label={t("ask.question")}
@@ -94,45 +95,51 @@ export function AskTab() {
               onChange={setPicked}
               style={{ flex: 1 }}
             />
-            <Button
-              type="submit"
-              leftSection={<IconSend size={16} />}
-              loading={ask.isPending}
-              disabled={!trimmed || busy}
-            >
+            <Button type="submit" loading={ask.isPending} disabled={!trimmed || busy}>
               {t("ask.submit")}
             </Button>
           </Group>
           {busy && (
-            <Text size="xs" c="dimmed">
+            <Text size="sm" c="dimmed">
               {t("ask.busy")}
             </Text>
           )}
           {ask.isError && (
-            <Alert color="red" role="alert">
+            <Text className="kh-error" role="alert">
               {describeError(ask.error).summary}
-            </Alert>
+            </Text>
           )}
         </Stack>
-      </Paper>
+      </form>
 
       {active && progress && <JobProgressCard progress={progress} />}
 
-      <Title order={4}>{t("ask.recent")}</Title>
-      <QueryState query={jobs} isEmpty={(data) => data.every(isActiveJob)} empty={t("ask.empty")}>
-        {(data) => <AnswerList jobs={data} lectures={lectureList} />}
+      <Title order={2} size="h4" className="kh-panel-line">
+        {t("ask.recent")}
+      </Title>
+      {/* Only a course with no questions at all is empty: a first question in flight shows above. */}
+      <QueryState query={jobs} empty={active ? undefined : t("ask.empty")}>
+        {(data) => <AnswerList courseId={course.id} jobs={data} lectures={lectureList} />}
       </QueryState>
-    </Stack>
+    </div>
   );
 }
 
 /**
  * Finished jobs, newest first, each with the title of the lecture it was limited to.
  *
- * @param props Jobs from the list and the course's lectures.
+ * @param props The course, jobs from the list and the course's lectures.
  * @returns The list.
  */
-function AnswerList({ jobs, lectures }: { jobs: Job[]; lectures: Lecture[] }) {
+function AnswerList({
+  courseId,
+  jobs,
+  lectures,
+}: {
+  courseId: number;
+  jobs: Job[];
+  lectures: Lecture[];
+}) {
   const titles = new Map(lectures.map((lecture) => [lecture.id, lecture.title]));
   return (
     <Stack>
@@ -141,7 +148,9 @@ function AnswerList({ jobs, lectures }: { jobs: Job[]; lectures: Lecture[] }) {
         .map((job) => {
           const lectureId = job.input.lecture_id;
           const scopeTitle = typeof lectureId === "number" ? (titles.get(lectureId) ?? null) : null;
-          return <AskAnswerCard key={job.id} job={job} scopeTitle={scopeTitle} />;
+          return (
+            <AskAnswerCard key={job.id} courseId={courseId} job={job} scopeTitle={scopeTitle} />
+          );
         })}
     </Stack>
   );

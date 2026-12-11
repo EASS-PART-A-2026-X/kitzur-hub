@@ -1,122 +1,48 @@
 /**
- * Lectures tab (upload and list) and the transcript viewer.
+ * The transcript viewer inside the course frame.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import type { Lecture } from "../src/api/types";
-import { COURSE, LECTURE, LECTURE_DETAIL } from "./fixtures";
+import { STORAGE_KEYS } from "../src/config/constants";
+import { LECTURE, LECTURE_DETAIL } from "./fixtures";
+import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 
-/**
- * Serve the course and a mutable lecture list.
- *
- * @param lectures Lectures to list; tests mutate it to simulate uploads.
- */
-function serveLectures(lectures: Lecture[]) {
-  server.use(
-    http.get(apiUrl("/courses/1"), () => HttpResponse.json(COURSE)),
-    http.get(apiUrl("/courses/1/lectures"), () => HttpResponse.json(lectures)),
-  );
-}
-
-/** The hidden file input inside the drop zone. */
-const fileInput = () =>
-  document.querySelector<HTMLInputElement>('input[type="file"]') as HTMLInputElement;
-
-/**
- * A small upload file.
- *
- * Note: jsdom's File loses its name when Node's fetch serializes it, so the
- * mocked server tells files apart by content, not by name.
- */
-const upload = (content = "**[00:00:01] מרצה:** שלום", name = "lecture.transcript.md") =>
-  new File([content], name, { type: "text/plain" });
-
-describe("Lectures tab", () => {
-  it("is the default course tab and lists lectures", async () => {
-    serveLectures([LECTURE]);
-    renderRoute("/courses/1");
-    expect(await screen.findByRole("link", { name: LECTURE.title })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "הרצאות" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("1:02:05")).toBeInTheDocument();
-  });
-
-  it("shows how to start when there are no lectures", async () => {
-    serveLectures([]);
-    renderRoute("/courses/1/lectures");
-    expect(await screen.findByText(/גררו קובץ תמלול/)).toBeInTheDocument();
-  });
-
-  it("uploads a file as multipart and lists the new lecture", async () => {
-    const lectures: Lecture[] = [];
-    let sent = "";
-    serveLectures(lectures);
-    server.use(
-      http.post(apiUrl("/courses/1/lectures/import"), async ({ request }) => {
-        sent = await ((await request.formData()).get("file") as Blob).text();
-        lectures.push(LECTURE);
-        return HttpResponse.json(LECTURE, { status: 201 });
-      }),
-    );
-    renderRoute("/courses/1/lectures");
-    await screen.findByText(/גררו קובץ תמלול/);
-    await userEvent.upload(fileInput(), upload());
-    expect(await screen.findByText(/יובא/)).toHaveTextContent("3 קטעים");
-    expect(await screen.findByRole("link", { name: LECTURE.title })).toBeInTheDocument();
-    expect(sent).toBe("**[00:00:01] מרצה:** שלום");
-  });
-
-  it("links to the existing lecture on a duplicate and explains other failures", async () => {
-    serveLectures([]);
-    server.use(
-      http.post(apiUrl("/courses/1/lectures/import"), async ({ request }) => {
-        const content = await ((await request.formData()).get("file") as Blob).text();
-        return content === "%PDF"
-          ? HttpResponse.json({ detail: "supported formats" }, { status: 415 })
-          : HttpResponse.json({ detail: { message: "dup", lecture_id: 5 } }, { status: 409 });
-      }),
-    );
-    renderRoute("/courses/1/lectures");
-    await screen.findByText(/גררו קובץ תמלול/);
-    await userEvent.upload(fileInput(), [upload(), upload("%PDF", "slides.pdf")]);
-    expect(await screen.findByText("הפריט כבר קיים.")).toBeInTheDocument();
-    expect(await screen.findByText("סוג הקובץ אינו נתמך.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "פתיחה" })).toHaveAttribute("href", "/lectures/5");
-  });
-
-  it("explains a file that is not a transcript", async () => {
-    serveLectures([]);
-    server.use(
-      http.post(apiUrl("/courses/1/lectures/import"), () =>
-        HttpResponse.json({ detail: "no blocks found" }, { status: 422 }),
-      ),
-    );
-    renderRoute("/courses/1/lectures");
-    await screen.findByText(/גררו קובץ תמלול/);
-    await userEvent.upload(fileInput(), upload("# just a heading"));
-    expect(await screen.findByText(/לא הצלחנו לעבד את התוכן/)).toBeInTheDocument();
-  });
-});
+const PAGE = "/courses/1/lectures/5";
 
 describe("Lecture page", () => {
-  /** Serve the lecture detail. */
-  const serveDetail = () =>
+  /** Serve the course frame and the lecture detail. */
+  const serveDetail = () => {
+    serveFrame({ lectures: [LECTURE] });
     server.use(http.get(apiUrl("/lectures/5"), () => HttpResponse.json(LECTURE_DETAIL)));
+  };
 
-  it("shows the transcript with speaker roles", async () => {
+  it("shows the transcript as timed rows, naming only voices other than the lecturer", async () => {
     serveDetail();
-    renderRoute("/lectures/5");
-    expect(await screen.findByText("היום נדבר על HTTP ועל קודי סטטוס.")).toBeInTheDocument();
-    expect(screen.getAllByText("מרצה")).toHaveLength(2);
-    expect(screen.getByText("סטודנט/ית")).toBeInTheDocument();
+    renderRoute(PAGE);
+    const transcript = await screen.findByRole("list", { name: "תמלול" });
+    const rows = within(transcript).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("0:00");
+    expect(within(transcript).queryByText("מרצה")).not.toBeInTheDocument();
+    expect(within(rows[1]).getByText("סטודנט/ית")).toBeInTheDocument();
+  });
+
+  it("remembers the lecture as opened once it loads", async () => {
+    serveDetail();
+    renderRoute(PAGE);
+    await screen.findByText("היום נדבר על HTTP ועל קודי סטטוס.");
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.openedLectures) ?? "[]")).toEqual([5]),
+    );
   });
 
   it("filters the transcript by search and counts the matches", async () => {
     serveDetail();
-    renderRoute("/lectures/5");
+    renderRoute(PAGE);
     const search = await screen.findByRole("textbox", { name: "חיפוש בתמלול" });
     await userEvent.type(search, "patch");
     expect(await screen.findByText("נמצאו שני קטעים")).toBeInTheDocument();
@@ -124,6 +50,29 @@ describe("Lecture page", () => {
     await userEvent.clear(search);
     await userEvent.type(search, "xyz");
     expect(await screen.findByText("לא נמצאו קטעים תואמים")).toBeInTheDocument();
+  });
+
+  it("starts the next lecture fresh, even when it is already cached", async () => {
+    const second = { ...LECTURE_DETAIL, id: 6, title: "הרצאה שנייה" };
+    serveFrame({ lectures: [LECTURE, second] });
+    server.use(
+      http.get(apiUrl("/lectures/5"), () => HttpResponse.json(LECTURE_DETAIL)),
+      http.get(apiUrl("/lectures/6"), () => HttpResponse.json(second)),
+    );
+    renderRoute("/courses/1/lectures/6");
+    await screen.findByRole("heading", { level: 1, name: "הרצאה שנייה" });
+    const nav = await screen.findByRole("navigation", { name: "הקורס" });
+    await userEvent.click(within(nav).getByRole("link", { name: /שיעור 2/ }));
+    await screen.findByRole("heading", { level: 1, name: LECTURE.title });
+    await userEvent.type(screen.getByRole("textbox", { name: "חיפוש בתמלול" }), "xyz");
+    expect(await screen.findByText("לא נמצאו קטעים תואמים")).toBeInTheDocument();
+
+    await userEvent.click(within(nav).getByRole("link", { name: /הרצאה שנייה/ }));
+    await screen.findByRole("heading", { level: 1, name: "הרצאה שנייה" });
+    expect(screen.getByRole("textbox", { name: "חיפוש בתמלול" })).toHaveValue("");
+    expect(
+      within(screen.getByRole("list", { name: "תמלול" })).getAllByRole("listitem"),
+    ).toHaveLength(3);
   });
 
   it("renames the lecture", async () => {
@@ -135,7 +84,7 @@ describe("Lecture page", () => {
         return HttpResponse.json({ ...LECTURE, title: "חדש" });
       }),
     );
-    renderRoute("/lectures/5");
+    renderRoute(PAGE);
     await userEvent.click(await screen.findByRole("button", { name: "עריכה" }));
     const title = screen.getByLabelText(/כותרת/);
     await userEvent.clear(title);
@@ -146,19 +95,42 @@ describe("Lecture page", () => {
 
   it("deletes after confirmation and returns to the course", async () => {
     serveDetail();
-    serveLectures([]);
     server.use(http.delete(apiUrl("/lectures/5"), () => new HttpResponse(null, { status: 204 })));
-    renderRoute("/lectures/5");
+    const { router } = renderRoute(PAGE);
     await userEvent.click(await screen.findByRole("button", { name: "מחיקה" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
-    expect(await screen.findByText(/גררו קובץ תמלול/)).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/courses/1"));
+  });
+
+  it("treats a lecture from another course as not found", async () => {
+    serveFrame({ lectures: [LECTURE] });
+    server.use(
+      http.get(apiUrl("/lectures/7"), () =>
+        HttpResponse.json({ ...LECTURE_DETAIL, id: 7, course_id: 2 }),
+      ),
+    );
+    renderRoute("/courses/1/lectures/7");
+    expect(await screen.findByText("העמוד לא נמצא")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "תמלול" })).not.toBeInTheDocument();
+  });
+
+  it("asks before deleting with a readable, non-filled confirm action", async () => {
+    serveDetail();
+    renderRoute(PAGE);
+    await userEvent.click(await screen.findByRole("button", { name: "מחיקה" }));
+    const dialog = await screen.findByRole("dialog");
+    const buttons = within(dialog).getAllByRole("button", { name: /ביטול|מחיקה/ });
+    const confirm = within(dialog).getByRole("button", { name: "מחיקה" });
+    expect(buttons.at(-1)).toBe(confirm);
+    expect(confirm).not.toHaveAttribute("data-variant", "filled");
+    expect(confirm).toHaveClass("kh-danger-action");
   });
 
   it("links to asking about this lecture", async () => {
     serveDetail();
-    renderRoute("/lectures/5");
-    expect(await screen.findByRole("link", { name: "שאל על ההרצאה" })).toHaveAttribute(
+    renderRoute(PAGE);
+    expect(await screen.findByRole("link", { name: "שאלו על ההרצאה" })).toHaveAttribute(
       "href",
       "/courses/1/ask?lectureId=5",
     );
@@ -171,10 +143,11 @@ describe("Lecture page", () => {
       speaker: "מרצה" as const,
       text: `קטע מספר ${i}`,
     }));
+    serveFrame({ lectures: [LECTURE] });
     server.use(
       http.get(apiUrl("/lectures/5"), () => HttpResponse.json({ ...LECTURE_DETAIL, segments })),
     );
-    renderRoute("/lectures/5?seg=215");
+    renderRoute(`${PAGE}?seg=215`);
     const block = await screen.findByText("קטע מספר 215");
     expect(block.closest("[data-highlighted]")).toHaveAttribute("data-highlighted", "true");
     expect(document.querySelectorAll("[data-highlighted]")).toHaveLength(1);
@@ -182,13 +155,14 @@ describe("Lecture page", () => {
 
   it("falls back to the block at a time given in seconds", async () => {
     serveDetail();
-    renderRoute("/lectures/5?t=65");
+    renderRoute(`${PAGE}?t=65`);
     const block = await screen.findByText("מה ההבדל בין PATCH ל-PUT?");
     expect(block.closest("[data-highlighted]")).toHaveAttribute("data-highlighted", "true");
   });
 
   it("treats a malformed id as not found", async () => {
-    renderRoute("/lectures/abc");
+    serveFrame();
+    renderRoute("/courses/1/lectures/abc");
     expect(await screen.findByText("העמוד לא נמצא")).toBeInTheDocument();
   });
 });

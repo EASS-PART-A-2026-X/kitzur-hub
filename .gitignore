@@ -13,6 +13,8 @@ dist/
 .env
 data/
 *.db
+*.db-wal
+*.db-shm
 private/
 
 # Local docs
