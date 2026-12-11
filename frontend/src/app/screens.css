@@ -191,3 +191,26 @@
     padding-inline: 4px;
   }
 }
+
+/* The row a citation link points at. */
+.kh-transcript li.kh-linked {
+  background: var(--kh-raised);
+  border-inline-start: 2px solid var(--kh-accent);
+}
+
+.kh-ask-card {
+  padding-block: 20px;
+  border-block-end: 1px solid var(--kh-raised);
+}
+
+.kh-citation {
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--kh-line);
+}
+
+/* The lecturer's own words. */
+.kh-quote {
+  font-family: var(--kh-font-quote);
+  font-size: 17px;
+  line-height: 1.5;
+}

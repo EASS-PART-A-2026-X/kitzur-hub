@@ -127,6 +127,39 @@ describe("Lecture page", () => {
     expect(confirm).toHaveClass("kh-danger-action");
   });
 
+  it("links to asking about this lecture", async () => {
+    serveDetail();
+    renderRoute(PAGE);
+    expect(await screen.findByRole("link", { name: "שאלו על ההרצאה" })).toHaveAttribute(
+      "href",
+      "/courses/1/ask?lectureId=5",
+    );
+  });
+
+  it("opens a deep link past the first page and highlights the block", async () => {
+    const segments = Array.from({ length: 260 }, (_, i) => ({
+      start_sec: i * 10,
+      end_sec: i * 10 + 9,
+      speaker: "מרצה" as const,
+      text: `קטע מספר ${i}`,
+    }));
+    serveFrame({ lectures: [LECTURE] });
+    server.use(
+      http.get(apiUrl("/lectures/5"), () => HttpResponse.json({ ...LECTURE_DETAIL, segments })),
+    );
+    renderRoute(`${PAGE}?seg=215`);
+    const block = await screen.findByText("קטע מספר 215");
+    expect(block.closest("[data-highlighted]")).toHaveAttribute("data-highlighted", "true");
+    expect(document.querySelectorAll("[data-highlighted]")).toHaveLength(1);
+  });
+
+  it("falls back to the block at a time given in seconds", async () => {
+    serveDetail();
+    renderRoute(`${PAGE}?t=65`);
+    const block = await screen.findByText("מה ההבדל בין PATCH ל-PUT?");
+    expect(block.closest("[data-highlighted]")).toHaveAttribute("data-highlighted", "true");
+  });
+
   it("treats a malformed id as not found", async () => {
     serveFrame();
     renderRoute("/courses/1/lectures/abc");

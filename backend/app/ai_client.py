@@ -41,10 +41,41 @@ class Failed(BaseModel):
 
     type: Literal["error"]
     detail: str
+    # "validation" means the model kept failing output validation: retrying will not help.
+    code: str | None = None
+
+
+class ValidatorRetry(BaseModel):
+    """The model output failed validation and the AI service asked it once more."""
+
+    type: Literal["validator_retry"]
+    retry: int = Field(ge=1)
+    reason: str
+
+
+class LectureCitation(BaseModel):
+    """A model citation: an opaque segment ref (``S1``) and a short quote."""
+
+    segment_ref: str
+    quote: str
+
+
+class LectureResult(BaseModel):
+    """The final grounded answer, or an unsupported verdict with a general fallback."""
+
+    type: Literal["result"]
+    supported: bool
+    answer: str | None = None
+    citations: list[LectureCitation] = Field(default_factory=list)
+    general_answer: str | None = None
 
 
 StreamEvent = Annotated[Started | Progress | Result | Failed, Field(discriminator="type")]
 EVENTS: TypeAdapter[StreamEvent] = TypeAdapter(StreamEvent)
+LectureEvent = Annotated[
+    Started | Progress | ValidatorRetry | LectureResult | Failed, Field(discriminator="type")
+]
+LECTURE_EVENTS: TypeAdapter[LectureEvent] = TypeAdapter(LectureEvent)
 
 
 class AIServiceUnavailable(Exception):
@@ -97,9 +128,29 @@ class AIClient:
             AIServiceUnavailable: Unreachable, timed out, 5xx, or a final ``error`` event.
             AIServiceBadOutput: 4xx, a line that breaks the contract, or a stream without a result.
         """
-        yield from self._stream("/answer/general", {"question": question})
+        yield from self._stream("/answer/general", {"question": question}, EVENTS)
 
-    def _stream(self, path: str, payload: dict) -> Iterator[Started | Progress | Result]:
+    def stream_lecture_answer(
+        self, question: str, segments: list[dict[str, str]]
+    ) -> Iterator[Started | Progress | ValidatorRetry | LectureResult]:
+        """Ask for an answer grounded in retrieved lecture segments and yield its stream events.
+
+        Args:
+            question: The student question.
+            segments: Excerpts as ``{"ref", "time", "speaker", "text"}`` objects.
+
+        Yields:
+            ``started``, ``progress`` and ``validator_retry`` events, then exactly one ``result``.
+
+        Raises:
+            AIServiceUnavailable: Unreachable, timed out, 5xx, or a final ``error`` event.
+            AIServiceBadOutput: 4xx, a line that breaks the contract, a stream without a
+                result, or an ``error`` event with ``code="validation"``.
+        """
+        payload = {"question": question, "segments": segments}
+        yield from self._stream("/answer/lecture", payload, LECTURE_EVENTS)
+
+    def _stream[E](self, path: str, payload: dict, events: TypeAdapter[E]) -> Iterator[E]:
         """POST to a streaming endpoint and yield validated events until the result.
 
         Developer note: ``HTTPStatusError`` is a subclass of ``HTTPError``, so it must be
@@ -108,6 +159,7 @@ class AIClient:
         Args:
             path: Endpoint path.
             payload: JSON body.
+            events: Validator for one stream line of this endpoint.
 
         Yields:
             Validated events, ending with the ``result``.
@@ -118,11 +170,15 @@ class AIClient:
                 for line in response.iter_lines():
                     if not line:
                         continue
-                    event = EVENTS.validate_json(line)
+                    event = events.validate_json(line)
                     if isinstance(event, Failed):
+                        if event.code == "validation":
+                            raise AIServiceBadOutput(
+                                f"ai-service validation failed: {event.detail}"
+                            )
                         raise AIServiceUnavailable(f"ai-service run failed: {event.detail}")
                     yield event
-                    if isinstance(event, Result):
+                    if isinstance(event, Result | LectureResult):
                         return
         except httpx.HTTPStatusError as exc:
             code = exc.response.status_code

@@ -12,6 +12,7 @@ from sqlmodel import Session, col, select
 
 from app.deps import Limit, Offset, SessionDep, get_or_404
 from app.models import Course, CourseCreate, CoursePublic, CourseUpdate, Lecture, Task, TaskStatus
+from app.search import delete_course_index
 
 LOCAL_TZ = ZoneInfo("Asia/Jerusalem")
 
@@ -108,8 +109,9 @@ def update_course(course_id: int, body: CourseUpdate, session: SessionDep) -> Co
 
 @router.delete("/{course_id}", status_code=204)
 def delete_course(course_id: int, session: SessionDep) -> Response:
-    """Delete a course together with its lectures and tasks."""
+    """Delete a course together with its lectures, tasks and search index rows."""
     session.delete(get_or_404(session, Course, course_id))
+    delete_course_index(session, course_id)
     session.commit()
 
     return Response(status_code=204)

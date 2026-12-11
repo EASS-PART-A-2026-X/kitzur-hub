@@ -13,7 +13,9 @@ export type ApiErrorKind =
   | "unsupported"
   | "server"
   | "unreachable"
-  | "unknown_outcome";
+  | "unknown_outcome"
+  | "rate_limited"
+  | "service_unavailable";
 
 /** One field-level validation problem, taken from a FastAPI 422 body. */
 export interface FieldError {
@@ -61,6 +63,8 @@ const KIND_BY_STATUS: Record<number, ApiErrorKind> = {
   413: "too_large",
   415: "unsupported",
   422: "validation",
+  429: "rate_limited",
+  503: "service_unavailable",
 };
 
 /**
@@ -97,6 +101,8 @@ const GATEWAY_STATUSES = new Set([502, 503, 504]);
  * `detail`, so a gateway status without one came from the proxy: the backend
  * was not reached. For a 504 the request may have reached the backend before
  * the proxy gave up, so a write gets "unknown_outcome" there, like a lost reply.
+ * A 503 that does carry a `detail` is the backend itself saying a dependency
+ * (the AI service) is down, which the user can only wait out.
  *
  * @param status HTTP status code.
  * @param body Parsed response body (FastAPI puts the reason in `detail`).

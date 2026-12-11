@@ -75,4 +75,14 @@ export function toFormData(fields: unknown): FormData {
   return data;
 }
 
+/**
+ * URL of a job's Server-Sent Events stream, for EventSource (which openapi-fetch cannot open).
+ *
+ * @param jobId Job id.
+ * @returns Same-origin stream URL.
+ */
+export function jobEventsUrl(jobId: number): string {
+  return `${API_BASE_URL}/jobs/${jobId}/events`;
+}
+
 export { ApiError };

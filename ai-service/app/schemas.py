@@ -2,9 +2,14 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 QUESTION_MAX = 500
+SEGMENT_REF_MAX = 20
+SEGMENT_TEXT_MAX = 2000
+MAX_SEGMENTS = 10
+MAX_CITATIONS = 3
+QUOTE_MAX = 120
 
 
 class GeneralAnswerRequest(BaseModel):
@@ -13,6 +18,75 @@ class GeneralAnswerRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     question: str = Field(min_length=1, max_length=QUESTION_MAX)
+
+
+class LectureSegmentInput(BaseModel):
+    """One retrieved lecture excerpt, labelled with a short opaque ref such as ``S1``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ref: str = Field(min_length=1, max_length=SEGMENT_REF_MAX)
+    time: str = Field(min_length=1, max_length=20)
+    speaker: str = Field(min_length=1, max_length=40)
+    text: str = Field(min_length=1, max_length=SEGMENT_TEXT_MAX)
+
+
+class LectureAnswerRequest(BaseModel):
+    """A student question plus the lecture excerpts the answer may cite."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(min_length=1, max_length=QUESTION_MAX)
+    segments: list[LectureSegmentInput] = Field(min_length=1, max_length=MAX_SEGMENTS)
+
+    @model_validator(mode="after")
+    def refs_are_unique(self) -> LectureAnswerRequest:
+        """Reject duplicate refs, since a citation must point at exactly one excerpt.
+
+        Returns:
+            The validated request.
+
+        Raises:
+            ValueError: Two segments share a ref.
+        """
+        refs = [segment.ref for segment in self.segments]
+        if len(refs) != len(set(refs)):
+            raise ValueError("segment refs must be unique")
+        return self
+
+
+class Citation(BaseModel):
+    """A short verbatim quote from one provided excerpt."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    segment_ref: str = Field(min_length=1, max_length=SEGMENT_REF_MAX)
+    quote: str = Field(min_length=1, max_length=QUOTE_MAX)
+
+
+class CitationOutput(BaseModel):
+    """A citation as the model writes it; the output validator trims it to ``Citation`` limits.
+
+    Developer note: a hard length limit here would turn a 121-character quote into a schema
+    failure that burns the one retry without a ``validator_retry`` event, while trimming it
+    keeps a verbatim prefix that is still grounded.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    segment_ref: str = Field(min_length=1, max_length=SEGMENT_REF_MAX)
+    quote: str = Field(min_length=1)
+
+
+class LectureAnswerOutput(BaseModel):
+    """The structured output the lecture agent must produce."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    supported: bool
+    answer: str | None = None
+    citations: list[CitationOutput] = Field(default_factory=list)
+    general_answer: str | None = None
 
 
 class Started(BaseModel):
@@ -36,11 +110,37 @@ class Result(BaseModel):
     answer: str
 
 
+class ValidatorRetry(BaseModel):
+    """The output validator rejected an answer and the model is asked to try again."""
+
+    type: Literal["validator_retry"] = "validator_retry"
+    retry: int = Field(ge=1)
+    reason: str
+
+
+class LectureResult(BaseModel):
+    """The final, validated lecture answer. Always the last event of a successful stream."""
+
+    type: Literal["result"] = "result"
+    supported: bool
+    answer: str | None = None
+    citations: list[Citation] = Field(default_factory=list)
+    general_answer: str | None = None
+
+
 class Failed(BaseModel):
     """The model run failed after the stream started. Always the last event."""
 
     type: Literal["error"] = "error"
     detail: str
+    # Left out of the JSON when unset, so /answer/general errors keep their original shape.
+    code: Literal["provider", "validation"] | None = Field(
+        default=None, exclude_if=lambda code: code is None
+    )
 
 
 StreamEvent = Annotated[Started | Progress | Result | Failed, Field(discriminator="type")]
+
+LectureStreamEvent = Annotated[
+    Started | Progress | ValidatorRetry | LectureResult | Failed, Field(discriminator="type")
+]

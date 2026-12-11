@@ -11,7 +11,8 @@ from app.db import database_url, make_engine
 from app.models import JobsHealth
 from app.queue import Clock, QueueSettings, utcnow
 from app.queue import stats as queue_stats
-from app.routers import courses, jobs, lectures, materials, questions, tasks
+from app.routers import ask, courses, jobs, lectures, materials, questions, tasks
+from app.search import ensure_search_index
 from app.seed import seed
 from app.worker import WorkerPool
 
@@ -43,11 +44,12 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        """Initialize DB, recover interrupted jobs, start workers; stop and dispose on exit."""
+        """Initialize DB and search index, recover jobs, start workers; stop and dispose on exit."""
         engine = make_engine(url or database_url())
         SQLModel.metadata.create_all(engine)
         if seed_demo:
             seed(engine)
+        ensure_search_index(engine)
 
         settings = queue_settings if queue_settings is not None else QueueSettings.from_env()
 
@@ -131,6 +133,7 @@ def create_app(
     app.include_router(materials.router)
     app.include_router(questions.router)
     app.include_router(jobs.router)
+    app.include_router(ask.router)
     return app
 
 

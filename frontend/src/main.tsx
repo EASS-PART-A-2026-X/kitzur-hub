@@ -10,7 +10,7 @@ import "@fontsource/ibm-plex-sans-hebrew/600.css";
 import "@fontsource/ibm-plex-sans-hebrew/700.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
-import "@fontsource/frank-ruhl-libre/900.css";
+import "@fontsource/frank-ruhl-libre/400.css";
 import "./app/tokens.css";
 import "./app/frame.css";
 import "./app/desk.css";

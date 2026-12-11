@@ -43,10 +43,11 @@ export const FIELD_LIMITS = {
   courseSemester: 20,
   taskTitle: 200,
   lectureTitle: 200,
+  question: 500,
 } as const;
 
 /** Course sections linked from the side column, in display order. Each is a route under the course. */
-export const COURSE_SECTIONS = ["tasks", "materials", "practice"] as const;
+export const COURSE_SECTIONS = ["ask", "tasks", "materials", "practice"] as const;
 
 /** One section of a course. */
 export type CourseSection = (typeof COURSE_SECTIONS)[number];
@@ -68,6 +69,18 @@ export const SEARCH_DEBOUNCE_MS = 200;
 
 /** Transcript blocks rendered at once; "show more" adds another page. */
 export const TRANSCRIPT_PAGE_SIZE = 200;
+
+/** Recent "ask the lecture" questions shown in the ask tab. Backend allows 1..100. */
+export const ASK_HISTORY_LIMIT = 10;
+
+/** Extra transcript blocks rendered past a deep-linked one, so it is not the last on screen. */
+export const DEEP_LINK_MARGIN = 20;
+
+/** First wait before reopening a job's event stream that the browser gave up on (e.g. a 502 during a restart). */
+export const SSE_RECONNECT_MS = 1500;
+
+/** Longest wait between reopen attempts; the wait doubles from `SSE_RECONNECT_MS` up to this. */
+export const SSE_RECONNECT_MAX_MS = 30_000;
 
 /** How long a success toast stays on screen. */
 export const TOAST_MS = 3000;
@@ -92,4 +105,8 @@ export const ROUTES = {
   course: (courseId: number) => `/courses/${courseId}`,
   section: (courseId: number, section: CourseSection) => `/courses/${courseId}/${section}`,
   lecture: (courseId: number, lectureId: number) => `/courses/${courseId}/lectures/${lectureId}`,
+  askLecture: (courseId: number, lectureId?: number) =>
+    lectureId ? `/courses/${courseId}/ask?lectureId=${lectureId}` : `/courses/${courseId}/ask`,
+  lectureSegment: (courseId: number, lectureId: number, segIndex: number) =>
+    `/courses/${courseId}/lectures/${lectureId}?seg=${segIndex}`,
 } as const;

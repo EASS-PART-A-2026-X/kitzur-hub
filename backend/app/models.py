@@ -503,6 +503,7 @@ class JobKind(StrEnum):
     """What a job runs."""
 
     GENERAL_ANSWER = "general_answer"
+    ASK_LECTURE = "ask_lecture"
 
 
 class JobStatus(StrEnum):
@@ -563,14 +564,25 @@ class GeneralAnswerCreate(SQLModel):
     question: str = Field(min_length=1, max_length=500)
 
 
+class AskLectureCreate(SQLModel):
+    """POST /courses/{id}/ask body: a question, optionally scoped to one lecture."""
+
+    model_config = STRICT
+
+    # Mirrors QUESTION_MAX in the AI service contract.
+    question: str = Field(min_length=1, max_length=500)
+    lecture_id: int | None = Field(default=None, ge=1)
+
+
 class JobPublic(SQLModel):
-    """A job's state and, once done, its result."""
+    """A job's state, input parameters, and, once done, its result."""
 
     id: int
     kind: JobKind
     status: JobStatus
     course_id: int | None
     attempt: int
+    input: dict[str, Any]
     result: dict[str, Any] | None
     error: str | None
     created_at: datetime
