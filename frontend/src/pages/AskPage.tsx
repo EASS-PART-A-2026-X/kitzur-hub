@@ -5,6 +5,7 @@ import { Button, Group, Select, Stack, Text, Textarea, Title } from "@mantine/co
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
+import { ApiError } from "../api/errors";
 import type { Job, Lecture } from "../api/types";
 import { AskAnswerCard } from "../components/AskAnswerCard";
 import { JobProgressCard } from "../components/JobProgressCard";
@@ -45,6 +46,8 @@ export function AskPage() {
   const scope =
     picked ?? (lectureList.some((l) => String(l.id) === fromUrl) && fromUrl ? fromUrl : ALL);
   const busy = ask.isPending || active !== null;
+  // The server allows one question per course at a time (a second tab may have asked).
+  const conflict = ask.error instanceof ApiError && ask.error.kind === "conflict";
   const trimmed = question.trim();
 
   /**
@@ -99,12 +102,12 @@ export function AskPage() {
               {t("ask.submit")}
             </Button>
           </Group>
-          {busy && (
+          {(busy || conflict) && (
             <Text size="sm" c="dimmed">
               {t("ask.busy")}
             </Text>
           )}
-          {ask.isError && (
+          {ask.isError && !conflict && (
             <Text className="kh-error" role="alert">
               {describeError(ask.error).summary}
             </Text>

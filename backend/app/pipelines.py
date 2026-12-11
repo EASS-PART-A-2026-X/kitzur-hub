@@ -148,8 +148,8 @@ def _clip(text: str) -> str:
     return head[:space] if space > 0 else head
 
 
-def grounded_quote(quote: str, excerpt: str) -> str:
-    """Return the model's quote only if the lecturer really said it, else a slice of the excerpt.
+def grounded_quote(quote: str, excerpt: str) -> str | None:
+    """Return the model's quote only if the lecturer really said it.
 
     Developer note: the chip shows the quote as the lecturer's words, so a paraphrase or an
     invented sentence must never be saved as one. Whitespace, ellipses and quote marks are
@@ -160,33 +160,35 @@ def grounded_quote(quote: str, excerpt: str) -> str:
         excerpt: Excerpt that was sent to the model for this segment.
 
     Returns:
-        A verbatim piece of the excerpt, at most ``QUOTE_MAX`` characters.
+        The quote, at most ``QUOTE_MAX`` characters, or None when the excerpt lacks it.
     """
     source = " ".join(excerpt.split()).strip(QUOTE_TRIM)
     cleaned = " ".join(quote.split()).strip(QUOTE_TRIM)
-    return _clip(cleaned if cleaned and cleaned in source else source)
+    return _clip(cleaned) if cleaned and cleaned in source else None
 
 
 def validate_lecture_result(
     raw: LectureResult, segment_map: dict[str, RetrievedSegment]
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], int]:
     """Check a grounded answer against the retrieved segments and resolve its citations.
 
     Developer note: the AI service validates citations too, but this is the source of
     truth. A model that invents a segment ref, or attaches citations to an answer it
-    says the lectures do not support, must never reach the saved result. A quote that is
-    not in the excerpt is replaced by a verbatim slice of it.
+    says the lectures do not support, must never reach the saved result. A citation whose
+    quote is not in its excerpt is dropped and counted, since the answer it backs may be
+    invented; with none left the answer is rejected.
 
     Args:
         raw: The model's final result.
         segment_map: Segments sent to the model, by their opaque ref (``S1``...).
 
     Returns:
-        The job result: ``supported``, ``answer``, resolved ``citations``, ``general_answer``.
+        The job result (``supported``, ``answer``, resolved ``citations``,
+        ``general_answer``) and the number of citations dropped for an invented quote.
 
     Raises:
         JobError: ``ai_bad_output`` for a malformed result, ``invalid_citation`` for a ref
-            that was never sent. Neither is retryable.
+            that was never sent or when no quote is grounded. Neither is retryable.
     """
     if not raw.supported:
         if not (raw.general_answer and raw.general_answer.strip()):
@@ -198,13 +200,14 @@ def validate_lecture_result(
             "answer": None,
             "citations": [],
             "general_answer": raw.general_answer.strip(),
-        }
+        }, 0
 
     if not (raw.answer and raw.answer.strip()) or not 1 <= len(raw.citations) <= MAX_CITATIONS:
         raise JobError(
             "ai_bad_output", "Supported answer needs text and 1 to 3 citations", retryable=False
         )
     resolved: list[dict[str, Any]] = []
+    dropped = 0
     seen: set[tuple[int, int]] = set()
     for citation in raw.citations:
         seg = segment_map.get(citation.segment_ref)
@@ -218,6 +221,10 @@ def validate_lecture_result(
         if key in seen:
             continue
         seen.add(key)
+        quote = grounded_quote(citation.quote, seg.excerpt)
+        if quote is None:
+            dropped += 1
+            continue
         resolved.append(
             {
                 "lecture_id": seg.lecture_id,
@@ -226,15 +233,19 @@ def validate_lecture_result(
                 "start_sec": seg.start_sec,
                 "end_sec": seg.end_sec,
                 "speaker": seg.speaker,
-                "quote": grounded_quote(citation.quote, seg.excerpt),
+                "quote": quote,
             }
+        )
+    if not resolved:
+        raise JobError(
+            "invalid_citation", "No citation quote appears in its excerpt", retryable=False
         )
     return {
         "supported": True,
         "answer": raw.answer.strip(),
         "citations": resolved,
         "general_answer": None,
-    }
+    }, dropped
 
 
 def _general_fallback(ctx: Context, ai: AIClient, question: str) -> PipelineResult:
@@ -247,6 +258,9 @@ def _general_fallback(ctx: Context, ai: AIClient, question: str) -> PipelineResu
 
     Returns:
         An unsupported result carrying only ``general_answer``.
+
+    Raises:
+        JobError: ``ai_bad_output`` when the model returned no text.
     """
     answer = ""
     for item in ai.stream_general_answer(question):
@@ -256,7 +270,9 @@ def _general_fallback(ctx: Context, ai: AIClient, question: str) -> PipelineResu
             case Progress():
                 ctx.event("chars_received", chars=item.chars)
             case Result():
-                answer = item.answer
+                answer = item.answer.strip()
+    if not answer:
+        raise JobError("ai_bad_output", "General fallback returned no text", retryable=False)
     return PipelineResult(
         result={"supported": False, "answer": None, "citations": [], "general_answer": answer},
         event_type="answer_saved",
@@ -303,7 +319,7 @@ def _grounded_answer(
             case LectureResult():
                 raw = item
     assert raw is not None, "the client raises when a stream ends without a result"
-    validated = validate_lecture_result(raw, segment_map)
+    validated, dropped = validate_lecture_result(raw, segment_map)
     return PipelineResult(
         result=validated,
         event_type="answer_saved",
@@ -311,6 +327,7 @@ def _grounded_answer(
             "supported": validated["supported"],
             "citations": len(validated["citations"]),
             "chars": len(validated["answer"] or validated["general_answer"] or ""),
+            "quotes_dropped": dropped,
         },
     )
 

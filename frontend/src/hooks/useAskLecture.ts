@@ -2,11 +2,11 @@
  * "Ask the lecture" hooks: recent questions, asking, and live job progress over SSE.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, jobEventsUrl, request } from "../api/client";
 import { queryKeys } from "../api/keys";
 import type { AskLectureCreate, Job } from "../api/types";
-import { ASK_HISTORY_LIMIT, SSE_RECONNECT_MS } from "../config/constants";
+import { ASK_HISTORY_LIMIT, SSE_RECONNECT_MAX_MS, SSE_RECONNECT_MS } from "../config/constants";
 
 /** Event types that end a job's stream. Mirrors backend pipelines.py / queue.py. */
 const TERMINAL_EVENTS = ["answer_saved", "failed"] as const;
@@ -178,8 +178,9 @@ function parseEventData(raw: string): Record<string, unknown> {
  * refetches the job lists, so the saved answer or error replaces the progress.
  * EventSource retries a dropped connection by itself, but gives up for good on a
  * non-stream answer such as nginx's 502 while the backend restarts. Then the lists
- * are refetched and, if the job is still active, the stream is reopened after a
- * short wait; the full replay rebuilds the progress from scratch.
+ * are refetched and the stream is reopened after a wait that doubles on every
+ * failure in a row (capped), so a long outage does not hammer the proxy; any
+ * delivered event resets it. The full replay rebuilds the progress from scratch.
  *
  * @param jobId Job to follow, or null for none.
  * @returns The job's live progress, or null when there is no job.
@@ -188,6 +189,7 @@ export function useJobEvents(jobId: number | null): JobProgress | null {
   const client = useQueryClient();
   const [state, setState] = useState<{ jobId: number; progress: JobProgress } | null>(null);
   const [connection, setConnection] = useState(0);
+  const failures = useRef(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new connection number reopens the stream
   useEffect(() => {
@@ -201,6 +203,7 @@ export function useJobEvents(jobId: number | null): JobProgress | null {
 
     for (const type of PROGRESS_EVENTS) {
       source.addEventListener(type, (event: MessageEvent<string>) => {
+        failures.current = 0;
         const data = parseEventData(event.data);
         const step = toStep(type, data);
         const fresh = replaying;
@@ -225,7 +228,9 @@ export function useJobEvents(jobId: number | null): JobProgress | null {
     source.addEventListener("error", () => {
       if (ended || source.readyState !== EventSource.CLOSED) return;
       void refetchJobs();
-      retry = setTimeout(() => setConnection((n) => n + 1), SSE_RECONNECT_MS);
+      const wait = Math.min(SSE_RECONNECT_MS * 2 ** failures.current, SSE_RECONNECT_MAX_MS);
+      failures.current += 1;
+      retry = setTimeout(() => setConnection((n) => n + 1), wait);
     });
     return () => {
       clearTimeout(retry);

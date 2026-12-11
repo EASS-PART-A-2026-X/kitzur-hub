@@ -29,6 +29,8 @@ from app.schemas import (
 )
 
 NDJSON = "application/x-ndjson"
+# Start of pydantic-ai's message once the output retries (schema or validator) are used up.
+OUTPUT_RETRIES_EXHAUSTED = "Exceeded maximum output retries"
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +129,7 @@ async def lecture_answer_events(body: LectureAnswerRequest) -> AsyncIterator[str
     yield line(Started(model=AI_MODEL))
     retries: list[ValidatorRetry] = []
     deps = LectureAgentDeps(
-        allowed_refs=frozenset(s.ref for s in body.segments),
+        texts={s.ref: s.text for s in body.segments},
         on_retry=lambda n, reason: retries.append(ValidatorRetry(retry=n, reason=reason)),
     )
     chars = 0
@@ -144,11 +146,16 @@ async def lecture_answer_events(body: LectureAnswerRequest) -> AsyncIterator[str
                     output = event.result.output
         if output is None:
             raise RuntimeError("run ended without a result")
-    except UnexpectedModelBehavior:
-        # Retrying the job would pay for the same rejected answers again, so the backend
-        # needs to tell this apart from a provider failure.
-        logger.exception("lecture answer failed validation")
-        failure = Failed(detail="model output validation failed", code="validation")
+    except UnexpectedModelBehavior as exc:
+        # Only spent output retries mean the model keeps giving rejected answers; retrying
+        # the job would pay for that again. Empty, garbled or filtered responses are
+        # provider faults that a later attempt can survive.
+        if exc.message.startswith(OUTPUT_RETRIES_EXHAUSTED):
+            logger.exception("lecture answer failed validation")
+            failure = Failed(detail="model output validation failed", code="validation")
+        else:
+            logger.exception("lecture answer got an unusable model response")
+            failure = Failed(detail="unusable model response", code="provider")
     except Exception:
         logger.exception("lecture answer run failed")
         failure = Failed(detail="model run failed", code="provider")

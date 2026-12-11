@@ -1,6 +1,7 @@
 """Ask the lecture: route checks, grounded and fallback pipelines, and the citation guard."""
 
 import json
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -103,7 +104,11 @@ def test_supported_answer_resolves_citations(
         (3, "segments_retrieved", {"segments": 1, "lectures": 1}),
         (4, "ai_request_sent", {"model": "test", "mode": "lecture"}),
         (5, "chars_received", {"chars": 120}),
-        (6, "answer_saved", {"supported": True, "citations": 1, "chars": len(ANSWER)}),
+        (
+            6,
+            "answer_saved",
+            {"supported": True, "citations": 1, "chars": len(ANSWER), "quotes_dropped": 0},
+        ),
     ]
     assert ai.calls == [
         (
@@ -193,17 +198,74 @@ def test_validation_exhaustion_is_not_retried(db_url: str) -> None:
         assert events(client, job["id"])[-1][1:] == ("failed", {"reason": "ai_bad_output"})
 
 
-def test_quote_not_in_the_excerpt_is_replaced_by_lecture_text(
+def test_answer_whose_only_quote_is_invented_is_rejected(
     client: TestClient, course_id: int, lecture_id: int
 ) -> None:
-    """Guard: an invented quote is never saved as the lecturer's words."""
+    """Guard: an invented quote is never saved as the lecturer's words, nor dressed up as one."""
     stream = SUPPORTED.replace(
         " Docker מריץ קונטיינרים ".encode(), "המרצה אמר שדוקר הוא מכונה וירטואלית".encode()
     )
     job = ask(client, course_id, FakeAI(stream))
 
-    assert job["status"] == "done"
-    assert job["result"]["citations"][0]["quote"] == EXCERPT
+    assert job["status"] == "failed"
+    assert job["result"] is None
+    assert "No citation quote" in job["error"]
+
+
+def test_invented_quote_is_dropped_and_counted() -> None:
+    """A citation with an invented quote is dropped; the grounded one is kept."""
+    other = replace(SEGMENT, seg_index=4, excerpt="גיט שומר היסטוריה")
+    raw = LectureResult(
+        type="result",
+        supported=True,
+        answer="תשובה",
+        citations=[
+            LectureCitation(segment_ref="S1", quote="משהו שלא נאמר"),
+            LectureCitation(segment_ref="S2", quote="שומר היסטוריה"),
+        ],
+    )
+
+    result, dropped = validate_lecture_result(raw, {"S1": SEGMENT, "S2": other})
+
+    assert dropped == 1
+    assert [c["seg_index"] for c in result["citations"]] == [4]
+    assert result["citations"][0]["quote"] == "שומר היסטוריה"
+
+
+def test_empty_general_answer_fails_the_job(
+    client: TestClient, course_id: int, lecture_id: int
+) -> None:
+    """The 0-hit fallback never saves "not in the lectures" without a general answer."""
+    empty = ndjson({"type": "started", "model": "test"}, {"type": "result", "answer": "  "})
+    ai = FakeAI(general=empty)
+    use_ai(client, ai)
+    response = client.post(f"/courses/{course_id}/ask", json={"question": "מה זה קוונטים?"})
+    assert isinstance(client.app, FastAPI)
+    assert client.app.state.workers.run_once("test-w1") is True
+    job = client.get(f"/jobs/{response.json()['id']}").json()
+
+    assert job["status"] == "failed"
+    assert "no text" in job["error"]
+
+
+def test_second_question_while_one_is_active_is_409(client: TestClient, course_id: int) -> None:
+    """One paid answer at a time per course, even from a second tab; other courses are free."""
+    use_ai(client, FakeAI())
+    other = client.post("/courses", json={**COURSE, "code": "OTHER"}).json()["id"]
+
+    assert client.post(f"/courses/{course_id}/ask", json={"question": QUESTION}).status_code == 202
+    second = client.post(f"/courses/{course_id}/ask", json={"question": QUESTION})
+    assert second.status_code == 409
+    assert client.post(f"/courses/{other}/ask", json={"question": QUESTION}).status_code == 202
+
+
+def test_lecture_id_must_be_positive(client: TestClient, course_id: int) -> None:
+    """The optional lecture scope is bounded like every request field."""
+    use_ai(client, FakeAI())
+    response = client.post(
+        f"/courses/{course_id}/ask", json={"question": QUESTION, "lecture_id": 0}
+    )
+    assert response.status_code == 422
 
 
 def test_faithful_quote_survives_spacing_and_ellipses() -> None:
@@ -348,7 +410,6 @@ SEGMENT = RetrievedSegment(
     end_sec=230.0,
     speaker="מרצה",
     excerpt="..." + "א" * 200 + "...",
-    score=-1.0,
 )
 
 
@@ -364,7 +425,7 @@ def test_validator_dedupes_and_trims_quotes() -> None:
         ],
     )
 
-    result = validate_lecture_result(raw, {"S1": SEGMENT, "S2": SEGMENT})
+    result, _ = validate_lecture_result(raw, {"S1": SEGMENT, "S2": SEGMENT})
 
     assert len(result["citations"]) == 1
     assert result["citations"][0]["quote"] == "א" * 120

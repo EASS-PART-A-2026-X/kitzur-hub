@@ -163,6 +163,43 @@ def test_short_tokens_are_not_dropped_when_longer_words_also_match(
     assert hits[0] == (lec, 2)
 
 
+def test_short_hebrew_words_never_outrank_the_topic(client: TestClient, course_id: int) -> None:
+    """A 2-letter Hebrew word is filler: it neither matches inside words nor jumps the ranking."""
+    engine = engine_of(client)
+    lec = add_lecture(
+        engine,
+        course_id,
+        ["שמעתם על משמעות המילה", "רקורסיה היא פונקציה שקוראת לעצמה", "עוד על רקורסיה"],
+    )
+
+    hits = search(engine, course_id, "מה אמרו שם על רקורסיה")
+    assert sorted(hits[:2]) == [(lec, 1), (lec, 2)]
+    assert (lec, 0) not in hits
+
+
+def test_short_hebrew_scan_needs_a_whole_word(client: TestClient, course_id: int) -> None:
+    """With no trigram hit, a 2-letter Hebrew word matches a word, with one prefix at most."""
+    engine = engine_of(client)
+    lec = add_lecture(engine, course_id, ["סוכן גב", "בגב שלו", "מגבלה"])
+
+    assert sorted(search(engine, course_id, "גב")) == [(lec, 0), (lec, 1)]
+
+
+def test_window_centers_on_the_rare_word_not_the_filler(client: TestClient, course_id: int) -> None:
+    """A long segment is cut around the topic word even when filler words come first."""
+    engine = engine_of(client)
+    filler = ["המרצה אמר שלום לכולם"] * 6
+    long_text = "המרצה אמר " + "מילה " * 450 + "רקורסיה היא הנושא"
+    add_lecture(engine, course_id, [*filler, long_text])
+
+    with Session(engine) as session:
+        hits = search_segments(session, course_id, "מה המרצה אמר על רקורסיה?")
+
+    windowed = next(h for h in hits if h.seg_index == 6)
+    assert "רקורסיה" in windowed.excerpt
+    assert windowed.excerpt.startswith("...")
+
+
 def test_geresh_and_gershayim_stay_inside_hebrew_words(client: TestClient, course_id: int) -> None:
     """צ'אט and מנכ"ל are single tokens, so they match their segment, not 2-letter junk."""
     assert tokenize("מה זה צ'אט של מנכ\"ל?") == ["צ'אט", 'מנכ"ל']

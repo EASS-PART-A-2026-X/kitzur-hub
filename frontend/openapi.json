@@ -1766,7 +1766,7 @@
           "ask"
         ],
         "summary": "Ask Course",
-        "description": "Enqueue a job that answers a question from the course's lectures.\n\nArgs:\n    course_id: Course to search in.\n    body: The question and an optional single lecture scope.\n    session: Open session.\n    request: Current request (its app owns the engine, queue settings, and workers).\n    make_ai: Opens an AI service client.\n\nReturns:\n    The queued job; follow it at ``/jobs/{id}/events``.\n\nRaises:\n    HTTPException: 404 unknown course or a lecture outside it, 503 when the AI\n        service is down, or 429 when the queue is full.",
+        "description": "Enqueue a job that answers a question from the course's lectures.\n\nArgs:\n    course_id: Course to search in.\n    body: The question and an optional single lecture scope.\n    session: Open session.\n    request: Current request (its app owns the engine, queue settings, and workers).\n    make_ai: Opens an AI service client.\n\nReturns:\n    The queued job; follow it at ``/jobs/{id}/events``.\n\nRaises:\n    HTTPException: 404 unknown course or a lecture outside it, 409 when the course\n        already has a question in progress (one paid answer at a time, even from a\n        second tab), 503 when the AI service is down, or 429 when the queue is full.",
         "operationId": "ask_course_courses__course_id__ask_post",
         "parameters": [
           {
@@ -1803,6 +1803,9 @@
           "404": {
             "description": "Not Found"
           },
+          "409": {
+            "description": "Conflict"
+          },
           "429": {
             "description": "Too Many Requests"
           },
@@ -1836,7 +1839,8 @@
           "lecture_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "minimum": 1.0
               },
               {
                 "type": "null"

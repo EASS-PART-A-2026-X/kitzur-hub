@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import TypeAdapter
+from pydantic_ai.exceptions import ContentFilterError
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 
@@ -165,6 +166,77 @@ def test_retry_event_is_kept_when_the_retry_call_fails(client: TestClient) -> No
         "error",
     ]
     assert stream_events[-1] == {"type": "error", "detail": "model run failed", "code": "provider"}
+
+
+def test_invented_quote_triggers_one_validator_retry(client: TestClient) -> None:
+    """A quote the excerpt does not contain is retried once, and the second answer wins."""
+    invented = {
+        **SUPPORTED,
+        "citations": [{"segment_ref": "S1", "quote": "דוקר הוא מכונה וירטואלית"}],
+    }
+    with lecture_agent.override(model=scripted(invented, SUPPORTED)):
+        stream = events(client, ask())
+
+    retries = [e for e in stream if e["type"] == "validator_retry"]
+    assert len(retries) == 1
+    assert "not verbatim" in retries[0]["reason"]
+    assert stream[-1]["citations"] == SUPPORTED["citations"]
+
+
+def test_quote_spacing_and_marks_do_not_count_as_invented(client: TestClient) -> None:
+    """Extra spaces and quote marks around a faithful quote pass without a retry."""
+    spaced = {
+        **SUPPORTED,
+        "citations": [{"segment_ref": "S1", "quote": '"כל  שירות בקונטיינר נפרד."'}],
+    }
+    with lecture_agent.override(model=scripted(spaced)):
+        stream = events(client, ask())
+
+    assert all(e["type"] != "validator_retry" for e in stream)
+    assert stream[-1]["type"] == "result"
+
+
+def test_long_quotes_and_extra_citations_are_trimmed_not_retried(client: TestClient) -> None:
+    """A quote over the limit is cut to a verbatim prefix and only the first citations are kept."""
+    long_text = "מילה " * 60 + "סוף"
+    segments = [
+        {"ref": f"S{i}", "time": "01:00", "speaker": "מרצה", "text": long_text} for i in range(1, 5)
+    ]
+    output = {
+        "supported": True,
+        "answer": "תשובה.",
+        "citations": [{"segment_ref": f"S{i}", "quote": long_text} for i in range(1, 5)],
+    }
+    with lecture_agent.override(model=scripted(output)):
+        stream = events(client, {"question": "מה?", "segments": segments})
+
+    assert all(e["type"] != "validator_retry" for e in stream)
+    result = stream[-1]
+    assert result["type"] == "result"
+    assert [c["segment_ref"] for c in result["citations"]] == ["S1", "S2", "S3"]
+    assert all(
+        len(c["quote"]) <= 120 and long_text.startswith(c["quote"]) for c in result["citations"]
+    )
+
+
+def test_filtered_or_garbled_response_is_a_provider_error(client: TestClient) -> None:
+    """A model fault that is not a spent retry is reported as provider, so the job may retry."""
+
+    async def stream(
+        _messages: list[ModelMessage], _info: AgentInfo
+    ) -> AsyncIterator[DeltaToolCalls]:
+        """Fail like a provider that filtered the response."""
+        raise ContentFilterError("content filtered")
+        yield {}
+
+    with lecture_agent.override(model=FunctionModel(stream_function=stream)):
+        stream_events = events(client, ask())
+
+    assert stream_events[-1] == {
+        "type": "error",
+        "detail": "unusable model response",
+        "code": "provider",
+    }
 
 
 def test_offline_default_model_cites_the_first_segment(client: TestClient) -> None:

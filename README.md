@@ -153,7 +153,13 @@ Each guard below was removed once to confirm that a test fails without it.
 | Startup recovers jobs left running by a prior boot (`main.py` lifespan) | `test_jobs.py` (`test_restart_recovers_unfinished_jobs`) |
 | A failed model run ends the stream with an `error` event (`ai-service/app/main.py`) | `test_general_answer.py` |
 | Hallucinated citation refs are rejected by the backend (`pipelines.py`) | `test_ask_lecture.py` (`test_hallucinated_citation_fails_the_job`) |
-| SSE progress resets on a new attempt, 429 maps to `rate_limited`, deep link expands paging (`useAskLecture.ts`, `errors.ts`, `LecturePage.tsx`) | `ask-lecture.test.tsx`, `errors.test.tsx`, `lecture-page.test.tsx` |
+| SSE progress resets on a new attempt, 429 maps to `rate_limited`, deep link expands paging (`useAskLecture.ts`, `errors.ts`, `LecturePage.tsx`) | `ask-lecture.test.tsx`, `errors.test.tsx`, `lectures.test.tsx` |
+| An invented citation quote is dropped, and an answer left with none fails (`pipelines.py`); the AI service retries it first (`ai-service/app/agents.py`) | `test_ask_lecture.py` (`test_answer_whose_only_quote_is_invented_is_rejected`), `test_lecture_answer.py` (`test_invented_quote_triggers_one_validator_retry`) |
+| One active question per course, enforced by the server (`queue.py` `one_per_course`) | `test_ask_lecture.py` (`test_second_question_while_one_is_active_is_409`) |
+| An empty general answer fails the job (`pipelines.py`) | `test_ask_lecture.py` (`test_empty_general_answer_fails_the_job`) |
+| Only spent output retries are `validation`; other model faults are `provider` (`ai-service/app/main.py`) | `test_lecture_answer.py` (`test_filtered_or_garbled_response_is_a_provider_error`) |
+| Short Hebrew words match whole words only, and the window centres on the rarest words (`search.py`) | `test_search.py` |
+| SSE reopen waits double after each failure (`useAskLecture.ts`); a 409 shows "still in progress" (`AskPage.tsx`) | `ask-lecture.test.tsx` |
 
 ## API
 
@@ -164,7 +170,7 @@ Each guard below was removed once to confirm that a test fails without it.
 | GET                | `/health/jobs` (worker count and queue depth)      | 200           |                         |
 | GET                | `/jobs` (`?course_id=&kind=&status=`)              | 200           | 422                     |
 | POST               | `/jobs/general-answer`                             | 202           | 422, 429, 503           |
-| POST               | `/courses/{id}/ask`                                | 202           | 404, 422, 429, 503      |
+| POST               | `/courses/{id}/ask`                                | 202           | 404, 409, 422, 429, 503 |
 | GET                | `/jobs/{id}`                                       | 200           | 404                     |
 | GET                | `/jobs/{id}/events` (Server-Sent Events)           | 200           | 404                     |
 | GET, POST          | `/courses`                                         | 200, 201      | 422                     |

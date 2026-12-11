@@ -35,7 +35,7 @@ export type PracticeSummary = Schemas["PracticeSummary"];
 export type Job = Schemas["JobPublic"];
 export type AskLectureCreate = Schemas["AskLectureCreate"];
 
-/** A transcript block an answer cites. Mirrors backend LectureCitation. */
+/** A transcript block an answer cites. Mirrors the citation dicts built in backend pipelines.py `validate_lecture_result`. */
 export interface LectureCitation {
   lecture_id: number;
   lecture_title: string;
@@ -46,7 +46,7 @@ export interface LectureCitation {
   quote: string;
 }
 
-/** Result of a finished ask_lecture job. Mirrors backend AskLectureResult. */
+/** Result of a finished ask_lecture job (`Job.result` is untyped JSON). Mirrors backend pipelines.py `validate_lecture_result`. */
 export interface AskLectureResult {
   supported: boolean;
   answer: string | null;

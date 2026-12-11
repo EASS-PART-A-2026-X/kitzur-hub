@@ -76,8 +76,11 @@ export const ASK_HISTORY_LIMIT = 10;
 /** Extra transcript blocks rendered past a deep-linked one, so it is not the last on screen. */
 export const DEEP_LINK_MARGIN = 20;
 
-/** Wait before reopening a job's event stream that the browser gave up on (e.g. a 502 during a restart). */
+/** First wait before reopening a job's event stream that the browser gave up on (e.g. a 502 during a restart). */
 export const SSE_RECONNECT_MS = 1500;
+
+/** Longest wait between reopen attempts; the wait doubles from `SSE_RECONNECT_MS` up to this. */
+export const SSE_RECONNECT_MAX_MS = 30_000;
 
 /** How long a success toast stays on screen. */
 export const TOAST_MS = 3000;

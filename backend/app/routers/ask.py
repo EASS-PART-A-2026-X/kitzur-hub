@@ -6,7 +6,7 @@ from fastapi import status as http_status
 from app.ai_client import AIFactoryDep, AIServiceUnavailable
 from app.deps import SessionDep, get_or_404
 from app.models import AskLectureCreate, Course, Job, JobKind, JobPublic, Lecture
-from app.queue import QueueFull, enqueue
+from app.queue import JobActive, QueueFull, enqueue
 
 router = APIRouter(tags=["ask"])
 
@@ -15,7 +15,7 @@ router = APIRouter(tags=["ask"])
     "/courses/{course_id}/ask",
     status_code=http_status.HTTP_202_ACCEPTED,
     response_model=JobPublic,
-    responses={404: {}, 429: {}, 503: {}},
+    responses={404: {}, 409: {}, 429: {}, 503: {}},
 )
 def ask_course(
     course_id: int,
@@ -37,8 +37,9 @@ def ask_course(
         The queued job; follow it at ``/jobs/{id}/events``.
 
     Raises:
-        HTTPException: 404 unknown course or a lecture outside it, 503 when the AI
-            service is down, or 429 when the queue is full.
+        HTTPException: 404 unknown course or a lecture outside it, 409 when the course
+            already has a question in progress (one paid answer at a time, even from a
+            second tab), 503 when the AI service is down, or 429 when the queue is full.
     """
     get_or_404(session, Course, course_id)
     if body.lecture_id is not None:
@@ -67,7 +68,12 @@ def ask_course(
             request.app.state.queue_settings,
             request.app.state.clock,
             course_id=course_id,
+            one_per_course=True,
         )
+    except JobActive as exc:
+        raise HTTPException(
+            http_status.HTTP_409_CONFLICT, detail="A question in this course is still in progress"
+        ) from exc
     except QueueFull as exc:
         raise HTTPException(
             http_status.HTTP_429_TOO_MANY_REQUESTS,

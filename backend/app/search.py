@@ -5,6 +5,7 @@ query word finds the same word with prefixes (``ב``, ``ל``, ``ה``) or suffixe
 which a word tokenizer would miss.
 """
 
+import math
 import re
 from dataclasses import dataclass
 
@@ -27,7 +28,8 @@ STOP_WORDS = frozenset(
     {
         "מה", "מי", "איך", "למה", "מתי", "איפה", "האם", "את", "של", "על", "עם", "אל", "או",
         "גם", "כי", "אם", "זה", "זו", "זאת", "הוא", "היא", "הם", "הן", "יש", "אין", "לא", "כן",
-        "כל", "רק", "עוד", "כמו", "אבל", "אז", "אני", "אתה", "אנחנו", "the", "is", "are",
+        "כל", "רק", "עוד", "כמו", "אבל", "אז", "אני", "אתה", "אנחנו", "עד", "כך", "שם", "לו",
+        "לה", "לי", "לך", "בו", "בה", "בי", "פה", "אך", "אף", "מן", "די", "the", "is", "are",
         "what", "how", "why", "and", "or", "in", "on", "of", "to", "for", "a", "an",
     }
 )  # fmt: skip
@@ -39,6 +41,10 @@ FALLBACK_MIN = 2
 WEAK_TAIL_RATIO = 0.25
 WINDOW_BEFORE = 400
 WINDOW_AFTER = 500
+# Hebrew one-letter prefixes (ב, ל, ה, מ, ו, כ, ש) that attach to a word.
+HEBREW_PREFIX = "בלהמוכש"
+# Occurrences of one token considered as window centers; enough for any real segment.
+MAX_CENTERS = 50
 ELLIPSIS = "..."
 
 
@@ -53,7 +59,6 @@ class RetrievedSegment:
     end_sec: float
     speaker: str
     excerpt: str
-    score: float
 
 
 def format_time(seconds: float) -> str:
@@ -202,7 +207,11 @@ def _prune_weak_tail(hits: list[tuple[int, int, float]]) -> list[tuple[int, int,
 
 
 def _token_pattern(token: str) -> re.Pattern[str]:
-    """Compile a matcher for one token: whole-word for ASCII, substring for Hebrew.
+    """Compile a matcher for one token.
+
+    Developer note: Latin tokens match whole words, or ``ai`` would hit "again". A short
+    Hebrew token must be a whole word with at most one attached prefix letter, or ``שם``
+    would hit "משמעות". Longer Hebrew tokens stay substrings, like the trigram index.
 
     Args:
         token: Lowercase query token.
@@ -210,7 +219,13 @@ def _token_pattern(token: str) -> re.Pattern[str]:
     Returns:
         Case-insensitive compiled pattern.
     """
-    pattern = rf"\b{re.escape(token)}\b" if token.isascii() else re.escape(token)
+    escaped = re.escape(token)
+    if token.isascii():
+        pattern = rf"\b{escaped}\b"
+    elif len(token) < TRIGRAM_MIN:
+        pattern = rf"(?<![א-ת])[{HEBREW_PREFIX}]?{escaped}(?![א-ת])"
+    else:
+        pattern = escaped
     return re.compile(pattern, re.IGNORECASE)
 
 
@@ -219,8 +234,7 @@ def _scan_hits(
 ) -> list[tuple[int, int, float]]:
     """Case-insensitive scan for tokens too short for the trigram index.
 
-    Developer note: Latin tokens must match whole words, or ``ai`` would hit "again" and
-    ``pr`` would hit "print". Hebrew tokens stay substrings because of attached prefixes.
+    Developer note: see ``_token_pattern`` for how each kind of token is matched.
 
     Args:
         lectures: Lectures in scope.
@@ -249,16 +263,18 @@ def _merge_short_hits(
     short: list[str],
     limit: int,
 ) -> list[tuple[int, int, float]]:
-    """Merge 2-char token matches ahead of FTS-only hits so short terms are not dropped.
+    """Merge 2-char Latin token matches ahead of FTS-only hits so short terms are not dropped.
 
     Developer note: FTS5 trigram skips tokens shorter than 3 characters, so a query like
-    "מה המרצה אמר על AI?" would otherwise match only the longer Hebrew filler words.
+    "מה המרצה אמר על AI?" would otherwise match only the longer Hebrew filler words. Only
+    Latin short tokens (``AI``, ``PR``) jump the queue: they are almost always the topic,
+    while a 2-letter Hebrew word is almost always filler, so it never outranks BM25.
 
     Args:
         fts_hits: Ranked hits from the trigram index.
         lectures: Lectures in scope.
         tokens: All query tokens.
-        short: Tokens of length 2 that the trigram index could not match.
+        short: Latin tokens of length 2 that the trigram index could not match.
         limit: Maximum combined hits.
 
     Returns:
@@ -292,22 +308,54 @@ def _merge_short_hits(
     return combined[:limit]
 
 
-def window(text_: str, tokens: list[str], threshold: int) -> str:
-    """Cut a long segment down to the part around the first query word.
+def _best_center(lowered: str, tokens: list[str], weights: dict[str, float]) -> int:
+    """Pick the match position whose window holds the most informative query words.
+
+    Developer note: centering on the first match of any word let filler such as "המרצה"
+    near the start push the real topic out of the excerpt. Each candidate window scores
+    the summed weight of the distinct words it contains; the earliest best one wins.
+
+    Args:
+        lowered: Lowercase segment text.
+        tokens: Query words.
+        weights: Weight per word; rarer words weigh more.
+
+    Returns:
+        The chosen center position, or 0 when no word occurs.
+    """
+    occurrences = {
+        t: [m.start() for m in re.finditer(re.escape(t), lowered)][:MAX_CENTERS] for t in tokens
+    }
+    best, best_score = 0, 0.0
+    for center in sorted(p for positions in occurrences.values() for p in positions):
+        low, high = center - WINDOW_BEFORE, center + WINDOW_AFTER
+        score = sum(
+            weights.get(t, 1.0)
+            for t, positions in occurrences.items()
+            if any(low <= p < high for p in positions)
+        )
+        if score > best_score:
+            best, best_score = center, score
+    return best
+
+
+def window(
+    text_: str, tokens: list[str], threshold: int, weights: dict[str, float] | None = None
+) -> str:
+    """Cut a long segment down to the part with the most informative query words.
 
     Args:
         text_: Segment text.
         tokens: Query words.
         threshold: Texts up to this length are returned whole.
+        weights: Weight per word (see ``_token_weights``); by default every word counts 1.
 
     Returns:
         The text, or a word-aligned slice around the match with ``...`` where trimmed.
     """
     if len(text_) <= threshold:
         return text_
-    lowered = text_.lower()
-    positions = [p for p in (lowered.find(t) for t in tokens) if p >= 0]
-    pos = min(positions, default=0)
+    pos = _best_center(text_.lower(), tokens, weights or {})
     start = max(0, pos - WINDOW_BEFORE)
     end = min(len(text_), pos + WINDOW_AFTER)
     if start > 0:
@@ -338,6 +386,40 @@ def _cut(excerpt: str, size: int) -> str:
     return body.rstrip() + ELLIPSIS
 
 
+def _token_weights(
+    session: Session, course_id: int, tokens: list[str], lecture_id: int | None
+) -> dict[str, float]:
+    """Weigh each query word by how rare it is among the segments in scope (IDF).
+
+    Args:
+        session: Open session.
+        course_id: Course to search in.
+        tokens: Query words.
+        lecture_id: Optional single lecture scope.
+
+    Returns:
+        ``log((N + 1) / (df + 1)) + 1`` per trigram-sized word; shorter words weigh 1.
+    """
+    scope = "course_id = :course_id"
+    params: dict[str, object] = {"course_id": course_id}
+    if lecture_id is not None:
+        scope += " AND lecture_id = :lecture_id"
+        params["lecture_id"] = lecture_id
+    conn = session.connection()
+    total = conn.execute(text(f"SELECT count(*) FROM segment_fts WHERE {scope}"), params).scalar()
+    weights: dict[str, float] = {}
+    for token in tokens:
+        if len(token) < TRIGRAM_MIN:
+            continue
+        match = '"' + token.replace('"', '""') + '"'
+        df = conn.execute(
+            text(f"SELECT count(*) FROM segment_fts WHERE segment_fts MATCH :m AND {scope}"),
+            {**params, "m": match},
+        ).scalar()
+        weights[token] = math.log((int(total or 0) + 1) / (int(df or 0) + 1)) + 1.0
+    return weights
+
+
 def search_segments(
     session: Session,
     course_id: int,
@@ -366,7 +448,7 @@ def search_segments(
     if not tokens:
         return []
     hits = _prune_weak_tail(_fts_hits(session, course_id, tokens, lecture_id, limit * 3))
-    short = [t for t in tokens if FALLBACK_MIN <= len(t) < TRIGRAM_MIN]
+    short = [t for t in tokens if FALLBACK_MIN <= len(t) < TRIGRAM_MIN and t.isascii()]
     lectures: dict[int, Lecture] = {}
     if not hits or short:
         scope = select(Lecture).where(Lecture.course_id == course_id)
@@ -378,15 +460,16 @@ def search_segments(
         elif short:
             hits = _merge_short_hits(hits, list(lectures.values()), tokens, short, limit * 3)
 
+    weights = _token_weights(session, course_id, tokens, lecture_id)
     found: list[RetrievedSegment] = []
     used = 0
-    for lec_id, idx, score in hits[:limit]:
+    for lec_id, idx, _score in hits[:limit]:
         lecture = lectures.get(lec_id) or session.get(Lecture, lec_id)
         if lecture is None or idx >= len(lecture.segments):
             continue
         lectures[lec_id] = lecture
         seg = lecture.segments[idx]
-        excerpt = window(seg["text"], tokens, window_threshold)
+        excerpt = window(seg["text"], tokens, window_threshold, weights)
         room = max_total_chars - used
         last = len(excerpt) > room
         if last:
@@ -402,7 +485,6 @@ def search_segments(
                 end_sec=float(seg["end_sec"]),
                 speaker=str(seg["speaker"]),
                 excerpt=excerpt,
-                score=score,
             )
         )
         used += len(excerpt)

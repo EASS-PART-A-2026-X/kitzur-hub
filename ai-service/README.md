@@ -14,7 +14,7 @@ Small internal FastAPI service that runs Pydantic AI agents. It never touches SQ
 2. This service runs the matching Pydantic AI agent and streams back one JSON object per line (`application/x-ndjson`):
    - `started` with the model name
    - zero or more `progress` events with `chars` received so far (real counts, never fake percentages)
-   - `/answer/lecture` only: a `validator_retry` event (`retry`, `reason`) when the answer cited a segment we never sent, or missed a required field, and the model gets its one retry
+   - `/answer/lecture` only: a `validator_retry` event (`retry`, `reason`) when the answer cited a segment we never sent, quoted words that are not in the cited excerpt, or missed a required field, and the model gets its one retry. Over-long quotes and extra citations are trimmed, not retried
    - one final `result` or `error` event. On `/answer/lecture`, `error` carries `code`: `"validation"` when the retry also failed (retrying the job would just pay for the same bad answer), `"provider"` for anything else
 3. `backend/app/ai_client.py` validates every line and writes the corresponding `JobEvent` rows.
 

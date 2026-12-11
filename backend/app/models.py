@@ -571,7 +571,7 @@ class AskLectureCreate(SQLModel):
 
     # Mirrors QUESTION_MAX in the AI service contract.
     question: str = Field(min_length=1, max_length=500)
-    lecture_id: int | None = None
+    lecture_id: int | None = Field(default=None, ge=1)
 
 
 class JobPublic(SQLModel):

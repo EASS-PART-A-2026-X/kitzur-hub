@@ -223,6 +223,49 @@ describe("Ask page", () => {
     expect(within(card).getAllByText("מתחיל עיבוד...")).toHaveLength(1);
   });
 
+  it("waits longer after each failed reopen, and resets once events arrive", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    /** The delay of the reconnect timer the last failure scheduled. */
+    const lastWait = () => timers.mock.calls.at(-1)?.[1];
+    try {
+      serveAsk([job({ status: "running", finished_at: null })]);
+      renderRoute("/courses/1/ask");
+      (await openStream()).fail();
+      expect(lastWait()).toBe(1500);
+      await vi.advanceTimersByTimeAsync(1500);
+      await waitFor(() => expect(FakeEventSource.instances).toHaveLength(2));
+      FakeEventSource.instances[1].fail();
+      expect(lastWait()).toBe(3000);
+      await vi.advanceTimersByTimeAsync(3000);
+      await waitFor(() => expect(FakeEventSource.instances).toHaveLength(3));
+      FakeEventSource.instances[2].emit("attempt_started", { attempt: 1 });
+      FakeEventSource.instances[2].fail();
+      expect(lastWait()).toBe(1500);
+    } finally {
+      timers.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("explains a question refused because another one is in progress", async () => {
+    serveAsk([]);
+    server.use(
+      http.post(apiUrl("/courses/1/ask"), () =>
+        HttpResponse.json(
+          { detail: "A question in this course is still in progress" },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderRoute("/courses/1/ask");
+    await screen.findByText(/עוד לא נשאלו שאלות/);
+    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "שאלה");
+    await userEvent.click(submitButton());
+    expect(await screen.findByText(/שאלה קודמת עדיין בעבודה/)).toBeInTheDocument();
+    expect(screen.queryByText("הפריט כבר קיים.")).not.toBeInTheDocument();
+  });
+
   it("says when the lectures did not cover it and labels the general answer", async () => {
     const result: AskLectureResult = {
       supported: false,

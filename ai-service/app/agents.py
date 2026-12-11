@@ -18,7 +18,7 @@ from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
 from pydantic_ai.settings import ModelSettings
 
-from app.schemas import MAX_CITATIONS, QUOTE_MAX, Citation, LectureAnswerOutput
+from app.schemas import MAX_CITATIONS, QUOTE_MAX, CitationOutput, LectureAnswerOutput
 
 GENERAL_MAX_TOKENS = 1000
 LECTURE_MAX_TOKENS = 2000
@@ -90,11 +90,12 @@ class LectureAgentDeps:
     """Per-run data the lecture output validator needs.
 
     Attributes:
-        allowed_refs: The segment refs sent in this request; citations may use only these.
+        texts: Excerpt text per segment ref sent in this request; citations may use only these
+            refs, and each quote must appear verbatim in its excerpt.
         on_retry: Called with the retry number and reason before the validator asks for a retry.
     """
 
-    allowed_refs: frozenset[str]
+    texts: dict[str, str]
     on_retry: Callable[[int, str], None] | None = None
 
 
@@ -122,7 +123,7 @@ def _offline_output(prompt: str) -> LectureAnswerOutput:
     return LectureAnswerOutput(
         supported=True,
         answer=f"תשובת הדגמה ממצב לא מקוון, על בסיס הקטע {ref} מההרצאה.",
-        citations=[Citation(segment_ref=ref, quote=text[:QUOTE_MAX])],
+        citations=[CitationOutput(segment_ref=ref, quote=text[:QUOTE_MAX])],
     )
 
 
@@ -230,6 +231,38 @@ def _retry(ctx: RunContext[LectureAgentDeps], reason: str) -> ModelRetry:
     return ModelRetry(reason)
 
 
+# Quote marks and ellipses a model adds around or inside a quote; mirrors the backend.
+QUOTE_TRIM = ".…\"'״׳ "
+
+
+def _normalize(text: str) -> str:
+    """Collapse whitespace and strip quote marks so a faithful quote compares equal.
+
+    Args:
+        text: Quote or excerpt.
+
+    Returns:
+        The normalized text.
+    """
+    return " ".join(text.split()).strip(QUOTE_TRIM)
+
+
+def _clip(quote: str) -> str:
+    """Cut a quote to ``QUOTE_MAX`` characters, keeping a verbatim prefix.
+
+    Args:
+        quote: Quote with whitespace collapsed.
+
+    Returns:
+        The quote, shortened at a word boundary when it is too long.
+    """
+    if len(quote) <= QUOTE_MAX:
+        return quote
+    head = quote[:QUOTE_MAX]
+    space = head.rfind(" ")
+    return head[:space] if space > 0 else head
+
+
 @lecture_agent.output_validator
 def check_grounding(
     ctx: RunContext[LectureAgentDeps], output: LectureAnswerOutput
@@ -244,7 +277,8 @@ def check_grounding(
         The normalized output.
 
     Raises:
-        ModelRetry: The output is missing required parts or cites an unknown segment.
+        ModelRetry: The output is missing required parts, cites an unknown segment, or
+            quotes words that are not in the cited excerpt.
     """
     if not output.supported:
         if not (output.general_answer or "").strip():
@@ -255,11 +289,24 @@ def check_grounding(
         raise _retry(ctx, "supported=true requires a non-empty answer")
     if not output.citations:
         raise _retry(ctx, "supported=true requires at least one citation")
-    unknown = sorted({c.segment_ref for c in output.citations} - ctx.deps.allowed_refs)
+    texts = ctx.deps.texts
+    unknown = sorted({c.segment_ref for c in output.citations} - texts.keys())
     if unknown:
-        allowed = ", ".join(sorted(ctx.deps.allowed_refs))
+        allowed = ", ".join(sorted(texts))
         raise _retry(ctx, f"unknown segment_ref {', '.join(unknown)}; use only: {allowed}")
-    unique: dict[str, Citation] = {}
+    invented = sorted(
+        {
+            c.segment_ref
+            for c in output.citations
+            if _normalize(c.quote) not in _normalize(texts[c.segment_ref])
+        }
+    )
+    if invented:
+        refs = ", ".join(invented)
+        raise _retry(ctx, f"quote for {refs} is not verbatim from that excerpt; copy its words")
+    unique: dict[str, CitationOutput] = {}
     for citation in output.citations:
-        unique.setdefault(citation.segment_ref, citation)
-    return output.model_copy(update={"citations": list(unique.values()), "general_answer": None})
+        quote = _clip(" ".join(citation.quote.split()))
+        unique.setdefault(citation.segment_ref, citation.model_copy(update={"quote": quote}))
+    citations = list(unique.values())[:MAX_CITATIONS]
+    return output.model_copy(update={"citations": citations, "general_answer": None})

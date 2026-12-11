@@ -589,8 +589,9 @@ export interface paths {
          *         The queued job; follow it at ``/jobs/{id}/events``.
          *
          *     Raises:
-         *         HTTPException: 404 unknown course or a lecture outside it, 503 when the AI
-         *             service is down, or 429 when the queue is full.
+         *         HTTPException: 404 unknown course or a lecture outside it, 409 when the course
+         *             already has a question in progress (one paid answer at a time, even from a
+         *             second tab), 503 when the AI service is down, or 429 when the queue is full.
          */
         post: operations["ask_course_courses__course_id__ask_post"];
         delete?: never;
@@ -2286,6 +2287,13 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

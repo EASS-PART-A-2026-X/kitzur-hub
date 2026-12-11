@@ -64,6 +64,20 @@ class Citation(BaseModel):
     quote: str = Field(min_length=1, max_length=QUOTE_MAX)
 
 
+class CitationOutput(BaseModel):
+    """A citation as the model writes it; the output validator trims it to ``Citation`` limits.
+
+    Developer note: a hard length limit here would turn a 121-character quote into a schema
+    failure that burns the one retry without a ``validator_retry`` event, while trimming it
+    keeps a verbatim prefix that is still grounded.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    segment_ref: str = Field(min_length=1, max_length=SEGMENT_REF_MAX)
+    quote: str = Field(min_length=1)
+
+
 class LectureAnswerOutput(BaseModel):
     """The structured output the lecture agent must produce."""
 
@@ -71,7 +85,7 @@ class LectureAnswerOutput(BaseModel):
 
     supported: bool
     answer: str | None = None
-    citations: list[Citation] = Field(default_factory=list, max_length=MAX_CITATIONS)
+    citations: list[CitationOutput] = Field(default_factory=list)
     general_answer: str | None = None
 
 
