@@ -1,35 +1,17 @@
 /**
- * Page frame shared by every route: header plus routed content.
+ * Page frame shared by every route: a wrapping row that holds the side column and the content.
  */
-import { AppShell, Group, Text, Title } from "@mantine/core";
-import { useTranslation } from "react-i18next";
-import { Link, Outlet } from "react-router";
-import { ROUTES } from "../config/constants";
+import { Outlet } from "react-router";
 
 /**
- * Render the header and the active route.
+ * Render the frame around the active route.
  *
- * @returns The app shell.
+ * @returns The frame.
  */
 export function Layout() {
-  const { t } = useTranslation();
   return (
-    <AppShell header={{ height: 60 }} padding="md">
-      <AppShell.Header>
-        <Group h="100%" px="md" gap="sm">
-          <Title order={3}>
-            <Link to={ROUTES.courses} style={{ color: "inherit", textDecoration: "none" }}>
-              {t("app.name")}
-            </Link>
-          </Title>
-          <Text c="dimmed" size="sm">
-            {t("app.tagline")}
-          </Text>
-        </Group>
-      </AppShell.Header>
-      <AppShell.Main>
-        <Outlet />
-      </AppShell.Main>
-    </AppShell>
+    <div className="kh-frame">
+      <Outlet />
+    </div>
   );
 }

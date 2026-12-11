@@ -1,0 +1,206 @@
+/* App frame and course side column (Night Studio). Logical properties only: the UI is RTL. */
+.kh-frame {
+  min-block-size: 100dvh;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px;
+  box-sizing: border-box;
+}
+
+.kh-content {
+  flex: 999 1 560px;
+  min-inline-size: 0;
+  background: var(--kh-surface);
+  border-radius: var(--kh-radius);
+  padding-block: 40px 48px;
+  padding-inline: 40px;
+  box-sizing: border-box;
+}
+
+.kh-side {
+  flex: 1 1 240px;
+  max-inline-size: 280px;
+  min-inline-size: 0;
+  background: var(--kh-surface);
+  border-radius: var(--kh-radius);
+  padding-block: 20px;
+  padding-inline: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-sizing: border-box;
+}
+
+.kh-side a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.kh-app-name {
+  font-weight: 700;
+  font-size: 18px;
+  padding-inline: 8px;
+}
+
+.kh-switcher {
+  inline-size: 100%;
+  min-block-size: 56px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-block: 10px;
+  padding-inline: 12px;
+  background: var(--kh-ground);
+  border: 1px solid var(--kh-raised);
+  border-radius: var(--kh-radius);
+  color: var(--kh-text);
+  text-align: start;
+}
+
+.kh-switcher-text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.kh-switcher-code {
+  font-family: var(--kh-font-mono);
+  font-size: 13px;
+  color: var(--kh-muted);
+}
+
+.kh-side-label {
+  padding-inline: 8px;
+  margin-block: 0 -10px;
+  font-size: 12px;
+  color: var(--kh-muted);
+}
+
+.kh-side-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kh-side .kh-side-link {
+  display: block;
+  inline-size: 100%;
+  padding: 8px;
+  border-radius: var(--kh-radius);
+  font-size: 14px;
+  color: var(--kh-muted);
+  text-align: start;
+}
+
+.kh-side .kh-side-link:hover {
+  background: var(--kh-raised);
+  color: var(--kh-text);
+}
+
+.kh-side-link:focus-visible,
+.kh-app-name:focus-visible,
+.kh-switcher:focus-visible {
+  outline: 2px solid var(--kh-accent);
+  outline-offset: 2px;
+}
+
+/* Only phones fold the lecture list and sections; elsewhere the wrapper adds no box. */
+.kh-side-more {
+  display: contents;
+}
+
+.kh-side .kh-side-toggle {
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.kh-side .kh-side-link[aria-current="page"] {
+  background: var(--kh-raised);
+  color: var(--kh-text);
+}
+
+.kh-side .kh-lecture-link {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 8px;
+}
+
+.kh-num {
+  font-family: var(--kh-font-mono);
+  font-size: 13px;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.kh-lecture-link[aria-current="page"] .kh-num {
+  color: var(--kh-accent);
+}
+
+.kh-side-foot {
+  margin-block-start: auto;
+  border-block-start: 1px solid var(--kh-raised);
+  padding-block-start: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kh-truncate {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The frame wraps once it is narrower than content (560) + side (240) + gap and padding (24),
+   plus room for a scrollbar. From there the side column spans the full width and folds. */
+@media (max-width: 840px) {
+  .kh-side,
+  .kh-content {
+    flex-basis: 100%;
+  }
+
+  .kh-side {
+    max-inline-size: none;
+    gap: 8px;
+  }
+
+  .kh-side .kh-side-toggle {
+    display: flex;
+  }
+
+  .kh-side-more:not([data-open]) {
+    display: none;
+  }
+
+  .kh-side-more[data-open] {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding-block-start: 10px;
+  }
+
+  .kh-side-more .kh-side-foot {
+    margin-block-start: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .kh-content {
+    padding-block: 24px;
+    padding-inline: 16px;
+  }
+}

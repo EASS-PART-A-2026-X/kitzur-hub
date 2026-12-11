@@ -16,7 +16,8 @@ interface ConfirmDialogProps {
 }
 
 /**
- * Ask before deleting. Confirm is red and is not the default focus.
+ * Ask before deleting. Confirm is outlined with error-coloured text (a filled red button fails
+ * contrast and red is reserved for errors) and is not the default focus.
  *
  * @param props Dialog state, text and handlers.
  * @returns The modal.
@@ -37,7 +38,12 @@ export function ConfirmDialog({
         <Button variant="default" onClick={onClose} data-autofocus>
           {t("common.cancel")}
         </Button>
-        <Button color="red" loading={loading} onClick={onConfirm}>
+        <Button
+          variant="default"
+          className="kh-danger-action"
+          loading={loading}
+          onClick={onConfirm}
+        >
           {t("common.delete")}
         </Button>
       </Group>

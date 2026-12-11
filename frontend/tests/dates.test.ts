@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   daysUntil,
   formatLocal,
+  formatNumericDate,
   fromInput,
   toDateTimeInput,
   todayInIsrael,
@@ -31,5 +32,10 @@ describe("dates", () => {
     expect(toDateTimeInput(null)).toBe("");
     expect(fromInput("  ")).toBeNull();
     expect(fromInput("2026-11-09T23:59")).toBe("2026-11-09T23:59");
+  });
+
+  it("formats compact numeric dates as written", () => {
+    expect(formatNumericDate("2026-12-22")).toBe("22.12");
+    expect(formatNumericDate("2026-12-08T23:59:00", true)).toBe("08.12.2026");
   });
 });

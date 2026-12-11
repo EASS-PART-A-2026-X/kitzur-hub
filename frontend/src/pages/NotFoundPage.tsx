@@ -16,7 +16,7 @@ export function NotFoundPage() {
   return (
     <Stack align="flex-start">
       <Title order={2}>{t("notFound.title")}</Title>
-      <Button component={Link} to={ROUTES.courses} variant="light">
+      <Button component={Link} to={ROUTES.home} variant="light">
         {t("notFound.back")}
       </Button>
     </Stack>

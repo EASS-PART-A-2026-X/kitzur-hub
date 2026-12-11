@@ -9,32 +9,44 @@ import { expect, type Page, test } from "@playwright/test";
 const SAMPLE = path.resolve(import.meta.dirname, "../../samples/lecture-03.transcript.md");
 
 /**
- * Create a course through the UI and wait for its page to open.
+ * The course side column.
+ *
+ * @param page Playwright page.
+ * @returns Its locator.
+ */
+const sideColumn = (page: Page) => page.getByRole("navigation", { name: "הקורס" });
+
+/**
+ * Create a course from the course switcher and wait for its desk to open.
+ * Home opens the seeded course, so the switcher is always there.
  *
  * @param page Playwright page.
  * @param name Unique course name for this test.
  */
 async function createCourse(page: Page, name: string) {
   await page.goto("/");
-  await page.getByRole("button", { name: "קורס חדש" }).click();
+  await sideColumn(page).getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("menuitem", { name: "קורס חדש" }).click();
   await page.getByLabel(/שם הקורס/).fill(name);
   await page.getByLabel(/קוד קורס/).fill("E2E");
   await page.getByLabel(/סמסטר/).fill("2027A");
   await page.getByRole("button", { name: "יצירה" }).click();
-  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
 test("a dropped transcript is saved, survives a reload, and can be searched", async ({ page }) => {
   await createCourse(page, `קורס בדיקה ${Date.now()}`);
-  await expect(page.getByText(/גררו קובץ תמלול/)).toBeVisible();
+  await expect(sideColumn(page).getByText(/עוד אין הרצאות/)).toBeVisible();
 
+  await sideColumn(page).getByRole("button", { name: "הוספת הרצאה" }).click();
+  const dialog = page.getByRole("dialog");
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "בחירת קבצים" }).click();
+  await dialog.getByRole("button", { name: "בחירת קבצים" }).click();
   await (await chooser).setFiles(SAMPLE);
-  await expect(page.getByText(/יובא/)).toBeVisible();
+  await expect(dialog.getByText(/יובא/)).toBeVisible();
 
   await page.reload();
-  const lecture = page.getByRole("link", { name: /שיעור 3: התמדה/ });
+  const lecture = sideColumn(page).getByRole("link", { name: /שיעור 3: התמדה/ });
   await expect(lecture).toBeVisible();
 
   await lecture.click();
@@ -45,7 +57,7 @@ test("a dropped transcript is saved, survives a reload, and can be searched", as
 
 test("a task can be added, completed and deleted", async ({ page }) => {
   await createCourse(page, `קורס משימות ${Date.now()}`);
-  await page.getByRole("tab", { name: "משימות" }).click();
+  await sideColumn(page).getByRole("link", { name: "משימות" }).click();
   await page.getByRole("button", { name: "משימה חדשה" }).click();
   await page.getByLabel(/כותרת/).fill("הגשת תרגיל 2");
   await page.getByLabel(/מועד הגשה/).fill("2099-11-30T23:59");
@@ -62,13 +74,16 @@ test("a task can be added, completed and deleted", async ({ page }) => {
 });
 
 test("the seeded course can be practised and an answer is graded", async ({ page }) => {
+  // A fresh browser has no last course, so home opens the first (seeded) course.
   await page.goto("/");
-  await page.getByRole("link", { name: "Engineering of Advanced Software Solutions" }).click();
-  await page.getByRole("tab", { name: "תרגול" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Engineering of Advanced Software Solutions" }),
+  ).toBeVisible();
+  await sideColumn(page).getByRole("link", { name: "תרגול" }).click();
   await page.getByText("אמריקאיות").click();
   await page.getByRole("button", { name: "התחלת תרגול" }).click();
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible();
 
-  await page.locator(".mantine-Paper-root .mantine-Button-root").first().click();
+  await page.getByRole("group", { name: "אפשרויות תשובה" }).getByRole("button").first().click();
   await expect(page.getByRole("button", { name: /לשאלה הבאה|לסיכום/ })).toBeVisible();
 });

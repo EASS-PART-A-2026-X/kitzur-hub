@@ -1,37 +1,53 @@
 /**
  * Route table. Patterns come from config/constants so links and routes stay in sync.
  */
-import { Navigate, type RouteObject } from "react-router";
-import { COURSE_TABS, ROUTE_PATTERNS } from "../config/constants";
+import type { ReactElement } from "react";
+import type { RouteObject } from "react-router";
+import { ContentPanel } from "../components/ContentPanel";
+import { COURSE_SECTIONS, type CourseSection, ROUTE_PATTERNS } from "../config/constants";
 import { CourseLayout } from "../pages/CourseLayout";
-import { CoursesPage } from "../pages/CoursesPage";
+import { DeskPage } from "../pages/DeskPage";
+import { HomeRedirect } from "../pages/HomeRedirect";
 import { LecturePage } from "../pages/LecturePage";
-import { LecturesTab } from "../pages/LecturesTab";
-import { MaterialsTab } from "../pages/MaterialsTab";
+import { MaterialsPage } from "../pages/MaterialsPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
-import { PracticeTab } from "../pages/PracticeTab";
-import { TasksTab } from "../pages/TasksTab";
+import { PracticePage } from "../pages/PracticePage";
+import { TasksPage } from "../pages/TasksPage";
 import { Layout } from "./Layout";
+
+/** The page for each course section. */
+const SECTION_PAGES: Record<CourseSection, ReactElement> = {
+  tasks: <TasksPage />,
+  materials: <MaterialsPage />,
+  practice: <PracticePage />,
+};
 
 export const routes: RouteObject[] = [
   {
     element: <Layout />,
     children: [
-      { path: ROUTE_PATTERNS.courses, element: <CoursesPage /> },
+      { path: ROUTE_PATTERNS.home, element: <HomeRedirect /> },
       {
         path: ROUTE_PATTERNS.course,
         element: <CourseLayout />,
         children: [
-          { index: true, element: <Navigate to={COURSE_TABS[0]} replace /> },
-          { path: "lectures", element: <LecturesTab /> },
-          { path: "tasks", element: <TasksTab /> },
-          { path: "materials", element: <MaterialsTab /> },
-          { path: "practice", element: <PracticeTab /> },
+          { index: true, element: <DeskPage /> },
+          ...COURSE_SECTIONS.map((section) => ({
+            path: section,
+            element: SECTION_PAGES[section],
+          })),
+          { path: ROUTE_PATTERNS.lecture, element: <LecturePage /> },
           { path: "*", element: <NotFoundPage /> },
         ],
       },
-      { path: ROUTE_PATTERNS.lecture, element: <LecturePage /> },
-      { path: "*", element: <NotFoundPage /> },
+      {
+        path: "*",
+        element: (
+          <ContentPanel>
+            <NotFoundPage />
+          </ContentPanel>
+        ),
+      },
     ],
   },
 ];

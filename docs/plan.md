@@ -25,6 +25,7 @@ Revised with the owner on 2026-12-04. Stages on separate folders can run in para
 | 3.2 | Basic CI: backend, AI service and frontend tests, lint, typecheck, em dash check | `ci.yml` green on the PR; runs with no API key and no network calls from tests |
 | 3.3 | Jobs with real progress: `Job` + append-only `JobEvent` tables, 202 + `GET /jobs/{id}`, live stream `GET /jobs/{id}/events` (SSE) | See "Real progress" below; tests assert the exact event sequence; restart marks stuck jobs failed |
 | 3.3b | Durable job queue and pipeline runner: bounded worker pool, atomic claim, leases + fencing, retries, immediate prior-boot startup recovery, DB-capable `Context` + atomic `on_commit`, `course_id` + `GET /jobs`, `429` backpressure, `GET /health/jobs`, SQLite WAL | Plan `docs/superpowers/plans/2026-12-07-job-queue.md`: concurrency, fencing, atomic `on_commit`, crash recovery and live retry SSE tests pass; break-it checks pass |
+| 3.3c | Night Studio redesign: tokens, bundled fonts, course side column + routes, the Desk with its next-step rule, every existing screen restyled; spec `docs/superpowers/specs/2026-12-10-night-studio-redesign-design.md` | No ban-list item on any screen; tests, lint, typecheck, build pass; checked in a browser at desktop and phone width |
 | 3.4 | Ask the lecture: SQLite FTS5 index (trigram tokenizer) over segments, AI answers with citations; plugs into `PIPELINES` (`ctx.engine` for retrieval) with the first live progress UI (`GET /jobs` reconnect on reload, `429` error handling, per-attempt reset on retry) | Every citation exists in the retrieved segments (validator); unsupported questions answer "לא נאמר בהרצאות" plus a short general AI answer, labelled as not from the lectures and never cited; "▶ 34:12" opens the transcript at that moment |
 | 3.5 | Question model v2 and Practice: question, parts, sub-parts, stimuli, three answer types; "practice this lecture" cards use it | See "Mock exam" rules 1 to 3; existing questions migrated; graphs, tables and math (KaTeX) render in RTL; no AI in this stage |
 | 3.6 | Solver library (backend): computes answer keys for computational parts | Pure functions with tests for 0/1 knapsack (value, table, chosen set), KMP prefix function, Prim order from a start vertex, "edge in every MST" threshold, Huffman codes with a tie rule, BFS/DFS trees with a neighbour order |
@@ -79,7 +80,7 @@ in the same structure as each real course exam, plus synthetic lecture segments.
 ## Backlog (not in EX3)
 Zoom deep links (the 3.0 spike could not open HIT's player at a time), Send to Hub from the Kitzur
 extension, fresh-question mock exam mode, solvers for more course domains, route code splitting
-(bundle over 500 KB), calendar export, English locale, dark mode, task board drag and drop.
+(bundle over 500 KB), calendar export, English locale, light mode (EX3 is dark only), task board drag and drop.
 
 ## Open questions
 - For the lecturer: submission channel; React frontend accepted; real anonymized lecture text in the repo; building on Kitzur.

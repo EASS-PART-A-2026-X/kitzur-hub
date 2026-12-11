@@ -1,12 +1,13 @@
 /**
- * The course page frame and its Tasks tab, against a mocked backend.
+ * The course frame and its Tasks page, against a mocked backend.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import type { Task } from "../src/api/types";
-import { COURSE, TASK } from "./fixtures";
+import { TASK } from "./fixtures";
+import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 
@@ -16,18 +17,16 @@ import { renderRoute } from "./render";
  * @param tasks Initial tasks; tests mutate the array to simulate server changes.
  */
 function serveCourse(tasks: Task[]) {
-  server.use(
-    http.get(apiUrl("/courses/1"), () => HttpResponse.json(COURSE)),
-    http.get(apiUrl("/courses/1/tasks"), () => HttpResponse.json(tasks)),
-  );
+  serveFrame();
+  server.use(http.get(apiUrl("/courses/1/tasks"), () => HttpResponse.json(tasks)));
 }
 
-describe("Course page and Tasks tab", () => {
+describe("Course frame and Tasks page", () => {
   it("lists tasks with their weight", async () => {
     serveCourse([TASK]);
     renderRoute("/courses/1/tasks");
     expect(await screen.findByText(TASK.title)).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "משימות" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("link", { name: "משימות" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByText("20% מהציון")).toBeInTheDocument();
   });
 

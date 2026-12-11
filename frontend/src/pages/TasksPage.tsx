@@ -1,13 +1,13 @@
 /**
- * Tasks tab: status filter, task list, and create/edit/delete.
+ * Tasks page: status filter, task list, and create/edit/delete.
  */
-import { Button, Group, SegmentedControl, Stack } from "@mantine/core";
+import { Button, Group, SegmentedControl } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Task, TaskStatus } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { TaskFormModal } from "../components/TaskFormModal";
 import { TaskRow } from "../components/TaskRow";
@@ -21,9 +21,9 @@ const ALL = "all";
 /**
  * List the course's tasks with the shared four states.
  *
- * @returns The tab content.
+ * @returns The page content.
  */
-export function TasksTab() {
+export function TasksPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
   const notify = useNotify();
@@ -52,7 +52,8 @@ export function TasksTab() {
   };
 
   return (
-    <Stack>
+    <div className="kh-page">
+      <PageTitle>{t("nav.sections.tasks")}</PageTitle>
       <Group justify="space-between">
         <SegmentedControl
           aria-label={t("tasks.filterLabel")}
@@ -63,14 +64,16 @@ export function TasksTab() {
             ...TASK_STATUSES.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) })),
           ]}
         />
-        <Button leftSection={<IconPlus size={16} />} onClick={() => openForm()}>
-          {t("tasks.new")}
-        </Button>
+        <Button onClick={() => openForm()}>{t("tasks.new")}</Button>
       </Group>
 
-      <QueryState query={tasks} empty={t("tasks.empty")}>
+      <QueryState
+        query={tasks}
+        empty={t("tasks.empty")}
+        emptyAction={{ label: t("tasks.emptyAction"), onClick: () => openForm() }}
+      >
         {(items) => (
-          <Stack gap="xs">
+          <ul className="kh-rows" aria-label={t("tasks.listLabel")}>
             {items.map((task) => (
               <TaskRow
                 key={task.id}
@@ -83,7 +86,7 @@ export function TasksTab() {
                 onDelete={() => setDeleting(task)}
               />
             ))}
-          </Stack>
+          </ul>
         )}
       </QueryState>
 
@@ -96,6 +99,6 @@ export function TasksTab() {
         onConfirm={confirmDelete}
         onClose={() => setDeleting(null)}
       />
-    </Stack>
+    </div>
   );
 }

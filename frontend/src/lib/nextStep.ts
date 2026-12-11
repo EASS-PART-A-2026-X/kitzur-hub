@@ -1,0 +1,55 @@
+/**
+ * The one next step the course Desk suggests.
+ */
+import type { Lecture, Task } from "../api/types";
+import { DEADLINE_SOON_DAYS } from "../config/constants";
+import { daysUntil } from "./dates";
+
+/** What the student should do next. */
+export type NextStep =
+  | { kind: "task"; task: Task & { due_at: string } }
+  | { kind: "lecture"; lecture: Lecture }
+  | { kind: "mockExam" };
+
+/**
+ * Pick the next step: an open task due within DEADLINE_SOON_DAYS (overdue included,
+ * earliest first), else the newest unopened lecture, else a mock exam.
+ *
+ * Developer note: "within N days" counts Israel calendar days with `daysUntil`, the same
+ * rule `DaysLeftBadge` colours by, so the Desk and the badge never disagree. Deadlines are
+ * zone-less wall-clock strings, so comparing them as strings orders them correctly.
+ *
+ * @param tasks The course's tasks.
+ * @param lectures The course's lectures.
+ * @param opened Ids of lectures opened on this device.
+ * @param now Current instant (injectable for tests).
+ * @returns The suggested step.
+ */
+export function pickNextStep(
+  tasks: Task[],
+  lectures: Lecture[],
+  opened: ReadonlySet<number>,
+  now: Date,
+): NextStep {
+  const urgent = tasks
+    .filter(
+      (task): task is Task & { due_at: string } =>
+        task.status !== "done" &&
+        task.due_at != null &&
+        daysUntil(task.due_at, now) <= DEADLINE_SOON_DAYS,
+    )
+    .sort((a, b) => a.due_at.localeCompare(b.due_at));
+  if (urgent.length > 0) return { kind: "task", task: urgent[0] };
+
+  // Newest by held_on (undated last), then by upload time.
+  const unopened = lectures
+    .filter((lecture) => !opened.has(lecture.id))
+    .sort(
+      (a, b) =>
+        (b.held_on ?? "").localeCompare(a.held_on ?? "") ||
+        b.created_at.localeCompare(a.created_at),
+    );
+  if (unopened.length > 0) return { kind: "lecture", lecture: unopened[0] };
+
+  return { kind: "mockExam" };
+}

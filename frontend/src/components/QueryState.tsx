@@ -1,7 +1,7 @@
 /**
  * The one way data views render loading, error, empty and loaded states.
  */
-import { Alert, Button, Skeleton, Stack, Text } from "@mantine/core";
+import { Skeleton, Stack, Text, UnstyledButton } from "@mantine/core";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,6 +19,8 @@ interface QueryStateProps<T> {
   isEmpty?: (data: T) => boolean;
   /** What to show for empty data: a sentence that tells the user what to do first. */
   empty?: ReactNode;
+  /** The one text action shown under the empty sentence. */
+  emptyAction?: { label: string; onClick: () => void };
   /** Number of skeleton rows while loading. */
   skeletonRows?: number;
 }
@@ -27,13 +29,14 @@ interface QueryStateProps<T> {
  * Render a query in exactly one of its four states.
  *
  * @param props Query, renderers and empty-state content.
- * @returns Skeleton, error alert with retry, empty message, or the content.
+ * @returns Skeleton, error with retry, empty sentence with its action, or the content.
  */
 export function QueryState<T>({
   query,
   children,
   isEmpty = (data) => Array.isArray(data) && data.length === 0,
   empty,
+  emptyAction,
   skeletonRows = 3,
 }: QueryStateProps<T>) {
   const { t } = useTranslation();
@@ -43,25 +46,32 @@ export function QueryState<T>({
     return (
       <Stack aria-busy="true" aria-label={t("common.loading")}>
         {SKELETON_KEYS.slice(0, skeletonRows).map((key) => (
-          <Skeleton key={key} height={48} />
+          <Skeleton key={key} height={48} animate={false} className="kh-skeleton" />
         ))}
       </Stack>
     );
   }
   if (query.isError) {
     return (
-      <Alert color="red" role="alert">
-        <Stack gap="xs" align="flex-start">
-          <Text>{describeError(query.error).summary}</Text>
-          <Button size="xs" variant="light" onClick={() => void query.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </Stack>
-      </Alert>
+      <Stack gap="xs" align="flex-start" role="alert">
+        <Text className="kh-error">{describeError(query.error).summary}</Text>
+        <UnstyledButton className="kh-text-action" onClick={() => void query.refetch()}>
+          {t("common.retry")}
+        </UnstyledButton>
+      </Stack>
     );
   }
   if (empty !== undefined && isEmpty(query.data)) {
-    return <Text c="dimmed">{empty}</Text>;
+    return (
+      <Stack gap="xs" align="flex-start">
+        <Text c="dimmed">{empty}</Text>
+        {emptyAction && (
+          <UnstyledButton className="kh-text-action" onClick={emptyAction.onClick}>
+            {emptyAction.label}
+          </UnstyledButton>
+        )}
+      </Stack>
+    );
   }
   return <>{children(query.data)}</>;
 }

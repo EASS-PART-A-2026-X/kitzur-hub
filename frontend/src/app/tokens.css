@@ -1,0 +1,22 @@
+/* Night Studio design tokens. theme.ts mirrors the colours as hex, because Mantine computes
+   contrast and variants from real colour values, not from CSS variables. */
+:root {
+  --kh-ground: #131416;
+  --kh-surface: #1b1c1f;
+  --kh-raised: #2a2b2f;
+  --kh-line: #3a3b40;
+  --kh-text: #ece8e1;
+  --kh-muted: #a3a09a;
+  --kh-accent: #f2d94e;
+  --kh-error: #ff7a6b;
+  --kh-font-quote: "Frank Ruhl Libre", serif;
+  --kh-font-ui: "IBM Plex Sans Hebrew", sans-serif;
+  --kh-font-mono: "IBM Plex Mono", monospace;
+  --kh-radius: 4px;
+}
+
+body {
+  background: var(--kh-ground);
+  color: var(--kh-text);
+  font-family: var(--kh-font-ui);
+}
