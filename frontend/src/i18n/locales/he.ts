@@ -218,7 +218,7 @@ const he = {
   },
   notFound: {
     title: "העמוד לא נמצא",
-    back: "חזרה לקורסים",
+    back: "חזרה לדף הבית",
   },
   errors: {
     validation: "חלק מהשדות לא תקינים.",

@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-66%25%20%2821%2F32%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 5/16 · next: 3.4 Ask the lecture: FTS5 trigram retrieval, cited answers, labelled general answer when unsupported
+[![progress](https://img.shields.io/badge/progress-67%25%20%2822%2F33%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 6/17 · next: 3.4 Ask the lecture: FTS5 trigram retrieval, cited answers, labelled general answer when unsupported
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -138,7 +138,7 @@ Each guard below was removed once to confirm that a test fails without it.
 |---|---|
 | A write with no reply is "maybe saved", not "server down" (`api/errors.ts`) | `errors.test.ts`, `tasks-tab.test.tsx` |
 | Lists refresh after a write, even a failed one (`hooks/useTasks.ts`) | `tasks-tab.test.tsx` |
-| Server validation errors appear on the form field (`hooks/useServerErrors.ts`) | `courses-page.test.tsx` |
+| Server validation errors appear on the form field (`hooks/useServerErrors.ts`) | `frame.test.tsx` |
 | 404 and 422 are never retried (`app/queryClient.ts`) | `errors.test.ts` |
 | Deadlines use the Israeli calendar day (`lib/dates.ts`) | `dates.test.ts` |
 | Mixed Hebrew/English text renders right to left (`lib/text.ts`) | `text.test.ts` |
@@ -242,12 +242,12 @@ Browser (http://localhost:8501), with what the user sees:
 | Check | Expected |
 | --- | --- |
 | Create a course with an empty name | "שדה חובה." under each required field, no request sent |
-| Drop `samples/lecture-03.transcript.md` on the Lectures tab, reload | The lecture is still listed |
+| Side column "הוספת הרצאה": drop `samples/lecture-03.transcript.md`, reload | The lecture is still listed in the side column |
 | Drop the same file again | "הפריט כבר קיים." with a link to the existing lecture |
-| Drop `samples/eass-syllabus.md` on the Lectures tab | "לא הצלחנו לעבד את התוכן..." (it is not a transcript) |
+| Side column "הוספת הרצאה": drop `samples/eass-syllabus.md` | "לא הצלחנו לעבד את התוכן..." (it is not a transcript) |
 | `docker compose stop backend`, then reload | "השרת לא זמין כרגע. בדקו שהוא רץ ונסו שוב." with a retry button, no stack trace |
 | `docker compose start backend`, then press retry | The page loads again with all data |
-| Practice: answer a multiple choice question | The correct option turns green, the explanation appears |
+| Practice: answer a multiple choice question | The correct option gets a bright outline, a wrong pick turns red, the explanation appears |
 
 ## Repository layout
 

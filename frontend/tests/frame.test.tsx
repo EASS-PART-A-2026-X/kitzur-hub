@@ -229,6 +229,7 @@ describe("Course side column", () => {
     server.use(http.get(apiUrl("/courses/1/tasks"), () => HttpResponse.json([])));
     renderRoute("/courses/1/tasks");
     const nav = await sideColumn();
+    expect(screen.getByRole("heading", { level: 1, name: "משימות" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "משימות" })).toHaveAttribute(
       "aria-current",
       "page",

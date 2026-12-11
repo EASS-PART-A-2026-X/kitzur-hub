@@ -5,6 +5,7 @@ import { Button, Group, Progress, Stack, Text, Title, UnstyledButton } from "@ma
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AttemptResult, PracticeQuestion } from "../api/types";
+import { PageTitle } from "../components/PageTitle";
 import { PracticeSetup } from "../components/practice/PracticeSetup";
 import { QuestionCard } from "../components/practice/QuestionCard";
 import { QueryState } from "../components/QueryState";
@@ -25,6 +26,7 @@ import {
  * @returns The page content.
  */
 export function PracticePage() {
+  const { t } = useTranslation();
   const course = useCurrentCourse();
   const lectures = useLectures(course.id);
   const summary = usePracticeSummary(course.id);
@@ -36,36 +38,38 @@ export function PracticePage() {
   const [round, setRound] = useState<number | null>(null);
   const session = usePracticeSession(course.id, options, round);
 
-  if (round === null) {
-    // The lecture list is needed to choose a lecture, so it goes through the shared
-    // states; the totals are a bonus and are simply hidden if they fail to load.
-    return (
-      <QueryState query={lectures} skeletonRows={3}>
-        {(items) => (
-          <PracticeSetup
-            options={options}
-            onChange={setOptions}
-            onStart={() => setRound(Date.now())}
-            lectures={items}
-            summary={summary.data}
-          />
-        )}
-      </QueryState>
-    );
-  }
   return (
-    <QueryState query={session} skeletonRows={4}>
-      {(questions) => (
-        <PracticeSession
-          // A new round remounts the session, which resets its progress.
-          key={round}
-          courseId={course.id}
-          questions={questions}
-          onRestart={() => setRound(Date.now())}
-          onExit={() => setRound(null)}
-        />
+    <div className="kh-page">
+      <PageTitle>{t("nav.sections.practice")}</PageTitle>
+      {round === null ? (
+        // The lecture list is needed to choose a lecture, so it goes through the shared
+        // states; the totals are a bonus and are simply hidden if they fail to load.
+        <QueryState query={lectures} skeletonRows={3}>
+          {(items) => (
+            <PracticeSetup
+              options={options}
+              onChange={setOptions}
+              onStart={() => setRound(Date.now())}
+              lectures={items}
+              summary={summary.data}
+            />
+          )}
+        </QueryState>
+      ) : (
+        <QueryState query={session} skeletonRows={4}>
+          {(questions) => (
+            <PracticeSession
+              // A new round remounts the session, which resets its progress.
+              key={round}
+              courseId={course.id}
+              questions={questions}
+              onRestart={() => setRound(Date.now())}
+              onExit={() => setRound(null)}
+            />
+          )}
+        </QueryState>
       )}
-    </QueryState>
+    </div>
   );
 }
 

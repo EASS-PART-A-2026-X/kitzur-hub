@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Task, TaskStatus } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { TaskFormModal } from "../components/TaskFormModal";
 import { TaskRow } from "../components/TaskRow";
@@ -52,6 +53,7 @@ export function TasksPage() {
 
   return (
     <div className="kh-page">
+      <PageTitle>{t("nav.sections.tasks")}</PageTitle>
       <Group justify="space-between">
         <SegmentedControl
           aria-label={t("tasks.filterLabel")}

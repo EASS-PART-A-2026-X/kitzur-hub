@@ -9,6 +9,7 @@ import type { Material, MaterialKind } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FileDropZone } from "../components/FileDropZone";
 import { MaterialPreviewModal } from "../components/MaterialPreviewModal";
+import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { UploadResults } from "../components/UploadResults";
 import { MATERIAL_EXTENSIONS, MATERIAL_KINDS } from "../config/constants";
@@ -54,6 +55,7 @@ export function MaterialsPage() {
 
   return (
     <div className="kh-page">
+      <PageTitle>{t("nav.sections.materials")}</PageTitle>
       <Group gap="sm">
         <Text size="sm" fw={500}>
           {t("materials.uploadAs")}
