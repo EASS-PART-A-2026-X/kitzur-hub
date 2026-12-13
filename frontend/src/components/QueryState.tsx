@@ -30,7 +30,8 @@ interface QueryStateProps<T> {
  * Render a query in exactly one of its four states.
  *
  * @param props Query, renderers and empty-state content.
- * @returns Skeleton, error with retry, empty sentence with its action, or the content.
+ * @returns Skeleton, error with retry, empty sentence with its action, or the content (with
+ *   the error and retry above it when a background refetch failed).
  */
 export function QueryState<T>({
   query,
@@ -52,19 +53,22 @@ export function QueryState<T>({
       </Stack>
     );
   }
-  if (query.isError) {
-    return (
-      <Stack gap="xs" align="flex-start" role="alert">
-        <Text className="kh-error">{describeError(query.error).summary}</Text>
-        <UnstyledButton className="kh-text-action" onClick={() => void query.refetch()}>
-          {t("common.retry")}
-        </UnstyledButton>
-      </Stack>
-    );
-  }
+  const errorRow = query.isError && (
+    <Stack gap="xs" align="flex-start" role="alert">
+      <Text className="kh-error">{describeError(query.error).summary}</Text>
+      <UnstyledButton className="kh-text-action" onClick={() => void query.refetch()}>
+        {t("common.retry")}
+      </UnstyledButton>
+    </Stack>
+  );
+  // Only a first load that failed has nothing to show. A failed background refetch keeps its
+  // data, so the reader keeps the transcript, scroll position and search and sees the error
+  // above it instead of losing the page.
+  if (query.isLoadingError) return errorRow;
   if (empty !== undefined && isEmpty(query.data)) {
     return (
       <Stack gap="xs" align="flex-start">
+        {errorRow}
         <Text c="dimmed">{empty}</Text>
         {emptyAction && (
           <UnstyledButton className="kh-text-action" onClick={emptyAction.onClick}>
@@ -74,5 +78,10 @@ export function QueryState<T>({
       </Stack>
     );
   }
-  return <>{children(query.data)}</>;
+  return (
+    <>
+      {errorRow}
+      {children(query.data)}
+    </>
+  );
 }
