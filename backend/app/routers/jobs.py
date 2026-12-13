@@ -14,7 +14,9 @@ from app.ai_client import AIFactoryDep, AIServiceUnavailable
 from app.deps import Limit, Offset, SessionDep, get_or_404
 from app.job_payloads import GeneralAnswerInput, JobPublic, job_public
 from app.models.job import GeneralAnswerCreate, Job, JobEvent, JobEventPublic, JobKind, JobStatus
-from app.queue import FINISHED, QueueFull, enqueue
+from app.queue.enqueue import enqueue
+from app.queue.errors import QueueFull
+from app.queue.settings import FINISHED
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 

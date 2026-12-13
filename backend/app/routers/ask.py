@@ -9,7 +9,8 @@ from app.job_payloads import AskLectureInput, JobPublic, job_public
 from app.models.course import Course
 from app.models.job import AskLectureCreate, JobKind
 from app.models.lecture import Lecture
-from app.queue import JobActive, QueueFull, enqueue
+from app.queue.enqueue import enqueue
+from app.queue.errors import JobActive, QueueFull
 
 router = APIRouter(tags=["ask"])
 

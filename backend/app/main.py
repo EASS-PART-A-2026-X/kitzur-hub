@@ -9,8 +9,8 @@ from app.ai_client import AIClient, AIFactoryDep, AIServiceUnavailable, get_ai_f
 from app.db import database_url, make_engine
 from app.migrate import upgrade_database
 from app.models.job import JobsHealth
-from app.queue import Clock, QueueSettings, utcnow
-from app.queue import stats as queue_stats
+from app.queue.settings import Clock, QueueSettings, utcnow
+from app.queue.stats import stats as queue_stats
 from app.routers import ask, courses, jobs, lectures, materials, questions, tasks
 from app.search import ensure_search_index
 from app.seed import seed

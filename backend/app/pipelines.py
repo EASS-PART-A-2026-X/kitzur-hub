@@ -19,7 +19,6 @@ from kitzur_contracts.quotes import grounded_quote
 from sqlalchemy import Engine
 from sqlmodel import Session
 
-from app import queue
 from app.ai_client import AIClient, AIServiceBadOutput, AIServiceUnavailable
 from app.events import (
     AIRequestSent,
@@ -38,7 +37,9 @@ from app.job_payloads import (
     GeneralAnswerResult,
 )
 from app.models.job import JobKind
-from app.queue import Clock, Lease, QueueSettings
+from app.queue.lease import Lease
+from app.queue.settings import Clock, QueueSettings
+from app.queue.transitions import event as record_event
 from app.search import RetrievedSegment, format_time, search_segments
 
 
@@ -92,7 +93,7 @@ class Context:
         """
         if self.clock() > self.lease.started_at + timedelta(seconds=self.timeout_seconds):
             raise JobError(FailureReason.TIMEOUT, "Job timed out", retryable=False)
-        queue.event(self.engine, self.lease, data, self.settings, self.clock)
+        record_event(self.engine, self.lease, data, self.settings, self.clock)
 
 
 @dataclass(frozen=True)

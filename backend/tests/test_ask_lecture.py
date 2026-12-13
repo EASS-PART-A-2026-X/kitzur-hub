@@ -16,7 +16,7 @@ from kitzur_contracts.quotes import grounded_quote
 from app.job_payloads import AskLectureJobPublic
 from app.main import create_app
 from app.pipelines import JobError, validate_lecture_result
-from app.queue import QueueSettings
+from app.queue.settings import QueueSettings
 from app.search import RetrievedSegment
 from tests.conftest import COURSE, FakeClock
 from tests.fake_ai import FAILED_RUN, GOOD, ndjson, refused, use_ai

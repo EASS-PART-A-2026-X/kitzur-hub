@@ -16,21 +16,13 @@ from app.events import AIRequestSent, AnswerSaved, CharsReceived, FailureReason
 from app.job_payloads import GeneralAnswerInput, GeneralAnswerResult, job_public
 from app.models.course import Course
 from app.models.job import Job, JobEvent, JobKind, JobStatus
-from app.queue import (
-    FINISHED,
-    Lease,
-    LeaseLost,
-    QueueFull,
-    QueueSettings,
-    claim,
-    complete,
-    enqueue,
-    event,
-    recover_previous_boots,
-    retry_or_fail,
-    stats,
-    sweep_expired,
-)
+from app.queue.enqueue import claim, enqueue
+from app.queue.errors import LeaseLost, QueueFull
+from app.queue.lease import Lease
+from app.queue.recovery import recover_previous_boots, sweep_expired
+from app.queue.settings import FINISHED, QueueSettings
+from app.queue.stats import stats
+from app.queue.transitions import complete, event, retry_or_fail
 from tests.conftest import FakeClock
 
 

@@ -16,7 +16,8 @@ from app.job_payloads import GeneralAnswerInput
 from app.main import create_app
 from app.models.job import Job, JobKind, JobStatus
 from app.pipelines import PIPELINES, Pipeline, general_answer
-from app.queue import QueueSettings, claim, enqueue
+from app.queue.enqueue import claim, enqueue
+from app.queue.settings import QueueSettings
 from app.routers.jobs import event_stream
 from tests.conftest import COURSE, FakeClock
 from tests.fake_ai import FAILED_RUN, GOOD, Handler, ndjson, refused, use_ai
