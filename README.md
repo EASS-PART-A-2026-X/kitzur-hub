@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-70%25%20%2823%2F33%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 7/17 · next: 3.5 Question model v2 + Practice: parts, stimuli (table, graph, LaTeX), choice / final / rubric
+[![progress](https://img.shields.io/badge/progress-62%25%20%2823%2F37%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 7/21 · now: R1 Refactor R1 contract: contracts package, typed job events and payloads, English speaker roles, Alembic
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
