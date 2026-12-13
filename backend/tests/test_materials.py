@@ -2,6 +2,7 @@
 
 import pytest
 
+from app import materials
 from app.materials import (
     MaterialError,
     UnsupportedMaterialError,
@@ -76,6 +77,24 @@ def test_unusable_pdfs(data: bytes, message: str) -> None:
     """Scanned, encrypted and corrupt PDFs give a clear reason."""
     with pytest.raises(MaterialError, match=message):
         extract_material("exam.pdf", data)
+
+
+def test_owner_password_only_pdf_is_read() -> None:
+    """A PDF locked only against editing opens with an empty password, so its text is kept."""
+    pdf = encrypt(make_pdf([SYLLABUS_LINES]), password="", owner_password="owner-only")
+    assert extract_material("syllabus.pdf", pdf).text.startswith("Week 1: HTTP and FastAPI")
+
+
+def test_damaged_pdf_is_a_material_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A damaged PDF that breaks pypdf with a plain KeyError is still a clear 422 reason."""
+
+    def broken_reader(_stream: object) -> None:
+        """Fail the way pypdf does on some damaged cross-reference tables."""
+        raise KeyError("/Pages")
+
+    monkeypatch.setattr(materials, "PdfReader", broken_reader)
+    with pytest.raises(MaterialError, match="cannot be read"):
+        extract_material("exam.pdf", make_pdf([SYLLABUS_LINES]))
 
 
 def test_plain_text_and_markdown() -> None:
