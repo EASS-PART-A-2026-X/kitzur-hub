@@ -5,7 +5,7 @@ import { Button, Group, SegmentedControl, Select, Text } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/errors";
-import { MaterialKindValues } from "../api/generated";
+import { MATERIAL_KIND, MaterialKindValues } from "../api/generated";
 import type { Material, MaterialKind } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FileDropZone } from "../components/FileDropZone";
@@ -24,6 +24,7 @@ import {
 import { useNotify } from "../hooks/useNotify";
 import { useUploadQueue } from "../hooks/useUploadQueue";
 import { formatInstantDate } from "../lib/dates";
+import { isMaterialKind } from "../lib/guards";
 import { dirOf } from "../lib/text";
 
 /**
@@ -35,7 +36,7 @@ export function MaterialsPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
   const notify = useNotify();
-  const [kind, setKind] = useState<MaterialKind>("syllabus");
+  const [kind, setKind] = useState<MaterialKind>(MATERIAL_KIND.SYLLABUS);
   const materials = useMaterials(course.id);
   const upload = useUploadMaterial(course.id, kind);
   const update = useUpdateMaterial();
@@ -64,7 +65,7 @@ export function MaterialsPage() {
         <SegmentedControl
           aria-label={t("materials.uploadAs")}
           value={kind}
-          onChange={(value) => setKind(value as MaterialKind)}
+          onChange={(value) => isMaterialKind(value) && setKind(value)}
           data={MaterialKindValues.map((k) => ({ value: k, label: t(`materials.kinds.${k}`) }))}
         />
       </Group>
@@ -161,7 +162,7 @@ function MaterialRow({ material, onKindChange, onPreview, onDelete }: MaterialRo
           value={material.kind}
           allowDeselect={false}
           data={MaterialKindValues.map((k) => ({ value: k, label: t(`materials.kinds.${k}`) }))}
-          onChange={(value) => value && onKindChange(value as MaterialKind)}
+          onChange={(value) => isMaterialKind(value) && onKindChange(value)}
         />
         <Button
           variant="subtle"

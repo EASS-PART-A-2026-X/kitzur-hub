@@ -4,6 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api, jobEventsUrl, request } from "../api/client";
+import { JOB_EVENT_TYPE } from "../api/generated";
 import { queryKeys } from "../api/keys";
 import type { AskJob, AskLectureCreate, Job, JobEventData, JobEventType } from "../api/types";
 import {
@@ -15,18 +16,21 @@ import {
 } from "../config/constants";
 
 /** Event types that end a job's stream; a test checks these and the progress ones cover all. */
-export const TERMINAL_EVENTS = ["answer_saved", "failed"] as const satisfies JobEventType[];
+export const TERMINAL_EVENTS = [
+  JOB_EVENT_TYPE.ANSWER_SAVED,
+  JOB_EVENT_TYPE.FAILED,
+] as const satisfies JobEventType[];
 
 /** Progress event types shown to the user. `heartbeat` is a keepalive and is ignored. */
 export const PROGRESS_EVENTS = [
-  "queued",
-  "attempt_started",
-  "segments_retrieved",
-  "ai_request_sent",
-  "chars_received",
-  "validator_retry",
-  "retry_scheduled",
-  "lease_expired",
+  JOB_EVENT_TYPE.QUEUED,
+  JOB_EVENT_TYPE.ATTEMPT_STARTED,
+  JOB_EVENT_TYPE.SEGMENTS_RETRIEVED,
+  JOB_EVENT_TYPE.AI_REQUEST_SENT,
+  JOB_EVENT_TYPE.CHARS_RECEIVED,
+  JOB_EVENT_TYPE.VALIDATOR_RETRY,
+  JOB_EVENT_TYPE.RETRY_SCHEDULED,
+  JOB_EVENT_TYPE.LEASE_EXPIRED,
 ] as const satisfies JobEventType[];
 
 /** One measured step of the current attempt: a stored progress event's data. */
@@ -112,8 +116,9 @@ export function useAskLecture(courseId: number) {
  * @returns The new progress.
  */
 function applyStep(progress: JobProgress, step: JobStep): JobProgress {
-  if (step.type === "attempt_started") return { attempt: step.attempt, steps: [step] };
-  const replaceable = step.type === "chars_received" || step.type === "queued";
+  if (step.type === JOB_EVENT_TYPE.ATTEMPT_STARTED) return { attempt: step.attempt, steps: [step] };
+  const replaceable =
+    step.type === JOB_EVENT_TYPE.CHARS_RECEIVED || step.type === JOB_EVENT_TYPE.QUEUED;
   const index = replaceable ? progress.steps.findIndex((s) => s.type === step.type) : -1;
   const steps =
     index >= 0 ? progress.steps.map((s, i) => (i === index ? step : s)) : [...progress.steps, step];

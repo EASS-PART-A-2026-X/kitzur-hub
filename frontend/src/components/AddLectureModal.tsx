@@ -8,6 +8,7 @@ import type { Lecture } from "../api/types";
 import { ROUTES, TRANSCRIPT_EXTENSIONS } from "../config/constants";
 import { useImportLecture } from "../hooks/useLectures";
 import { type UploadRow, useUploadQueue } from "../hooks/useUploadQueue";
+import { isRecord } from "../lib/guards";
 import { FileDropZone } from "./FileDropZone";
 import { UploadResults } from "./UploadResults";
 
@@ -37,7 +38,7 @@ export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalPr
   const lectureLink = (row: UploadRow<Lecture>): string | null => {
     if (row.status === "done" && row.result) return ROUTES.lecture(courseId, row.result.id);
     if (row.error instanceof ApiError && row.error.kind === "conflict") {
-      const existing = (row.error.detail as { lecture_id?: unknown } | null)?.lecture_id;
+      const existing = isRecord(row.error.detail) ? row.error.detail.lecture_id : null;
       if (typeof existing === "number") return ROUTES.lecture(courseId, existing);
     }
     return null;

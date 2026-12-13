@@ -15,6 +15,7 @@ import { TaskRow } from "../components/TaskRow";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useNotify } from "../hooks/useNotify";
 import { useDeleteTask, useTasks, useUpdateTask } from "../hooks/useTasks";
+import { isTaskStatus } from "../lib/guards";
 
 const ALL = "all";
 
@@ -58,7 +59,7 @@ export function TasksPage() {
         <SegmentedControl
           aria-label={t("tasks.filterLabel")}
           value={filter}
-          onChange={(value) => setFilter(value as TaskStatus | typeof ALL)}
+          onChange={(value) => (value === ALL || isTaskStatus(value)) && setFilter(value)}
           data={[
             { value: ALL, label: t("tasks.filterAll") },
             ...TaskStatusValues.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) })),

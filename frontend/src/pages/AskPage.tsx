@@ -12,6 +12,7 @@ import { AskAnswerCard } from "../components/AskAnswerCard";
 import { JobProgressCard } from "../components/JobProgressCard";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
+import { SEARCH_PARAMS } from "../config/constants";
 import { isActiveJob, useAskJobs, useAskLecture, useJobEvents } from "../hooks/useAskLecture";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useErrorMessage } from "../hooks/useErrorMessage";
@@ -42,7 +43,7 @@ export function AskPage() {
   const progress = useJobEvents(active?.id ?? null);
 
   const lectureList = lectures.data ?? [];
-  const fromUrl = params.get("lectureId");
+  const fromUrl = params.get(SEARCH_PARAMS.lecture);
   const scope =
     picked ?? (lectureList.some((l) => String(l.id) === fromUrl) && fromUrl ? fromUrl : ALL);
   const busy = ask.isPending || active !== null;

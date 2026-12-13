@@ -1,6 +1,8 @@
 /**
  * The one next step the course Desk suggests.
  */
+
+import { TASK_STATUS } from "../api/generated";
 import type { Lecture, Task } from "../api/types";
 import { DEADLINE_SOON_DAYS } from "../config/constants";
 import { daysUntil } from "./dates";
@@ -34,7 +36,7 @@ export function pickNextStep(
   const urgent = tasks
     .filter(
       (task): task is Task & { due_at: string } =>
-        task.status !== "done" &&
+        task.status !== TASK_STATUS.DONE &&
         task.due_at != null &&
         daysUntil(task.due_at, now) <= DEADLINE_SOON_DAYS,
     )

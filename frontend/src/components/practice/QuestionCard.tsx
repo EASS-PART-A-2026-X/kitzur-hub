@@ -5,6 +5,7 @@ import { Button, Group, Stack, Text } from "@mantine/core";
 import { IconCheck, IconX } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { QUESTION_TYPE } from "../../api/generated";
 import type { AttemptCreate, AttemptResult, PracticeQuestion } from "../../api/types";
 import { dirOf } from "../../lib/text";
 
@@ -29,7 +30,7 @@ export function QuestionCard({ question, result, sending, onAnswer }: QuestionCa
       <Text fw={600} size="xl" dir={dirOf(question.prompt)}>
         {question.prompt}
       </Text>
-      {question.type === "mcq" ? (
+      {question.type === QUESTION_TYPE.MCQ ? (
         <MultipleChoice question={question} result={result} sending={sending} onAnswer={onAnswer} />
       ) : (
         <Flashcard question={question} result={result} sending={sending} onAnswer={onAnswer} />

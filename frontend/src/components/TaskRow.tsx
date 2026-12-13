@@ -3,9 +3,10 @@
  */
 import { Button, Select } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { TaskStatusValues } from "../api/generated";
+import { TASK_STATUS, TaskStatusValues } from "../api/generated";
 import type { Task, TaskStatus } from "../api/types";
 import { formatLocal } from "../lib/dates";
+import { isTaskStatus } from "../lib/guards";
 import { dirOf } from "../lib/text";
 import { DaysLeftBadge } from "./DaysLeftBadge";
 
@@ -33,7 +34,7 @@ interface TaskRowProps {
  */
 export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }: TaskRowProps) {
   const { t, i18n } = useTranslation();
-  const done = task.status === "done";
+  const done = task.status === TASK_STATUS.DONE;
   return (
     <li className={done ? "kh-row-done" : undefined}>
       <div>
@@ -60,7 +61,7 @@ export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }
           disabled={busy}
           allowDeselect={false}
           data={TaskStatusValues.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) }))}
-          onChange={(value) => value && onStatusChange(value as TaskStatus)}
+          onChange={(value) => isTaskStatus(value) && onStatusChange(value)}
           styles={{ input: { color: STATUS_COLOR[task.status], fontWeight: 600 } }}
         />
         <Button

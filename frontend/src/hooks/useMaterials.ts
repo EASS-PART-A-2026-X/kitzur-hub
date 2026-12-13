@@ -2,7 +2,7 @@
  * Course material hooks: list, text preview, upload, change kind and delete.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, request, toFormData } from "../api/client";
+import { api, postMultipart, request } from "../api/client";
 import { queryKeys } from "../api/keys";
 import type { Material, MaterialDetail, MaterialKind, MaterialUpdate } from "../api/types";
 import { LIST_PAGE_SIZE } from "../config/constants";
@@ -65,13 +65,7 @@ export function useUploadMaterial(courseId: number, kind: MaterialKind) {
   const invalidate = useInvalidateMaterials();
   return useMutation({
     mutationFn: (file: File): Promise<Material> =>
-      request("POST", () =>
-        api.POST("/courses/{course_id}/materials", {
-          params: { path: { course_id: courseId } },
-          body: { file, kind } as unknown as { file: string; kind: MaterialKind },
-          bodySerializer: toFormData,
-        }),
-      ),
+      postMultipart<Material>(`/courses/${courseId}/materials`, { file, kind }),
     onSettled: invalidate,
   });
 }

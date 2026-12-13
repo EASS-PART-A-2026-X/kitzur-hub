@@ -54,25 +54,48 @@ export async function request<T>(
   return result.data as T;
 }
 
+/** Upload fields: files or plain strings. */
+export type MultipartFields = Record<string, Blob | string>;
+
 /**
  * Serialize upload fields as multipart/form-data.
- *
- * Developer note: the generated schema types file fields as `string` (OpenAPI's
- * "binary" format), so upload hooks cast their `{ file: File }` body and pass
- * this serializer. The browser then sets the multipart boundary itself.
  *
  * @param fields Field values: files or plain strings.
  * @returns The form data to send.
  */
-export function toFormData(fields: unknown): FormData {
+function toFormData(fields: MultipartFields): FormData {
   const data = new FormData();
-  for (const [name, value] of Object.entries(fields as Record<string, Blob | string>)) {
+  for (const [name, value] of Object.entries(fields)) {
     // Pass the file name explicitly: some FormData implementations send "blob" otherwise,
     // and the server picks the parser by file extension.
     if (value instanceof Blob && "name" in value) data.append(name, value, String(value.name));
     else data.append(name, value);
   }
   return data;
+}
+
+/**
+ * POST a multipart upload and return the response body.
+ *
+ * Developer note: the generated schema types upload fields as `string` (OpenAPI's "binary"
+ * format), so a typed openapi-fetch call would need a cast to accept a File. This helper sends
+ * the real FormData with plain fetch instead; the browser sets the multipart boundary. Errors
+ * go through the same `request` classification as every other call.
+ *
+ * @param path API path below the base URL, already filled in.
+ * @param fields Field values: files or plain strings.
+ * @returns The response body.
+ */
+export function postMultipart<T>(path: string, fields: MultipartFields): Promise<T> {
+  return request<T>("POST", async () => {
+    const response = await globalThis.fetch(`${window.location.origin}${API_BASE_URL}${path}`, {
+      method: "POST",
+      body: toFormData(fields),
+    });
+    const body: unknown = await response.json().catch(() => null);
+    // The one unchecked step, as in openapi-fetch itself: the body is trusted to match T.
+    return response.ok ? { data: body as T, response } : { error: body, response };
+  });
 }
 
 /**

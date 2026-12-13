@@ -2,7 +2,7 @@
  * Lecture data hooks: list, detail, import, rename and delete.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, request, toFormData } from "../api/client";
+import { api, postMultipart, request } from "../api/client";
 import { queryKeys } from "../api/keys";
 import type { Lecture, LectureDetail, LectureUpdate } from "../api/types";
 import { LIST_PAGE_SIZE } from "../config/constants";
@@ -65,13 +65,7 @@ export function useImportLecture(courseId: number) {
   const invalidate = useInvalidateLectures();
   return useMutation({
     mutationFn: (file: File): Promise<Lecture> =>
-      request("POST", () =>
-        api.POST("/courses/{course_id}/lectures/import", {
-          params: { path: { course_id: courseId } },
-          body: { file } as unknown as { file: string },
-          bodySerializer: toFormData,
-        }),
-      ),
+      postMultipart<Lecture>(`/courses/${courseId}/lectures/import`, { file }),
     onSettled: invalidate,
   });
 }
