@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-70%25%20%2826%2F37%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 10/21 · next: R4 Refactor R4 guards: Ruff and Biome rules, file length gate in CI, break-it checks
+[![progress](https://img.shields.io/badge/progress-73%25%20%2827%2F37%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 11/21 · next: 3.5 Question model v2 + Practice: parts, stimuli (table, graph, LaTeX), choice / final / rubric
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -164,6 +164,11 @@ Each guard below was removed once to confirm that a test fails without it.
 | The search refactor keeps the same hits in the same order (`app/search/`) | `test_search_ranking.py` (digest of each golden query) |
 | Prompt texts are unchanged byte for byte (`ai-service/app/prompts.py`) | `test_prompts.py` |
 | A `Select` value that is not a known enum value is ignored (`lib/guards.ts`) | `guards.test.ts` |
+| Ruff gates in app code: `PLR2004` magic numbers, `PLR0913` too many arguments, `C901` complexity over 10, `S101` assert, `ERA` commented-out code (tests exempt from `PLR2004`, `S101`, `C901`) | `ruff check` (a `y > 3` comparison in `app/messages.py` was flagged) |
+| The three Python projects keep the same Ruff rules (`pyproject.toml`) | `scripts/tests/test_ruff_config.py` (dropping `ERA` from `contracts` fails it) |
+| Biome `noMagicNumbers` outside `config/constants.ts` | `npm run lint` (`n * 42` in `lib/format.ts` was flagged; a number that names a `const` is allowed by design) |
+| Biome file length: 300 lines, 200 for `.tsx` in `src/` | `npm run lint` (`PageTitle.tsx` padded past 200 lines was flagged) |
+| File length limits in every service, tests included (`scripts/check_file_length.py`) | CI style job (a 301-line file in `backend/app` exits 1) |
 
 ## API
 
