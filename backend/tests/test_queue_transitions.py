@@ -10,12 +10,12 @@ from sqlmodel import Session
 from app.events import AIRequestSent, AnswerSaved, CharsReceived, FailureReason
 from app.job_payloads import GeneralAnswerInput, GeneralAnswerResult
 from app.models.job import Job, JobKind, JobStatus
-from app.queue.enqueue import claim, enqueue
+from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.errors import LeaseLost
 from app.queue.lease import Lease
 from app.queue.recovery import sweep_expired
 from app.queue.settings import QueueSettings
-from app.queue.transitions import complete, event, retry_or_fail
+from app.queue.transitions import Failure, complete, event, retry_or_fail
 from tests.conftest import FakeClock
 from tests.queue_helpers import job_events
 
@@ -24,7 +24,12 @@ def test_event_renews_the_lease(engine: Engine) -> None:
     """Recording a progress event extends lease_until from the current clock."""
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=60)
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
+        settings,
+        clock,
+    )
 
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
@@ -49,7 +54,12 @@ def test_stale_worker_same_name_gets_lease_lost(engine: Engine) -> None:
     """If the same worker name reclaims attempt 2, the attempt-1 lease is fenced out."""
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=60)
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
+        settings,
+        clock,
+    )
 
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
@@ -68,7 +78,9 @@ def test_stale_worker_same_name_gets_lease_lost(engine: Engine) -> None:
     with pytest.raises(LeaseLost):
         complete(engine, lease1, GeneralAnswerResult(answer="stale"), AnswerSaved(chars=5), clock)
     with pytest.raises(LeaseLost):
-        retry_or_fail(engine, lease1, FailureReason.AI_UNAVAILABLE, "err", True, settings, clock)
+        retry_or_fail(
+            engine, lease1, Failure(FailureReason.AI_UNAVAILABLE, "err", True), settings, clock
+        )
 
     assert job_events(engine, lease1.job_id) == before_events
     with Session(engine) as session:
@@ -83,7 +95,12 @@ def test_stale_worker_other_name_gets_lease_lost(engine: Engine) -> None:
     """A stale worker with a different name is fenced out on both reclaim and same-attempt."""
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=60)
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
+        settings,
+        clock,
+    )
 
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
@@ -122,9 +139,7 @@ def test_stale_worker_other_name_gets_lease_lost(engine: Engine) -> None:
         retry_or_fail(
             engine,
             wrong_worker_same_attempt,
-            FailureReason.AI_UNAVAILABLE,
-            "err",
-            True,
+            Failure(FailureReason.AI_UNAVAILABLE, "err", True),
             settings,
             clock,
         )
@@ -142,7 +157,12 @@ def test_retry_schedules_backoff(engine: Engine) -> None:
     """Retryable failures requeue with 2**attempt backoff and clear worker lease fields."""
     clock = FakeClock()
     settings = QueueSettings(max_attempts=3)
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
+        settings,
+        clock,
+    )
 
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
@@ -150,9 +170,7 @@ def test_retry_schedules_backoff(engine: Engine) -> None:
     retry_or_fail(
         engine,
         lease1,
-        FailureReason.AI_UNAVAILABLE,
-        "AI service unavailable",
-        True,
+        Failure(FailureReason.AI_UNAVAILABLE, "AI service unavailable", True),
         settings,
         clock,
     )
@@ -181,9 +199,7 @@ def test_retry_schedules_backoff(engine: Engine) -> None:
     retry_or_fail(
         engine,
         lease2,
-        FailureReason.AI_UNAVAILABLE,
-        "AI service unavailable",
-        True,
+        Failure(FailureReason.AI_UNAVAILABLE, "AI service unavailable", True),
         settings,
         clock,
     )
@@ -202,18 +218,29 @@ def test_last_attempt_fails_with_max_attempts(engine: Engine) -> None:
     """A retryable error on the final attempt fails the job with reason max_attempts."""
     clock = FakeClock()
     settings = QueueSettings(max_attempts=2)
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
+        settings,
+        clock,
+    )
 
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
-    retry_or_fail(engine, lease1, FailureReason.AI_UNAVAILABLE, "AI down", True, settings, clock)
+    retry_or_fail(
+        engine, lease1, Failure(FailureReason.AI_UNAVAILABLE, "AI down", True), settings, clock
+    )
 
     clock.advance(2)
     lease2 = claim(engine, "w1", settings, clock)
     assert lease2 is not None and lease2.attempt == 2
     clock.advance(1)
     retry_or_fail(
-        engine, lease2, FailureReason.AI_UNAVAILABLE, "AI still down", True, settings, clock
+        engine,
+        lease2,
+        Failure(FailureReason.AI_UNAVAILABLE, "AI still down", True),
+        settings,
+        clock,
     )
 
     with Session(engine) as session:
@@ -232,7 +259,12 @@ def test_not_retryable_fails_at_once(engine: Engine) -> None:
     """A non-retryable error fails immediately even when attempts remain."""
     clock = FakeClock()
     settings = QueueSettings(max_attempts=3)
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
+        settings,
+        clock,
+    )
 
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
@@ -240,9 +272,7 @@ def test_not_retryable_fails_at_once(engine: Engine) -> None:
     retry_or_fail(
         engine,
         lease,
-        FailureReason.AI_BAD_OUTPUT,
-        "AI service returned invalid output",
-        False,
+        Failure(FailureReason.AI_BAD_OUTPUT, "AI service returned invalid output", False),
         settings,
         clock,
     )

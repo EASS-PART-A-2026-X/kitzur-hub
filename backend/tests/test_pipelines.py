@@ -11,7 +11,7 @@ from app.models.job import JobEvent, JobKind
 from app.pipelines.catalog import PIPELINES
 from app.pipelines.general_answer import general_answer
 from app.pipelines.registry import Context, JobError, PipelineResult
-from app.queue.enqueue import claim, enqueue
+from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.settings import QueueSettings
 from app.queue.transitions import complete
 from tests.conftest import FakeClock
@@ -32,7 +32,10 @@ def test_general_answer_emits_the_3_3_sequence(engine: Engine) -> None:
     clock = FakeClock()
     settings = QueueSettings()
     enqueue(
-        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="מה זה BFS?"), settings, clock
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="מה זה BFS?")),
+        settings,
+        clock,
     )
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
@@ -75,7 +78,12 @@ def test_unavailable_is_retryable(engine: Engine) -> None:
     """AI outage or mid-stream error event raises a retryable JobError."""
     clock = FakeClock()
     settings = QueueSettings()
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q1"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q1")),
+        settings,
+        clock,
+    )
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
 
@@ -94,7 +102,12 @@ def test_unavailable_is_retryable(engine: Engine) -> None:
     assert exc_info.value.error == "AI service unavailable"
     assert exc_info.value.retryable is True
 
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q2"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q2")),
+        settings,
+        clock,
+    )
     lease2 = claim(engine, "w1", settings, clock)
     assert lease2 is not None
     ctx2 = Context(
@@ -116,7 +129,12 @@ def test_bad_output_is_not_retryable(engine: Engine) -> None:
     """A contract violation raises a non-retryable JobError."""
     clock = FakeClock()
     settings = QueueSettings()
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
+        settings,
+        clock,
+    )
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
 
@@ -140,7 +158,12 @@ def test_timeout_raises_non_retryable_job_error(engine: Engine) -> None:
     """Advancing the clock past timeout_seconds before an event raises non-retryable JobError."""
     clock = FakeClock()
     settings = QueueSettings()
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
+        settings,
+        clock,
+    )
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
 

@@ -1,5 +1,6 @@
 """Putting jobs on the queue and claiming them for a worker."""
 
+from dataclasses import dataclass
 from datetime import timedelta
 
 from pydantic import BaseModel
@@ -18,16 +19,25 @@ from app.queue.settings import Clock, QueueSettings
 from app.queue.transitions import append_events
 
 
-def enqueue(
-    engine: Engine,
-    kind: JobKind,
-    input: BaseModel,
-    settings: QueueSettings,
-    clock: Clock,
-    *,
-    course_id: int | None = None,
-    one_per_course: bool = False,
-) -> Job:
+@dataclass(frozen=True)
+class JobRequest:
+    """What to queue.
+
+    Attributes:
+        kind: Pipeline kind to run.
+        input: The pipeline input for this job kind; stored as JSON.
+        course_id: Optional owning course id.
+        one_per_course: Refuse when the course already has a queued or running job of
+            this kind, checked under the same write lock as the insert.
+    """
+
+    kind: JobKind
+    input: BaseModel
+    course_id: int | None = None
+    one_per_course: bool = False
+
+
+def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock: Clock) -> Job:
     """Queue a new job atomically while enforcing ``settings.queue_max``.
 
     Developer note: on SQLite, ``BEGIN IMMEDIATE`` acquires the write lock before
@@ -35,21 +45,19 @@ def enqueue(
 
     Args:
         engine: Database engine.
-        kind: Pipeline kind to run.
-        input: The pipeline input for this job kind; stored as JSON.
+        request: The job to queue.
         settings: Queue configuration.
         clock: Aware-UTC clock.
-        course_id: Optional owning course id.
-        one_per_course: Refuse when the course already has a queued or running job of
-            this kind, checked under the same write lock as the insert.
 
     Returns:
         The persisted and refreshed ``Job``.
 
     Raises:
         QueueFull: If ``QUEUED`` jobs already meet or exceed ``settings.queue_max``.
-        JobActive: If ``one_per_course`` and the course already has an active job of ``kind``.
+        JobActive: If ``request.one_per_course`` and the course already has an active job
+            of that kind.
     """
+    kind, course_id = request.kind, request.course_id
     now = clock()
     with Session(engine) as session:
         if engine.dialect.name == "sqlite":
@@ -60,7 +68,7 @@ def enqueue(
         if count >= settings.queue_max:
             session.rollback()
             raise QueueFull("Job queue is full")
-        if one_per_course and course_id is not None:
+        if request.one_per_course and course_id is not None:
             active = session.exec(
                 select(func.count())
                 .select_from(Job)
@@ -77,7 +85,7 @@ def enqueue(
         job = Job(
             kind=kind,
             course_id=course_id,
-            input=input.model_dump(mode="json"),
+            input=request.input.model_dump(mode="json"),
             created_at=now,
             available_at=now,
         )

@@ -9,10 +9,10 @@ from sqlmodel import Session
 from app.events import FailureReason
 from app.job_payloads import GeneralAnswerInput
 from app.models.job import Job, JobKind, JobStatus
-from app.queue.enqueue import claim, enqueue
+from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.recovery import recover_previous_boots, sweep_expired
 from app.queue.settings import QueueSettings
-from app.queue.transitions import retry_or_fail
+from app.queue.transitions import Failure, retry_or_fail
 from tests.conftest import FakeClock
 from tests.queue_helpers import job_events
 
@@ -21,7 +21,12 @@ def test_sweep_requeues_expired_retry_safe_job(engine: Engine) -> None:
     """Expired leases on retry-safe jobs are swept back to queued with backoff."""
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=60, max_attempts=3)
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
+        settings,
+        clock,
+    )
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
 
@@ -51,7 +56,12 @@ def test_sweep_fails_expired_unsafe_job(engine: Engine) -> None:
     """Expired leases on non-retry-safe jobs fail directly with reason lease_expired."""
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=60, max_attempts=3)
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
+        settings,
+        clock,
+    )
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
 
@@ -80,7 +90,10 @@ def test_concurrent_sweeps_do_not_double_requeue_or_clobber_reclaimed_job(engine
     job_ids: list[int] = []
     for idx in range(5):
         job = enqueue(
-            engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question=str(idx)), settings, clock
+            engine,
+            JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question=str(idx))),
+            settings,
+            clock,
         )
         assert job.id is not None
         job_ids.append(job.id)
@@ -135,10 +148,16 @@ def test_recover_previous_boots_requeues_immediately_without_waiting_for_lease(
     settings = QueueSettings(lease_seconds=60, max_attempts=3)
 
     prior_job = enqueue(
-        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="prior"), settings, clock
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="prior")),
+        settings,
+        clock,
     )
     current_job = enqueue(
-        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="current"), settings, clock
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="current")),
+        settings,
+        clock,
     )
     assert prior_job.id is not None and current_job.id is not None
 
@@ -170,7 +189,10 @@ def test_recover_previous_boots_requeues_immediately_without_waiting_for_lease(
 
     # Non-retry-safe prior-boot job fails immediately.
     unsafe_job = enqueue(
-        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="unsafe"), settings, clock
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="unsafe")),
+        settings,
+        clock,
     )
     assert unsafe_job.id is not None
     assert claim(engine, "oldboot-w1", settings, clock) is not None
@@ -248,12 +270,17 @@ def test_sweep_expired_fails_with_max_attempts_on_last_attempt(engine: Engine) -
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=10, max_attempts=2)
     job = enqueue(
-        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="last"), settings, clock
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="last")),
+        settings,
+        clock,
     )
     assert job.id is not None
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
-    retry_or_fail(engine, lease1, FailureReason.AI_UNAVAILABLE, "down", True, settings, clock)
+    retry_or_fail(
+        engine, lease1, Failure(FailureReason.AI_UNAVAILABLE, "down", True), settings, clock
+    )
     clock.advance(2)
     lease2 = claim(engine, "w1", settings, clock)
     assert lease2 is not None and lease2.attempt == 2

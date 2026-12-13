@@ -10,7 +10,7 @@ from sqlmodel import Session, col, select
 from app.ai_client import AIClient
 from app.job_payloads import GeneralAnswerInput
 from app.models.job import Job, JobEvent, JobKind, JobStatus
-from app.queue.enqueue import enqueue
+from app.queue.enqueue import JobRequest, enqueue
 from app.queue.settings import QueueSettings, utcnow
 from app.worker import WorkerPool
 from tests.conftest import FakeClock
@@ -50,7 +50,10 @@ def test_run_once_completes_a_job(engine: Engine) -> None:
     )
 
     job = enqueue(
-        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="מה זה BFS?"), settings, clock
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="מה זה BFS?")),
+        settings,
+        clock,
     )
     assert job.id is not None
 
@@ -90,7 +93,10 @@ def test_retryable_error_requeues_then_succeeds(engine: Engine) -> None:
     )
 
     job = enqueue(
-        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="retry?"), settings, clock
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="retry?")),
+        settings,
+        clock,
     )
     assert job.id is not None
 
@@ -143,10 +149,16 @@ def test_crash_fails_the_job_and_the_loop_survives(engine: Engine) -> None:
         return streaming(GOOD)
 
     job1 = enqueue(
-        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1"), settings, utcnow
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1")),
+        settings,
+        utcnow,
     )
     job2 = enqueue(
-        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2"), settings, utcnow
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2")),
+        settings,
+        utcnow,
     )
     assert job1.id is not None and job2.id is not None
 
@@ -211,7 +223,10 @@ def test_stop_leaves_running_job_for_startup_recovery(engine: Engine) -> None:
 
     settings = QueueSettings(workers=1, poll_seconds=0.01, recover_on_startup=True)
     job = enqueue(
-        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="hang"), settings, utcnow
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="hang")),
+        settings,
+        utcnow,
     )
     assert job.id is not None
 
@@ -280,7 +295,10 @@ def test_pool_threads_process_jobs_end_to_end(engine: Engine) -> None:
     job_ids: list[int] = []
     for idx in range(4):
         job = enqueue(
-            engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question=f"q{idx}"), settings, utcnow
+            engine,
+            JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question=f"q{idx}")),
+            settings,
+            utcnow,
         )
         assert job.id is not None
         job_ids.append(job.id)

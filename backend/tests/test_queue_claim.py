@@ -9,10 +9,10 @@ from sqlmodel import Session
 from app.events import FailureReason
 from app.job_payloads import GeneralAnswerInput
 from app.models.job import Job, JobKind, JobStatus
-from app.queue.enqueue import claim, enqueue
+from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.lease import Lease
 from app.queue.settings import QueueSettings
-from app.queue.transitions import retry_or_fail
+from app.queue.transitions import Failure, retry_or_fail
 from tests.conftest import FakeClock
 from tests.queue_helpers import job_events
 
@@ -22,15 +22,32 @@ def test_claim_is_fifo_and_respects_available_at(engine: Engine) -> None:
     clock = FakeClock()
     settings = QueueSettings()
 
-    j1 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1"), settings, clock)
-    j2 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2"), settings, clock)
-    j3 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="3"), settings, clock)
+    j1 = enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1")),
+        settings,
+        clock,
+    )
+    j2 = enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2")),
+        settings,
+        clock,
+    )
+    j3 = enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="3")),
+        settings,
+        clock,
+    )
     assert j1.id is not None and j2.id is not None and j3.id is not None
 
     # Claim j1 and schedule retry with 2s backoff (available_at = t + 2s).
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None and lease1.job_id == j1.id
-    retry_or_fail(engine, lease1, FailureReason.AI_UNAVAILABLE, "down", True, settings, clock)
+    retry_or_fail(
+        engine, lease1, Failure(FailureReason.AI_UNAVAILABLE, "down", True), settings, clock
+    )
 
     clock.advance(1)
     c2 = claim(engine, "w1", settings, clock)
@@ -50,7 +67,10 @@ def test_claim_records_attempt_started(engine: Engine) -> None:
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=45)
     job = enqueue(
-        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="bfs"), settings, clock
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="bfs")),
+        settings,
+        clock,
     )
     assert job.id is not None
 
@@ -88,7 +108,10 @@ def test_concurrent_claims_never_share_a_job(engine: Engine) -> None:
     expected_ids: set[int] = set()
     for idx in range(50):
         job = enqueue(
-            engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question=str(idx)), settings, clock
+            engine,
+            JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question=str(idx))),
+            settings,
+            clock,
         )
         assert job.id is not None
         expected_ids.add(job.id)

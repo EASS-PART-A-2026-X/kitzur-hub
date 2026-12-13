@@ -19,7 +19,7 @@ from app.queue.errors import LeaseLost
 from app.queue.lease import Lease
 from app.queue.recovery import recover_previous_boots, sweep_expired
 from app.queue.settings import Clock, QueueSettings, utcnow
-from app.queue.transitions import complete, retry_or_fail
+from app.queue.transitions import Failure, complete, retry_or_fail
 
 # 8 hex characters tell boots apart in worker names without making them long.
 BOOT_ID_BYTES = 4
@@ -129,13 +129,7 @@ class WorkerPool:
         """Record a retry or terminal failure, ignoring a lease already taken elsewhere."""
         with contextlib.suppress(LeaseLost):
             retry_or_fail(
-                self.engine,
-                lease,
-                reason,
-                error,
-                retryable,
-                self.settings,
-                self.clock,
+                self.engine, lease, Failure(reason, error, retryable), self.settings, self.clock
             )
 
     def run_once(self, worker: str) -> bool:

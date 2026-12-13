@@ -13,7 +13,7 @@ from sqlmodel import Session, col, select
 from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, RequireAI, SessionDep, get_or_404
 from app.job_payloads import GeneralAnswerInput, JobPublic, job_public
 from app.models.job import GeneralAnswerCreate, Job, JobEvent, JobEventPublic, JobKind, JobStatus
-from app.queue.enqueue import enqueue
+from app.queue.enqueue import JobRequest, enqueue
 from app.queue.settings import FINISHED
 from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
 
@@ -104,8 +104,7 @@ def create_general_answer(
 
     job = enqueue(
         engine,
-        JobKind.GENERAL_ANSWER,
-        GeneralAnswerInput(question=body.question),
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question=body.question)),
         queue_settings,
         clock,
     )

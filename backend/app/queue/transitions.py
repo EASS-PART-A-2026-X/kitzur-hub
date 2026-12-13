@@ -1,5 +1,6 @@
 """Job state transitions after claim: progress events and finishing."""
 
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -40,17 +41,31 @@ def append_events(
         )
 
 
+@dataclass(frozen=True)
+class Failure:
+    """Why an attempt failed and whether trying again could help.
+
+    Attributes:
+        reason: Why the attempt failed; recorded on the follow-up event.
+        error: Human-readable message stored on the job if it fails for good.
+        retryable: Whether the failure is transient and eligible for retry.
+    """
+
+    reason: FailureReason
+    error: str
+    retryable: bool
+
+
 def failure_transition(
     attempt: int,
-    reason: FailureReason,
-    error: str,
-    retryable: bool,
+    failure: Failure,
     settings: QueueSettings,
     now: datetime,
     *,
     delay_seconds: int | None = None,
 ) -> tuple[dict[str, Any], JobEventData]:
     """Compute column updates and follow-up event for a retryable or terminal failure."""
+    reason, retryable = failure.reason, failure.retryable
     if retryable and attempt < settings.max_attempts:
         delay = BACKOFF_BASE**attempt if delay_seconds is None else delay_seconds
         values: dict[str, Any] = {
@@ -66,7 +81,7 @@ def failure_transition(
     fail_reason = FailureReason.MAX_ATTEMPTS if exhausted else reason
     values = {
         "status": JobStatus.FAILED,
-        "error": error,
+        "error": failure.error,
         "worker": None,
         "lease_until": None,
         "finished_at": now,
@@ -152,22 +167,14 @@ def complete(
 
 
 def retry_or_fail(
-    engine: Engine,
-    lease: Lease,
-    reason: FailureReason,
-    error: str,
-    retryable: bool,
-    settings: QueueSettings,
-    clock: Clock,
+    engine: Engine, lease: Lease, failure: Failure, settings: QueueSettings, clock: Clock
 ) -> None:
     """Schedule a retry with exponential backoff or fail the job under the lease fence.
 
     Args:
         engine: Database engine.
         lease: Active worker lease.
-        reason: Why the attempt failed.
-        error: Human-readable error stored if the job fails.
-        retryable: Whether this failure is safe and eligible to retry.
+        failure: Why the attempt failed and whether it may be retried.
         settings: Queue configuration.
         clock: Aware-UTC clock.
 
@@ -175,7 +182,7 @@ def retry_or_fail(
         LeaseLost: If the lease is no longer active on this job.
     """
     now = clock()
-    values, follow_up = failure_transition(lease.attempt, reason, error, retryable, settings, now)
+    values, follow_up = failure_transition(lease.attempt, failure, settings, now)
     with Session(engine) as session:
         res = session.exec(update(Job).where(*lease_fence(lease)).values(**values))
         if res.rowcount != 1:
