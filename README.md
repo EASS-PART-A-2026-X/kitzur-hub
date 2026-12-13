@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-65%25%20%2824%2F37%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 8/21 · next: R2 Refactor R2 structure: files within size limits, one concern each, shared dependencies and error handlers
+[![progress](https://img.shields.io/badge/progress-68%25%20%2825%2F37%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 9/21 · next: R3 Refactor R3 cleanup: named constants, settings, errors and prompts modules, tokens, typed frontend
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
