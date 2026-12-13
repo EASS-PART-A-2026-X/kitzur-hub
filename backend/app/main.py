@@ -3,10 +3,12 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI
 
-from app.ai_client import AIClient, AIFactoryDep, AIServiceUnavailable, get_ai_factory
+from app.ai_client import AIClient, get_ai_factory
 from app.db import database_url, make_engine
+from app.deps import RequireAI
+from app.errors import register_error_handlers
 from app.migrate import upgrade_database
 from app.models.job import JobsHealth
 from app.queue.settings import Clock, QueueSettings, utcnow
@@ -72,6 +74,7 @@ def create_app(
         engine.dispose()
 
     app = FastAPI(title="Kitzur Hub API", version="0.1.0", lifespan=lifespan)
+    register_error_handlers(app)
 
     @app.get("/health", tags=["health"])
     def health() -> dict[str, str]:
@@ -83,27 +86,19 @@ def create_app(
         return {"status": "ok"}
 
     @app.get("/health/ai", tags=["health"])
-    def health_ai(make_ai: AIFactoryDep) -> dict[str, str]:
+    def health_ai(require_ai: RequireAI) -> dict[str, str]:
         """Report whether the AI service answers, without touching the database.
 
         Args:
-            make_ai: Opens an AI service client.
+            require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
 
         Returns:
             ``{"status": "ok"}`` when the AI service is up.
 
         Raises:
-            HTTPException: 503 when the AI service is down or slow.
+            AIServiceUnavailable: The AI service is down or slow (503).
         """
-        ai = make_ai()
-        try:
-            ai.health()
-        except AIServiceUnavailable as exc:
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI service unavailable"
-            ) from exc
-        finally:
-            ai.close()
+        require_ai()
         return {"status": "ok"}
 
     @app.get("/health/jobs", tags=["health"], response_model=JobsHealth)

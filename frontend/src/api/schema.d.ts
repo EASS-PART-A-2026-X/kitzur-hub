@@ -39,13 +39,13 @@ export interface paths {
          * @description Report whether the AI service answers, without touching the database.
          *
          *     Args:
-         *         make_ai: Opens an AI service client.
+         *         require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
          *
          *     Returns:
          *         ``{"status": "ok"}`` when the AI service is up.
          *
          *     Raises:
-         *         HTTPException: 503 when the AI service is down or slow.
+         *         AIServiceUnavailable: The AI service is down or slow (503).
          */
         get: operations["health_ai_health_ai_get"];
         put?: never;
@@ -68,7 +68,9 @@ export interface paths {
          * @description Report worker pool liveness and queue depth metrics.
          *
          *     Args:
-         *         request: Current request (its app owns the engine, clock, and workers).
+         *         engine: The app's database engine.
+         *         clock: The app's clock.
+         *         workers: The app's worker pool.
          *
          *     Returns:
          *         Live worker count, queued/running job counts, and oldest queued job age.
@@ -489,14 +491,18 @@ export interface paths {
          *
          *     Args:
          *         body: The question.
-         *         request: Current request (its app owns the engine, queue settings, and workers).
-         *         make_ai: Opens an AI service client.
+         *         require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
+         *         engine: The app's database engine.
+         *         queue_settings: The app's queue settings.
+         *         clock: The app's clock.
+         *         workers: The app's worker pool, woken after the enqueue.
          *
          *     Returns:
          *         The queued job; follow it at ``/jobs/{id}/events``.
          *
          *     Raises:
-         *         HTTPException: 503 when the AI service is down, or 429 when the queue is full.
+         *         AIServiceUnavailable: The AI service is down (503).
+         *         QueueFull: The queue is full (429).
          */
         post: operations["create_general_answer_jobs_general_answer_post"];
         delete?: never;
@@ -550,7 +556,7 @@ export interface paths {
          *     Args:
          *         job_id: Job id.
          *         session: Open session.
-         *         request: Current request (its app owns the engine).
+         *         engine: The app's database engine, read by the stream after this session closes.
          *         last_event_id: ``seq`` of the last event the client already has.
          *
          *     Returns:
@@ -582,16 +588,21 @@ export interface paths {
          *         course_id: Course to search in.
          *         body: The question and an optional single lecture scope.
          *         session: Open session.
-         *         request: Current request (its app owns the engine, queue settings, and workers).
-         *         make_ai: Opens an AI service client.
+         *         require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
+         *         engine: The app's database engine.
+         *         queue_settings: The app's queue settings.
+         *         clock: The app's clock.
+         *         workers: The app's worker pool, woken after the enqueue.
          *
          *     Returns:
          *         The queued job; follow it at ``/jobs/{id}/events``.
          *
          *     Raises:
-         *         HTTPException: 404 unknown course or a lecture outside it, 409 when the course
-         *             already has a question in progress (one paid answer at a time, even from a
-         *             second tab), 503 when the AI service is down, or 429 when the queue is full.
+         *         HTTPException: 404 unknown course or a lecture outside it.
+         *         JobActive: The course already has a question in progress (409: one paid answer at
+         *             a time, even from a second tab).
+         *         AIServiceUnavailable: The AI service is down (503).
+         *         QueueFull: The queue is full (429).
          */
         post: operations["ask_course_courses__course_id__ask_post"];
         delete?: never;
