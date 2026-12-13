@@ -31,6 +31,14 @@ describe("Lecture page", () => {
     expect(within(rows[1]).getByText("סטודנט/ית")).toBeInTheDocument();
   });
 
+  it("labels a student segment", async () => {
+    serveDetail();
+    renderRoute(PAGE);
+    const transcript = await screen.findByRole("list", { name: "תמלול" });
+    const rows = within(transcript).getAllByRole("listitem");
+    expect(within(rows[1]).getByText("סטודנט/ית")).toBeInTheDocument();
+  });
+
   it("remembers the lecture as opened once it loads", async () => {
     serveDetail();
     renderRoute(PAGE);
@@ -140,7 +148,7 @@ describe("Lecture page", () => {
     const segments = Array.from({ length: 260 }, (_, i) => ({
       start_sec: i * 10,
       end_sec: i * 10 + 9,
-      speaker: "מרצה" as const,
+      speaker: "lecturer" as const,
       text: `קטע מספר ${i}`,
     }));
     serveFrame({ lectures: [LECTURE] });

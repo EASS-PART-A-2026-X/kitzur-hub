@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { ApiError } from "../api/errors";
 import { FieldLimits } from "../api/generated";
-import type { Job, Lecture } from "../api/types";
+import type { AskJob, Lecture } from "../api/types";
 import { AskAnswerCard } from "../components/AskAnswerCard";
 import { JobProgressCard } from "../components/JobProgressCard";
 import { PageTitle } from "../components/PageTitle";
@@ -140,7 +140,7 @@ function AnswerList({
   lectures,
 }: {
   courseId: number;
-  jobs: Job[];
+  jobs: AskJob[];
   lectures: Lecture[];
 }) {
   const titles = new Map(lectures.map((lecture) => [lecture.id, lecture.title]));

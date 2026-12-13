@@ -3,7 +3,7 @@
  * Values marked "mirrors backend" must change together with the backend.
  */
 
-import type { TaskKind } from "../api/types";
+import type { JobKind, JobStatus, SpeakerRole, TaskKind } from "../api/types";
 
 /** Same-origin prefix that the dev proxy and nginx forward to the backend. */
 export const API_BASE_URL = "/api";
@@ -50,6 +50,15 @@ export const MATERIAL_EXTENSIONS = [".pdf", ".txt", ".md"] as const;
 /** Practice session sizes offered to the user. Backend allows 1..50. */
 export const PRACTICE_COUNTS = [5, 10, 20] as const;
 export const DEFAULT_PRACTICE_COUNT = 10;
+
+/** Job states in which a job is still waiting or being worked on. */
+export const ACTIVE_JOB_STATUSES: readonly JobStatus[] = ["queued", "running"];
+/** The state of a job that failed for good. */
+export const FAILED_JOB_STATUS: JobStatus = "failed";
+/** The job kind the ask page lists and creates. */
+export const ASK_JOB_KIND: JobKind = "ask_lecture";
+/** The default voice of a transcript; its rows carry no speaker label. */
+export const DEFAULT_SPEAKER: SpeakerRole = "lecturer";
 
 /** Task kinds in display order; tests/generated.test.ts fails if it drifts from the API enum. */
 export const TASK_KINDS: readonly TaskKind[] = ["hw", "project", "exam", "quiz", "other"];

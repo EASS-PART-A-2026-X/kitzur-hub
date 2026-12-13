@@ -5,14 +5,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api, jobEventsUrl, request } from "../api/client";
 import { queryKeys } from "../api/keys";
-import type { AskLectureCreate, Job } from "../api/types";
-import { ASK_HISTORY_LIMIT, SSE_RECONNECT_MAX_MS, SSE_RECONNECT_MS } from "../config/constants";
+import type { AskJob, AskLectureCreate, Job, JobEventData, JobEventType } from "../api/types";
+import {
+  ACTIVE_JOB_STATUSES,
+  ASK_HISTORY_LIMIT,
+  ASK_JOB_KIND,
+  SSE_RECONNECT_MAX_MS,
+  SSE_RECONNECT_MS,
+} from "../config/constants";
 
-/** Event types that end a job's stream. Mirrors backend pipelines.py / queue.py. */
-const TERMINAL_EVENTS = ["answer_saved", "failed"] as const;
+/** Event types that end a job's stream; a test checks these and the progress ones cover all. */
+export const TERMINAL_EVENTS = ["answer_saved", "failed"] as const satisfies JobEventType[];
 
 /** Progress event types shown to the user. `heartbeat` is a keepalive and is ignored. */
-const PROGRESS_EVENTS = [
+export const PROGRESS_EVENTS = [
   "queued",
   "attempt_started",
   "segments_retrieved",
@@ -21,18 +27,10 @@ const PROGRESS_EVENTS = [
   "validator_retry",
   "retry_scheduled",
   "lease_expired",
-] as const;
+] as const satisfies JobEventType[];
 
-/** One measured step of the current attempt, built from a stored job event. */
-export type JobStep =
-  | { type: "queued"; position: number }
-  | { type: "attempt_started" }
-  | { type: "segments_retrieved"; segments: number; lectures: number }
-  | { type: "ai_request_sent"; mode: "lecture" | "general" }
-  | { type: "chars_received"; chars: number }
-  | { type: "validator_retry"; retry: number }
-  | { type: "retry_scheduled" }
-  | { type: "lease_expired" };
+/** One measured step of the current attempt: a stored progress event's data. */
+export type JobStep = Extract<JobEventData, { type: (typeof PROGRESS_EVENTS)[number] }>;
 
 /** Live progress of one job: its current attempt and that attempt's steps. */
 export interface JobProgress {
@@ -43,13 +41,23 @@ export interface JobProgress {
 }
 
 /**
+ * Whether a job is an ask-the-lecture job.
+ *
+ * @param job Any job.
+ * @returns True for ask_lecture jobs, narrowing the type.
+ */
+function isAskJob(job: Job): job is AskJob {
+  return job.kind === ASK_JOB_KIND;
+}
+
+/**
  * Whether a job is still waiting or being worked on.
  *
  * @param job Any job.
  * @returns True for queued and running jobs.
  */
-export function isActiveJob(job: Job): boolean {
-  return job.status === "queued" || job.status === "running";
+export function isActiveJob(job: AskJob): boolean {
+  return ACTIVE_JOB_STATUSES.includes(job.status);
 }
 
 /**
@@ -61,14 +69,16 @@ export function isActiveJob(job: Job): boolean {
 export function useAskJobs(courseId: number) {
   return useQuery({
     queryKey: queryKeys.jobs.ask(courseId),
-    queryFn: (): Promise<Job[]> =>
-      request("GET", () =>
+    queryFn: async (): Promise<AskJob[]> => {
+      const jobs = await request("GET", () =>
         api.GET("/jobs", {
           params: {
-            query: { course_id: courseId, kind: "ask_lecture", limit: ASK_HISTORY_LIMIT },
+            query: { course_id: courseId, kind: ASK_JOB_KIND, limit: ASK_HISTORY_LIMIT },
           },
         }),
-      ),
+      );
+      return jobs.filter(isAskJob);
+    },
   });
 }
 
@@ -90,46 +100,6 @@ export function useAskLecture(courseId: number) {
 }
 
 /**
- * Read a number field from event data.
- *
- * @param data Parsed event data.
- * @param key Field name.
- * @returns The number, or 0 when missing.
- */
-function numberField(data: Record<string, unknown>, key: string): number {
-  const value = data[key];
-  return typeof value === "number" ? value : 0;
-}
-
-/**
- * Turn one stored event into a step of the current attempt.
- *
- * @param type Event type.
- * @param data Event data.
- * @returns The step.
- */
-function toStep(type: (typeof PROGRESS_EVENTS)[number], data: Record<string, unknown>): JobStep {
-  switch (type) {
-    case "queued":
-      return { type, position: numberField(data, "position") };
-    case "segments_retrieved":
-      return {
-        type,
-        segments: numberField(data, "segments"),
-        lectures: numberField(data, "lectures"),
-      };
-    case "ai_request_sent":
-      return { type, mode: data.mode === "general" ? "general" : "lecture" };
-    case "chars_received":
-      return { type, chars: numberField(data, "chars") };
-    case "validator_retry":
-      return { type, retry: numberField(data, "retry") };
-    default:
-      return { type };
-  }
-}
-
-/**
  * Apply one event to a job's progress.
  *
  * Developer note: a retried job starts over from retrieval, so `attempt_started`
@@ -139,11 +109,10 @@ function toStep(type: (typeof PROGRESS_EVENTS)[number], data: Record<string, unk
  *
  * @param progress Progress so far.
  * @param step The new step.
- * @param attempt The attempt number carried by `attempt_started`.
  * @returns The new progress.
  */
-function applyStep(progress: JobProgress, step: JobStep, attempt: number): JobProgress {
-  if (step.type === "attempt_started") return { attempt, steps: [step] };
+function applyStep(progress: JobProgress, step: JobStep): JobProgress {
+  if (step.type === "attempt_started") return { attempt: step.attempt, steps: [step] };
   const replaceable = step.type === "chars_received" || step.type === "queued";
   const index = replaceable ? progress.steps.findIndex((s) => s.type === step.type) : -1;
   const steps =
@@ -152,19 +121,33 @@ function applyStep(progress: JobProgress, step: JobStep, attempt: number): JobPr
 }
 
 /**
- * Parse an SSE message's JSON body into event data.
+ * Check that a body's `data` is a progress step.
+ *
+ * Developer note: the backend validates every event against its model before sending, so
+ * the tag is what is checked here; a terminal, unknown or newer event type is not a step.
+ *
+ * @param value The body's `data`.
+ * @returns True when `value.type` is a progress event type.
+ */
+function isStep(value: unknown): value is JobStep {
+  if (typeof value !== "object" || value === null || !("type" in value)) return false;
+  const progress: readonly unknown[] = PROGRESS_EVENTS;
+  return progress.includes(value.type);
+}
+
+/**
+ * Parse an SSE message's JSON body into a progress step.
  *
  * @param raw The message's `data` string.
- * @returns The event's `data` object, or an empty one when malformed.
+ * @returns The step, or null when the body is malformed or not a progress event.
  */
-function parseEventData(raw: string): Record<string, unknown> {
+function parseStep(raw: string): JobStep | null {
   try {
     const body: unknown = JSON.parse(raw);
-    if (typeof body !== "object" || body === null || !("data" in body)) return {};
-    const { data } = body;
-    return typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {};
+    if (typeof body !== "object" || body === null || !("data" in body)) return null;
+    return isStep(body.data) ? body.data : null;
   } catch {
-    return {};
+    return null;
   }
 }
 
@@ -204,17 +187,13 @@ export function useJobEvents(jobId: number | null): JobProgress | null {
     for (const type of PROGRESS_EVENTS) {
       source.addEventListener(type, (event: MessageEvent<string>) => {
         failures.current = 0;
-        const data = parseEventData(event.data);
-        const step = toStep(type, data);
+        const step = parseStep(event.data);
+        if (step === null) return;
         const fresh = replaying;
         replaying = false;
         setState((prev) => ({
           jobId,
-          progress: applyStep(
-            !fresh && prev?.jobId === jobId ? prev.progress : empty,
-            step,
-            numberField(data, "attempt"),
-          ),
+          progress: applyStep(!fresh && prev?.jobId === jobId ? prev.progress : empty, step),
         }));
       });
     }

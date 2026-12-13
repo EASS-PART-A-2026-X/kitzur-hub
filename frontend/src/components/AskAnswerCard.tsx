@@ -4,8 +4,8 @@
 import { Anchor, Group, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { type Job, type LectureCitation, parseAskResult } from "../api/types";
-import { ROUTES } from "../config/constants";
+import type { AskJob, LectureCitation } from "../api/types";
+import { FAILED_JOB_STATUS, ROUTES } from "../config/constants";
 import { formatInstantDateTime } from "../lib/dates";
 import { formatClock } from "../lib/format";
 import { dirOf } from "../lib/text";
@@ -14,7 +14,7 @@ interface AskAnswerCardProps {
   /** The course the question was asked in; citation links open its lectures. */
   courseId: number;
   /** A finished ask_lecture job. */
-  job: Job;
+  job: AskJob;
   /** Title of the lecture the question was limited to, or null for all lectures. */
   scopeTitle: string | null;
 }
@@ -27,8 +27,8 @@ interface AskAnswerCardProps {
  */
 export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps) {
   const { t, i18n } = useTranslation();
-  const question = typeof job.input.question === "string" ? job.input.question : "";
-  const result = parseAskResult(job.result);
+  const question = job.input.question;
+  const result = job.result;
 
   return (
     <article className="kh-ask-card">
@@ -49,7 +49,7 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
             </Text>
           </Group>
         </Stack>
-        {job.status === "failed" || result === null ? (
+        {job.status === FAILED_JOB_STATUS || result === null ? (
           <Text className="kh-error" role="alert">
             {t("ask.failed")}
           </Text>
