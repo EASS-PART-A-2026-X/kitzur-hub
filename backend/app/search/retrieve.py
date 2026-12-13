@@ -6,15 +6,15 @@ from kitzur_contracts.enums import SpeakerRole
 from sqlmodel import Session, select
 
 from app.models.lecture import Lecture
-from app.search.excerpt import ELLIPSIS, _cut, window
+from app.search.excerpt import ELLIPSIS, cut, window
 from app.search.rank import (
     FALLBACK_MIN,
     TRIGRAM_MIN,
-    _fts_hits,
-    _merge_short_hits,
-    _prune_weak_tail,
-    _scan_hits,
-    _token_weights,
+    fts_hits,
+    merge_short_hits,
+    prune_weak_tail,
+    scan_hits,
+    token_weights,
 )
 from app.search.tokenize import tokenize
 
@@ -59,7 +59,7 @@ def search_segments(
     tokens = tokenize(query)
     if not tokens:
         return []
-    hits = _prune_weak_tail(_fts_hits(session, course_id, tokens, lecture_id, limit * 3))
+    hits = prune_weak_tail(fts_hits(session, course_id, tokens, lecture_id, limit * 3))
     short = [t for t in tokens if FALLBACK_MIN <= len(t) < TRIGRAM_MIN and t.isascii()]
     lectures: dict[int, Lecture] = {}
     if not hits or short:
@@ -68,11 +68,11 @@ def search_segments(
             scope = scope.where(Lecture.id == lecture_id)
         lectures = {lec.id: lec for lec in session.exec(scope) if lec.id is not None}
         if not hits:
-            hits = _scan_hits(list(lectures.values()), tokens, limit * 3)
+            hits = scan_hits(list(lectures.values()), tokens, limit * 3)
         elif short:
-            hits = _merge_short_hits(hits, list(lectures.values()), tokens, short, limit * 3)
+            hits = merge_short_hits(hits, list(lectures.values()), tokens, short, limit * 3)
 
-    weights = _token_weights(session, course_id, tokens, lecture_id)
+    weights = token_weights(session, course_id, tokens, lecture_id)
     found: list[RetrievedSegment] = []
     used = 0
     for lec_id, idx, _score in hits[:limit]:
@@ -87,7 +87,7 @@ def search_segments(
         if last:
             if found and room < 2 * len(ELLIPSIS) + 1:
                 break
-            excerpt = _cut(excerpt, room)
+            excerpt = cut(excerpt, room)
         found.append(
             RetrievedSegment(
                 lecture_id=lec_id,

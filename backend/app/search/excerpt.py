@@ -70,7 +70,7 @@ def window(
         text_: Segment text.
         tokens: Query words.
         threshold: Texts up to this length are returned whole.
-        weights: Weight per word (see ``_token_weights``); by default every word counts 1.
+        weights: Weight per word (see ``token_weights``); by default every word counts 1.
 
     Returns:
         The text, or a word-aligned slice around the match with ``...`` where trimmed.
@@ -91,7 +91,7 @@ def window(
     return prefix + text_[start:end].strip() + suffix
 
 
-def _cut(excerpt: str, size: int) -> str:
+def cut(excerpt: str, size: int) -> str:
     """Shorten an excerpt to at most ``size`` characters at a word boundary.
 
     Args:

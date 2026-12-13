@@ -19,7 +19,7 @@ FALLBACK_MIN = 2
 WEAK_TAIL_RATIO = 0.25
 
 
-def _fts_hits(
+def fts_hits(
     session: Session, course_id: int, tokens: list[str], lecture_id: int | None, limit: int
 ) -> list[tuple[int, int, float]]:
     """Rank segments by BM25 over an ``OR`` of the trigram-sized tokens.
@@ -51,7 +51,7 @@ def _fts_hits(
     return [(int(lec), int(idx), float(score)) for lec, idx, score in rows]
 
 
-def _prune_weak_tail(hits: list[tuple[int, int, float]]) -> list[tuple[int, int, float]]:
+def prune_weak_tail(hits: list[tuple[int, int, float]]) -> list[tuple[int, int, float]]:
     """Drop hits far weaker than the best one, when at least two strong hits remain.
 
     Args:
@@ -90,7 +90,7 @@ def _token_pattern(token: str) -> re.Pattern[str]:
     return re.compile(pattern, re.IGNORECASE)
 
 
-def _scan_hits(
+def scan_hits(
     lectures: list[Lecture], tokens: list[str], limit: int
 ) -> list[tuple[int, int, float]]:
     """Case-insensitive scan for tokens too short for the trigram index.
@@ -117,7 +117,7 @@ def _scan_hits(
     return hits[:limit]
 
 
-def _merge_short_hits(
+def merge_short_hits(
     fts_hits: list[tuple[int, int, float]],
     lectures: list[Lecture],
     tokens: list[str],
@@ -169,7 +169,7 @@ def _merge_short_hits(
     return combined[:limit]
 
 
-def _token_weights(
+def token_weights(
     session: Session, course_id: int, tokens: list[str], lecture_id: int | None
 ) -> dict[str, float]:
     """Weigh each query word by how rare it is among the segments in scope (IDF).
