@@ -9,7 +9,7 @@ import { PageTitle } from "../components/PageTitle";
 import { PracticeSetup } from "../components/practice/PracticeSetup";
 import { QuestionCard } from "../components/practice/QuestionCard";
 import { QueryState } from "../components/QueryState";
-import { DEFAULT_PRACTICE_COUNT, SKELETON_ROWS } from "../config/constants";
+import { DEFAULT_PRACTICE_COUNT, PERCENT, SKELETON_ROWS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useLectures } from "../hooks/useLectures";
 import { useNotify } from "../hooks/useNotify";
@@ -132,7 +132,7 @@ function PracticeSession({ courseId, questions, onRestart, onExit }: PracticeSes
           {t("practice.stop")}
         </UnstyledButton>
       </Group>
-      <Progress value={(position / questions.length) * 100} size="xs" aria-hidden />
+      <Progress value={(position / questions.length) * PERCENT} size="xs" aria-hidden />
       <QuestionCard
         // Remount per question so a flashcard starts hidden and no option is pre-selected.
         key={question.id}

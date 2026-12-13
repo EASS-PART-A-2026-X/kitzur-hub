@@ -6,6 +6,11 @@ import { TIME_ZONE } from "../config/constants";
 
 const DAY_MS = 86_400_000;
 
+/** Lengths of the ISO prefixes "YYYY-MM-DD", "YYYY-MM-DDTHH:mm" and "YYYY-MM-DDTHH:mm:ss". */
+const ISO_DATE_LENGTH = 10;
+const ISO_MINUTES_LENGTH = 16;
+const ISO_SECONDS_LENGTH = 19;
+
 /**
  * Today's date in Israel, whatever the device's time zone.
  *
@@ -38,9 +43,11 @@ export function daysUntil(local: string, now: Date = new Date()): number {
  * @returns A localized date, plus the time when one is present.
  */
 export function formatLocal(local: string, language: string): string {
-  const hasTime = local.length > 10;
+  const hasTime = local.length > ISO_DATE_LENGTH;
   // Reading the wall-clock value as UTC and formatting in UTC keeps it unchanged.
-  const instant = new Date(hasTime ? `${local.slice(0, 19)}Z` : `${local}T00:00:00Z`);
+  const instant = new Date(
+    hasTime ? `${local.slice(0, ISO_SECONDS_LENGTH)}Z` : `${local}T00:00:00Z`,
+  );
   return new Intl.DateTimeFormat(language, {
     timeZone: "UTC",
     dateStyle: "medium",
@@ -56,7 +63,7 @@ export function formatLocal(local: string, language: string): string {
  * @returns "DD.MM" or "DD.MM.YYYY".
  */
 export function formatNumericDate(local: string, withYear = false): string {
-  const [year, month, day] = local.slice(0, 10).split("-");
+  const [year, month, day] = local.slice(0, ISO_DATE_LENGTH).split("-");
   return withYear ? `${day}.${month}.${year}` : `${day}.${month}`;
 }
 
@@ -67,7 +74,7 @@ export function formatNumericDate(local: string, withYear = false): string {
  * @returns "YYYY-MM-DDTHH:mm", or "" for none.
  */
 export function toDateTimeInput(local: string | null | undefined): string {
-  return local ? local.slice(0, 16) : "";
+  return local ? local.slice(0, ISO_MINUTES_LENGTH) : "";
 }
 
 /**

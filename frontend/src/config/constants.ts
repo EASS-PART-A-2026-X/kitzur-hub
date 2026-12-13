@@ -9,6 +9,9 @@ import type { JobKind, JobStatus, SpeakerRole, TaskKind } from "../api/types";
 /** Same-origin prefix that the dev proxy and nginx forward to the backend. */
 export const API_BASE_URL = "/api";
 
+/** Ratios (0 to 1) are shown as percentages. */
+export const PERCENT = 100;
+
 /** Icon sizes: beside body text, and inside small menu controls. */
 export const ICON_SIZE = { TEXT: 16, MENU: 14 } as const;
 

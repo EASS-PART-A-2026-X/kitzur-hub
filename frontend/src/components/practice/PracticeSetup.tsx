@@ -5,7 +5,7 @@ import { Button, Group, SegmentedControl, Select, Stack, Text } from "@mantine/c
 import { useTranslation } from "react-i18next";
 import { QUESTION_TYPE } from "../../api/generated";
 import type { Lecture, PracticeSummary } from "../../api/types";
-import { PRACTICE_COUNTS } from "../../config/constants";
+import { PERCENT, PRACTICE_COUNTS } from "../../config/constants";
 import type { PracticeOptions } from "../../hooks/usePractice";
 import { isQuestionType } from "../../lib/guards";
 
@@ -41,7 +41,7 @@ export function PracticeSetup({
             ? t("practice.summary", {
                 attempted: summary.attempted_questions,
                 total: summary.questions,
-                accuracy: Math.round(summary.accuracy * 100),
+                accuracy: Math.round(summary.accuracy * PERCENT),
               })
             : t("practice.summaryFresh", { count: summary.questions })}
         </Text>
