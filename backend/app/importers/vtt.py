@@ -6,7 +6,8 @@ only when it is short, so a sentence that happens to contain a colon stays text.
 
 import re
 
-from app.importers.common import RawSegment, RawTranscript, TranscriptError, hms_to_sec
+from app.importers.common import RawSegment, RawTranscript, TranscriptError
+from app.importers.parsing import hms_to_sec
 
 CUE_TIME = re.compile(r"^(?P<start>[\d:.,]+)\s+-->\s+(?P<end>[\d:.,]+)")
 SPEAKER = re.compile(r"^(?P<name>[^:]{1,40}):\s+(?P<text>.+)$")

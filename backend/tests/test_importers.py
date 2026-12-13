@@ -9,14 +9,9 @@ from kitzur_contracts.enums import SpeakerRole
 from kitzur_contracts.speakers import SPEAKER_LABELS
 
 from app.importers import TranscriptError, UnsupportedFormatError, import_transcript
-from app.importers.common import (
-    RawSegment,
-    hms_to_sec,
-    merge,
-    parse_loose_date,
-    speaker_roles,
-    split_text,
-)
+from app.importers.common import RawSegment
+from app.importers.normalize import merge, speaker_roles, split_text
+from app.importers.parsing import hms_to_sec, parse_loose_date
 from app.models.lecture import SourceFormat
 
 FIXTURES = Path(__file__).parent / "fixtures"
