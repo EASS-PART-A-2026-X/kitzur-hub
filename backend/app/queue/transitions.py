@@ -1,12 +1,11 @@
 """Job state transitions after claim: progress events and finishing."""
 
-from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
 from pydantic import BaseModel
 from sqlalchemy import Engine, func, update
-from sqlmodel import Session, col, select
+from sqlmodel import Session, select
 
 from app.events import (
     AnswerSaved,
@@ -111,10 +110,8 @@ def complete(
     result: BaseModel,
     final: AnswerSaved,
     clock: Clock,
-    *,
-    on_commit: Callable[[Session], dict[str, Any] | None] | None = None,
 ) -> None:
-    """Mark a job done under the lease fence, optionally committing domain rows atomically.
+    """Mark a job done under the lease fence and append its final event.
 
     Args:
         engine: Database engine.
@@ -122,8 +119,6 @@ def complete(
         result: The pipeline result; stored as JSON.
         final: The final event and its measured facts.
         clock: Aware-UTC clock.
-        on_commit: Optional callback run in the same transaction; returning a dict
-            replaces ``Job.result``.
 
     Raises:
         LeaseLost: If the lease is no longer active on this job.
@@ -146,12 +141,6 @@ def complete(
             session.rollback()
             raise LeaseLost(f"Lost lease on job {lease.job_id}")
         try:
-            if on_commit is not None:
-                updated = on_commit(session)
-                if updated is not None:
-                    session.exec(
-                        update(Job).where(col(Job.id) == lease.job_id).values(result=updated)
-                    )
             append_events(session, lease.job_id, now, final)
             session.commit()
         except Exception:

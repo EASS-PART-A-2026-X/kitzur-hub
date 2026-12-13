@@ -1,13 +1,10 @@
 """Typed job events: storage round trip, the SSE body, and strict event data."""
 
-from collections.abc import Iterator
-
 import pytest
 from pydantic import ValidationError
 from sqlalchemy import Engine
-from sqlmodel import Session, SQLModel, col, select
+from sqlmodel import Session, col, select
 
-from app.db import make_engine
 from app.events import CharsReceived, FailureReason, JobEventType, RetryScheduled
 from app.job_payloads import GeneralAnswerInput
 from app.models.job import JobEvent, JobEventPublic, JobKind
@@ -16,17 +13,6 @@ from app.queue.settings import QueueSettings
 from app.queue.transitions import retry_or_fail
 from app.routers.jobs import sse
 from tests.conftest import FakeClock
-
-
-@pytest.fixture
-def engine(db_url: str) -> Iterator[Engine]:
-    """Create a fresh SQLite file engine with tables and dispose it afterwards."""
-    eng = make_engine(db_url)
-    SQLModel.metadata.create_all(eng)
-    try:
-        yield eng
-    finally:
-        eng.dispose()
 
 
 def stored_events(engine: Engine, job_id: int) -> list[JobEvent]:

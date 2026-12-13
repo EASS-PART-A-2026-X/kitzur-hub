@@ -3,10 +3,8 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Any
 
 from sqlalchemy import Engine
-from sqlmodel import Session
 
 from app.ai_client import AIClient
 from app.events import (
@@ -46,7 +44,6 @@ class PipelineResult:
 
     result: GeneralAnswerResult | AskLectureResult
     final: AnswerSaved
-    on_commit: Callable[[Session], dict[str, Any] | None] | None = None
 
 
 @dataclass(frozen=True)

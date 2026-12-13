@@ -163,14 +163,7 @@ class WorkerPool:
         )
         try:
             res = pipeline.run(ctx)
-            complete(
-                self.engine,
-                lease,
-                res.result,
-                res.final,
-                self.clock,
-                on_commit=res.on_commit,
-            )
+            complete(self.engine, lease, res.result, res.final, self.clock)
         except JobError as exc:
             self._finish_error(lease, exc.reason, exc.error, exc.retryable and pipeline.retry_safe)
         except LeaseLost:

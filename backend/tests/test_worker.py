@@ -2,38 +2,19 @@
 
 import threading
 import time
-from collections.abc import Iterator
 
 import httpx
-import pytest
 from sqlalchemy import Engine
-from sqlmodel import Session, SQLModel, col, select
+from sqlmodel import Session, col, select
 
 from app.ai_client import AIClient
-from app.db import make_engine
 from app.job_payloads import GeneralAnswerInput
 from app.models.job import Job, JobEvent, JobKind, JobStatus
 from app.queue.enqueue import enqueue
 from app.queue.settings import QueueSettings, utcnow
 from app.worker import WorkerPool
 from tests.conftest import FakeClock
-from tests.fake_ai import FAILED_RUN, GOOD, fake
-
-
-@pytest.fixture
-def engine(db_url: str) -> Iterator[Engine]:
-    """Create a fresh SQLite engine with tables and dispose it afterwards."""
-    eng = make_engine(db_url)
-    SQLModel.metadata.create_all(eng)
-    try:
-        yield eng
-    finally:
-        eng.dispose()
-
-
-def _stream_ai(stream: bytes) -> AIClient:
-    """Create a fake AI client returning ``stream`` on POST."""
-    return fake(lambda _req: httpx.Response(200, content=stream))
+from tests.fake_ai import FAILED_RUN, GOOD, fake, streaming
 
 
 def _events(engine: Engine, job_id: int) -> list[tuple[int, str, dict]]:
@@ -62,7 +43,7 @@ def test_run_once_completes_a_job(engine: Engine) -> None:
     settings = QueueSettings()
     pool = WorkerPool(
         engine,
-        lambda: _stream_ai(GOOD),
+        lambda: streaming(GOOD),
         settings,
         clock=clock,
         boot_id="boot1",
@@ -102,7 +83,7 @@ def test_retryable_error_requeues_then_succeeds(engine: Engine) -> None:
     streams = iter([FAILED_RUN, GOOD])
     pool = WorkerPool(
         engine,
-        lambda: _stream_ai(next(streams)),
+        lambda: streaming(next(streams)),
         settings,
         clock=clock,
         boot_id="boot2",
@@ -159,7 +140,7 @@ def test_crash_fails_the_job_and_the_loop_survives(engine: Engine) -> None:
             current = call_count
         if current == 1:
             raise RuntimeError("unexpected boom")
-        return _stream_ai(GOOD)
+        return streaming(GOOD)
 
     job1 = enqueue(
         engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1"), settings, utcnow
@@ -204,7 +185,7 @@ def test_crash_fails_the_job_and_the_loop_survives(engine: Engine) -> None:
 def test_stop_wakes_idle_workers_immediately(engine: Engine) -> None:
     """stop() sets both _stop and _wake so idle workers exit without waiting poll_seconds."""
     settings = QueueSettings(workers=2, poll_seconds=30.0)
-    pool = WorkerPool(engine, lambda: _stream_ai(GOOD), settings, clock=utcnow, boot_id="idle")
+    pool = WorkerPool(engine, lambda: streaming(GOOD), settings, clock=utcnow, boot_id="idle")
     pool.start()
     try:
         _wait_until(lambda: pool.alive() == 2)
@@ -243,7 +224,7 @@ def test_stop_leaves_running_job_for_startup_recovery(engine: Engine) -> None:
     )
     pool2 = WorkerPool(
         engine,
-        lambda: _stream_ai(GOOD),
+        lambda: streaming(GOOD),
         settings,
         clock=utcnow,
         boot_id="boot2",
@@ -304,7 +285,7 @@ def test_pool_threads_process_jobs_end_to_end(engine: Engine) -> None:
         assert job.id is not None
         job_ids.append(job.id)
 
-    pool = WorkerPool(engine, lambda: _stream_ai(GOOD), settings, clock=utcnow, boot_id="e2e")
+    pool = WorkerPool(engine, lambda: streaming(GOOD), settings, clock=utcnow, boot_id="e2e")
     pool.start()
     try:
         pool.wake()

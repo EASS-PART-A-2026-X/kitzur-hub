@@ -5,11 +5,10 @@ from datetime import timedelta
 import pytest
 from kitzur_contracts.enums import AnswerMode
 from sqlalchemy import Engine
-from sqlmodel import Session, select
+from sqlmodel import Session
 
 from app.events import AIRequestSent, AnswerSaved, CharsReceived, FailureReason
 from app.job_payloads import GeneralAnswerInput, GeneralAnswerResult
-from app.models.course import Course
 from app.models.job import Job, JobKind, JobStatus
 from app.queue.enqueue import claim, enqueue
 from app.queue.errors import LeaseLost
@@ -137,97 +136,6 @@ def test_stale_worker_other_name_gets_lease_lost(engine: Engine) -> None:
         assert loaded.status == JobStatus.RUNNING
         assert loaded.worker == "w2"
         assert loaded.attempt == 2
-
-
-def test_complete_runs_on_commit_atomically_and_rolls_back_on_lease_lost(engine: Engine) -> None:
-    """on_commit commits with DONE, rolls back on error, and does not run when lease is lost."""
-    clock = FakeClock()
-    settings = QueueSettings(lease_seconds=60)
-
-    # 1. LeaseLost skips on_commit and leaves everything untouched.
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1"), settings, clock)
-    lease1 = claim(engine, "w1", settings, clock)
-    assert lease1 is not None
-    clock.advance(61)
-    assert sweep_expired(engine, settings, clock, lambda _: True) == 1
-    clock.advance(2)
-    assert claim(engine, "w2", settings, clock) is not None
-
-    called = False
-
-    def should_not_run(session: Session) -> None:
-        nonlocal called
-        called = True
-        session.add(Course(name="Ghost", code="G-1", semester="2027A"))
-
-    with pytest.raises(LeaseLost):
-        complete(
-            engine,
-            lease1,
-            GeneralAnswerResult(answer="x"),
-            AnswerSaved(chars=1),
-            clock,
-            on_commit=should_not_run,
-        )
-    assert not called
-    with Session(engine) as session:
-        assert session.exec(select(Course)).all() == []
-
-    # 2. Failure inside on_commit rolls back both domain write and DONE status.
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2"), settings, clock)
-    lease2 = claim(engine, "w1", settings, clock)
-    assert lease2 is not None
-    before_events = job_events(engine, lease2.job_id)
-
-    def failing_commit(session: Session) -> None:
-        session.add(Course(name="RolledBack", code="RB-1", semester="2027A"))
-        session.flush()
-        raise RuntimeError("domain failure")
-
-    with pytest.raises(RuntimeError, match="domain failure"):
-        complete(
-            engine,
-            lease2,
-            GeneralAnswerResult(answer="ok"),
-            AnswerSaved(chars=2),
-            clock,
-            on_commit=failing_commit,
-        )
-
-    with Session(engine) as session:
-        assert session.exec(select(Course)).all() == []
-        still_running = session.get(Job, lease2.job_id)
-        assert still_running is not None
-        assert still_running.status == JobStatus.RUNNING
-        assert still_running.finished_at is None
-    assert job_events(engine, lease2.job_id) == before_events
-
-    # 3. Successful on_commit commits domain row, updates result if returned, and writes event.
-    def successful_commit(session: Session) -> dict[str, str]:
-        session.add(Course(name="Saved", code="SV-1", semester="2027A"))
-        return {"answer": "final", "extra": "committed"}
-
-    complete(
-        engine,
-        lease2,
-        GeneralAnswerResult(answer="initial"),
-        AnswerSaved(chars=5),
-        clock,
-        on_commit=successful_commit,
-    )
-
-    with Session(engine) as session:
-        courses = session.exec(select(Course)).all()
-        assert [c.name for c in courses] == ["Saved"]
-        done = session.get(Job, lease2.job_id)
-        assert done is not None
-        assert done.status == JobStatus.DONE
-        assert done.result == {"answer": "final", "extra": "committed"}
-        assert done.error is None
-        assert done.worker is None
-        assert done.lease_until is None
-        assert done.finished_at == clock()
-    assert job_events(engine, lease2.job_id)[-1] == (3, "answer_saved", {"chars": 5})
 
 
 def test_retry_schedules_backoff(engine: Engine) -> None:

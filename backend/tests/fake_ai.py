@@ -36,6 +36,18 @@ def fake(handler: Handler) -> AIClient:
     return AIClient(transport=httpx.MockTransport(handler))
 
 
+def streaming(stream: bytes) -> AIClient:
+    """Return a client whose AI service answers every request with ``stream``.
+
+    Args:
+        stream: NDJSON body to return.
+
+    Returns:
+        A client that never touches the network.
+    """
+    return fake(lambda _req: httpx.Response(200, content=stream))
+
+
 def refused(request: httpx.Request) -> httpx.Response:
     """Behave like a stopped AI service."""
     raise httpx.ConnectError("connection refused", request=request)
