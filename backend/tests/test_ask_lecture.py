@@ -7,10 +7,13 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from kitzur_contracts.ai_stream import Citation as LectureCitation
+from kitzur_contracts.ai_stream import LectureResult
+from kitzur_contracts.limits import QUOTE_MAX
+from kitzur_contracts.quotes import grounded_quote
 
-from app.ai_client import LectureCitation, LectureResult
 from app.main import create_app
-from app.pipelines import JobError, grounded_quote, validate_lecture_result
+from app.pipelines import JobError, validate_lecture_result
 from app.queue import QueueSettings
 from app.search import RetrievedSegment
 from tests.conftest import COURSE, FakeClock
@@ -115,7 +118,9 @@ def test_supported_answer_resolves_citations(
             "/answer/lecture",
             {
                 "question": QUESTION,
-                "segments": [{"ref": "S1", "time": "00:00", "speaker": "מרצה", "text": EXCERPT}],
+                "segments": [
+                    {"ref": "S1", "time": "00:00", "speaker": "lecturer", "text": EXCERPT}
+                ],
             },
         )
     ]
@@ -414,13 +419,13 @@ SEGMENT = RetrievedSegment(
 
 
 def test_validator_dedupes_and_trims_quotes() -> None:
-    """Two refs to the same segment become one citation, and quotes are capped at 120 chars."""
+    """Two refs to the same segment become one citation; a quote at the contract limit is kept."""
     raw = LectureResult(
         type="result",
         supported=True,
         answer="תשובה",
         citations=[
-            LectureCitation(segment_ref="S1", quote="א" * 200),
+            LectureCitation(segment_ref="S1", quote="א" * QUOTE_MAX),
             LectureCitation(segment_ref="S2", quote="ב"),
         ],
     )
@@ -428,7 +433,7 @@ def test_validator_dedupes_and_trims_quotes() -> None:
     result, _ = validate_lecture_result(raw, {"S1": SEGMENT, "S2": SEGMENT})
 
     assert len(result["citations"]) == 1
-    assert result["citations"][0]["quote"] == "א" * 120
+    assert result["citations"][0]["quote"] == "א" * QUOTE_MAX
 
 
 @pytest.mark.parametrize(

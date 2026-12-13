@@ -1,0 +1,19 @@
+# Build context is the repo root for the Python services (they need contracts/).
+# Keep each image to its own service plus contracts/: never send local data, secrets or caches.
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/.env
+private/
+data/
+backend/data/
+frontend/
+docs/
+.git/
+.superpowers/
+.claude/

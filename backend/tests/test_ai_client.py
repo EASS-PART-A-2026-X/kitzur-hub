@@ -96,3 +96,21 @@ def test_health_ai_down_is_503_and_crud_still_works(client: TestClient) -> None:
     assert response.json() == {"detail": "AI service unavailable"}
     assert client.get("/health").status_code == 200
     assert client.get("/courses").status_code == 200
+
+
+def test_validation_code_maps_to_bad_output() -> None:
+    """A run that kept failing output validation is not retried as an outage."""
+    body = ndjson(
+        {"type": "started", "model": "test"}, {"type": "error", "detail": "x", "code": "validation"}
+    )
+    with pytest.raises(AIServiceBadOutput):
+        list(fake(lambda r: httpx.Response(200, content=body)).stream_general_answer("q"))
+
+
+def test_unknown_failure_code_breaks_contract() -> None:
+    """A failure code outside the shared enum is a contract break, not a free string."""
+    body = ndjson(
+        {"type": "started", "model": "test"}, {"type": "error", "detail": "x", "code": "nope"}
+    )
+    with pytest.raises(AIServiceBadOutput):
+        list(fake(lambda r: httpx.Response(200, content=body)).stream_general_answer("q"))

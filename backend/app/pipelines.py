@@ -5,28 +5,25 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import Engine
-from sqlmodel import Session
-
-from app import queue
-from app.ai_client import (
-    AIClient,
-    AIServiceBadOutput,
-    AIServiceUnavailable,
+from kitzur_contracts.ai_stream import (
     LectureResult,
+    LectureSegmentInput,
     Progress,
     Result,
     Started,
     ValidatorRetry,
 )
-from app.models import JobKind
+from kitzur_contracts.enums import SpeakerRole
+from kitzur_contracts.limits import MAX_CITATIONS
+from kitzur_contracts.quotes import grounded_quote
+from sqlalchemy import Engine
+from sqlmodel import Session
+
+from app import queue
+from app.ai_client import AIClient, AIServiceBadOutput, AIServiceUnavailable
+from app.models import JobKind, Speaker
 from app.queue import Clock, Lease, QueueSettings
 from app.search import RetrievedSegment, format_time, search_segments
-
-# Mirrors MAX_CITATIONS and QUOTE_MAX in ai-service/app/schemas.py.
-MAX_CITATIONS = 3
-QUOTE_MAX = 120
-QUOTE_TRIM = ".…\"'״׳ "
 
 
 class JobError(Exception):
@@ -130,41 +127,6 @@ def general_answer(ctx: Context) -> PipelineResult:
         event_type="answer_saved",
         event_facts={"chars": len(answer)},
     )
-
-
-def _clip(text: str) -> str:
-    """Shorten text to ``QUOTE_MAX`` characters at a word boundary.
-
-    Args:
-        text: Verbatim lecture text.
-
-    Returns:
-        The text, or its longest word-aligned prefix that fits.
-    """
-    if len(text) <= QUOTE_MAX:
-        return text
-    head = text[:QUOTE_MAX]
-    space = head.rfind(" ")
-    return head[:space] if space > 0 else head
-
-
-def grounded_quote(quote: str, excerpt: str) -> str | None:
-    """Return the model's quote only if the lecturer really said it.
-
-    Developer note: the chip shows the quote as the lecturer's words, so a paraphrase or an
-    invented sentence must never be saved as one. Whitespace, ellipses and quote marks are
-    normalized first so a faithful quote with different spacing still counts.
-
-    Args:
-        quote: Quote from the model.
-        excerpt: Excerpt that was sent to the model for this segment.
-
-    Returns:
-        The quote, at most ``QUOTE_MAX`` characters, or None when the excerpt lacks it.
-    """
-    source = " ".join(excerpt.split()).strip(QUOTE_TRIM)
-    cleaned = " ".join(quote.split()).strip(QUOTE_TRIM)
-    return _clip(cleaned) if cleaned and cleaned in source else None
 
 
 def validate_lecture_result(
@@ -299,12 +261,13 @@ def _grounded_answer(
     """
     segment_map = {f"S{i}": seg for i, seg in enumerate(hits, start=1)}
     payload = [
-        {
-            "ref": ref,
-            "time": format_time(seg.start_sec),
-            "speaker": seg.speaker,
-            "text": seg.excerpt,
-        }
+        LectureSegmentInput(
+            ref=ref,
+            time=format_time(seg.start_sec),
+            # Temporary until segments store roles (R1 task 7).
+            speaker=SpeakerRole[Speaker(seg.speaker).name],
+            text=seg.excerpt,
+        )
         for ref, seg in segment_map.items()
     ]
     raw: LectureResult | None = None
