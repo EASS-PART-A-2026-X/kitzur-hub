@@ -32,15 +32,22 @@ class RetrievedSegment:
     excerpt: str
 
 
+# Five excerpts give the model enough evidence without crowding its prompt.
+RESULT_LIMIT = 5
+# Excerpt budget per question, sized to the lecture agent's prompt.
+MAX_TOTAL_CHARS = 4500
+# Segments longer than this are cut to a window around the matched words.
+WINDOW_THRESHOLD = 900
+# Fetch this many times RESULT_LIMIT candidates, so pruning and merging still have choice.
+CANDIDATE_FACTOR = 3
+# A cut excerpt needs room for an ellipsis on each side and at least one character.
+MIN_CUT_ROOM = 2 * len(ELLIPSIS) + 1
+
+Hit = tuple[int, int, float]
+
+
 def search_segments(
-    session: Session,
-    course_id: int,
-    query: str,
-    *,
-    lecture_id: int | None = None,
-    limit: int = 5,
-    max_total_chars: int = 4500,
-    window_threshold: int = 900,
+    session: Session, course_id: int, query: str, *, lecture_id: int | None = None
 ) -> list[RetrievedSegment]:
     """Find the transcript segments most relevant to a question, sized for a prompt.
 
@@ -49,43 +56,78 @@ def search_segments(
         course_id: Course to search in.
         query: The student question.
         lecture_id: Optional single lecture scope.
-        limit: Maximum segments returned.
-        max_total_chars: Budget for the sum of excerpt lengths.
-        window_threshold: Segments longer than this are windowed around the match.
 
     Returns:
-        Up to ``limit`` segments, strongest first, within ``max_total_chars``.
+        Up to ``RESULT_LIMIT`` segments, strongest first, within ``MAX_TOTAL_CHARS``.
     """
     tokens = tokenize(query)
     if not tokens:
         return []
-    hits = prune_weak_tail(fts_hits(session, course_id, tokens, lecture_id, limit * 3))
-    short = [t for t in tokens if FALLBACK_MIN <= len(t) < TRIGRAM_MIN and t.isascii()]
-    lectures: dict[int, Lecture] = {}
-    if not hits or short:
-        scope = select(Lecture).where(Lecture.course_id == course_id)
-        if lecture_id is not None:
-            scope = scope.where(Lecture.id == lecture_id)
-        lectures = {lec.id: lec for lec in session.exec(scope) if lec.id is not None}
-        if not hits:
-            hits = scan_hits(list(lectures.values()), tokens, limit * 3)
-        elif short:
-            hits = merge_short_hits(hits, list(lectures.values()), tokens, short, limit * 3)
-
+    hits, lectures = _candidates(session, course_id, tokens, lecture_id)
     weights = token_weights(session, course_id, tokens, lecture_id)
+    return _excerpts(session, hits[:RESULT_LIMIT], tokens, weights, lectures)
+
+
+def _candidates(
+    session: Session, course_id: int, tokens: list[str], lecture_id: int | None
+) -> tuple[list[Hit], dict[int, Lecture]]:
+    """Rank candidate segments: FTS first, a substring scan for short or unmatched words.
+
+    Args:
+        session: Open session.
+        course_id: Course to search in.
+        tokens: Query words.
+        lecture_id: Optional single lecture scope.
+
+    Returns:
+        Ranked hits, and the lectures loaded on the way (reused for excerpts).
+    """
+    pool = RESULT_LIMIT * CANDIDATE_FACTOR
+    hits = prune_weak_tail(fts_hits(session, course_id, tokens, lecture_id, pool))
+    short = [t for t in tokens if FALLBACK_MIN <= len(t) < TRIGRAM_MIN and t.isascii()]
+    if hits and not short:
+        return hits, {}
+    stmt = select(Lecture).where(Lecture.course_id == course_id)
+    if lecture_id is not None:
+        stmt = stmt.where(Lecture.id == lecture_id)
+    lectures = {lec.id: lec for lec in session.exec(stmt) if lec.id is not None}
+    if not hits:
+        return scan_hits(list(lectures.values()), tokens, pool), lectures
+    return merge_short_hits(hits, list(lectures.values()), tokens, short, pool), lectures
+
+
+def _excerpts(
+    session: Session,
+    hits: list[Hit],
+    tokens: list[str],
+    weights: dict[str, float],
+    lectures: dict[int, Lecture],
+) -> list[RetrievedSegment]:
+    """Turn hits into excerpts until the character budget runs out.
+
+    Args:
+        session: Open session.
+        hits: Ranked hits to use, strongest first.
+        tokens: Query words, for windowing long segments.
+        weights: Word weights, for choosing the window.
+        lectures: Lectures already loaded, by id.
+
+    Returns:
+        The segments with excerpts, within ``MAX_TOTAL_CHARS``.
+    """
     found: list[RetrievedSegment] = []
     used = 0
-    for lec_id, idx, _score in hits[:limit]:
+    for lec_id, idx, _score in hits:
         lecture = lectures.get(lec_id) or session.get(Lecture, lec_id)
         if lecture is None or idx >= len(lecture.segments):
             continue
         lectures[lec_id] = lecture
         seg = lecture.segments[idx]
-        excerpt = window(seg.text, tokens, window_threshold, weights)
-        room = max_total_chars - used
+        excerpt = window(seg.text, tokens, WINDOW_THRESHOLD, weights)
+        room = MAX_TOTAL_CHARS - used
         last = len(excerpt) > room
         if last:
-            if found and room < 2 * len(ELLIPSIS) + 1:
+            if found and room < MIN_CUT_ROOM:
                 break
             excerpt = cut(excerpt, room)
         found.append(

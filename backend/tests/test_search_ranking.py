@@ -1,0 +1,78 @@
+"""Characterization: search returns the same hits, order and excerpts over the real demo lectures.
+
+The expected values were recorded from the search code before the R3 rewrite of its SQL,
+constants and helpers. Excerpts are compared by digest to keep the file short.
+"""
+
+import hashlib
+from collections.abc import Iterator
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlmodel import Session, select
+
+from app.main import create_app
+from app.models.lecture import Lecture
+from app.search.retrieve import search_segments
+
+QUERIES = (
+    "מה המרצה אמר על דוקר?",
+    "איך עובד git branch",
+    "מה זה AI",
+    "קונטיינר ואימג'",
+    "שאלה על בדיקות ו-pytest",
+    "פרויקט סיום הגשה",
+)
+
+
+@pytest.fixture
+def seeded(db_url: str) -> Iterator[TestClient]:
+    """Yield a client whose database holds the seeded demo course and lectures."""
+    with TestClient(create_app(db_url, seed_demo=True, start_workers=False)) as test_client:
+        yield test_client
+
+
+def run(client: TestClient, query: str, *, second_lecture_only: bool = False) -> list[object]:
+    """Search the demo course and summarize the hits.
+
+    Args:
+        client: Client over the seeded database.
+        query: The question.
+        second_lecture_only: Scope the search to the second demo lecture.
+
+    Returns:
+        ``[(lecture position, seg_index), ...]`` plus a digest of the excerpts.
+    """
+    assert isinstance(client.app, FastAPI)
+    with Session(client.app.state.services.engine) as session:
+        lectures = list(session.exec(select(Lecture).order_by(Lecture.id)))
+        position = {lec.id: n for n, lec in enumerate(lectures)}
+        scope = lectures[1].id if second_lecture_only else None
+        hits = search_segments(session, lectures[0].course_id, query, lecture_id=scope)
+    digest = hashlib.sha256("\x00".join(h.excerpt for h in hits).encode()).hexdigest()[:16]
+    return [[(position[h.lecture_id], h.seg_index) for h in hits], digest]
+
+
+def test_ranking_unchanged(seeded: TestClient) -> None:
+    """Six fixed queries, course-wide, rank exactly as recorded."""
+    assert [run(seeded, q) for q in QUERIES] == EXPECTED
+
+
+def test_lecture_scope_unchanged(seeded: TestClient) -> None:
+    """A lecture-scoped search ranks exactly as recorded."""
+    assert run(seeded, QUERIES[1], second_lecture_only=True) == EXPECTED_SCOPED
+
+
+EXPECTED: list[object] = [
+    [[(1, 176), (1, 746), (1, 740), (1, 85), (1, 627)], "00a38fb835b0218d"],
+    [[(0, 219), (0, 222), (1, 581), (1, 1029), (0, 29)], "65f4861375db7039"],
+    [[(0, 3), (0, 4), (0, 5), (0, 16), (0, 17)], "bf149a0660a97a37"],
+    [[(0, 251), (0, 290), (0, 294), (0, 304), (0, 300)], "231332e736782277"],
+    [[(1, 582), (0, 309), (1, 250), (1, 59), (0, 45)], "b6867aecb954fd3d"],
+    [[(1, 534), (0, 320), (1, 535), (0, 321), (1, 89)], "c746fecf1b0c09b3"],
+]
+EXPECTED_SCOPED: list[object] = [
+    [(1, 581), (1, 1029), (1, 330), (1, 58), (1, 91)],
+    "ac266536f473f198",
+]
