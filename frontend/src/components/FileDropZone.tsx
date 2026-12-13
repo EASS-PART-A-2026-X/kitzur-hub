@@ -7,6 +7,9 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { MAX_UPLOAD_BYTES } from "../config/constants";
 
+/** Tall enough for the hint and the button on one phone-width row. */
+const DROP_ZONE_MIN_HEIGHT = 88;
+
 interface FileDropZoneProps {
   /** Main line, e.g. "Drop transcripts here". */
   title: string;
@@ -37,18 +40,19 @@ export function FileDropZone({ title, hint, onFiles, onTooLarge }: FileDropZoneP
       activateOnClick={false}
       className="kh-dropzone"
     >
-      <Group justify="space-between" gap="lg" mih={88} style={{ pointerEvents: "none" }}>
+      <Group
+        justify="space-between"
+        gap="lg"
+        mih={DROP_ZONE_MIN_HEIGHT}
+        className="kh-pass-through"
+      >
         <Stack gap={4}>
           <Text fw={500}>{title}</Text>
           <Text size="sm" c="dimmed">
             {hint}
           </Text>
         </Stack>
-        <Button
-          variant="default"
-          style={{ pointerEvents: "all" }}
-          onClick={() => openRef.current?.()}
-        >
+        <Button variant="default" className="kh-catch-pointer" onClick={() => openRef.current?.()}>
           {t("upload.choose")}
         </Button>
       </Group>

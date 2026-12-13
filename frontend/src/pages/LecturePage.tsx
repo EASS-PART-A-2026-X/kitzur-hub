@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useParams } from "react-router";
 import { LectureView } from "../components/LectureView";
 import { QueryState } from "../components/QueryState";
+import { SKELETON_ROWS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useLecture } from "../hooks/useLectures";
 import { useOpenedLectures } from "../hooks/useLocalMemory";
@@ -40,7 +41,7 @@ function LoadedLecture({ lectureId }: { lectureId: number }) {
   }, [loaded, lectureId, markOpened]);
 
   return (
-    <QueryState query={lecture} skeletonRows={6}>
+    <QueryState query={lecture} skeletonRows={SKELETON_ROWS.DOCUMENT}>
       {(data) =>
         // A lecture is only shown under its own course, never under whatever course the URL names.
         data.course_id === course.id ? <LectureView lecture={data} /> : <NotFoundPage />

@@ -58,11 +58,7 @@ export function UploadResults<T>({
         );
       })}
       {!busy && (
-        <UnstyledButton
-          className="kh-text-action"
-          onClick={onClear}
-          style={{ alignSelf: "flex-start" }}
-        >
+        <UnstyledButton className="kh-text-action kh-self-start" onClick={onClear}>
           {t("upload.clear")}
         </UnstyledButton>
       )}

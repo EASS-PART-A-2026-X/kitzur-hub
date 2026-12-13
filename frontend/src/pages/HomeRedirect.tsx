@@ -11,7 +11,7 @@ import type { Course } from "../api/types";
 import { ContentPanel } from "../components/ContentPanel";
 import { CourseFormModal } from "../components/CourseFormModal";
 import { QueryState } from "../components/QueryState";
-import { ROUTES } from "../config/constants";
+import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
 import { useCourses } from "../hooks/useCourses";
 import { useLastCourse } from "../hooks/useLocalMemory";
 
@@ -24,7 +24,7 @@ export function HomeRedirect() {
   const courses = useCourses();
   return (
     <ContentPanel>
-      <QueryState query={courses} skeletonRows={3}>
+      <QueryState query={courses} skeletonRows={SKELETON_ROWS.LIST}>
         {(items) => (items.length > 0 ? <OpenCourse courses={items} /> : <FirstCourse />)}
       </QueryState>
     </ContentPanel>
@@ -62,7 +62,7 @@ function FirstCourse() {
     <Stack align="flex-start">
       <Title order={1}>{t("app.name")}</Title>
       <Text c="dimmed">{t("courses.empty")}</Text>
-      <Button leftSection={<IconPlus size={16} />} onClick={open}>
+      <Button leftSection={<IconPlus size={ICON_SIZE.TEXT} />} onClick={open}>
         {t("courses.new")}
       </Button>
       <CourseFormModal

@@ -10,6 +10,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import type { LectureDetail } from "../api/types";
 import {
   DEEP_LINK_MARGIN,
+  ICON_SIZE,
   ROUTES,
   SEARCH_DEBOUNCE_MS,
   TRANSCRIPT_PAGE_SIZE,
@@ -125,7 +126,7 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
 
       <div>
         <TextInput
-          leftSection={<IconSearch size={16} />}
+          leftSection={<IconSearch size={ICON_SIZE.TEXT} />}
           placeholder={t("lectures.searchPlaceholder")}
           aria-label={t("lectures.searchPlaceholder")}
           value={query}
@@ -153,7 +154,7 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
       {visible.length > shown && (
         <Button
           variant="default"
-          style={{ alignSelf: "flex-start" }}
+          className="kh-self-start"
           onClick={() => setShown((n) => n + TRANSCRIPT_PAGE_SIZE)}
         >
           {t("lectures.showMore", { count: visible.length - shown })}

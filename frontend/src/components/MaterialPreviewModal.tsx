@@ -3,6 +3,7 @@
  */
 import { Modal, ScrollArea, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { SKELETON_ROWS } from "../config/constants";
 import { useMaterial } from "../hooks/useMaterials";
 import { dirOf } from "../lib/text";
 import { QueryState } from "./QueryState";
@@ -30,10 +31,10 @@ export function MaterialPreviewModal({ materialId, onClose }: MaterialPreviewMod
       size="xl"
       centered
     >
-      <QueryState query={material} skeletonRows={6}>
+      <QueryState query={material} skeletonRows={SKELETON_ROWS.DOCUMENT}>
         {(data) => (
           <ScrollArea.Autosize mah="70vh">
-            <Text size="sm" dir={dirOf(data.text)} style={{ whiteSpace: "pre-wrap" }}>
+            <Text size="sm" dir={dirOf(data.text)} className="kh-pre-wrap">
               {data.text}
             </Text>
           </ScrollArea.Autosize>

@@ -27,6 +27,9 @@ import { formatInstantDate } from "../lib/dates";
 import { isMaterialKind } from "../lib/guards";
 import { dirOf } from "../lib/text";
 
+/** Fits the longest material kind label without truncating it. */
+const KIND_SELECT_WIDTH = 130;
+
 /**
  * Upload materials of the chosen kind and list everything uploaded so far.
  *
@@ -158,7 +161,7 @@ function MaterialRow({ material, onKindChange, onPreview, onDelete }: MaterialRo
       <div className="kh-row-actions">
         <Select
           aria-label={`${t("materials.kind")}: ${material.filename}`}
-          w={130}
+          w={KIND_SELECT_WIDTH}
           value={material.kind}
           allowDeselect={false}
           data={MaterialKindValues.map((k) => ({ value: k, label: t(`materials.kinds.${k}`) }))}

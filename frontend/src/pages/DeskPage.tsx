@@ -11,7 +11,7 @@ import { ExamCountdown } from "../components/ExamCountdown";
 import { NextStepRow } from "../components/NextStepRow";
 import { QueryState } from "../components/QueryState";
 import { Schedule } from "../components/Schedule";
-import { ROUTES } from "../config/constants";
+import { ROUTES, SKELETON_ROWS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useDeleteCourse } from "../hooks/useCourses";
 import { useLectures } from "../hooks/useLectures";
@@ -78,10 +78,10 @@ export function DeskPage() {
         <ExamCountdown examDate={course.exam_date} onSetDate={edit.open} />
       </header>
 
-      <QueryState query={tasks} skeletonRows={2}>
+      <QueryState query={tasks} skeletonRows={SKELETON_ROWS.SHORT}>
         {(taskList) => (
           <>
-            <QueryState query={lectures} skeletonRows={1}>
+            <QueryState query={lectures} skeletonRows={SKELETON_ROWS.SINGLE}>
               {(lectureList) => (
                 <NextStepRow course={course} tasks={taskList} lectures={lectureList} />
               )}

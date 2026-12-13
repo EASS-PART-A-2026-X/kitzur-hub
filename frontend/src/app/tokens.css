@@ -13,6 +13,48 @@
   --kh-font-ui: "IBM Plex Sans Hebrew", sans-serif;
   --kh-font-mono: "IBM Plex Mono", monospace;
   --kh-radius: 4px;
+
+  /* Spacing scale, named by size: gaps, padding and margins use only these. */
+  --kh-space-2: 2px;
+  --kh-space-4: 4px;
+  --kh-space-6: 6px;
+  --kh-space-8: 8px;
+  --kh-space-10: 10px;
+  --kh-space-12: 12px;
+  --kh-space-14: 14px;
+  --kh-space-16: 16px;
+  --kh-space-18: 18px;
+  --kh-space-20: 20px;
+  --kh-space-24: 24px;
+  --kh-space-28: 28px;
+  --kh-space-40: 40px;
+  --kh-space-48: 48px;
+
+  /* Type scale for the hand-styled screens (Mantine components use the theme). */
+  --kh-font-12: 12px;
+  --kh-font-13: 13px;
+  --kh-font-14: 14px;
+  --kh-font-15: 15px;
+  --kh-font-17: 17px;
+  --kh-font-18: 18px;
+  --kh-font-20: 20px;
+  --kh-font-26: 26px;
+  --kh-font-32: 32px;
+  --kh-font-44: 44px;
+  --kh-font-64: 64px;
+  --kh-font-88: 88px;
+
+  /* Hairlines, and the thicker accent rules and focus rings. */
+  --kh-border-1: 1px;
+  --kh-border-2: 2px;
+
+  /* Layout: the main column wraps under the sidebar below its minimum width. */
+  --kh-main-min: 560px;
+  --kh-sidebar-basis: 240px;
+  --kh-sidebar-max: 280px;
+  --kh-course-button-min: 56px;
+  --kh-index-column: 28px;
+  --kh-time-column: 70px;
 }
 
 body {

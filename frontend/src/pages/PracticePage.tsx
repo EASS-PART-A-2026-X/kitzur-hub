@@ -9,7 +9,7 @@ import { PageTitle } from "../components/PageTitle";
 import { PracticeSetup } from "../components/practice/PracticeSetup";
 import { QuestionCard } from "../components/practice/QuestionCard";
 import { QueryState } from "../components/QueryState";
-import { DEFAULT_PRACTICE_COUNT } from "../config/constants";
+import { DEFAULT_PRACTICE_COUNT, SKELETON_ROWS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useLectures } from "../hooks/useLectures";
 import { useNotify } from "../hooks/useNotify";
@@ -44,7 +44,7 @@ export function PracticePage() {
       {round === null ? (
         // The lecture list is needed to choose a lecture, so it goes through the shared
         // states; the totals are a bonus and are simply hidden if they fail to load.
-        <QueryState query={lectures} skeletonRows={3}>
+        <QueryState query={lectures} skeletonRows={SKELETON_ROWS.LIST}>
           {(items) => (
             <PracticeSetup
               options={options}
@@ -56,7 +56,7 @@ export function PracticePage() {
           )}
         </QueryState>
       ) : (
-        <QueryState query={session} skeletonRows={4}>
+        <QueryState query={session} skeletonRows={SKELETON_ROWS.DETAIL}>
           {(questions) => (
             <PracticeSession
               // A new round remounts the session, which resets its progress.
@@ -150,7 +150,7 @@ function PracticeSession({ courseId, questions, onRestart, onExit }: PracticeSes
         }
       />
       {result && (
-        <Button onClick={() => setPosition((p) => p + 1)} style={{ alignSelf: "flex-end" }}>
+        <Button onClick={() => setPosition((p) => p + 1)} className="kh-self-end">
           {position + 1 < questions.length ? t("practice.next") : t("practice.finish")}
         </Button>
       )}

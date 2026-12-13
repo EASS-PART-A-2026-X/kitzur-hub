@@ -11,10 +11,13 @@ import { dirOf } from "../lib/text";
 import { DaysLeftBadge } from "./DaysLeftBadge";
 
 /** Status to text colour: work in progress is the current item, finished work steps back. */
-const STATUS_COLOR: Record<TaskStatus, string> = {
-  todo: "var(--kh-text)",
-  doing: "var(--kh-accent)",
-  done: "var(--kh-muted)",
+/** Fits the longest status label without truncating it. */
+const STATUS_SELECT_WIDTH = 110;
+
+const STATUS_CLASS: Record<TaskStatus, string> = {
+  todo: "kh-status-todo",
+  doing: "kh-status-doing",
+  done: "kh-status-done",
 };
 
 interface TaskRowProps {
@@ -55,14 +58,14 @@ export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }
       <div className="kh-row-actions">
         <Select
           aria-label={`${t("tasks.fields.status")}: ${task.title}`}
-          w={110}
+          w={STATUS_SELECT_WIDTH}
           variant="unstyled"
           value={task.status}
           disabled={busy}
           allowDeselect={false}
           data={TaskStatusValues.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) }))}
           onChange={(value) => isTaskStatus(value) && onStatusChange(value)}
-          styles={{ input: { color: STATUS_COLOR[task.status], fontWeight: 600 } }}
+          classNames={{ input: `kh-strong ${STATUS_CLASS[task.status]}` }}
         />
         <Button
           variant="subtle"

@@ -9,6 +9,12 @@ import type { JobKind, JobStatus, SpeakerRole, TaskKind } from "../api/types";
 /** Same-origin prefix that the dev proxy and nginx forward to the backend. */
 export const API_BASE_URL = "/api";
 
+/** Icon sizes: beside body text, and inside small menu controls. */
+export const ICON_SIZE = { TEXT: 16, MENU: 14 } as const;
+
+/** Loading placeholder rows, by how much a view shows once it has loaded. */
+export const SKELETON_ROWS = { SINGLE: 1, SHORT: 2, LIST: 3, DETAIL: 4, DOCUMENT: 6 } as const;
+
 /** HTTP statuses the error model tells apart. */
 export const HTTP_STATUS = {
   NOT_FOUND: 404,

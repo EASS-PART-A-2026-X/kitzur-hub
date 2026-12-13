@@ -97,7 +97,7 @@ export function AskPage() {
                 })),
               ]}
               onChange={setPicked}
-              style={{ flex: 1 }}
+              flex={1}
             />
             <Button type="submit" loading={ask.isPending} disabled={!trimmed || busy}>
               {t("ask.submit")}

@@ -2,13 +2,13 @@
 .kh-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--kh-space-24);
 }
 
 /* Numbers in mono; Hebrew words in the same run fall back to the UI font, not a system mono. */
 .kh-figures {
   font-family: "IBM Plex Mono", "IBM Plex Sans Hebrew", sans-serif;
-  font-size: 14px;
+  font-size: var(--kh-font-14);
 }
 
 .kh-muted {
@@ -26,11 +26,11 @@
 /* A text action: the next step without a second filled button. */
 .kh-text-action {
   color: var(--kh-text);
-  font-size: 15px;
+  font-size: var(--kh-font-15);
   font-weight: 500;
   text-decoration: underline;
   text-decoration-color: var(--kh-line);
-  text-underline-offset: 4px;
+  text-underline-offset: var(--kh-space-4);
 }
 
 .kh-text-action:hover {
@@ -38,8 +38,8 @@
 }
 
 .kh-text-action:focus-visible {
-  outline: 2px solid var(--kh-accent);
-  outline-offset: 2px;
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
 }
 
 .kh-text-action:disabled {
@@ -53,8 +53,8 @@
 
 .kh-dropzone {
   background: var(--kh-ground);
-  border: 1px dashed var(--kh-line);
-  padding-inline: 20px;
+  border: var(--kh-border-1) dashed var(--kh-line);
+  padding-inline: var(--kh-space-20);
 }
 
 .kh-title-block {
@@ -62,18 +62,18 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: end;
-  gap: 16px;
+  gap: var(--kh-space-16);
 }
 
 .kh-title-block h1 {
   margin: 0;
   font-weight: 700;
-  font-size: 44px;
+  font-size: var(--kh-font-44);
   line-height: 1.1;
 }
 
 .kh-meta {
-  margin: 0 0 6px;
+  margin: 0 0 var(--kh-space-6);
   color: var(--kh-muted);
 }
 
@@ -87,10 +87,10 @@
 
 .kh-transcript li {
   display: grid;
-  grid-template-columns: 70px minmax(0, 1fr);
-  gap: 14px;
-  padding-block: 12px;
-  padding-inline: 10px;
+  grid-template-columns: var(--kh-time-column) minmax(0, 1fr);
+  gap: var(--kh-space-14);
+  padding-block: var(--kh-space-12);
+  padding-inline: var(--kh-space-10);
   border-radius: var(--kh-radius);
   line-height: 1.55;
 }
@@ -101,7 +101,7 @@
 
 .kh-ts {
   font-family: var(--kh-font-mono);
-  font-size: 14px;
+  font-size: var(--kh-font-14);
   color: var(--kh-muted);
   direction: ltr;
   unicode-bidi: isolate;
@@ -122,10 +122,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px 16px;
-  padding-block: 12px;
-  padding-inline: 4px;
-  border-block-end: 1px solid var(--kh-raised);
+  gap: var(--kh-space-8) var(--kh-space-16);
+  padding-block: var(--kh-space-12);
+  padding-inline: var(--kh-space-4);
+  border-block-end: var(--kh-border-1) solid var(--kh-raised);
 }
 
 .kh-row-title {
@@ -141,15 +141,15 @@
 .kh-row-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-block-start: 2px;
+  gap: var(--kh-space-4) var(--kh-space-12);
+  margin-block-start: var(--kh-space-2);
   color: var(--kh-muted);
 }
 
 .kh-row-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--kh-space-4);
 }
 
 .kh-soon {
@@ -158,14 +158,14 @@
 }
 
 .kh-panel-line {
-  border-block-start: 1px solid var(--kh-raised);
-  padding-block-start: 16px;
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
+  padding-block-start: var(--kh-space-16);
 }
 
 .kh-answer {
   background: var(--kh-raised);
   border-radius: var(--kh-radius);
-  padding: 16px;
+  padding: var(--kh-space-16);
 }
 
 .kh-option-correct {
@@ -177,9 +177,9 @@
   color: var(--kh-error);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 37.5em) {
   .kh-title-block h1 {
-    font-size: 32px;
+    font-size: var(--kh-font-32);
   }
 
   .kh-rows > li {
@@ -187,30 +187,77 @@
   }
 
   .kh-transcript li {
-    gap: 10px;
-    padding-inline: 4px;
+    gap: var(--kh-space-10);
+    padding-inline: var(--kh-space-4);
   }
 }
 
 /* The row a citation link points at. */
 .kh-transcript li.kh-linked {
   background: var(--kh-raised);
-  border-inline-start: 2px solid var(--kh-accent);
+  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
 }
 
 .kh-ask-card {
-  padding-block: 20px;
-  border-block-end: 1px solid var(--kh-raised);
+  padding-block: var(--kh-space-20);
+  border-block-end: var(--kh-border-1) solid var(--kh-raised);
 }
 
 .kh-citation {
-  padding-inline-start: 12px;
-  border-inline-start: 2px solid var(--kh-line);
+  padding-inline-start: var(--kh-space-12);
+  border-inline-start: var(--kh-border-2) solid var(--kh-line);
 }
 
 /* The lecturer's own words. */
 .kh-quote {
   font-family: var(--kh-font-quote);
-  font-size: 17px;
+  font-size: var(--kh-font-17);
   line-height: 1.5;
+}
+
+/* Small utilities that replace inline styles in components. */
+.kh-pre-wrap {
+  white-space: pre-wrap;
+}
+
+.kh-strong {
+  font-weight: 600;
+}
+
+.kh-self-start {
+  align-self: flex-start;
+}
+
+.kh-self-end {
+  align-self: flex-end;
+}
+
+.kh-shrink {
+  min-inline-size: 0;
+}
+
+.kh-wrap-label {
+  white-space: normal;
+  text-align: start;
+}
+
+/* The drop zone's content lets clicks through to the zone, except its own button. */
+.kh-pass-through {
+  pointer-events: none;
+}
+
+.kh-catch-pointer {
+  pointer-events: all;
+}
+
+.kh-status-todo {
+  color: var(--kh-text);
+}
+
+.kh-status-doing {
+  color: var(--kh-accent);
+}
+
+.kh-status-done {
+  color: var(--kh-muted);
 }

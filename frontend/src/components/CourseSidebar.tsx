@@ -9,7 +9,7 @@ import { useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import type { Course, Lecture } from "../api/types";
-import { COURSE_SECTIONS, ROUTES } from "../config/constants";
+import { COURSE_SECTIONS, ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
 import { dirOf } from "../lib/text";
 import { AddLectureModal } from "./AddLectureModal";
 import { CourseFormModal } from "./CourseFormModal";
@@ -61,13 +61,13 @@ export function CourseSidebar({ course, courses, lectures }: CourseSidebarProps)
         onClick={menu.toggle}
       >
         {t("nav.menu")}
-        <IconChevronDown size={14} aria-hidden />
+        <IconChevronDown size={ICON_SIZE.MENU} aria-hidden />
       </button>
 
       {/* On phones this part folds behind the toggle above, so the page is not pushed down. */}
       <div id={menuId} className="kh-side-more" data-open={menuOpen || undefined}>
         <p className="kh-side-label">{t("nav.lectures")}</p>
-        <QueryState query={lectures} skeletonRows={3} empty={t("lectures.empty")}>
+        <QueryState query={lectures} skeletonRows={SKELETON_ROWS.LIST} empty={t("lectures.empty")}>
           {(items) => (
             <ol className="kh-side-list">
               {items.map((lecture, index) => (
@@ -122,14 +122,14 @@ function CourseSwitcher({ course, courses }: { course: Course; courses: Course[]
         <Menu.Target>
           <UnstyledButton className="kh-switcher" aria-label={t("nav.switchCourse")}>
             <span className="kh-switcher-text">
-              <span className="kh-truncate" dir={dirOf(course.name)} style={{ fontWeight: 600 }}>
+              <span className="kh-truncate kh-strong" dir={dirOf(course.name)}>
                 {course.name}
               </span>
               <span className="kh-switcher-code" dir={dirOf(course.code)}>
                 {course.code}
               </span>
             </span>
-            <IconChevronDown size={14} color="var(--kh-muted)" aria-hidden />
+            <IconChevronDown size={ICON_SIZE.MENU} color="var(--kh-muted)" aria-hidden />
           </UnstyledButton>
         </Menu.Target>
         <Menu.Dropdown>
@@ -138,7 +138,7 @@ function CourseSwitcher({ course, courses }: { course: Course; courses: Course[]
               key={other.id}
               component={Link}
               to={ROUTES.course(other.id)}
-              styles={{ itemLabel: { minInlineSize: 0 } }}
+              classNames={{ itemLabel: "kh-shrink" }}
             >
               <span className="kh-truncate" dir={dirOf(other.name)}>
                 {other.name}
@@ -146,7 +146,7 @@ function CourseSwitcher({ course, courses }: { course: Course; courses: Course[]
             </Menu.Item>
           ))}
           {others.length > 0 && <Menu.Divider />}
-          <Menu.Item leftSection={<IconPlus size={14} />} onClick={create.open}>
+          <Menu.Item leftSection={<IconPlus size={ICON_SIZE.MENU} />} onClick={create.open}>
             {t("nav.newCourse")}
           </Menu.Item>
         </Menu.Dropdown>

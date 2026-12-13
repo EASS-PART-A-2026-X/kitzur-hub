@@ -7,6 +7,7 @@ import type { Course } from "../api/types";
 import { ContentPanel } from "../components/ContentPanel";
 import { CourseSidebar } from "../components/CourseSidebar";
 import { QueryState } from "../components/QueryState";
+import { SKELETON_ROWS } from "../config/constants";
 import { type CourseOutletContext, useCourseId } from "../hooks/useCourseRoute";
 import { useCourse, useCourses } from "../hooks/useCourses";
 import { useLectures } from "../hooks/useLectures";
@@ -52,7 +53,7 @@ function LoadedCourse({ courseId }: { courseId: number }) {
   if (course.data) return <CourseFrame course={course.data} />;
   return (
     <ContentPanel>
-      <QueryState query={course} skeletonRows={4}>
+      <QueryState query={course} skeletonRows={SKELETON_ROWS.DETAIL}>
         {(data) => <CourseFrame course={data} />}
       </QueryState>
     </ContentPanel>

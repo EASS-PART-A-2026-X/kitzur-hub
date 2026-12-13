@@ -90,7 +90,7 @@ export function PracticeSetup({
             />
           </Stack>
         </Group>
-        <Button onClick={onStart} style={{ alignSelf: "flex-start" }}>
+        <Button onClick={onStart} className="kh-self-start">
           {t("practice.start")}
         </Button>
       </Stack>

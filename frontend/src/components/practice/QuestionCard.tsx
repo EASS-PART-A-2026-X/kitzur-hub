@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QUESTION_TYPE } from "../../api/generated";
 import type { AttemptCreate, AttemptResult, PracticeQuestion } from "../../api/types";
+import { ICON_SIZE } from "../../config/constants";
 import { dirOf } from "../../lib/text";
 
 interface QuestionCardProps {
@@ -72,13 +73,17 @@ function MultipleChoice({ question, result, sending, onAnswer }: QuestionCardPro
             disabled={result !== null || sending}
             loading={sending && chosen === index}
             leftSection={
-              isCorrect ? <IconCheck size={16} /> : isWrongPick ? <IconX size={16} /> : null
+              isCorrect ? (
+                <IconCheck size={ICON_SIZE.TEXT} />
+              ) : isWrongPick ? (
+                <IconX size={ICON_SIZE.TEXT} />
+              ) : null
             }
             onClick={() => {
               setChosen(index);
               onAnswer({ chosen_index: index });
             }}
-            styles={{ label: { whiteSpace: "normal", textAlign: "start" } }}
+            classNames={{ label: "kh-wrap-label" }}
           >
             <span dir={dirOf(option)}>{option}</span>
           </Button>
@@ -99,11 +104,7 @@ function Flashcard({ question, result, sending, onAnswer }: QuestionCardProps) {
   const [revealed, setRevealed] = useState(false);
   if (!revealed) {
     return (
-      <Button
-        variant="default"
-        style={{ alignSelf: "flex-start" }}
-        onClick={() => setRevealed(true)}
-      >
+      <Button variant="default" className="kh-self-start" onClick={() => setRevealed(true)}>
         {t("practice.reveal")}
       </Button>
     );
