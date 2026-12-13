@@ -93,7 +93,7 @@ def ask(client: TestClient, course_id: int, ai: FakeAI, **body: object) -> dict:
     response = client.post(f"/courses/{course_id}/ask", json={"question": QUESTION, **body})
     assert response.status_code == 202, response.text
     assert isinstance(client.app, FastAPI)
-    assert client.app.state.workers.run_once("test-w1") is True
+    assert client.app.state.services.workers.run_once("test-w1") is True
     return client.get(f"/jobs/{response.json()['id']}").json()
 
 
@@ -209,7 +209,7 @@ def test_validation_exhaustion_is_not_retried(db_url: str) -> None:
 
         clock.advance(60)
         assert isinstance(client.app, FastAPI)
-        assert client.app.state.workers.run_once("test-w1") is False
+        assert client.app.state.services.workers.run_once("test-w1") is False
         assert ai.paths == ["/answer/lecture"]
         assert job["status"] == "failed"
         assert job["attempt"] == 1
@@ -259,7 +259,7 @@ def test_empty_general_answer_fails_the_job(
     use_ai(client, ai)
     response = client.post(f"/courses/{course_id}/ask", json={"question": "מה זה קוונטים?"})
     assert isinstance(client.app, FastAPI)
-    assert client.app.state.workers.run_once("test-w1") is True
+    assert client.app.state.services.workers.run_once("test-w1") is True
     job = client.get(f"/jobs/{response.json()['id']}").json()
 
     assert job["status"] == "failed"
@@ -299,7 +299,7 @@ def test_no_hits_skips_the_grounded_call(
     use_ai(client, ai)
     response = client.post(f"/courses/{course_id}/ask", json={"question": "מה זה קוונטים?"})
     assert isinstance(client.app, FastAPI)
-    assert client.app.state.workers.run_once("test-w1") is True
+    assert client.app.state.services.workers.run_once("test-w1") is True
     job = client.get(f"/jobs/{response.json()['id']}").json()
 
     assert ai.paths == ["/answer/general"]
@@ -407,9 +407,9 @@ def test_transient_outage_retries_and_succeeds(db_url: str) -> None:
         job_id = client.post(f"/courses/{course_id}/ask", json={"question": QUESTION}).json()["id"]
 
         assert isinstance(client.app, FastAPI)
-        assert client.app.state.workers.run_once("test-w1") is True
+        assert client.app.state.services.workers.run_once("test-w1") is True
         clock.advance(2)
-        assert client.app.state.workers.run_once("test-w1") is True
+        assert client.app.state.services.workers.run_once("test-w1") is True
 
         job = client.get(f"/jobs/{job_id}").json()
         assert job["status"] == "done"

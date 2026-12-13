@@ -61,7 +61,7 @@ def run(client: TestClient, stream: bytes) -> dict:
     assert response.status_code == 202
     job = response.json()
     assert isinstance(client.app, FastAPI)
-    assert client.app.state.workers.run_once("test-w1") is True
+    assert client.app.state.services.workers.run_once("test-w1") is True
     return job
 
 
@@ -135,11 +135,11 @@ def test_failed_run_ends_with_a_failed_event(db_url: str) -> None:
         job = response.json()
 
         assert isinstance(client.app, FastAPI)
-        assert client.app.state.workers.run_once("test-w1") is True
+        assert client.app.state.services.workers.run_once("test-w1") is True
         clock.advance(2)
-        assert client.app.state.workers.run_once("test-w1") is True
+        assert client.app.state.services.workers.run_once("test-w1") is True
         clock.advance(4)
-        assert client.app.state.workers.run_once("test-w1") is True
+        assert client.app.state.services.workers.run_once("test-w1") is True
 
         assert events(client, job["id"]) == [
             (1, "queued", {"position": 1}),
@@ -242,7 +242,7 @@ def test_restart_recovers_unfinished_jobs(db_url: str, monkeypatch: pytest.Monke
 
         use_ai(restarted, ai_service(GOOD))
         assert isinstance(restarted.app, FastAPI)
-        assert restarted.app.state.workers.run_once("restarted-w1") is True
+        assert restarted.app.state.services.workers.run_once("restarted-w1") is True
         done = restarted.get(f"/jobs/{safe_job.id}").json()
         assert done["status"] == "done"
         assert done["attempt"] == 2
@@ -307,7 +307,7 @@ def test_queue_full_is_429_with_retry_after(db_url: str) -> None:
         assert rejected.headers["retry-after"] == "5"
 
         assert isinstance(client.app, FastAPI)
-        assert client.app.state.workers.run_once("test-w1") is True
+        assert client.app.state.services.workers.run_once("test-w1") is True
         assert client.post("/jobs/general-answer", json=QUESTION).status_code == 202
 
 
@@ -317,9 +317,9 @@ def test_list_jobs_filters_by_course_and_status(client: TestClient) -> None:
     c2 = client.post("/courses", json={**COURSE, "code": "EASS-2"}).json()["id"]
 
     assert isinstance(client.app, FastAPI)
-    engine = client.app.state.engine
-    settings = client.app.state.queue_settings
-    clock = client.app.state.clock
+    engine = client.app.state.services.engine
+    settings = client.app.state.services.queue_settings
+    clock = client.app.state.services.clock
 
     j1 = enqueue(
         engine,
@@ -331,7 +331,7 @@ def test_list_jobs_filters_by_course_and_status(client: TestClient) -> None:
     )
     assert j1.id is not None
     use_ai(client, ai_service(GOOD))
-    assert client.app.state.workers.run_once("test-w1") is True
+    assert client.app.state.services.workers.run_once("test-w1") is True
 
     j2 = enqueue(
         engine,
@@ -343,7 +343,7 @@ def test_list_jobs_filters_by_course_and_status(client: TestClient) -> None:
     )
     assert j2.id is not None
     use_ai(client, ai_service(ndjson({"type": "started", "model": "m"})))
-    assert client.app.state.workers.run_once("test-w1") is True
+    assert client.app.state.services.workers.run_once("test-w1") is True
 
     j3 = enqueue(
         engine,
@@ -396,7 +396,12 @@ def test_health_jobs_reports_typed_stats(db_url: str, tmp_path: Path) -> None:
 
         assert isinstance(client.app, FastAPI)
         assert (
-            claim(client.app.state.engine, "manual-w1", client.app.state.queue_settings, clock)
+            claim(
+                client.app.state.services.engine,
+                "manual-w1",
+                client.app.state.services.queue_settings,
+                clock,
+            )
             is not None
         )
         assert client.get("/health/jobs").json() == {
@@ -422,7 +427,7 @@ def test_heartbeat_is_typed_and_carries_no_progress(db_url: str) -> None:
     """While a job runs and nothing happens, the stream sends typed heartbeats only."""
     with TestClient(create_app(db_url, seed_demo=False, start_workers=False)) as client:
         assert isinstance(client.app, FastAPI)
-        engine = client.app.state.engine
+        engine = client.app.state.services.engine
         with Session(engine) as session:
             job = Job(
                 kind=JobKind.GENERAL_ANSWER,
@@ -464,8 +469,8 @@ def test_stream_follows_a_retry_to_the_end(db_url: str) -> None:
         job_id = response.json()["id"]
 
         assert isinstance(client.app, FastAPI)
-        engine = client.app.state.engine
-        workers = client.app.state.workers
+        engine = client.app.state.services.engine
+        workers = client.app.state.services.workers
 
         async def collect_live() -> list[tuple[int, str, dict, str]]:
             received: list[tuple[int, str, dict, str]] = []

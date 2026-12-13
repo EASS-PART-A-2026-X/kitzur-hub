@@ -29,7 +29,7 @@ def engine_of(client: TestClient) -> Engine:
         The engine created during lifespan startup.
     """
     assert isinstance(client.app, FastAPI)
-    return client.app.state.engine
+    return client.app.state.services.engine
 
 
 def add_lecture(

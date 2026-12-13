@@ -1,6 +1,6 @@
 """Ask the lecture: enqueue a course question answered from its lecture transcripts."""
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException
 from fastapi import status as http_status
 
 from app.ai_client import AIFactoryDep, AIServiceUnavailable
@@ -11,6 +11,7 @@ from app.models.job import AskLectureCreate, JobKind
 from app.models.lecture import Lecture
 from app.queue.enqueue import enqueue
 from app.queue.errors import JobActive, QueueFull
+from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
 
 router = APIRouter(tags=["ask"])
 
@@ -25,8 +26,11 @@ def ask_course(
     course_id: int,
     body: AskLectureCreate,
     session: SessionDep,
-    request: Request,
     make_ai: AIFactoryDep,
+    engine: EngineDep,
+    queue_settings: QueueSettingsDep,
+    clock: ClockDep,
+    workers: WorkersDep,
 ) -> JobPublic:
     """Enqueue a job that answers a question from the course's lectures.
 
@@ -34,8 +38,11 @@ def ask_course(
         course_id: Course to search in.
         body: The question and an optional single lecture scope.
         session: Open session.
-        request: Current request (its app owns the engine, queue settings, and workers).
         make_ai: Opens an AI service client.
+        engine: The app's database engine.
+        queue_settings: The app's queue settings.
+        clock: The app's clock.
+        workers: The app's worker pool, woken after the enqueue.
 
     Returns:
         The queued job; follow it at ``/jobs/{id}/events``.
@@ -66,11 +73,11 @@ def ask_course(
 
     try:
         job = enqueue(
-            request.app.state.engine,
+            engine,
             JobKind.ASK_LECTURE,
             AskLectureInput(question=body.question, lecture_id=body.lecture_id),
-            request.app.state.queue_settings,
-            request.app.state.clock,
+            queue_settings,
+            clock,
             course_id=course_id,
             one_per_course=True,
         )
@@ -85,5 +92,5 @@ def ask_course(
             headers={"Retry-After": "5"},
         ) from exc
 
-    request.app.state.workers.wake()
+    workers.wake()
     return job_public(job)

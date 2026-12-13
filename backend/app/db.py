@@ -4,9 +4,10 @@ import os
 from collections.abc import Iterator
 from pathlib import Path
 
-from fastapi import Request
 from sqlalchemy import Engine, event
 from sqlmodel import Session, create_engine
+
+from app.state import EngineDep
 
 DEFAULT_DATABASE_URL = "sqlite:///./data/app.db"
 
@@ -60,17 +61,14 @@ def make_engine(url: str) -> Engine:
     return engine
 
 
-def get_session(request: Request) -> Iterator[Session]:
+def get_session(engine: EngineDep) -> Iterator[Session]:
     """FastAPI dependency: one session per request, closed afterwards.
 
-    The engine lives on ``app.state`` so each app instance (and each test) owns
-    its own database.
-
     Args:
-        request: The current request.
+        engine: The app's database engine (each app instance owns its own database).
 
     Yields:
         An open session bound to the app's engine.
     """
-    with Session(request.app.state.engine) as session:
+    with Session(engine) as session:
         yield session

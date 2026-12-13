@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import AsyncGenerator
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException
 from fastapi import status as http_status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import Engine
@@ -17,6 +17,7 @@ from app.models.job import GeneralAnswerCreate, Job, JobEvent, JobEventPublic, J
 from app.queue.enqueue import enqueue
 from app.queue.errors import QueueFull
 from app.queue.settings import FINISHED
+from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -78,15 +79,21 @@ def list_jobs(
 )
 def create_general_answer(
     body: GeneralAnswerCreate,
-    request: Request,
     make_ai: AIFactoryDep,
+    engine: EngineDep,
+    queue_settings: QueueSettingsDep,
+    clock: ClockDep,
+    workers: WorkersDep,
 ) -> JobPublic:
     """Enqueue a job that fetches a short general (non-lecture) answer.
 
     Args:
         body: The question.
-        request: Current request (its app owns the engine, queue settings, and workers).
         make_ai: Opens an AI service client.
+        engine: The app's database engine.
+        queue_settings: The app's queue settings.
+        clock: The app's clock.
+        workers: The app's worker pool, woken after the enqueue.
 
     Returns:
         The queued job; follow it at ``/jobs/{id}/events``.
@@ -106,11 +113,11 @@ def create_general_answer(
 
     try:
         job = enqueue(
-            request.app.state.engine,
+            engine,
             JobKind.GENERAL_ANSWER,
             GeneralAnswerInput(question=body.question),
-            request.app.state.queue_settings,
-            request.app.state.clock,
+            queue_settings,
+            clock,
         )
     except QueueFull as exc:
         raise HTTPException(
@@ -119,7 +126,7 @@ def create_general_answer(
             headers={"Retry-After": "5"},
         ) from exc
 
-    request.app.state.workers.wake()
+    workers.wake()
     return job_public(job)
 
 
@@ -209,7 +216,7 @@ async def event_stream(
 def follow_job(
     job_id: int,
     session: SessionDep,
-    request: Request,
+    engine: EngineDep,
     last_event_id: Annotated[int, Header(ge=0)] = 0,
 ) -> EventStreamResponse:
     """Stream a job's progress as Server-Sent Events.
@@ -221,7 +228,7 @@ def follow_job(
     Args:
         job_id: Job id.
         session: Open session.
-        request: Current request (its app owns the engine).
+        engine: The app's database engine, read by the stream after this session closes.
         last_event_id: ``seq`` of the last event the client already has.
 
     Returns:
@@ -229,6 +236,6 @@ def follow_job(
     """
     get_or_404(session, Job, job_id)
     return EventStreamResponse(
-        event_stream(request.app.state.engine, job_id, last_event_id),
+        event_stream(engine, job_id, last_event_id),
         headers=SSE_HEADERS,
     )

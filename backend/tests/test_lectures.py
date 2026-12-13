@@ -38,7 +38,7 @@ def insert_lecture(client: TestClient, course_id: int, title: str = "שיעור 
         sha256=title.encode().hex().ljust(64, "0")[:64],
         created_at=datetime.now(UTC),
     )
-    with Session(client.app.state.engine) as session:
+    with Session(client.app.state.services.engine) as session:
         session.add(lecture)
         session.commit()
         return lecture.id
