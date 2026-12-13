@@ -162,6 +162,19 @@ Behavior stays the same; text of error messages may be normalized.
 - Frontend (4.2 to 4.6): type guards instead of `as` casts from `Select`; one typed multipart helper
   in `api/client.ts`; inline styles to CSS classes or Mantine props.
 
+Scope additions (owner, 2026-12-14), found by a dry run of the R4 rules on the R2 branch:
+- `PLR0913` (more than 5 arguments): ignored in `app/routers/**`, because FastAPI declares
+  dependencies as arguments. Logic code is fixed instead: queue functions take small frozen
+  dataclasses (`QueueContext`, `JobRequest`, `Failure`, `SweepPolicy`); `search_segments` loses its
+  tuning arguments, which become named constants.
+- `C901` (complexity over 10): `search_segments` and the AI service's `lecture_answer_events` are
+  split into named helpers.
+- Frontend numbers: `api/errors.ts` uses named HTTP status constants; `config/constants.ts` is
+  exempt from `noMagicNumbers`, because it is the one file where numbers are defined.
+- Deferred from R2: the three duplicate `engine` test fixtures go to `conftest.py`, and the unused
+  `PipelineResult.on_commit` (with the `complete` callback that only it fed) is removed.
+- R4 runs right after R3 in the same session, as its own stacked PR (owner, 2026-12-14).
+
 R3 done when: a manual run of the R4 rules shows zero violations, all tests pass, every screen
 looks the same in a browser at desktop and phone width.
 
