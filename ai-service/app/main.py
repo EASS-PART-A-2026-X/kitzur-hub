@@ -5,6 +5,18 @@ from collections.abc import AsyncIterator
 
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
+from kitzur_contracts.ai_stream import (
+    Failed,
+    GeneralAnswerRequest,
+    LectureAnswerOutput,
+    LectureAnswerRequest,
+    LectureResult,
+    Progress,
+    Result,
+    Started,
+    ValidatorRetry,
+)
+from kitzur_contracts.enums import FailureCode
 from pydantic import BaseModel
 from pydantic_ai import (
     AgentRunResultEvent,
@@ -16,17 +28,7 @@ from pydantic_ai import (
 from pydantic_ai.messages import TextPart, TextPartDelta, ToolCallPart, ToolCallPartDelta
 
 from app.agents import AI_MODEL, LectureAgentDeps, general_agent, lecture_agent
-from app.schemas import (
-    Failed,
-    GeneralAnswerRequest,
-    LectureAnswerOutput,
-    LectureAnswerRequest,
-    LectureResult,
-    Progress,
-    Result,
-    Started,
-    ValidatorRetry,
-)
+from app.prompts import SPEAKER_LABELS
 
 NDJSON = "application/x-ndjson"
 # Start of pydantic-ai's message once the output retries (schema or validator) are used up.
@@ -41,7 +43,7 @@ def line(event: BaseModel) -> str:
     """Serialize one stream event as an NDJSON line.
 
     Args:
-        event: A stream event from ``app.schemas``.
+        event: A stream event from ``kitzur_contracts.ai_stream``.
 
     Returns:
         The event as compact JSON followed by a newline.
@@ -85,7 +87,7 @@ def lecture_prompt(body: LectureAnswerRequest) -> str:
     Returns:
         The user prompt, one ``[ref | time | speaker] text`` line per excerpt.
     """
-    lines = [f"[{s.ref} | {s.time} | {s.speaker}] {s.text}" for s in body.segments]
+    lines = [f"[{s.ref} | {s.time} | {SPEAKER_LABELS[s.speaker]}] {s.text}" for s in body.segments]
     return f"שאלה: {body.question}\n\nקטעי הרצאה:\n" + "\n".join(lines)
 
 
@@ -152,13 +154,13 @@ async def lecture_answer_events(body: LectureAnswerRequest) -> AsyncIterator[str
         # provider faults that a later attempt can survive.
         if exc.message.startswith(OUTPUT_RETRIES_EXHAUSTED):
             logger.exception("lecture answer failed validation")
-            failure = Failed(detail="model output validation failed", code="validation")
+            failure = Failed(detail="model output validation failed", code=FailureCode.VALIDATION)
         else:
             logger.exception("lecture answer got an unusable model response")
-            failure = Failed(detail="unusable model response", code="provider")
+            failure = Failed(detail="unusable model response", code=FailureCode.PROVIDER)
     except Exception:
         logger.exception("lecture answer run failed")
-        failure = Failed(detail="model run failed", code="provider")
+        failure = Failed(detail="model run failed", code=FailureCode.PROVIDER)
     else:
         yield line(LectureResult(**output.model_dump()))
         return
@@ -185,7 +187,7 @@ async def answer_general(body: GeneralAnswerRequest) -> StreamingResponse:
         body: The student question.
 
     Returns:
-        An NDJSON stream of ``app.schemas.StreamEvent`` lines.
+        An NDJSON stream of ``kitzur_contracts.ai_stream.StreamEvent`` lines.
     """
     return StreamingResponse(general_answer_events(body.question), media_type=NDJSON)
 
@@ -198,6 +200,6 @@ async def answer_lecture(body: LectureAnswerRequest) -> StreamingResponse:
         body: The student question and the retrieved lecture excerpts.
 
     Returns:
-        An NDJSON stream of ``app.schemas.LectureStreamEvent`` lines.
+        An NDJSON stream of ``kitzur_contracts.ai_stream.LectureStreamEvent`` lines.
     """
     return StreamingResponse(lecture_answer_events(body), media_type=NDJSON)

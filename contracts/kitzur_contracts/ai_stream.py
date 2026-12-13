@@ -1,15 +1,18 @@
-"""The HTTP contract: request bodies and the NDJSON stream events."""
+"""The backend to AI service HTTP contract: request bodies and the NDJSON stream events."""
 
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-QUESTION_MAX = 500
-SEGMENT_REF_MAX = 20
-SEGMENT_TEXT_MAX = 2000
-MAX_SEGMENTS = 10
-MAX_CITATIONS = 3
-QUOTE_MAX = 120
+from kitzur_contracts.enums import FailureCode, SpeakerRole
+from kitzur_contracts.limits import (
+    MAX_SEGMENTS,
+    QUESTION_MAX,
+    QUOTE_MAX,
+    SEGMENT_REF_MAX,
+    SEGMENT_TEXT_MAX,
+    SEGMENT_TIME_MAX,
+)
 
 
 class GeneralAnswerRequest(BaseModel):
@@ -26,8 +29,8 @@ class LectureSegmentInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ref: str = Field(min_length=1, max_length=SEGMENT_REF_MAX)
-    time: str = Field(min_length=1, max_length=20)
-    speaker: str = Field(min_length=1, max_length=40)
+    time: str = Field(min_length=1, max_length=SEGMENT_TIME_MAX)
+    speaker: SpeakerRole
     text: str = Field(min_length=1, max_length=SEGMENT_TEXT_MAX)
 
 
@@ -134,9 +137,7 @@ class Failed(BaseModel):
     type: Literal["error"] = "error"
     detail: str
     # Left out of the JSON when unset, so /answer/general errors keep their original shape.
-    code: Literal["provider", "validation"] | None = Field(
-        default=None, exclude_if=lambda code: code is None
-    )
+    code: FailureCode | None = Field(default=None, exclude_if=lambda code: code is None)
 
 
 StreamEvent = Annotated[Started | Progress | Result | Failed, Field(discriminator="type")]
