@@ -250,14 +250,19 @@
   pointer-events: all;
 }
 
-.kh-status-todo {
+/* The [data-disabled] form matches Mantine's disabled input rule, so a status keeps its colour
+   while its update is saving. */
+.kh-status-todo,
+.kh-status-todo[data-disabled] {
   color: var(--kh-text);
 }
 
-.kh-status-doing {
+.kh-status-doing,
+.kh-status-doing[data-disabled] {
   color: var(--kh-accent);
 }
 
-.kh-status-done {
+.kh-status-done,
+.kh-status-done[data-disabled] {
   color: var(--kh-muted);
 }

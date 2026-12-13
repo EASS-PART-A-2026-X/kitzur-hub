@@ -5,7 +5,8 @@ from app.pipelines.ask_lecture import ask_lecture
 from app.pipelines.general_answer import general_answer
 from app.pipelines.registry import Pipeline
 
-# Above the AI client's stream gap timeout plus a validator retry, below the queue lease.
+# Above the AI client's stream gap timeout plus a validator retry. It may exceed the queue
+# lease, because every recorded event renews the lease.
 PIPELINE_TIMEOUT_SECONDS = 120
 
 PIPELINES: dict[JobKind, Pipeline] = {

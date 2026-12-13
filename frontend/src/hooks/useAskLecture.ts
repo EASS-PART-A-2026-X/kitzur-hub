@@ -14,6 +14,7 @@ import {
   SSE_RECONNECT_MAX_MS,
   SSE_RECONNECT_MS,
 } from "../config/constants";
+import { isRecord } from "../lib/guards";
 
 /** Event types that end a job's stream; a test checks these and the progress ones cover all. */
 export const TERMINAL_EVENTS = [
@@ -135,7 +136,7 @@ function applyStep(progress: JobProgress, step: JobStep): JobProgress {
  * @returns True when `value.type` is a progress event type.
  */
 function isStep(value: unknown): value is JobStep {
-  if (typeof value !== "object" || value === null || !("type" in value)) return false;
+  if (!isRecord(value) || !("type" in value)) return false;
   const progress: readonly unknown[] = PROGRESS_EVENTS;
   return progress.includes(value.type);
 }
@@ -149,7 +150,7 @@ function isStep(value: unknown): value is JobStep {
 function parseStep(raw: string): JobStep | null {
   try {
     const body: unknown = JSON.parse(raw);
-    if (typeof body !== "object" || body === null || !("data" in body)) return null;
+    if (!isRecord(body) || !("data" in body)) return null;
     return isStep(body.data) ? body.data : null;
   } catch {
     return null;

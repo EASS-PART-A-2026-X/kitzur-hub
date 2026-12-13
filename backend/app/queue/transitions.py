@@ -21,7 +21,7 @@ from app.queue.errors import LeaseLost
 from app.queue.lease import Lease, lease_fence
 from app.queue.settings import Clock, QueueSettings
 
-# Retry n waits BACKOFF_BASE ** n seconds: 2, 4, 8 with the default three attempts.
+# Retry n waits BACKOFF_BASE ** n seconds: 2 then 4 with the default three attempts.
 BACKOFF_BASE = 2
 
 
