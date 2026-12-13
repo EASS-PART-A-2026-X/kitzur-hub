@@ -8,13 +8,8 @@ by construction instead of by a blacklist.
 import json
 from typing import Any
 
-from app.importers.common import (
-    RawSegment,
-    RawTranscript,
-    TranscriptError,
-    hms_to_sec,
-    parse_loose_date,
-)
+from app.importers.common import RawSegment, RawTranscript, TranscriptError
+from app.importers.parsing import hms_to_sec, parse_loose_date
 
 
 def _segment(item: Any) -> RawSegment | None:

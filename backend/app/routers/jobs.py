@@ -4,24 +4,18 @@ import asyncio
 from collections.abc import AsyncGenerator
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Header
 from fastapi import status as http_status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import Engine
 from sqlmodel import Session, col, select
 
-from app.ai_client import AIFactoryDep, AIServiceUnavailable
-from app.deps import Limit, Offset, SessionDep, get_or_404
+from app.deps import Limit, Offset, RequireAI, SessionDep, get_or_404
 from app.job_payloads import GeneralAnswerInput, JobPublic, job_public
-from app.models import (
-    GeneralAnswerCreate,
-    Job,
-    JobEvent,
-    JobEventPublic,
-    JobKind,
-    JobStatus,
-)
-from app.queue import FINISHED, QueueFull, enqueue
+from app.models.job import GeneralAnswerCreate, Job, JobEvent, JobEventPublic, JobKind, JobStatus
+from app.queue.enqueue import enqueue
+from app.queue.settings import FINISHED
+from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -83,48 +77,40 @@ def list_jobs(
 )
 def create_general_answer(
     body: GeneralAnswerCreate,
-    request: Request,
-    make_ai: AIFactoryDep,
+    require_ai: RequireAI,
+    engine: EngineDep,
+    queue_settings: QueueSettingsDep,
+    clock: ClockDep,
+    workers: WorkersDep,
 ) -> JobPublic:
     """Enqueue a job that fetches a short general (non-lecture) answer.
 
     Args:
         body: The question.
-        request: Current request (its app owns the engine, queue settings, and workers).
-        make_ai: Opens an AI service client.
+        require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
+        engine: The app's database engine.
+        queue_settings: The app's queue settings.
+        clock: The app's clock.
+        workers: The app's worker pool, woken after the enqueue.
 
     Returns:
         The queued job; follow it at ``/jobs/{id}/events``.
 
     Raises:
-        HTTPException: 503 when the AI service is down, or 429 when the queue is full.
+        AIServiceUnavailable: The AI service is down (503).
+        QueueFull: The queue is full (429).
     """
-    ai = make_ai()
-    try:
-        ai.health()
-    except AIServiceUnavailable as exc:
-        raise HTTPException(
-            http_status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI service unavailable"
-        ) from exc
-    finally:
-        ai.close()
+    require_ai()
 
-    try:
-        job = enqueue(
-            request.app.state.engine,
-            JobKind.GENERAL_ANSWER,
-            GeneralAnswerInput(question=body.question),
-            request.app.state.queue_settings,
-            request.app.state.clock,
-        )
-    except QueueFull as exc:
-        raise HTTPException(
-            http_status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Job queue is full, try again soon",
-            headers={"Retry-After": "5"},
-        ) from exc
+    job = enqueue(
+        engine,
+        JobKind.GENERAL_ANSWER,
+        GeneralAnswerInput(question=body.question),
+        queue_settings,
+        clock,
+    )
 
-    request.app.state.workers.wake()
+    workers.wake()
     return job_public(job)
 
 
@@ -214,7 +200,7 @@ async def event_stream(
 def follow_job(
     job_id: int,
     session: SessionDep,
-    request: Request,
+    engine: EngineDep,
     last_event_id: Annotated[int, Header(ge=0)] = 0,
 ) -> EventStreamResponse:
     """Stream a job's progress as Server-Sent Events.
@@ -226,7 +212,7 @@ def follow_job(
     Args:
         job_id: Job id.
         session: Open session.
-        request: Current request (its app owns the engine).
+        engine: The app's database engine, read by the stream after this session closes.
         last_event_id: ``seq`` of the last event the client already has.
 
     Returns:
@@ -234,6 +220,6 @@ def follow_job(
     """
     get_or_404(session, Job, job_id)
     return EventStreamResponse(
-        event_stream(request.app.state.engine, job_id, last_event_id),
+        event_stream(engine, job_id, last_event_id),
         headers=SSE_HEADERS,
     )

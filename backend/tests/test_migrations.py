@@ -20,6 +20,8 @@ from tests.conftest import COURSE
 BASELINE_FILE = Path(__file__).resolve().parents[1] / "migrations" / "versions" / "0001_baseline.py"
 # Virtual table and its shadow tables are created by raw DDL, not by SQLModel metadata.
 FTS_TABLES = ("segment_fts",)
+# The only tables an EX1 database has: later stages added the rest with create_all.
+EX1_TABLES = ("course", "lecture", "task")
 
 
 def baseline_fts_ddl() -> str:
@@ -63,7 +65,7 @@ def test_new_database_upgrades_to_head(db_url: str) -> None:
         assert "segment_fts" in inspect(engine).get_table_names()
 
 
-def test_existing_database_is_stamped_then_upgraded(tmp_path: Path) -> None:
+def test_existing_database_is_adopted_then_upgraded(tmp_path: Path) -> None:
     """A database made before Alembic keeps its rows and ends at the head revision."""
     with engine_for(f"sqlite:///{tmp_path / 'old.db'}") as engine:
         SQLModel.metadata.create_all(engine)
@@ -76,6 +78,25 @@ def test_existing_database_is_stamped_then_upgraded(tmp_path: Path) -> None:
         upgrade_database(engine)
 
         assert current_revision(engine) == head_revision()
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT name FROM course")).scalar_one() == "EASS"
+
+
+def test_database_older_than_later_tables_gets_them(tmp_path: Path) -> None:
+    """An EX1-era database (courses, lectures and tasks only) gains the tables added later."""
+    early = [SQLModel.metadata.tables[name] for name in EX1_TABLES]
+    with engine_for(f"sqlite:///{tmp_path / 'ex1.db'}") as engine:
+        SQLModel.metadata.create_all(engine, tables=early)
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO course (name, code, semester) VALUES ('EASS', 'EASS-X', '2027A')")
+            )
+
+        upgrade_database(engine)
+
+        assert current_revision(engine) == head_revision()
+        tables = set(inspect(engine).get_table_names())
+        assert {"job", "jobevent", "question", "attempt", "material", "segment_fts"} <= tables
         with engine.connect() as conn:
             assert conn.execute(text("SELECT name FROM course")).scalar_one() == "EASS"
 

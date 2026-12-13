@@ -4,9 +4,11 @@ Small internal FastAPI service that runs Pydantic AI agents. It never touches SQ
 
 ## Where things live
 
-- `app/main.py`: HTTP endpoints (`/health`, `POST /answer/general`, `POST /answer/lecture`) and NDJSON streaming.
-- `app/agents.py`: Pydantic AI agent definitions (`general_agent`, grounded `lecture_agent` with its citation validator) and `AI_MODEL` selection.
-- `app/schemas.py`: request models and the stream event contracts (`Started`, `Progress`, `Result`, `Failed`, plus `ValidatorRetry` and `LectureResult` for lectures).
+- `app/main.py`: HTTP endpoints (`/health`, `POST /answer/general`, `POST /answer/lecture`).
+- `app/streams.py`: runs an agent and turns it into NDJSON stream events.
+- `app/agents/`: Pydantic AI agent definitions (`general.py`, and `lecture.py` with its citation validator).
+- `app/settings.py`: `AI_MODEL` selection and per-agent model settings; `app/offline.py`: the keyless offline model.
+- `contracts/kitzur_contracts/ai_stream.py` (shared package): request models and the stream event contracts (`Started`, `Progress`, `Result`, `Failed`, plus `ValidatorRetry` and `LectureResult` for lectures).
 
 ## How it works
 

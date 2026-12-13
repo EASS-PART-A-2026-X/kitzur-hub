@@ -4,13 +4,9 @@ from datetime import UTC, datetime
 from pathlib import PurePath
 
 from app.importers import kitzur_md, txt, vtt, zoom_json
-from app.importers.common import (
-    NormalizedTranscript,
-    TranscriptError,
-    UnsupportedFormatError,
-    normalize,
-)
-from app.models import Lecture, SourceFormat
+from app.importers.common import NormalizedTranscript, TranscriptError, UnsupportedFormatError
+from app.importers.normalize import normalize
+from app.models.lecture import Lecture, SourceFormat
 
 PARSERS = {
     ".md": (SourceFormat.KITZUR_MD, kitzur_md.parse),

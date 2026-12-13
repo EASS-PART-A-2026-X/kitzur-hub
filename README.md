@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-65%25%20%2824%2F37%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 8/21 · next: R2 Refactor R2 structure: files within size limits, one concern each, shared dependencies and error handlers
+[![progress](https://img.shields.io/badge/progress-68%25%20%2825%2F37%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 9/21 · next: R3 Refactor R3 cleanup: named constants, settings, errors and prompts modules, tokens, typed frontend
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -148,13 +148,13 @@ Each guard below was removed once to confirm that a test fails without it.
 | An AI stream without a result is rejected (`ai_client.py`) | `test_ai_client.py` |
 | A route changed without re-exporting the schema (`scripts/export_openapi.py`) | CI step "OpenAPI schema matches the code" |
 | Every pipeline step records its event (`pipelines.py`: dropping `chars_received`) | `test_pipelines.py`, `test_jobs.py` (exact sequence) |
-| Lease fencing checks both `attempt` and `worker` (`queue.py`) | `test_queue.py` (stale-worker same-name and other-name tests) |
+| Lease fencing checks both `attempt` and `worker` (`queue/lease.py`) | `test_queue_transitions.py` (stale-worker same-name and other-name tests) |
 | An unhandled pipeline crash fails the job without killing the worker (`worker.py`) | `test_worker.py` (`test_crash_fails_the_job_and_the_loop_survives`) |
 | Startup recovers jobs left running by a prior boot (`main.py` lifespan) | `test_jobs.py` (`test_restart_recovers_unfinished_jobs`) |
 | A failed model run ends the stream with an `error` event (`ai-service/app/main.py`) | `test_general_answer.py` |
 | Hallucinated citation refs are rejected by the backend (`pipelines.py`) | `test_ask_lecture.py` (`test_hallucinated_citation_fails_the_job`) |
-| SSE progress resets on a new attempt, 429 maps to `rate_limited`, deep link expands paging (`useAskLecture.ts`, `errors.ts`, `LecturePage.tsx`) | `ask-lecture.test.tsx`, `errors.test.tsx`, `lectures.test.tsx` |
-| An invented citation quote is dropped, and an answer left with none fails (`pipelines.py`); the AI service retries it first (`ai-service/app/agents.py`) | `test_ask_lecture.py` (`test_answer_whose_only_quote_is_invented_is_rejected`), `test_lecture_answer.py` (`test_invented_quote_triggers_one_validator_retry`) |
+| SSE progress resets on a new attempt, 429 maps to `rate_limited`, deep link expands paging (`useAskLecture.ts`, `errors.ts`, `LectureView.tsx`) | `ask-lecture.test.tsx`, `errors.test.tsx`, `lectures.test.tsx` |
+| An invented citation quote is dropped, and an answer left with none fails (`pipelines/citations.py`); the AI service retries it first (`ai-service/app/agents/lecture.py`) | `test_ask_lecture.py` (`test_answer_whose_only_quote_is_invented_is_rejected`), `test_lecture_answer.py` (`test_invented_quote_triggers_one_validator_retry`) |
 | One active question per course, enforced by the server (`queue.py` `one_per_course`) | `test_ask_lecture.py` (`test_second_question_while_one_is_active_is_409`) |
 | An empty general answer fails the job (`pipelines.py`) | `test_ask_lecture.py` (`test_empty_general_answer_fails_the_job`) |
 | Only spent output retries are `validation`; other model faults are `provider` (`ai-service/app/main.py`) | `test_lecture_answer.py` (`test_filtered_or_garbled_response_is_a_provider_error`) |
@@ -194,7 +194,7 @@ line that breaks the contract becomes 502.
 
 ### Jobs and the queue
 
-Slow AI work runs from a durable SQLite queue (`Job` + append-only `JobEvent`, WAL mode with `busy_timeout=5000`), worked by a bounded pool of daemon threads (`app/queue.py`, `app/worker.py`, `app/pipelines.py`). `POST` returns `202` with the queued job (or `503` at once when the AI service is down, or `429` with `Retry-After: 5` when the queue reaches `JOB_QUEUE_MAX`). Workers claim jobs atomically, renew their lease on every event, and fence every queue write by `(worker, attempt)` so a slow or stale worker can never overwrite a reclaimed job.
+Slow AI work runs from a durable SQLite queue (`Job` + append-only `JobEvent`, WAL mode with `busy_timeout=5000`), worked by a bounded pool of daemon threads (`app/queue/`, `app/worker.py`, `app/pipelines/`). `POST` returns `202` with the queued job (or `503` at once when the AI service is down, or `429` with `Retry-After: 5` when the queue reaches `JOB_QUEUE_MAX`). Workers claim jobs atomically, renew their lease on every event, and fence every queue write by `(worker, attempt)` so a slow or stale worker can never overwrite a reclaimed job.
 
 Transient failures on retry-safe pipelines schedule a retry with exponential backoff (`2 ** attempt` seconds, up to `JOB_MAX_ATTEMPTS`). Expired leases are swept back to `queued` (or `failed` for non-retry-safe kinds). On startup, prior-boot `running` jobs are recovered immediately when `JOB_RECOVER_ON_STARTUP=true` instead of waiting for the lease timeout. `GET /jobs` lists jobs newest first (filterable by `course_id` and `status`), and `GET /health/jobs` reports `workers_alive`, `queued`, `running`, and `oldest_queued_seconds`.
 

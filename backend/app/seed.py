@@ -8,7 +8,9 @@ from sqlalchemy import Engine
 from sqlmodel import Session, select
 
 from app.importers import build_lecture
-from app.models import Course, CourseCreate, Question, QuestionCreate, Task, TaskCreate, TaskKind
+from app.models.course import Course, CourseCreate
+from app.models.question import Question, QuestionCreate
+from app.models.task import Task, TaskCreate, TaskKind
 
 SEED_DIR = Path(__file__).parent / "seed_data"
 

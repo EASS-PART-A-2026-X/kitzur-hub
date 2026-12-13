@@ -9,12 +9,12 @@ from sqlalchemy.sql.elements import Label
 from sqlmodel import Session, col, select
 
 from app.deps import Limit, Offset, SessionDep, get_or_404
-from app.models import (
+from app.models.course import Course
+from app.models.lecture import Lecture
+from app.models.question import (
     Attempt,
     AttemptCreate,
     AttemptResult,
-    Course,
-    Lecture,
     PracticeSummary,
     Question,
     QuestionCreate,

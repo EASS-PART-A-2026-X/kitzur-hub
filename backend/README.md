@@ -5,32 +5,34 @@ FastAPI + SQLModel + SQLite. This is the only service allowed to touch the datab
 ## Where things live
 
 - `app/main.py`: app factory (`create_app`), lifespan startup/shutdown, `/health`, `/health/ai`, `/health/jobs`.
+- `app/state.py`: the services each app owns (engine, queue settings, clock, workers) and the typed dependencies routes use to get them.
+- `app/errors.py`: one exception handler each for a full queue (429), an active course question (409) and a down AI service (503).
 - `app/db.py`: SQLite engine setup (WAL mode, `busy_timeout=5000`, `foreign_keys=ON`, `synchronous=NORMAL`).
-- `app/models.py`: tables and request/response schemas (`Base` -> table / `Create` / `Update` / `Public`).
+- `app/models/`: tables and request/response schemas, one module per resource (`Base` -> table / `Create` / `Update` / `Public`).
 - `app/routers/`: HTTP endpoints (courses, lectures, tasks, materials, questions, jobs, ask).
-- `app/search.py`: lecture search over the `segment_fts` table (details below).
+- `app/search/`: lecture search over the `segment_fts` table: tokenizing, index sync, ranking, excerpts (details below).
 - `app/importers/` and `app/materials.py`: transcript parsers (`.md`, `.json`, `.vtt`, `.txt`) and material extraction (`.pdf`, `.txt`, `.md`). Slow PDF parsing runs in a thread pool so it never blocks the event loop.
 - `app/ai_client.py`: talks to `ai-service` over NDJSON and maps outages/timeouts/5xx to 503 and broken output to 502.
-- `app/queue.py`, `app/pipelines.py`, `app/worker.py`: the durable job queue (details below).
+- `app/queue/`, `app/pipelines/`, `app/worker.py`: the durable job queue (details below).
 
 ## Ask the lecture (search + `ask_lecture` pipeline)
 
 `POST /courses/{id}/ask` queues an `ask_lecture` job. The pipeline answers only from what the lecturer said, or says the lectures did not cover it.
 
-- **Search (`app/search.py`):** `segment_fts` is an SQLite FTS5 table with the `trigram` tokenizer, so `דוקר` also finds `בדוקר` and `דוקרים`. It is filled on import and seed, backfilled on startup for older databases, and cleared by hand on lecture and course delete (FTS5 tables ignore `ON DELETE CASCADE`). Questions lose stop words and run as a BM25-ranked `OR` query. Two-letter terms like `AI` fall back to a whole-word scan.
+- **Search (`app/search/`):** `segment_fts` is an SQLite FTS5 table with the `trigram` tokenizer, so `דוקר` also finds `בדוקר` and `דוקרים`. It is filled on import and seed, backfilled on startup for older databases, and cleared by hand on lecture and course delete (FTS5 tables ignore `ON DELETE CASCADE`). Questions lose stop words and run as a BM25-ranked `OR` query. Two-letter terms like `AI` fall back to a whole-word scan.
 - **Small prompts:** at most 5 segments and 4,500 characters. Segments over 900 characters are cut to a window around the match.
-- **Pipeline (`app/pipelines.py`):** no hits skips the grounded call and asks `/answer/general`. Otherwise the segments go to `/answer/lecture` as `S1`..`S5`.
+- **Pipeline (`app/pipelines/ask_lecture.py`):** no hits skips the grounded call and asks `/answer/general`. Otherwise the segments go to `/answer/lecture` as `S1`..`S5`.
 - **Citation validator (`validate_lecture_result`):** the backend's final check. A ref that was never sent fails the job (`invalid_citation`). A quote that is not in the excerpt is replaced by real lecture text. An unsupported answer is always saved with no citations. AI-side validation failures are bad output, so the job is not retried.
 
 ## How the job queue works
 
 AI calls can take 1-3 minutes, so we cannot hold an HTTP request open or spawn unlimited FastAPI `BackgroundTasks` (too many requests would melt the server, and a restart would leave jobs stuck). We also did not want to add Redis or Celery for a small SQLite app.
 
-Instead, the `job` table in SQLite **is** the queue. Three files split the work cleanly:
+Instead, the `job` table in SQLite **is** the queue. Three parts split the work cleanly:
 
-1. **`app/queue.py` (the only writer of job state):**
+1. **`app/queue/` (the only writer of job state):**
    Handles enqueueing, claiming, renewing leases, completing, retrying, sweeping stuck jobs, and queue stats. Nothing else mutates `Job.status` or lease columns.
-2. **`app/pipelines.py` (the recipes):**
+2. **`app/pipelines/` (the recipes, listed in `catalog.py`):**
    Maps each `JobKind` to a function, whether it is safe to retry (`retry_safe`), and its timeout. Each recipe gets a `Context` with `ctx.engine` (for reading course/lecture data) and `ctx.event(...)` (to record real progress steps). When finished, it returns a `PipelineResult` with an optional `on_commit(session)` callback so new domain rows save in the exact same transaction as `Job.DONE`.
 3. **`app/worker.py` (the workers):**
    A fixed pool of daemon threads (`JOB_WORKERS=2` by default) started in the FastAPI lifespan. At most 2 jobs run at once; everything else waits in line.

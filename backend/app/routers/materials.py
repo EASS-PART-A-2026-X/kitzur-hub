@@ -10,8 +10,8 @@ from sqlmodel import col, select
 
 from app.deps import Limit, Offset, SessionDep, get_or_404
 from app.materials import MaterialError, UnsupportedMaterialError, extract_material
-from app.models import (
-    Course,
+from app.models.course import Course
+from app.models.material import (
     Material,
     MaterialDetail,
     MaterialKind,

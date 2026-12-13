@@ -12,13 +12,10 @@ from pydantic_ai.exceptions import ContentFilterError
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 
-from app.agents import (
-    OFFLINE_UNSUPPORTED_MARKER,
-    build_model_settings,
-    lecture_agent,
-    resolve_model_name,
-)
-from app.main import lecture_prompt
+from app.agents.lecture import lecture_agent
+from app.offline import OFFLINE_UNSUPPORTED_MARKER
+from app.settings import build_model_settings, resolve_model_name
+from app.streams import lecture_prompt
 
 EVENTS = TypeAdapter(LectureStreamEvent)
 SEGMENTS = [

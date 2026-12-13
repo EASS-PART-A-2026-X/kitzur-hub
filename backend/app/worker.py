@@ -11,20 +11,15 @@ from sqlalchemy import Engine
 
 from app.ai_client import AIClient
 from app.events import FailureReason
-from app.models import JobKind
-from app.pipelines import PIPELINES, Context, JobError
-from app.queue import (
-    Clock,
-    Lease,
-    LeaseLost,
-    QueueSettings,
-    claim,
-    complete,
-    recover_previous_boots,
-    retry_or_fail,
-    sweep_expired,
-    utcnow,
-)
+from app.models.job import JobKind
+from app.pipelines.catalog import PIPELINES
+from app.pipelines.registry import Context, JobError
+from app.queue.enqueue import claim
+from app.queue.errors import LeaseLost
+from app.queue.lease import Lease
+from app.queue.recovery import recover_previous_boots, sweep_expired
+from app.queue.settings import Clock, QueueSettings, utcnow
+from app.queue.transitions import complete, retry_or_fail
 
 logger = logging.getLogger(__name__)
 

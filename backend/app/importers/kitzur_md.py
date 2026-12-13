@@ -11,13 +11,8 @@ Shape (see Kitzur ``lib/transcript.js`` toMarkdown):
 
 import re
 
-from app.importers.common import (
-    RawSegment,
-    RawTranscript,
-    TranscriptError,
-    hms_to_sec,
-    parse_loose_date,
-)
+from app.importers.common import RawSegment, RawTranscript, TranscriptError
+from app.importers.parsing import hms_to_sec, parse_loose_date
 
 BLOCK = re.compile(r"^\*\*\[(?P<ts>[\d:.]+)\]\s*(?P<name>[^*]*?):\*\*\s*(?P<text>.*)$")
 TITLE = re.compile(r"^#\s+(.+)$")

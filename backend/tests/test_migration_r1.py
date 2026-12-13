@@ -13,7 +13,7 @@ from app.db import make_engine
 from app.job_payloads import AskLectureJobPublic, GeneralAnswerJobPublic
 from app.main import create_app
 from app.migrate import alembic_config, upgrade_database
-from app.models import JobEventPublic
+from app.models.job import JobEventPublic
 
 FIXTURE = Path(__file__).parent / "fixtures" / "pre_r1.sql"
 HEBREW = {"מרצה", "סטודנט/ית", "לא ידוע"}

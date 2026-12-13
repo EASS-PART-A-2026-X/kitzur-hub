@@ -3,17 +3,20 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import FastAPI
 
-from app.ai_client import AIClient, AIFactoryDep, AIServiceUnavailable, get_ai_factory
+from app.ai_client import AIClient, get_ai_factory
 from app.db import database_url, make_engine
+from app.deps import RequireAI
+from app.errors import register_error_handlers
 from app.migrate import upgrade_database
-from app.models import JobsHealth
-from app.queue import Clock, QueueSettings, utcnow
-from app.queue import stats as queue_stats
+from app.models.job import JobsHealth
+from app.queue.settings import Clock, QueueSettings, utcnow
+from app.queue.stats import stats as queue_stats
 from app.routers import ask, courses, jobs, lectures, materials, questions, tasks
-from app.search import ensure_search_index
+from app.search.index import ensure_search_index
 from app.seed import seed
+from app.state import AppState, ClockDep, EngineDep, WorkersDep
 from app.worker import WorkerPool
 
 
@@ -63,15 +66,15 @@ def create_app(
         if start_workers:
             workers.start()
 
-        app.state.engine = engine
-        app.state.queue_settings = settings
-        app.state.clock = clock
-        app.state.workers = workers
+        app.state.services = AppState(
+            engine=engine, queue_settings=settings, clock=clock, workers=workers
+        )
         yield
         workers.stop()
         engine.dispose()
 
     app = FastAPI(title="Kitzur Hub API", version="0.1.0", lifespan=lifespan)
+    register_error_handlers(app)
 
     @app.get("/health", tags=["health"])
     def health() -> dict[str, str]:
@@ -83,45 +86,36 @@ def create_app(
         return {"status": "ok"}
 
     @app.get("/health/ai", tags=["health"])
-    def health_ai(make_ai: AIFactoryDep) -> dict[str, str]:
+    def health_ai(require_ai: RequireAI) -> dict[str, str]:
         """Report whether the AI service answers, without touching the database.
 
         Args:
-            make_ai: Opens an AI service client.
+            require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
 
         Returns:
             ``{"status": "ok"}`` when the AI service is up.
 
         Raises:
-            HTTPException: 503 when the AI service is down or slow.
+            AIServiceUnavailable: The AI service is down or slow (503).
         """
-        ai = make_ai()
-        try:
-            ai.health()
-        except AIServiceUnavailable as exc:
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI service unavailable"
-            ) from exc
-        finally:
-            ai.close()
+        require_ai()
         return {"status": "ok"}
 
     @app.get("/health/jobs", tags=["health"], response_model=JobsHealth)
-    def health_jobs(request: Request) -> JobsHealth:
+    def health_jobs(engine: EngineDep, clock: ClockDep, workers: WorkersDep) -> JobsHealth:
         """Report worker pool liveness and queue depth metrics.
 
         Args:
-            request: Current request (its app owns the engine, clock, and workers).
+            engine: The app's database engine.
+            clock: The app's clock.
+            workers: The app's worker pool.
 
         Returns:
             Live worker count, queued/running job counts, and oldest queued job age.
         """
-        queued, running, oldest = queue_stats(
-            request.app.state.engine,
-            request.app.state.clock,
-        )
+        queued, running, oldest = queue_stats(engine, clock)
         return JobsHealth(
-            workers_alive=request.app.state.workers.alive(),
+            workers_alive=workers.alive(),
             queued=queued,
             running=running,
             oldest_queued_seconds=oldest,

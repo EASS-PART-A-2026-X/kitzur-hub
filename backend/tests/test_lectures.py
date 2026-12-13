@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from kitzur_contracts.enums import SpeakerRole
 from sqlmodel import Session
 
-from app.models import Lecture, Segment, SourceFormat
+from app.models.lecture import Lecture, Segment, SourceFormat
 
 SEGMENTS = [
     Segment(start_sec=0, end_sec=30, speaker=SpeakerRole.LECTURER, text="שלום לכולם"),
@@ -38,7 +38,7 @@ def insert_lecture(client: TestClient, course_id: int, title: str = "שיעור 
         sha256=title.encode().hex().ljust(64, "0")[:64],
         created_at=datetime.now(UTC),
     )
-    with Session(client.app.state.engine) as session:
+    with Session(client.app.state.services.engine) as session:
         session.add(lecture)
         session.commit()
         return lecture.id

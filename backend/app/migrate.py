@@ -4,11 +4,9 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine, inspect
+from sqlalchemy import Engine
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
-BASELINE = "0001"
-VERSION_TABLE = "alembic_version"
 
 
 def alembic_config() -> Config:
@@ -25,10 +23,11 @@ def alembic_config() -> Config:
 def upgrade_database(engine: Engine) -> None:
     """Bring a database to the newest schema.
 
-    Developer note: databases created before Alembic (``create_all``) already hold the
-    baseline schema but no ``alembic_version`` table, so they are stamped at the baseline
-    first instead of having it applied again. On SQLite the write lock is taken up front
-    (``BEGIN IMMEDIATE``), so two processes starting together cannot both decide to stamp.
+    Developer note: databases created before Alembic (``create_all``) have no
+    ``alembic_version`` table and may hold only part of the baseline schema, so the baseline
+    revision creates just the tables that are missing and keeps the rest. On SQLite the write
+    lock is taken up front (``BEGIN IMMEDIATE``), so two processes starting together cannot
+    both migrate.
 
     Args:
         engine: Engine bound to the database to upgrade.
@@ -38,8 +37,5 @@ def upgrade_database(engine: Engine) -> None:
         if engine.dialect.name == "sqlite":
             connection.exec_driver_sql("BEGIN IMMEDIATE")
         config.attributes["connection"] = connection
-        tables = set(inspect(connection).get_table_names())
-        if tables and VERSION_TABLE not in tables:
-            command.stamp(config, BASELINE)
         command.upgrade(config, "head")
         connection.commit()

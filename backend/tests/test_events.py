@@ -10,8 +10,10 @@ from sqlmodel import Session, SQLModel, col, select
 from app.db import make_engine
 from app.events import CharsReceived, FailureReason, JobEventType, RetryScheduled
 from app.job_payloads import GeneralAnswerInput
-from app.models import JobEvent, JobEventPublic, JobKind
-from app.queue import QueueSettings, claim, enqueue, retry_or_fail
+from app.models.job import JobEvent, JobEventPublic, JobKind
+from app.queue.enqueue import claim, enqueue
+from app.queue.settings import QueueSettings
+from app.queue.transitions import retry_or_fail
 from app.routers.jobs import sse
 from tests.conftest import FakeClock
 

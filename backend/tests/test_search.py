@@ -10,8 +10,12 @@ from sqlalchemy import Engine, text
 from sqlmodel import Session
 
 from app.main import create_app
-from app.models import Course, Lecture, Segment, SourceFormat
-from app.search import format_time, index_lecture, search_segments, tokenize
+from app.models.course import Course
+from app.models.lecture import Lecture, Segment, SourceFormat
+from app.search.excerpt import format_time
+from app.search.index import index_lecture
+from app.search.retrieve import search_segments
+from app.search.tokenize import tokenize
 from tests.conftest import COURSE
 
 
@@ -25,7 +29,7 @@ def engine_of(client: TestClient) -> Engine:
         The engine created during lifespan startup.
     """
     assert isinstance(client.app, FastAPI)
-    return client.app.state.engine
+    return client.app.state.services.engine
 
 
 def add_lecture(

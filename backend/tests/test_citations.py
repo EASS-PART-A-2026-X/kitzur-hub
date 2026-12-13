@@ -1,0 +1,68 @@
+"""The citation validator on its own: quote matching, deduplication and malformed results."""
+
+import pytest
+from kitzur_contracts.ai_stream import Citation as LectureCitation
+from kitzur_contracts.ai_stream import LectureResult
+from kitzur_contracts.enums import SpeakerRole
+from kitzur_contracts.limits import QUOTE_MAX
+from kitzur_contracts.quotes import grounded_quote
+
+from app.pipelines.citations import validate_lecture_result
+from app.pipelines.registry import JobError
+from app.search.retrieve import RetrievedSegment
+from tests.ask_helpers import EXCERPT
+
+
+def test_faithful_quote_survives_spacing_and_ellipses() -> None:
+    """A real quote with extra spaces and ellipses is kept, normalized."""
+    assert grounded_quote(" ...מריץ   קונטיינרים... ", EXCERPT) == "מריץ קונטיינרים"
+
+
+SEGMENT = RetrievedSegment(
+    lecture_id=1,
+    lecture_title="שיעור",
+    seg_index=3,
+    start_sec=180.0,
+    end_sec=230.0,
+    speaker=SpeakerRole.LECTURER,
+    excerpt="..." + "א" * 200 + "...",
+)
+
+
+def test_validator_dedupes_and_trims_quotes() -> None:
+    """Two refs to the same segment become one citation; a quote at the contract limit is kept."""
+    raw = LectureResult(
+        type="result",
+        supported=True,
+        answer="תשובה",
+        citations=[
+            LectureCitation(segment_ref="S1", quote="א" * QUOTE_MAX),
+            LectureCitation(segment_ref="S2", quote="ב"),
+        ],
+    )
+
+    result, _ = validate_lecture_result(raw, {"S1": SEGMENT, "S2": SEGMENT})
+
+    assert len(result.citations) == 1
+    assert result.citations[0].quote == "א" * QUOTE_MAX
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        LectureResult(type="result", supported=True, answer="תשובה", citations=[]),
+        LectureResult(
+            type="result",
+            supported=True,
+            answer=" ",
+            citations=[LectureCitation(segment_ref="S1", quote="q")],
+        ),
+        LectureResult(type="result", supported=False, general_answer=" "),
+    ],
+)
+def test_validator_rejects_malformed_results(raw: LectureResult) -> None:
+    """A supported answer needs text and citations; an unsupported one needs a fallback."""
+    with pytest.raises(JobError) as caught:
+        validate_lecture_result(raw, {"S1": SEGMENT})
+    assert caught.value.reason == "ai_bad_output"
+    assert caught.value.retryable is False

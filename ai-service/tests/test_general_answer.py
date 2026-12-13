@@ -11,7 +11,7 @@ from pydantic import TypeAdapter
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
-from app.agents import general_agent
+from app.agents.general import general_agent
 
 EVENTS = TypeAdapter(StreamEvent)
 ANSWER = "רקורסיה היא פונקציה שקוראת לעצמה."

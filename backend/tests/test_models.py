@@ -8,16 +8,9 @@ from pydantic import ValidationError
 from sqlmodel import Session, SQLModel
 
 from app.db import make_engine
-from app.models import (
-    Course,
-    CourseCreate,
-    CourseUpdate,
-    Lecture,
-    Segment,
-    SourceFormat,
-    TaskCreate,
-    TaskUpdate,
-)
+from app.models.course import Course, CourseCreate, CourseUpdate
+from app.models.lecture import Lecture, Segment, SourceFormat
+from app.models.task import TaskCreate, TaskUpdate
 
 VALID_COURSE = {"name": "אוטומטים ושפות פורמליות", "code": "62208", "semester": "2027A"}
 

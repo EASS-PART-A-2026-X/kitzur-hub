@@ -6,7 +6,10 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
+from sqlmodel import SQLModel
 
+from app.db import make_engine
 from app.main import create_app
 
 COURSE = {"name": "EASS", "code": "EASS-X", "semester": "2027A"}
@@ -49,3 +52,14 @@ def client(db_url: str) -> Iterator[TestClient]:
 def course_id(client: TestClient) -> int:
     """Create one course and return its id."""
     return client.post("/courses", json=COURSE).json()["id"]
+
+
+@pytest.fixture
+def engine(db_url: str) -> Iterator[Engine]:
+    """Create a fresh SQLite file engine with tables and dispose it afterwards."""
+    eng = make_engine(db_url)
+    SQLModel.metadata.create_all(eng)
+    try:
+        yield eng
+    finally:
+        eng.dispose()

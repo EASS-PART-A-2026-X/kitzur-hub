@@ -22,7 +22,7 @@ from pathlib import Path
 from kitzur_contracts.speakers import SPEAKER_LABELS
 
 from app.importers import PARSERS, import_transcript
-from app.importers.common import clean
+from app.importers.parsing import clean
 
 REDACTED = "[שם]"
 HEBREW_PREFIXES = "והבלמשכ"
