@@ -73,17 +73,29 @@ interface UploadFields {
   examTerm: ExamTerm | null;
 }
 
+/** Variables for useUploadMaterial: the file and what it was dropped as. */
+interface MaterialUploadVars {
+  file: File;
+  fields: UploadFields;
+}
+
 /**
  * Upload one file as a syllabus or past exam.
  *
+ * Developer note: the kind, year and term travel with each file instead of living in the hook's options.
+ * A mutation reads its latest options when it starts, so files still waiting in the queue
+ * would otherwise take whatever kind is selected when their turn comes.
+ *
  * @param courseId Target course.
- * @param fields What the uploaded files are; the year and term are sent only when set.
- * @returns The mutation; call `mutateAsync(file)`.
+ * @returns The mutation; call `mutateAsync({ file, fields })`; the year and term are sent only when set.
  */
-export function useUploadMaterial(courseId: number, { kind, examYear, examTerm }: UploadFields) {
+export function useUploadMaterial(courseId: number) {
   const invalidate = useInvalidateMaterials(courseId);
   return useMutation({
-    mutationFn: (file: File): Promise<Material> =>
+    mutationFn: ({
+      file,
+      fields: { kind, examYear, examTerm },
+    }: MaterialUploadVars): Promise<Material> =>
       postMultipart<Material>(`/courses/${courseId}/materials`, {
         file,
         kind,

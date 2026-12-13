@@ -44,10 +44,12 @@ export function MaterialsPage() {
   const [date, setDate] = useState<ExamDate>(NO_DATE);
   const pastExam = kind === MATERIAL_KIND.PAST_EXAM;
   const materials = useMaterials(course.id);
-  const upload = useUploadMaterial(course.id, { kind, ...(pastExam ? date : NO_DATE) });
+  const upload = useUploadMaterial(course.id);
   const update = useUpdateMaterial(course.id);
   const remove = useDeleteMaterial(course.id);
-  const queue = useUploadQueue(upload.mutateAsync);
+  const fields = { kind, ...(pastExam ? date : NO_DATE) };
+  // Each drop binds the kind, year and term selected at that moment; the queue keeps that closure per drop.
+  const queue = useUploadQueue((file: File) => upload.mutateAsync({ file, fields }));
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Material | null>(null);
   const [dating, setDating] = useState<Material | null>(null);
