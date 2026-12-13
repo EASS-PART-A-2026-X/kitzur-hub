@@ -7,6 +7,7 @@ dependencies = [
     "fastapi[standard]>=0.165.2",
     "kitzur-contracts>=0.1.0",
     "pydantic-ai-slim[openrouter]>=2.79.0",
+    "pydantic-settings>=2.16.4",
 ]
 
 [tool.fastapi]

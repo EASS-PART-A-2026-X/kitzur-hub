@@ -511,6 +511,7 @@ dependencies = [
     { name = "fastapi", extra = ["standard"] },
     { name = "kitzur-contracts" },
     { name = "pydantic-ai-slim", extra = ["openrouter"] },
+    { name = "pydantic-settings" },
 ]
 
 [package.dev-dependencies]
@@ -524,6 +525,7 @@ requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.165.2" },
     { name = "kitzur-contracts", editable = "../contracts" },
     { name = "pydantic-ai-slim", extras = ["openrouter"], specifier = ">=2.79.0" },
+    { name = "pydantic-settings", specifier = ">=2.16.4" },
 ]
 
 [package.metadata.requires-dev]

@@ -1,9 +1,11 @@
-"""Model choice and per-agent model settings. The model comes from ``AI_MODEL``."""
+"""Service settings, model choice and per-agent model settings."""
 
-import os
+from functools import cache
 
+from pydantic import field_validator
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
 from pydantic_ai.settings import ModelSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 GENERAL_MAX_TOKENS = 1000
 
@@ -54,6 +56,36 @@ def build_model_settings(model: str, max_tokens: int) -> ModelSettings:
     return ModelSettings(max_tokens=max_tokens)
 
 
-# "test" = the built-in TestModel: no network, no key, no cost. A real run uses an
-# OpenRouter slug (bare or "openrouter:" prefixed) with OPENROUTER_API_KEY set.
-AI_MODEL = resolve_model_name(os.getenv("AI_MODEL"))
+# OpenRouterProvider reads OPENROUTER_API_KEY itself; the service never touches the key, so it is
+# not a field here. The settings test still checks that Compose passes it under this name.
+LIBRARY_ENV = ("OPENROUTER_API_KEY",)
+
+
+class Settings(BaseSettings):
+    """Service settings read from environment variables of the same name.
+
+    Attributes:
+        ai_model: Normalized model identifier (``AI_MODEL``). "test" = the built-in TestModel:
+            no network, no key, no cost. A real run uses an OpenRouter slug, bare or
+            "openrouter:" prefixed, with ``OPENROUTER_API_KEY`` set.
+    """
+
+    model_config = SettingsConfigDict(frozen=True)
+
+    ai_model: str = "test"
+
+    @field_validator("ai_model", mode="before")
+    @classmethod
+    def _normalize_model(cls, raw: str | None) -> str:
+        """Normalize the raw ``AI_MODEL`` value with ``resolve_model_name``."""
+        return resolve_model_name(raw)
+
+
+@cache
+def get_settings() -> Settings:
+    """Return the settings, read from the environment once per process.
+
+    Returns:
+        The cached settings.
+    """
+    return Settings()

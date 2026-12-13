@@ -2,11 +2,11 @@
 
 from pydantic_ai import Agent
 
-from app.settings import AI_MODEL, GENERAL_MAX_TOKENS, build_model_settings
+from app.settings import GENERAL_MAX_TOKENS, build_model_settings, get_settings
 
 # The backend labels this answer as "not from the lectures" and never attaches citations.
 general_agent = Agent(
-    AI_MODEL,
+    get_settings().ai_model,
     output_type=str,
     instructions=(
         "ענה בעברית, בקצרה (עד ארבעה משפטים), על שאלה של סטודנט. "
@@ -14,5 +14,5 @@ general_agent = Agent(
     ),
     # Resolve the model at the first run, so a missing key never breaks imports or tests.
     defer_model_check=True,
-    model_settings=build_model_settings(AI_MODEL, GENERAL_MAX_TOKENS),
+    model_settings=build_model_settings(get_settings().ai_model, GENERAL_MAX_TOKENS),
 )

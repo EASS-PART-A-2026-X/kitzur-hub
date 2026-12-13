@@ -1,6 +1,5 @@
 """Backend to AI service client: explicit timeouts, typed errors, validated NDJSON events."""
 
-import os
 from collections.abc import Callable, Iterator
 from typing import Annotated
 
@@ -22,7 +21,7 @@ from kitzur_contracts.ai_stream import (
 from kitzur_contracts.enums import FailureCode
 from pydantic import TypeAdapter, ValidationError
 
-AI_SERVICE_URL = os.getenv("AI_SERVICE_URL", "http://localhost:8001")
+from app.settings import get_settings
 
 # Connect fast, let the model think. "read" limits the gap between stream lines, not the total.
 TIMEOUT = httpx.Timeout(connect=2.0, read=30.0, write=5.0, pool=2.0)
@@ -45,15 +44,17 @@ class AIClient:
     """Calls the AI service. One instance per request."""
 
     def __init__(
-        self, base_url: str = AI_SERVICE_URL, transport: httpx.BaseTransport | None = None
+        self, base_url: str | None = None, transport: httpx.BaseTransport | None = None
     ) -> None:
         """Open an HTTP client.
 
         Args:
-            base_url: AI service root URL.
+            base_url: AI service root URL; defaults to ``Settings.ai_service_url``.
             transport: Replacement transport; tests pass ``httpx.MockTransport``.
         """
-        self._http = httpx.Client(base_url=base_url, timeout=TIMEOUT, transport=transport)
+        self._http = httpx.Client(
+            base_url=base_url or get_settings().ai_service_url, timeout=TIMEOUT, transport=transport
+        )
 
     def close(self) -> None:
         """Release the connection pool."""
@@ -155,7 +156,7 @@ def get_ai_factory() -> Callable[[], AIClient]:
     outlive the request and must open and close their own client. Tests override it.
 
     Returns:
-        A callable that opens an ``AIClient`` bound to ``AI_SERVICE_URL``.
+        A callable that opens an ``AIClient`` bound to ``Settings.ai_service_url``.
     """
     return AIClient
 

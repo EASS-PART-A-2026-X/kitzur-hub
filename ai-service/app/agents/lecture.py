@@ -11,7 +11,7 @@ from pydantic_ai.models import Model
 from pydantic_ai.models.function import FunctionModel
 
 from app.offline import offline_respond, offline_stream
-from app.settings import AI_MODEL, LECTURE_MAX_TOKENS, build_model_settings
+from app.settings import LECTURE_MAX_TOKENS, build_model_settings, get_settings
 
 
 @dataclass
@@ -32,8 +32,8 @@ class LectureAgentDeps:
 # validator, so the keyless demo uses a FunctionModel that cites a real excerpt instead.
 _lecture_model: Model | str = (
     FunctionModel(offline_respond, stream_function=offline_stream, model_name="test")
-    if AI_MODEL == "test"
-    else AI_MODEL
+    if get_settings().ai_model == "test"
+    else get_settings().ai_model
 )
 
 
@@ -51,7 +51,7 @@ lecture_agent = Agent(
     ),
     retries=1,
     defer_model_check=True,
-    model_settings=build_model_settings(AI_MODEL, LECTURE_MAX_TOKENS),
+    model_settings=build_model_settings(get_settings().ai_model, LECTURE_MAX_TOKENS),
 )
 
 

@@ -27,7 +27,7 @@ from pydantic_ai.messages import TextPart, TextPartDelta, ToolCallPart, ToolCall
 
 from app.agents.general import general_agent
 from app.agents.lecture import LectureAgentDeps, lecture_agent
-from app.settings import AI_MODEL
+from app.settings import get_settings
 
 NDJSON = "application/x-ndjson"
 
@@ -63,7 +63,7 @@ async def general_answer_events(question: str) -> AsyncIterator[str]:
     Yields:
         NDJSON lines: ``started``, zero or more ``progress``, then ``result`` or ``error``.
     """
-    yield line(Started(model=AI_MODEL))
+    yield line(Started(model=get_settings().ai_model))
     chars = 0
     try:
         async with general_agent.run_stream(question) as run:
@@ -128,7 +128,7 @@ async def lecture_answer_events(body: LectureAnswerRequest) -> AsyncIterator[str
         NDJSON lines: ``started``, ``progress`` and ``validator_retry`` events, then
         ``result`` or ``error`` (``code="validation"`` once the retries are used up).
     """
-    yield line(Started(model=AI_MODEL))
+    yield line(Started(model=get_settings().ai_model))
     retries: list[ValidatorRetry] = []
     deps = LectureAgentDeps(
         texts={s.ref: s.text for s in body.segments},

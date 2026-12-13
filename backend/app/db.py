@@ -1,6 +1,5 @@
 """Database engine and per-request session."""
 
-import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -8,17 +7,6 @@ from sqlalchemy import Engine, event
 from sqlmodel import Session, create_engine
 
 from app.state import EngineDep
-
-DEFAULT_DATABASE_URL = "sqlite:///./data/app.db"
-
-
-def database_url() -> str:
-    """Read the database URL from the environment.
-
-    Returns:
-        ``DATABASE_URL`` if set, otherwise a SQLite file under ./data.
-    """
-    return os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL)
 
 
 def make_engine(url: str) -> Engine:

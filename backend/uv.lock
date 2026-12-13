@@ -467,6 +467,7 @@ dependencies = [
     { name = "fastapi", extra = ["standard"] },
     { name = "httpx" },
     { name = "kitzur-contracts" },
+    { name = "pydantic-settings" },
     { name = "pypdf" },
     { name = "sqlmodel" },
 ]
@@ -483,6 +484,7 @@ requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.162.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "kitzur-contracts", editable = "../contracts" },
+    { name = "pydantic-settings", specifier = ">=2.16.1" },
     { name = "pypdf", specifier = ">=6.21.4" },
     { name = "sqlmodel", specifier = ">=0.0.48" },
 ]
