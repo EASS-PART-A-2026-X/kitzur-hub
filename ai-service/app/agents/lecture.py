@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from kitzur_contracts.ai_stream import CitationOutput, LectureAnswerOutput
 from kitzur_contracts.limits import MAX_CITATIONS
-from kitzur_contracts.quotes import clip_quote, normalize_quote
+from kitzur_contracts.quotes import clip_quote, grounded_quote
 from pydantic_ai import Agent, ModelRetry, RunContext
 
 from app import prompts
@@ -88,11 +88,14 @@ def check_grounding(
         raise _retry(
             ctx, prompts.RETRY_UNKNOWN_REF.format(unknown=", ".join(unknown), allowed=allowed)
         )
+    # The same check as the backend's guard: a quote that normalizes to nothing (such as "...")
+    # is a substring of every excerpt, so a plain "in" test would wave it through here and the
+    # backend would then drop it as an invalid citation that the model never got to retry.
     invented = sorted(
         {
             c.segment_ref
             for c in output.citations
-            if normalize_quote(c.quote) not in normalize_quote(texts[c.segment_ref])
+            if grounded_quote(c.quote, texts[c.segment_ref]) is None
         }
     )
     if invented:
