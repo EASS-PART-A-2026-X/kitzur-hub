@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from app.db import make_engine
+from app.job_payloads import GeneralAnswerInput
 from app.main import create_app
 from app.models import Job, JobKind, JobStatus
 from app.pipelines import PIPELINES, Pipeline, general_answer
@@ -221,7 +222,9 @@ def test_restart_recovers_unfinished_jobs(db_url: str, monkeypatch: pytest.Monke
 
     engine = make_engine(db_url)
     try:
-        safe_job = enqueue(engine, JobKind.GENERAL_ANSWER, QUESTION, settings, clock)
+        safe_job = enqueue(
+            engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(**QUESTION), settings, clock
+        )
         assert safe_job.id is not None
         assert claim(engine, "prior-boot-w1", settings, clock) is not None
     finally:
@@ -255,7 +258,9 @@ def test_restart_recovers_unfinished_jobs(db_url: str, monkeypatch: pytest.Monke
 
     engine = make_engine(db_url)
     try:
-        unsafe_job = enqueue(engine, JobKind.GENERAL_ANSWER, QUESTION, settings, clock)
+        unsafe_job = enqueue(
+            engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(**QUESTION), settings, clock
+        )
         assert unsafe_job.id is not None
         assert claim(engine, "prior-boot-w2", settings, clock) is not None
     finally:
@@ -313,18 +318,39 @@ def test_list_jobs_filters_by_course_and_status(client: TestClient) -> None:
     settings = client.app.state.queue_settings
     clock = client.app.state.clock
 
-    j1 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "1"}, settings, clock, course_id=c1)
+    j1 = enqueue(
+        engine,
+        JobKind.GENERAL_ANSWER,
+        GeneralAnswerInput(question="1"),
+        settings,
+        clock,
+        course_id=c1,
+    )
     assert j1.id is not None
     use_ai(client, ai_service(GOOD))
     assert client.app.state.workers.run_once("test-w1") is True
 
-    j2 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "2"}, settings, clock, course_id=c2)
+    j2 = enqueue(
+        engine,
+        JobKind.GENERAL_ANSWER,
+        GeneralAnswerInput(question="2"),
+        settings,
+        clock,
+        course_id=c2,
+    )
     assert j2.id is not None
     use_ai(client, ai_service(ndjson({"type": "started", "model": "m"})))
     assert client.app.state.workers.run_once("test-w1") is True
 
-    j3 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "3"}, settings, clock, course_id=c1)
-    j4 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "4"}, settings, clock)
+    j3 = enqueue(
+        engine,
+        JobKind.GENERAL_ANSWER,
+        GeneralAnswerInput(question="3"),
+        settings,
+        clock,
+        course_id=c1,
+    )
+    j4 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="4"), settings, clock)
     assert j3.id is not None and j4.id is not None
 
     all_jobs = client.get("/jobs").json()

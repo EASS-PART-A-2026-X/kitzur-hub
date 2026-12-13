@@ -12,6 +12,7 @@ from kitzur_contracts.ai_stream import LectureResult
 from kitzur_contracts.limits import QUOTE_MAX
 from kitzur_contracts.quotes import grounded_quote
 
+from app.job_payloads import AskLectureJobPublic
 from app.main import create_app
 from app.pipelines import JobError, validate_lecture_result
 from app.queue import QueueSettings
@@ -94,6 +95,16 @@ def ask(client: TestClient, course_id: int, ai: FakeAI, **body: object) -> dict:
     return client.get(f"/jobs/{response.json()['id']}").json()
 
 
+def test_job_public_types_result_by_kind(
+    client: TestClient, course_id: int, lecture_id: int
+) -> None:
+    """A finished ask job reads back as the ask-lecture job shape, typed result included."""
+    job = AskLectureJobPublic.model_validate(ask(client, course_id, FakeAI(SUPPORTED)))
+
+    assert job.result is not None and job.result.supported is True
+    assert job.input.question == QUESTION
+
+
 def test_supported_answer_resolves_citations(
     client: TestClient, course_id: int, lecture_id: int
 ) -> None:
@@ -137,7 +148,7 @@ def test_supported_answer_resolves_citations(
                 "seg_index": 0,
                 "start_sec": 0.0,
                 "end_sec": 50.0,
-                "speaker": "מרצה",
+                "speaker": "lecturer",
                 "quote": "Docker מריץ קונטיינרים",
             }
         ],
@@ -233,8 +244,8 @@ def test_invented_quote_is_dropped_and_counted() -> None:
     result, dropped = validate_lecture_result(raw, {"S1": SEGMENT, "S2": other})
 
     assert dropped == 1
-    assert [c["seg_index"] for c in result["citations"]] == [4]
-    assert result["citations"][0]["quote"] == "שומר היסטוריה"
+    assert [c.seg_index for c in result.citations] == [4]
+    assert result.citations[0].quote == "שומר היסטוריה"
 
 
 def test_empty_general_answer_fails_the_job(
@@ -432,8 +443,8 @@ def test_validator_dedupes_and_trims_quotes() -> None:
 
     result, _ = validate_lecture_result(raw, {"S1": SEGMENT, "S2": SEGMENT})
 
-    assert len(result["citations"]) == 1
-    assert result["citations"][0]["quote"] == "א" * QUOTE_MAX
+    assert len(result.citations) == 1
+    assert result.citations[0].quote == "א" * QUOTE_MAX
 
 
 @pytest.mark.parametrize(

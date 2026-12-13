@@ -615,6 +615,59 @@ export interface components {
             lecture_id?: number | null;
         };
         /**
+         * AskLectureInput
+         * @description What an ask-the-lecture job was asked, optionally scoped to one lecture.
+         */
+        AskLectureInput: {
+            /** Question */
+            question: string;
+            /** Lecture Id */
+            lecture_id?: number | null;
+        };
+        /**
+         * AskLectureJobPublic
+         * @description An ask-the-lecture job.
+         */
+        AskLectureJobPublic: {
+            /** Id */
+            id: number;
+            status: components["schemas"]["JobStatus"];
+            /** Course Id */
+            course_id: number | null;
+            /** Attempt */
+            attempt: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "ask_lecture";
+            input: components["schemas"]["AskLectureInput"];
+            result: components["schemas"]["AskLectureResult"] | null;
+        };
+        /**
+         * AskLectureResult
+         * @description A grounded answer with its citations, or a general answer when the lectures lack one.
+         */
+        AskLectureResult: {
+            /** Supported */
+            supported: boolean;
+            /** Answer */
+            answer: string | null;
+            /** Citations */
+            citations: components["schemas"]["CitationPublic"][];
+            /** General Answer */
+            general_answer: string | null;
+        };
+        /**
          * AttemptCreate
          * @description POST /questions/{id}/attempts body.
          *
@@ -655,6 +708,25 @@ export interface components {
             /** File */
             file: string;
             kind: components["schemas"]["MaterialKind"];
+        };
+        /**
+         * CitationPublic
+         * @description A citation resolved to a stored transcript segment.
+         */
+        CitationPublic: {
+            /** Lecture Id */
+            lecture_id: number;
+            /** Lecture Title */
+            lecture_title: string;
+            /** Seg Index */
+            seg_index: number;
+            /** Start Sec */
+            start_sec: number;
+            /** End Sec */
+            end_sec: number;
+            speaker: components["schemas"]["SpeakerRole"];
+            /** Quote */
+            quote: string;
         };
         /**
          * CourseCreate
@@ -720,6 +792,51 @@ export interface components {
             /** Question */
             question: string;
         };
+        /**
+         * GeneralAnswerInput
+         * @description What a general-answer job was asked.
+         */
+        GeneralAnswerInput: {
+            /** Question */
+            question: string;
+        };
+        /**
+         * GeneralAnswerJobPublic
+         * @description A general-answer job.
+         */
+        GeneralAnswerJobPublic: {
+            /** Id */
+            id: number;
+            status: components["schemas"]["JobStatus"];
+            /** Course Id */
+            course_id: number | null;
+            /** Attempt */
+            attempt: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "general_answer";
+            input: components["schemas"]["GeneralAnswerInput"];
+            result: components["schemas"]["GeneralAnswerResult"] | null;
+        };
+        /**
+         * GeneralAnswerResult
+         * @description A general-knowledge answer.
+         */
+        GeneralAnswerResult: {
+            /** Answer */
+            answer: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -731,37 +848,6 @@ export interface components {
          * @enum {string}
          */
         JobKind: "general_answer" | "ask_lecture";
-        /**
-         * JobPublic
-         * @description A job's state, input parameters, and, once done, its result.
-         */
-        JobPublic: {
-            /** Id */
-            id: number;
-            kind: components["schemas"]["JobKind"];
-            status: components["schemas"]["JobStatus"];
-            /** Course Id */
-            course_id: number | null;
-            /** Attempt */
-            attempt: number;
-            /** Input */
-            input: {
-                [key: string]: unknown;
-            };
-            /** Result */
-            result: {
-                [key: string]: unknown;
-            } | null;
-            /** Error */
-            error: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Finished At */
-            finished_at: string | null;
-        };
         /**
          * JobStatus
          * @description Lifecycle of a job: queued, then running, then done or failed.
@@ -1036,6 +1122,12 @@ export interface components {
          * @enum {string}
          */
         Speaker: "מרצה" | "סטודנט/ית" | "לא ידוע";
+        /**
+         * SpeakerRole
+         * @description Anonymized role of whoever spoke a transcript segment. Real names are never stored.
+         * @enum {string}
+         */
+        SpeakerRole: "lecturer" | "student" | "unknown";
         /**
          * TaskCreate
          * @description POST /courses/{id}/tasks body. Origin is set by the server, not the client.
@@ -2136,7 +2228,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobPublic"][];
+                    "application/json": (components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"])[];
                 };
             };
             /** @description Validation Error */
@@ -2169,7 +2261,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"];
                 };
             };
             /** @description Validation Error */
@@ -2214,7 +2306,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"];
                 };
             };
             /** @description Validation Error */
@@ -2282,7 +2374,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"];
                 };
             };
             /** @description Not Found */

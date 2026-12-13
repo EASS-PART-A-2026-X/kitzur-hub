@@ -577,21 +577,6 @@ class AskLectureCreate(SQLModel):
     lecture_id: int | None = Field(default=None, ge=1)
 
 
-class JobPublic(SQLModel):
-    """A job's state, input parameters, and, once done, its result."""
-
-    id: int
-    kind: JobKind
-    status: JobStatus
-    course_id: int | None
-    attempt: int
-    input: dict[str, Any]
-    result: dict[str, Any] | None
-    error: str | None
-    created_at: datetime
-    finished_at: datetime | None
-
-
 class JobEventPublic(SQLModel):
     """One stored progress event, as sent over the event stream."""
 

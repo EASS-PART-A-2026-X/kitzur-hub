@@ -9,6 +9,7 @@ from sqlmodel import Session, SQLModel, col, select
 
 from app.db import make_engine
 from app.events import CharsReceived, FailureReason, JobEventType, RetryScheduled
+from app.job_payloads import GeneralAnswerInput
 from app.models import JobEvent, JobEventPublic, JobKind
 from app.queue import QueueSettings, claim, enqueue, retry_or_fail
 from app.routers.jobs import sse
@@ -36,7 +37,7 @@ def stored_events(engine: Engine, job_id: int) -> list[JobEvent]:
 def test_event_round_trips_through_storage(engine: Engine) -> None:
     """A retry event read back through the public model equals the one written."""
     clock, settings = FakeClock(), QueueSettings()
-    job = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q"}, settings, clock)
+    job = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
     lease = claim(engine, "w1", settings, clock)
     assert job.id is not None and lease is not None
 
@@ -50,7 +51,13 @@ def test_event_round_trips_through_storage(engine: Engine) -> None:
 
 def test_sse_body_is_typed(engine: Engine) -> None:
     """The SSE data line parses as a typed public event."""
-    job = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q"}, QueueSettings(), FakeClock())
+    job = enqueue(
+        engine,
+        JobKind.GENERAL_ANSWER,
+        GeneralAnswerInput(question="q"),
+        QueueSettings(),
+        FakeClock(),
+    )
     assert job.id is not None
 
     message = sse(stored_events(engine, job.id)[0])

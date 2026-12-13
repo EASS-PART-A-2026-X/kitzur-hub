@@ -1599,7 +1599,21 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/JobPublic"
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/GeneralAnswerJobPublic"
+                      },
+                      {
+                        "$ref": "#/components/schemas/AskLectureJobPublic"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "kind",
+                      "mapping": {
+                        "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
+                        "ask_lecture": "#/components/schemas/AskLectureJobPublic"
+                      }
+                    }
                   },
                   "title": "Response List Jobs Jobs Get"
                 }
@@ -1643,7 +1657,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobPublic"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/GeneralAnswerJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AskLectureJobPublic"
+                    }
+                  ],
+                  "title": "Response Create General Answer Jobs General Answer Post",
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
+                      "ask_lecture": "#/components/schemas/AskLectureJobPublic"
+                    }
+                  }
                 }
               }
             }
@@ -1692,7 +1721,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobPublic"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/GeneralAnswerJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AskLectureJobPublic"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
+                      "ask_lecture": "#/components/schemas/AskLectureJobPublic"
+                    }
+                  },
+                  "title": "Response Read Job Jobs  Job Id  Get"
                 }
               }
             }
@@ -1795,7 +1839,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobPublic"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/GeneralAnswerJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AskLectureJobPublic"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
+                      "ask_lecture": "#/components/schemas/AskLectureJobPublic"
+                    }
+                  },
+                  "title": "Response Ask Course Courses  Course Id  Ask Post"
                 }
               }
             }
@@ -1856,6 +1915,168 @@
         ],
         "title": "AskLectureCreate",
         "description": "POST /courses/{id}/ask body: a question, optionally scoped to one lecture."
+      },
+      "AskLectureInput": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "lecture_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lecture Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "AskLectureInput",
+        "description": "What an ask-the-lecture job was asked, optionally scoped to one lecture."
+      },
+      "AskLectureJobPublic": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "kind": {
+            "type": "string",
+            "const": "ask_lecture",
+            "title": "Kind"
+          },
+          "input": {
+            "$ref": "#/components/schemas/AskLectureInput"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskLectureResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "course_id",
+          "attempt",
+          "error",
+          "created_at",
+          "finished_at",
+          "kind",
+          "input",
+          "result"
+        ],
+        "title": "AskLectureJobPublic",
+        "description": "An ask-the-lecture job."
+      },
+      "AskLectureResult": {
+        "properties": {
+          "supported": {
+            "type": "boolean",
+            "title": "Supported"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitationPublic"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Citations"
+          },
+          "general_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "General Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "supported",
+          "answer",
+          "citations",
+          "general_answer"
+        ],
+        "title": "AskLectureResult",
+        "description": "A grounded answer with its citations, or a general answer when the lectures lack one."
       },
       "AttemptCreate": {
         "properties": {
@@ -1980,6 +2201,52 @@
           "kind"
         ],
         "title": "Body_upload_material_courses__course_id__materials_post"
+      },
+      "CitationPublic": {
+        "properties": {
+          "lecture_id": {
+            "type": "integer",
+            "title": "Lecture Id"
+          },
+          "lecture_title": {
+            "type": "string",
+            "title": "Lecture Title"
+          },
+          "seg_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Seg Index"
+          },
+          "start_sec": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Start Sec"
+          },
+          "end_sec": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "End Sec"
+          },
+          "speaker": {
+            "$ref": "#/components/schemas/SpeakerRole"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lecture_id",
+          "lecture_title",
+          "seg_index",
+          "start_sec",
+          "end_sec",
+          "speaker",
+          "quote"
+        ],
+        "title": "CitationPublic",
+        "description": "A citation resolved to a stored transcript segment."
       },
       "CourseCreate": {
         "properties": {
@@ -2169,36 +2436,27 @@
         "title": "GeneralAnswerCreate",
         "description": "POST /jobs/general-answer body."
       },
-      "HTTPValidationError": {
+      "GeneralAnswerInput": {
         "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "type": "array",
-            "title": "Detail"
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question"
           }
         },
         "type": "object",
-        "title": "HTTPValidationError"
-      },
-      "JobKind": {
-        "type": "string",
-        "enum": [
-          "general_answer",
-          "ask_lecture"
+        "required": [
+          "question"
         ],
-        "title": "JobKind",
-        "description": "What a job runs."
+        "title": "GeneralAnswerInput",
+        "description": "What a general-answer job was asked."
       },
-      "JobPublic": {
+      "GeneralAnswerJobPublic": {
         "properties": {
           "id": {
             "type": "integer",
             "title": "Id"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/JobKind"
           },
           "status": {
             "$ref": "#/components/schemas/JobStatus"
@@ -2217,23 +2475,6 @@
           "attempt": {
             "type": "integer",
             "title": "Attempt"
-          },
-          "input": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Input"
-          },
-          "result": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Result"
           },
           "error": {
             "anyOf": [
@@ -2262,23 +2503,77 @@
               }
             ],
             "title": "Finished At"
+          },
+          "kind": {
+            "type": "string",
+            "const": "general_answer",
+            "title": "Kind"
+          },
+          "input": {
+            "$ref": "#/components/schemas/GeneralAnswerInput"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeneralAnswerResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "id",
-          "kind",
           "status",
           "course_id",
           "attempt",
-          "input",
-          "result",
           "error",
           "created_at",
-          "finished_at"
+          "finished_at",
+          "kind",
+          "input",
+          "result"
         ],
-        "title": "JobPublic",
-        "description": "A job's state, input parameters, and, once done, its result."
+        "title": "GeneralAnswerJobPublic",
+        "description": "A general-answer job."
+      },
+      "GeneralAnswerResult": {
+        "properties": {
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answer"
+        ],
+        "title": "GeneralAnswerResult",
+        "description": "A general-knowledge answer."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "JobKind": {
+        "type": "string",
+        "enum": [
+          "general_answer",
+          "ask_lecture"
+        ],
+        "title": "JobKind",
+        "description": "What a job runs."
       },
       "JobStatus": {
         "type": "string",
@@ -2998,6 +3293,16 @@
         ],
         "title": "Speaker",
         "description": "Anonymized speaker roles. Real names are never stored."
+      },
+      "SpeakerRole": {
+        "type": "string",
+        "enum": [
+          "lecturer",
+          "student",
+          "unknown"
+        ],
+        "title": "SpeakerRole",
+        "description": "Anonymized role of whoever spoke a transcript segment. Real names are never stored."
       },
       "TaskCreate": {
         "properties": {

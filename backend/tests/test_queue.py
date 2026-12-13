@@ -13,7 +13,8 @@ from sqlmodel import Session, SQLModel, col, select
 
 from app.db import make_engine
 from app.events import AIRequestSent, AnswerSaved, CharsReceived, FailureReason
-from app.models import Course, Job, JobEvent, JobKind, JobPublic, JobStatus
+from app.job_payloads import GeneralAnswerInput, GeneralAnswerResult, job_public
+from app.models import Course, Job, JobEvent, JobKind, JobStatus
 from app.queue import (
     FINISHED,
     Lease,
@@ -132,9 +133,7 @@ def test_utc_datetime_round_trips_aware_utc_and_rejects_naive(engine: Engine) ->
             assert stamp == expected_utc
             assert stamp.tzinfo is UTC
 
-        payload = json.loads(
-            JobPublic.model_validate(loaded, from_attributes=True).model_dump_json()
-        )
+        payload = json.loads(job_public(loaded).model_dump_json())
         assert payload["created_at"].endswith("Z")
         assert payload["finished_at"].endswith("Z")
 
@@ -187,12 +186,12 @@ def test_enqueue_records_position(engine: Engine) -> None:
         assert course.id is not None
         course_id = course.id
 
-    j1 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "1"}, settings, clock)
-    j2 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "2"}, settings, clock)
+    j1 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1"), settings, clock)
+    j2 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2"), settings, clock)
     j3 = enqueue(
         engine,
         JobKind.GENERAL_ANSWER,
-        {"question": "3"},
+        GeneralAnswerInput(question="3"),
         settings,
         clock,
         course_id=course_id,
@@ -215,18 +214,18 @@ def test_queue_full_raises(engine: Engine) -> None:
     clock = FakeClock()
     settings = QueueSettings(queue_max=2)
 
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "1"}, settings, clock)
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "2"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1"), settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2"), settings, clock)
 
     with pytest.raises(QueueFull):
-        enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "3"}, settings, clock)
+        enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="3"), settings, clock)
 
     with Session(engine) as session:
         assert len(session.exec(select(Job)).all()) == 2
 
     # Claiming one frees a queued slot because queue_max bounds QUEUED depth.
     assert claim(engine, "w1", settings, clock) is not None
-    j4 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "4"}, settings, clock)
+    j4 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="4"), settings, clock)
     assert j4.id is not None
     assert _job_events(engine, j4.id) == [(1, "queued", {"position": 2})]
 
@@ -245,7 +244,13 @@ def test_concurrent_enqueue_respects_queue_max(engine: Engine) -> None:
         nonlocal full_count
         barrier.wait()
         try:
-            job = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": str(idx)}, settings, clock)
+            job = enqueue(
+                engine,
+                JobKind.GENERAL_ANSWER,
+                GeneralAnswerInput(question=str(idx)),
+                settings,
+                clock,
+            )
             assert job.id is not None
             with lock:
                 succeeded.append(job.id)
@@ -274,9 +279,9 @@ def test_claim_is_fifo_and_respects_available_at(engine: Engine) -> None:
     clock = FakeClock()
     settings = QueueSettings()
 
-    j1 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "1"}, settings, clock)
-    j2 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "2"}, settings, clock)
-    j3 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "3"}, settings, clock)
+    j1 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1"), settings, clock)
+    j2 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2"), settings, clock)
+    j3 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="3"), settings, clock)
     assert j1.id is not None and j2.id is not None and j3.id is not None
 
     # Claim j1 and schedule retry with 2s backoff (available_at = t + 2s).
@@ -301,7 +306,9 @@ def test_claim_records_attempt_started(engine: Engine) -> None:
     """Claim sets running fields, lease_until, and appends attempt_started."""
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=45)
-    job = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "bfs"}, settings, clock)
+    job = enqueue(
+        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="bfs"), settings, clock
+    )
     assert job.id is not None
 
     clock.advance(5)
@@ -337,7 +344,9 @@ def test_concurrent_claims_never_share_a_job(engine: Engine) -> None:
     settings = QueueSettings(queue_max=100)
     expected_ids: set[int] = set()
     for idx in range(50):
-        job = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": str(idx)}, settings, clock)
+        job = enqueue(
+            engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question=str(idx)), settings, clock
+        )
         assert job.id is not None
         expected_ids.add(job.id)
 
@@ -374,7 +383,7 @@ def test_event_renews_the_lease(engine: Engine) -> None:
     """Recording a progress event extends lease_until from the current clock."""
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=60)
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
 
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
@@ -399,7 +408,7 @@ def test_stale_worker_same_name_gets_lease_lost(engine: Engine) -> None:
     """If the same worker name reclaims attempt 2, the attempt-1 lease is fenced out."""
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=60)
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
 
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
@@ -416,7 +425,7 @@ def test_stale_worker_same_name_gets_lease_lost(engine: Engine) -> None:
     with pytest.raises(LeaseLost):
         event(engine, lease1, CharsReceived(chars=10), settings, clock)
     with pytest.raises(LeaseLost):
-        complete(engine, lease1, {"answer": "stale"}, AnswerSaved(chars=5), clock)
+        complete(engine, lease1, GeneralAnswerResult(answer="stale"), AnswerSaved(chars=5), clock)
     with pytest.raises(LeaseLost):
         retry_or_fail(engine, lease1, FailureReason.AI_UNAVAILABLE, "err", True, settings, clock)
 
@@ -433,7 +442,7 @@ def test_stale_worker_other_name_gets_lease_lost(engine: Engine) -> None:
     """A stale worker with a different name is fenced out on both reclaim and same-attempt."""
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=60)
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
 
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
@@ -462,7 +471,11 @@ def test_stale_worker_other_name_gets_lease_lost(engine: Engine) -> None:
         event(engine, wrong_worker_same_attempt, CharsReceived(chars=10), settings, clock)
     with pytest.raises(LeaseLost):
         complete(
-            engine, wrong_worker_same_attempt, {"answer": "stale"}, AnswerSaved(chars=5), clock
+            engine,
+            wrong_worker_same_attempt,
+            GeneralAnswerResult(answer="stale"),
+            AnswerSaved(chars=5),
+            clock,
         )
     with pytest.raises(LeaseLost):
         retry_or_fail(
@@ -490,7 +503,7 @@ def test_complete_runs_on_commit_atomically_and_rolls_back_on_lease_lost(engine:
     settings = QueueSettings(lease_seconds=60)
 
     # 1. LeaseLost skips on_commit and leaves everything untouched.
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "1"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1"), settings, clock)
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
     clock.advance(61)
@@ -507,14 +520,19 @@ def test_complete_runs_on_commit_atomically_and_rolls_back_on_lease_lost(engine:
 
     with pytest.raises(LeaseLost):
         complete(
-            engine, lease1, {"answer": "x"}, AnswerSaved(chars=1), clock, on_commit=should_not_run
+            engine,
+            lease1,
+            GeneralAnswerResult(answer="x"),
+            AnswerSaved(chars=1),
+            clock,
+            on_commit=should_not_run,
         )
     assert not called
     with Session(engine) as session:
         assert session.exec(select(Course)).all() == []
 
     # 2. Failure inside on_commit rolls back both domain write and DONE status.
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "2"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2"), settings, clock)
     lease2 = claim(engine, "w1", settings, clock)
     assert lease2 is not None
     before_events = _job_events(engine, lease2.job_id)
@@ -526,7 +544,12 @@ def test_complete_runs_on_commit_atomically_and_rolls_back_on_lease_lost(engine:
 
     with pytest.raises(RuntimeError, match="domain failure"):
         complete(
-            engine, lease2, {"answer": "ok"}, AnswerSaved(chars=2), clock, on_commit=failing_commit
+            engine,
+            lease2,
+            GeneralAnswerResult(answer="ok"),
+            AnswerSaved(chars=2),
+            clock,
+            on_commit=failing_commit,
         )
 
     with Session(engine) as session:
@@ -545,7 +568,7 @@ def test_complete_runs_on_commit_atomically_and_rolls_back_on_lease_lost(engine:
     complete(
         engine,
         lease2,
-        {"answer": "initial"},
+        GeneralAnswerResult(answer="initial"),
         AnswerSaved(chars=5),
         clock,
         on_commit=successful_commit,
@@ -569,7 +592,7 @@ def test_retry_schedules_backoff(engine: Engine) -> None:
     """Retryable failures requeue with 2**attempt backoff and clear worker lease fields."""
     clock = FakeClock()
     settings = QueueSettings(max_attempts=3)
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
 
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
@@ -629,7 +652,7 @@ def test_last_attempt_fails_with_max_attempts(engine: Engine) -> None:
     """A retryable error on the final attempt fails the job with reason max_attempts."""
     clock = FakeClock()
     settings = QueueSettings(max_attempts=2)
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
 
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
@@ -659,7 +682,7 @@ def test_not_retryable_fails_at_once(engine: Engine) -> None:
     """A non-retryable error fails immediately even when attempts remain."""
     clock = FakeClock()
     settings = QueueSettings(max_attempts=3)
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
 
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
@@ -690,7 +713,7 @@ def test_sweep_requeues_expired_retry_safe_job(engine: Engine) -> None:
     """Expired leases on retry-safe jobs are swept back to queued with backoff."""
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=60, max_attempts=3)
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
 
@@ -720,7 +743,7 @@ def test_sweep_fails_expired_unsafe_job(engine: Engine) -> None:
     """Expired leases on non-retry-safe jobs fail directly with reason lease_expired."""
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=60, max_attempts=3)
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
 
@@ -748,7 +771,9 @@ def test_concurrent_sweeps_do_not_double_requeue_or_clobber_reclaimed_job(engine
     settings = QueueSettings(lease_seconds=60, max_attempts=3)
     job_ids: list[int] = []
     for idx in range(5):
-        job = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": str(idx)}, settings, clock)
+        job = enqueue(
+            engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question=str(idx)), settings, clock
+        )
         assert job.id is not None
         job_ids.append(job.id)
         assert claim(engine, f"w{idx}", settings, clock) is not None
@@ -801,8 +826,12 @@ def test_recover_previous_boots_requeues_immediately_without_waiting_for_lease(
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=60, max_attempts=3)
 
-    prior_job = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "prior"}, settings, clock)
-    current_job = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "current"}, settings, clock)
+    prior_job = enqueue(
+        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="prior"), settings, clock
+    )
+    current_job = enqueue(
+        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="current"), settings, clock
+    )
     assert prior_job.id is not None and current_job.id is not None
 
     prior_lease = claim(engine, "oldboot-w0", settings, clock)
@@ -832,7 +861,9 @@ def test_recover_previous_boots_requeues_immediately_without_waiting_for_lease(
     assert reclaimed is not None and reclaimed.job_id == prior_job.id
 
     # Non-retry-safe prior-boot job fails immediately.
-    unsafe_job = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "unsafe"}, settings, clock)
+    unsafe_job = enqueue(
+        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="unsafe"), settings, clock
+    )
     assert unsafe_job.id is not None
     assert claim(engine, "oldboot-w1", settings, clock) is not None
     assert recover_previous_boots(engine, "curboot-", settings, clock, lambda _: False) == 1
@@ -850,9 +881,9 @@ def test_stats_reports_depth_and_non_negative_oldest_age(engine: Engine) -> None
 
     assert stats(engine, clock) == (0, 0, None)
 
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "1"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1"), settings, clock)
     clock.advance(10)
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "2"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2"), settings, clock)
 
     clock.advance(15)  # t = +25s; j1 created at 0, j2 created at +10s
     assert stats(engine, clock) == (2, 0, 25.0)
@@ -868,7 +899,9 @@ def test_stats_reports_depth_and_non_negative_oldest_age(engine: Engine) -> None
 
     # Clock slightly earlier than created_at still clamps age to >= 0.0.
     future_clock = FakeClock(clock() + timedelta(seconds=10))
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "3"}, settings, future_clock)
+    enqueue(
+        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="3"), settings, future_clock
+    )
     claim(engine, "w1", settings, future_clock)
     claim(engine, "w1", settings, future_clock)
     queued, running, oldest = stats(engine, clock)
@@ -940,7 +973,9 @@ def test_sweep_expired_fails_with_max_attempts_on_last_attempt(engine: Engine) -
     """An expired retry-safe job on its final attempt fails with max_attempts."""
     clock = FakeClock()
     settings = QueueSettings(lease_seconds=10, max_attempts=2)
-    job = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "last"}, settings, clock)
+    job = enqueue(
+        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="last"), settings, clock
+    )
     assert job.id is not None
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None

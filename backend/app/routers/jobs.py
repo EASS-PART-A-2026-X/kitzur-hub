@@ -12,13 +12,13 @@ from sqlmodel import Session, col, select
 
 from app.ai_client import AIFactoryDep, AIServiceUnavailable
 from app.deps import Limit, Offset, SessionDep, get_or_404
+from app.job_payloads import GeneralAnswerInput, JobPublic, job_public
 from app.models import (
     GeneralAnswerCreate,
     Job,
     JobEvent,
     JobEventPublic,
     JobKind,
-    JobPublic,
     JobStatus,
 )
 from app.queue import FINISHED, QueueFull, enqueue
@@ -42,7 +42,7 @@ def list_jobs(
     kind: JobKind | None = None,
     limit: Limit = 50,
     offset: Offset = 0,
-) -> list[Job]:
+) -> list[JobPublic]:
     """List jobs newest first, optionally filtered by course, status and kind.
 
     Args:
@@ -63,7 +63,8 @@ def list_jobs(
         query = query.where(Job.status == status)
     if kind is not None:
         query = query.where(Job.kind == kind)
-    return list(session.exec(query.order_by(col(Job.id).desc()).offset(offset).limit(limit)))
+    rows = session.exec(query.order_by(col(Job.id).desc()).offset(offset).limit(limit))
+    return [job_public(job) for job in rows]
 
 
 @router.post(
@@ -76,7 +77,7 @@ def create_general_answer(
     body: GeneralAnswerCreate,
     request: Request,
     make_ai: AIFactoryDep,
-) -> Job:
+) -> JobPublic:
     """Enqueue a job that fetches a short general (non-lecture) answer.
 
     Args:
@@ -104,7 +105,7 @@ def create_general_answer(
         job = enqueue(
             request.app.state.engine,
             JobKind.GENERAL_ANSWER,
-            {"question": body.question},
+            GeneralAnswerInput(question=body.question),
             request.app.state.queue_settings,
             request.app.state.clock,
         )
@@ -116,11 +117,11 @@ def create_general_answer(
         ) from exc
 
     request.app.state.workers.wake()
-    return job
+    return job_public(job)
 
 
 @router.get("/{job_id}", response_model=JobPublic)
-def read_job(job_id: int, session: SessionDep) -> Job:
+def read_job(job_id: int, session: SessionDep) -> JobPublic:
     """Read a job's status and, once done, its result.
 
     Args:
@@ -130,7 +131,7 @@ def read_job(job_id: int, session: SessionDep) -> Job:
     Returns:
         The job.
     """
-    return get_or_404(session, Job, job_id)
+    return job_public(get_or_404(session, Job, job_id))
 
 
 def sse(event: JobEvent) -> str:

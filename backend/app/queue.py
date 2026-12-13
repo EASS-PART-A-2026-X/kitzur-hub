@@ -6,6 +6,7 @@ from dataclasses import dataclass, fields
 from datetime import UTC, datetime, timedelta
 from typing import Any, Self
 
+from pydantic import BaseModel
 from sqlalchemy import Engine, func, not_, or_, update
 from sqlmodel import Session, col, select
 
@@ -217,7 +218,7 @@ def _sweep_candidates(
 def enqueue(
     engine: Engine,
     kind: JobKind,
-    input: dict[str, Any],
+    input: BaseModel,
     settings: QueueSettings,
     clock: Clock,
     *,
@@ -232,7 +233,7 @@ def enqueue(
     Args:
         engine: Database engine.
         kind: Pipeline kind to run.
-        input: JSON input payload for the pipeline.
+        input: The pipeline input for this job kind; stored as JSON.
         settings: Queue configuration.
         clock: Aware-UTC clock.
         course_id: Optional owning course id.
@@ -273,7 +274,7 @@ def enqueue(
         job = Job(
             kind=kind,
             course_id=course_id,
-            input=input,
+            input=input.model_dump(mode="json"),
             created_at=now,
             available_at=now,
         )
@@ -385,7 +386,7 @@ def event(
 def complete(
     engine: Engine,
     lease: Lease,
-    result: dict[str, Any],
+    result: BaseModel,
     final: AnswerSaved,
     clock: Clock,
     *,
@@ -396,7 +397,7 @@ def complete(
     Args:
         engine: Database engine.
         lease: Active worker lease.
-        result: Initial JSON result payload.
+        result: The pipeline result; stored as JSON.
         final: The final event and its measured facts.
         clock: Aware-UTC clock.
         on_commit: Optional callback run in the same transaction; returning a dict
@@ -412,7 +413,7 @@ def complete(
             .where(*_lease_fence(lease))
             .values(
                 status=JobStatus.DONE,
-                result=result,
+                result=result.model_dump(mode="json"),
                 error=None,
                 worker=None,
                 lease_until=None,

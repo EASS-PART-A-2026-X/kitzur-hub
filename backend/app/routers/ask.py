@@ -5,7 +5,8 @@ from fastapi import status as http_status
 
 from app.ai_client import AIFactoryDep, AIServiceUnavailable
 from app.deps import SessionDep, get_or_404
-from app.models import AskLectureCreate, Course, Job, JobKind, JobPublic, Lecture
+from app.job_payloads import AskLectureInput, JobPublic, job_public
+from app.models import AskLectureCreate, Course, JobKind, Lecture
 from app.queue import JobActive, QueueFull, enqueue
 
 router = APIRouter(tags=["ask"])
@@ -23,7 +24,7 @@ def ask_course(
     session: SessionDep,
     request: Request,
     make_ai: AIFactoryDep,
-) -> Job:
+) -> JobPublic:
     """Enqueue a job that answers a question from the course's lectures.
 
     Args:
@@ -64,7 +65,7 @@ def ask_course(
         job = enqueue(
             request.app.state.engine,
             JobKind.ASK_LECTURE,
-            {"question": body.question, "lecture_id": body.lecture_id},
+            AskLectureInput(question=body.question, lecture_id=body.lecture_id),
             request.app.state.queue_settings,
             request.app.state.clock,
             course_id=course_id,
@@ -82,4 +83,4 @@ def ask_course(
         ) from exc
 
     request.app.state.workers.wake()
-    return job
+    return job_public(job)

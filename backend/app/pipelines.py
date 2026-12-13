@@ -30,6 +30,13 @@ from app.events import (
     SegmentsRetrieved,
     ValidatorRetried,
 )
+from app.job_payloads import (
+    AskLectureInput,
+    AskLectureResult,
+    CitationPublic,
+    GeneralAnswerInput,
+    GeneralAnswerResult,
+)
 from app.models import JobKind, Speaker
 from app.queue import Clock, Lease, QueueSettings
 from app.search import RetrievedSegment, format_time, search_segments
@@ -56,7 +63,7 @@ class JobError(Exception):
 class PipelineResult:
     """Result returned by a pipeline for fenced completion in ``app.queue``."""
 
-    result: dict[str, Any]
+    result: GeneralAnswerResult | AskLectureResult
     final: AnswerSaved
     on_commit: Callable[[Session], dict[str, Any] | None] | None = None
 
@@ -109,10 +116,11 @@ def general_answer(ctx: Context) -> PipelineResult:
     Raises:
         JobError: Mapped from AI outages (retryable), contract breaks, or timeouts.
     """
+    job = GeneralAnswerInput.model_validate(ctx.lease.input)
     ai = ctx.make_ai()
     answer = ""
     try:
-        for item in ai.stream_general_answer(ctx.lease.input["question"]):
+        for item in ai.stream_general_answer(job.question):
             match item:
                 case Started():
                     ctx.event(AIRequestSent(model=item.model, mode=AnswerMode.GENERAL))
@@ -132,14 +140,14 @@ def general_answer(ctx: Context) -> PipelineResult:
         ai.close()
 
     return PipelineResult(
-        result={"answer": answer},
+        result=GeneralAnswerResult(answer=answer),
         final=AnswerSaved(chars=len(answer)),
     )
 
 
 def validate_lecture_result(
     raw: LectureResult, segment_map: dict[str, RetrievedSegment]
-) -> tuple[dict[str, Any], int]:
+) -> tuple[AskLectureResult, int]:
     """Check a grounded answer against the retrieved segments and resolve its citations.
 
     Developer note: the AI service validates citations too, but this is the source of
@@ -167,12 +175,9 @@ def validate_lecture_result(
                 "Unsupported answer missing general fallback",
                 retryable=False,
             )
-        return {
-            "supported": False,
-            "answer": None,
-            "citations": [],
-            "general_answer": raw.general_answer.strip(),
-        }, 0
+        return AskLectureResult(
+            supported=False, answer=None, citations=[], general_answer=raw.general_answer.strip()
+        ), 0
 
     if not (raw.answer and raw.answer.strip()) or not 1 <= len(raw.citations) <= MAX_CITATIONS:
         raise JobError(
@@ -180,7 +185,7 @@ def validate_lecture_result(
             "Supported answer needs text and 1 to 3 citations",
             retryable=False,
         )
-    resolved: list[dict[str, Any]] = []
+    resolved: list[CitationPublic] = []
     dropped = 0
     seen: set[tuple[int, int]] = set()
     for citation in raw.citations:
@@ -200,15 +205,16 @@ def validate_lecture_result(
             dropped += 1
             continue
         resolved.append(
-            {
-                "lecture_id": seg.lecture_id,
-                "lecture_title": seg.lecture_title,
-                "seg_index": seg.seg_index,
-                "start_sec": seg.start_sec,
-                "end_sec": seg.end_sec,
-                "speaker": seg.speaker,
-                "quote": quote,
-            }
+            CitationPublic(
+                lecture_id=seg.lecture_id,
+                lecture_title=seg.lecture_title,
+                seg_index=seg.seg_index,
+                start_sec=seg.start_sec,
+                end_sec=seg.end_sec,
+                # Temporary until segments store roles (R1 task 7).
+                speaker=SpeakerRole[Speaker(seg.speaker).name],
+                quote=quote,
+            )
         )
     if not resolved:
         raise JobError(
@@ -216,12 +222,9 @@ def validate_lecture_result(
             "No citation quote appears in its excerpt",
             retryable=False,
         )
-    return {
-        "supported": True,
-        "answer": raw.answer.strip(),
-        "citations": resolved,
-        "general_answer": None,
-    }, dropped
+    return AskLectureResult(
+        supported=True, answer=raw.answer.strip(), citations=resolved, general_answer=None
+    ), dropped
 
 
 def _general_fallback(ctx: Context, ai: AIClient, question: str) -> PipelineResult:
@@ -252,7 +255,7 @@ def _general_fallback(ctx: Context, ai: AIClient, question: str) -> PipelineResu
             FailureReason.AI_BAD_OUTPUT, "General fallback returned no text", retryable=False
         )
     return PipelineResult(
-        result={"supported": False, "answer": None, "citations": [], "general_answer": answer},
+        result=AskLectureResult(supported=False, answer=None, citations=[], general_answer=answer),
         final=AnswerSaved(chars=len(answer), supported=False, citations=0),
     )
 
@@ -301,9 +304,9 @@ def _grounded_answer(
     return PipelineResult(
         result=validated,
         final=AnswerSaved(
-            chars=len(validated["answer"] or validated["general_answer"] or ""),
-            supported=validated["supported"],
-            citations=len(validated["citations"]),
+            chars=len(validated.answer or validated.general_answer or ""),
+            supported=validated.supported,
+            citations=len(validated.citations),
             quotes_dropped=dropped,
         ),
     )
@@ -324,8 +327,8 @@ def ask_lecture(ctx: Context) -> PipelineResult:
     Raises:
         JobError: Mapped from AI outages (retryable), contract breaks, bad citations, or timeouts.
     """
-    question = ctx.lease.input["question"]
-    lecture_id = ctx.lease.input.get("lecture_id")
+    job = AskLectureInput.model_validate(ctx.lease.input)
+    question, lecture_id = job.question, job.lecture_id
     course_id = ctx.lease.course_id
     assert course_id is not None
     with Session(ctx.engine) as session:
