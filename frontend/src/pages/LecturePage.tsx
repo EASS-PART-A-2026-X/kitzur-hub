@@ -4,14 +4,19 @@
 import { Button, Group, Highlight, Text, TextInput } from "@mantine/core";
 import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
 import { IconSearch } from "@tabler/icons-react";
-import { useEffect, useMemo, useState } from "react";
+import { type Ref, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { LectureDetail, Segment } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { LectureFormModal } from "../components/LectureFormModal";
 import { QueryState } from "../components/QueryState";
-import { ROUTES, SEARCH_DEBOUNCE_MS, TRANSCRIPT_PAGE_SIZE } from "../config/constants";
+import {
+  DEEP_LINK_MARGIN,
+  ROUTES,
+  SEARCH_DEBOUNCE_MS,
+  TRANSCRIPT_PAGE_SIZE,
+} from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useDeleteLecture, useLecture } from "../hooks/useLectures";
 import { useOpenedLectures } from "../hooks/useLocalMemory";
@@ -27,6 +32,24 @@ const SPEAKERS: Record<Segment["speaker"], "lecturer" | "student" | "unknown"> =
   "סטודנט/ית": "student",
   "לא ידוע": "unknown",
 };
+
+/**
+ * Find the transcript block a deep link points at.
+ *
+ * @param segments The transcript.
+ * @param params URL search params: `seg` (block index) or, as a fallback, `t` (seconds).
+ * @returns The block's index, or null when the link holds no valid target.
+ */
+function linkedSegment(segments: Segment[], params: URLSearchParams): number | null {
+  const seg = Number(params.get("seg") ?? Number.NaN);
+  if (Number.isInteger(seg) && seg >= 0 && seg < segments.length) return seg;
+  const seconds = Number(params.get("t") ?? Number.NaN);
+  if (!Number.isFinite(seconds) || seconds < 0 || segments.length === 0) return null;
+  // The last block that starts at or before the time; the first one for earlier times.
+  let index = 0;
+  while (index + 1 < segments.length && segments[index + 1].start_sec <= seconds) index += 1;
+  return index;
+}
 
 /**
  * Validate the URL and load the lecture.
@@ -82,7 +105,15 @@ function LectureView({ lecture }: { lecture: LectureDetail }) {
   const [confirming, confirm] = useDisclosure(false);
   const [query, setQuery] = useState("");
   const [debounced] = useDebouncedValue(query.trim(), SEARCH_DEBOUNCE_MS);
-  const [shown, setShown] = useState(TRANSCRIPT_PAGE_SIZE);
+  const [params] = useSearchParams();
+  const target = useMemo(() => linkedSegment(lecture.segments, params), [lecture.segments, params]);
+  // A deep link past the first page renders up to the target plus a margin, so it can be shown.
+  const firstPage =
+    target === null
+      ? TRANSCRIPT_PAGE_SIZE
+      : Math.max(TRANSCRIPT_PAGE_SIZE, target + DEEP_LINK_MARGIN);
+  const [shown, setShown] = useState(firstPage);
+  const targetRef = useRef<HTMLLIElement>(null);
 
   // Filtering 1000+ segments is cheap; rendering them all is not, so the list
   // is shown in pages and the search is debounced.
@@ -100,7 +131,20 @@ function LectureView({ lecture }: { lecture: LectureDetail }) {
 
   // A new search starts again from the first page of results.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the term changes
-  useEffect(() => setShown(TRANSCRIPT_PAGE_SIZE), [debounced]);
+  useEffect(() => setShown(debounced ? TRANSCRIPT_PAGE_SIZE : firstPage), [debounced]);
+
+  // A new deep link (another citation on the same lecture) clears the search and
+  // shows enough blocks; the scroll waits for the block to be rendered.
+  useEffect(() => {
+    if (target === null) return;
+    setQuery("");
+    setShown((n) => Math.max(n, target + DEEP_LINK_MARGIN));
+  }, [target]);
+  useEffect(() => {
+    if (target !== null && !debounced) {
+      targetRef.current?.scrollIntoView({ behavior: "instant", block: "center" });
+    }
+  }, [target, debounced]);
 
   /** Delete the lecture and return to the course. */
   const deleteLecture = () =>
@@ -129,6 +173,13 @@ function LectureView({ lecture }: { lecture: LectureDetail }) {
           <h1 dir={dirOf(lecture.title)}>{lecture.title}</h1>
         </div>
         <Group gap="xs">
+          <Button
+            component={Link}
+            to={ROUTES.askLecture(lecture.course_id, lecture.id)}
+            variant="default"
+          >
+            {t("ask.askAbout")}
+          </Button>
           <Button variant="default" onClick={edit.open}>
             {t("common.edit")}
           </Button>
@@ -156,7 +207,13 @@ function LectureView({ lecture }: { lecture: LectureDetail }) {
 
       <ol className="kh-transcript" aria-label={t("lectures.transcript")}>
         {visible.slice(0, shown).map(({ segment, position }) => (
-          <SegmentRow key={position} segment={segment} highlight={debounced} />
+          <SegmentRow
+            key={position}
+            segment={segment}
+            highlight={debounced}
+            ref={position === target ? targetRef : undefined}
+            linked={position === target}
+          />
         ))}
       </ol>
       {visible.length > shown && (
@@ -182,18 +239,32 @@ function LectureView({ lecture }: { lecture: LectureDetail }) {
   );
 }
 
+interface SegmentRowProps {
+  segment: Segment;
+  /** Active search term to mark. */
+  highlight: string;
+  /** True for the row a deep link points at. */
+  linked: boolean;
+  /** Element ref, set on the linked row so it can be scrolled into view. */
+  ref?: Ref<HTMLLIElement>;
+}
+
 /**
  * One transcript row: start time, then the text with search matches marked. Only voices other
  * than the lecturer are named, so the lecture reads as one voice with interruptions.
  *
- * @param props The segment and the active search term.
+ * @param props The segment, the active search term and whether it is the linked row.
  * @returns The row.
  */
-function SegmentRow({ segment, highlight }: { segment: Segment; highlight: string }) {
+function SegmentRow({ segment, highlight, linked, ref }: SegmentRowProps) {
   const { t } = useTranslation();
   const speaker = SPEAKERS[segment.speaker];
   return (
-    <li>
+    <li
+      ref={ref}
+      className={linked ? "kh-linked" : undefined}
+      data-highlighted={linked || undefined}
+    >
       <span className="kh-ts">{formatClock(segment.start_sec)}</span>
       <p dir={dirOf(segment.text)}>
         {speaker !== "lecturer" && (

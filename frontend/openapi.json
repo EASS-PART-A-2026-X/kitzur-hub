@@ -278,7 +278,7 @@
           "courses"
         ],
         "summary": "Delete Course",
-        "description": "Delete a course together with its lectures and tasks.",
+        "description": "Delete a course together with its lectures, tasks and search index rows.",
         "operationId": "delete_course_courses__course_id__delete",
         "parameters": [
           {
@@ -531,7 +531,7 @@
           "lectures"
         ],
         "summary": "Delete Lecture",
-        "description": "Delete a lecture.",
+        "description": "Delete a lecture and its search index rows.",
         "operationId": "delete_lecture_lectures__lecture_id__delete",
         "parameters": [
           {
@@ -1516,7 +1516,7 @@
           "jobs"
         ],
         "summary": "List Jobs",
-        "description": "List jobs newest first, optionally filtered by course and status.\n\nArgs:\n    session: Open session.\n    course_id: Optional owning course filter.\n    status: Optional lifecycle status filter.\n    limit: Maximum number of jobs returned.\n    offset: Pagination offset.\n\nReturns:\n    Matching jobs ordered newest first.",
+        "description": "List jobs newest first, optionally filtered by course, status and kind.\n\nArgs:\n    session: Open session.\n    course_id: Optional owning course filter.\n    status: Optional lifecycle status filter.\n    kind: Optional job kind filter.\n    limit: Maximum number of jobs returned.\n    offset: Pagination offset.\n\nReturns:\n    Matching jobs ordered newest first.",
         "operationId": "list_jobs_jobs_get",
         "parameters": [
           {
@@ -1549,6 +1549,22 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/JobKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
             }
           },
           {
@@ -1743,10 +1759,104 @@
           }
         }
       }
+    },
+    "/courses/{course_id}/ask": {
+      "post": {
+        "tags": [
+          "ask"
+        ],
+        "summary": "Ask Course",
+        "description": "Enqueue a job that answers a question from the course's lectures.\n\nArgs:\n    course_id: Course to search in.\n    body: The question and an optional single lecture scope.\n    session: Open session.\n    request: Current request (its app owns the engine, queue settings, and workers).\n    make_ai: Opens an AI service client.\n\nReturns:\n    The queued job; follow it at ``/jobs/{id}/events``.\n\nRaises:\n    HTTPException: 404 unknown course or a lecture outside it, 409 when the course\n        already has a question in progress (one paid answer at a time, even from a\n        second tab), 503 when the AI service is down, or 429 when the queue is full.",
+        "operationId": "ask_course_courses__course_id__ask_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskLectureCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPublic"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AskLectureCreate": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "lecture_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lecture Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "AskLectureCreate",
+        "description": "POST /courses/{id}/ask body: a question, optionally scoped to one lecture."
+      },
       "AttemptCreate": {
         "properties": {
           "chosen_index": {
@@ -2075,7 +2185,8 @@
       "JobKind": {
         "type": "string",
         "enum": [
-          "general_answer"
+          "general_answer",
+          "ask_lecture"
         ],
         "title": "JobKind",
         "description": "What a job runs."
@@ -2106,6 +2217,11 @@
           "attempt": {
             "type": "integer",
             "title": "Attempt"
+          },
+          "input": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input"
           },
           "result": {
             "anyOf": [
@@ -2155,13 +2271,14 @@
           "status",
           "course_id",
           "attempt",
+          "input",
           "result",
           "error",
           "created_at",
           "finished_at"
         ],
         "title": "JobPublic",
-        "description": "A job's state and, once done, its result."
+        "description": "A job's state, input parameters, and, once done, its result."
       },
       "JobStatus": {
         "type": "string",

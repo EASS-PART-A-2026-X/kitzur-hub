@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import type { RouteObject } from "react-router";
 import { ContentPanel } from "../components/ContentPanel";
 import { COURSE_SECTIONS, type CourseSection, ROUTE_PATTERNS } from "../config/constants";
+import { AskPage } from "../pages/AskPage";
 import { CourseLayout } from "../pages/CourseLayout";
 import { DeskPage } from "../pages/DeskPage";
 import { HomeRedirect } from "../pages/HomeRedirect";
@@ -17,6 +18,7 @@ import { Layout } from "./Layout";
 
 /** The page for each course section. */
 const SECTION_PAGES: Record<CourseSection, ReactElement> = {
+  ask: <AskPage />,
   tasks: <TasksPage />,
   materials: <MaterialsPage />,
   practice: <PracticePage />,

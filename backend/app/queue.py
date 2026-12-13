@@ -19,6 +19,10 @@ class QueueFull(Exception):
     """Raised when ``enqueue`` exceeds ``QueueSettings.queue_max``."""
 
 
+class JobActive(Exception):
+    """Raised when ``enqueue`` is asked for one active job per course and one already exists."""
+
+
 class LeaseLost(Exception):
     """Raised when a worker's lease was expired, reclaimed, or otherwise replaced."""
 
@@ -33,6 +37,7 @@ class Lease:
     kind: JobKind
     input: dict[str, Any]
     started_at: datetime
+    course_id: int | None = None
 
 
 def utcnow() -> datetime:
@@ -205,6 +210,7 @@ def enqueue(
     clock: Clock,
     *,
     course_id: int | None = None,
+    one_per_course: bool = False,
 ) -> Job:
     """Queue a new job atomically while enforcing ``settings.queue_max``.
 
@@ -218,12 +224,15 @@ def enqueue(
         settings: Queue configuration.
         clock: Aware-UTC clock.
         course_id: Optional owning course id.
+        one_per_course: Refuse when the course already has a queued or running job of
+            this kind, checked under the same write lock as the insert.
 
     Returns:
         The persisted and refreshed ``Job``.
 
     Raises:
         QueueFull: If ``QUEUED`` jobs already meet or exceed ``settings.queue_max``.
+        JobActive: If ``one_per_course`` and the course already has an active job of ``kind``.
     """
     now = clock()
     with Session(engine) as session:
@@ -235,6 +244,19 @@ def enqueue(
         if count >= settings.queue_max:
             session.rollback()
             raise QueueFull("Job queue is full")
+        if one_per_course and course_id is not None:
+            active = session.exec(
+                select(func.count())
+                .select_from(Job)
+                .where(
+                    Job.kind == kind,
+                    Job.course_id == course_id,
+                    col(Job.status).in_([JobStatus.QUEUED, JobStatus.RUNNING]),
+                )
+            ).one()
+            if active:
+                session.rollback()
+                raise JobActive(f"Course {course_id} already has an active {kind} job")
 
         job = Job(
             kind=kind,
@@ -287,7 +309,12 @@ def claim(engine: Engine, worker: str, settings: QueueSettings, clock: Clock) ->
             started_at=now,
         )
         .returning(
-            col(Job.id), col(Job.attempt), col(Job.kind), col(Job.input), col(Job.started_at)
+            col(Job.id),
+            col(Job.attempt),
+            col(Job.kind),
+            col(Job.input),
+            col(Job.started_at),
+            col(Job.course_id),
         )
     )
     with Session(engine) as session:
@@ -295,7 +322,7 @@ def claim(engine: Engine, worker: str, settings: QueueSettings, clock: Clock) ->
         if row is None:
             session.rollback()
             return None
-        job_id, attempt, kind, job_input, started_at = row
+        job_id, attempt, kind, job_input, started_at, course_id = row
         assert job_id is not None and started_at is not None
         _append_events(session, job_id, now, ("attempt_started", {"attempt": attempt}))
         session.commit()
@@ -306,6 +333,7 @@ def claim(engine: Engine, worker: str, settings: QueueSettings, clock: Clock) ->
         kind=kind,
         input=job_input,
         started_at=started_at,
+        course_id=course_id,
     )
 
 

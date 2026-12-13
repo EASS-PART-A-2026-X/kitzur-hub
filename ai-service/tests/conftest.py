@@ -1,6 +1,10 @@
 """Shared fixtures. Tests never reach a real model."""
 
+import os
 from collections.abc import Iterator
+
+# The agents read AI_MODEL at import time; a real model in the shell must not change the tests.
+os.environ["AI_MODEL"] = "test"
 
 import pytest
 from fastapi.testclient import TestClient

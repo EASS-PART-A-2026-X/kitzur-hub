@@ -1,0 +1,335 @@
+/**
+ * Ask the lectures page: asking, live SSE progress, reload reconnect, answers and errors.
+ */
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AskLectureResult, Job } from "../src/api/types";
+import { LECTURE } from "./fixtures";
+import { serveFrame } from "./msw/frame";
+import { apiUrl, server } from "./msw/server";
+import { renderRoute } from "./render";
+
+/** Minimal EventSource stand-in: tests push named events into the open streams. */
+class FakeEventSource extends EventTarget {
+  static readonly CLOSED = 2;
+  static instances: FakeEventSource[] = [];
+  readonly url: string;
+  readyState = 1;
+
+  /** @param url Stream URL the app opened. */
+  constructor(url: string) {
+    super();
+    this.url = url;
+    FakeEventSource.instances.push(this);
+  }
+
+  /** Mark the stream closed, like the browser does. */
+  close() {
+    this.readyState = FakeEventSource.CLOSED;
+  }
+
+  /** Give up on the stream, as the browser does after a non-stream answer such as a 502. */
+  fail() {
+    act(() => {
+      this.readyState = FakeEventSource.CLOSED;
+      this.dispatchEvent(new Event("error"));
+    });
+  }
+
+  /**
+   * Deliver one stored job event, as the backend formats it.
+   *
+   * @param type Event type (SSE `event:` field).
+   * @param data Event data.
+   */
+  emit(type: string, data: Record<string, unknown> = {}) {
+    const body = JSON.stringify({ seq: 1, type, data, at: "2026-12-08T10:00:00Z" });
+    act(() => {
+      this.dispatchEvent(new MessageEvent(type, { data: body }));
+    });
+  }
+}
+
+/**
+ * Build an ask_lecture job.
+ *
+ * @param overrides Fields to change.
+ * @returns The job.
+ */
+function job(overrides: Partial<Job> = {}): Job {
+  return {
+    id: 7,
+    kind: "ask_lecture",
+    status: "done",
+    course_id: 1,
+    attempt: 1,
+    input: { question: "מה ההבדל בין PATCH ל-PUT?", lecture_id: null },
+    result: null,
+    error: null,
+    created_at: "2026-12-08T10:00:00Z",
+    finished_at: "2026-12-08T10:00:05Z",
+    ...overrides,
+  };
+}
+
+const SUPPORTED: AskLectureResult = {
+  supported: true,
+  answer: "PATCH מעדכן רק את השדות שנשלחו.",
+  citations: [
+    {
+      lecture_id: 5,
+      lecture_title: LECTURE.title,
+      seg_index: 2,
+      start_sec: 754,
+      end_sec: 800,
+      speaker: "מרצה",
+      quote: "PATCH מעדכן רק את השדות",
+    },
+  ],
+  general_answer: null,
+};
+
+/**
+ * Serve the course, its lectures and a mutable job list.
+ *
+ * @param jobs Jobs to list, newest first; tests replace items to simulate progress.
+ */
+function serveAsk(jobs: Job[]) {
+  serveFrame({ lectures: [LECTURE] });
+  server.use(http.get(apiUrl("/jobs"), () => HttpResponse.json(jobs)));
+}
+
+/** The single open stream, once the app has opened it. */
+async function openStream(): Promise<FakeEventSource> {
+  await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
+  return FakeEventSource.instances[0];
+}
+
+const submitButton = () => screen.getByRole("button", { name: "שאלו" });
+
+beforeEach(() => {
+  FakeEventSource.instances = [];
+  vi.stubGlobal("EventSource", FakeEventSource);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Ask page", () => {
+  it("is the first course section and shows how to start", async () => {
+    serveAsk([]);
+    renderRoute("/courses/1/ask");
+    expect(await screen.findByText(/עוד לא נשאלו שאלות/)).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "הקורס" });
+    const sections = within(nav).getAllByRole("link", { name: /שאלו|משימות|חומרי|תרגול/ });
+    expect(sections[0]).toHaveTextContent("שאלו את ההרצאות");
+    expect(sections[0]).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { level: 1, name: "שאלו את ההרצאות" })).toBeInTheDocument();
+    expect(submitButton()).toBeDisabled();
+    expect(FakeEventSource.instances).toHaveLength(0);
+  });
+
+  it("asks, follows measured progress over SSE and renders cited answers", async () => {
+    const jobs: Job[] = [];
+    let sent: unknown = null;
+    serveAsk(jobs);
+    server.use(
+      http.post(apiUrl("/courses/1/ask"), async ({ request }) => {
+        sent = await request.json();
+        jobs.unshift(job({ status: "queued", result: null, finished_at: null }));
+        return HttpResponse.json(jobs[0], { status: 202 });
+      }),
+    );
+    renderRoute("/courses/1/ask");
+    await screen.findByText(/עוד לא נשאלו שאלות/);
+    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "מה זה PATCH?");
+    await userEvent.click(submitButton());
+
+    const stream = await openStream();
+    expect(sent).toEqual({ question: "מה זה PATCH?", lecture_id: null });
+    expect(stream.url).toBe("/api/jobs/7/events");
+    expect(submitButton()).toBeDisabled();
+
+    stream.emit("queued", { position: 1 });
+    stream.emit("attempt_started", { attempt: 1 });
+    stream.emit("segments_retrieved", { segments: 3, lectures: 2 });
+    stream.emit("ai_request_sent", { model: "m", mode: "lecture" });
+    stream.emit("chars_received", { chars: 40 });
+    stream.emit("chars_received", { chars: 120 });
+    stream.emit("heartbeat");
+    const card = screen.getByTestId("job-progress");
+    expect(within(card).getByText("נמצאו 3 קטעים מ-2 הרצאות")).toBeInTheDocument();
+    expect(within(card).getByText("התקבלו 120 תווים...")).toBeInTheDocument();
+    expect(within(card).queryByText("התקבלו 40 תווים...")).not.toBeInTheDocument();
+
+    jobs[0] = job({ result: { ...SUPPORTED } });
+    stream.emit("answer_saved", { supported: true, citations: 1, chars: 120 });
+    expect(await screen.findByText(SUPPORTED.answer as string)).toBeInTheDocument();
+    expect(stream.readyState).toBe(FakeEventSource.CLOSED);
+    expect(screen.queryByTestId("job-progress")).not.toBeInTheDocument();
+    expect(screen.getByText("PATCH מעדכן רק את השדות")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "▶ 12:34" })).toHaveAttribute(
+      "href",
+      "/courses/1/lectures/5?seg=2",
+    );
+  });
+
+  it("resets the step log when a retry starts a new attempt", async () => {
+    serveAsk([job({ status: "running", finished_at: null })]);
+    renderRoute("/courses/1/ask");
+    const stream = await openStream();
+    stream.emit("attempt_started", { attempt: 1 });
+    stream.emit("segments_retrieved", { segments: 4, lectures: 1 });
+    stream.emit("chars_received", { chars: 50 });
+    stream.emit("retry_scheduled", { attempt: 1, delay_seconds: 2, reason: "ai_timeout" });
+    const card = screen.getByTestId("job-progress");
+    expect(within(card).getByText("תקלה זמנית, מתזמן ניסיון נוסף...")).toBeInTheDocument();
+
+    stream.emit("attempt_started", { attempt: 2 });
+    expect(within(card).getByText("ניסיון 2")).toBeInTheDocument();
+    expect(within(card).queryByText("התקבלו 50 תווים...")).not.toBeInTheDocument();
+    expect(within(card).queryByText("נמצאו 4 קטעים מ-1 הרצאות")).not.toBeInTheDocument();
+    expect(within(card).queryByText(/מתזמן ניסיון נוסף/)).not.toBeInTheDocument();
+
+    stream.emit("segments_retrieved", { segments: 0, lectures: 0 });
+    stream.emit("ai_request_sent", { model: "m", mode: "general" });
+    expect(within(card).getByText("לא נמצאו קטעים תואמים בהרצאות")).toBeInTheDocument();
+    expect(within(card).getByText(/שאלה כללית/)).toBeInTheDocument();
+  });
+
+  it("reconnects to a running job after a reload, without submitting", async () => {
+    serveAsk([job({ id: 9, status: "running", finished_at: null }), job({ id: 8 })]);
+    renderRoute("/courses/1/ask");
+    const stream = await openStream();
+    expect(stream.url).toBe("/api/jobs/9/events");
+    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "עוד שאלה");
+    expect(submitButton()).toBeDisabled();
+  });
+
+  it("reopens a stream the browser gave up on while the job is still running", async () => {
+    serveAsk([job({ status: "running", finished_at: null })]);
+    renderRoute("/courses/1/ask");
+    const first = await openStream();
+    first.emit("attempt_started", { attempt: 1 });
+    first.emit("chars_received", { chars: 30 });
+    first.fail();
+    await waitFor(() => expect(FakeEventSource.instances).toHaveLength(2), { timeout: 3000 });
+    const second = FakeEventSource.instances[1];
+    expect(second.url).toBe("/api/jobs/7/events");
+    second.emit("attempt_started", { attempt: 1 });
+    second.emit("chars_received", { chars: 90 });
+    const card = screen.getByTestId("job-progress");
+    expect(within(card).getByText("התקבלו 90 תווים...")).toBeInTheDocument();
+    expect(within(card).getAllByText("מתחיל עיבוד...")).toHaveLength(1);
+  });
+
+  it("waits longer after each failed reopen, and resets once events arrive", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    /** The delay of the reconnect timer the last failure scheduled. */
+    const lastWait = () => timers.mock.calls.at(-1)?.[1];
+    try {
+      serveAsk([job({ status: "running", finished_at: null })]);
+      renderRoute("/courses/1/ask");
+      (await openStream()).fail();
+      expect(lastWait()).toBe(1500);
+      await vi.advanceTimersByTimeAsync(1500);
+      await waitFor(() => expect(FakeEventSource.instances).toHaveLength(2));
+      FakeEventSource.instances[1].fail();
+      expect(lastWait()).toBe(3000);
+      await vi.advanceTimersByTimeAsync(3000);
+      await waitFor(() => expect(FakeEventSource.instances).toHaveLength(3));
+      FakeEventSource.instances[2].emit("attempt_started", { attempt: 1 });
+      FakeEventSource.instances[2].fail();
+      expect(lastWait()).toBe(1500);
+    } finally {
+      timers.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("explains a question refused because another one is in progress", async () => {
+    serveAsk([]);
+    server.use(
+      http.post(apiUrl("/courses/1/ask"), () =>
+        HttpResponse.json(
+          { detail: "A question in this course is still in progress" },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderRoute("/courses/1/ask");
+    await screen.findByText(/עוד לא נשאלו שאלות/);
+    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "שאלה");
+    await userEvent.click(submitButton());
+    expect(await screen.findByText(/שאלה קודמת עדיין בעבודה/)).toBeInTheDocument();
+    expect(screen.queryByText("הפריט כבר קיים.")).not.toBeInTheDocument();
+  });
+
+  it("says when the lectures did not cover it and labels the general answer", async () => {
+    const result: AskLectureResult = {
+      supported: false,
+      answer: null,
+      citations: [],
+      general_answer: "Docker מריץ קונטיינרים.",
+    };
+    serveAsk([job({ result: { ...result } })]);
+    renderRoute("/courses/1/ask");
+    expect(await screen.findByText("לא נאמר בהרצאות")).toBeInTheDocument();
+    const general = screen.getByTestId("general-answer");
+    expect(within(general).getByText(/לא מתוך ההרצאות/)).toBeInTheDocument();
+    expect(within(general).getByText("Docker מריץ קונטיינרים.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /▶/ })).not.toBeInTheDocument();
+  });
+
+  it("shows a failed job as an error", async () => {
+    serveAsk([job({ status: "failed", error: "max attempts" })]);
+    renderRoute("/courses/1/ask");
+    expect(await screen.findByText(/לא הצלחנו לענות/)).toBeInTheDocument();
+  });
+
+  it("tells a full queue apart from an unavailable AI service", async () => {
+    let status = 429;
+    serveAsk([]);
+    server.use(
+      http.post(apiUrl("/courses/1/ask"), () =>
+        status === 429
+          ? HttpResponse.json(
+              { detail: "Job queue is full" },
+              { status, headers: { "Retry-After": "5" } },
+            )
+          : HttpResponse.json({ detail: "AI service unavailable" }, { status }),
+      ),
+    );
+    renderRoute("/courses/1/ask");
+    await screen.findByText(/עוד לא נשאלו שאלות/);
+    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "שאלה");
+    await userEvent.click(submitButton());
+    expect(
+      await screen.findByText("התור מלא כרגע. המתינו כמה שניות ונסו שוב."),
+    ).toBeInTheDocument();
+
+    status = 503;
+    await userEvent.click(submitButton());
+    expect(await screen.findByText(/שירות ה-AI לא זמין כרגע/)).toBeInTheDocument();
+    expect(screen.queryByText(/התור מלא/)).not.toBeInTheDocument();
+  });
+
+  it("limits the question to the lecture given in the URL", async () => {
+    let sent: unknown = null;
+    serveAsk([]);
+    server.use(
+      http.post(apiUrl("/courses/1/ask"), async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ detail: "full" }, { status: 429 });
+      }),
+    );
+    renderRoute("/courses/1/ask?lectureId=5");
+    await screen.findByText(/עוד לא נשאלו שאלות/);
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "לחפש ב" })).toHaveValue(LECTURE.title),
+    );
+    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "שאלה{Enter}");
+    await waitFor(() => expect(sent).toEqual({ question: "שאלה", lecture_id: 5 }));
+  });
+});

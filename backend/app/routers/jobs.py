@@ -39,15 +39,17 @@ def list_jobs(
     session: SessionDep,
     course_id: int | None = None,
     status: JobStatus | None = None,
+    kind: JobKind | None = None,
     limit: Limit = 50,
     offset: Offset = 0,
 ) -> list[Job]:
-    """List jobs newest first, optionally filtered by course and status.
+    """List jobs newest first, optionally filtered by course, status and kind.
 
     Args:
         session: Open session.
         course_id: Optional owning course filter.
         status: Optional lifecycle status filter.
+        kind: Optional job kind filter.
         limit: Maximum number of jobs returned.
         offset: Pagination offset.
 
@@ -59,6 +61,8 @@ def list_jobs(
         query = query.where(Job.course_id == course_id)
     if status is not None:
         query = query.where(Job.status == status)
+    if kind is not None:
+        query = query.where(Job.kind == kind)
     return list(session.exec(query.order_by(col(Job.id).desc()).offset(offset).limit(limit)))
 
 

@@ -11,6 +11,7 @@ from sqlmodel import col, select
 from app.deps import Limit, Offset, SessionDep, get_or_404
 from app.importers import TranscriptError, UnsupportedFormatError, build_lecture
 from app.models import Course, Lecture, LectureDetail, LecturePublic, LectureUpdate
+from app.search import delete_lecture_index, index_lecture
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
@@ -100,6 +101,8 @@ async def import_lecture(course_id: int, file: UploadFile, session: SessionDep) 
         )
 
     session.add(lecture)
+    session.flush()
+    index_lecture(session, lecture)
     session.commit()
     session.refresh(lecture)
 
@@ -127,8 +130,9 @@ def update_lecture(lecture_id: int, body: LectureUpdate, session: SessionDep) ->
 
 @router.delete("/lectures/{lecture_id}", status_code=204)
 def delete_lecture(lecture_id: int, session: SessionDep) -> Response:
-    """Delete a lecture."""
+    """Delete a lecture and its search index rows."""
     session.delete(get_or_404(session, Lecture, lecture_id))
+    delete_lecture_index(session, lecture_id)
     session.commit()
 
     return Response(status_code=204)
