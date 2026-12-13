@@ -1,9 +1,12 @@
 """Unit tests for transcript parsing, merging and anonymization."""
 
+import hashlib
 from datetime import date
 from pathlib import Path
 
 import pytest
+from kitzur_contracts.enums import SpeakerRole
+from kitzur_contracts.speakers import SPEAKER_LABELS
 
 from app.importers import TranscriptError, UnsupportedFormatError, import_transcript
 from app.importers.common import (
@@ -14,7 +17,7 @@ from app.importers.common import (
     speaker_roles,
     split_text,
 )
-from app.models import SourceFormat, Speaker
+from app.models import SourceFormat
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -31,7 +34,11 @@ def test_kitzur_markdown() -> None:
     assert t.title == "שיעור 2: HTTP ו-FastAPI"
     assert t.held_on == date(2026, 10, 26)
     assert t.duration_sec == 600
-    assert [s.speaker for s in t.segments] == [Speaker.LECTURER, Speaker.STUDENT, Speaker.LECTURER]
+    assert [s.speaker for s in t.segments] == [
+        SpeakerRole.LECTURER,
+        SpeakerRole.STUDENT,
+        SpeakerRole.LECTURER,
+    ]
     assert t.segments[1].text.endswith("המשך השאלה בשורה שנייה.")
     assert t.segments[0].end_sec == t.segments[1].start_sec == 70
 
@@ -52,10 +59,10 @@ def test_vtt_reads_short_speaker_prefix_only() -> None:
     """A short ``name:`` prefix is a speaker; a long one stays part of the text."""
     fmt, t = import_transcript("c.vtt", load("captions.vtt"))
     assert fmt is SourceFormat.VTT
-    assert t.segments[0].speaker is Speaker.LECTURER
-    assert t.segments[1].speaker is Speaker.UNKNOWN
+    assert t.segments[0].speaker is SpeakerRole.LECTURER
+    assert t.segments[1].speaker is SpeakerRole.UNKNOWN
     assert t.segments[1].text.startswith("זו שורה ארוכה")
-    assert t.segments[2].speaker is Speaker.STUDENT
+    assert t.segments[2].speaker is SpeakerRole.STUDENT
 
 
 def test_txt_paragraphs_and_filename_title() -> None:
@@ -67,7 +74,7 @@ def test_txt_paragraphs_and_filename_title() -> None:
         "סיכום ידני של השיעור. שורה שנייה של אותה פסקה.",
         "פסקה שנייה.",
     ]
-    assert {s.speaker for s in t.segments} == {Speaker.UNKNOWN}
+    assert {s.speaker for s in t.segments} == {SpeakerRole.UNKNOWN}
 
 
 def test_same_content_gives_same_hash() -> None:
@@ -112,9 +119,9 @@ def test_lecturer_is_the_speaker_with_most_text() -> None:
     """The dominant speaker by characters is the lecturer, not the first one."""
     roles = speaker_roles([RawSegment(0, 0, "s", "hi"), RawSegment(1, 1, "l", "long " * 20)])
     assert (roles["l"], roles["s"], roles[None]) == (
-        Speaker.LECTURER,
-        Speaker.STUDENT,
-        Speaker.UNKNOWN,
+        SpeakerRole.LECTURER,
+        SpeakerRole.STUDENT,
+        SpeakerRole.UNKNOWN,
     )
 
 
@@ -129,7 +136,7 @@ def test_already_anonymized_labels_are_kept() -> None:
     roles = speaker_roles(
         [RawSegment(0, 0, "סטודנט/ית", "long " * 50), RawSegment(1, 1, "מרצה", "short")]
     )
-    assert (roles["מרצה"], roles["סטודנט/ית"]) == (Speaker.LECTURER, Speaker.STUDENT)
+    assert (roles["מרצה"], roles["סטודנט/ית"]) == (SpeakerRole.LECTURER, SpeakerRole.STUDENT)
 
 
 @pytest.mark.parametrize(
@@ -156,3 +163,10 @@ def test_hms_to_sec(value: str, expected: float) -> None:
 def test_parse_loose_date(value: str | None, expected: date | None) -> None:
     """ISO and Hebrew display dates parse; anything else is None."""
     assert parse_loose_date(value) == expected
+
+
+def test_hash_is_unchanged_by_english_roles() -> None:
+    """The duplicate hash still uses the Hebrew labels, so lectures stored before R1 match."""
+    transcript = import_transcript("a.md", load("kitzur.transcript.md"))[1]
+    legacy = "\n".join(f"{SPEAKER_LABELS[s.speaker]}|{s.text}" for s in transcript.segments)
+    assert transcript.sha256 == hashlib.sha256(legacy.encode("utf-8")).hexdigest()

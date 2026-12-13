@@ -9,20 +9,11 @@ import math
 import re
 from dataclasses import dataclass
 
+from kitzur_contracts.enums import SpeakerRole
 from sqlalchemy import Engine, text
 from sqlmodel import Session, col, select
 
 from app.models import Lecture
-
-FTS_DDL = """
-CREATE VIRTUAL TABLE IF NOT EXISTS segment_fts USING fts5(
-    text,
-    course_id UNINDEXED,
-    lecture_id UNINDEXED,
-    seg_index UNINDEXED,
-    tokenize='trigram'
-)
-"""
 
 STOP_WORDS = frozenset(
     {
@@ -57,7 +48,7 @@ class RetrievedSegment:
     seg_index: int
     start_sec: float
     end_sec: float
-    speaker: str
+    speaker: SpeakerRole
     excerpt: str
 
 
@@ -90,16 +81,15 @@ def tokenize(query: str) -> list[str]:
 
 
 def ensure_search_index(engine: Engine) -> None:
-    """Create ``segment_fts`` if missing and index every lecture that has no rows yet.
+    """Index every lecture that has no rows in ``segment_fts`` yet.
 
-    Developer note: the backfill lets an existing ``app.db`` from before this table
-    existed upgrade on startup without being deleted.
+    Developer note: the table itself comes from the baseline migration; this backfill
+    indexes lectures stored before the index existed, so an old ``app.db`` needs no rebuild.
 
     Args:
         engine: Database engine.
     """
     with Session(engine) as session:
-        session.connection().exec_driver_sql(FTS_DDL)
         indexed = {
             row[0]
             for row in session.connection().execute(
@@ -121,7 +111,7 @@ def index_lecture(session: Session, lecture: Lecture) -> None:
     assert lecture.id is not None
     delete_lecture_index(session, lecture.id)
     rows = [
-        {"text": seg["text"], "course_id": lecture.course_id, "lecture_id": lecture.id, "i": i}
+        {"text": seg.text, "course_id": lecture.course_id, "lecture_id": lecture.id, "i": i}
         for i, seg in enumerate(lecture.segments)
     ]
     if rows:
@@ -249,7 +239,7 @@ def _scan_hits(
     for lecture in lectures:
         assert lecture.id is not None
         for i, seg in enumerate(lecture.segments):
-            found = sum(p.search(seg["text"]) is not None for p in patterns)
+            found = sum(p.search(seg.text) is not None for p in patterns)
             if found:
                 hits.append((lecture.id, i, -float(found)))
     hits.sort(key=lambda h: h[2])
@@ -288,10 +278,10 @@ def _merge_short_hits(
     for lecture in lectures:
         assert lecture.id is not None
         for i, seg in enumerate(lecture.segments):
-            short_count = sum(p.search(seg["text"]) is not None for p in short_patterns)
+            short_count = sum(p.search(seg.text) is not None for p in short_patterns)
             if not short_count:
                 continue
-            other_count = sum(p.search(seg["text"]) is not None for p in other_patterns)
+            other_count = sum(p.search(seg.text) is not None for p in other_patterns)
             # Negative score keeps the strongest-first convention; FTS BM25 breaks ties.
             tie = fts_scores.get((lecture.id, i), 0.0) * 1e-4
             short_hits.append((lecture.id, i, -float(short_count + other_count) + tie))
@@ -469,7 +459,7 @@ def search_segments(
             continue
         lectures[lec_id] = lecture
         seg = lecture.segments[idx]
-        excerpt = window(seg["text"], tokens, window_threshold, weights)
+        excerpt = window(seg.text, tokens, window_threshold, weights)
         room = max_total_chars - used
         last = len(excerpt) > room
         if last:
@@ -481,9 +471,9 @@ def search_segments(
                 lecture_id=lec_id,
                 lecture_title=lecture.title,
                 seg_index=idx,
-                start_sec=float(seg["start_sec"]),
-                end_sec=float(seg["end_sec"]),
-                speaker=str(seg["speaker"]),
+                start_sec=seg.start_sec,
+                end_sec=seg.end_sec,
+                speaker=seg.speaker,
                 excerpt=excerpt,
             )
         )

@@ -4,10 +4,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request, status
-from sqlmodel import SQLModel
 
 from app.ai_client import AIClient, AIFactoryDep, AIServiceUnavailable, get_ai_factory
 from app.db import database_url, make_engine
+from app.migrate import upgrade_database
 from app.models import JobsHealth
 from app.queue import Clock, QueueSettings, utcnow
 from app.queue import stats as queue_stats
@@ -46,7 +46,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         """Initialize DB and search index, recover jobs, start workers; stop and dispose on exit."""
         engine = make_engine(url or database_url())
-        SQLModel.metadata.create_all(engine)
+        upgrade_database(engine)
         if seed_demo:
             seed(engine)
         ensure_search_index(engine)

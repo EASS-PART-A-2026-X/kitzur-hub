@@ -5,11 +5,12 @@ from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from kitzur_contracts.enums import SpeakerRole
 from sqlalchemy import Engine, text
 from sqlmodel import Session
 
 from app.main import create_app
-from app.models import Course, Lecture, SourceFormat
+from app.models import Course, Lecture, Segment, SourceFormat
 from app.search import format_time, index_lecture, search_segments, tokenize
 from tests.conftest import COURSE
 
@@ -43,7 +44,7 @@ def add_lecture(
         The new lecture id.
     """
     segments = [
-        {"start_sec": 60.0 * i, "end_sec": 60.0 * i + 50, "speaker": "מרצה", "text": t}
+        Segment(start_sec=60.0 * i, end_sec=60.0 * i + 50, speaker=SpeakerRole.LECTURER, text=t)
         for i, t in enumerate(texts)
     ]
     with Session(engine) as session:
@@ -245,7 +246,7 @@ def test_long_segments_are_windowed_and_the_total_is_capped(
     assert first.endswith("...")
     assert len(first) <= 400 + 500 + 6
     assert hits[0].start_sec == 60.0 * hits[0].seg_index
-    assert hits[0].speaker == "מרצה"
+    assert hits[0].speaker is SpeakerRole.LECTURER
 
 
 def test_short_segments_are_sent_whole(client: TestClient, course_id: int) -> None:

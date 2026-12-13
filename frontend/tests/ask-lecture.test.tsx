@@ -5,7 +5,9 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AskLectureResult, Job } from "../src/api/types";
+import { JobEventTypeValues } from "../src/api/generated";
+import type { AskJob, AskLectureResult } from "../src/api/types";
+import { PROGRESS_EVENTS, TERMINAL_EVENTS } from "../src/hooks/useAskLecture";
 import { LECTURE } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
@@ -45,7 +47,7 @@ class FakeEventSource extends EventTarget {
    * @param data Event data.
    */
   emit(type: string, data: Record<string, unknown> = {}) {
-    const body = JSON.stringify({ seq: 1, type, data, at: "2026-12-08T10:00:00Z" });
+    const body = JSON.stringify({ seq: 1, at: "2026-12-08T10:00:00Z", data: { type, ...data } });
     act(() => {
       this.dispatchEvent(new MessageEvent(type, { data: body }));
     });
@@ -58,7 +60,7 @@ class FakeEventSource extends EventTarget {
  * @param overrides Fields to change.
  * @returns The job.
  */
-function job(overrides: Partial<Job> = {}): Job {
+function job(overrides: Partial<AskJob> = {}): AskJob {
   return {
     id: 7,
     kind: "ask_lecture",
@@ -84,7 +86,7 @@ const SUPPORTED: AskLectureResult = {
       seg_index: 2,
       start_sec: 754,
       end_sec: 800,
-      speaker: "מרצה",
+      speaker: "lecturer",
       quote: "PATCH מעדכן רק את השדות",
     },
   ],
@@ -96,7 +98,7 @@ const SUPPORTED: AskLectureResult = {
  *
  * @param jobs Jobs to list, newest first; tests replace items to simulate progress.
  */
-function serveAsk(jobs: Job[]) {
+function serveAsk(jobs: AskJob[]) {
   serveFrame({ lectures: [LECTURE] });
   server.use(http.get(apiUrl("/jobs"), () => HttpResponse.json(jobs)));
 }
@@ -130,7 +132,7 @@ describe("Ask page", () => {
   });
 
   it("asks, follows measured progress over SSE and renders cited answers", async () => {
-    const jobs: Job[] = [];
+    const jobs: AskJob[] = [];
     let sent: unknown = null;
     serveAsk(jobs);
     server.use(
@@ -181,7 +183,7 @@ describe("Ask page", () => {
     stream.emit("attempt_started", { attempt: 1 });
     stream.emit("segments_retrieved", { segments: 4, lectures: 1 });
     stream.emit("chars_received", { chars: 50 });
-    stream.emit("retry_scheduled", { attempt: 1, delay_seconds: 2, reason: "ai_timeout" });
+    stream.emit("retry_scheduled", { attempt: 1, delay_seconds: 2, reason: "timeout" });
     const card = screen.getByTestId("job-progress");
     expect(within(card).getByText("תקלה זמנית, מתזמן ניסיון נוסף...")).toBeInTheDocument();
 
@@ -280,6 +282,30 @@ describe("Ask page", () => {
     expect(within(general).getByText(/לא מתוך ההרצאות/)).toBeInTheDocument();
     expect(within(general).getByText("Docker מריץ קונטיינרים.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /▶/ })).not.toBeInTheDocument();
+  });
+
+  it("renders a finished answer from a typed job", async () => {
+    serveAsk([job({ result: { ...SUPPORTED } })]);
+    renderRoute("/courses/1/ask");
+    expect(await screen.findByText("PATCH מעדכן רק את השדות")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "▶ 12:34" })).toBeInTheDocument();
+  });
+
+  it("every event type is either progress or terminal", () => {
+    expect(new Set([...PROGRESS_EVENTS, ...TERMINAL_EVENTS])).toEqual(new Set(JobEventTypeValues));
+  });
+
+  it("ignores an event whose data names an unknown type", async () => {
+    serveAsk([job({ status: "running", result: null, finished_at: null })]);
+    renderRoute("/courses/1/ask");
+    const stream = await openStream();
+    stream.emit("attempt_started", { attempt: 1 });
+    act(() => {
+      const body = JSON.stringify({ seq: 2, at: "2026-12-08T10:00:00Z", data: { type: "bogus" } });
+      stream.dispatchEvent(new MessageEvent("chars_received", { data: body }));
+    });
+    const card = screen.getByTestId("job-progress");
+    expect(within(card).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("shows a failed job as an error", async () => {

@@ -12,10 +12,13 @@ from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Any, ClassVar, Self
 
+from kitzur_contracts.enums import SpeakerRole
 from pydantic import NaiveDatetime, model_validator
 from sqlalchemy import JSON, Column, DateTime, Dialect, Index, TypeDecorator, UniqueConstraint
-from sqlmodel import Field, Relationship, SQLModel
+from sqlmodel import AutoString, Field, Relationship, SQLModel
 from sqlmodel._compat import SQLModelConfig
+
+from app.events import JobEventData, JobEventType
 
 # SQLModel types model_config as SQLModelConfig, which a plain pydantic ConfigDict does not satisfy.
 STRICT = SQLModelConfig(extra="forbid", str_strip_whitespace=True)
@@ -91,14 +94,6 @@ class QuestionType(StrEnum):
 
     MCQ = "mcq"
     FLASHCARD = "flashcard"
-
-
-class Speaker(StrEnum):
-    """Anonymized speaker roles. Real names are never stored."""
-
-    LECTURER = "מרצה"
-    STUDENT = "סטודנט/ית"
-    UNKNOWN = "לא ידוע"
 
 
 class UpdateSchema(SQLModel):
@@ -191,8 +186,47 @@ class Segment(SQLModel):
 
     start_sec: float = Field(ge=0)
     end_sec: float = Field(ge=0)
-    speaker: Speaker
+    speaker: SpeakerRole
     text: str = Field(min_length=1, max_length=5000)
+
+
+class SegmentList(TypeDecorator[list[Segment]]):
+    """A transcript stored as a JSON array and read back as validated ``Segment`` models."""
+
+    impl = JSON
+    cache_ok = True
+
+    def process_bind_param(
+        self, value: list[Segment] | None, dialect: Dialect
+    ) -> list[dict[str, Any]] | None:
+        """Dump segments to JSON-ready dicts before writing.
+
+        Args:
+            value: Segments to store.
+            dialect: Active SQL dialect (unused).
+
+        Returns:
+            The JSON array, or None.
+        """
+        if value is None:
+            return None
+        return [segment.model_dump(mode="json") for segment in value]
+
+    def process_result_value(
+        self, value: list[dict[str, Any]] | None, dialect: Dialect
+    ) -> list[Segment] | None:
+        """Validate stored JSON back into segments.
+
+        Args:
+            value: Stored JSON array.
+            dialect: Active SQL dialect (unused).
+
+        Returns:
+            The segments, or None.
+        """
+        if value is None:
+            return None
+        return [Segment.model_validate(item) for item in value]
 
 
 class LectureBase(SQLModel):
@@ -215,7 +249,7 @@ class Lecture(LectureBase, table=True):
     id: int | None = Field(default=None, primary_key=True)
     course_id: int = Field(foreign_key="course.id", index=True, ondelete="CASCADE")
     source_format: SourceFormat
-    segments: list[dict[str, Any]] = Field(sa_column=Column(JSON, nullable=False))
+    segments: list[Segment] = Field(sa_column=Column(SegmentList, nullable=False))
     duration_sec: float = Field(ge=0)
     sha256: str = Field(min_length=64, max_length=64)
     created_at: datetime
@@ -550,7 +584,8 @@ class JobEvent(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     job_id: int = Field(foreign_key="job.id", index=True, ondelete="CASCADE")
     seq: int = Field(ge=1)
-    type: str = Field(max_length=40)
+    # Stored as the enum value (not SQLModel's default enum name), so rows read as plain text.
+    type: JobEventType = Field(sa_type=AutoString(length=40))
     data: dict[str, Any] = Field(sa_column=Column(JSON, nullable=False))
     at: datetime = Field(sa_type=UTCDateTime)
 
@@ -574,28 +609,26 @@ class AskLectureCreate(SQLModel):
     lecture_id: int | None = Field(default=None, ge=1)
 
 
-class JobPublic(SQLModel):
-    """A job's state, input parameters, and, once done, its result."""
-
-    id: int
-    kind: JobKind
-    status: JobStatus
-    course_id: int | None
-    attempt: int
-    input: dict[str, Any]
-    result: dict[str, Any] | None
-    error: str | None
-    created_at: datetime
-    finished_at: datetime | None
-
-
 class JobEventPublic(SQLModel):
     """One stored progress event, as sent over the event stream."""
 
     seq: int
-    type: str
-    data: dict[str, Any]
     at: datetime
+    data: JobEventData
+
+    @classmethod
+    def from_row(cls, row: JobEvent) -> Self:
+        """Rebuild the typed event from a stored row.
+
+        Args:
+            row: Stored job event.
+
+        Returns:
+            The public event with its data validated against the row's type.
+        """
+        return cls.model_validate(
+            {"seq": row.seq, "at": row.at, "data": {"type": row.type, **row.data}}
+        )
 
 
 class JobsHealth(SQLModel):

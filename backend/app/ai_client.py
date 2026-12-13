@@ -2,11 +2,25 @@
 
 import os
 from collections.abc import Callable, Iterator
-from typing import Annotated, Literal
+from typing import Annotated
 
 import httpx
 from fastapi import Depends
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from kitzur_contracts.ai_stream import (
+    Failed,
+    GeneralAnswerRequest,
+    LectureAnswerRequest,
+    LectureResult,
+    LectureSegmentInput,
+    LectureStreamEvent,
+    Progress,
+    Result,
+    Started,
+    StreamEvent,
+    ValidatorRetry,
+)
+from kitzur_contracts.enums import FailureCode
+from pydantic import TypeAdapter, ValidationError
 
 AI_SERVICE_URL = os.getenv("AI_SERVICE_URL", "http://localhost:8001")
 
@@ -15,67 +29,8 @@ TIMEOUT = httpx.Timeout(connect=2.0, read=30.0, write=5.0, pool=2.0)
 HEALTH_TIMEOUT = httpx.Timeout(2.0)
 
 
-class Started(BaseModel):
-    """The AI service is sending the model request."""
-
-    type: Literal["started"]
-    model: str
-
-
-class Progress(BaseModel):
-    """Characters of model output received so far."""
-
-    type: Literal["progress"]
-    chars: int = Field(ge=0)
-
-
-class Result(BaseModel):
-    """The final answer; the last event of a successful stream."""
-
-    type: Literal["result"]
-    answer: str
-
-
-class Failed(BaseModel):
-    """The model run failed after the stream started."""
-
-    type: Literal["error"]
-    detail: str
-    # "validation" means the model kept failing output validation: retrying will not help.
-    code: str | None = None
-
-
-class ValidatorRetry(BaseModel):
-    """The model output failed validation and the AI service asked it once more."""
-
-    type: Literal["validator_retry"]
-    retry: int = Field(ge=1)
-    reason: str
-
-
-class LectureCitation(BaseModel):
-    """A model citation: an opaque segment ref (``S1``) and a short quote."""
-
-    segment_ref: str
-    quote: str
-
-
-class LectureResult(BaseModel):
-    """The final grounded answer, or an unsupported verdict with a general fallback."""
-
-    type: Literal["result"]
-    supported: bool
-    answer: str | None = None
-    citations: list[LectureCitation] = Field(default_factory=list)
-    general_answer: str | None = None
-
-
-StreamEvent = Annotated[Started | Progress | Result | Failed, Field(discriminator="type")]
 EVENTS: TypeAdapter[StreamEvent] = TypeAdapter(StreamEvent)
-LectureEvent = Annotated[
-    Started | Progress | ValidatorRetry | LectureResult | Failed, Field(discriminator="type")
-]
-LECTURE_EVENTS: TypeAdapter[LectureEvent] = TypeAdapter(LectureEvent)
+LECTURE_EVENTS: TypeAdapter[LectureStreamEvent] = TypeAdapter(LectureStreamEvent)
 
 
 class AIServiceUnavailable(Exception):
@@ -128,16 +83,17 @@ class AIClient:
             AIServiceUnavailable: Unreachable, timed out, 5xx, or a final ``error`` event.
             AIServiceBadOutput: 4xx, a line that breaks the contract, or a stream without a result.
         """
-        yield from self._stream("/answer/general", {"question": question}, EVENTS)
+        body = GeneralAnswerRequest(question=question)
+        yield from self._stream("/answer/general", body.model_dump(mode="json"), EVENTS)
 
     def stream_lecture_answer(
-        self, question: str, segments: list[dict[str, str]]
+        self, question: str, segments: list[LectureSegmentInput]
     ) -> Iterator[Started | Progress | ValidatorRetry | LectureResult]:
         """Ask for an answer grounded in retrieved lecture segments and yield its stream events.
 
         Args:
             question: The student question.
-            segments: Excerpts as ``{"ref", "time", "speaker", "text"}`` objects.
+            segments: The retrieved excerpts, each labelled with an opaque ref.
 
         Yields:
             ``started``, ``progress`` and ``validator_retry`` events, then exactly one ``result``.
@@ -147,8 +103,8 @@ class AIClient:
             AIServiceBadOutput: 4xx, a line that breaks the contract, a stream without a
                 result, or an ``error`` event with ``code="validation"``.
         """
-        payload = {"question": question, "segments": segments}
-        yield from self._stream("/answer/lecture", payload, LECTURE_EVENTS)
+        body = LectureAnswerRequest(question=question, segments=segments)
+        yield from self._stream("/answer/lecture", body.model_dump(mode="json"), LECTURE_EVENTS)
 
     def _stream[E](self, path: str, payload: dict, events: TypeAdapter[E]) -> Iterator[E]:
         """POST to a streaming endpoint and yield validated events until the result.
@@ -172,7 +128,7 @@ class AIClient:
                         continue
                     event = events.validate_json(line)
                     if isinstance(event, Failed):
-                        if event.code == "validation":
+                        if event.code is FailureCode.VALIDATION:
                             raise AIServiceBadOutput(
                                 f"ai-service validation failed: {event.detail}"
                             )

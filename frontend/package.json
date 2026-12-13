@@ -15,7 +15,7 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "gen:api": "openapi-typescript openapi.json -o src/api/schema.d.ts",
+    "gen:api": "openapi-typescript openapi.json -o src/api/schema.d.ts && node scripts/gen-constants.mjs && biome format --write src/api/generated.ts",
     "e2e": "playwright test"
   },
   "dependencies": {

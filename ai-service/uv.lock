@@ -487,11 +487,29 @@ wheels = [
 ]
 
 [[package]]
+name = "kitzur-contracts"
+version = "0.1.0"
+source = { editable = "../contracts" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2.12" }]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "ruff", specifier = ">=0.17.6" },
+]
+
+[[package]]
 name = "kitzur-hub-ai-service"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "fastapi", extra = ["standard"] },
+    { name = "kitzur-contracts" },
     { name = "pydantic-ai-slim", extra = ["openrouter"] },
 ]
 
@@ -504,6 +522,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.165.2" },
+    { name = "kitzur-contracts", editable = "../contracts" },
     { name = "pydantic-ai-slim", extras = ["openrouter"], specifier = ">=2.79.0" },
 ]
 

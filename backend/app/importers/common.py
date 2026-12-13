@@ -10,7 +10,10 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 
-from app.models import Segment, Speaker
+from kitzur_contracts.enums import SpeakerRole
+from kitzur_contracts.speakers import SPEAKER_LABELS
+
+from app.models import Segment
 
 MERGE_GAP_SEC = 30
 MERGE_MAX_CHARS = 1500
@@ -186,7 +189,7 @@ def merge(segments: list[RawSegment]) -> list[RawSegment]:
     return merged
 
 
-def speaker_roles(segments: list[RawSegment]) -> dict[str | None, Speaker]:
+def speaker_roles(segments: list[RawSegment]) -> dict[str | None, SpeakerRole]:
     """Map every real name to an anonymous role.
 
     Developer note: the lecturer is the named speaker with the most transcribed
@@ -199,9 +202,9 @@ def speaker_roles(segments: list[RawSegment]) -> dict[str | None, Speaker]:
         segments: Raw blocks with real names.
 
     Returns:
-        A mapping from name (or None) to Speaker.
+        A mapping from name (or None) to a speaker role.
     """
-    labels = {role.value: role for role in Speaker}
+    labels = {label: role for role, label in SPEAKER_LABELS.items()}
     volume: Counter[str] = Counter()
 
     # Count the volume of each speaker (counting array).
@@ -209,12 +212,12 @@ def speaker_roles(segments: list[RawSegment]) -> dict[str | None, Speaker]:
         if seg.name and seg.name not in labels:
             volume[seg.name] += len(seg.text)
 
-    # Create a mapping from name (or None) to Speaker.
-    roles: dict[str | None, Speaker] = {None: Speaker.UNKNOWN, **labels}
+    # Create a mapping from name (or None) to a role.
+    roles: dict[str | None, SpeakerRole] = {None: SpeakerRole.UNKNOWN, **labels}
     lecturer = volume.most_common(1)[0][0] if volume else None
     for name in volume:
         # If the name is the lecturer, set the role to LECTURER, otherwise set the role to STUDENT.
-        roles[name] = Speaker.LECTURER if name == lecturer else Speaker.STUDENT
+        roles[name] = SpeakerRole.LECTURER if name == lecturer else SpeakerRole.STUDENT
     return roles
 
 
@@ -286,7 +289,7 @@ def normalize(raw: RawTranscript) -> NormalizedTranscript:
     # Merge the blocks.
     blocks = merge(blocks)
 
-    # Create a mapping from name (or None) to Speaker.
+    # Create a mapping from name (or None) to a role.
     roles = speaker_roles(blocks)
 
     # Create a list of Segment objects from the blocks.
@@ -297,7 +300,9 @@ def normalize(raw: RawTranscript) -> NormalizedTranscript:
     ]
 
     # Create a fingerprint of the segments.
-    fingerprint = "\n".join(f"{s.speaker}|{s.text}" for s in segments)
+    # Developer note: hashed with the Hebrew label, as before roles were stored in English,
+    # so lectures imported earlier keep their hash and are still found as duplicates.
+    fingerprint = "\n".join(f"{SPEAKER_LABELS[s.speaker]}|{s.text}" for s in segments)
 
     # Create a NormalizedTranscript object from the raw transcript.
     return NormalizedTranscript(

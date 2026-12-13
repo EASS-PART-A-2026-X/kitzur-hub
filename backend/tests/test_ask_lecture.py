@@ -7,10 +7,15 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from kitzur_contracts.ai_stream import Citation as LectureCitation
+from kitzur_contracts.ai_stream import LectureResult
+from kitzur_contracts.enums import SpeakerRole
+from kitzur_contracts.limits import QUOTE_MAX
+from kitzur_contracts.quotes import grounded_quote
 
-from app.ai_client import LectureCitation, LectureResult
+from app.job_payloads import AskLectureJobPublic
 from app.main import create_app
-from app.pipelines import JobError, grounded_quote, validate_lecture_result
+from app.pipelines import JobError, validate_lecture_result
 from app.queue import QueueSettings
 from app.search import RetrievedSegment
 from tests.conftest import COURSE, FakeClock
@@ -91,6 +96,16 @@ def ask(client: TestClient, course_id: int, ai: FakeAI, **body: object) -> dict:
     return client.get(f"/jobs/{response.json()['id']}").json()
 
 
+def test_job_public_types_result_by_kind(
+    client: TestClient, course_id: int, lecture_id: int
+) -> None:
+    """A finished ask job reads back as the ask-lecture job shape, typed result included."""
+    job = AskLectureJobPublic.model_validate(ask(client, course_id, FakeAI(SUPPORTED)))
+
+    assert job.result is not None and job.result.supported is True
+    assert job.input.question == QUESTION
+
+
 def test_supported_answer_resolves_citations(
     client: TestClient, course_id: int, lecture_id: int
 ) -> None:
@@ -115,7 +130,9 @@ def test_supported_answer_resolves_citations(
             "/answer/lecture",
             {
                 "question": QUESTION,
-                "segments": [{"ref": "S1", "time": "00:00", "speaker": "מרצה", "text": EXCERPT}],
+                "segments": [
+                    {"ref": "S1", "time": "00:00", "speaker": "lecturer", "text": EXCERPT}
+                ],
             },
         )
     ]
@@ -132,7 +149,7 @@ def test_supported_answer_resolves_citations(
                 "seg_index": 0,
                 "start_sec": 0.0,
                 "end_sec": 50.0,
-                "speaker": "מרצה",
+                "speaker": "lecturer",
                 "quote": "Docker מריץ קונטיינרים",
             }
         ],
@@ -228,8 +245,8 @@ def test_invented_quote_is_dropped_and_counted() -> None:
     result, dropped = validate_lecture_result(raw, {"S1": SEGMENT, "S2": other})
 
     assert dropped == 1
-    assert [c["seg_index"] for c in result["citations"]] == [4]
-    assert result["citations"][0]["quote"] == "שומר היסטוריה"
+    assert [c.seg_index for c in result.citations] == [4]
+    assert result.citations[0].quote == "שומר היסטוריה"
 
 
 def test_empty_general_answer_fails_the_job(
@@ -408,27 +425,27 @@ SEGMENT = RetrievedSegment(
     seg_index=3,
     start_sec=180.0,
     end_sec=230.0,
-    speaker="מרצה",
+    speaker=SpeakerRole.LECTURER,
     excerpt="..." + "א" * 200 + "...",
 )
 
 
 def test_validator_dedupes_and_trims_quotes() -> None:
-    """Two refs to the same segment become one citation, and quotes are capped at 120 chars."""
+    """Two refs to the same segment become one citation; a quote at the contract limit is kept."""
     raw = LectureResult(
         type="result",
         supported=True,
         answer="תשובה",
         citations=[
-            LectureCitation(segment_ref="S1", quote="א" * 200),
+            LectureCitation(segment_ref="S1", quote="א" * QUOTE_MAX),
             LectureCitation(segment_ref="S2", quote="ב"),
         ],
     )
 
     result, _ = validate_lecture_result(raw, {"S1": SEGMENT, "S2": SEGMENT})
 
-    assert len(result["citations"]) == 1
-    assert result["citations"][0]["quote"] == "א" * 120
+    assert len(result.citations) == 1
+    assert result.citations[0].quote == "א" * QUOTE_MAX
 
 
 @pytest.mark.parametrize(

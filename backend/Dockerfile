@@ -6,16 +6,20 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.4 /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never \
-    PATH="/app/.venv/bin:$PATH" \
+    PATH="/app/backend/.venv/bin:$PATH" \
     DATABASE_URL=sqlite:////app/data/app.db
 
-WORKDIR /app
+# Built from the repo root (see docker-compose.yml) so the shared contracts package is in reach.
+COPY contracts /app/contracts
+WORKDIR /app/backend
 
-# Dependencies first: this layer is cached until pyproject.toml or uv.lock change.
-COPY pyproject.toml uv.lock ./
+# Dependencies first: this layer is cached until pyproject.toml, uv.lock or contracts change.
+COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
-COPY app ./app
+COPY backend/app ./app
+COPY backend/alembic.ini ./
+COPY backend/migrations ./migrations
 
 # Non-root user. /app/data is created and owned by it before the volume is
 # declared, so a new named volume inherits that ownership.

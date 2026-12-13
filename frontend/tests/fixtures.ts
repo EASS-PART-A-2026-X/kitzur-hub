@@ -46,9 +46,9 @@ export const LECTURE: Lecture = {
 export const LECTURE_DETAIL: LectureDetail = {
   ...LECTURE,
   segments: [
-    { start_sec: 0, end_sec: 60, speaker: "מרצה", text: "היום נדבר על HTTP ועל קודי סטטוס." },
-    { start_sec: 61, end_sec: 70, speaker: "סטודנט/ית", text: "מה ההבדל בין PATCH ל-PUT?" },
-    { start_sec: 71, end_sec: 120, speaker: "מרצה", text: "PATCH מעדכן רק את השדות שנשלחו." },
+    { start_sec: 0, end_sec: 60, speaker: "lecturer", text: "היום נדבר על HTTP ועל קודי סטטוס." },
+    { start_sec: 61, end_sec: 70, speaker: "student", text: "מה ההבדל בין PATCH ל-PUT?" },
+    { start_sec: 71, end_sec: 120, speaker: "lecturer", text: "PATCH מעדכן רק את השדות שנשלחו." },
   ],
 };
 

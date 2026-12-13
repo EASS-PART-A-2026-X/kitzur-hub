@@ -1,0 +1,114 @@
+"""Typed job input and result per job kind, and the public job shape built from them.
+
+Developer note: ``Job.input`` and ``Job.result`` are JSON columns. These models are the
+only shapes written there and read back, so a job of one kind can never carry another
+kind's payload, and the API schema tells the frontend exactly what each kind returns.
+"""
+
+from datetime import datetime
+from typing import Annotated, Literal, Self
+
+from kitzur_contracts.enums import SpeakerRole
+from kitzur_contracts.limits import MAX_CITATIONS, QUESTION_MAX
+from pydantic import BaseModel, Field, TypeAdapter, model_validator
+
+from app.models import Job, JobKind, JobStatus
+
+
+class GeneralAnswerInput(BaseModel):
+    """What a general-answer job was asked."""
+
+    question: str = Field(min_length=1, max_length=QUESTION_MAX)
+
+
+class GeneralAnswerResult(BaseModel):
+    """A general-knowledge answer."""
+
+    answer: str
+
+
+class AskLectureInput(BaseModel):
+    """What an ask-the-lecture job was asked, optionally scoped to one lecture."""
+
+    question: str = Field(min_length=1, max_length=QUESTION_MAX)
+    lecture_id: int | None = Field(default=None, ge=1)
+
+
+class CitationPublic(BaseModel):
+    """A citation resolved to a stored transcript segment."""
+
+    lecture_id: int
+    lecture_title: str
+    seg_index: int = Field(ge=0)
+    start_sec: float = Field(ge=0)
+    end_sec: float = Field(ge=0)
+    speaker: SpeakerRole
+    quote: str
+
+
+class AskLectureResult(BaseModel):
+    """A grounded answer with its citations, or a general answer when the lectures lack one."""
+
+    supported: bool
+    answer: str | None
+    citations: list[CitationPublic] = Field(max_length=MAX_CITATIONS)
+    general_answer: str | None
+
+    @model_validator(mode="after")
+    def _check_shape(self) -> Self:
+        """Keep the two legal shapes apart: cited lecture answer, or uncited general answer.
+
+        Raises:
+            ValueError: The fields mix the two shapes.
+        """
+        if self.supported:
+            if not (self.answer and self.citations) or self.general_answer is not None:
+                raise ValueError("A supported answer has text, citations and no general answer")
+        elif self.answer is not None or self.citations or not self.general_answer:
+            raise ValueError("An unsupported answer has only a general answer")
+        return self
+
+
+class _JobPublicBase(BaseModel):
+    """Fields every job shows, whatever its kind."""
+
+    id: int
+    status: JobStatus
+    course_id: int | None
+    attempt: int
+    error: str | None
+    created_at: datetime
+    finished_at: datetime | None
+
+
+class GeneralAnswerJobPublic(_JobPublicBase):
+    """A general-answer job."""
+
+    kind: Literal[JobKind.GENERAL_ANSWER]
+    input: GeneralAnswerInput
+    result: GeneralAnswerResult | None
+
+
+class AskLectureJobPublic(_JobPublicBase):
+    """An ask-the-lecture job."""
+
+    kind: Literal[JobKind.ASK_LECTURE]
+    input: AskLectureInput
+    result: AskLectureResult | None
+
+
+JobPublic = Annotated[GeneralAnswerJobPublic | AskLectureJobPublic, Field(discriminator="kind")]
+
+_JOB_PUBLIC: TypeAdapter[JobPublic] = TypeAdapter(JobPublic)
+
+
+def job_public(job: Job) -> JobPublic:
+    """Build the typed public view of a stored job.
+
+    Args:
+        job: Stored job row.
+
+    Returns:
+        The job shape for its kind, with input and result validated.
+    """
+    return _JOB_PUBLIC.validate_python(job, from_attributes=True)

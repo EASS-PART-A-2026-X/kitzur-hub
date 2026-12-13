@@ -19,6 +19,8 @@ import re
 import sys
 from pathlib import Path
 
+from kitzur_contracts.speakers import SPEAKER_LABELS
+
 from app.importers import PARSERS, import_transcript
 from app.importers.common import clean
 
@@ -102,7 +104,7 @@ def main() -> None:
         counts["contacts"] += hits
         text, hits = PHONE.subn("[phone]", text)
         counts["contacts"] += hits
-        lines.append(f"**[{to_hms(seg.start_sec)}] {seg.speaker}:** {text}")
+        lines.append(f"**[{to_hms(seg.start_sec)}] {SPEAKER_LABELS[seg.speaker]}:** {text}")
 
     leaked = [
         n for n in names if re.search(rf"(?<!\w){re.escape(n)}(?!\w)", "\n".join(lines), re.I)

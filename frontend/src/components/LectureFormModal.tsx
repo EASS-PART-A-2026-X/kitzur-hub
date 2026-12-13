@@ -5,8 +5,8 @@ import { Button, Group, Modal, Stack, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { FieldLimits } from "../api/generated";
 import type { LectureDetail } from "../api/types";
-import { FIELD_LIMITS } from "../config/constants";
 import { useUpdateLecture } from "../hooks/useLectures";
 import { useNotify } from "../hooks/useNotify";
 import { useServerErrors } from "../hooks/useServerErrors";
@@ -65,7 +65,7 @@ export function LectureFormModal({ lecture, opened, onClose }: LectureFormModalP
           <TextInput
             label={t("lectures.fields.title")}
             required
-            maxLength={FIELD_LIMITS.lectureTitle}
+            maxLength={FieldLimits.LectureUpdate.title}
             dir="auto"
             data-autofocus
             {...form.getInputProps("title")}

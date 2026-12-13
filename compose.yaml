@@ -4,7 +4,9 @@ name: kitzur-hub
 
 services:
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     environment:
       DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/app.db}
       AI_SERVICE_URL: http://ai-service:8001
@@ -33,7 +35,9 @@ services:
   # No published port: only the backend reaches it, over the Compose network.
   # The backend does not depend on it, so an AI outage leaves the rest of the app usable.
   ai-service:
-    build: ./ai-service
+    build:
+      context: .
+      dockerfile: ai-service/Dockerfile
     environment:
       AI_MODEL: ${AI_MODEL:-test}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}

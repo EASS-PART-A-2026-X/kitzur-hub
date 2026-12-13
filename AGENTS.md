@@ -40,6 +40,39 @@ owner's local course guide (gitignored); it mirrors the tracker but is not neede
    commits or PRs. The `commit-msg` hook rejects them (enable once per clone:
    `git config core.hooksPath scripts/hooks`).
 
+## Code standards (all services, no exceptions)
+Set by the owner after the 2026-12-13 review (`docs/reviews/2026-12-13-code-review.md`).
+Code that breaks one of these is not done, even when tests pass.
+
+1. **No magic strings.** A string that names a state, kind, event, reason, code, route, query
+   param, header, model name, prompt or message is a named constant or an enum member, defined
+   once. Python: `StrEnum` or a module constant. TypeScript: the generated schema type, or a
+   constant in `config/constants.ts`. Comparing against a bare literal (`== "done"`,
+   `status === "queued"`) is a bug.
+2. **No magic numbers.** Limits, timeouts, sizes, retries, ratios and thresholds are named
+   constants with a one-line why. Only `0`, `1`, `-1` may appear bare. CSS uses tokens from
+   `tokens.css` or the Mantine theme, not raw `px`.
+3. **One source of truth per contract.** A value or schema shared by two services or by backend
+   and frontend is defined once and generated or imported on the other side. A hand copy with a
+   "mirrors X" comment is only allowed with a test that fails on drift.
+4. **Typed data, not dicts.** JSON columns, job input and result, event data and HTTP payloads are
+   Pydantic models (Python) or generated types (TypeScript). No `dict[str, Any]` across a module
+   boundary, no `as` casts to silence the compiler (write a type guard).
+5. **Store values, not display text.** Enums and database values are stable English identifiers;
+   every label lives in `i18n/locales/he.ts`.
+6. **Small files, one job each.** Source files at most 300 lines, React component files at most
+   200, test files at most 400. One exported React component per file. When a file mixes concerns
+   (settings, prompts, models, logic), split it before adding to it.
+7. **Prompts and canned texts live in a prompts module**, never inline in agent or endpoint code.
+8. **No `assert` in application code.** Raise a typed exception or make the type non-optional.
+9. **No copy-paste.** Logic repeated in two places becomes one function, dependency or exception
+   handler (for example the AI health check and the `QueueFull` to 429 mapping).
+10. **Consistent HTTP layer.** `fastapi.status` constants, never raw status integers; error messages
+    come from one errors module.
+11. **Settings in one place.** Each service reads its environment through one settings class, not
+    `os.getenv` scattered across modules.
+12. **No inline styles** in React (`style={{...}}`): use a CSS class or Mantine props.
+
 ## Backend rules (`backend/`)
 1. One resource, one pattern: `Base` → table / `Create` / `Update` (PATCH, `NOT_NULL` for required
    columns) / `Public` (always has `id`). Request schemas use `extra="forbid"` and a limit on every field.
@@ -140,4 +173,7 @@ Each one cost time once. Turn new ones into a rule here.
 | Commits carried an AI co-author line against the owner's rule | The `commit-msg` hook blocks it; tool defaults are never trusted for this |
 | Uncommitted work from another task (merged separately) rode along when switching stage branches | One worktree per task; before staging, check `git status` holds only this stage's files |
 | Stacked stage branches missed a PR merged into `main`, and a scripted commit sealed a merge with conflict markers | Merge `main` into the oldest unmerged stage branch, then down the stack; never auto-commit while `git status` shows a conflict |
+| PR #19 (3.4) merged into the 3.3c branch after 3.3c was already in `main`, so 3.4 never reached `main` | Before merging a stacked PR, check its base is still open; if not, retarget it to `main` first |
+| Owner review (2026-12-13) found magic strings, 600-line modules and a contract copied by hand between services, all with green tests | Follow "Code standards" above; run `/review` against them before every PR |
 | The 3.3c redesign and 3.4 both branched from `main` and both rewrote routes and the lecture page; 3.4's citation links would 404 after a naive merge | A stage that changes routes or the app frame merges before other UI stages branch; when one is already open, port it onto the new routes and click every link in a browser |
+| Manual Docker verification of R1 sent two questions to the paid model because the local `.env` sets `OPENROUTER_API_KEY` | Run verification stacks with `AI_MODEL=test` unless the owner asks for the real model |

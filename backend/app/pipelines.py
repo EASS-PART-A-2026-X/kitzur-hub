@@ -5,38 +5,51 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import Engine
-from sqlmodel import Session
-
-from app import queue
-from app.ai_client import (
-    AIClient,
-    AIServiceBadOutput,
-    AIServiceUnavailable,
+from kitzur_contracts.ai_stream import (
     LectureResult,
+    LectureSegmentInput,
     Progress,
     Result,
     Started,
     ValidatorRetry,
 )
+from kitzur_contracts.enums import AnswerMode
+from kitzur_contracts.limits import MAX_CITATIONS
+from kitzur_contracts.quotes import grounded_quote
+from sqlalchemy import Engine
+from sqlmodel import Session
+
+from app import queue
+from app.ai_client import AIClient, AIServiceBadOutput, AIServiceUnavailable
+from app.events import (
+    AIRequestSent,
+    AnswerSaved,
+    CharsReceived,
+    FailureReason,
+    JobEventData,
+    SegmentsRetrieved,
+    ValidatorRetried,
+)
+from app.job_payloads import (
+    AskLectureInput,
+    AskLectureResult,
+    CitationPublic,
+    GeneralAnswerInput,
+    GeneralAnswerResult,
+)
 from app.models import JobKind
 from app.queue import Clock, Lease, QueueSettings
 from app.search import RetrievedSegment, format_time, search_segments
-
-# Mirrors MAX_CITATIONS and QUOTE_MAX in ai-service/app/schemas.py.
-MAX_CITATIONS = 3
-QUOTE_MAX = 120
-QUOTE_TRIM = ".…\"'״׳ "
 
 
 class JobError(Exception):
     """Typed pipeline error carrying failure reason, message, and retryability."""
 
-    def __init__(self, reason: str, error: str, retryable: bool) -> None:
+    def __init__(self, reason: FailureReason, error: str, retryable: bool) -> None:
         """Initialize a pipeline failure.
 
         Args:
-            reason: Machine-readable reason recorded on the job event.
+            reason: Why the attempt failed; recorded on the job event.
             error: Human-readable message stored on the job row if terminal.
             retryable: Whether the failure is transient and eligible for retry.
         """
@@ -50,9 +63,8 @@ class JobError(Exception):
 class PipelineResult:
     """Result returned by a pipeline for fenced completion in ``app.queue``."""
 
-    result: dict[str, Any]
-    event_type: str
-    event_facts: dict[str, Any]
+    result: GeneralAnswerResult | AskLectureResult
+    final: AnswerSaved
     on_commit: Callable[[Session], dict[str, Any] | None] | None = None
 
 
@@ -67,12 +79,11 @@ class Context:
     clock: Clock
     timeout_seconds: int
 
-    def event(self, type_: str, **facts: Any) -> None:
+    def event(self, data: JobEventData) -> None:
         """Enforce the per-job timeout, renew the lease, and append a progress event.
 
         Args:
-            type_: Event type string.
-            **facts: Measured facts stored on the event.
+            data: The event and its measured facts.
 
         Raises:
             JobError: Non-retryable timeout error if elapsed time exceeds
@@ -80,8 +91,8 @@ class Context:
             LeaseLost: If the worker's lease is no longer active.
         """
         if self.clock() > self.lease.started_at + timedelta(seconds=self.timeout_seconds):
-            raise JobError("timeout", "Job timed out", retryable=False)
-        queue.event(self.engine, self.lease, type_, self.settings, self.clock, **facts)
+            raise JobError(FailureReason.TIMEOUT, "Job timed out", retryable=False)
+        queue.event(self.engine, self.lease, data, self.settings, self.clock)
 
 
 @dataclass(frozen=True)
@@ -105,71 +116,38 @@ def general_answer(ctx: Context) -> PipelineResult:
     Raises:
         JobError: Mapped from AI outages (retryable), contract breaks, or timeouts.
     """
+    job = GeneralAnswerInput.model_validate(ctx.lease.input)
     ai = ctx.make_ai()
     answer = ""
     try:
-        for item in ai.stream_general_answer(ctx.lease.input["question"]):
+        for item in ai.stream_general_answer(job.question):
             match item:
                 case Started():
-                    ctx.event("ai_request_sent", model=item.model)
+                    ctx.event(AIRequestSent(model=item.model, mode=AnswerMode.GENERAL))
                 case Progress():
-                    ctx.event("chars_received", chars=item.chars)
+                    ctx.event(CharsReceived(chars=item.chars))
                 case Result():
                     answer = item.answer
     except AIServiceUnavailable as exc:
-        raise JobError("ai_unavailable", "AI service unavailable", retryable=True) from exc
+        raise JobError(
+            FailureReason.AI_UNAVAILABLE, "AI service unavailable", retryable=True
+        ) from exc
     except AIServiceBadOutput as exc:
         raise JobError(
-            "ai_bad_output", "AI service returned invalid output", retryable=False
+            FailureReason.AI_BAD_OUTPUT, "AI service returned invalid output", retryable=False
         ) from exc
     finally:
         ai.close()
 
     return PipelineResult(
-        result={"answer": answer},
-        event_type="answer_saved",
-        event_facts={"chars": len(answer)},
+        result=GeneralAnswerResult(answer=answer),
+        final=AnswerSaved(chars=len(answer)),
     )
-
-
-def _clip(text: str) -> str:
-    """Shorten text to ``QUOTE_MAX`` characters at a word boundary.
-
-    Args:
-        text: Verbatim lecture text.
-
-    Returns:
-        The text, or its longest word-aligned prefix that fits.
-    """
-    if len(text) <= QUOTE_MAX:
-        return text
-    head = text[:QUOTE_MAX]
-    space = head.rfind(" ")
-    return head[:space] if space > 0 else head
-
-
-def grounded_quote(quote: str, excerpt: str) -> str | None:
-    """Return the model's quote only if the lecturer really said it.
-
-    Developer note: the chip shows the quote as the lecturer's words, so a paraphrase or an
-    invented sentence must never be saved as one. Whitespace, ellipses and quote marks are
-    normalized first so a faithful quote with different spacing still counts.
-
-    Args:
-        quote: Quote from the model.
-        excerpt: Excerpt that was sent to the model for this segment.
-
-    Returns:
-        The quote, at most ``QUOTE_MAX`` characters, or None when the excerpt lacks it.
-    """
-    source = " ".join(excerpt.split()).strip(QUOTE_TRIM)
-    cleaned = " ".join(quote.split()).strip(QUOTE_TRIM)
-    return _clip(cleaned) if cleaned and cleaned in source else None
 
 
 def validate_lecture_result(
     raw: LectureResult, segment_map: dict[str, RetrievedSegment]
-) -> tuple[dict[str, Any], int]:
+) -> tuple[AskLectureResult, int]:
     """Check a grounded answer against the retrieved segments and resolve its citations.
 
     Developer note: the AI service validates citations too, but this is the source of
@@ -193,27 +171,28 @@ def validate_lecture_result(
     if not raw.supported:
         if not (raw.general_answer and raw.general_answer.strip()):
             raise JobError(
-                "ai_bad_output", "Unsupported answer missing general fallback", retryable=False
+                FailureReason.AI_BAD_OUTPUT,
+                "Unsupported answer missing general fallback",
+                retryable=False,
             )
-        return {
-            "supported": False,
-            "answer": None,
-            "citations": [],
-            "general_answer": raw.general_answer.strip(),
-        }, 0
+        return AskLectureResult(
+            supported=False, answer=None, citations=[], general_answer=raw.general_answer.strip()
+        ), 0
 
     if not (raw.answer and raw.answer.strip()) or not 1 <= len(raw.citations) <= MAX_CITATIONS:
         raise JobError(
-            "ai_bad_output", "Supported answer needs text and 1 to 3 citations", retryable=False
+            FailureReason.AI_BAD_OUTPUT,
+            "Supported answer needs text and 1 to 3 citations",
+            retryable=False,
         )
-    resolved: list[dict[str, Any]] = []
+    resolved: list[CitationPublic] = []
     dropped = 0
     seen: set[tuple[int, int]] = set()
     for citation in raw.citations:
         seg = segment_map.get(citation.segment_ref)
         if seg is None:
             raise JobError(
-                "invalid_citation",
+                FailureReason.INVALID_CITATION,
                 f"Citation references unknown segment {citation.segment_ref!r}",
                 retryable=False,
             )
@@ -226,26 +205,25 @@ def validate_lecture_result(
             dropped += 1
             continue
         resolved.append(
-            {
-                "lecture_id": seg.lecture_id,
-                "lecture_title": seg.lecture_title,
-                "seg_index": seg.seg_index,
-                "start_sec": seg.start_sec,
-                "end_sec": seg.end_sec,
-                "speaker": seg.speaker,
-                "quote": quote,
-            }
+            CitationPublic(
+                lecture_id=seg.lecture_id,
+                lecture_title=seg.lecture_title,
+                seg_index=seg.seg_index,
+                start_sec=seg.start_sec,
+                end_sec=seg.end_sec,
+                speaker=seg.speaker,
+                quote=quote,
+            )
         )
     if not resolved:
         raise JobError(
-            "invalid_citation", "No citation quote appears in its excerpt", retryable=False
+            FailureReason.INVALID_CITATION,
+            "No citation quote appears in its excerpt",
+            retryable=False,
         )
-    return {
-        "supported": True,
-        "answer": raw.answer.strip(),
-        "citations": resolved,
-        "general_answer": None,
-    }, dropped
+    return AskLectureResult(
+        supported=True, answer=raw.answer.strip(), citations=resolved, general_answer=None
+    ), dropped
 
 
 def _general_fallback(ctx: Context, ai: AIClient, question: str) -> PipelineResult:
@@ -266,17 +244,18 @@ def _general_fallback(ctx: Context, ai: AIClient, question: str) -> PipelineResu
     for item in ai.stream_general_answer(question):
         match item:
             case Started():
-                ctx.event("ai_request_sent", model=item.model, mode="general")
+                ctx.event(AIRequestSent(model=item.model, mode=AnswerMode.GENERAL))
             case Progress():
-                ctx.event("chars_received", chars=item.chars)
+                ctx.event(CharsReceived(chars=item.chars))
             case Result():
                 answer = item.answer.strip()
     if not answer:
-        raise JobError("ai_bad_output", "General fallback returned no text", retryable=False)
+        raise JobError(
+            FailureReason.AI_BAD_OUTPUT, "General fallback returned no text", retryable=False
+        )
     return PipelineResult(
-        result={"supported": False, "answer": None, "citations": [], "general_answer": answer},
-        event_type="answer_saved",
-        event_facts={"supported": False, "citations": 0, "chars": len(answer)},
+        result=AskLectureResult(supported=False, answer=None, citations=[], general_answer=answer),
+        final=AnswerSaved(chars=len(answer), supported=False, citations=0),
     )
 
 
@@ -299,36 +278,35 @@ def _grounded_answer(
     """
     segment_map = {f"S{i}": seg for i, seg in enumerate(hits, start=1)}
     payload = [
-        {
-            "ref": ref,
-            "time": format_time(seg.start_sec),
-            "speaker": seg.speaker,
-            "text": seg.excerpt,
-        }
+        LectureSegmentInput(
+            ref=ref,
+            time=format_time(seg.start_sec),
+            speaker=seg.speaker,
+            text=seg.excerpt,
+        )
         for ref, seg in segment_map.items()
     ]
     raw: LectureResult | None = None
     for item in ai.stream_lecture_answer(question, payload):
         match item:
             case Started():
-                ctx.event("ai_request_sent", model=item.model, mode="lecture")
+                ctx.event(AIRequestSent(model=item.model, mode=AnswerMode.LECTURE))
             case Progress():
-                ctx.event("chars_received", chars=item.chars)
+                ctx.event(CharsReceived(chars=item.chars))
             case ValidatorRetry():
-                ctx.event("validator_retry", retry=item.retry, reason=item.reason)
+                ctx.event(ValidatorRetried(retry=item.retry, reason=item.reason))
             case LectureResult():
                 raw = item
     assert raw is not None, "the client raises when a stream ends without a result"
     validated, dropped = validate_lecture_result(raw, segment_map)
     return PipelineResult(
         result=validated,
-        event_type="answer_saved",
-        event_facts={
-            "supported": validated["supported"],
-            "citations": len(validated["citations"]),
-            "chars": len(validated["answer"] or validated["general_answer"] or ""),
-            "quotes_dropped": dropped,
-        },
+        final=AnswerSaved(
+            chars=len(validated.answer or validated.general_answer or ""),
+            supported=validated.supported,
+            citations=len(validated.citations),
+            quotes_dropped=dropped,
+        ),
     )
 
 
@@ -347,13 +325,13 @@ def ask_lecture(ctx: Context) -> PipelineResult:
     Raises:
         JobError: Mapped from AI outages (retryable), contract breaks, bad citations, or timeouts.
     """
-    question = ctx.lease.input["question"]
-    lecture_id = ctx.lease.input.get("lecture_id")
+    job = AskLectureInput.model_validate(ctx.lease.input)
+    question, lecture_id = job.question, job.lecture_id
     course_id = ctx.lease.course_id
     assert course_id is not None
     with Session(ctx.engine) as session:
         hits = search_segments(session, course_id, question, lecture_id=lecture_id)
-    ctx.event("segments_retrieved", segments=len(hits), lectures=len({h.lecture_id for h in hits}))
+    ctx.event(SegmentsRetrieved(segments=len(hits), lectures=len({h.lecture_id for h in hits})))
 
     ai = ctx.make_ai()
     try:
@@ -361,10 +339,12 @@ def ask_lecture(ctx: Context) -> PipelineResult:
             return _general_fallback(ctx, ai, question)
         return _grounded_answer(ctx, ai, question, hits)
     except AIServiceUnavailable as exc:
-        raise JobError("ai_unavailable", "AI service unavailable", retryable=True) from exc
+        raise JobError(
+            FailureReason.AI_UNAVAILABLE, "AI service unavailable", retryable=True
+        ) from exc
     except AIServiceBadOutput as exc:
         raise JobError(
-            "ai_bad_output", "AI service returned invalid output", retryable=False
+            FailureReason.AI_BAD_OUTPUT, "AI service returned invalid output", retryable=False
         ) from exc
     finally:
         ai.close()

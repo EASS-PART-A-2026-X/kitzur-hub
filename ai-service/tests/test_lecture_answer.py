@@ -5,6 +5,8 @@ from collections.abc import AsyncIterator
 
 import pytest
 from fastapi.testclient import TestClient
+from kitzur_contracts.ai_stream import LectureAnswerRequest, LectureStreamEvent
+from kitzur_contracts.limits import MAX_SEGMENTS
 from pydantic import TypeAdapter
 from pydantic_ai.exceptions import ContentFilterError
 from pydantic_ai.messages import ModelMessage
@@ -16,12 +18,17 @@ from app.agents import (
     lecture_agent,
     resolve_model_name,
 )
-from app.schemas import MAX_SEGMENTS, LectureStreamEvent
+from app.main import lecture_prompt
 
 EVENTS = TypeAdapter(LectureStreamEvent)
 SEGMENTS = [
-    {"ref": "S1", "time": "12:30", "speaker": "מרצה", "text": "דוקר מריץ כל שירות בקונטיינר נפרד."},
-    {"ref": "S2", "time": "40:05", "speaker": "סטודנט", "text": "אפשר להריץ כמה קונטיינרים יחד?"},
+    {
+        "ref": "S1",
+        "time": "12:30",
+        "speaker": "lecturer",
+        "text": "דוקר מריץ כל שירות בקונטיינר נפרד.",
+    },
+    {"ref": "S2", "time": "40:05", "speaker": "student", "text": "אפשר להריץ כמה קונטיינרים יחד?"},
 ]
 SUPPORTED = {
     "supported": True,
@@ -200,7 +207,8 @@ def test_long_quotes_and_extra_citations_are_trimmed_not_retried(client: TestCli
     """A quote over the limit is cut to a verbatim prefix and only the first citations are kept."""
     long_text = "מילה " * 60 + "סוף"
     segments = [
-        {"ref": f"S{i}", "time": "01:00", "speaker": "מרצה", "text": long_text} for i in range(1, 5)
+        {"ref": f"S{i}", "time": "01:00", "speaker": "lecturer", "text": long_text}
+        for i in range(1, 5)
     ]
     output = {
         "supported": True,
@@ -311,3 +319,10 @@ def test_build_model_settings_caps_openrouter_reasoning() -> None:
 
     test_settings = build_model_settings("test", 1000)
     assert test_settings == {"max_tokens": 1000}
+
+
+def test_prompt_renders_hebrew_speaker_label() -> None:
+    """The model reads the Hebrew label of a speaker role, never the role value itself."""
+    prompt = lecture_prompt(LectureAnswerRequest(question="מה זה דוקר?", segments=SEGMENTS))
+    assert "[S1 | 12:30 | מרצה]" in prompt
+    assert "lecturer" not in prompt

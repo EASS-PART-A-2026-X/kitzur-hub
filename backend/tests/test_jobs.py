@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from app.db import make_engine
+from app.job_payloads import GeneralAnswerInput
 from app.main import create_app
 from app.models import Job, JobKind, JobStatus
 from app.pipelines import PIPELINES, Pipeline, general_answer
@@ -78,11 +79,22 @@ def events(client: TestClient, job_id: int, last_event_id: int | None = None) ->
     assert response.headers["content-type"].startswith("text/event-stream")
     messages = []
     for block in filter(None, response.text.strip().split("\n\n")):
-        fields = dict(line.split(": ", 1) for line in block.splitlines())
-        payload = json.loads(fields["data"])
-        assert payload["at"].endswith("Z")
-        messages.append((int(fields["id"]), fields["event"], payload["data"]))
+        seq, type_, data, at = parse_message(block)
+        assert at.endswith("Z")
+        messages.append((seq, type_, data))
     return messages
+
+
+def parse_message(block: str) -> tuple[int, str, dict, str]:
+    """Parse one SSE message into (id, event, data without its type, at).
+
+    The type inside ``data`` must match the SSE ``event:`` name, so it is checked and dropped.
+    """
+    fields = dict(line.split(": ", 1) for line in block.strip().splitlines())
+    payload = json.loads(fields["data"])
+    data = payload["data"]
+    assert data.pop("type") == fields["event"]
+    return int(fields["id"]), fields["event"], data, payload["at"]
 
 
 def test_successful_run_records_the_exact_sequence(client: TestClient) -> None:
@@ -96,7 +108,7 @@ def test_successful_run_records_the_exact_sequence(client: TestClient) -> None:
     assert events(client, job["id"]) == [
         (1, "queued", {"position": 1}),
         (2, "attempt_started", {"attempt": 1}),
-        (3, "ai_request_sent", {"model": "test"}),
+        (3, "ai_request_sent", {"model": "test", "mode": "general"}),
         (4, "chars_received", {"chars": 4}),
         (5, "chars_received", {"chars": 9}),
         (6, "answer_saved", {"chars": len("תשובה כללית")}),
@@ -129,13 +141,13 @@ def test_failed_run_ends_with_a_failed_event(db_url: str) -> None:
         assert events(client, job["id"]) == [
             (1, "queued", {"position": 1}),
             (2, "attempt_started", {"attempt": 1}),
-            (3, "ai_request_sent", {"model": "m"}),
+            (3, "ai_request_sent", {"model": "m", "mode": "general"}),
             (4, "retry_scheduled", {"attempt": 1, "delay_seconds": 2, "reason": "ai_unavailable"}),
             (5, "attempt_started", {"attempt": 2}),
-            (6, "ai_request_sent", {"model": "m"}),
+            (6, "ai_request_sent", {"model": "m", "mode": "general"}),
             (7, "retry_scheduled", {"attempt": 2, "delay_seconds": 4, "reason": "ai_unavailable"}),
             (8, "attempt_started", {"attempt": 3}),
-            (9, "ai_request_sent", {"model": "m"}),
+            (9, "ai_request_sent", {"model": "m", "mode": "general"}),
             (10, "failed", {"reason": "max_attempts"}),
         ]
         failed = client.get(f"/jobs/{job['id']}").json()
@@ -153,7 +165,7 @@ def test_contract_break_fails_as_bad_output(client: TestClient) -> None:
     assert events(client, job["id"]) == [
         (1, "queued", {"position": 1}),
         (2, "attempt_started", {"attempt": 1}),
-        (3, "ai_request_sent", {"model": "m"}),
+        (3, "ai_request_sent", {"model": "m", "mode": "general"}),
         (4, "failed", {"reason": "ai_bad_output"}),
     ]
     failed = client.get(f"/jobs/{job['id']}").json()
@@ -210,7 +222,9 @@ def test_restart_recovers_unfinished_jobs(db_url: str, monkeypatch: pytest.Monke
 
     engine = make_engine(db_url)
     try:
-        safe_job = enqueue(engine, JobKind.GENERAL_ANSWER, QUESTION, settings, clock)
+        safe_job = enqueue(
+            engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(**QUESTION), settings, clock
+        )
         assert safe_job.id is not None
         assert claim(engine, "prior-boot-w1", settings, clock) is not None
     finally:
@@ -236,7 +250,7 @@ def test_restart_recovers_unfinished_jobs(db_url: str, monkeypatch: pytest.Monke
             (3, "lease_expired", {"attempt": 1}),
             (4, "retry_scheduled", {"attempt": 1, "delay_seconds": 0, "reason": "lease_expired"}),
             (5, "attempt_started", {"attempt": 2}),
-            (6, "ai_request_sent", {"model": "test"}),
+            (6, "ai_request_sent", {"model": "test", "mode": "general"}),
             (7, "chars_received", {"chars": 4}),
             (8, "chars_received", {"chars": 9}),
             (9, "answer_saved", {"chars": len("תשובה כללית")}),
@@ -244,7 +258,9 @@ def test_restart_recovers_unfinished_jobs(db_url: str, monkeypatch: pytest.Monke
 
     engine = make_engine(db_url)
     try:
-        unsafe_job = enqueue(engine, JobKind.GENERAL_ANSWER, QUESTION, settings, clock)
+        unsafe_job = enqueue(
+            engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(**QUESTION), settings, clock
+        )
         assert unsafe_job.id is not None
         assert claim(engine, "prior-boot-w2", settings, clock) is not None
     finally:
@@ -302,18 +318,39 @@ def test_list_jobs_filters_by_course_and_status(client: TestClient) -> None:
     settings = client.app.state.queue_settings
     clock = client.app.state.clock
 
-    j1 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "1"}, settings, clock, course_id=c1)
+    j1 = enqueue(
+        engine,
+        JobKind.GENERAL_ANSWER,
+        GeneralAnswerInput(question="1"),
+        settings,
+        clock,
+        course_id=c1,
+    )
     assert j1.id is not None
     use_ai(client, ai_service(GOOD))
     assert client.app.state.workers.run_once("test-w1") is True
 
-    j2 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "2"}, settings, clock, course_id=c2)
+    j2 = enqueue(
+        engine,
+        JobKind.GENERAL_ANSWER,
+        GeneralAnswerInput(question="2"),
+        settings,
+        clock,
+        course_id=c2,
+    )
     assert j2.id is not None
     use_ai(client, ai_service(ndjson({"type": "started", "model": "m"})))
     assert client.app.state.workers.run_once("test-w1") is True
 
-    j3 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "3"}, settings, clock, course_id=c1)
-    j4 = enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "4"}, settings, clock)
+    j3 = enqueue(
+        engine,
+        JobKind.GENERAL_ANSWER,
+        GeneralAnswerInput(question="3"),
+        settings,
+        clock,
+        course_id=c1,
+    )
+    j4 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="4"), settings, clock)
     assert j3.id is not None and j4.id is not None
 
     all_jobs = client.get("/jobs").json()
@@ -440,11 +477,7 @@ def test_stream_follows_a_retry_to_the_end(db_url: str) -> None:
             task = asyncio.create_task(driver())
             try:
                 async for block in event_stream(engine, job_id, 0, poll=0.005, heartbeat=10.0):
-                    fields = dict(line.split(": ", 1) for line in block.strip().splitlines())
-                    payload = json.loads(fields["data"])
-                    received.append(
-                        (int(fields["id"]), fields["event"], payload["data"], payload["at"])
-                    )
+                    received.append(parse_message(block))
             finally:
                 await task
             return received
@@ -454,11 +487,22 @@ def test_stream_follows_a_retry_to_the_end(db_url: str) -> None:
         assert [(seq, kind, data) for seq, kind, data, _ in received] == [
             (1, "queued", {"position": 1}),
             (2, "attempt_started", {"attempt": 1}),
-            (3, "ai_request_sent", {"model": "m"}),
+            (3, "ai_request_sent", {"model": "m", "mode": "general"}),
             (4, "retry_scheduled", {"attempt": 1, "delay_seconds": 2, "reason": "ai_unavailable"}),
             (5, "attempt_started", {"attempt": 2}),
-            (6, "ai_request_sent", {"model": "test"}),
+            (6, "ai_request_sent", {"model": "test", "mode": "general"}),
             (7, "chars_received", {"chars": 4}),
             (8, "chars_received", {"chars": 9}),
             (9, "answer_saved", {"chars": len("תשובה כללית")}),
         ]
+
+
+def test_openapi_documents_event_body(client: TestClient) -> None:
+    """The event stream's 200 response points at the typed event body."""
+    assert isinstance(client.app, FastAPI)
+    spec = client.app.openapi()
+    assert "JobEventPublic" in spec["components"]["schemas"]
+    content = spec["paths"]["/jobs/{job_id}/events"]["get"]["responses"]["200"]["content"]
+    # FastAPI also adds "type": "string" for a non-JSON response class; the $ref is what
+    # openapi-typescript uses.
+    assert content["text/event-stream"]["schema"]["$ref"] == "#/components/schemas/JobEventPublic"

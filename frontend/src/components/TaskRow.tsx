@@ -3,8 +3,8 @@
  */
 import { Button, Select } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { TaskStatusValues } from "../api/generated";
 import type { Task, TaskStatus } from "../api/types";
-import { TASK_STATUSES } from "../config/constants";
 import { formatLocal } from "../lib/dates";
 import { dirOf } from "../lib/text";
 import { DaysLeftBadge } from "./DaysLeftBadge";
@@ -59,7 +59,7 @@ export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }
           value={task.status}
           disabled={busy}
           allowDeselect={false}
-          data={TASK_STATUSES.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) }))}
+          data={TaskStatusValues.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) }))}
           onChange={(value) => value && onStatusChange(value as TaskStatus)}
           styles={{ input: { color: STATUS_COLOR[task.status], fontWeight: 600 } }}
         />

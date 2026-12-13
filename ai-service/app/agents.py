@@ -5,6 +5,9 @@ import re
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 
+from kitzur_contracts.ai_stream import CitationOutput, LectureAnswerOutput
+from kitzur_contracts.limits import MAX_CITATIONS, QUOTE_MAX
+from kitzur_contracts.quotes import clip_quote, normalize_quote
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.messages import (
     ModelMessage,
@@ -17,8 +20,6 @@ from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
 from pydantic_ai.settings import ModelSettings
-
-from app.schemas import MAX_CITATIONS, QUOTE_MAX, CitationOutput, LectureAnswerOutput
 
 GENERAL_MAX_TOKENS = 1000
 LECTURE_MAX_TOKENS = 2000
@@ -231,38 +232,6 @@ def _retry(ctx: RunContext[LectureAgentDeps], reason: str) -> ModelRetry:
     return ModelRetry(reason)
 
 
-# Quote marks and ellipses a model adds around or inside a quote; mirrors the backend.
-QUOTE_TRIM = ".…\"'״׳ "
-
-
-def _normalize(text: str) -> str:
-    """Collapse whitespace and strip quote marks so a faithful quote compares equal.
-
-    Args:
-        text: Quote or excerpt.
-
-    Returns:
-        The normalized text.
-    """
-    return " ".join(text.split()).strip(QUOTE_TRIM)
-
-
-def _clip(quote: str) -> str:
-    """Cut a quote to ``QUOTE_MAX`` characters, keeping a verbatim prefix.
-
-    Args:
-        quote: Quote with whitespace collapsed.
-
-    Returns:
-        The quote, shortened at a word boundary when it is too long.
-    """
-    if len(quote) <= QUOTE_MAX:
-        return quote
-    head = quote[:QUOTE_MAX]
-    space = head.rfind(" ")
-    return head[:space] if space > 0 else head
-
-
 @lecture_agent.output_validator
 def check_grounding(
     ctx: RunContext[LectureAgentDeps], output: LectureAnswerOutput
@@ -298,7 +267,7 @@ def check_grounding(
         {
             c.segment_ref
             for c in output.citations
-            if _normalize(c.quote) not in _normalize(texts[c.segment_ref])
+            if normalize_quote(c.quote) not in normalize_quote(texts[c.segment_ref])
         }
     )
     if invented:
@@ -306,7 +275,7 @@ def check_grounding(
         raise _retry(ctx, f"quote for {refs} is not verbatim from that excerpt; copy its words")
     unique: dict[str, CitationOutput] = {}
     for citation in output.citations:
-        quote = _clip(" ".join(citation.quote.split()))
+        quote = clip_quote(" ".join(citation.quote.split()))
         unique.setdefault(citation.segment_ref, citation.model_copy(update={"quote": quote}))
     citations = list(unique.values())[:MAX_CITATIONS]
     return output.model_copy(update={"citations": citations, "general_answer": None})

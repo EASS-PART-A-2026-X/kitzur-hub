@@ -10,6 +10,7 @@ from collections.abc import Callable
 from sqlalchemy import Engine
 
 from app.ai_client import AIClient
+from app.events import FailureReason
 from app.models import JobKind
 from app.pipelines import PIPELINES, Context, JobError
 from app.queue import (
@@ -122,7 +123,9 @@ class WorkerPool:
         """Return the number of worker threads currently alive."""
         return sum(1 for thread in self._threads if thread.is_alive())
 
-    def _finish_error(self, lease: Lease, reason: str, error: str, retryable: bool) -> None:
+    def _finish_error(
+        self, lease: Lease, reason: FailureReason, error: str, retryable: bool
+    ) -> None:
         """Record a retry or terminal failure, ignoring a lease already taken elsewhere."""
         with contextlib.suppress(LeaseLost):
             retry_or_fail(
@@ -152,7 +155,7 @@ class WorkerPool:
         pipeline = PIPELINES.get(lease.kind)
         if pipeline is None:
             logger.error("No pipeline registered for %s (job %s)", lease.kind, lease.job_id)
-            self._finish_error(lease, "crash", f"Unknown job kind: {lease.kind}", False)
+            self._finish_error(lease, FailureReason.CRASH, f"Unknown job kind: {lease.kind}", False)
             return True
 
         ctx = Context(
@@ -169,10 +172,9 @@ class WorkerPool:
                 self.engine,
                 lease,
                 res.result,
-                res.event_type,
+                res.final,
                 self.clock,
                 on_commit=res.on_commit,
-                **res.event_facts,
             )
         except JobError as exc:
             self._finish_error(lease, exc.reason, exc.error, exc.retryable and pipeline.retry_safe)
@@ -180,7 +182,7 @@ class WorkerPool:
             pass
         except Exception:
             logger.exception("Unhandled error running job %s (%s)", lease.job_id, lease.kind)
-            self._finish_error(lease, "crash", "Unexpected job error", False)
+            self._finish_error(lease, FailureReason.CRASH, "Unexpected job error", False)
         return True
 
     def _loop(self, worker: str) -> None:

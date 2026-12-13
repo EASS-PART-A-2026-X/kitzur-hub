@@ -4,11 +4,14 @@ from collections.abc import Iterator
 
 import httpx
 import pytest
+from kitzur_contracts.enums import AnswerMode
 from sqlalchemy import Engine
 from sqlmodel import Session, SQLModel, col, select
 
 from app.ai_client import AIClient
 from app.db import make_engine
+from app.events import AIRequestSent, AnswerSaved, CharsReceived
+from app.job_payloads import GeneralAnswerInput, GeneralAnswerResult
 from app.models import JobEvent, JobKind
 from app.pipelines import PIPELINES, Context, JobError, PipelineResult, general_answer
 from app.queue import QueueSettings, claim, complete, enqueue
@@ -45,7 +48,9 @@ def test_general_answer_emits_the_3_3_sequence(engine: Engine) -> None:
     """general_answer emits ai_request_sent and chars_received and returns answer_saved."""
     clock = FakeClock()
     settings = QueueSettings()
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "מה זה BFS?"}, settings, clock)
+    enqueue(
+        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="מה זה BFS?"), settings, clock
+    )
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
 
@@ -64,20 +69,19 @@ def test_general_answer_emits_the_3_3_sequence(engine: Engine) -> None:
     res = pipeline.run(ctx)
 
     assert res == PipelineResult(
-        result={"answer": "תשובה כללית"},
-        event_type="answer_saved",
-        event_facts={"chars": len("תשובה כללית")},
+        result=GeneralAnswerResult(answer="תשובה כללית"),
+        final=AnswerSaved(chars=len("תשובה כללית")),
         on_commit=None,
     )
     assert _events(engine, lease.job_id) == [
         (1, "queued", {"position": 1}),
         (2, "attempt_started", {"attempt": 1}),
-        (3, "ai_request_sent", {"model": "test"}),
+        (3, "ai_request_sent", {"model": "test", "mode": "general"}),
         (4, "chars_received", {"chars": 4}),
         (5, "chars_received", {"chars": 9}),
     ]
 
-    complete(engine, lease, res.result, res.event_type, clock, **res.event_facts)
+    complete(engine, lease, res.result, res.final, clock)
     assert _events(engine, lease.job_id)[-1] == (
         6,
         "answer_saved",
@@ -89,7 +93,7 @@ def test_unavailable_is_retryable(engine: Engine) -> None:
     """AI outage or mid-stream error event raises a retryable JobError."""
     clock = FakeClock()
     settings = QueueSettings()
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q1"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q1"), settings, clock)
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
 
@@ -108,7 +112,7 @@ def test_unavailable_is_retryable(engine: Engine) -> None:
     assert exc_info.value.error == "AI service unavailable"
     assert exc_info.value.retryable is True
 
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q2"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q2"), settings, clock)
     lease2 = claim(engine, "w1", settings, clock)
     assert lease2 is not None
     ctx2 = Context(
@@ -130,7 +134,7 @@ def test_bad_output_is_not_retryable(engine: Engine) -> None:
     """A contract violation raises a non-retryable JobError."""
     clock = FakeClock()
     settings = QueueSettings()
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
 
@@ -154,7 +158,7 @@ def test_timeout_raises_non_retryable_job_error(engine: Engine) -> None:
     """Advancing the clock past timeout_seconds before an event raises non-retryable JobError."""
     clock = FakeClock()
     settings = QueueSettings()
-    enqueue(engine, JobKind.GENERAL_ANSWER, {"question": "q"}, settings, clock)
+    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
 
@@ -169,12 +173,12 @@ def test_timeout_raises_non_retryable_job_error(engine: Engine) -> None:
 
     # At exact timeout boundary, emitting an event still succeeds.
     clock.advance(120)
-    ctx.event("ai_request_sent", model="test")
+    ctx.event(AIRequestSent(model="test", mode=AnswerMode.GENERAL))
 
     # Past timeout_seconds, the next event raises a non-retryable timeout JobError.
     clock.advance(1)
     with pytest.raises(JobError) as exc_info:
-        ctx.event("chars_received", chars=4)
+        ctx.event(CharsReceived(chars=4))
 
     assert exc_info.value.reason == "timeout"
     assert exc_info.value.error == "Job timed out"

@@ -7,13 +7,14 @@ inserted directly so these tests only cover the CRUD routes.
 from datetime import UTC, datetime
 
 from fastapi.testclient import TestClient
+from kitzur_contracts.enums import SpeakerRole
 from sqlmodel import Session
 
-from app.models import Lecture, SourceFormat
+from app.models import Lecture, Segment, SourceFormat
 
 SEGMENTS = [
-    {"start_sec": 0, "end_sec": 30, "speaker": "מרצה", "text": "שלום לכולם"},
-    {"start_sec": 31, "end_sec": 40, "speaker": "סטודנט/ית", "text": "שאלה"},
+    Segment(start_sec=0, end_sec=30, speaker=SpeakerRole.LECTURER, text="שלום לכולם"),
+    Segment(start_sec=31, end_sec=40, speaker=SpeakerRole.STUDENT, text="שאלה"),
 ]
 
 
@@ -51,11 +52,11 @@ def test_list_returns_metadata_without_transcript(client: TestClient, course_id:
     assert "segments" not in item
 
 
-def test_read_returns_transcript(client: TestClient, course_id: int) -> None:
-    """The single-item view includes validated segments."""
+def test_api_returns_english_speaker(client: TestClient, course_id: int) -> None:
+    """The single-item view includes validated segments with the stored English role."""
     lecture_id = insert_lecture(client, course_id)
     body = client.get(f"/lectures/{lecture_id}").json()
-    assert body["segments"][0]["speaker"] == "מרצה"
+    assert body["segments"][0]["speaker"] == "lecturer"
 
 
 def test_patch_title_and_date_only(client: TestClient, course_id: int) -> None:

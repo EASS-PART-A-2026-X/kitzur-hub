@@ -5,12 +5,13 @@ from typing import NoReturn
 
 import pytest
 from fastapi.testclient import TestClient
+from kitzur_contracts.ai_stream import StreamEvent
+from kitzur_contracts.limits import QUESTION_MAX
 from pydantic import TypeAdapter
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
 from app.agents import general_agent
-from app.schemas import QUESTION_MAX, StreamEvent
 
 EVENTS = TypeAdapter(StreamEvent)
 ANSWER = "רקורסיה היא פונקציה שקוראת לעצמה."

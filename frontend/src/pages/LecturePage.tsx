@@ -13,6 +13,7 @@ import { LectureFormModal } from "../components/LectureFormModal";
 import { QueryState } from "../components/QueryState";
 import {
   DEEP_LINK_MARGIN,
+  DEFAULT_SPEAKER,
   ROUTES,
   SEARCH_DEBOUNCE_MS,
   TRANSCRIPT_PAGE_SIZE,
@@ -25,13 +26,6 @@ import { formatLocal } from "../lib/dates";
 import { formatClock } from "../lib/format";
 import { dirOf } from "../lib/text";
 import { NotFoundPage } from "./NotFoundPage";
-
-/** Speaker label (as stored by the backend) to translation key; the lecturer is the default voice. */
-const SPEAKERS: Record<Segment["speaker"], "lecturer" | "student" | "unknown"> = {
-  מרצה: "lecturer",
-  "סטודנט/ית": "student",
-  "לא ידוע": "unknown",
-};
 
 /**
  * Find the transcript block a deep link points at.
@@ -258,7 +252,7 @@ interface SegmentRowProps {
  */
 function SegmentRow({ segment, highlight, linked, ref }: SegmentRowProps) {
   const { t } = useTranslation();
-  const speaker = SPEAKERS[segment.speaker];
+  const { speaker } = segment;
   return (
     <li
       ref={ref}
@@ -267,7 +261,7 @@ function SegmentRow({ segment, highlight, linked, ref }: SegmentRowProps) {
     >
       <span className="kh-ts">{formatClock(segment.start_sec)}</span>
       <p dir={dirOf(segment.text)}>
-        {speaker !== "lecturer" && (
+        {speaker !== DEFAULT_SPEAKER && (
           <>
             <span className="kh-muted">{t(`lectures.speakers.${speaker}`)}</span>
             {": "}

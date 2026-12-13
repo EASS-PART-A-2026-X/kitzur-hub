@@ -605,6 +605,45 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AIRequestSent
+         * @description The AI service started the model request.
+         */
+        AIRequestSent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ai_request_sent";
+            /** Model */
+            model: string;
+            mode: components["schemas"]["AnswerMode"];
+        };
+        /**
+         * AnswerMode
+         * @description Which endpoint an answer came from: grounded in lecture excerpts or general knowledge.
+         * @enum {string}
+         */
+        AnswerMode: "lecture" | "general";
+        /**
+         * AnswerSaved
+         * @description The job's answer was saved. The ask pipeline also records its citation counts.
+         */
+        AnswerSaved: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "answer_saved";
+            /** Chars */
+            chars: number;
+            /** Supported */
+            supported?: boolean | null;
+            /** Citations */
+            citations?: number | null;
+            /** Quotes Dropped */
+            quotes_dropped?: number | null;
+        };
+        /**
          * AskLectureCreate
          * @description POST /courses/{id}/ask body: a question, optionally scoped to one lecture.
          */
@@ -613,6 +652,59 @@ export interface components {
             question: string;
             /** Lecture Id */
             lecture_id?: number | null;
+        };
+        /**
+         * AskLectureInput
+         * @description What an ask-the-lecture job was asked, optionally scoped to one lecture.
+         */
+        AskLectureInput: {
+            /** Question */
+            question: string;
+            /** Lecture Id */
+            lecture_id?: number | null;
+        };
+        /**
+         * AskLectureJobPublic
+         * @description An ask-the-lecture job.
+         */
+        AskLectureJobPublic: {
+            /** Id */
+            id: number;
+            status: components["schemas"]["JobStatus"];
+            /** Course Id */
+            course_id: number | null;
+            /** Attempt */
+            attempt: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "ask_lecture";
+            input: components["schemas"]["AskLectureInput"];
+            result: components["schemas"]["AskLectureResult"] | null;
+        };
+        /**
+         * AskLectureResult
+         * @description A grounded answer with its citations, or a general answer when the lectures lack one.
+         */
+        AskLectureResult: {
+            /** Supported */
+            supported: boolean;
+            /** Answer */
+            answer: string | null;
+            /** Citations */
+            citations: components["schemas"]["CitationPublic"][];
+            /** General Answer */
+            general_answer: string | null;
         };
         /**
          * AttemptCreate
@@ -645,6 +737,19 @@ export interface components {
             /** Answer */
             answer: string | null;
         };
+        /**
+         * AttemptStarted
+         * @description A worker claimed the job; earlier attempts' steps no longer apply.
+         */
+        AttemptStarted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "attempt_started";
+            /** Attempt */
+            attempt: number;
+        };
         /** Body_import_lecture_courses__course_id__lectures_import_post */
         Body_import_lecture_courses__course_id__lectures_import_post: {
             /** File */
@@ -655,6 +760,38 @@ export interface components {
             /** File */
             file: string;
             kind: components["schemas"]["MaterialKind"];
+        };
+        /**
+         * CharsReceived
+         * @description Characters of model output received so far (a measured count).
+         */
+        CharsReceived: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "chars_received";
+            /** Chars */
+            chars: number;
+        };
+        /**
+         * CitationPublic
+         * @description A citation resolved to a stored transcript segment.
+         */
+        CitationPublic: {
+            /** Lecture Id */
+            lecture_id: number;
+            /** Lecture Title */
+            lecture_title: string;
+            /** Seg Index */
+            seg_index: number;
+            /** Start Sec */
+            start_sec: number;
+            /** End Sec */
+            end_sec: number;
+            speaker: components["schemas"]["SpeakerRole"];
+            /** Quote */
+            quote: string;
         };
         /**
          * CourseCreate
@@ -713,6 +850,12 @@ export interface components {
             exam_date?: string | null;
         };
         /**
+         * FailureReason
+         * @description Why a job attempt failed, recorded on ``retry_scheduled`` and ``failed`` events.
+         * @enum {string}
+         */
+        FailureReason: "timeout" | "ai_unavailable" | "ai_bad_output" | "invalid_citation" | "crash" | "lease_expired" | "max_attempts";
+        /**
          * GeneralAnswerCreate
          * @description POST /jobs/general-answer body.
          */
@@ -720,38 +863,26 @@ export interface components {
             /** Question */
             question: string;
         };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
+        /**
+         * GeneralAnswerInput
+         * @description What a general-answer job was asked.
+         */
+        GeneralAnswerInput: {
+            /** Question */
+            question: string;
         };
         /**
-         * JobKind
-         * @description What a job runs.
-         * @enum {string}
+         * GeneralAnswerJobPublic
+         * @description A general-answer job.
          */
-        JobKind: "general_answer" | "ask_lecture";
-        /**
-         * JobPublic
-         * @description A job's state, input parameters, and, once done, its result.
-         */
-        JobPublic: {
+        GeneralAnswerJobPublic: {
             /** Id */
             id: number;
-            kind: components["schemas"]["JobKind"];
             status: components["schemas"]["JobStatus"];
             /** Course Id */
             course_id: number | null;
             /** Attempt */
             attempt: number;
-            /** Input */
-            input: {
-                [key: string]: unknown;
-            };
-            /** Result */
-            result: {
-                [key: string]: unknown;
-            } | null;
             /** Error */
             error: string | null;
             /**
@@ -761,7 +892,60 @@ export interface components {
             created_at: string;
             /** Finished At */
             finished_at: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "general_answer";
+            input: components["schemas"]["GeneralAnswerInput"];
+            result: components["schemas"]["GeneralAnswerResult"] | null;
         };
+        /**
+         * GeneralAnswerResult
+         * @description A general-knowledge answer.
+         */
+        GeneralAnswerResult: {
+            /** Answer */
+            answer: string;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * JobEventPublic
+         * @description One stored progress event, as sent over the event stream.
+         */
+        JobEventPublic: {
+            /** Seq */
+            seq: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Data */
+            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["JobFailed"];
+        };
+        /**
+         * JobFailed
+         * @description The job failed for good.
+         */
+        JobFailed: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "failed";
+            reason: components["schemas"]["FailureReason"];
+        };
+        /**
+         * JobKind
+         * @description What a job runs.
+         * @enum {string}
+         */
+        JobKind: "general_answer" | "ask_lecture";
         /**
          * JobStatus
          * @description Lifecycle of a job: queued, then running, then done or failed.
@@ -781,6 +965,19 @@ export interface components {
             running: number;
             /** Oldest Queued Seconds */
             oldest_queued_seconds: number | null;
+        };
+        /**
+         * LeaseExpired
+         * @description The worker running ``attempt`` stopped renewing its lease.
+         */
+        LeaseExpired: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "lease_expired";
+            /** Attempt */
+            attempt: number;
         };
         /**
          * LectureDetail
@@ -1009,6 +1206,35 @@ export interface components {
          */
         QuestionType: "mcq" | "flashcard";
         /**
+         * Queued
+         * @description The job entered the queue at ``position`` (1 = next).
+         */
+        Queued: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "queued";
+            /** Position */
+            position: number;
+        };
+        /**
+         * RetryScheduled
+         * @description The attempt failed and the job waits ``delay_seconds`` before the next one.
+         */
+        RetryScheduled: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "retry_scheduled";
+            /** Attempt */
+            attempt: number;
+            /** Delay Seconds */
+            delay_seconds: number;
+            reason: components["schemas"]["FailureReason"];
+        };
+        /**
          * Segment
          * @description One transcript block after import: anonymized speaker plus text.
          *
@@ -1020,9 +1246,24 @@ export interface components {
             start_sec: number;
             /** End Sec */
             end_sec: number;
-            speaker: components["schemas"]["Speaker"];
+            speaker: components["schemas"]["SpeakerRole"];
             /** Text */
             text: string;
+        };
+        /**
+         * SegmentsRetrieved
+         * @description Search found ``segments`` excerpts in ``lectures`` lectures.
+         */
+        SegmentsRetrieved: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "segments_retrieved";
+            /** Segments */
+            segments: number;
+            /** Lectures */
+            lectures: number;
         };
         /**
          * SourceFormat
@@ -1031,11 +1272,11 @@ export interface components {
          */
         SourceFormat: "md" | "json" | "vtt" | "txt";
         /**
-         * Speaker
-         * @description Anonymized speaker roles. Real names are never stored.
+         * SpeakerRole
+         * @description Anonymized role of whoever spoke a transcript segment. Real names are never stored.
          * @enum {string}
          */
-        Speaker: "מרצה" | "סטודנט/ית" | "לא ידוע";
+        SpeakerRole: "lecturer" | "student" | "unknown";
         /**
          * TaskCreate
          * @description POST /courses/{id}/tasks body. Origin is set by the server, not the client.
@@ -1117,6 +1358,21 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * ValidatorRetried
+         * @description The AI service rejected an answer and asked the model again.
+         */
+        ValidatorRetried: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "validator_retry";
+            /** Retry */
+            retry: number;
+            /** Reason */
+            reason: string;
         };
     };
     responses: never;
@@ -2136,7 +2392,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobPublic"][];
+                    "application/json": (components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"])[];
                 };
             };
             /** @description Validation Error */
@@ -2169,7 +2425,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"];
                 };
             };
             /** @description Validation Error */
@@ -2214,7 +2470,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"];
                 };
             };
             /** @description Validation Error */
@@ -2241,13 +2497,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description One SSE message per stored event; each data line is this body. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": unknown;
+                    "text/event-stream": components["schemas"]["JobEventPublic"];
                 };
             };
             /** @description Validation Error */
@@ -2282,7 +2538,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"];
                 };
             };
             /** @description Not Found */
