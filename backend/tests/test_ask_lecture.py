@@ -1,72 +1,23 @@
-"""Ask the lecture: route checks, grounded and fallback pipelines, and the citation guard."""
+"""Ask the lecture: pipelines, the citation guard in a run, and checks on a stored lecture."""
 
 import json
 from dataclasses import replace
 
-import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from kitzur_contracts.ai_stream import Citation as LectureCitation
 from kitzur_contracts.ai_stream import LectureResult
-from kitzur_contracts.enums import SpeakerRole
-from kitzur_contracts.limits import QUOTE_MAX
-from kitzur_contracts.quotes import grounded_quote
 
 from app.job_payloads import AskLectureJobPublic
 from app.main import create_app
 from app.pipelines.citations import validate_lecture_result
-from app.pipelines.registry import JobError
-from app.queue.settings import QueueSettings
-from app.search.retrieve import RetrievedSegment
+from tests.ask_helpers import ANSWER, EXCERPT, QUESTION, SUPPORTED, FakeAI, ask
 from tests.conftest import COURSE, FakeClock
-from tests.fake_ai import FAILED_RUN, GOOD, ndjson, refused, use_ai
-from tests.test_jobs import events
+from tests.fake_ai import FAILED_RUN, ndjson, refused, use_ai
+from tests.job_helpers import events
+from tests.test_citations import SEGMENT
 from tests.test_search import add_lecture, engine_of
-
-QUESTION = "מה זה Docker?"
-EXCERPT = "Docker מריץ קונטיינרים מבודדים"
-ANSWER = "Docker מריץ כל שירות בקונטיינר משלו."
-SUPPORTED = ndjson(
-    {"type": "started", "model": "test"},
-    {"type": "progress", "chars": 120},
-    {
-        "type": "result",
-        "supported": True,
-        "answer": ANSWER,
-        "citations": [{"segment_ref": "S1", "quote": " Docker מריץ קונטיינרים "}],
-        "general_answer": None,
-    },
-)
-
-
-class FakeAI:
-    """Fake AI service that streams a canned body per endpoint and records calls."""
-
-    def __init__(self, *lecture: bytes, general: bytes = GOOD) -> None:
-        """Set the bodies of consecutive ``/answer/lecture`` calls and of ``/answer/general``.
-
-        Args:
-            *lecture: One NDJSON body per lecture call, in order.
-            general: NDJSON body for every general call.
-        """
-        self.lecture = list(lecture)
-        self.general = general
-        self.calls: list[tuple[str, dict]] = []
-
-    def __call__(self, request: httpx.Request) -> httpx.Response:
-        """Route by path like the real service."""
-        if request.url.path == "/health":
-            return httpx.Response(200, json={"status": "ok"})
-        self.calls.append((request.url.path, json.loads(request.content)))
-        if request.url.path == "/answer/general":
-            return httpx.Response(200, content=self.general)
-        return httpx.Response(200, content=self.lecture.pop(0))
-
-    @property
-    def paths(self) -> list[str]:
-        """Endpoints called so far, in order."""
-        return [path for path, _ in self.calls]
 
 
 @pytest.fixture
@@ -75,26 +26,6 @@ def lecture_id(client: TestClient, course_id: int) -> int:
     return add_lecture(
         engine_of(client), course_id, [EXCERPT, "גיט שומר היסטוריה"], title="שיעור 1"
     )
-
-
-def ask(client: TestClient, course_id: int, ai: FakeAI, **body: object) -> dict:
-    """Post a question and run one worker cycle.
-
-    Args:
-        client: App test client (started with ``start_workers=False``).
-        course_id: Course to ask in.
-        ai: Fake AI service.
-        **body: Extra request fields.
-
-    Returns:
-        The job after the worker cycle.
-    """
-    use_ai(client, ai)
-    response = client.post(f"/courses/{course_id}/ask", json={"question": QUESTION, **body})
-    assert response.status_code == 202, response.text
-    assert isinstance(client.app, FastAPI)
-    assert client.app.state.services.workers.run_once("test-w1") is True
-    return client.get(f"/jobs/{response.json()['id']}").json()
 
 
 def test_job_public_types_result_by_kind(
@@ -266,31 +197,6 @@ def test_empty_general_answer_fails_the_job(
     assert "no text" in job["error"]
 
 
-def test_second_question_while_one_is_active_is_409(client: TestClient, course_id: int) -> None:
-    """One paid answer at a time per course, even from a second tab; other courses are free."""
-    use_ai(client, FakeAI())
-    other = client.post("/courses", json={**COURSE, "code": "OTHER"}).json()["id"]
-
-    assert client.post(f"/courses/{course_id}/ask", json={"question": QUESTION}).status_code == 202
-    second = client.post(f"/courses/{course_id}/ask", json={"question": QUESTION})
-    assert second.status_code == 409
-    assert client.post(f"/courses/{other}/ask", json={"question": QUESTION}).status_code == 202
-
-
-def test_lecture_id_must_be_positive(client: TestClient, course_id: int) -> None:
-    """The optional lecture scope is bounded like every request field."""
-    use_ai(client, FakeAI())
-    response = client.post(
-        f"/courses/{course_id}/ask", json={"question": QUESTION, "lecture_id": 0}
-    )
-    assert response.status_code == 422
-
-
-def test_faithful_quote_survives_spacing_and_ellipses() -> None:
-    """A real quote with extra spaces and ellipses is kept, normalized."""
-    assert grounded_quote(" ...מריץ   קונטיינרים... ", EXCERPT) == "מריץ קונטיינרים"
-
-
 def test_no_hits_skips_the_grounded_call(
     client: TestClient, course_id: int, lecture_id: int
 ) -> None:
@@ -366,35 +272,6 @@ def test_route_validation(client: TestClient, course_id: int, lecture_id: int) -
     assert client.get("/jobs").json() == []
 
 
-def test_full_queue_is_429(db_url: str) -> None:
-    """A full queue rejects the question with Retry-After instead of queueing it."""
-    app = create_app(
-        db_url, seed_demo=False, start_workers=False, queue_settings=QueueSettings(queue_max=1)
-    )
-    with TestClient(app) as client:
-        use_ai(client, FakeAI())
-        course_id = client.post("/courses", json=COURSE).json()["id"]
-        url = f"/courses/{course_id}/ask"
-
-        assert client.post(url, json={"question": QUESTION}).status_code == 202
-        response = client.post(url, json={"question": QUESTION})
-
-        assert response.status_code == 429
-        assert response.headers["Retry-After"] == "5"
-
-
-def test_jobs_filter_by_kind(client: TestClient, course_id: int) -> None:
-    """The Ask tab lists only this course's ask jobs."""
-    use_ai(client, FakeAI())
-    asked = client.post(f"/courses/{course_id}/ask", json={"question": QUESTION}).json()["id"]
-    client.post("/jobs/general-answer", json={"question": QUESTION})
-
-    listed = client.get("/jobs", params={"course_id": course_id, "kind": "ask_lecture"}).json()
-
-    assert [job["id"] for job in listed] == [asked]
-    assert len(client.get("/jobs").json()) == 2
-
-
 def test_transient_outage_retries_and_succeeds(db_url: str) -> None:
     """An AI outage on attempt 1 is retried, and attempt 2 saves the answer."""
     clock = FakeClock()
@@ -418,53 +295,3 @@ def test_transient_outage_retries_and_succeeds(db_url: str) -> None:
             "retry_scheduled",
             {"attempt": 1, "delay_seconds": 2, "reason": "ai_unavailable"},
         ) in [e[1:] for e in events(client, job_id)]
-
-
-SEGMENT = RetrievedSegment(
-    lecture_id=1,
-    lecture_title="שיעור",
-    seg_index=3,
-    start_sec=180.0,
-    end_sec=230.0,
-    speaker=SpeakerRole.LECTURER,
-    excerpt="..." + "א" * 200 + "...",
-)
-
-
-def test_validator_dedupes_and_trims_quotes() -> None:
-    """Two refs to the same segment become one citation; a quote at the contract limit is kept."""
-    raw = LectureResult(
-        type="result",
-        supported=True,
-        answer="תשובה",
-        citations=[
-            LectureCitation(segment_ref="S1", quote="א" * QUOTE_MAX),
-            LectureCitation(segment_ref="S2", quote="ב"),
-        ],
-    )
-
-    result, _ = validate_lecture_result(raw, {"S1": SEGMENT, "S2": SEGMENT})
-
-    assert len(result.citations) == 1
-    assert result.citations[0].quote == "א" * QUOTE_MAX
-
-
-@pytest.mark.parametrize(
-    "raw",
-    [
-        LectureResult(type="result", supported=True, answer="תשובה", citations=[]),
-        LectureResult(
-            type="result",
-            supported=True,
-            answer=" ",
-            citations=[LectureCitation(segment_ref="S1", quote="q")],
-        ),
-        LectureResult(type="result", supported=False, general_answer=" "),
-    ],
-)
-def test_validator_rejects_malformed_results(raw: LectureResult) -> None:
-    """A supported answer needs text and citations; an unsupported one needs a fallback."""
-    with pytest.raises(JobError) as caught:
-        validate_lecture_result(raw, {"S1": SEGMENT})
-    assert caught.value.reason == "ai_bad_output"
-    assert caught.value.retryable is False
