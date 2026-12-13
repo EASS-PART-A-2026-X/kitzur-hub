@@ -123,19 +123,20 @@ R1 done when: every item above, the migration tests pass, an old `app.db` copy u
 ## R2: structure
 No behavior change. Moves code; the existing tests must pass unchanged except for import paths.
 
-- Splits as listed in review 1.4: `backend/app/models/`, `queue/`, `search/`, `pipelines/`;
-  `ai-service/app/` into `settings.py`, `prompts.py`, `offline.py`, `agents/general.py`,
-  `agents/lecture.py`; `importers/common.py` by concern; frontend `LecturePage.tsx`,
-  `useAskLecture.ts`, `DeskPage.tsx`, `QuestionCard.tsx`, `HomeRedirect.tsx`, `CourseLayout.tsx` to
-  one component per file with helpers in `lib/`; backend test files over 400 lines split by
-  behavior.
+- Scope (owner, 2026-12-13, option A): split only what breaks a rule, measured on the R1 branch.
+  Backend `models/`, `queue/`, `search/`, `pipelines/` packages; `importers/common.py` by concern;
+  `ai-service/app/` into `settings.py`, `offline.py`, `agents/general.py`, `agents/lecture.py`,
+  `streams.py` (it mixes concerns; the prompts module itself is R3); frontend `LecturePage.tsx` and
+  `DeskPage.tsx` to one component per file with helpers in `lib/`; backend test files over 400
+  lines split by behavior. `useAskLecture.ts`, `QuestionCard.tsx`, `HomeRedirect.tsx` and
+  `CourseLayout.tsx` already meet every limit and stay as they are.
 - Imports follow G (no re-exporting `__init__`).
 - Shared FastAPI pieces (review 2.5, 2.6): typed dependencies `EngineDep`, `QueueSettingsDep`,
   `ClockDep`, `WorkersDep`; `RequireAI` dependency for the health check; exception handlers
   registered once for `QueueFull` (429 with `Retry-After`), `JobActive` (409) and
   `AIServiceUnavailable` (503).
 
-R2 done when: no source file over its limit (checked by the script R4 adds, run by hand here), all
+R2 done when: no file over its limit (checked by the script R4 adds, run by hand here), all
 tests pass, the app runs in Compose.
 
 ## R3: cleanup
