@@ -19,7 +19,7 @@ from sqlalchemy import Column
 from sqlmodel import Field, SQLModel
 
 from app import messages
-from app.models.common import STRICT, TypedJson
+from app.models.common import STRICT, TypedJson, UTCDateTime
 
 
 class ChoiceAnswer(BaseModel):
@@ -97,7 +97,7 @@ class Attempt(SQLModel, table=True):
     max_points: float = Field(ge=0)
     answers: list[PartAnswer] = Field(sa_column=Column(TypedJson(ANSWERS), nullable=False))
     part_results: list[PartResult] = Field(sa_column=Column(TypedJson(RESULTS), nullable=False))
-    answered_at: datetime
+    answered_at: datetime = Field(sa_type=UTCDateTime)
 
 
 def require_answered_once(answers: Iterable[ChoiceAnswer | FinalAnswer | RubricAnswer]) -> None:

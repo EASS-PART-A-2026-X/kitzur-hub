@@ -10,7 +10,7 @@ from kitzur_contracts.limits import EXAM_YEAR_MAX, EXAM_YEAR_MIN, FILENAME_MAX
 from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, Session, SQLModel, select
 
-from app.models.common import SHA256_HEX_LENGTH, UpdateSchema
+from app.models.common import SHA256_HEX_LENGTH, UpdateSchema, UTCDateTime
 
 
 class MaterialKind(StrEnum):
@@ -51,7 +51,7 @@ class Material(MaterialBase, table=True):
     page_count: int | None = Field(default=None, ge=1)
     image_count: int | None = Field(default=None, ge=0)
     sha256: str = Field(min_length=SHA256_HEX_LENGTH, max_length=SHA256_HEX_LENGTH)
-    created_at: datetime
+    created_at: datetime = Field(sa_type=UTCDateTime)
 
 
 class MaterialUpdate(UpdateSchema):
