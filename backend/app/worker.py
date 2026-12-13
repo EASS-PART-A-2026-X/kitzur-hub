@@ -12,7 +12,8 @@ from sqlalchemy import Engine
 from app.ai_client import AIClient
 from app.events import FailureReason
 from app.models.job import JobKind
-from app.pipelines import PIPELINES, Context, JobError
+from app.pipelines.catalog import PIPELINES
+from app.pipelines.registry import Context, JobError
 from app.queue.enqueue import claim
 from app.queue.errors import LeaseLost
 from app.queue.lease import Lease

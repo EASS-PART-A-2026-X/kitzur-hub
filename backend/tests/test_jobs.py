@@ -15,7 +15,9 @@ from app.db import make_engine
 from app.job_payloads import GeneralAnswerInput
 from app.main import create_app
 from app.models.job import Job, JobKind, JobStatus
-from app.pipelines import PIPELINES, Pipeline, general_answer
+from app.pipelines.catalog import PIPELINES
+from app.pipelines.general_answer import general_answer
+from app.pipelines.registry import Pipeline
 from app.queue.enqueue import claim, enqueue
 from app.queue.settings import QueueSettings
 from app.routers.jobs import event_stream

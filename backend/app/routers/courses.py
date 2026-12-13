@@ -14,7 +14,7 @@ from app.deps import Limit, Offset, SessionDep, get_or_404
 from app.models.course import Course, CourseCreate, CoursePublic, CourseUpdate
 from app.models.lecture import Lecture
 from app.models.task import Task, TaskStatus
-from app.search import delete_course_index
+from app.search.index import delete_course_index
 
 LOCAL_TZ = ZoneInfo("Asia/Jerusalem")
 

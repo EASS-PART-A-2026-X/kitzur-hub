@@ -13,7 +13,9 @@ from app.db import make_engine
 from app.events import AIRequestSent, AnswerSaved, CharsReceived
 from app.job_payloads import GeneralAnswerInput, GeneralAnswerResult
 from app.models.job import JobEvent, JobKind
-from app.pipelines import PIPELINES, Context, JobError, PipelineResult, general_answer
+from app.pipelines.catalog import PIPELINES
+from app.pipelines.general_answer import general_answer
+from app.pipelines.registry import Context, JobError, PipelineResult
 from app.queue.enqueue import claim, enqueue
 from app.queue.settings import QueueSettings
 from app.queue.transitions import complete

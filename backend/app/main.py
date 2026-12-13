@@ -12,7 +12,7 @@ from app.models.job import JobsHealth
 from app.queue.settings import Clock, QueueSettings, utcnow
 from app.queue.stats import stats as queue_stats
 from app.routers import ask, courses, jobs, lectures, materials, questions, tasks
-from app.search import ensure_search_index
+from app.search.index import ensure_search_index
 from app.seed import seed
 from app.worker import WorkerPool
 
