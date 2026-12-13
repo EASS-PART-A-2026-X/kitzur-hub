@@ -3253,7 +3253,7 @@
             "title": "End Sec"
           },
           "speaker": {
-            "$ref": "#/components/schemas/Speaker"
+            "$ref": "#/components/schemas/SpeakerRole"
           },
           "text": {
             "type": "string",
@@ -3283,16 +3283,6 @@
         ],
         "title": "SourceFormat",
         "description": "File format a lecture transcript was imported from."
-      },
-      "Speaker": {
-        "type": "string",
-        "enum": [
-          "מרצה",
-          "סטודנט/ית",
-          "לא ידוע"
-        ],
-        "title": "Speaker",
-        "description": "Anonymized speaker roles. Real names are never stored."
       },
       "SpeakerRole": {
         "type": "string",

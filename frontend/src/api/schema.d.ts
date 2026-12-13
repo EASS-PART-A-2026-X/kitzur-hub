@@ -1106,7 +1106,7 @@ export interface components {
             start_sec: number;
             /** End Sec */
             end_sec: number;
-            speaker: components["schemas"]["Speaker"];
+            speaker: components["schemas"]["SpeakerRole"];
             /** Text */
             text: string;
         };
@@ -1116,12 +1116,6 @@ export interface components {
          * @enum {string}
          */
         SourceFormat: "md" | "json" | "vtt" | "txt";
-        /**
-         * Speaker
-         * @description Anonymized speaker roles. Real names are never stored.
-         * @enum {string}
-         */
-        Speaker: "מרצה" | "סטודנט/ית" | "לא ידוע";
         /**
          * SpeakerRole
          * @description Anonymized role of whoever spoke a transcript segment. Real names are never stored.

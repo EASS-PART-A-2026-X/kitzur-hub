@@ -1,9 +1,23 @@
 """Schema validation tests: limits, extra fields and PATCH null handling."""
 
-import pytest
-from pydantic import ValidationError
+from datetime import UTC, datetime
 
-from app.models import CourseCreate, CourseUpdate, Segment, TaskCreate, TaskUpdate
+import pytest
+from kitzur_contracts.enums import SpeakerRole
+from pydantic import ValidationError
+from sqlmodel import Session, SQLModel
+
+from app.db import make_engine
+from app.models import (
+    Course,
+    CourseCreate,
+    CourseUpdate,
+    Lecture,
+    Segment,
+    SourceFormat,
+    TaskCreate,
+    TaskUpdate,
+)
 
 VALID_COURSE = {"name": "אוטומטים ושפות פורמליות", "code": "62208", "semester": "2027A"}
 
@@ -52,6 +66,37 @@ def test_task_weight_is_bounded() -> None:
 def test_segment_rejects_negative_time_and_unknown_speaker() -> None:
     """Segments only accept non-negative times and the anonymized speaker roles."""
     with pytest.raises(ValidationError):
-        Segment(start_sec=-1, end_sec=0, speaker="מרצה", text="שלום")
+        Segment(start_sec=-1, end_sec=0, speaker=SpeakerRole.LECTURER, text="שלום")
     with pytest.raises(ValidationError):
         Segment(start_sec=0, end_sec=1, speaker="Dana", text="שלום")
+
+
+def test_segments_round_trip_as_models(db_url: str) -> None:
+    """A stored lecture reads its transcript back as Segment models with English roles."""
+    engine = make_engine(db_url)
+    SQLModel.metadata.create_all(engine)
+    segment = Segment(start_sec=0, end_sec=5, speaker=SpeakerRole.LECTURER, text="שלום")
+    with Session(engine) as session:
+        course = Course(name="EASS", code="EASS-1", semester="2027A")
+        session.add(course)
+        session.flush()
+        assert course.id is not None
+        lecture = Lecture(
+            course_id=course.id,
+            title="שיעור",
+            source_format=SourceFormat.TEXT,
+            segments=[segment],
+            duration_sec=5,
+            sha256="0" * 64,
+            created_at=datetime.now(UTC),
+        )
+        session.add(lecture)
+        session.commit()
+        lecture_id = lecture.id
+
+    with Session(engine) as session:
+        stored = session.get(Lecture, lecture_id)
+        assert stored is not None
+        assert stored.segments == [segment]
+        assert stored.segments[0].speaker is SpeakerRole.LECTURER
+    engine.dispose()

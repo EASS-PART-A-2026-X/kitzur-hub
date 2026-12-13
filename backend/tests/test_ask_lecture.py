@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from kitzur_contracts.ai_stream import Citation as LectureCitation
 from kitzur_contracts.ai_stream import LectureResult
+from kitzur_contracts.enums import SpeakerRole
 from kitzur_contracts.limits import QUOTE_MAX
 from kitzur_contracts.quotes import grounded_quote
 
@@ -424,7 +425,7 @@ SEGMENT = RetrievedSegment(
     seg_index=3,
     start_sec=180.0,
     end_sec=230.0,
-    speaker="מרצה",
+    speaker=SpeakerRole.LECTURER,
     excerpt="..." + "א" * 200 + "...",
 )
 

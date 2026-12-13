@@ -77,7 +77,7 @@ def build_lecture(course_id: int, filename: str, data: bytes) -> Lecture:
         title=transcript.title,
         held_on=transcript.held_on,
         source_format=source_format,
-        segments=[s.model_dump(mode="json") for s in transcript.segments],
+        segments=transcript.segments,
         duration_sec=transcript.duration_sec,
         sha256=transcript.sha256,
         created_at=datetime.now(UTC),

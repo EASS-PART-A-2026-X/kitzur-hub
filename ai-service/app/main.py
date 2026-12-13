@@ -17,6 +17,7 @@ from kitzur_contracts.ai_stream import (
     ValidatorRetry,
 )
 from kitzur_contracts.enums import FailureCode
+from kitzur_contracts.speakers import SPEAKER_LABELS
 from pydantic import BaseModel
 from pydantic_ai import (
     AgentRunResultEvent,
@@ -28,7 +29,6 @@ from pydantic_ai import (
 from pydantic_ai.messages import TextPart, TextPartDelta, ToolCallPart, ToolCallPartDelta
 
 from app.agents import AI_MODEL, LectureAgentDeps, general_agent, lecture_agent
-from app.prompts import SPEAKER_LABELS
 
 NDJSON = "application/x-ndjson"
 # Start of pydantic-ai's message once the output retries (schema or validator) are used up.

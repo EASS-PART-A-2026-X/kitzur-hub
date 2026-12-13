@@ -1,7 +1,9 @@
 """Quote normalization shared by the AI service validator and the backend guard."""
 
+from kitzur_contracts.enums import SpeakerRole
 from kitzur_contracts.limits import QUOTE_MAX
 from kitzur_contracts.quotes import clip_quote, grounded_quote, normalize_quote
+from kitzur_contracts.speakers import SPEAKER_LABELS
 
 EXCERPT = "המרצה אמר שהמבחן יכלול שאלה על תכנון דינמי ועל אלגוריתם קנפסק"
 
@@ -27,3 +29,9 @@ def test_grounded_quote_accepts_respaced_quote() -> None:
 def test_grounded_quote_rejects_paraphrase() -> None:
     """Words the lecturer did not say are not a quote."""
     assert grounded_quote("המבחן יהיה קל מאוד", EXCERPT) is None
+
+
+def test_every_role_has_a_speaker_label() -> None:
+    """Each speaker role has exactly one Hebrew label, and labels are distinct."""
+    assert set(SPEAKER_LABELS) == set(SpeakerRole)
+    assert len(set(SPEAKER_LABELS.values())) == len(SpeakerRole)

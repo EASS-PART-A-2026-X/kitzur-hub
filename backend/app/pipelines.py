@@ -13,7 +13,7 @@ from kitzur_contracts.ai_stream import (
     Started,
     ValidatorRetry,
 )
-from kitzur_contracts.enums import AnswerMode, SpeakerRole
+from kitzur_contracts.enums import AnswerMode
 from kitzur_contracts.limits import MAX_CITATIONS
 from kitzur_contracts.quotes import grounded_quote
 from sqlalchemy import Engine
@@ -37,7 +37,7 @@ from app.job_payloads import (
     GeneralAnswerInput,
     GeneralAnswerResult,
 )
-from app.models import JobKind, Speaker
+from app.models import JobKind
 from app.queue import Clock, Lease, QueueSettings
 from app.search import RetrievedSegment, format_time, search_segments
 
@@ -211,8 +211,7 @@ def validate_lecture_result(
                 seg_index=seg.seg_index,
                 start_sec=seg.start_sec,
                 end_sec=seg.end_sec,
-                # Temporary until segments store roles (R1 task 7).
-                speaker=SpeakerRole[Speaker(seg.speaker).name],
+                speaker=seg.speaker,
                 quote=quote,
             )
         )
@@ -282,8 +281,7 @@ def _grounded_answer(
         LectureSegmentInput(
             ref=ref,
             time=format_time(seg.start_sec),
-            # Temporary until segments store roles (R1 task 7).
-            speaker=SpeakerRole[Speaker(seg.speaker).name],
+            speaker=seg.speaker,
             text=seg.excerpt,
         )
         for ref, seg in segment_map.items()
