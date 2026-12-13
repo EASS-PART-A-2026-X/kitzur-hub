@@ -39,6 +39,7 @@ CREATE TABLE job (
 );
 INSERT INTO "job" VALUES(1,'GENERAL_ANSWER','DONE',NULL,1,NULL,NULL,'2026-12-01 10:00:00.000000','2026-12-01 10:00:00.000000','{"question": "What is Docker?"}','{"answer": "An app"}',NULL,'2026-12-01 10:00:00.000000','2026-12-01 10:00:00.000000');
 INSERT INTO "job" VALUES(2,'ASK_LECTURE','DONE',1,1,NULL,NULL,'2026-12-01 10:00:00.000000','2026-12-01 10:00:00.000000','{"question": "What does Docker run?", "lecture_id": null}','{"supported": true, "answer": "Containers", "general_answer": null, "citations": [{"lecture_id": 1, "lecture_title": "Lecture 1", "seg_index": 0, "start_sec": 0.0, "end_sec": 10.0, "speaker": "\u05de\u05e8\u05e6\u05d4", "quote": "runs containers"}]}',NULL,'2026-12-01 10:00:00.000000','2026-12-01 10:00:00.000000');
+INSERT INTO "job" VALUES(3,'ASK_LECTURE','FAILED',1,3,NULL,NULL,'2026-12-01 11:00:00.000000','2026-12-01 11:00:00.000000','{"question": "What is a volume?", "lecture_id": null}','null','ai_unavailable','2026-12-01 11:00:00.000000','2026-12-01 11:00:00.000000');
 CREATE TABLE jobevent (
 	id INTEGER NOT NULL, 
 	job_id INTEGER NOT NULL, 
