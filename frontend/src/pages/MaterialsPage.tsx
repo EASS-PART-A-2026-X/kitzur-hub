@@ -5,6 +5,7 @@ import { Button, Group, SegmentedControl, Select, Text } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/errors";
+import { MaterialKindValues } from "../api/generated";
 import type { Material, MaterialKind } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FileDropZone } from "../components/FileDropZone";
@@ -12,7 +13,7 @@ import { MaterialPreviewModal } from "../components/MaterialPreviewModal";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { UploadResults } from "../components/UploadResults";
-import { MATERIAL_EXTENSIONS, MATERIAL_KINDS } from "../config/constants";
+import { MATERIAL_EXTENSIONS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import {
   useDeleteMaterial,
@@ -64,7 +65,7 @@ export function MaterialsPage() {
           aria-label={t("materials.uploadAs")}
           value={kind}
           onChange={(value) => setKind(value as MaterialKind)}
-          data={MATERIAL_KINDS.map((k) => ({ value: k, label: t(`materials.kinds.${k}`) }))}
+          data={MaterialKindValues.map((k) => ({ value: k, label: t(`materials.kinds.${k}`) }))}
         />
       </Group>
       <FileDropZone
@@ -159,7 +160,7 @@ function MaterialRow({ material, onKindChange, onPreview, onDelete }: MaterialRo
           w={130}
           value={material.kind}
           allowDeselect={false}
-          data={MATERIAL_KINDS.map((k) => ({ value: k, label: t(`materials.kinds.${k}`) }))}
+          data={MaterialKindValues.map((k) => ({ value: k, label: t(`materials.kinds.${k}`) }))}
           onChange={(value) => value && onKindChange(value as MaterialKind)}
         />
         <Button

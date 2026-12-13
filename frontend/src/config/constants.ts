@@ -3,6 +3,8 @@
  * Values marked "mirrors backend" must change together with the backend.
  */
 
+import type { TaskKind } from "../api/types";
+
 /** Same-origin prefix that the dev proxy and nginx forward to the backend. */
 export const API_BASE_URL = "/api";
 
@@ -36,33 +38,21 @@ export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 /** Language used on first load. */
 export const DEFAULT_LANGUAGE: Language = "he";
 
-/** Field length limits. Mirrors backend models.py (client-side checks only; the server decides). */
-export const FIELD_LIMITS = {
-  courseName: 80,
-  courseCode: 20,
-  courseSemester: 20,
-  taskTitle: 200,
-  lectureTitle: 200,
-  question: 500,
-} as const;
-
 /** Course sections linked from the side column, in display order. Each is a route under the course. */
 export const COURSE_SECTIONS = ["ask", "tasks", "materials", "practice"] as const;
 
 /** One section of a course. */
 export type CourseSection = (typeof COURSE_SECTIONS)[number];
 
-/** Course material kinds and accepted files. Mirrors backend MaterialKind / EXTRACTORS. */
-export const MATERIAL_KINDS = ["syllabus", "past_exam"] as const;
+/** Accepted material files. Mirrors backend EXTRACTORS. */
 export const MATERIAL_EXTENSIONS = [".pdf", ".txt", ".md"] as const;
 
 /** Practice session sizes offered to the user. Backend allows 1..50. */
 export const PRACTICE_COUNTS = [5, 10, 20] as const;
 export const DEFAULT_PRACTICE_COUNT = 10;
 
-/** Task kinds and statuses, in display order. Mirrors backend TaskKind / TaskStatus. */
-export const TASK_KINDS = ["hw", "project", "exam", "quiz", "other"] as const;
-export const TASK_STATUSES = ["todo", "doing", "done"] as const;
+/** Task kinds in display order; tests/generated.test.ts fails if it drifts from the API enum. */
+export const TASK_KINDS: readonly TaskKind[] = ["hw", "project", "exam", "quiz", "other"];
 
 /** Delay before a typed search filters the transcript. */
 export const SEARCH_DEBOUNCE_MS = 200;

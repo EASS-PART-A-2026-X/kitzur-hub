@@ -5,8 +5,8 @@ import { Button, Group, Modal, Stack, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { FieldLimits } from "../api/generated";
 import type { Course, CourseCreate } from "../api/types";
-import { FIELD_LIMITS } from "../config/constants";
 import { useCreateCourse, useUpdateCourse } from "../hooks/useCourses";
 import { useNotify } from "../hooks/useNotify";
 import { useServerErrors } from "../hooks/useServerErrors";
@@ -103,7 +103,7 @@ export function CourseFormModal({ opened, onClose, course, onSaved }: CourseForm
           <TextInput
             label={t("courses.fields.name")}
             required
-            maxLength={FIELD_LIMITS.courseName}
+            maxLength={FieldLimits.CourseCreate.name}
             dir="auto"
             data-autofocus
             {...form.getInputProps("name")}
@@ -112,14 +112,14 @@ export function CourseFormModal({ opened, onClose, course, onSaved }: CourseForm
             <TextInput
               label={t("courses.fields.code")}
               required
-              maxLength={FIELD_LIMITS.courseCode}
+              maxLength={FieldLimits.CourseCreate.code}
               dir="auto"
               {...form.getInputProps("code")}
             />
             <TextInput
               label={t("courses.fields.semester")}
               required
-              maxLength={FIELD_LIMITS.courseSemester}
+              maxLength={FieldLimits.CourseCreate.semester}
               dir="auto"
               {...form.getInputProps("semester")}
             />

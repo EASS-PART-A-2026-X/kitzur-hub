@@ -6,12 +6,12 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { ApiError } from "../api/errors";
+import { FieldLimits } from "../api/generated";
 import type { Job, Lecture } from "../api/types";
 import { AskAnswerCard } from "../components/AskAnswerCard";
 import { JobProgressCard } from "../components/JobProgressCard";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
-import { FIELD_LIMITS } from "../config/constants";
 import { isActiveJob, useAskJobs, useAskLecture, useJobEvents } from "../hooks/useAskLecture";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useErrorMessage } from "../hooks/useErrorMessage";
@@ -79,7 +79,7 @@ export function AskPage() {
                 submit(event);
               }
             }}
-            maxLength={FIELD_LIMITS.question}
+            maxLength={FieldLimits.AskLectureCreate.question}
             rows={3}
             dir={question ? "auto" : "rtl"}
           />

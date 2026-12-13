@@ -5,8 +5,9 @@ import { Button, Group, Modal, NumberInput, Select, Stack, TextInput } from "@ma
 import { useForm } from "@mantine/form";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { FieldLimits, TaskStatusValues } from "../api/generated";
 import type { Task, TaskCreate, TaskKind, TaskStatus } from "../api/types";
-import { FIELD_LIMITS, TASK_KINDS, TASK_STATUSES } from "../config/constants";
+import { TASK_KINDS } from "../config/constants";
 import { useNotify } from "../hooks/useNotify";
 import { useServerErrors } from "../hooks/useServerErrors";
 import { useCreateTask, useUpdateTask } from "../hooks/useTasks";
@@ -94,7 +95,7 @@ export function TaskFormModal({ courseId, opened, onClose, task }: TaskFormModal
           <TextInput
             label={t("tasks.fields.title")}
             required
-            maxLength={FIELD_LIMITS.taskTitle}
+            maxLength={FieldLimits.TaskCreate.title}
             dir="auto"
             data-autofocus
             {...form.getInputProps("title")}
@@ -108,7 +109,7 @@ export function TaskFormModal({ courseId, opened, onClose, task }: TaskFormModal
             />
             <Select
               label={t("tasks.fields.status")}
-              data={TASK_STATUSES.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) }))}
+              data={TaskStatusValues.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) }))}
               allowDeselect={false}
               {...form.getInputProps("status")}
             />

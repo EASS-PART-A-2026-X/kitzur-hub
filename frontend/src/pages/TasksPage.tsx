@@ -5,13 +5,13 @@ import { Button, Group, SegmentedControl } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { TaskStatusValues } from "../api/generated";
 import type { Task, TaskStatus } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { TaskFormModal } from "../components/TaskFormModal";
 import { TaskRow } from "../components/TaskRow";
-import { TASK_STATUSES } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useNotify } from "../hooks/useNotify";
 import { useDeleteTask, useTasks, useUpdateTask } from "../hooks/useTasks";
@@ -61,7 +61,7 @@ export function TasksPage() {
           onChange={(value) => setFilter(value as TaskStatus | typeof ALL)}
           data={[
             { value: ALL, label: t("tasks.filterAll") },
-            ...TASK_STATUSES.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) })),
+            ...TaskStatusValues.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) })),
           ]}
         />
         <Button onClick={() => openForm()}>{t("tasks.new")}</Button>
