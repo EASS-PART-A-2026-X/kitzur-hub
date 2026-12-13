@@ -1,0 +1,38 @@
+[project]
+name = "kitzur-contracts"
+version = "0.1.0"
+description = "Kitzur Hub contracts shared by the backend and the AI service: enums, limits, stream models."
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "pydantic>=2.12",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+# Same rules as the backend and the AI service; D: docstrings everywhere (project hard rule).
+select = ["E", "F", "I", "UP", "B", "SIM", "D", "RUF"]
+# RUF001-003: Hebrew letters are flagged as look-alikes of Latin ones.
+ignore = ["D203", "D213", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
