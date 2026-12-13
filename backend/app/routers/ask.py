@@ -6,7 +6,9 @@ from fastapi import status as http_status
 from app.ai_client import AIFactoryDep, AIServiceUnavailable
 from app.deps import SessionDep, get_or_404
 from app.job_payloads import AskLectureInput, JobPublic, job_public
-from app.models import AskLectureCreate, Course, JobKind, Lecture
+from app.models.course import Course
+from app.models.job import AskLectureCreate, JobKind
+from app.models.lecture import Lecture
 from app.queue import JobActive, QueueFull, enqueue
 
 router = APIRouter(tags=["ask"])

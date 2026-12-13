@@ -10,7 +10,8 @@ from sqlalchemy import Engine, text
 from sqlmodel import Session
 
 from app.main import create_app
-from app.models import Course, Lecture, Segment, SourceFormat
+from app.models.course import Course
+from app.models.lecture import Lecture, Segment, SourceFormat
 from app.search import format_time, index_lecture, search_segments, tokenize
 from tests.conftest import COURSE
 

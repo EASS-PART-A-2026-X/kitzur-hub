@@ -14,7 +14,8 @@ from sqlmodel import Session, SQLModel, col, select
 from app.db import make_engine
 from app.events import AIRequestSent, AnswerSaved, CharsReceived, FailureReason
 from app.job_payloads import GeneralAnswerInput, GeneralAnswerResult, job_public
-from app.models import Course, Job, JobEvent, JobKind, JobStatus
+from app.models.course import Course
+from app.models.job import Job, JobEvent, JobKind, JobStatus
 from app.queue import (
     FINISHED,
     Lease,

@@ -1,0 +1,126 @@
+"""Lecture table, transcript segments and schemas."""
+
+from datetime import date, datetime
+from enum import StrEnum
+from typing import Any, ClassVar
+
+from kitzur_contracts.enums import SpeakerRole
+from sqlalchemy import JSON, Column, Dialect, TypeDecorator, UniqueConstraint
+from sqlmodel import Field, SQLModel
+
+from app.models.common import STRICT, UpdateSchema
+
+
+class SourceFormat(StrEnum):
+    """File format a lecture transcript was imported from."""
+
+    KITZUR_MD = "md"
+    ZOOM_JSON = "json"
+    VTT = "vtt"
+    TEXT = "txt"
+
+
+class Segment(SQLModel):
+    """One transcript block after import: anonymized speaker plus text.
+
+    Times are seconds from the start of the recording, which keeps them sortable
+    and lets the frontend build a clickable topic map later.
+    """
+
+    model_config = STRICT
+
+    start_sec: float = Field(ge=0)
+    end_sec: float = Field(ge=0)
+    speaker: SpeakerRole
+    text: str = Field(min_length=1, max_length=5000)
+
+
+class SegmentList(TypeDecorator[list[Segment]]):
+    """A transcript stored as a JSON array and read back as validated ``Segment`` models."""
+
+    impl = JSON
+    cache_ok = True
+
+    def process_bind_param(
+        self, value: list[Segment] | None, dialect: Dialect
+    ) -> list[dict[str, Any]] | None:
+        """Dump segments to JSON-ready dicts before writing.
+
+        Args:
+            value: Segments to store.
+            dialect: Active SQL dialect (unused).
+
+        Returns:
+            The JSON array, or None.
+        """
+        if value is None:
+            return None
+        return [segment.model_dump(mode="json") for segment in value]
+
+    def process_result_value(
+        self, value: list[dict[str, Any]] | None, dialect: Dialect
+    ) -> list[Segment] | None:
+        """Validate stored JSON back into segments.
+
+        Args:
+            value: Stored JSON array.
+            dialect: Active SQL dialect (unused).
+
+        Returns:
+            The segments, or None.
+        """
+        if value is None:
+            return None
+        return [Segment.model_validate(item) for item in value]
+
+
+class LectureBase(SQLModel):
+    """Fields the user can see and edit on a lecture."""
+
+    title: str = Field(min_length=1, max_length=200)
+    held_on: date | None = None
+
+
+class Lecture(LectureBase, table=True):
+    """An imported lecture transcript.
+
+    ``created_at`` is a timezone-aware UTC timestamp set by the server.
+    ``sha256`` is the hash of the normalized transcript text. It is unique per
+    course so re-uploading the same recording is detected instead of duplicated.
+    """
+
+    __table_args__ = (UniqueConstraint("course_id", "sha256"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    course_id: int = Field(foreign_key="course.id", index=True, ondelete="CASCADE")
+    source_format: SourceFormat
+    segments: list[Segment] = Field(sa_column=Column(SegmentList, nullable=False))
+    duration_sec: float = Field(ge=0)
+    sha256: str = Field(min_length=64, max_length=64)
+    created_at: datetime
+
+
+class LectureUpdate(UpdateSchema):
+    """PATCH /lectures/{id} body. The transcript itself is immutable."""
+
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"title"})
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    held_on: date | None = None
+
+
+class LecturePublic(LectureBase):
+    """Lecture in list responses: metadata only, no transcript."""
+
+    id: int
+    course_id: int
+    source_format: SourceFormat
+    duration_sec: float
+    segment_count: int
+    created_at: datetime
+
+
+class LectureDetail(LecturePublic):
+    """Lecture in single-item responses: metadata plus the transcript."""
+
+    segments: list[Segment]

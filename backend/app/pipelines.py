@@ -37,7 +37,7 @@ from app.job_payloads import (
     GeneralAnswerInput,
     GeneralAnswerResult,
 )
-from app.models import JobKind
+from app.models.job import JobKind
 from app.queue import Clock, Lease, QueueSettings
 from app.search import RetrievedSegment, format_time, search_segments
 

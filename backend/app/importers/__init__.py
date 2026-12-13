@@ -10,7 +10,7 @@ from app.importers.common import (
     UnsupportedFormatError,
     normalize,
 )
-from app.models import Lecture, SourceFormat
+from app.models.lecture import Lecture, SourceFormat
 
 PARSERS = {
     ".md": (SourceFormat.KITZUR_MD, kitzur_md.parse),

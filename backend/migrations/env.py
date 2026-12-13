@@ -4,8 +4,10 @@ from alembic import context
 from sqlalchemy import Connection
 from sqlmodel import SQLModel
 
-import app.models  # noqa: F401  (registers every table on SQLModel.metadata)
 from app.db import database_url, make_engine
+
+# Importing every model module registers its table on SQLModel.metadata for autogenerate.
+from app.models import course, job, lecture, material, question, task  # noqa: F401
 
 
 def run(connection: Connection) -> None:

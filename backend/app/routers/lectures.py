@@ -10,7 +10,8 @@ from sqlmodel import col, select
 
 from app.deps import Limit, Offset, SessionDep, get_or_404
 from app.importers import TranscriptError, UnsupportedFormatError, build_lecture
-from app.models import Course, Lecture, LectureDetail, LecturePublic, LectureUpdate
+from app.models.course import Course
+from app.models.lecture import Lecture, LectureDetail, LecturePublic, LectureUpdate
 from app.search import delete_lecture_index, index_lecture
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024

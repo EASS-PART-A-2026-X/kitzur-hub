@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from kitzur_contracts.enums import SpeakerRole
 from sqlmodel import Session
 
-from app.models import Lecture, Segment, SourceFormat
+from app.models.lecture import Lecture, Segment, SourceFormat
 
 SEGMENTS = [
     Segment(start_sec=0, end_sec=30, speaker=SpeakerRole.LECTURER, text="שלום לכולם"),

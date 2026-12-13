@@ -13,7 +13,7 @@ from kitzur_contracts.enums import SpeakerRole
 from sqlalchemy import Engine, text
 from sqlmodel import Session, col, select
 
-from app.models import Lecture
+from app.models.lecture import Lecture
 
 STOP_WORDS = frozenset(
     {

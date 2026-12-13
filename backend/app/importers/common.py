@@ -13,7 +13,7 @@ from datetime import date
 from kitzur_contracts.enums import SpeakerRole
 from kitzur_contracts.speakers import SPEAKER_LABELS
 
-from app.models import Segment
+from app.models.lecture import Segment
 
 MERGE_GAP_SEC = 30
 MERGE_MAX_CHARS = 1500

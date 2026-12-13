@@ -12,7 +12,7 @@ from app.ai_client import AIClient
 from app.db import make_engine
 from app.events import AIRequestSent, AnswerSaved, CharsReceived
 from app.job_payloads import GeneralAnswerInput, GeneralAnswerResult
-from app.models import JobEvent, JobKind
+from app.models.job import JobEvent, JobKind
 from app.pipelines import PIPELINES, Context, JobError, PipelineResult, general_answer
 from app.queue import QueueSettings, claim, complete, enqueue
 from tests.conftest import FakeClock

@@ -17,7 +17,7 @@ from app.importers.common import (
     speaker_roles,
     split_text,
 )
-from app.models import SourceFormat
+from app.models.lecture import SourceFormat
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

@@ -13,14 +13,7 @@ from sqlmodel import Session, col, select
 from app.ai_client import AIFactoryDep, AIServiceUnavailable
 from app.deps import Limit, Offset, SessionDep, get_or_404
 from app.job_payloads import GeneralAnswerInput, JobPublic, job_public
-from app.models import (
-    GeneralAnswerCreate,
-    Job,
-    JobEvent,
-    JobEventPublic,
-    JobKind,
-    JobStatus,
-)
+from app.models.job import GeneralAnswerCreate, Job, JobEvent, JobEventPublic, JobKind, JobStatus
 from app.queue import FINISHED, QueueFull, enqueue
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])

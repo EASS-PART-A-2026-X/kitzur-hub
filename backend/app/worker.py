@@ -11,7 +11,7 @@ from sqlalchemy import Engine
 
 from app.ai_client import AIClient
 from app.events import FailureReason
-from app.models import JobKind
+from app.models.job import JobKind
 from app.pipelines import PIPELINES, Context, JobError
 from app.queue import (
     Clock,

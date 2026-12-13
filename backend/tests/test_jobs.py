@@ -14,7 +14,7 @@ from sqlmodel import Session
 from app.db import make_engine
 from app.job_payloads import GeneralAnswerInput
 from app.main import create_app
-from app.models import Job, JobKind, JobStatus
+from app.models.job import Job, JobKind, JobStatus
 from app.pipelines import PIPELINES, Pipeline, general_answer
 from app.queue import QueueSettings, claim, enqueue
 from app.routers.jobs import event_stream

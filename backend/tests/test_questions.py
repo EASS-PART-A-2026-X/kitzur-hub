@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.models import QuestionCreate
+from app.models.question import QuestionCreate
 from tests.test_lectures import insert_lecture
 
 MCQ = {

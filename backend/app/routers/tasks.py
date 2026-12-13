@@ -8,7 +8,8 @@ from fastapi import APIRouter, Response
 from sqlmodel import col, select
 
 from app.deps import Limit, Offset, SessionDep, get_or_404
-from app.models import Course, Task, TaskCreate, TaskPublic, TaskStatus, TaskUpdate
+from app.models.course import Course
+from app.models.task import Task, TaskCreate, TaskPublic, TaskStatus, TaskUpdate
 
 router = APIRouter(tags=["tasks"])
 

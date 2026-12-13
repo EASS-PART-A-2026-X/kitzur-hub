@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, Request, status
 from app.ai_client import AIClient, AIFactoryDep, AIServiceUnavailable, get_ai_factory
 from app.db import database_url, make_engine
 from app.migrate import upgrade_database
-from app.models import JobsHealth
+from app.models.job import JobsHealth
 from app.queue import Clock, QueueSettings, utcnow
 from app.queue import stats as queue_stats
 from app.routers import ask, courses, jobs, lectures, materials, questions, tasks

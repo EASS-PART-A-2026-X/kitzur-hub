@@ -12,7 +12,7 @@ from kitzur_contracts.enums import SpeakerRole
 from kitzur_contracts.limits import MAX_CITATIONS, QUESTION_MAX
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
-from app.models import Job, JobKind, JobStatus
+from app.models.job import Job, JobKind, JobStatus
 
 
 class GeneralAnswerInput(BaseModel):

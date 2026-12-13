@@ -1,0 +1,71 @@
+"""Pieces every resource module shares.
+
+Each resource follows the same pattern:
+    <Name>Base    shared fields and their limits
+    <Name>        the table (table=True)
+    <Name>Create  request body for POST (extra fields rejected)
+    <Name>Update  request body for PATCH (every field optional)
+    <Name>Public  response body (always includes id)
+"""
+
+from datetime import UTC, datetime
+from typing import ClassVar, Self
+
+from pydantic import model_validator
+from sqlalchemy import DateTime, Dialect, TypeDecorator
+from sqlmodel import SQLModel
+from sqlmodel._compat import SQLModelConfig
+
+# SQLModel types model_config as SQLModelConfig, which a plain pydantic ConfigDict does not satisfy.
+STRICT = SQLModelConfig(extra="forbid", str_strip_whitespace=True)
+
+
+class UTCDateTime(TypeDecorator[datetime]):
+    """Store timezone-aware UTC datetimes as naive UTC in SQLite and restore UTC on read."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        """Reject naive datetimes and strip tzinfo after converting to UTC."""
+        if value is None:
+            return None
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("UTCDateTime requires a timezone-aware datetime")
+        return value.astimezone(UTC).replace(tzinfo=None)
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        """Attach UTC tzinfo to timestamps read back from the database."""
+        if value is None:
+            return None
+        if value.tzinfo is None or value.utcoffset() is None:
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
+
+
+class UpdateSchema(SQLModel):
+    """Base for PATCH bodies.
+
+    Developer note: PATCH distinguishes three cases per field: absent (leave as is),
+    a value (set it) and an explicit null. Explicit null is only legal for columns
+    that are nullable in the table; for the rest it must be a 422, not a database
+    error. Subclasses list those columns in ``NOT_NULL``.
+    """
+
+    model_config = STRICT
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset()
+
+    @model_validator(mode="after")
+    def reject_null_for_required(self) -> Self:
+        """Reject an explicit null for a field the table requires.
+
+        Returns:
+            The validated model.
+
+        Raises:
+            ValueError: If a NOT_NULL field was sent as null.
+        """
+        for name in self.model_fields_set & self.NOT_NULL:
+            if getattr(self, name) is None:
+                raise ValueError(f"{name} cannot be null")
+        return self

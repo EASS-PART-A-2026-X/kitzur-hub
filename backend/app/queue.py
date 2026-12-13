@@ -21,7 +21,7 @@ from app.events import (
     RetryScheduled,
     stored_facts,
 )
-from app.models import Job, JobEvent, JobKind, JobStatus
+from app.models.job import Job, JobEvent, JobKind, JobStatus
 
 Clock = Callable[[], datetime]
 FINISHED = (JobStatus.DONE, JobStatus.FAILED)

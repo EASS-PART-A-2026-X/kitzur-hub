@@ -12,7 +12,7 @@ from sqlmodel import Session, SQLModel, col, select
 from app.ai_client import AIClient
 from app.db import make_engine
 from app.job_payloads import GeneralAnswerInput
-from app.models import Job, JobEvent, JobKind, JobStatus
+from app.models.job import Job, JobEvent, JobKind, JobStatus
 from app.queue import QueueSettings, enqueue, utcnow
 from app.worker import WorkerPool
 from tests.conftest import FakeClock
