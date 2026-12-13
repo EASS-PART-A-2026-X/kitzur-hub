@@ -312,6 +312,18 @@ describe("Course frame lifecycle", () => {
     expect(within(second).queryByRole("link", { name: "פתיחה" })).not.toBeInTheDocument();
   });
 
+  it("offers the way home for a course id that does not exist", async () => {
+    serveFrame();
+    server.use(
+      http.get(apiUrl("/courses/99"), () =>
+        HttpResponse.json({ detail: "Course 99 not found" }, { status: 404 }),
+      ),
+    );
+    renderRoute("/courses/99");
+    expect(await screen.findByRole("link", { name: "חזרה לדף הבית" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "נסו שוב" })).not.toBeInTheDocument();
+  });
+
   it("keeps the frame and the open page when a background refetch fails", async () => {
     let failing = false;
     let failedGets = 0;

@@ -42,8 +42,9 @@ describe("Course frame and Tasks page", () => {
         HttpResponse.json({ detail: "Course 9 not found" }, { status: 404 }),
       ),
     );
-    renderRoute("/courses/9");
-    expect(await screen.findByRole("alert")).toHaveTextContent("הפריט לא נמצא");
+    const missing = renderRoute("/courses/9");
+    expect(await screen.findByText("העמוד לא נמצא")).toBeInTheDocument();
+    missing.unmount();
     renderRoute("/courses/abc");
     expect(await screen.findByText("העמוד לא נמצא")).toBeInTheDocument();
   });
