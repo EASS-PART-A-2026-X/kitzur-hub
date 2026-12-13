@@ -6,11 +6,13 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
+from kitzur_contracts.enums import AnswerMode
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import StatementError
 from sqlmodel import Session, SQLModel, col, select
 
 from app.db import make_engine
+from app.events import AIRequestSent, AnswerSaved, CharsReceived, FailureReason
 from app.models import Course, Job, JobEvent, JobKind, JobPublic, JobStatus
 from app.queue import (
     FINISHED,
@@ -280,7 +282,7 @@ def test_claim_is_fifo_and_respects_available_at(engine: Engine) -> None:
     # Claim j1 and schedule retry with 2s backoff (available_at = t + 2s).
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None and lease1.job_id == j1.id
-    retry_or_fail(engine, lease1, "ai_unavailable", "down", True, settings, clock)
+    retry_or_fail(engine, lease1, FailureReason.AI_UNAVAILABLE, "down", True, settings, clock)
 
     clock.advance(1)
     c2 = claim(engine, "w1", settings, clock)
@@ -379,14 +381,18 @@ def test_event_renews_the_lease(engine: Engine) -> None:
     initial_lease = clock() + timedelta(seconds=60)
 
     clock.advance(30)
-    event(engine, lease, "ai_request_sent", settings, clock, model="m")
+    event(engine, lease, AIRequestSent(model="m", mode=AnswerMode.GENERAL), settings, clock)
 
     with Session(engine) as session:
         loaded = session.get(Job, lease.job_id)
         assert loaded is not None
         assert loaded.lease_until == initial_lease + timedelta(seconds=30)
 
-    assert _job_events(engine, lease.job_id)[-1] == (3, "ai_request_sent", {"model": "m"})
+    assert _job_events(engine, lease.job_id)[-1] == (
+        3,
+        "ai_request_sent",
+        {"model": "m", "mode": "general"},
+    )
 
 
 def test_stale_worker_same_name_gets_lease_lost(engine: Engine) -> None:
@@ -408,11 +414,11 @@ def test_stale_worker_same_name_gets_lease_lost(engine: Engine) -> None:
     before_events = _job_events(engine, lease1.job_id)
 
     with pytest.raises(LeaseLost):
-        event(engine, lease1, "chars_received", settings, clock, chars=10)
+        event(engine, lease1, CharsReceived(chars=10), settings, clock)
     with pytest.raises(LeaseLost):
-        complete(engine, lease1, {"answer": "stale"}, "answer_saved", clock, chars=5)
+        complete(engine, lease1, {"answer": "stale"}, AnswerSaved(chars=5), clock)
     with pytest.raises(LeaseLost):
-        retry_or_fail(engine, lease1, "ai_unavailable", "err", True, settings, clock)
+        retry_or_fail(engine, lease1, FailureReason.AI_UNAVAILABLE, "err", True, settings, clock)
 
     assert _job_events(engine, lease1.job_id) == before_events
     with Session(engine) as session:
@@ -441,7 +447,7 @@ def test_stale_worker_other_name_gets_lease_lost(engine: Engine) -> None:
 
     # Stale attempt-1 lease from w1 fails after w2 reclaimed attempt 2.
     with pytest.raises(LeaseLost):
-        event(engine, lease1, "chars_received", settings, clock, chars=10)
+        event(engine, lease1, CharsReceived(chars=10), settings, clock)
 
     # Wrong worker name at the SAME attempt=2 also fails via the worker fence check.
     wrong_worker_same_attempt = Lease(
@@ -453,14 +459,20 @@ def test_stale_worker_other_name_gets_lease_lost(engine: Engine) -> None:
         started_at=lease2.started_at,
     )
     with pytest.raises(LeaseLost):
-        event(engine, wrong_worker_same_attempt, "chars_received", settings, clock, chars=10)
+        event(engine, wrong_worker_same_attempt, CharsReceived(chars=10), settings, clock)
     with pytest.raises(LeaseLost):
         complete(
-            engine, wrong_worker_same_attempt, {"answer": "stale"}, "answer_saved", clock, chars=5
+            engine, wrong_worker_same_attempt, {"answer": "stale"}, AnswerSaved(chars=5), clock
         )
     with pytest.raises(LeaseLost):
         retry_or_fail(
-            engine, wrong_worker_same_attempt, "ai_unavailable", "err", True, settings, clock
+            engine,
+            wrong_worker_same_attempt,
+            FailureReason.AI_UNAVAILABLE,
+            "err",
+            True,
+            settings,
+            clock,
         )
 
     assert _job_events(engine, lease2.job_id) == before_events
@@ -494,7 +506,9 @@ def test_complete_runs_on_commit_atomically_and_rolls_back_on_lease_lost(engine:
         session.add(Course(name="Ghost", code="G-1", semester="2027A"))
 
     with pytest.raises(LeaseLost):
-        complete(engine, lease1, {"answer": "x"}, "answer_saved", clock, on_commit=should_not_run)
+        complete(
+            engine, lease1, {"answer": "x"}, AnswerSaved(chars=1), clock, on_commit=should_not_run
+        )
     assert not called
     with Session(engine) as session:
         assert session.exec(select(Course)).all() == []
@@ -511,7 +525,9 @@ def test_complete_runs_on_commit_atomically_and_rolls_back_on_lease_lost(engine:
         raise RuntimeError("domain failure")
 
     with pytest.raises(RuntimeError, match="domain failure"):
-        complete(engine, lease2, {"answer": "ok"}, "answer_saved", clock, on_commit=failing_commit)
+        complete(
+            engine, lease2, {"answer": "ok"}, AnswerSaved(chars=2), clock, on_commit=failing_commit
+        )
 
     with Session(engine) as session:
         assert session.exec(select(Course)).all() == []
@@ -530,10 +546,9 @@ def test_complete_runs_on_commit_atomically_and_rolls_back_on_lease_lost(engine:
         engine,
         lease2,
         {"answer": "initial"},
-        "answer_saved",
+        AnswerSaved(chars=5),
         clock,
         on_commit=successful_commit,
-        chars=5,
     )
 
     with Session(engine) as session:
@@ -559,7 +574,15 @@ def test_retry_schedules_backoff(engine: Engine) -> None:
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
     clock.advance(3)
-    retry_or_fail(engine, lease1, "ai_unavailable", "AI service unavailable", True, settings, clock)
+    retry_or_fail(
+        engine,
+        lease1,
+        FailureReason.AI_UNAVAILABLE,
+        "AI service unavailable",
+        True,
+        settings,
+        clock,
+    )
 
     with Session(engine) as session:
         job = session.get(Job, lease1.job_id)
@@ -582,7 +605,15 @@ def test_retry_schedules_backoff(engine: Engine) -> None:
     clock.advance(2)
     lease2 = claim(engine, "w1", settings, clock)
     assert lease2 is not None and lease2.attempt == 2
-    retry_or_fail(engine, lease2, "ai_unavailable", "AI service unavailable", True, settings, clock)
+    retry_or_fail(
+        engine,
+        lease2,
+        FailureReason.AI_UNAVAILABLE,
+        "AI service unavailable",
+        True,
+        settings,
+        clock,
+    )
     with Session(engine) as session:
         job = session.get(Job, lease2.job_id)
         assert job is not None
@@ -602,13 +633,15 @@ def test_last_attempt_fails_with_max_attempts(engine: Engine) -> None:
 
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
-    retry_or_fail(engine, lease1, "ai_unavailable", "AI down", True, settings, clock)
+    retry_or_fail(engine, lease1, FailureReason.AI_UNAVAILABLE, "AI down", True, settings, clock)
 
     clock.advance(2)
     lease2 = claim(engine, "w1", settings, clock)
     assert lease2 is not None and lease2.attempt == 2
     clock.advance(1)
-    retry_or_fail(engine, lease2, "ai_unavailable", "AI still down", True, settings, clock)
+    retry_or_fail(
+        engine, lease2, FailureReason.AI_UNAVAILABLE, "AI still down", True, settings, clock
+    )
 
     with Session(engine) as session:
         job = session.get(Job, lease2.job_id)
@@ -634,7 +667,7 @@ def test_not_retryable_fails_at_once(engine: Engine) -> None:
     retry_or_fail(
         engine,
         lease,
-        "ai_bad_output",
+        FailureReason.AI_BAD_OUTPUT,
         "AI service returned invalid output",
         False,
         settings,
@@ -829,7 +862,7 @@ def test_stats_reports_depth_and_non_negative_oldest_age(engine: Engine) -> None
     assert stats(engine, clock) == (1, 1, 15.0)
 
     # Retry j1 at t=+25s -> status=QUEUED with future available_at=t+27s, created_at=0.
-    retry_or_fail(engine, lease1, "ai_unavailable", "down", True, settings, clock)
+    retry_or_fail(engine, lease1, FailureReason.AI_UNAVAILABLE, "down", True, settings, clock)
     clock.advance(1)  # t = +26s (before j1's available_at=+27s)
     assert stats(engine, clock) == (2, 0, 26.0)
 
@@ -911,7 +944,7 @@ def test_sweep_expired_fails_with_max_attempts_on_last_attempt(engine: Engine) -
     assert job.id is not None
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
-    retry_or_fail(engine, lease1, "ai_unavailable", "down", True, settings, clock)
+    retry_or_fail(engine, lease1, FailureReason.AI_UNAVAILABLE, "down", True, settings, clock)
     clock.advance(2)
     lease2 = claim(engine, "w1", settings, clock)
     assert lease2 is not None and lease2.attempt == 2

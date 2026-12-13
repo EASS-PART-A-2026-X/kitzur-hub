@@ -9,6 +9,17 @@ from typing import Any, Self
 from sqlalchemy import Engine, func, not_, or_, update
 from sqlmodel import Session, col, select
 
+from app.events import (
+    AnswerSaved,
+    AttemptStarted,
+    FailureReason,
+    JobEventData,
+    JobFailed,
+    LeaseExpired,
+    Queued,
+    RetryScheduled,
+    stored_facts,
+)
 from app.models import Job, JobEvent, JobKind, JobStatus
 
 Clock = Callable[[], datetime]
@@ -90,24 +101,28 @@ def _append_events(
     session: Session,
     job_id: int,
     at: datetime,
-    *events: tuple[str, dict[str, Any]],
+    *events: JobEventData,
 ) -> None:
     """Append one or more sequential ``JobEvent`` rows inside the active transaction."""
     last = session.exec(select(func.max(JobEvent.seq)).where(JobEvent.job_id == job_id)).one() or 0
-    for offset, (type_, data) in enumerate(events, start=1):
-        session.add(JobEvent(job_id=job_id, seq=last + offset, type=type_, data=data, at=at))
+    for offset, data in enumerate(events, start=1):
+        session.add(
+            JobEvent(
+                job_id=job_id, seq=last + offset, type=data.type, data=stored_facts(data), at=at
+            )
+        )
 
 
 def _failure_transition(
     attempt: int,
-    reason: str,
+    reason: FailureReason,
     error: str,
     retryable: bool,
     settings: QueueSettings,
     now: datetime,
     *,
     delay_seconds: int | None = None,
-) -> tuple[dict[str, Any], tuple[str, dict[str, Any]]]:
+) -> tuple[dict[str, Any], JobEventData]:
     """Compute column updates and follow-up event for a retryable or terminal failure."""
     if retryable and attempt < settings.max_attempts:
         delay = 2**attempt if delay_seconds is None else delay_seconds
@@ -118,13 +133,10 @@ def _failure_transition(
             "started_at": None,
             "available_at": now + timedelta(seconds=delay),
         }
-        follow_up = (
-            "retry_scheduled",
-            {"attempt": attempt, "delay_seconds": delay, "reason": reason},
-        )
-        return values, follow_up
+        return values, RetryScheduled(attempt=attempt, delay_seconds=delay, reason=reason)
 
-    fail_reason = "max_attempts" if (retryable and attempt >= settings.max_attempts) else reason
+    exhausted = retryable and attempt >= settings.max_attempts
+    fail_reason = FailureReason.MAX_ATTEMPTS if exhausted else reason
     values = {
         "status": JobStatus.FAILED,
         "error": error,
@@ -132,7 +144,7 @@ def _failure_transition(
         "lease_until": None,
         "finished_at": now,
     }
-    return values, ("failed", {"reason": fail_reason})
+    return values, JobFailed(reason=fail_reason)
 
 
 def _running_jobs(engine: Engine, *where: Any) -> list[tuple[int | None, JobKind, str | None, int]]:
@@ -173,7 +185,7 @@ def _sweep_candidates(
             continue
         values, follow_up = _failure_transition(
             attempt,
-            "lease_expired",
+            FailureReason.LEASE_EXPIRED,
             "Job lease expired",
             retry_safe(kind),
             settings,
@@ -196,7 +208,7 @@ def _sweep_candidates(
             if res.rowcount != 1:
                 session.rollback()
                 continue
-            _append_events(session, job_id, now, ("lease_expired", {"attempt": attempt}), follow_up)
+            _append_events(session, job_id, now, LeaseExpired(attempt=attempt), follow_up)
             session.commit()
             swept += 1
     return swept
@@ -268,7 +280,7 @@ def enqueue(
         session.add(job)
         session.flush()
         assert job.id is not None
-        _append_events(session, job.id, now, ("queued", {"position": count + 1}))
+        _append_events(session, job.id, now, Queued(position=count + 1))
         session.commit()
         session.refresh(job)
         return job
@@ -324,7 +336,7 @@ def claim(engine: Engine, worker: str, settings: QueueSettings, clock: Clock) ->
             return None
         job_id, attempt, kind, job_input, started_at, course_id = row
         assert job_id is not None and started_at is not None
-        _append_events(session, job_id, now, ("attempt_started", {"attempt": attempt}))
+        _append_events(session, job_id, now, AttemptStarted(attempt=attempt))
         session.commit()
     return Lease(
         job_id=job_id,
@@ -340,20 +352,18 @@ def claim(engine: Engine, worker: str, settings: QueueSettings, clock: Clock) ->
 def event(
     engine: Engine,
     lease: Lease,
-    type_: str,
+    data: JobEventData,
     settings: QueueSettings,
     clock: Clock,
-    **facts: Any,
 ) -> None:
     """Renew the job's lease and append a progress event under the lease fence.
 
     Args:
         engine: Database engine.
         lease: Active worker lease.
-        type_: Event type string.
+        data: The event and its measured facts.
         settings: Queue configuration (supplies ``lease_seconds``).
         clock: Aware-UTC clock.
-        **facts: Measured facts stored in ``JobEvent.data``.
 
     Raises:
         LeaseLost: If the lease is no longer active on this job.
@@ -368,7 +378,7 @@ def event(
         if res.rowcount != 1:
             session.rollback()
             raise LeaseLost(f"Lost lease on job {lease.job_id}")
-        _append_events(session, lease.job_id, now, (type_, facts))
+        _append_events(session, lease.job_id, now, data)
         session.commit()
 
 
@@ -376,11 +386,10 @@ def complete(
     engine: Engine,
     lease: Lease,
     result: dict[str, Any],
-    type_: str,
+    final: AnswerSaved,
     clock: Clock,
     *,
     on_commit: Callable[[Session], dict[str, Any] | None] | None = None,
-    **facts: Any,
 ) -> None:
     """Mark a job done under the lease fence, optionally committing domain rows atomically.
 
@@ -388,11 +397,10 @@ def complete(
         engine: Database engine.
         lease: Active worker lease.
         result: Initial JSON result payload.
-        type_: Final event type string.
+        final: The final event and its measured facts.
         clock: Aware-UTC clock.
         on_commit: Optional callback run in the same transaction; returning a dict
             replaces ``Job.result``.
-        **facts: Measured facts stored on the final event.
 
     Raises:
         LeaseLost: If the lease is no longer active on this job.
@@ -421,7 +429,7 @@ def complete(
                     session.exec(
                         update(Job).where(col(Job.id) == lease.job_id).values(result=updated)
                     )
-            _append_events(session, lease.job_id, now, (type_, facts))
+            _append_events(session, lease.job_id, now, final)
             session.commit()
         except Exception:
             session.rollback()
@@ -431,7 +439,7 @@ def complete(
 def retry_or_fail(
     engine: Engine,
     lease: Lease,
-    reason: str,
+    reason: FailureReason,
     error: str,
     retryable: bool,
     settings: QueueSettings,
@@ -442,7 +450,7 @@ def retry_or_fail(
     Args:
         engine: Database engine.
         lease: Active worker lease.
-        reason: Machine-readable failure reason.
+        reason: Why the attempt failed.
         error: Human-readable error stored if the job fails.
         retryable: Whether this failure is safe and eligible to retry.
         settings: Queue configuration.

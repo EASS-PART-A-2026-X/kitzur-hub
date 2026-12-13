@@ -142,7 +142,8 @@ def sse(event: JobEvent) -> str:
     Returns:
         The message; its ``id`` is the event's ``seq``, so a client can resume.
     """
-    body = JobEventPublic.model_validate(event, from_attributes=True).model_dump_json()
+    # Optional facts a pipeline did not measure are left out, as in storage.
+    body = JobEventPublic.from_row(event).model_dump_json(exclude_none=True)
     return f"id: {event.seq}\nevent: {event.type}\ndata: {body}\n\n"
 
 

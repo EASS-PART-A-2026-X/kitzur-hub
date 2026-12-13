@@ -14,8 +14,10 @@ from typing import Any, ClassVar, Self
 
 from pydantic import NaiveDatetime, model_validator
 from sqlalchemy import JSON, Column, DateTime, Dialect, Index, TypeDecorator, UniqueConstraint
-from sqlmodel import Field, Relationship, SQLModel
+from sqlmodel import AutoString, Field, Relationship, SQLModel
 from sqlmodel._compat import SQLModelConfig
+
+from app.events import JobEventData, JobEventType
 
 # SQLModel types model_config as SQLModelConfig, which a plain pydantic ConfigDict does not satisfy.
 STRICT = SQLModelConfig(extra="forbid", str_strip_whitespace=True)
@@ -550,7 +552,8 @@ class JobEvent(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     job_id: int = Field(foreign_key="job.id", index=True, ondelete="CASCADE")
     seq: int = Field(ge=1)
-    type: str = Field(max_length=40)
+    # Stored as the enum value (not SQLModel's default enum name), so rows read as plain text.
+    type: JobEventType = Field(sa_type=AutoString(length=40))
     data: dict[str, Any] = Field(sa_column=Column(JSON, nullable=False))
     at: datetime = Field(sa_type=UTCDateTime)
 
@@ -593,9 +596,22 @@ class JobEventPublic(SQLModel):
     """One stored progress event, as sent over the event stream."""
 
     seq: int
-    type: str
-    data: dict[str, Any]
     at: datetime
+    data: JobEventData
+
+    @classmethod
+    def from_row(cls, row: JobEvent) -> Self:
+        """Rebuild the typed event from a stored row.
+
+        Args:
+            row: Stored job event.
+
+        Returns:
+            The public event with its data validated against the row's type.
+        """
+        return cls.model_validate(
+            {"seq": row.seq, "at": row.at, "data": {"type": row.type, **row.data}}
+        )
 
 
 class JobsHealth(SQLModel):
