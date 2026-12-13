@@ -13,7 +13,7 @@ from app.events import (
 )
 from app.models.job import Job, JobKind, JobStatus
 from app.queue.settings import Clock, QueueSettings
-from app.queue.transitions import _append_events, _failure_transition
+from app.queue.transitions import append_events, failure_transition
 
 
 def _running_jobs(engine: Engine, *where: Any) -> list[tuple[int | None, JobKind, str | None, int]]:
@@ -52,7 +52,7 @@ def _sweep_candidates(
     for job_id, kind, worker, attempt in candidates:
         if job_id is None:
             continue
-        values, follow_up = _failure_transition(
+        values, follow_up = failure_transition(
             attempt,
             FailureReason.LEASE_EXPIRED,
             "Job lease expired",
@@ -77,7 +77,7 @@ def _sweep_candidates(
             if res.rowcount != 1:
                 session.rollback()
                 continue
-            _append_events(session, job_id, now, LeaseExpired(attempt=attempt), follow_up)
+            append_events(session, job_id, now, LeaseExpired(attempt=attempt), follow_up)
             session.commit()
             swept += 1
     return swept

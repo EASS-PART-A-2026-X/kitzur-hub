@@ -22,7 +22,7 @@ class Lease:
     course_id: int | None = None
 
 
-def _lease_fence(lease: Lease) -> tuple[Any, ...]:
+def lease_fence(lease: Lease) -> tuple[Any, ...]:
     """Return WHERE predicates ensuring the caller still owns the active lease."""
     return (
         col(Job.id) == lease.job_id,

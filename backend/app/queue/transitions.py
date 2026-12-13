@@ -18,11 +18,11 @@ from app.events import (
 )
 from app.models.job import Job, JobEvent, JobStatus
 from app.queue.errors import LeaseLost
-from app.queue.lease import Lease, _lease_fence
+from app.queue.lease import Lease, lease_fence
 from app.queue.settings import Clock, QueueSettings
 
 
-def _append_events(
+def append_events(
     session: Session,
     job_id: int,
     at: datetime,
@@ -38,7 +38,7 @@ def _append_events(
         )
 
 
-def _failure_transition(
+def failure_transition(
     attempt: int,
     reason: FailureReason,
     error: str,
@@ -95,13 +95,13 @@ def event(
     with Session(engine) as session:
         res = session.exec(
             update(Job)
-            .where(*_lease_fence(lease))
+            .where(*lease_fence(lease))
             .values(lease_until=now + timedelta(seconds=settings.lease_seconds))
         )
         if res.rowcount != 1:
             session.rollback()
             raise LeaseLost(f"Lost lease on job {lease.job_id}")
-        _append_events(session, lease.job_id, now, data)
+        append_events(session, lease.job_id, now, data)
         session.commit()
 
 
@@ -132,7 +132,7 @@ def complete(
     with Session(engine) as session:
         res = session.exec(
             update(Job)
-            .where(*_lease_fence(lease))
+            .where(*lease_fence(lease))
             .values(
                 status=JobStatus.DONE,
                 result=result.model_dump(mode="json"),
@@ -152,7 +152,7 @@ def complete(
                     session.exec(
                         update(Job).where(col(Job.id) == lease.job_id).values(result=updated)
                     )
-            _append_events(session, lease.job_id, now, final)
+            append_events(session, lease.job_id, now, final)
             session.commit()
         except Exception:
             session.rollback()
@@ -183,11 +183,11 @@ def retry_or_fail(
         LeaseLost: If the lease is no longer active on this job.
     """
     now = clock()
-    values, follow_up = _failure_transition(lease.attempt, reason, error, retryable, settings, now)
+    values, follow_up = failure_transition(lease.attempt, reason, error, retryable, settings, now)
     with Session(engine) as session:
-        res = session.exec(update(Job).where(*_lease_fence(lease)).values(**values))
+        res = session.exec(update(Job).where(*lease_fence(lease)).values(**values))
         if res.rowcount != 1:
             session.rollback()
             raise LeaseLost(f"Lost lease on job {lease.job_id}")
-        _append_events(session, lease.job_id, now, follow_up)
+        append_events(session, lease.job_id, now, follow_up)
         session.commit()

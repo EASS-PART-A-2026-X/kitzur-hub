@@ -14,7 +14,7 @@ from app.models.job import Job, JobKind, JobStatus
 from app.queue.errors import JobActive, QueueFull
 from app.queue.lease import Lease
 from app.queue.settings import Clock, QueueSettings
-from app.queue.transitions import _append_events
+from app.queue.transitions import append_events
 
 
 def enqueue(
@@ -83,7 +83,7 @@ def enqueue(
         session.add(job)
         session.flush()
         assert job.id is not None
-        _append_events(session, job.id, now, Queued(position=count + 1))
+        append_events(session, job.id, now, Queued(position=count + 1))
         session.commit()
         session.refresh(job)
         return job
@@ -139,7 +139,7 @@ def claim(engine: Engine, worker: str, settings: QueueSettings, clock: Clock) ->
             return None
         job_id, attempt, kind, job_input, started_at, course_id = row
         assert job_id is not None and started_at is not None
-        _append_events(session, job_id, now, AttemptStarted(attempt=attempt))
+        append_events(session, job_id, now, AttemptStarted(attempt=attempt))
         session.commit()
     return Lease(
         job_id=job_id,
