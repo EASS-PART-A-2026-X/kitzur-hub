@@ -605,6 +605,45 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AIRequestSent
+         * @description The AI service started the model request.
+         */
+        AIRequestSent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ai_request_sent";
+            /** Model */
+            model: string;
+            mode: components["schemas"]["AnswerMode"];
+        };
+        /**
+         * AnswerMode
+         * @description Which endpoint an answer came from: grounded in lecture excerpts or general knowledge.
+         * @enum {string}
+         */
+        AnswerMode: "lecture" | "general";
+        /**
+         * AnswerSaved
+         * @description The job's answer was saved. The ask pipeline also records its citation counts.
+         */
+        AnswerSaved: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "answer_saved";
+            /** Chars */
+            chars: number;
+            /** Supported */
+            supported?: boolean | null;
+            /** Citations */
+            citations?: number | null;
+            /** Quotes Dropped */
+            quotes_dropped?: number | null;
+        };
+        /**
          * AskLectureCreate
          * @description POST /courses/{id}/ask body: a question, optionally scoped to one lecture.
          */
@@ -698,6 +737,19 @@ export interface components {
             /** Answer */
             answer: string | null;
         };
+        /**
+         * AttemptStarted
+         * @description A worker claimed the job; earlier attempts' steps no longer apply.
+         */
+        AttemptStarted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "attempt_started";
+            /** Attempt */
+            attempt: number;
+        };
         /** Body_import_lecture_courses__course_id__lectures_import_post */
         Body_import_lecture_courses__course_id__lectures_import_post: {
             /** File */
@@ -708,6 +760,19 @@ export interface components {
             /** File */
             file: string;
             kind: components["schemas"]["MaterialKind"];
+        };
+        /**
+         * CharsReceived
+         * @description Characters of model output received so far (a measured count).
+         */
+        CharsReceived: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "chars_received";
+            /** Chars */
+            chars: number;
         };
         /**
          * CitationPublic
@@ -785,6 +850,12 @@ export interface components {
             exam_date?: string | null;
         };
         /**
+         * FailureReason
+         * @description Why a job attempt failed, recorded on ``retry_scheduled`` and ``failed`` events.
+         * @enum {string}
+         */
+        FailureReason: "timeout" | "ai_unavailable" | "ai_bad_output" | "invalid_citation" | "crash" | "lease_expired" | "max_attempts";
+        /**
          * GeneralAnswerCreate
          * @description POST /jobs/general-answer body.
          */
@@ -843,6 +914,33 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * JobEventPublic
+         * @description One stored progress event, as sent over the event stream.
+         */
+        JobEventPublic: {
+            /** Seq */
+            seq: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Data */
+            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["JobFailed"];
+        };
+        /**
+         * JobFailed
+         * @description The job failed for good.
+         */
+        JobFailed: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "failed";
+            reason: components["schemas"]["FailureReason"];
+        };
+        /**
          * JobKind
          * @description What a job runs.
          * @enum {string}
@@ -867,6 +965,19 @@ export interface components {
             running: number;
             /** Oldest Queued Seconds */
             oldest_queued_seconds: number | null;
+        };
+        /**
+         * LeaseExpired
+         * @description The worker running ``attempt`` stopped renewing its lease.
+         */
+        LeaseExpired: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "lease_expired";
+            /** Attempt */
+            attempt: number;
         };
         /**
          * LectureDetail
@@ -1095,6 +1206,35 @@ export interface components {
          */
         QuestionType: "mcq" | "flashcard";
         /**
+         * Queued
+         * @description The job entered the queue at ``position`` (1 = next).
+         */
+        Queued: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "queued";
+            /** Position */
+            position: number;
+        };
+        /**
+         * RetryScheduled
+         * @description The attempt failed and the job waits ``delay_seconds`` before the next one.
+         */
+        RetryScheduled: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "retry_scheduled";
+            /** Attempt */
+            attempt: number;
+            /** Delay Seconds */
+            delay_seconds: number;
+            reason: components["schemas"]["FailureReason"];
+        };
+        /**
          * Segment
          * @description One transcript block after import: anonymized speaker plus text.
          *
@@ -1109,6 +1249,21 @@ export interface components {
             speaker: components["schemas"]["SpeakerRole"];
             /** Text */
             text: string;
+        };
+        /**
+         * SegmentsRetrieved
+         * @description Search found ``segments`` excerpts in ``lectures`` lectures.
+         */
+        SegmentsRetrieved: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "segments_retrieved";
+            /** Segments */
+            segments: number;
+            /** Lectures */
+            lectures: number;
         };
         /**
          * SourceFormat
@@ -1203,6 +1358,21 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * ValidatorRetried
+         * @description The AI service rejected an answer and asked the model again.
+         */
+        ValidatorRetried: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "validator_retry";
+            /** Retry */
+            retry: number;
+            /** Reason */
+            reason: string;
         };
     };
     responses: never;
@@ -2327,13 +2497,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description One SSE message per stored event; each data line is this body. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": unknown;
+                    "text/event-stream": components["schemas"]["JobEventPublic"];
                 };
             };
             /** @description Validation Error */

@@ -495,3 +495,14 @@ def test_stream_follows_a_retry_to_the_end(db_url: str) -> None:
             (8, "chars_received", {"chars": 9}),
             (9, "answer_saved", {"chars": len("תשובה כללית")}),
         ]
+
+
+def test_openapi_documents_event_body(client: TestClient) -> None:
+    """The event stream's 200 response points at the typed event body."""
+    assert isinstance(client.app, FastAPI)
+    spec = client.app.openapi()
+    assert "JobEventPublic" in spec["components"]["schemas"]
+    content = spec["paths"]["/jobs/{job_id}/events"]["get"]["responses"]["200"]["content"]
+    # FastAPI also adds "type": "string" for a non-JSON response class; the $ref is what
+    # openapi-typescript uses.
+    assert content["text/event-stream"]["schema"]["$ref"] == "#/components/schemas/JobEventPublic"

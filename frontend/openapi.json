@@ -1786,9 +1786,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "One SSE message per stored event; each data line is this body.",
             "content": {
-              "text/event-stream": {}
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "$ref": "#/components/schemas/JobEventPublic"
+                }
+              }
             }
           },
           "422": {
@@ -1887,6 +1892,97 @@
   },
   "components": {
     "schemas": {
+      "AIRequestSent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "ai_request_sent",
+            "title": "Type",
+            "default": "ai_request_sent"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AnswerMode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model",
+          "mode"
+        ],
+        "title": "AIRequestSent",
+        "description": "The AI service started the model request."
+      },
+      "AnswerMode": {
+        "type": "string",
+        "enum": [
+          "lecture",
+          "general"
+        ],
+        "title": "AnswerMode",
+        "description": "Which endpoint an answer came from: grounded in lecture excerpts or general knowledge."
+      },
+      "AnswerSaved": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "answer_saved",
+            "title": "Type",
+            "default": "answer_saved"
+          },
+          "chars": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Chars"
+          },
+          "supported": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supported"
+          },
+          "citations": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citations"
+          },
+          "quotes_dropped": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quotes Dropped"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "chars"
+        ],
+        "title": "AnswerSaved",
+        "description": "The job's answer was saved. The ask pipeline also records its citation counts."
+      },
       "AskLectureCreate": {
         "properties": {
           "question": {
@@ -2170,6 +2266,28 @@
         "title": "AttemptResult",
         "description": "Graded attempt, revealing the solution."
       },
+      "AttemptStarted": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "attempt_started",
+            "title": "Type",
+            "default": "attempt_started"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Attempt"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "attempt"
+        ],
+        "title": "AttemptStarted",
+        "description": "A worker claimed the job; earlier attempts' steps no longer apply."
+      },
       "Body_import_lecture_courses__course_id__lectures_import_post": {
         "properties": {
           "file": {
@@ -2201,6 +2319,28 @@
           "kind"
         ],
         "title": "Body_upload_material_courses__course_id__materials_post"
+      },
+      "CharsReceived": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "chars_received",
+            "title": "Type",
+            "default": "chars_received"
+          },
+          "chars": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Chars"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "chars"
+        ],
+        "title": "CharsReceived",
+        "description": "Characters of model output received so far (a measured count)."
       },
       "CitationPublic": {
         "properties": {
@@ -2419,6 +2559,20 @@
         "title": "CourseUpdate",
         "description": "PATCH /courses/{id} body."
       },
+      "FailureReason": {
+        "type": "string",
+        "enum": [
+          "timeout",
+          "ai_unavailable",
+          "ai_bad_output",
+          "invalid_citation",
+          "crash",
+          "lease_expired",
+          "max_attempts"
+        ],
+        "title": "FailureReason",
+        "description": "Why a job attempt failed, recorded on ``retry_scheduled`` and ``failed`` events."
+      },
       "GeneralAnswerCreate": {
         "properties": {
           "question": {
@@ -2566,6 +2720,97 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "JobEventPublic": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Queued"
+              },
+              {
+                "$ref": "#/components/schemas/AttemptStarted"
+              },
+              {
+                "$ref": "#/components/schemas/SegmentsRetrieved"
+              },
+              {
+                "$ref": "#/components/schemas/AIRequestSent"
+              },
+              {
+                "$ref": "#/components/schemas/CharsReceived"
+              },
+              {
+                "$ref": "#/components/schemas/ValidatorRetried"
+              },
+              {
+                "$ref": "#/components/schemas/RetryScheduled"
+              },
+              {
+                "$ref": "#/components/schemas/LeaseExpired"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerSaved"
+              },
+              {
+                "$ref": "#/components/schemas/JobFailed"
+              }
+            ],
+            "title": "Data",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "ai_request_sent": "#/components/schemas/AIRequestSent",
+                "answer_saved": "#/components/schemas/AnswerSaved",
+                "attempt_started": "#/components/schemas/AttemptStarted",
+                "chars_received": "#/components/schemas/CharsReceived",
+                "failed": "#/components/schemas/JobFailed",
+                "lease_expired": "#/components/schemas/LeaseExpired",
+                "queued": "#/components/schemas/Queued",
+                "retry_scheduled": "#/components/schemas/RetryScheduled",
+                "segments_retrieved": "#/components/schemas/SegmentsRetrieved",
+                "validator_retry": "#/components/schemas/ValidatorRetried"
+              }
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "at",
+          "data"
+        ],
+        "title": "JobEventPublic",
+        "description": "One stored progress event, as sent over the event stream."
+      },
+      "JobFailed": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "failed",
+            "title": "Type",
+            "default": "failed"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FailureReason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "JobFailed",
+        "description": "The job failed for good."
+      },
       "JobKind": {
         "type": "string",
         "enum": [
@@ -2621,6 +2866,28 @@
         ],
         "title": "JobsHealth",
         "description": "Queue and worker pool health reported by GET /health/jobs."
+      },
+      "LeaseExpired": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "lease_expired",
+            "title": "Type",
+            "default": "lease_expired"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Attempt"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "attempt"
+        ],
+        "title": "LeaseExpired",
+        "description": "The worker running ``attempt`` stopped renewing its lease."
       },
       "LectureDetail": {
         "properties": {
@@ -3240,6 +3507,60 @@
         "title": "QuestionType",
         "description": "Practice question format."
       },
+      "Queued": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "queued",
+            "title": "Type",
+            "default": "queued"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Position"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "position"
+        ],
+        "title": "Queued",
+        "description": "The job entered the queue at ``position`` (1 = next)."
+      },
+      "RetryScheduled": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "retry_scheduled",
+            "title": "Type",
+            "default": "retry_scheduled"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Attempt"
+          },
+          "delay_seconds": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Delay Seconds"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FailureReason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "attempt",
+          "delay_seconds",
+          "reason"
+        ],
+        "title": "RetryScheduled",
+        "description": "The attempt failed and the job waits ``delay_seconds`` before the next one."
+      },
       "Segment": {
         "properties": {
           "start_sec": {
@@ -3272,6 +3593,34 @@
         ],
         "title": "Segment",
         "description": "One transcript block after import: anonymized speaker plus text.\n\nTimes are seconds from the start of the recording, which keeps them sortable\nand lets the frontend build a clickable topic map later."
+      },
+      "SegmentsRetrieved": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "segments_retrieved",
+            "title": "Type",
+            "default": "segments_retrieved"
+          },
+          "segments": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Segments"
+          },
+          "lectures": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Lectures"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "segments",
+          "lectures"
+        ],
+        "title": "SegmentsRetrieved",
+        "description": "Search found ``segments`` excerpts in ``lectures`` lectures."
       },
       "SourceFormat": {
         "type": "string",
@@ -3544,6 +3893,33 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "ValidatorRetried": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "validator_retry",
+            "title": "Type",
+            "default": "validator_retry"
+          },
+          "retry": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Retry"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "retry",
+          "reason"
+        ],
+        "title": "ValidatorRetried",
+        "description": "The AI service rejected an answer and asked the model again."
       }
     }
   }

@@ -27,6 +27,14 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 POLL_SECONDS = 0.25
 HEARTBEAT_SECONDS = 15.0
+
+
+class EventStreamResponse(StreamingResponse):
+    """A Server-Sent Events stream; its media type also places the event schema in OpenAPI."""
+
+    media_type = "text/event-stream"
+
+
 SSE_HEADERS = {
     "Cache-Control": "no-cache",
     # nginx would otherwise buffer the stream and deliver it all at the end.
@@ -195,15 +203,20 @@ async def event_stream(
 
 @router.get(
     "/{job_id}/events",
-    response_class=StreamingResponse,
-    responses={200: {"content": {"text/event-stream": {}}}},
+    response_class=EventStreamResponse,
+    responses={
+        http_status.HTTP_200_OK: {
+            "model": JobEventPublic,
+            "description": "One SSE message per stored event; each data line is this body.",
+        }
+    },
 )
 def follow_job(
     job_id: int,
     session: SessionDep,
     request: Request,
     last_event_id: Annotated[int, Header(ge=0)] = 0,
-) -> StreamingResponse:
+) -> EventStreamResponse:
     """Stream a job's progress as Server-Sent Events.
 
     A finished job replays its stored events and the stream ends; a running job
@@ -220,8 +233,7 @@ def follow_job(
         A ``text/event-stream`` response.
     """
     get_or_404(session, Job, job_id)
-    return StreamingResponse(
+    return EventStreamResponse(
         event_stream(request.app.state.engine, job_id, last_event_id),
-        media_type="text/event-stream",
         headers=SSE_HEADERS,
     )
