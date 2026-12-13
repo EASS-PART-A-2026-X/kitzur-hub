@@ -94,4 +94,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: python3 scripts/check_no_em_dash.py
+      - name: File length limits (code standard 6)
+        run: python3 scripts/check_file_length.py
+      - name: Repo script tests (length checker, shared Ruff rules)
+        run: uvx pytest scripts/tests
