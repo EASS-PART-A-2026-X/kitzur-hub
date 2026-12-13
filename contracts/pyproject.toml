@@ -30,9 +30,18 @@ target-version = "py314"
 
 [tool.ruff.lint]
 # Same rules as the backend and the AI service; D: docstrings everywhere (project hard rule).
-select = ["E", "F", "I", "UP", "B", "SIM", "D", "RUF"]
+# R4 gates: PLR2004 magic numbers, PLR0913 argument count, C901 complexity, S101 assert,
+# ERA commented-out code.
+select = ["E", "F", "I", "UP", "B", "SIM", "D", "RUF", "PLR2004", "PLR0913", "C901", "S101", "ERA"]
 # RUF001-003: Hebrew letters are flagged as look-alikes of Latin ones.
 ignore = ["D203", "D213", "RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+# Tests compare against literal values and use assert by design.
+"tests/**" = ["PLR2004", "S101", "C901"]
