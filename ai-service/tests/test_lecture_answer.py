@@ -14,9 +14,8 @@ from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls
 
 from app import messages
 from app.agents.lecture import lecture_agent
-from app.offline import OFFLINE_UNSUPPORTED_MARKER
+from app.prompts import OFFLINE_UNSUPPORTED_MARKER, lecture_prompt
 from app.settings import build_model_settings, resolve_model_name
-from app.streams import lecture_prompt
 
 EVENTS = TypeAdapter(LectureStreamEvent)
 SEGMENTS = [

@@ -7,6 +7,13 @@ from pydantic_ai.models.openrouter import OpenRouterModelSettings
 from pydantic_ai.settings import ModelSettings
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# "test" = the keyless offline model: no network, no key, no cost.
+OFFLINE_MODEL = "test"
+# Pydantic AI needs a provider prefix; OpenRouter slugs are written without one.
+OPENROUTER_PREFIX = "openrouter:"
+# Reasoning models bill reasoning tokens inside max_tokens; "low" leaves room for the answer.
+REASONING_EFFORT = "low"
+
 GENERAL_MAX_TOKENS = 1000
 
 
@@ -27,10 +34,10 @@ def resolve_model_name(raw: str | None) -> str:
         ``"test"`` or a provider-prefixed model identifier.
     """
     name = (raw or "").strip()
-    if not name or name == "test":
-        return "test"
+    if not name or name == OFFLINE_MODEL:
+        return OFFLINE_MODEL
     if ":" not in name and "/" in name:
-        return f"openrouter:{name}"
+        return f"{OPENROUTER_PREFIX}{name}"
     return name
 
 
@@ -48,10 +55,10 @@ def build_model_settings(model: str, max_tokens: int) -> ModelSettings:
     Returns:
         Model settings suitable for the configured provider.
     """
-    if model.startswith("openrouter:"):
+    if model.startswith(OPENROUTER_PREFIX):
         return OpenRouterModelSettings(
             max_tokens=max_tokens,
-            openrouter_reasoning={"effort": "low"},
+            openrouter_reasoning={"effort": REASONING_EFFORT},
         )
     return ModelSettings(max_tokens=max_tokens)
 
@@ -72,7 +79,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(frozen=True)
 
-    ai_model: str = "test"
+    ai_model: str = OFFLINE_MODEL
 
     @field_validator("ai_model", mode="before")
     @classmethod

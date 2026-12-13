@@ -4,14 +4,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from kitzur_contracts.ai_stream import CitationOutput, LectureAnswerOutput
-from kitzur_contracts.limits import MAX_CITATIONS, QUOTE_MAX
+from kitzur_contracts.limits import MAX_CITATIONS
 from kitzur_contracts.quotes import clip_quote, normalize_quote
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.models import Model
 from pydantic_ai.models.function import FunctionModel
 
+from app import prompts
 from app.offline import offline_respond, offline_stream
-from app.settings import LECTURE_MAX_TOKENS, build_model_settings, get_settings
+from app.settings import LECTURE_MAX_TOKENS, OFFLINE_MODEL, build_model_settings, get_settings
 
 
 @dataclass
@@ -31,8 +32,8 @@ class LectureAgentDeps:
 # Developer note: TestModel fills every string with "a", which can never pass the citation
 # validator, so the keyless demo uses a FunctionModel that cites a real excerpt instead.
 _lecture_model: Model | str = (
-    FunctionModel(offline_respond, stream_function=offline_stream, model_name="test")
-    if get_settings().ai_model == "test"
+    FunctionModel(offline_respond, stream_function=offline_stream, model_name=OFFLINE_MODEL)
+    if get_settings().ai_model == OFFLINE_MODEL
     else get_settings().ai_model
 )
 
@@ -41,14 +42,7 @@ lecture_agent = Agent(
     _lecture_model,
     deps_type=LectureAgentDeps,
     output_type=LectureAnswerOutput,
-    instructions=(
-        "ענה על שאלת הסטודנט רק מתוך קטעי ההרצאה שסופקו, בפורמט [S1 | 12:30 | מרצה] טקסט. "
-        "אם התשובה נמצאת בקטעים: supported=true, answer בעברית בשלושה עד חמישה משפטים, "
-        f"citations עם 1 עד {MAX_CITATIONS} פריטים שמשתמשים רק במזהי segment_ref שסופקו "
-        f"וציטוט מילולי קצר מהקטע (עד {QUOTE_MAX} תווים), general_answer=null. "
-        "אם התשובה לא נמצאת בקטעים: supported=false, answer=null, citations=[], "
-        "ו-general_answer תשובת ידע כללי קצרה בעברית (שניים עד שלושה משפטים) שלא מזכירה את ההרצאות."
-    ),
+    instructions=prompts.LECTURE_INSTRUCTIONS,
     retries=1,
     defer_model_check=True,
     model_settings=build_model_settings(get_settings().ai_model, LECTURE_MAX_TOKENS),
@@ -92,18 +86,20 @@ def check_grounding(
     """
     if not output.supported:
         if not (output.general_answer or "").strip():
-            raise _retry(ctx, "supported=false requires a non-empty general_answer")
+            raise _retry(ctx, prompts.RETRY_NO_GENERAL_ANSWER)
         return output.model_copy(update={"answer": None, "citations": []})
 
     if not (output.answer or "").strip():
-        raise _retry(ctx, "supported=true requires a non-empty answer")
+        raise _retry(ctx, prompts.RETRY_NO_ANSWER)
     if not output.citations:
-        raise _retry(ctx, "supported=true requires at least one citation")
+        raise _retry(ctx, prompts.RETRY_NO_CITATIONS)
     texts = ctx.deps.texts
     unknown = sorted({c.segment_ref for c in output.citations} - texts.keys())
     if unknown:
         allowed = ", ".join(sorted(texts))
-        raise _retry(ctx, f"unknown segment_ref {', '.join(unknown)}; use only: {allowed}")
+        raise _retry(
+            ctx, prompts.RETRY_UNKNOWN_REF.format(unknown=", ".join(unknown), allowed=allowed)
+        )
     invented = sorted(
         {
             c.segment_ref
@@ -113,7 +109,7 @@ def check_grounding(
     )
     if invented:
         refs = ", ".join(invented)
-        raise _retry(ctx, f"quote for {refs} is not verbatim from that excerpt; copy its words")
+        raise _retry(ctx, prompts.RETRY_NOT_VERBATIM.format(refs=refs))
     unique: dict[str, CitationOutput] = {}
     for citation in output.citations:
         quote = clip_quote(" ".join(citation.quote.split()))
