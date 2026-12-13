@@ -3,6 +3,7 @@
 from fastapi import APIRouter, HTTPException
 from fastapi import status as http_status
 
+from app import messages
 from app.deps import RequireAI, SessionDep, get_or_404
 from app.job_payloads import AskLectureInput, JobPublic, job_public
 from app.models.course import Course
@@ -58,7 +59,9 @@ def ask_course(
         if lecture is None or lecture.course_id != course_id:
             raise HTTPException(
                 http_status.HTTP_404_NOT_FOUND,
-                detail=f"Lecture {body.lecture_id} not found in course {course_id}",
+                detail=messages.LECTURE_NOT_IN_COURSE.format(
+                    lecture_id=body.lecture_id, course_id=course_id
+                ),
             )
 
     require_ai()

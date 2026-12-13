@@ -5,6 +5,7 @@ POST always sets manual origin.
 """
 
 from fastapi import APIRouter, Response
+from fastapi import status as http_status
 from sqlmodel import col, select
 
 from app.deps import Limit, Offset, SessionDep, get_or_404
@@ -38,7 +39,11 @@ def list_tasks(
 # CRUD
 
 
-@router.post("/courses/{course_id}/tasks", response_model=TaskPublic, status_code=201)
+@router.post(
+    "/courses/{course_id}/tasks",
+    response_model=TaskPublic,
+    status_code=http_status.HTTP_201_CREATED,
+)
 def create_task(course_id: int, body: TaskCreate, session: SessionDep) -> Task:
     """Create a manual task in a course."""
     get_or_404(session, Course, course_id)
@@ -71,10 +76,10 @@ def update_task(task_id: int, body: TaskUpdate, session: SessionDep) -> Task:
     return task
 
 
-@router.delete("/tasks/{task_id}", status_code=204)
+@router.delete("/tasks/{task_id}", status_code=http_status.HTTP_204_NO_CONTENT)
 def delete_task(task_id: int, session: SessionDep) -> Response:
     """Delete a task."""
     session.delete(get_or_404(session, Task, task_id))
     session.commit()
 
-    return Response(status_code=204)
+    return Response(status_code=http_status.HTTP_204_NO_CONTENT)

@@ -6,15 +6,21 @@ Full segments only on GET ``/lectures/{id}``.
 """
 
 from fastapi import APIRouter, HTTPException, Response, UploadFile
+from fastapi import status as http_status
 from sqlmodel import col, select
 
+from app import messages
 from app.deps import Limit, Offset, SessionDep, get_or_404
+from app.errors import DuplicateLecture
 from app.importers import TranscriptError, UnsupportedFormatError, build_lecture
 from app.models.course import Course
 from app.models.lecture import Lecture, LectureDetail, LecturePublic, LectureUpdate
 from app.search.index import delete_lecture_index, index_lecture
 
-MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+# Real transcripts and course PDFs stay well under this; larger files are almost always a mistake.
+MAX_UPLOAD_MEGABYTES = 5
+BYTES_PER_MEGABYTE = 1024 * 1024
+MAX_UPLOAD_BYTES = MAX_UPLOAD_MEGABYTES * BYTES_PER_MEGABYTE
 
 router = APIRouter(tags=["lectures"])
 
@@ -63,7 +69,7 @@ def list_lectures(
 @router.post(
     "/courses/{course_id}/lectures/import",
     response_model=LecturePublic,
-    status_code=201,
+    status_code=http_status.HTTP_201_CREATED,
     responses={409: {}, 413: {}, 415: {}, 422: {}},
 )
 async def import_lecture(course_id: int, file: UploadFile, session: SessionDep) -> LecturePublic:
@@ -83,14 +89,17 @@ async def import_lecture(course_id: int, file: UploadFile, session: SessionDep) 
 
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, f"file is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
+        raise HTTPException(
+            http_status.HTTP_413_CONTENT_TOO_LARGE,
+            messages.FILE_TOO_LARGE.format(megabytes=MAX_UPLOAD_MEGABYTES),
+        )
 
     try:
         lecture = build_lecture(course_id, file.filename or "", data)
     except UnsupportedFormatError as exc:
-        raise HTTPException(415, str(exc)) from None
+        raise HTTPException(http_status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from None
     except TranscriptError as exc:
-        raise HTTPException(422, str(exc)) from None
+        raise HTTPException(http_status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
     # Per-course sha256: same normalized transcript must not become a second row.
     duplicate = session.exec(
@@ -98,7 +107,7 @@ async def import_lecture(course_id: int, file: UploadFile, session: SessionDep) 
     ).first()
     if duplicate is not None:
         raise HTTPException(
-            409, {"message": "this transcript is already imported", "lecture_id": duplicate}
+            http_status.HTTP_409_CONFLICT, DuplicateLecture(lecture_id=duplicate).model_dump()
         )
 
     session.add(lecture)
@@ -129,11 +138,11 @@ def update_lecture(lecture_id: int, body: LectureUpdate, session: SessionDep) ->
     return to_public(lecture)
 
 
-@router.delete("/lectures/{lecture_id}", status_code=204)
+@router.delete("/lectures/{lecture_id}", status_code=http_status.HTTP_204_NO_CONTENT)
 def delete_lecture(lecture_id: int, session: SessionDep) -> Response:
     """Delete a lecture and its search index rows."""
     session.delete(get_or_404(session, Lecture, lecture_id))
     delete_lecture_index(session, lecture_id)
     session.commit()
 
-    return Response(status_code=204)
+    return Response(status_code=http_status.HTTP_204_NO_CONTENT)

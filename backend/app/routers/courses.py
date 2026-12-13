@@ -7,6 +7,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Response
+from fastapi import status as http_status
 from sqlalchemy import case, func
 from sqlmodel import Session, col, select
 
@@ -77,7 +78,7 @@ def list_courses(session: SessionDep, limit: Limit = 50, offset: Offset = 0) -> 
     return with_counts(session, courses)
 
 
-@router.post("", response_model=CoursePublic, status_code=201)
+@router.post("", response_model=CoursePublic, status_code=http_status.HTTP_201_CREATED)
 def create_course(body: CourseCreate, session: SessionDep) -> Course:
     """Create a course."""
     course = Course.model_validate(body)
@@ -109,11 +110,11 @@ def update_course(course_id: int, body: CourseUpdate, session: SessionDep) -> Co
     return course
 
 
-@router.delete("/{course_id}", status_code=204)
+@router.delete("/{course_id}", status_code=http_status.HTTP_204_NO_CONTENT)
 def delete_course(course_id: int, session: SessionDep) -> Response:
     """Delete a course together with its lectures, tasks and search index rows."""
     session.delete(get_or_404(session, Course, course_id))
     delete_course_index(session, course_id)
     session.commit()
 
-    return Response(status_code=204)
+    return Response(status_code=http_status.HTTP_204_NO_CONTENT)

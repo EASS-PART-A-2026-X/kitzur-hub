@@ -5,10 +5,13 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Response, UploadFile
+from fastapi import status as http_status
 from fastapi.concurrency import run_in_threadpool
 from sqlmodel import col, select
 
+from app import messages
 from app.deps import Limit, Offset, SessionDep, get_or_404
+from app.errors import DuplicateMaterial
 from app.materials import MaterialError, UnsupportedMaterialError, extract_material
 from app.models.course import Course
 from app.models.material import (
@@ -18,7 +21,7 @@ from app.models.material import (
     MaterialPublic,
     MaterialUpdate,
 )
-from app.routers.lectures import MAX_UPLOAD_BYTES
+from app.routers.lectures import MAX_UPLOAD_BYTES, MAX_UPLOAD_MEGABYTES
 
 router = APIRouter(tags=["materials"])
 
@@ -38,7 +41,7 @@ def to_public(material: Material) -> MaterialPublic:
 @router.post(
     "/courses/{course_id}/materials",
     response_model=MaterialPublic,
-    status_code=201,
+    status_code=http_status.HTTP_201_CREATED,
     responses={409: {}, 413: {}, 415: {}, 422: {}},
 )
 async def upload_material(
@@ -60,14 +63,17 @@ async def upload_material(
     get_or_404(session, Course, course_id)
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, f"file is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
+        raise HTTPException(
+            http_status.HTTP_413_CONTENT_TOO_LARGE,
+            messages.FILE_TOO_LARGE.format(megabytes=MAX_UPLOAD_MEGABYTES),
+        )
     filename = (file.filename or "material")[:200]
     try:
         extracted = await run_in_threadpool(extract_material, filename, data)
     except UnsupportedMaterialError as exc:
-        raise HTTPException(415, str(exc)) from None
+        raise HTTPException(http_status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from None
     except MaterialError as exc:
-        raise HTTPException(422, str(exc)) from None
+        raise HTTPException(http_status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
     sha256 = hashlib.sha256(extracted.text.encode("utf-8")).hexdigest()
     duplicate = session.exec(
@@ -75,7 +81,7 @@ async def upload_material(
     ).first()
     if duplicate is not None:
         raise HTTPException(
-            409, {"message": "this document is already uploaded", "material_id": duplicate}
+            http_status.HTTP_409_CONFLICT, DuplicateMaterial(material_id=duplicate).model_dump()
         )
 
     material = Material(
@@ -127,9 +133,9 @@ def update_material(material_id: int, body: MaterialUpdate, session: SessionDep)
     return to_public(material)
 
 
-@router.delete("/materials/{material_id}", status_code=204)
+@router.delete("/materials/{material_id}", status_code=http_status.HTTP_204_NO_CONTENT)
 def delete_material(material_id: int, session: SessionDep) -> Response:
     """Delete a material."""
     session.delete(get_or_404(session, Material, material_id))
     session.commit()
-    return Response(status_code=204)
+    return Response(status_code=http_status.HTTP_204_NO_CONTENT)

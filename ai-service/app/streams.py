@@ -25,6 +25,7 @@ from pydantic_ai import (
 )
 from pydantic_ai.messages import TextPart, TextPartDelta, ToolCallPart, ToolCallPartDelta
 
+from app import messages
 from app.agents.general import general_agent
 from app.agents.lecture import LectureAgentDeps, lecture_agent
 from app.settings import get_settings
@@ -73,7 +74,7 @@ async def general_answer_events(question: str) -> AsyncIterator[str]:
             answer = await run.get_output()
     except Exception:
         logger.exception("general answer run failed")
-        yield line(Failed(detail="model run failed"))
+        yield line(Failed(detail=messages.RUN_FAILED))
         return
     yield line(Result(answer=answer))
 
@@ -147,20 +148,20 @@ async def lecture_answer_events(body: LectureAnswerRequest) -> AsyncIterator[str
                 if isinstance(event, AgentRunResultEvent):
                     output = event.result.output
         if output is None:
-            raise RuntimeError("run ended without a result")
+            raise RuntimeError(messages.NO_RESULT)
     except UnexpectedModelBehavior as exc:
         # Only spent output retries mean the model keeps giving rejected answers; retrying
         # the job would pay for that again. Empty, garbled or filtered responses are
         # provider faults that a later attempt can survive.
         if exc.message.startswith(OUTPUT_RETRIES_EXHAUSTED):
             logger.exception("lecture answer failed validation")
-            failure = Failed(detail="model output validation failed", code=FailureCode.VALIDATION)
+            failure = Failed(detail=messages.OUTPUT_VALIDATION_FAILED, code=FailureCode.VALIDATION)
         else:
             logger.exception("lecture answer got an unusable model response")
-            failure = Failed(detail="unusable model response", code=FailureCode.PROVIDER)
+            failure = Failed(detail=messages.UNUSABLE_RESPONSE, code=FailureCode.PROVIDER)
     except Exception:
         logger.exception("lecture answer run failed")
-        failure = Failed(detail="model run failed", code=FailureCode.PROVIDER)
+        failure = Failed(detail=messages.RUN_FAILED, code=FailureCode.PROVIDER)
     else:
         yield line(LectureResult(**output.model_dump()))
         return

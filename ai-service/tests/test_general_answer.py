@@ -11,6 +11,7 @@ from pydantic import TypeAdapter
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
+from app import messages
 from app.agents.general import general_agent
 
 EVENTS = TypeAdapter(StreamEvent)
@@ -65,7 +66,7 @@ def test_model_failure_is_a_final_error_event(client: TestClient) -> None:
         stream = events(client, "שאלה")
 
     assert stream[0]["type"] == "started"
-    assert stream[-1] == {"type": "error", "detail": "model run failed"}
+    assert stream[-1] == {"type": "error", "detail": messages.RUN_FAILED}
     assert all(e["type"] != "result" for e in stream)
 
 

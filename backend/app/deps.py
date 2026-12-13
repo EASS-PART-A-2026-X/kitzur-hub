@@ -3,9 +3,10 @@
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Query
+from fastapi import Depends, HTTPException, Query, status
 from sqlmodel import Session
 
+from app import messages
 from app.ai_client import AIFactoryDep
 from app.db import get_session
 
@@ -30,7 +31,10 @@ def get_or_404[T](session: Session, model: type[T], item_id: int) -> T:
     """
     item = session.get(model, item_id)
     if item is None:
-        raise HTTPException(status_code=404, detail=f"{model.__name__} {item_id} not found")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            messages.NOT_FOUND.format(resource=model.__name__, item_id=item_id),
+        )
     return item
 
 
