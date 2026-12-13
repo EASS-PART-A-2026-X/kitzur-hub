@@ -10,7 +10,7 @@ from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.models import Model
 from pydantic_ai.models.function import FunctionModel
 
-from app.offline import _offline_respond, _offline_stream
+from app.offline import offline_respond, offline_stream
 from app.settings import AI_MODEL, LECTURE_MAX_TOKENS, build_model_settings
 
 
@@ -31,7 +31,7 @@ class LectureAgentDeps:
 # Developer note: TestModel fills every string with "a", which can never pass the citation
 # validator, so the keyless demo uses a FunctionModel that cites a real excerpt instead.
 _lecture_model: Model | str = (
-    FunctionModel(_offline_respond, stream_function=_offline_stream, model_name="test")
+    FunctionModel(offline_respond, stream_function=offline_stream, model_name="test")
     if AI_MODEL == "test"
     else AI_MODEL
 )

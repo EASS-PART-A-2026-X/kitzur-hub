@@ -73,7 +73,7 @@ def _offline_args(messages: list[ModelMessage]) -> str:
     return _offline_output(_first_user_prompt(messages)).model_dump_json()
 
 
-def _offline_respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+def offline_respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
     """Answer a non-streamed request by calling the output tool once.
 
     Args:
@@ -86,7 +86,7 @@ def _offline_respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResp
     return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, _offline_args(messages))])
 
 
-async def _offline_stream(
+async def offline_stream(
     messages: list[ModelMessage], info: AgentInfo
 ) -> AsyncIterator[DeltaToolCalls]:
     """Stream the output tool call in small chunks, so progress events are real.
