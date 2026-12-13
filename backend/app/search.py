@@ -14,16 +14,6 @@ from sqlmodel import Session, col, select
 
 from app.models import Lecture
 
-FTS_DDL = """
-CREATE VIRTUAL TABLE IF NOT EXISTS segment_fts USING fts5(
-    text,
-    course_id UNINDEXED,
-    lecture_id UNINDEXED,
-    seg_index UNINDEXED,
-    tokenize='trigram'
-)
-"""
-
 STOP_WORDS = frozenset(
     {
         "מה", "מי", "איך", "למה", "מתי", "איפה", "האם", "את", "של", "על", "עם", "אל", "או",
@@ -90,16 +80,15 @@ def tokenize(query: str) -> list[str]:
 
 
 def ensure_search_index(engine: Engine) -> None:
-    """Create ``segment_fts`` if missing and index every lecture that has no rows yet.
+    """Index every lecture that has no rows in ``segment_fts`` yet.
 
-    Developer note: the backfill lets an existing ``app.db`` from before this table
-    existed upgrade on startup without being deleted.
+    Developer note: the table itself comes from the baseline migration; this backfill
+    indexes lectures stored before the index existed, so an old ``app.db`` needs no rebuild.
 
     Args:
         engine: Database engine.
     """
     with Session(engine) as session:
-        session.connection().exec_driver_sql(FTS_DDL)
         indexed = {
             row[0]
             for row in session.connection().execute(

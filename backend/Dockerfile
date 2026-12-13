@@ -18,6 +18,8 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
 COPY backend/app ./app
+COPY backend/alembic.ini ./
+COPY backend/migrations ./migrations
 
 # Non-root user. /app/data is created and owned by it before the volume is
 # declared, so a new named volume inherits that ownership.

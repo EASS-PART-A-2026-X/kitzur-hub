@@ -1,0 +1,30 @@
+"""Alembic environment: runs migrations on the connection the app (or the CLI) provides."""
+
+from alembic import context
+from sqlalchemy import Connection
+from sqlmodel import SQLModel
+
+import app.models  # noqa: F401  (registers every table on SQLModel.metadata)
+from app.db import database_url, make_engine
+
+
+def run(connection: Connection) -> None:
+    """Configure the migration context on an open connection and run the migrations.
+
+    Args:
+        connection: Open connection; the caller owns its transaction.
+    """
+    # Developer note: SQLite cannot ALTER most columns, so batch mode rebuilds the table.
+    context.configure(
+        connection=connection, target_metadata=SQLModel.metadata, render_as_batch=True
+    )
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+provided = context.config.attributes.get("connection")
+if provided is not None:
+    run(provided)
+else:
+    with make_engine(database_url()).begin() as cli_connection:
+        run(cli_connection)
