@@ -1,11 +1,19 @@
 """Backend settings: the one place that reads the environment."""
 
+import tomllib
 from functools import cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DATABASE_URL = "sqlite:///./data/app.db"
 DEFAULT_AI_SERVICE_URL = "http://localhost:8001"
+
+
+# The service version lives once, in pyproject.toml; the package is not installed, so it is read
+# from the file (the Docker image copies it next to app/).
+PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
+APP_VERSION: str = tomllib.loads(PYPROJECT.read_text())["project"]["version"]
 
 
 class Settings(BaseSettings):

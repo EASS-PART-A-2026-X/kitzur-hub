@@ -8,6 +8,12 @@ from sqlmodel import Field, Relationship, SQLModel
 
 from app.models.common import STRICT, UpdateSchema
 
+# Field limits, shared by Base and Update. Long enough for real course names, short enough
+# for one line on a phone.
+NAME_MAX = 80
+CODE_MAX = 20
+SEMESTER_MAX = 20
+
 if TYPE_CHECKING:
     from app.models.lecture import Lecture
     from app.models.material import Material
@@ -18,9 +24,9 @@ if TYPE_CHECKING:
 class CourseBase(SQLModel):
     """Fields shared by every course schema."""
 
-    name: str = Field(min_length=1, max_length=80)
-    code: str = Field(min_length=1, max_length=20)
-    semester: str = Field(min_length=1, max_length=20)
+    name: str = Field(min_length=1, max_length=NAME_MAX)
+    code: str = Field(min_length=1, max_length=CODE_MAX)
+    semester: str = Field(min_length=1, max_length=SEMESTER_MAX)
     exam_date: date | None = None
 
 
@@ -45,9 +51,9 @@ class CourseUpdate(UpdateSchema):
 
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "code", "semester"})
 
-    name: str | None = Field(default=None, min_length=1, max_length=80)
-    code: str | None = Field(default=None, min_length=1, max_length=20)
-    semester: str | None = Field(default=None, min_length=1, max_length=20)
+    name: str | None = Field(default=None, min_length=1, max_length=NAME_MAX)
+    code: str | None = Field(default=None, min_length=1, max_length=CODE_MAX)
+    semester: str | None = Field(default=None, min_length=1, max_length=SEMESTER_MAX)
     exam_date: date | None = None
 
 

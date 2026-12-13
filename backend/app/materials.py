@@ -16,8 +16,9 @@ MAX_MATERIAL_CHARS = 200_000
 MIN_TEXT_CHARS_PER_PAGE = 20
 WORD_PER_LINE_AVG = 15
 HEBREW = "֐-׿"
-# ")" + Hebrew ... "(" with no other bracket or line break in between, up to 120 chars.
-MIRRORED_PAIR = re.compile(rf"\)([{HEBREW}][^()\n]{{0,120}}?)\(")
+# ")" + Hebrew ... "(" with no other bracket or line break in between; longer spans are prose.
+MIRRORED_SPAN_MAX = 120
+MIRRORED_PAIR = re.compile(rf"\)([{HEBREW}][^()\n]{{0,{MIRRORED_SPAN_MAX}}}?)\(")
 
 
 class MaterialError(ValueError):

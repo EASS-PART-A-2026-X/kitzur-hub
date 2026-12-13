@@ -34,6 +34,8 @@ NDJSON = "application/x-ndjson"
 
 
 # Start of pydantic-ai's message once the output retries (schema or validator) are used up.
+# pydantic-ai exposes no structured field for this; a test runs a real exhaustion
+# (test_exhausted_retries_end_with_error_and_no_result) and fails if the library rewords it.
 OUTPUT_RETRIES_EXHAUSTED = "Exceeded maximum output retries"
 
 

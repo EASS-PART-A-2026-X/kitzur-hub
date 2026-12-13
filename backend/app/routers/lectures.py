@@ -10,7 +10,7 @@ from fastapi import status as http_status
 from sqlmodel import col, select
 
 from app import messages
-from app.deps import Limit, Offset, SessionDep, get_or_404
+from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
 from app.errors import DuplicateLecture
 from app.importers import TranscriptError, UnsupportedFormatError, build_lecture
 from app.models.course import Course
@@ -51,7 +51,7 @@ def to_detail(lecture: Lecture) -> LectureDetail:
 
 @router.get("/courses/{course_id}/lectures", response_model=list[LecturePublic])
 def list_lectures(
-    course_id: int, session: SessionDep, limit: Limit = 50, offset: Offset = 0
+    course_id: int, session: SessionDep, limit: Limit = PAGE_SIZE_DEFAULT, offset: Offset = 0
 ) -> list[LecturePublic]:
     """List a course's lectures ordered by date, undated lectures last."""
     get_or_404(session, Course, course_id)

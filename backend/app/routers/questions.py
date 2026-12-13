@@ -10,7 +10,7 @@ from sqlalchemy.sql.elements import Label
 from sqlmodel import Session, col, select
 
 from app import messages
-from app.deps import Limit, Offset, SessionDep, get_or_404
+from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
 from app.models.course import Course
 from app.models.lecture import Lecture
 from app.models.question import (
@@ -27,7 +27,10 @@ from app.models.question import (
 
 router = APIRouter(tags=["questions"])
 
-PracticeCount = Annotated[int, Query(ge=1, le=50)]
+# A practice round stays short enough to finish in one sitting.
+PRACTICE_COUNT_MAX = 50
+PRACTICE_COUNT_DEFAULT = 10
+PracticeCount = Annotated[int, Query(ge=1, le=PRACTICE_COUNT_MAX)]
 
 
 def attempt_count_column() -> Label[int]:
@@ -89,7 +92,7 @@ def list_questions(
     session: SessionDep,
     lecture_id: int | None = None,
     type: QuestionType | None = None,
-    limit: Limit = 50,
+    limit: Limit = PAGE_SIZE_DEFAULT,
     offset: Offset = 0,
 ) -> list[QuestionDetail]:
     """List a course's questions with their answers, for review."""
@@ -108,7 +111,7 @@ def list_questions(
 def practice_session(
     course_id: int,
     session: SessionDep,
-    count: PracticeCount = 10,
+    count: PracticeCount = PRACTICE_COUNT_DEFAULT,
     lecture_id: int | None = None,
     type: QuestionType | None = None,
 ) -> list[QuestionPublic]:

@@ -139,7 +139,7 @@ class AIClient:
                         return
         except httpx.HTTPStatusError as exc:
             code = exc.response.status_code
-            if code < 500:
+            if not httpx.codes.is_server_error(code):
                 raise AIServiceBadOutput(f"ai-service returned {code}") from exc
             raise AIServiceUnavailable(f"ai-service returned {code}") from exc
         except httpx.HTTPError as exc:

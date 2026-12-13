@@ -13,6 +13,8 @@ MAX_CENTERS = 50
 
 
 ELLIPSIS = "..."
+SECONDS_PER_MINUTE = 60
+SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE
 
 
 def format_time(seconds: float) -> str:
@@ -25,8 +27,8 @@ def format_time(seconds: float) -> str:
         ``MM:SS``, or ``H:MM:SS`` from one hour on.
     """
     total = int(seconds)
-    hours, rest = divmod(total, 3600)
-    minutes, secs = divmod(rest, 60)
+    hours, rest = divmod(total, SECONDS_PER_HOUR)
+    minutes, secs = divmod(rest, SECONDS_PER_MINUTE)
     return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes:02d}:{secs:02d}"
 
 

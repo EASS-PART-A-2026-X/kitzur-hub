@@ -6,6 +6,7 @@ import re
 from sqlalchemy import text
 from sqlmodel import Session
 
+from app.models.common import saved_id
 from app.models.lecture import Lecture
 from app.search.tokenize import HEBREW_PREFIX
 
@@ -108,11 +109,11 @@ def scan_hits(
     patterns = [_token_pattern(t) for t in tokens if len(t) >= FALLBACK_MIN]
     hits: list[tuple[int, int, float]] = []
     for lecture in lectures:
-        assert lecture.id is not None
+        lecture_id = saved_id(lecture.id, "lecture")
         for i, seg in enumerate(lecture.segments):
             found = sum(p.search(seg.text) is not None for p in patterns)
             if found:
-                hits.append((lecture.id, i, -float(found)))
+                hits.append((lecture_id, i, -float(found)))
     hits.sort(key=lambda h: h[2])
     return hits[:limit]
 
@@ -147,15 +148,15 @@ def merge_short_hits(
 
     short_hits: list[tuple[int, int, float]] = []
     for lecture in lectures:
-        assert lecture.id is not None
+        lecture_id = saved_id(lecture.id, "lecture")
         for i, seg in enumerate(lecture.segments):
             short_count = sum(p.search(seg.text) is not None for p in short_patterns)
             if not short_count:
                 continue
             other_count = sum(p.search(seg.text) is not None for p in other_patterns)
             # Negative score keeps the strongest-first convention; FTS BM25 breaks ties.
-            tie = fts_scores.get((lecture.id, i), 0.0) * 1e-4
-            short_hits.append((lecture.id, i, -float(short_count + other_count) + tie))
+            tie = fts_scores.get((lecture_id, i), 0.0) * 1e-4
+            short_hits.append((lecture_id, i, -float(short_count + other_count) + tie))
 
     if not short_hits:
         return fts_hits

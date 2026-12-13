@@ -11,7 +11,7 @@ from fastapi import status as http_status
 from sqlalchemy import case, func
 from sqlmodel import Session, col, select
 
-from app.deps import Limit, Offset, SessionDep, get_or_404
+from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
 from app.models.course import Course, CourseCreate, CoursePublic, CourseUpdate
 from app.models.lecture import Lecture
 from app.models.task import Task, TaskStatus
@@ -72,7 +72,9 @@ def with_counts(session: Session, courses: list[Course]) -> list[CoursePublic]:
 
 
 @router.get("", response_model=list[CoursePublic])
-def list_courses(session: SessionDep, limit: Limit = 50, offset: Offset = 0) -> list[CoursePublic]:
+def list_courses(
+    session: SessionDep, limit: Limit = PAGE_SIZE_DEFAULT, offset: Offset = 0
+) -> list[CoursePublic]:
     """List courses ordered by id."""
     courses = list(session.exec(select(Course).order_by(Course.id).offset(offset).limit(limit)))
     return with_counts(session, courses)

@@ -4,11 +4,15 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Self
 
+from kitzur_contracts.limits import QUESTION_MAX
 from sqlalchemy import JSON, Column, Index, UniqueConstraint
 from sqlmodel import AutoString, Field, SQLModel
 
 from app.events import JobEventData, JobEventType
 from app.models.common import STRICT, UTCDateTime
+
+# Longest JobEventType value plus room to grow without a migration.
+EVENT_TYPE_LENGTH = 40
 
 
 class JobKind(StrEnum):
@@ -63,7 +67,7 @@ class JobEvent(SQLModel, table=True):
     job_id: int = Field(foreign_key="job.id", index=True, ondelete="CASCADE")
     seq: int = Field(ge=1)
     # Stored as the enum value (not SQLModel's default enum name), so rows read as plain text.
-    type: JobEventType = Field(sa_type=AutoString(length=40))
+    type: JobEventType = Field(sa_type=AutoString(length=EVENT_TYPE_LENGTH))
     data: dict[str, Any] = Field(sa_column=Column(JSON, nullable=False))
     at: datetime = Field(sa_type=UTCDateTime)
 
@@ -73,8 +77,7 @@ class GeneralAnswerCreate(SQLModel):
 
     model_config = STRICT
 
-    # Mirrors QUESTION_MAX in the AI service contract.
-    question: str = Field(min_length=1, max_length=500)
+    question: str = Field(min_length=1, max_length=QUESTION_MAX)
 
 
 class AskLectureCreate(SQLModel):
@@ -82,8 +85,7 @@ class AskLectureCreate(SQLModel):
 
     model_config = STRICT
 
-    # Mirrors QUESTION_MAX in the AI service contract.
-    question: str = Field(min_length=1, max_length=500)
+    question: str = Field(min_length=1, max_length=QUESTION_MAX)
     lecture_id: int | None = Field(default=None, ge=1)
 
 

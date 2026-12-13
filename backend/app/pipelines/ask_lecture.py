@@ -29,6 +29,11 @@ from app.pipelines.registry import Context, JobError, PipelineResult
 from app.search.excerpt import format_time
 from app.search.retrieve import RetrievedSegment, search_segments
 
+# Excerpts are sent to the model as S1, S2, ...; citations come back with the same refs.
+SEGMENT_REF_PREFIX = "S"
+NO_RESULT = "AI stream ended without a result"
+NO_COURSE = "Lecture question job has no course"
+
 
 def _general_fallback(ctx: Context, ai: AIClient, question: str) -> PipelineResult:
     """Answer from general knowledge when retrieval found nothing in the lectures.
@@ -80,7 +85,7 @@ def _grounded_answer(
     Raises:
         JobError: Validation failed.
     """
-    segment_map = {f"S{i}": seg for i, seg in enumerate(hits, start=1)}
+    segment_map = {f"{SEGMENT_REF_PREFIX}{i}": seg for i, seg in enumerate(hits, start=1)}
     payload = [
         LectureSegmentInput(
             ref=ref,
@@ -101,7 +106,9 @@ def _grounded_answer(
                 ctx.event(ValidatorRetried(retry=item.retry, reason=item.reason))
             case LectureResult():
                 raw = item
-    assert raw is not None, "the client raises when a stream ends without a result"
+    if raw is None:
+        # The AI client already raises on a stream without a result; this keeps the type honest.
+        raise JobError(FailureReason.AI_BAD_OUTPUT, NO_RESULT, retryable=False)
     validated, dropped = validate_lecture_result(raw, segment_map)
     return PipelineResult(
         result=validated,
@@ -132,7 +139,8 @@ def ask_lecture(ctx: Context) -> PipelineResult:
     job = AskLectureInput.model_validate(ctx.lease.input)
     question, lecture_id = job.question, job.lecture_id
     course_id = ctx.lease.course_id
-    assert course_id is not None
+    if course_id is None:
+        raise JobError(FailureReason.CRASH, NO_COURSE, retryable=False)
     with Session(ctx.engine) as session:
         hits = search_segments(session, course_id, question, lecture_id=lecture_id)
     ctx.event(SegmentsRetrieved(segments=len(hits), lectures=len({h.lecture_id for h in hits})))

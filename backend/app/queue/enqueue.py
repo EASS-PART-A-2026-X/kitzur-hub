@@ -10,6 +10,7 @@ from app.events import (
     AttemptStarted,
     Queued,
 )
+from app.models.common import UnsavedRowError, saved_id
 from app.models.job import Job, JobKind, JobStatus
 from app.queue.errors import JobActive, QueueFull
 from app.queue.lease import Lease
@@ -82,8 +83,7 @@ def enqueue(
         )
         session.add(job)
         session.flush()
-        assert job.id is not None
-        append_events(session, job.id, now, Queued(position=count + 1))
+        append_events(session, saved_id(job.id, "job"), now, Queued(position=count + 1))
         session.commit()
         session.refresh(job)
         return job
@@ -138,7 +138,8 @@ def claim(engine: Engine, worker: str, settings: QueueSettings, clock: Clock) ->
             session.rollback()
             return None
         job_id, attempt, kind, job_input, started_at, course_id = row
-        assert job_id is not None and started_at is not None
+        if job_id is None or started_at is None:
+            raise UnsavedRowError("claimed job row has no id or start time")
         append_events(session, job_id, now, AttemptStarted(attempt=attempt))
         session.commit()
     return Lease(

@@ -16,7 +16,7 @@ from app.queue.stats import stats as queue_stats
 from app.routers import ask, courses, jobs, lectures, materials, questions, tasks
 from app.search.index import ensure_search_index
 from app.seed import seed
-from app.settings import get_settings
+from app.settings import APP_VERSION, get_settings
 from app.state import AppState, ClockDep, EngineDep, WorkersDep
 from app.worker import WorkerPool
 
@@ -74,7 +74,7 @@ def create_app(
         workers.stop()
         engine.dispose()
 
-    app = FastAPI(title="Kitzur Hub API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Kitzur Hub API", version=APP_VERSION, lifespan=lifespan)
     register_error_handlers(app)
 
     @app.get("/health", tags=["health"])

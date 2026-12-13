@@ -10,11 +10,12 @@ from fastapi.concurrency import run_in_threadpool
 from sqlmodel import col, select
 
 from app import messages
-from app.deps import Limit, Offset, SessionDep, get_or_404
+from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
 from app.errors import DuplicateMaterial
 from app.materials import MaterialError, UnsupportedMaterialError, extract_material
 from app.models.course import Course
 from app.models.material import (
+    FILENAME_MAX,
     Material,
     MaterialDetail,
     MaterialKind,
@@ -22,6 +23,9 @@ from app.models.material import (
     MaterialUpdate,
 )
 from app.routers.lectures import MAX_UPLOAD_BYTES, MAX_UPLOAD_MEGABYTES
+
+# Stored name when the upload has none.
+DEFAULT_FILENAME = "material"
 
 router = APIRouter(tags=["materials"])
 
@@ -67,7 +71,7 @@ async def upload_material(
             http_status.HTTP_413_CONTENT_TOO_LARGE,
             messages.FILE_TOO_LARGE.format(megabytes=MAX_UPLOAD_MEGABYTES),
         )
-    filename = (file.filename or "material")[:200]
+    filename = (file.filename or DEFAULT_FILENAME)[:FILENAME_MAX]
     try:
         extracted = await run_in_threadpool(extract_material, filename, data)
     except UnsupportedMaterialError as exc:
@@ -104,7 +108,7 @@ def list_materials(
     course_id: int,
     session: SessionDep,
     kind: MaterialKind | None = None,
-    limit: Limit = 50,
+    limit: Limit = PAGE_SIZE_DEFAULT,
     offset: Offset = 0,
 ) -> list[MaterialPublic]:
     """List a course's materials, newest first, optionally filtered by kind."""

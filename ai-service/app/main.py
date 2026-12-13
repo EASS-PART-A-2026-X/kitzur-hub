@@ -7,9 +7,10 @@ from kitzur_contracts.ai_stream import (
     LectureAnswerRequest,
 )
 
+from app.settings import APP_VERSION
 from app.streams import NDJSON, general_answer_events, lecture_answer_events
 
-app = FastAPI(title="Kitzur Hub AI service", version="0.1.0")
+app = FastAPI(title="Kitzur Hub AI service", version=APP_VERSION)
 
 
 @app.get("/health", tags=["health"])

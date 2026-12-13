@@ -3,6 +3,7 @@
 from sqlalchemy import Engine, text
 from sqlmodel import Session, col, select
 
+from app.models.common import saved_id
 from app.models.lecture import Lecture
 
 
@@ -34,10 +35,10 @@ def index_lecture(session: Session, lecture: Lecture) -> None:
         session: Open session; the caller commits.
         lecture: Lecture with an assigned id.
     """
-    assert lecture.id is not None
-    delete_lecture_index(session, lecture.id)
+    lecture_id = saved_id(lecture.id, "lecture")
+    delete_lecture_index(session, lecture_id)
     rows = [
-        {"text": seg.text, "course_id": lecture.course_id, "lecture_id": lecture.id, "i": i}
+        {"text": seg.text, "course_id": lecture.course_id, "lecture_id": lecture_id, "i": i}
         for i, seg in enumerate(lecture.segments)
     ]
     if rows:

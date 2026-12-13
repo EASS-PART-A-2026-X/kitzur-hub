@@ -5,7 +5,14 @@ from app.pipelines.ask_lecture import ask_lecture
 from app.pipelines.general_answer import general_answer
 from app.pipelines.registry import Pipeline
 
+# Above the AI client's stream gap timeout plus a validator retry, below the queue lease.
+PIPELINE_TIMEOUT_SECONDS = 120
+
 PIPELINES: dict[JobKind, Pipeline] = {
-    JobKind.GENERAL_ANSWER: Pipeline(run=general_answer, retry_safe=True, timeout_seconds=120),
-    JobKind.ASK_LECTURE: Pipeline(run=ask_lecture, retry_safe=True, timeout_seconds=120),
+    JobKind.GENERAL_ANSWER: Pipeline(
+        run=general_answer, retry_safe=True, timeout_seconds=PIPELINE_TIMEOUT_SECONDS
+    ),
+    JobKind.ASK_LECTURE: Pipeline(
+        run=ask_lecture, retry_safe=True, timeout_seconds=PIPELINE_TIMEOUT_SECONDS
+    ),
 }

@@ -54,7 +54,7 @@ def validate_lecture_result(
     if not (raw.answer and raw.answer.strip()) or not 1 <= len(raw.citations) <= MAX_CITATIONS:
         raise JobError(
             FailureReason.AI_BAD_OUTPUT,
-            "Supported answer needs text and 1 to 3 citations",
+            f"Supported answer needs text and 1 to {MAX_CITATIONS} citations",
             retryable=False,
         )
     resolved: list[CitationPublic] = []

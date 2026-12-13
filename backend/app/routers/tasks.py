@@ -8,7 +8,7 @@ from fastapi import APIRouter, Response
 from fastapi import status as http_status
 from sqlmodel import col, select
 
-from app.deps import Limit, Offset, SessionDep, get_or_404
+from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
 from app.models.course import Course
 from app.models.task import Task, TaskCreate, TaskPublic, TaskStatus, TaskUpdate
 
@@ -20,7 +20,7 @@ def list_tasks(
     course_id: int,
     session: SessionDep,
     status: TaskStatus | None = None,
-    limit: Limit = 50,
+    limit: Limit = PAGE_SIZE_DEFAULT,
     offset: Offset = 0,
 ) -> list[Task]:
     """List a course's tasks, ordered by earliest deadline first, undated tasks last."""

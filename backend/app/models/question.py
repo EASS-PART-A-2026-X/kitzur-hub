@@ -10,6 +10,12 @@ from sqlmodel import Field, Relationship, SQLModel
 
 from app.models.common import STRICT
 
+# Field limits, shared by Base and Update: a prompt fits on a card, an answer in a short paragraph.
+PROMPT_MAX = 500
+ANSWER_MAX = 1500
+SOURCE_QUOTE_MAX = 300
+OPTION_MAX = 300
+
 
 class QuestionType(StrEnum):
     """Practice question format."""
@@ -25,7 +31,7 @@ class QuestionBase(SQLModel):
     """Fields every question has."""
 
     type: QuestionType
-    prompt: str = Field(min_length=1, max_length=500)
+    prompt: str = Field(min_length=1, max_length=PROMPT_MAX)
     lecture_id: int | None = None
 
 
@@ -43,9 +49,9 @@ class Question(QuestionBase, table=True):
     )
     options: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     correct_index: int | None = Field(default=None, ge=0, lt=MCQ_OPTIONS)
-    answer: str | None = Field(default=None, max_length=1500)
-    explanation: str | None = Field(default=None, max_length=1500)
-    source_quote: str | None = Field(default=None, max_length=300)
+    answer: str | None = Field(default=None, max_length=ANSWER_MAX)
+    explanation: str | None = Field(default=None, max_length=ANSWER_MAX)
+    source_quote: str | None = Field(default=None, max_length=SOURCE_QUOTE_MAX)
     attempts: list["Attempt"] = Relationship(cascade_delete=True)
 
 
@@ -60,9 +66,9 @@ class QuestionCreate(QuestionBase):
 
     options: list[str] = Field(default_factory=list, max_length=MCQ_OPTIONS)
     correct_index: int | None = Field(default=None, ge=0, lt=MCQ_OPTIONS)
-    answer: str | None = Field(default=None, min_length=1, max_length=1500)
-    explanation: str | None = Field(default=None, min_length=1, max_length=1500)
-    source_quote: str | None = Field(default=None, min_length=1, max_length=300)
+    answer: str | None = Field(default=None, min_length=1, max_length=ANSWER_MAX)
+    explanation: str | None = Field(default=None, min_length=1, max_length=ANSWER_MAX)
+    source_quote: str | None = Field(default=None, min_length=1, max_length=SOURCE_QUOTE_MAX)
 
     @model_validator(mode="after")
     def check_shape(self) -> Self:
@@ -78,8 +84,8 @@ class QuestionCreate(QuestionBase):
             cleaned = [option.strip() for option in self.options]
             if len(cleaned) != MCQ_OPTIONS or not all(cleaned):
                 raise ValueError(f"multiple choice needs exactly {MCQ_OPTIONS} non-empty options")
-            if any(len(option) > 300 for option in cleaned):
-                raise ValueError("options are limited to 300 characters")
+            if any(len(option) > OPTION_MAX for option in cleaned):
+                raise ValueError(f"options are limited to {OPTION_MAX} characters")
             if len(set(cleaned)) != MCQ_OPTIONS:
                 raise ValueError("options must be distinct")
             if self.correct_index is None:

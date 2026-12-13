@@ -11,7 +11,10 @@ from app.ai_client import AIFactoryDep
 from app.db import get_session
 
 SessionDep = Annotated[Session, Depends(get_session)]
-Limit = Annotated[int, Query(ge=1, le=100)]
+# One page is enough for a course's lists; a hard cap keeps one request cheap.
+PAGE_SIZE_MAX = 100
+PAGE_SIZE_DEFAULT = 50
+Limit = Annotated[int, Query(ge=1, le=PAGE_SIZE_MAX)]
 Offset = Annotated[int, Query(ge=0)]
 
 

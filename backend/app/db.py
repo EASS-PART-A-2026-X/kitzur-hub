@@ -8,12 +8,15 @@ from sqlmodel import Session, create_engine
 
 from app.state import EngineDep
 
+# How long a writer waits for the SQLite lock before failing; covers a worker commit burst.
+BUSY_TIMEOUT_MS = 5000
+
 
 def make_engine(url: str) -> Engine:
     """Create an engine, preparing SQLite-specific settings.
 
     Developer note: workers, sweeps and HTTP requests write concurrently. Setting
-    ``PRAGMA busy_timeout=5000`` before ``PRAGMA journal_mode=WAL`` prevents
+    ``PRAGMA busy_timeout`` before ``PRAGMA journal_mode=WAL`` prevents
     connect races, ``PRAGMA foreign_keys=ON`` keeps cascade deletes enforced, and
     ``PRAGMA synchronous=NORMAL`` trades unneeded fsyncs in WAL mode for speed.
     ``check_same_thread=False`` lets FastAPI sync endpoints and worker threads
@@ -38,7 +41,7 @@ def make_engine(url: str) -> Engine:
     @event.listens_for(engine, "connect")
     def configure_sqlite(dbapi_connection, _record) -> None:
         """Apply per-connection SQLite pragmas in safe order."""
-        dbapi_connection.execute("PRAGMA busy_timeout=5000")
+        dbapi_connection.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
         dbapi_connection.execute("PRAGMA foreign_keys=ON")
         dbapi_connection.execute("PRAGMA synchronous=NORMAL")
 

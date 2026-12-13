@@ -20,6 +20,9 @@ from app.queue.errors import LeaseLost
 from app.queue.lease import Lease, lease_fence
 from app.queue.settings import Clock, QueueSettings
 
+# Retry n waits BACKOFF_BASE ** n seconds: 2, 4, 8 with the default three attempts.
+BACKOFF_BASE = 2
+
 
 def append_events(
     session: Session,
@@ -49,7 +52,7 @@ def failure_transition(
 ) -> tuple[dict[str, Any], JobEventData]:
     """Compute column updates and follow-up event for a retryable or terminal failure."""
     if retryable and attempt < settings.max_attempts:
-        delay = 2**attempt if delay_seconds is None else delay_seconds
+        delay = BACKOFF_BASE**attempt if delay_seconds is None else delay_seconds
         values: dict[str, Any] = {
             "status": JobStatus.QUEUED,
             "worker": None,

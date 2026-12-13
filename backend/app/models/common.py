@@ -19,6 +19,31 @@ from sqlmodel._compat import SQLModelConfig
 # SQLModel types model_config as SQLModelConfig, which a plain pydantic ConfigDict does not satisfy.
 STRICT = SQLModelConfig(extra="forbid", str_strip_whitespace=True)
 
+# A sha256 digest written as lowercase hex.
+SHA256_HEX_LENGTH = 64
+
+
+class UnsavedRowError(RuntimeError):
+    """A row was used where the database must already have given it an id."""
+
+
+def saved_id(value: int | None, what: str) -> int:
+    """Return a row's database id, or fail loudly if the row was never flushed.
+
+    Args:
+        value: The row's ``id`` attribute.
+        what: Name of the row for the error message.
+
+    Returns:
+        The id.
+
+    Raises:
+        UnsavedRowError: The id is still None.
+    """
+    if value is None:
+        raise UnsavedRowError(f"{what} has no id; flush it first")
+    return value
+
 
 class UTCDateTime(TypeDecorator[datetime]):
     """Store timezone-aware UTC datetimes as naive UTC in SQLite and restore UTC on read."""

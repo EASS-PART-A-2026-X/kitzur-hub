@@ -1,6 +1,8 @@
 """Service settings, model choice and per-agent model settings."""
 
+import tomllib
 from functools import cache
+from pathlib import Path
 
 from pydantic import field_validator
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
@@ -66,6 +68,12 @@ def build_model_settings(model: str, max_tokens: int) -> ModelSettings:
 # OpenRouterProvider reads OPENROUTER_API_KEY itself; the service never touches the key, so it is
 # not a field here. The settings test still checks that Compose passes it under this name.
 LIBRARY_ENV = ("OPENROUTER_API_KEY",)
+
+
+# The service version lives once, in pyproject.toml; the package is not installed, so it is read
+# from the file (the Docker image copies it next to app/).
+PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
+APP_VERSION: str = tomllib.loads(PYPROJECT.read_text())["project"]["version"]
 
 
 class Settings(BaseSettings):
