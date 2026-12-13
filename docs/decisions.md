@@ -75,3 +75,6 @@ Append one line per decision: date, decision, short reason. Never edit old lines
 | 2026-12-13 | New lint rules apply to app code; tests are exempt from magic numbers, `assert` and complexity rules | Owner review of PR #21; spec `docs/superpowers/specs/2026-12-13-refactor-r1-r4-design.md` |
 | 2026-12-13 | R1 to R4 ship as four stacked PRs after PR #21, merged oldest first | Owner review of PR #21; spec `docs/superpowers/specs/2026-12-13-refactor-r1-r4-design.md` |
 | 2026-12-13 | R1 to R4 are tracked as stages before 3.5 and cannot be cut | Owner review of PR #21; spec `docs/superpowers/specs/2026-12-13-refactor-r1-r4-design.md` |
+| 2026-12-13 | Hebrew speaker labels live once in `contracts` (`kitzur_contracts/speakers.py`); storage and the API use `SpeakerRole` values | R1: the backend reads and writes the labels in anonymized transcripts, the AI service shows them to the model |
+| 2026-12-13 | The lecture duplicate hash keeps hashing the Hebrew speaker label, so lectures stored before R1 still match re-uploads without rehashing | R1 task 7; pinned by `test_hash_is_unchanged_by_english_roles` |
+| 2026-12-13 | Migrations never import app code; `0002_r1_contract` holds frozen copies of the speaker mapping and row shapes and stops on a row it cannot convert | R1 task 9 |

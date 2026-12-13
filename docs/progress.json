@@ -189,9 +189,9 @@
    "id": "R1",
    "phase": "EX3",
    "title": "Refactor R1 contract: contracts package, typed job events and payloads, English speaker roles, Alembic",
-   "status": "in_progress",
+   "status": "done",
    "agent": "claude",
-   "note": ""
+   "note": "contracts package, typed job events/inputs/results, English speaker roles, Alembic with 0002 data migration, generated frontend constants"
   },
   {
    "id": "R2",
