@@ -31,6 +31,7 @@ Revised with the owner on 2026-12-04. Stages on separate folders can run in para
 | R2 | Refactor structure: files within size limits, one concern each; typed app state dependencies; shared AI check and error handlers | No source file over its limit; all tests pass; the app runs in Compose |
 | R3 | Refactor cleanup: named constants, settings, errors and prompts modules, CSS tokens, typed frontend, no `assert` | A manual run of the R4 rules shows zero violations; all tests pass; every screen looks the same at desktop and phone width |
 | R4 | Refactor guards: Ruff and Biome rules, file length gate in CI, break-it checks | All gates on in CI and green; each break-it check recorded |
+| R5 | Refactor gates: one check entry point, Biome plugins, Python standards, suppression and docs checks, UI state e2e, Claude Code and pre-commit hooks | Every review finding has a gate that fails on it; `scripts/check_all.sh` and e2e pass |
 | 3.5 | Question model v2 and Practice: question, parts, sub-parts, stimuli, three answer types; "practice this lecture" cards use it | See "Mock exam" rules 1 to 3; existing questions migrated; graphs, tables and math (KaTeX) render in RTL; no AI in this stage |
 | 3.6 | Solver library (backend): computes answer keys for computational parts | Pure functions with tests for 0/1 knapsack (value, table, chosen set), KMP prefix function, Prim order from a start vertex, "edge in every MST" threshold, Huffman codes with a tie rule, BFS/DFS trees with a neighbour order |
 | 3.7 | Exam templates: past exams in, a course template out; adds the seeded synthetic "Algorithms 1 (demo)" course (synthetic lecture segments and past exam) for graders | AI proposes the template from the newest exam (older ones weigh less); runs in `PIPELINES` (`ctx.engine`; domain rows save in the job's completing transaction); the owner reviews and edits it; stored per course |
@@ -42,7 +43,7 @@ Revised with the owner on 2026-12-04. Stages on separate folders can run in para
 | 3.13 | Failure drills and runbook | AI down, backend down, backend kill + job recovery, queue full (`429`) and `/health/jobs` drills documented and tested; runbook in the repo |
 | 3.14 | Release | `scripts/clean-checkout.sh`, `v1.0.0-rc.1`, rehearsal, README AI-use note, English video linked, `v1.0.0` |
 
-Never cut: 3.1 to 3.9 (including 3.3b), R1 to R4, 3.13, 3.14. Cut order (first cut first): 3.12, 3.11 topic map, 3.11 heatmap,
+Never cut: 3.1 to 3.9 (including 3.3b), R1 to R5, 3.13, 3.14. Cut order (first cut first): 3.12, 3.11 topic map, 3.11 heatmap,
 3.11 Daily 10, 3.10 summary (keep the radar if possible).
 
 Rough calendar: 3.1 to 3.3b by 11 Dec, 3.4 to 3.6 by 18 Dec (3.5 and 3.6 can run in parallel worktrees), 3.7 and 3.8 by 25 Dec (integration clinic

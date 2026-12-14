@@ -24,6 +24,9 @@ export const HTTP_METHOD = { GET: "GET", POST: "POST", PATCH: "PATCH", DELETE: "
 /** One HTTP method. */
 export type HttpMethod = (typeof HTTP_METHOD)[keyof typeof HTTP_METHOD];
 
+/** DOM `KeyboardEvent.key` names the app reacts to. */
+export const KEY = { ENTER: "Enter" } as const;
+
 /** How a failed request is classified for the user (each has a message in he.ts). */
 export const API_ERROR_KIND = {
   VALIDATION: "validation",

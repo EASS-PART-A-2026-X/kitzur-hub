@@ -88,4 +88,4 @@ if ((${#FAILED[@]})); then
   printf '  - %s\n' "${FAILED[@]}"
   exit 1
 fi
-printf '\nAll %s checks passed.\n' "$MODE"
+[[ "$MODE" == all ]] && printf '\nAll checks passed.\n' || printf '\nAll %s checks passed.\n' "$MODE"

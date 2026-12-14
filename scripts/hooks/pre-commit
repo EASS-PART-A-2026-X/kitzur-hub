@@ -1,0 +1,10 @@
+#!/bin/sh
+# Block a commit while the fast checks fail (lint, types, repo rules; about 5 seconds).
+# Enable once per clone: git config core.hooksPath scripts/hooks
+# The full suite (tests, build, e2e) runs in CI and in /finish-stage via scripts/check_all.sh.
+LOG="$(git rev-parse --git-dir)/pre-commit.log"
+if ! scripts/check_all.sh fast >"$LOG" 2>&1; then
+  sed -n '/^FAILED (/,$p' "$LOG" >&2
+  echo "pre-commit: fix the checks above (full log: $LOG)." >&2
+  exit 1
+fi

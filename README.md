@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-73%25%20%2827%2F37%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 11/21 · next: 3.5 Question model v2 + Practice: parts, stimuli (table, graph, LaTeX), choice / final / rubric
+[![progress](https://img.shields.io/badge/progress-74%25%20%2828%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 12/22 · next: 3.5 Question model v2 + Practice: parts, stimuli (table, graph, LaTeX), choice / final / rubric
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -168,7 +168,17 @@ Each guard below was removed once to confirm that a test fails without it.
 | The three Python projects keep the same Ruff rules and version, and the repo scripts extend the backend's (`scripts/ruff.toml`) | `scripts/tests/test_tool_config.py` (dropping `ERA` from `contracts`, or a different locked Ruff, fails it) |
 | Biome `noMagicNumbers` in app code (off in `config/constants.ts`, the generated `api/generated.ts`, `tests/` and `e2e/`) | `npm run lint` (`n * 42` in `lib/format.ts` was flagged; a number that names a `const` is allowed by design) |
 | Biome file length: 300 lines, 200 for `.tsx` in `src/` | `npm run lint` (`PageTitle.tsx` padded past 200 lines was flagged) |
-| File length limits in every service, tests included; only the generated files in `src/api` are skipped (`scripts/check_file_length.py`) | CI style job (a 301-line file in `backend/app` exits 1); `test_generated_name_elsewhere_is_checked` |
+| File length limits in every service, tests included; only the generated files in `src/api` are skipped (`scripts/check_file_length.py`) | CI repo job (a 301-line file in `backend/app` exits 1); `test_generated_name_elsewhere_is_checked` |
+| One entry point: CI runs only `scripts/check_all.sh`, every tool comes from a lock file | `test_tool_config.py` (`test_ci_runs_only_check_all`, `test_ci_has_no_unpinned_tools`) |
+| Bare string comparisons, `case` labels and HTTP method strings in `src/` (Biome plugins in `biome-plugins/`) | `npm run lint` (`s === "done"` and `"POST"` in a new `lib` file were flagged) |
+| No inline `style`/`styles` props and no raw `px` outside `tokens.css` (Biome `noInlineStyles` and plugins) | `npm run lint` (`style={{ color: "red" }}` and `margin: 3px` were flagged) |
+| No unsafe `as` casts or `!` in `src/` (Biome `noUnsafeTypeAssertion`, `noNonNullAssertion`; tests exempt) | `npm run lint` (`v as string` was flagged) |
+| Ruff bans `typing.Any` (`TID251`) and counts bare strings as magic values (`PLR2004`), in all four configs | `ruff check` (`X: Any` and `s == "done"` were flagged) |
+| Every exception text comes from a messages module, also through a variable or helper; no `dict[str, object]` on a boundary (`scripts/check_python_standards.py`) | `test_check_python_standards.py`; `raise ValueError("bad")` in `backend/app` exits 1 |
+| Every suppression names its rule and a reason, within a budget of 10 (`scripts/check_suppressions.py`) | `test_check_suppressions.py`; a `biome-ignore` with a one-word reason exits 1 |
+| A name in backticks in the docs exists in the code (`scripts/check_doc_refs.py`) | `test_check_doc_refs.py`; a missing name added to `docs/plan.md` exits 1 |
+| A task status keeps its colour while its change is saving (real CSS) | `e2e/ui-states.spec.ts` (fails when the `[data-disabled]` colour rule is removed) |
+| Claude Code hooks: wrong check commands are blocked, a gate or standard edit asks the owner, the edited file is linted, and a turn cannot end on failing fast checks (`.claude/hooks/`) | `test_guard_tool_use.py`; the pre-commit hook exits 1 on a failing fast check |
 
 ## API
 

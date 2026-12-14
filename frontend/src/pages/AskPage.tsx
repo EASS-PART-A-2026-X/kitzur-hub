@@ -12,7 +12,7 @@ import { AskAnswerCard } from "../components/AskAnswerCard";
 import { JobProgressCard } from "../components/JobProgressCard";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
-import { API_ERROR_KIND, SEARCH_PARAMS } from "../config/constants";
+import { API_ERROR_KIND, KEY, SEARCH_PARAMS } from "../config/constants";
 import { isActiveJob, useAskJobs, useAskLecture, useJobEvents } from "../hooks/useAskLecture";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useErrorMessage } from "../hooks/useErrorMessage";
@@ -76,7 +76,7 @@ export function AskPage() {
             value={question}
             onChange={(event) => setQuestion(event.currentTarget.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              if (event.key === KEY.ENTER && !event.shiftKey && !event.nativeEvent.isComposing) {
                 submit(event);
               }
             }}

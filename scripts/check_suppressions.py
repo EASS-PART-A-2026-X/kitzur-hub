@@ -18,8 +18,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# Current count on main. Lower it when a suppression is removed; raise it only with owner approval.
-BUDGET = 8
+# Current count. Lower it when a suppression is removed; raise it only with owner approval. R5:
+# the owner approved the two `as T` casts at the API trust boundary and the contracts opt-out.
+BUDGET = 10
 MIN_REASON_WORDS = 3
 SCANNED_SUFFIXES = (".py", ".ts", ".tsx", ".js", ".mjs", ".css")
 # These files quote the markers on purpose.

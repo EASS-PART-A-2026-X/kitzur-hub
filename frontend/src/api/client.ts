@@ -53,6 +53,7 @@ export async function request<T>(
   }
   // The trust boundary: openapi-fetch types `data` from the schema but leaves it optional in this
   // generic wrapper, and the body is not validated at runtime (same as openapi-fetch itself).
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: server data enters here, owner-approved until runtime validation
   return result.data as T;
 }
 
@@ -96,6 +97,7 @@ export function postMultipart<T>(path: string, fields: MultipartFields): Promise
     });
     const body: unknown = await response.json().catch(() => null);
     // The one unchecked step, as in openapi-fetch itself: the body is trusted to match T.
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: server data enters here, owner-approved until runtime validation
     return response.ok ? { data: body as T, response } : { error: body, response };
   });
 }

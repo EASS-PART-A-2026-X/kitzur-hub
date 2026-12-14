@@ -1,0 +1,7 @@
+language js
+
+// Code standard 1 (AGENTS.md): `case "done":` is the same bare-literal comparison as `=== "done"`.
+JsCaseClause(test=$test) where {
+  $test <: JsStringLiteralExpression(),
+  register_diagnostic(span=$test, message="Switch on a named constant or generated enum member, not a string literal (AGENTS.md Code standard 1).")
+}

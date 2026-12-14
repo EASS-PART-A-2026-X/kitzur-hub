@@ -32,7 +32,12 @@
           "options": {
             "maxLines": 300
           }
-        }
+        },
+        "noInlineStyles": "error",
+        "noNonNullAssertion": "error"
+      },
+      "nursery": {
+        "noUnsafeTypeAssertion": "error"
       }
     }
   },
@@ -65,6 +70,9 @@
           "style": {
             "noMagicNumbers": "off",
             "noExcessiveLinesPerFile": "off"
+          },
+          "nursery": {
+            "noUnsafeTypeAssertion": "off"
           }
         }
       }
@@ -84,6 +92,28 @@
       "linter": {
         "enabled": false
       }
+    }
+  ],
+  "plugins": [
+    {
+      "path": "./biome-plugins/no-string-compare.grit",
+      "includes": ["src/**"]
+    },
+    {
+      "path": "./biome-plugins/no-string-case.grit",
+      "includes": ["src/**"]
+    },
+    {
+      "path": "./biome-plugins/no-inline-style-props.grit",
+      "includes": ["src/**"]
+    },
+    {
+      "path": "./biome-plugins/no-http-method-literal.grit",
+      "includes": ["src/**", "!src/config/constants.ts"]
+    },
+    {
+      "path": "./biome-plugins/no-raw-px.grit",
+      "includes": ["src/**/*.css", "!src/app/tokens.css"]
     }
   ]
 }

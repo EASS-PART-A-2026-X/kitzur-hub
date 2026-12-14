@@ -1,0 +1,8 @@
+language css
+
+// Code standard 2 (AGENTS.md): CSS sizes come from tokens.css or the Mantine theme, not raw px.
+// tokens.css itself is excluded in biome.json (the one file that defines sizes).
+CssRegularDimension() as $dim where {
+  $dim <: r"(?i)^-?[0-9.]+px$",
+  register_diagnostic(span=$dim, message="Raw px value: use a token from tokens.css or the Mantine theme (AGENTS.md Code standard 2).")
+}
