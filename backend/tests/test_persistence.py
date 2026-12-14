@@ -34,5 +34,23 @@ def test_seed_imports_demo_lectures(db_url: str) -> None:
         detail = client.get(f"/lectures/{lectures[0]['id']}").json()
         assert {seg["speaker"] for seg in detail["segments"]} == {"lecturer", "student"}
         questions = client.get(f"/courses/{course['id']}/questions").json()
-        assert len(questions) == 12
-        assert {q["lecture_id"] for q in questions} == {lec["id"] for lec in lectures}
+        assert len(questions) == 15
+        assert {q["lecture_id"] for q in questions} == {lec["id"] for lec in lectures} | {None}
+
+
+def test_seed_shows_every_stimulus_kind_and_answer_type(db_url: str) -> None:
+    """The showcase questions cover every stimulus kind, answer type and final format."""
+    with TestClient(create_app(db_url)) as client:
+        course = client.get("/courses").json()[0]
+        questions = client.get(f"/courses/{course['id']}/questions").json()
+    kinds = {s["kind"] for q in questions for s in q["stimuli"]}
+    leaves = [leaf for q in questions for p in q["parts"] for leaf in (p["sub_parts"] or [p])]
+    assert kinds == {"text", "table", "math", "graph", "string"}
+    assert {leaf["answer_type"] for leaf in leaves} == {"choice", "final", "rubric"}
+    assert {leaf["final_format"] for leaf in leaves} - {None} == {
+        "number",
+        "sequence",
+        "edge_list",
+        "exact_string",
+    }
+    assert any(q["choose_k"] for q in questions)

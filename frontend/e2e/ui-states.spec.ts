@@ -56,3 +56,95 @@ test("a task status keeps its colour while its change is saving", async ({ page 
   release();
   await expect(status).toBeEnabled();
 });
+
+/** A question with every stimulus kind and one part of each answer type, made through the API. */
+const RICH_QUESTION = {
+  prompt: "שאלת תצוגה",
+  stimuli: [
+    { kind: "text", id: "story", title: "תרחיש", body: "ארבע ערים." },
+    { kind: "table", id: "t", title: "טבלה", headers: ["w", "v"], rows: [["1", "2"]] },
+    {
+      kind: "graph",
+      id: "g",
+      title: "גרף",
+      directed: true,
+      nodes: [
+        { id: "A", label: "A" },
+        { id: "B", label: "B" },
+        { id: "C", label: "C" },
+      ],
+      edges: [
+        { source: "A", target: "B", weight: "X" },
+        { source: "B", target: "C", weight: "4" },
+      ],
+    },
+    { kind: "string", id: "p", title: "מחרוזת", value: "abab" },
+    { kind: "math", id: "m", title: "נוסחה", latex: String.raw`\frac{a}{b}` },
+  ],
+  parts: [
+    {
+      id: "a",
+      label: "א",
+      points: 2,
+      answer_type: "choice",
+      options: ["O(n)", "O(nW)"],
+      correct_index: 1,
+    },
+    {
+      id: "b",
+      label: "ב",
+      points: 4,
+      answer_type: "final",
+      final_format: "edge_list",
+      final_key: { format: "edge_list", edges: [["A", "B"]], ordered: false },
+    },
+    {
+      id: "c",
+      label: "ג",
+      points: 4,
+      answer_type: "rubric",
+      model_solution: "לפי תכונת החתך.",
+      rubric: [{ id: "cut", text: "חתך מתאים", points: 4 }],
+    },
+  ],
+};
+
+test("a rich question draws its stimuli with real CSS and grades every answer type", async ({
+  page,
+}) => {
+  const course = await page.request.post("/api/courses", {
+    data: { name: `קורס גירויים ${Date.now()}`, code: "E2E", semester: "2027A" },
+  });
+  const { id } = await course.json();
+  await page.request.post(`/api/courses/${id}/questions`, { data: RICH_QUESTION });
+  await page.goto(`/courses/${id}/practice`);
+  await page.getByRole("button", { name: "התחלת תרגול" }).click();
+
+  const graph = page.getByRole("img", { name: /גרף עם 3 קודקודים/ });
+  await expect(graph).toBeVisible();
+  expect((await graph.boundingBox())?.width).toBeGreaterThan(0);
+  await expect(graph.locator("marker")).toHaveCount(1);
+  await expect(graph.locator('[data-edge="A-B"]')).toContainText("X");
+  // KaTeX's stylesheet is bundled: the MathML copy is hidden and the fraction is drawn.
+  await expect(page.locator(".kh-math .katex-mathml")).toHaveCSS("position", "absolute");
+  await expect(page.locator(".kh-math .mfrac")).toBeVisible();
+  await expect(page.locator(".kh-string-cell")).toHaveCount(4);
+  await expect(page.getByRole("table")).toBeVisible();
+
+  await expect(page.getByText("לפי תכונת החתך.")).toHaveCount(0);
+  await page.getByRole("button", { name: "O(nW)" }).click();
+  const answer = page.getByRole("textbox", { name: "התשובה שלך" });
+  await answer.fill("(A,B) X-Y");
+  await page.getByRole("button", { name: "בדיקה", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "סעיף ב" }).getByText(/לא הצלחנו לקרוא את הצלעות/),
+  ).toBeVisible();
+
+  await answer.fill("B - A");
+  await page.getByRole("button", { name: "בדיקה", exact: true }).click();
+  await expect(page.getByText("קיבלתם 6 מתוך 10 נקודות.")).toBeVisible();
+  await expect(page.getByText("לפי תכונת החתך.")).toBeVisible();
+  await page.getByRole("checkbox", { name: /חתך מתאים/ }).check();
+  await page.getByRole("button", { name: "שמירת הסימון" }).click();
+  await expect(page.getByText("קיבלתם 10 מתוך 10 נקודות.")).toBeVisible();
+});

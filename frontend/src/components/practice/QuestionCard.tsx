@@ -1,132 +1,149 @@
 /**
- * One practice question: multiple choice graded by the server, or a self-graded flashcard.
+ * One practice question: stem, stimuli and parts, checked as a whole by the server. Rubric
+ * parts are ticked in a second step, after the result has shown their model solutions.
  */
-import { Button, Group, Stack, Text } from "@mantine/core";
-import { IconCheck, IconX } from "@tabler/icons-react";
+import { Button, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { QUESTION_TYPE } from "../../api/generated";
-import type { AttemptCreate, AttemptResult, PracticeQuestion } from "../../api/types";
-import { ICON_SIZE } from "../../config/constants";
+import { CHOICE_MODE } from "../../api/generated";
+import type {
+  AttemptResult,
+  GradingProblem,
+  PartAnswer,
+  PartResult,
+  PracticeQuestion,
+  RubricAnswer,
+} from "../../api/types";
+import { formatPoints } from "../../lib/format";
+import {
+  collectAnswers,
+  collectTicks,
+  EMPTY_DRAFT,
+  type PartDraft,
+  rubricParts,
+} from "../../lib/practice";
 import { dirOf } from "../../lib/text";
+import { PartCard } from "./PartCard";
+import { StimulusView } from "./StimulusView";
 
 interface QuestionCardProps {
   question: PracticeQuestion;
-  /** The graded result once answered, or null before. */
+  /** The graded attempt once checked, or null before. */
   result: AttemptResult | null;
-  /** True while the answer is being sent. */
+  /** True while the answers are being sent. */
   sending: boolean;
-  onAnswer: (answer: AttemptCreate) => void;
+  /** True while the rubric ticks are being saved. */
+  savingTicks: boolean;
+  /** The part the server could not grade and why, or null. */
+  problem: GradingProblem | null;
+  onSubmit: (answers: PartAnswer[]) => void;
+  onSaveTicks: (ticks: RubricAnswer[]) => void;
+  /** Called on every edit, so a stale grading error is cleared. */
+  onEdit: () => void;
 }
 
 /**
- * Render the question in its current state: unanswered, sending, or graded.
+ * Render the question, keep the student's drafts per part, send them on "check", then let the
+ * student tick and save the rubric of each rubric part.
  *
- * @param props The question, its result and the answer handler.
+ * @param props The question, its result, the grading problem and the handlers.
  * @returns The question block.
  */
-export function QuestionCard({ question, result, sending, onAnswer }: QuestionCardProps) {
-  return (
-    <Stack mt="md">
-      <Text fw={600} size="xl" dir={dirOf(question.prompt)}>
-        {question.prompt}
-      </Text>
-      {question.type === QUESTION_TYPE.MCQ ? (
-        <MultipleChoice question={question} result={result} sending={sending} onAnswer={onAnswer} />
-      ) : (
-        <Flashcard question={question} result={result} sending={sending} onAnswer={onAnswer} />
-      )}
-      {result?.explanation && (
-        <Text className="kh-answer" dir={dirOf(result.explanation)}>
-          {result.explanation}
-        </Text>
-      )}
-    </Stack>
-  );
-}
-
-/**
- * Four options. After grading, the right one is outlined bright and a wrong pick turns red.
- *
- * @param props See QuestionCardProps.
- * @returns The option buttons.
- */
-function MultipleChoice({ question, result, sending, onAnswer }: QuestionCardProps) {
+export function QuestionCard({
+  question,
+  result,
+  sending,
+  savingTicks,
+  problem,
+  onSubmit,
+  onSaveTicks,
+  onEdit,
+}: QuestionCardProps) {
   const { t } = useTranslation();
-  const [chosen, setChosen] = useState<number | null>(null);
-  return (
-    <Stack gap="xs" role="group" aria-label={t("practice.options")}>
-      {question.options.map((option, index) => {
-        const isCorrect = result?.correct_index === index;
-        const isWrongPick = result !== null && chosen === index && !isCorrect;
-        return (
-          <Button
-            // The backend guarantees distinct options, so the text is a stable key.
-            key={`${question.id}-${option}`}
-            variant="default"
-            className={
-              isCorrect ? "kh-option-correct" : isWrongPick ? "kh-option-wrong" : undefined
-            }
-            justify="flex-start"
-            h="auto"
-            py="xs"
-            disabled={result !== null || sending}
-            loading={sending && chosen === index}
-            leftSection={
-              isCorrect ? (
-                <IconCheck size={ICON_SIZE.TEXT} />
-              ) : isWrongPick ? (
-                <IconX size={ICON_SIZE.TEXT} />
-              ) : null
-            }
-            onClick={() => {
-              setChosen(index);
-              onAnswer({ chosen_index: index });
-            }}
-            classNames={{ label: "kh-wrap-label" }}
-          >
-            <span dir={dirOf(option)}>{option}</span>
-          </Button>
-        );
-      })}
-    </Stack>
-  );
-}
+  const [drafts, setDrafts] = useState<Record<string, PartDraft>>({});
+  const answers = collectAnswers(question.parts, drafts);
+  const rubrics = rubricParts(question.parts);
+  const results: Record<string, PartResult> | null = result
+    ? Object.fromEntries(result.part_results.map((part) => [part.part_id, part]))
+    : null;
+  const ticksSaved = rubrics.every((part) => results?.[part.id]?.answered);
 
-/**
- * Prompt, then the answer on request, then "knew it" / "didn't know".
- *
- * @param props See QuestionCardProps.
- * @returns The flashcard body.
- */
-function Flashcard({ question, result, sending, onAnswer }: QuestionCardProps) {
-  const { t } = useTranslation();
-  const [revealed, setRevealed] = useState(false);
-  if (!revealed) {
-    return (
-      <Button variant="default" className="kh-self-start" onClick={() => setRevealed(true)}>
-        {t("practice.reveal")}
-      </Button>
-    );
-  }
+  /**
+   * Merge a change into one part's draft.
+   *
+   * @param partId The leaf part.
+   * @param change The fields that changed.
+   */
+  const updateDraft = (partId: string, change: Partial<PartDraft>) => {
+    onEdit();
+    setDrafts((all) => ({ ...all, [partId]: { ...(all[partId] ?? EMPTY_DRAFT), ...change } }));
+  };
+
   return (
-    <Stack>
-      <Text className="kh-answer" dir={dirOf(question.answer)}>
-        {question.answer}
-      </Text>
-      {result === null ? (
-        <Group>
-          <Button variant="default" loading={sending} onClick={() => onAnswer({ knew: true })}>
-            {t("practice.knew")}
-          </Button>
-          <Button variant="default" disabled={sending} onClick={() => onAnswer({ knew: false })}>
-            {t("practice.didNotKnow")}
-          </Button>
-        </Group>
-      ) : (
-        <Text className={result.correct ? undefined : "kh-error"} fw={500}>
-          {t(result.correct ? "practice.markedKnown" : "practice.markedUnknown")}
+    <Stack mt="md" gap="lg">
+      <div>
+        {question.topic && (
+          <Text size="sm" className="kh-muted" dir={dirOf(question.topic)}>
+            {question.topic}
+          </Text>
+        )}
+        <Text fw={600} size="xl" dir={dirOf(question.prompt)}>
+          {question.prompt}
         </Text>
+        <Text size="sm" className="kh-figures kh-muted">
+          {question.choice_mode === CHOICE_MODE.CHOOSE_K
+            ? t("practice.chooseK", {
+                k: question.choose_k ?? question.parts.length,
+                n: question.parts.length,
+              })
+            : t("practice.points", { points: formatPoints(question.points) })}
+        </Text>
+      </div>
+      {question.stimuli.length > 0 && (
+        <div className="kh-stimuli">
+          {question.stimuli.map((stimulus) => (
+            <StimulusView key={stimulus.id} stimulus={stimulus} />
+          ))}
+        </div>
+      )}
+      {question.parts.map((part) => (
+        <PartCard
+          key={part.id}
+          part={part}
+          drafts={drafts}
+          results={results}
+          problem={problem}
+          disabled={result !== null || sending}
+          ticksLocked={ticksSaved || savingTicks}
+          onDraft={updateDraft}
+        />
+      ))}
+      {result && !ticksSaved && (
+        <Button
+          className="kh-self-start"
+          loading={savingTicks}
+          onClick={() => onSaveTicks(collectTicks(question.parts, drafts))}
+        >
+          {t("practice.saveRubric")}
+        </Button>
+      )}
+      {result ? (
+        <Text size="lg" fw={600} className={result.correct ? "kh-figures" : "kh-figures kh-error"}>
+          {t("practice.questionScore", {
+            earned: formatPoints(result.earned_points),
+            max: formatPoints(result.max_points),
+          })}
+        </Text>
+      ) : (
+        <Button
+          className="kh-self-start"
+          // A question of rubric parts only is submitted empty: that opens its model solutions.
+          disabled={answers.length === 0 && rubrics.length === 0}
+          loading={sending}
+          onClick={() => onSubmit(answers)}
+        >
+          {t("practice.check")}
+        </Button>
       )}
     </Stack>
   );

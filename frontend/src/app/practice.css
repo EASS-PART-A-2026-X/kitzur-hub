@@ -1,0 +1,183 @@
+/* Practice v2: stimuli (table, graph, string, formula) and question parts. */
+
+.kh-stimuli {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-16);
+}
+
+.kh-stimulus {
+  margin: 0;
+  padding: var(--kh-space-16);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-stimulus figcaption {
+  color: var(--kh-muted);
+  font-size: var(--kh-font-13);
+  margin-block-end: var(--kh-space-10);
+}
+
+.kh-stimulus-scroll {
+  overflow-x: auto;
+}
+
+.kh-stimulus-table {
+  border-collapse: collapse;
+}
+
+.kh-stimulus-table caption {
+  caption-side: bottom;
+  color: var(--kh-muted);
+  font-size: var(--kh-font-13);
+  padding-block-start: var(--kh-space-6);
+  text-align: start;
+}
+
+.kh-stimulus-table th,
+.kh-stimulus-table td {
+  border: var(--kh-border-1) solid var(--kh-line);
+  padding: var(--kh-space-6) var(--kh-space-12);
+  text-align: center;
+}
+
+.kh-stimulus-table th {
+  background: var(--kh-raised);
+  font-weight: 600;
+}
+
+.kh-math {
+  overflow-x: auto;
+  color: var(--kh-text);
+}
+
+.kh-graph {
+  display: block;
+  inline-size: 100%;
+  margin-inline: auto;
+  max-inline-size: var(--kh-graph-max);
+  font-family: var(--kh-font-mono);
+}
+
+.kh-graph-edge {
+  stroke: var(--kh-muted);
+  stroke-width: var(--kh-graph-line);
+}
+
+.kh-graph-arrow path {
+  fill: var(--kh-muted);
+}
+
+.kh-graph-weight {
+  fill: var(--kh-text);
+  font-size: var(--kh-graph-weight-font);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.kh-graph-node circle {
+  fill: var(--kh-raised);
+  stroke: var(--kh-text);
+  stroke-width: var(--kh-graph-line);
+}
+
+.kh-graph-node text {
+  fill: var(--kh-text);
+  font-size: var(--kh-graph-node-font);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.kh-string {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--kh-space-10);
+  overflow-x: auto;
+  font-family: var(--kh-font-mono);
+}
+
+.kh-string-label {
+  color: var(--kh-muted);
+  padding-block-end: var(--kh-space-6);
+}
+
+.kh-string-cells {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kh-string-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-inline-size: var(--kh-string-cell);
+}
+
+.kh-string-index {
+  color: var(--kh-muted);
+  font-size: var(--kh-font-12);
+}
+
+.kh-string-char {
+  inline-size: 100%;
+  padding-block: var(--kh-space-4);
+  text-align: center;
+  font-size: var(--kh-font-18);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-inline-start-width: 0;
+}
+
+.kh-string-cell:first-child .kh-string-char {
+  border-inline-start-width: var(--kh-border-1);
+}
+
+.kh-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-10);
+  padding-block-start: var(--kh-space-16);
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
+}
+
+.kh-part-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--kh-space-10);
+}
+
+.kh-part-label {
+  font-family: var(--kh-font-mono);
+  font-weight: 600;
+  color: var(--kh-muted);
+}
+
+.kh-part-prompt {
+  flex: 1;
+}
+
+.kh-sub-parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-10);
+  padding-inline-start: var(--kh-space-20);
+  border-inline-start: var(--kh-border-2) solid var(--kh-raised);
+}
+
+.kh-option-picked {
+  border-color: var(--kh-accent);
+}
+
+.kh-final-input,
+.kh-mono {
+  font-family: var(--kh-font-mono);
+}
+
+.kh-rubric-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--kh-space-8);
+}

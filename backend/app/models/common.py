@@ -11,8 +11,8 @@ Each resource follows the same pattern:
 from datetime import UTC, datetime
 from typing import ClassVar, Self
 
-from pydantic import JsonValue, model_validator
-from sqlalchemy import DateTime, Dialect, TypeDecorator
+from pydantic import JsonValue, TypeAdapter, model_validator
+from sqlalchemy import JSON, DateTime, Dialect, TypeDecorator
 from sqlmodel import SQLModel
 from sqlmodel._compat import SQLModelConfig
 
@@ -71,6 +71,30 @@ class UTCDateTime(TypeDecorator[datetime]):
         if value.tzinfo is None or value.utcoffset() is None:
             return value.replace(tzinfo=UTC)
         return value.astimezone(UTC)
+
+
+class TypedJson[T](TypeDecorator[T]):
+    """A JSON column read back through a Pydantic type, so rows are typed, never raw dicts."""
+
+    impl = JSON
+    cache_ok = True
+
+    def __init__(self, adapter: TypeAdapter[T]) -> None:
+        """Remember the adapter that dumps and validates the column's values.
+
+        Args:
+            adapter: Adapter for the stored type, such as ``TypeAdapter(list[Stimulus])``.
+        """
+        super().__init__()
+        self.adapter = adapter
+
+    def process_bind_param(self, value: T | None, dialect: Dialect) -> JsonValue:
+        """Dump the value to JSON-ready data before writing."""
+        return None if value is None else self.adapter.dump_python(value, mode="json")
+
+    def process_result_value(self, value: JsonValue, dialect: Dialect) -> T | None:
+        """Validate stored JSON back into the typed value."""
+        return None if value is None else self.adapter.validate_python(value)
 
 
 class UpdateSchema(SQLModel):

@@ -9,16 +9,20 @@ from sqlmodel import Session, select
 
 from app.importers import build_lecture
 from app.models.course import Course, CourseCreate
-from app.models.question import Question, QuestionCreate
+from app.models.question import QuestionCreate
 from app.models.task import Task, TaskCreate, TaskKind
+from app.question_build import build_question
 
 SEED_DIR = Path(__file__).parent / "seed_data"
 
 # Real EASS lectures, anonymized with scripts/anonymize_transcript.py.
 DEMO_LECTURES = ("eass-lecture-01.transcript.md", "eass-lecture-02.transcript.md")
 
-# Hand-written practice questions; "lecture" is a 1-based index into DEMO_LECTURES.
+# Hand-written practice questions; "lecture", when present, is a 1-based index into
+# DEMO_LECTURES. The last three are course-level showcase questions that use every stimulus kind
+# and answer type, so Practice demonstrates all of them on a fresh database.
 DEMO_QUESTIONS = SEED_DIR / "eass-questions.json"
+LECTURE_INDEX = "lecture"
 
 DEMO_COURSE = CourseCreate(
     name="Engineering of Advanced Software Solutions",
@@ -68,9 +72,10 @@ def seed(engine: Engine) -> bool:
         session.add_all(lectures)
         session.flush()  # assigns lecture ids for the questions below
         for item in json.loads(DEMO_QUESTIONS.read_text(encoding="utf-8")):
-            lecture_id = lectures[item.pop("lecture") - 1].id
+            index = item.pop(LECTURE_INDEX, None)
+            lecture_id = None if index is None else lectures[index - 1].id
             body = QuestionCreate.model_validate({**item, "lecture_id": lecture_id})
-            session.add(Question.model_validate(body, update={"course_id": course.id}))
+            session.add(build_question(session, course.id, body))
         for task in DEMO_TASKS:
             session.add(Task.model_validate(task, update={"course_id": course.id}))
         session.commit()

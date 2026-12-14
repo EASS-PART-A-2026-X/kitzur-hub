@@ -1,42 +1,68 @@
 /**
  * Practice page: choose options, answer a session of questions, see the score.
  */
-import { Button, Group, Progress, Stack, Text, Title, UnstyledButton } from "@mantine/core";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AttemptResult, PracticeQuestion } from "../api/types";
+import { useSearchParams } from "react-router";
 import { PageTitle } from "../components/PageTitle";
+import { PracticeSession } from "../components/practice/PracticeSession";
 import { PracticeSetup } from "../components/practice/PracticeSetup";
-import { QuestionCard } from "../components/practice/QuestionCard";
 import { QueryState } from "../components/QueryState";
-import { DEFAULT_PRACTICE_COUNT, PERCENT, SKELETON_ROWS } from "../config/constants";
+import { DEFAULT_PRACTICE_COUNT, SEARCH_PARAMS, SKELETON_ROWS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useLectures } from "../hooks/useLectures";
-import { useNotify } from "../hooks/useNotify";
-import {
-  type PracticeOptions,
-  useAnswerQuestion,
-  usePracticeSession,
-  usePracticeSummary,
-} from "../hooks/usePractice";
+import { type PracticeOptions, usePracticeSession, usePracticeSummary } from "../hooks/usePractice";
 
 /**
- * Switch between setup and an active session.
+ * Read a lecture id from the URL (`?lectureId=5`, from "practice this lecture").
+ *
+ * @param raw The search param, if any.
+ * @returns A positive integer id, or null.
+ */
+function lectureFromUrl(raw: string | null): number | null {
+  const id = Number(raw);
+  return raw && Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/**
+ * Switch between setup and an active session. Arriving with one of the course's lectures in the
+ * URL starts a session on it once the lectures load; stopping leaves it chosen in the setup.
  *
  * @returns The page content.
  */
 export function PracticePage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
+  const [params, setParams] = useSearchParams();
+  const linked = lectureFromUrl(params.get(SEARCH_PARAMS.lecture));
   const lectures = useLectures(course.id);
   const summary = usePracticeSummary(course.id);
   const [options, setOptions] = useState<PracticeOptions>({
     count: DEFAULT_PRACTICE_COUNT,
     lectureId: null,
-    type: null,
+    answerType: null,
   });
   const [round, setRound] = useState<number | null>(null);
   const session = usePracticeSession(course.id, options, round);
+
+  // Developer note: the link is used once and then removed from the URL, so a reload or a
+  // return after "stop" does not start another session. An id that is not one of this course's
+  // lectures (deleted, or from another course) falls back to the setup instead of a 422.
+  useEffect(() => {
+    if (linked === null || !lectures.data) return;
+    if (lectures.data.some((lecture) => lecture.id === linked)) {
+      setOptions((current) => ({ ...current, lectureId: linked }));
+      setRound(Date.now());
+    }
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete(SEARCH_PARAMS.lecture);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [linked, lectures.data, setParams]);
 
   return (
     <div className="kh-page">
@@ -70,90 +96,5 @@ export function PracticePage() {
         </QueryState>
       )}
     </div>
-  );
-}
-
-interface PracticeSessionProps {
-  courseId: number;
-  questions: PracticeQuestion[];
-  onRestart: () => void;
-  onExit: () => void;
-}
-
-/**
- * Walk through the session's questions one by one, then show the score.
- *
- * @param props Questions and navigation handlers.
- * @returns The current question or the final score.
- */
-function PracticeSession({ courseId, questions, onRestart, onExit }: PracticeSessionProps) {
-  const { t } = useTranslation();
-  const notify = useNotify();
-  const answer = useAnswerQuestion(courseId);
-  const [position, setPosition] = useState(0);
-  const [results, setResults] = useState<Record<number, AttemptResult>>({});
-
-  if (questions.length === 0) {
-    return (
-      <Stack gap="xs" align="flex-start">
-        <Text c="dimmed">{t("practice.noQuestions")}</Text>
-        <UnstyledButton className="kh-text-action" onClick={onExit}>
-          {t("practice.back")}
-        </UnstyledButton>
-      </Stack>
-    );
-  }
-
-  if (position >= questions.length) {
-    const correct = Object.values(results).filter((r) => r.correct).length;
-    return (
-      <Stack align="flex-start">
-        <Title order={2}>{t("practice.done")}</Title>
-        <Text size="lg">{t("practice.score", { correct, total: questions.length })}</Text>
-        <Group>
-          <Button onClick={onRestart}>{t("practice.again")}</Button>
-          <Button variant="default" onClick={onExit}>
-            {t("practice.back")}
-          </Button>
-        </Group>
-      </Stack>
-    );
-  }
-
-  const question = questions[position];
-  const result = results[question.id] ?? null;
-  return (
-    <Stack>
-      <Group justify="space-between">
-        <Text size="sm" c="dimmed" className="kh-figures">
-          {t("practice.progress", { current: position + 1, total: questions.length })}
-        </Text>
-        <UnstyledButton className="kh-text-action" onClick={onExit}>
-          {t("practice.stop")}
-        </UnstyledButton>
-      </Group>
-      <Progress value={(position / questions.length) * PERCENT} size="xs" aria-hidden />
-      <QuestionCard
-        // Remount per question so a flashcard starts hidden and no option is pre-selected.
-        key={question.id}
-        question={question}
-        result={result}
-        sending={answer.isPending}
-        onAnswer={(body) =>
-          answer.mutate(
-            { questionId: question.id, answer: body },
-            {
-              onSuccess: (graded) => setResults((all) => ({ ...all, [question.id]: graded })),
-              onError: notify.error,
-            },
-          )
-        }
-      />
-      {result && (
-        <Button onClick={() => setPosition((p) => p + 1)} className="kh-self-end">
-          {position + 1 < questions.length ? t("practice.next") : t("practice.finish")}
-        </Button>
-      )}
-    </Stack>
   );
 }

@@ -1,0 +1,167 @@
+/**
+ * One part of a question: its label, prompt and points, the input for its answer type, and
+ * after checking, how it scored. A part with sub-parts shows them in order instead.
+ */
+import { Text } from "@mantine/core";
+import { useTranslation } from "react-i18next";
+import { ANSWER_TYPE } from "../../api/generated";
+import type { GradingProblem, PartResult, PracticePart } from "../../api/types";
+import { formatPoints } from "../../lib/format";
+import { EMPTY_DRAFT, type PartDraft } from "../../lib/practice";
+import { dirOf } from "../../lib/text";
+import { ChoiceInput } from "./ChoiceInput";
+import { FinalInput } from "./FinalInput";
+import { RubricCheck } from "./RubricCheck";
+
+interface PartCardProps {
+  part: PracticePart;
+  drafts: Record<string, PartDraft>;
+  /** Results by part id once checked, or null before. */
+  results: Record<string, PartResult> | null;
+  /** The part the server could not grade and why, or null. */
+  problem: GradingProblem | null;
+  /** Locks choice and final inputs (sending, or already checked). */
+  disabled: boolean;
+  /** Locks rubric ticks (saving, or already saved). */
+  ticksLocked: boolean;
+  onDraft: (partId: string, change: Partial<PartDraft>) => void;
+}
+
+/**
+ * The answer input that fits a leaf part.
+ *
+ * @param props See PartCardProps, plus the part's grading error text.
+ * @returns The input, or nothing for an unknown answer type.
+ */
+function PartInput({
+  part,
+  drafts,
+  results,
+  error,
+  disabled,
+  ticksLocked,
+  onDraft,
+}: PartCardProps & { error: string | null }) {
+  const draft = drafts[part.id] ?? EMPTY_DRAFT;
+  const result = results?.[part.id] ?? null;
+  switch (part.answer_type) {
+    case ANSWER_TYPE.CHOICE:
+      return (
+        <ChoiceInput
+          partId={part.id}
+          options={part.options ?? []}
+          chosen={draft.chosen}
+          result={result}
+          disabled={disabled}
+          onChoose={(chosen) => onDraft(part.id, { chosen })}
+        />
+      );
+    case ANSWER_TYPE.FINAL:
+      return part.final_format ? (
+        <FinalInput
+          format={part.final_format}
+          value={draft.value}
+          result={result}
+          error={error}
+          disabled={disabled}
+          onChange={(value) => onDraft(part.id, { value })}
+        />
+      ) : null;
+    case ANSWER_TYPE.RUBRIC:
+      return (
+        <RubricCheck
+          result={result}
+          // Once saved, the ticks shown are the ones the server graded.
+          ticked={result?.answered ? (result.ticked ?? []) : draft.ticked}
+          disabled={ticksLocked}
+          onToggle={(itemId) =>
+            onDraft(part.id, {
+              ticked: draft.ticked.includes(itemId)
+                ? draft.ticked.filter((id) => id !== itemId)
+                : [...draft.ticked, itemId],
+            })
+          }
+        />
+      );
+    default:
+      return null;
+  }
+}
+
+/**
+ * How a checked leaf part scored, and its explanation.
+ *
+ * @param props The part's result.
+ * @returns The outcome line.
+ */
+function PartOutcome({ result }: { result: PartResult }) {
+  const { t } = useTranslation();
+  const verdict = !result.counted
+    ? t("practice.notCounted")
+    : result.correct
+      ? t("practice.right")
+      : t("practice.wrong");
+  // A part left out by choose_k is neither right nor wrong for the score, so it stays neutral.
+  const tone = !result.counted ? "kh-muted" : result.correct ? "" : "kh-error";
+  return (
+    <>
+      <Text size="sm" className={`kh-figures ${tone}`.trim()}>
+        {t("practice.outcome", {
+          verdict,
+          earned: formatPoints(result.earned),
+          points: formatPoints(result.points),
+        })}
+      </Text>
+      {result.explanation && (
+        <Text className="kh-answer" dir={dirOf(result.explanation)}>
+          {result.explanation}
+        </Text>
+      )}
+    </>
+  );
+}
+
+/**
+ * A part block, recursing once into sub-parts.
+ *
+ * @param props See PartCardProps.
+ * @returns The part.
+ */
+export function PartCard(props: PartCardProps) {
+  const { t } = useTranslation();
+  const { part, results, problem } = props;
+  const result = results?.[part.id];
+  const error = problem?.part_id === part.id ? t(`practice.gradingError.${problem.code}`) : null;
+  return (
+    <section className="kh-part" aria-label={t("practice.partLabel", { label: part.label })}>
+      <header className="kh-part-head">
+        <span className="kh-part-label">{part.label}</span>
+        {part.prompt && (
+          <Text fw={500} dir={dirOf(part.prompt)} className="kh-part-prompt">
+            {part.prompt}
+          </Text>
+        )}
+        <span className="kh-figures kh-muted">
+          {t("practice.points", { points: formatPoints(part.points) })}
+        </span>
+      </header>
+      {part.sub_parts?.length ? (
+        <div className="kh-sub-parts">
+          {part.sub_parts.map((sub) => (
+            <PartCard key={sub.id} {...props} part={sub} />
+          ))}
+        </div>
+      ) : (
+        <>
+          <PartInput {...props} error={error} />
+          {error && part.answer_type !== ANSWER_TYPE.FINAL && (
+            <Text size="sm" className="kh-error" role="alert">
+              {error}
+            </Text>
+          )}
+          {result && <PartOutcome result={result} />}
+        </>
+      )}
+    </section>
+  );
+}

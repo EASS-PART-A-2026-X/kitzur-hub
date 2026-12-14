@@ -1,14 +1,7 @@
 /**
  * Shared API payloads for component tests.
  */
-import type {
-  Course,
-  Lecture,
-  LectureDetail,
-  Material,
-  PracticeQuestion,
-  Task,
-} from "../src/api/types";
+import type { Course, Lecture, LectureDetail, Material, Task } from "../src/api/types";
 
 export const COURSE: Course = {
   id: 1,
@@ -60,26 +53,4 @@ export const MATERIAL: Material = {
   page_count: 6,
   char_count: 10492,
   created_at: "2026-11-01T10:00:00Z",
-};
-
-export const MCQ: PracticeQuestion = {
-  id: 21,
-  course_id: 1,
-  lecture_id: 5,
-  type: "mcq",
-  prompt: "איזה קוד מחזירה מחיקה מוצלחת?",
-  options: ["200", "201", "204", "404"],
-  answer: null,
-  attempt_count: 0,
-};
-
-export const FLASHCARD: PracticeQuestion = {
-  id: 22,
-  course_id: 1,
-  lecture_id: 5,
-  type: "flashcard",
-  prompt: "מהי תבנית PARD?",
-  options: [],
-  answer: "Problem, Actions, Result, Desired",
-  attempt_count: 0,
 };

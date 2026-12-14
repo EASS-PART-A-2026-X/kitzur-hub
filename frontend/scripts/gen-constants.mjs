@@ -10,8 +10,14 @@ const SPEC = "openapi.json";
 const OUT = "src/api/generated.ts";
 /** Request body schemas whose limits the forms check before sending. */
 const REQUEST_SUFFIXES = ["Create", "Update"];
-/** Unions whose member tags become a value list: name -> [schema, property, tag]. */
-const UNIONS = { JobEventType: ["JobEventPublic", "data", "type"] };
+/**
+ * Unions whose member tags become a value list: name -> [schema, property, tag]. The property
+ * holds the union itself or a list of it.
+ */
+const UNIONS = {
+  JobEventType: ["JobEventPublic", "data", "type"],
+  StimulusKind: ["QuestionPublic", "stimuli", "kind"],
+};
 /** Limit keywords copied per property. */
 const LIMIT_KEYS = ["maxLength", "maximum"];
 
@@ -61,7 +67,8 @@ for (const [name, schema] of Object.entries(schemas)) {
 }
 
 for (const [name, [schemaName, property, tag]] of Object.entries(UNIONS)) {
-  const members = schemas[schemaName].properties[property].oneOf.map(resolve);
+  const union = schemas[schemaName].properties[property];
+  const members = (union.oneOf ?? union.items.oneOf).map(resolve);
   emitEnum(
     name,
     members.map((member) => member.properties[tag].const),
