@@ -33,7 +33,8 @@ const dark: MantineColorsTuple = [
   "#08090A",
 ];
 
-const radius = "4px";
+// Mantine reads the radius from the design tokens, so tokens.css stays the one place for sizes.
+const radius = "var(--kh-radius)";
 const noShadow = { defaultProps: { shadow: undefined } };
 
 export const theme = createTheme({
