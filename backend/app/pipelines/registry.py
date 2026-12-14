@@ -6,6 +6,7 @@ from datetime import timedelta
 
 from sqlalchemy import Engine
 
+from app import messages
 from app.ai_client import AIClient
 from app.events import (
     AnswerSaved,
@@ -69,7 +70,7 @@ class Context:
             LeaseLost: If the worker's lease is no longer active.
         """
         if self.clock() > self.lease.started_at + timedelta(seconds=self.timeout_seconds):
-            raise JobError(FailureReason.TIMEOUT, "Job timed out", retryable=False)
+            raise JobError(FailureReason.TIMEOUT, messages.JOB_TIMED_OUT, retryable=False)
         record_event(self.engine, self.lease, data, self.settings, self.clock)
 
 

@@ -26,7 +26,7 @@ Each folder has one job so UI components stay clean and easy to test:
 
 ## Ask the lecture
 
-- **Ask tab (`pages/AskTab.tsx`):** Sits next to "הרצאות". The student asks across all lectures or one (`?lectureId=` prefills it). Submit stays disabled while a course question is queued or running, so impatient clicks never start a second paid AI job.
+- **Ask tab (`pages/AskPage.tsx`):** Sits next to "הרצאות". The student asks across all lectures or one (`?lectureId=` prefills it). Submit stays disabled while a course question is queued or running, so impatient clicks never start a second paid AI job.
 - **Live progress (`useJobEvents` in `hooks/useAskLecture.ts`):** Opens an `EventSource` on `/api/jobs/{id}/events`. The backend sends named events, so each type has its own listener (`onmessage` would see nothing). Only measured facts are shown (segments found, characters received), never a fake percentage. A new `attempt_started` clears the failed attempt's steps, and `chars_received` updates in place.
 - **Reload reconnect:** The running job is read from `GET /jobs`, not kept in local state, so a reload or a second tab reconnects and the stream replays every stored event. If the browser gives up on the stream (nginx `502` during a restart), the hook refetches and reopens it after a short wait.
 - **Transcript deep links:** Citation chips (`▶ MM:SS`) open `/lectures/:id?seg=<index>`; `?t=<seconds>` picks the block at that time. `LecturePage` renders enough blocks to reach the target (even past the first 200), clears the search, scrolls to it and highlights it (`data-highlighted="true"`).

@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE_MAX = 300
 TEST_MAX = 400
 COMPONENT_MAX = 200
+COMPONENT_SUFFIX = ".tsx"
 CHECKED_SUFFIXES = (".py", ".ts", ".tsx")
 TEST_DIRS = frozenset({"tests", "e2e"})
 TEST_SUFFIXES = (".test.ts", ".test.tsx")
@@ -53,7 +54,7 @@ def limit_for(path: Path) -> int | None:
             return None
     if TEST_DIRS.intersection(parts) or path.name.endswith(TEST_SUFFIXES):
         return TEST_MAX
-    if path.suffix == ".tsx":
+    if path.suffix == COMPONENT_SUFFIX:
         return COMPONENT_MAX
     return SOURCE_MAX
 

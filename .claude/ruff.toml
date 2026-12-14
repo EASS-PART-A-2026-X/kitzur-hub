@@ -1,0 +1,2 @@
+# Claude Code hooks use the backend's Ruff rules, like the repo scripts.
+extend = "../backend/pyproject.toml"

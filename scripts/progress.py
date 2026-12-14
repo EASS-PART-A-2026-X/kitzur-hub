@@ -16,6 +16,7 @@ import datetime as dt
 import json
 import re
 import sys
+from enum import StrEnum
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,7 +28,21 @@ DATA_BLOCK = re.compile(
     r'(<script type="application/json" id="progress">\n)(.*?)(\n</script>)', re.DOTALL
 )
 README_BLOCK = re.compile(r"(<!-- progress:start -->\n)(.*?)(\n<!-- progress:end -->)", re.DOTALL)
-STATUSES = ("todo", "in_progress", "done", "blocked")
+
+
+class Status(StrEnum):
+    """A stage's state in the tracker."""
+
+    TODO = "todo"
+    IN_PROGRESS = "in_progress"
+    DONE = "done"
+    BLOCKED = "blocked"
+
+
+STATUSES = tuple(Status)
+# Commands accepted in place of a stage id.
+NEXT_COMMAND = "next"
+SYNC_COMMAND = "sync"
 
 
 def replace_block(path: Path, block: re.Pattern, body: str) -> None:
@@ -54,19 +69,19 @@ def summary(stages: list[dict]) -> str:
     Returns:
         One Markdown line.
     """
-    done = sum(s["status"] == "done" for s in stages)
+    done = sum(s["status"] == Status.DONE for s in stages)
     pct = round(100 * done / len(stages)) if stages else 0
     badge = f"![progress](https://img.shields.io/badge/progress-{pct}%25%20%28{done}%2F{len(stages)}%29-2f9e44)"
     phases = dict.fromkeys(s["phase"] for s in stages)
     per_phase = " · ".join(
-        f"{p} {sum(s['status'] == 'done' for s in stages if s['phase'] == p)}"
+        f"{p} {sum(s['status'] == Status.DONE for s in stages if s['phase'] == p)}"
         f"/{sum(s['phase'] == p for s in stages)}"
         for p in phases
     )
-    current = next((s for s in stages if s["status"] == "in_progress"), None) or next(
-        (s for s in stages if s["status"] != "done"), None
+    current = next((s for s in stages if s["status"] == Status.IN_PROGRESS), None) or next(
+        (s for s in stages if s["status"] != Status.DONE), None
     )
-    now = f" · {'now' if current and current['status'] == 'in_progress' else 'next'}: "
+    now = f" · {'now' if current and current['status'] == Status.IN_PROGRESS else 'next'}: "
     now += f"{current['id']} {current['title']}" if current else "all done"
     return f"[{badge}](docs/progress.html) {per_phase}{now}"
 
@@ -110,11 +125,11 @@ def main() -> None:
     if args.stage is None:
         print("\n".join(line(s) for s in stages))
         return
-    if args.stage == "next":
-        pending = next((s for s in stages if s["status"] != "done"), None)
+    if args.stage == NEXT_COMMAND:
+        pending = next((s for s in stages if s["status"] != Status.DONE), None)
         print(line(pending) if pending else "all stages done")
         return
-    if args.stage == "sync":
+    if args.stage == SYNC_COMMAND:
         save(data)
         return
 

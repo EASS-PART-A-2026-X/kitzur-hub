@@ -7,6 +7,7 @@ from kitzur_contracts.ai_stream import (
 )
 from kitzur_contracts.enums import AnswerMode
 
+from app import messages
 from app.ai_client import AIServiceBadOutput, AIServiceUnavailable
 from app.events import (
     AIRequestSent,
@@ -47,11 +48,11 @@ def general_answer(ctx: Context) -> PipelineResult:
                     answer = item.answer
     except AIServiceUnavailable as exc:
         raise JobError(
-            FailureReason.AI_UNAVAILABLE, "AI service unavailable", retryable=True
+            FailureReason.AI_UNAVAILABLE, messages.AI_UNAVAILABLE, retryable=True
         ) from exc
     except AIServiceBadOutput as exc:
         raise JobError(
-            FailureReason.AI_BAD_OUTPUT, "AI service returned invalid output", retryable=False
+            FailureReason.AI_BAD_OUTPUT, messages.AI_INVALID_OUTPUT, retryable=False
         ) from exc
     finally:
         ai.close()

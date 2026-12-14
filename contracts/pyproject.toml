@@ -17,7 +17,7 @@ module-root = ""
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
-    "ruff>=0.17.6",
+    "ruff>=0.17.7",
 ]
 
 [tool.pytest.ini_options]
@@ -29,19 +29,33 @@ line-length = 100
 target-version = "py314"
 
 [tool.ruff.lint]
-# Same rules as the backend and the AI service; D: docstrings everywhere (project hard rule).
-# R4 gates: PLR2004 magic numbers, PLR0913 argument count, C901 complexity, S101 assert,
-# ERA commented-out code.
-select = ["E", "F", "I", "UP", "B", "SIM", "D", "RUF", "PLR2004", "PLR0913", "C901", "S101", "ERA"]
+# D: docstrings everywhere (hard rule 3). TID251 bans typing.Any (Code standard 4). PLR2004 with
+# strings (below) catches bare literals in comparisons (Code standard 1). PGH004 + RUF100: every
+# noqa names a live rule. PLR0913, C901, S101, ERA: the R4 guards.
+select = [
+    "E", "F", "I", "UP", "B", "SIM", "D", "RUF",
+    "TID251", "PLR2004", "PGH004",
+    "PLR0913", "C901", "S101", "ERA",
+]
+# UP037: SQLModel relationships need quoted forward references ("Lecture").
 # RUF001-003: Hebrew letters are flagged as look-alikes of Latin ones.
-ignore = ["D203", "D213", "RUF001", "RUF002", "RUF003"]
+ignore = ["D203", "D213", "UP037", "RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
+[tool.ruff.lint.pylint]
+# Code standard 1: a bare string in a comparison is as magic as a bare number.
+allow-magic-value-types = []
+
 [tool.ruff.lint.mccabe]
 max-complexity = 10
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"typing.Any".msg = "Code standard 4: use a Pydantic model or a precise type. A framework boundary needs `# noqa: TID251 - <why>` and counts toward the suppression budget"
+
 [tool.ruff.lint.per-file-ignores]
-# Tests compare against literal values and use assert by design.
-"tests/**" = ["PLR2004", "S101", "C901"]
+# Tests and frozen migrations are exempt from the magic-value, assert and Any rules (decision I).
+"tests/**" = ["PLR2004", "S101", "C901", "TID251"]
+"**/migrations/versions/**" = ["PLR2004", "TID251", "ERA"]
+"**/routers/**" = ["PLR0913"]

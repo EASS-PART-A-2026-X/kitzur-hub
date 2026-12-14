@@ -1,4 +1,5 @@
-# Basic CI: every service's tests and linters, plus the repo style rule.
+# CI runs scripts/check_all.sh, section by section: the same script agents and people run locally,
+# so CI and "done" can never mean different commands (scripts/tests/test_tool_config.py enforces it).
 # Runs offline from the model's point of view: AI_MODEL stays "test" and no secret is used.
 name: ci
 
@@ -18,9 +19,6 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2
@@ -29,18 +27,10 @@ jobs:
           cache-dependency-glob: |
             backend/uv.lock
             contracts/pyproject.toml
-      - run: uv sync --locked
-      - run: uv run pytest
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - name: OpenAPI schema matches the code (backend rule 4)
-        run: uv run python -m scripts.export_openapi && git diff --exit-code ../frontend/openapi.json
+      - run: scripts/check_all.sh backend
 
   ai-service:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ai-service
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2
@@ -49,32 +39,20 @@ jobs:
           cache-dependency-glob: |
             ai-service/uv.lock
             contracts/pyproject.toml
-      - run: uv sync --locked
-      - run: uv run pytest
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
+      - run: scripts/check_all.sh ai-service
 
   contracts:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: contracts
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: contracts/uv.lock
-      - run: uv sync --locked
-      - run: uv run pytest
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
+      - run: scripts/check_all.sh contracts
 
   frontend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.2.0
@@ -82,24 +60,37 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-      - name: API types match openapi.json
-        run: npm run gen:api && git diff --exit-code src/api/schema.d.ts src/api/generated.ts
+      - run: scripts/check_all.sh frontend
 
-  style:
+  repo:
+    # Em dash, file length, Python standards, suppression budget, docs drift, Ruff on scripts/.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2
-      - run: python3 scripts/check_no_em_dash.py
-      - name: File length limits (code standard 6)
-        run: python3 scripts/check_file_length.py
-      # Versions match backend/uv.lock, so the repo scripts are checked like the services.
-      - name: Repo script lint (same Ruff rules as the services)
-        run: uvx ruff@0.17.2 check scripts && uvx ruff@0.17.2 format --check scripts
-      - name: Repo script tests (length checker, shared Ruff rules)
-        run: uvx pytest@9.1.1 -W error scripts/tests
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+        working-directory: backend
+      - run: scripts/check_all.sh repo
+
+  e2e:
+    # Real CSS in a real browser: visible states (e2e/ui-states.spec.ts) that jsdom cannot see.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: uv sync --locked
+        working-directory: backend
+      - run: npm ci && npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: scripts/check_all.sh e2e

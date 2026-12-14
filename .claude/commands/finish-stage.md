@@ -4,7 +4,9 @@ argument-hint: <stage id>
 ---
 Finish stage $ARGUMENTS. Report only failures in detail.
 
-1. Run every check from `AGENTS.md` "Before finishing any stage" that applies to the changed folders.
+1. Run `scripts/check_all.sh` (and `scripts/check_all.sh e2e` if `frontend/` changed). Quote its last
+   line in the summary. If it fails, fix the code; if a rule seems wrong, ask the owner (hard rule 10).
+   Never substitute another command.
 2. If the UI changed, look at it in a browser (desktop and phone width).
 3. New decision made? Append one line to `docs/decisions.md`. A new mistake worth a rule? Add a row to "Lessons learned" in `AGENTS.md`.
 4. If the stage changed what is left, update `docs/plan.md`.

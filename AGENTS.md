@@ -39,6 +39,16 @@ owner's local course guide (gitignored); it mirrors the tracker but is not neede
 9. No AI attribution anywhere in Git: no co-author lines, session links or "generated with" footers in
    commits or PRs. The `commit-msg` hook rejects them (enable once per clone:
    `git config core.hooksPath scripts/hooks`).
+10. Standards belong to the owner. An agent never relaxes, narrows or reinterprets a rule in this
+    file, a lint config, a Biome plugin, a check script or the suppression budget, and never declares
+    an exception on its own ("local unions may stay literals", "tests are exempt", "this cast is
+    fine"). When a rule looks wrong or costly, stop and ask the owner: the rule, the code it blocks,
+    the options. Until he answers, the code follows the rule. Edits to gate files, to these Hard rules
+    or the Code standards, and every new suppression go through the owner's permission prompt (the
+    PreToolUse hook in `.claude/hooks/guard_tool_use.py` asks).
+11. "Done" means `scripts/check_all.sh` passed, run exactly as written (plus `scripts/check_all.sh e2e`
+    when `frontend/` changed). A different command (`tsc -p`, one test file, `uvx ...`) is not a
+    check. The stage summary quotes the script's last line.
 
 ## Code standards (all services, no exceptions)
 Set by the owner after the 2026-12-13 review (`docs/reviews/2026-12-13-code-review.md`).
@@ -126,8 +136,11 @@ Code that breaks one of these is not done, even when tests pass.
 ## Commands
 Whole stack: `docker compose up --build --wait`, then http://localhost:8501 (API on :8000).
 
-Repo checks (from the root): `python3 scripts/check_no_em_dash.py`, `python3 scripts/check_file_length.py`,
-`uvx ruff@0.17.2 check scripts`, `uvx pytest@9.1.1 -W error scripts/tests`.
+Every check CI runs (from the root): `scripts/check_all.sh` (about 25 s), one section with
+`scripts/check_all.sh backend|ai-service|contracts|frontend|repo|e2e`, or `scripts/check_all.sh fast`
+(lint, types and repo checks only, about 5 s: the Stop hook and the pre-commit hook run it).
+The repo section runs the em dash, file length, Python standards, suppression budget and docs
+reference checks, plus Ruff and pytest on `scripts/` and `.claude/hooks/`.
 
 Frontend (from `frontend/`): `npm ci`, `npm run dev` (http://localhost:5173, proxies `/api` to :8000),
 `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run e2e`
@@ -153,12 +166,11 @@ Running inside a Linux VM against a macOS checkout? Keep the venv out of the rep
 separate copy: macOS and Linux need different native binaries.
 
 ## Before finishing any stage
-1. Backend and AI service: pytest and ruff pass. Frontend: tests, lint, typecheck and build pass.
-2. `python3 scripts/check_no_em_dash.py` and `python3 scripts/check_file_length.py` pass (CI runs both,
-   plus `uvx ruff@0.17.2 check scripts` and `uvx pytest@9.1.1 -W error scripts/tests`).
-3. UI changes were looked at in a real browser (desktop and phone width), not only in tests.
-4. The stage summary says what was done, how, what to understand, and what was not verified.
-5. `python3 scripts/progress.py <id> done --note "..."`; new decisions appended to `docs/decisions.md`;
+1. `scripts/check_all.sh` passes (the same commands CI runs). If `frontend/` changed, also
+   `scripts/check_all.sh e2e`, and a visible state change adds a test in `e2e/ui-states.spec.ts`.
+2. UI changes were looked at in a real browser (desktop and phone width), not only in tests.
+3. The stage summary says what was done, how, what to understand, and what was not verified.
+4. `python3 scripts/progress.py <id> done --note "..."`; new decisions appended to `docs/decisions.md`;
    `docs/plan.md` updated if what is left changed.
 
 ## Lessons learned (keep adding)
@@ -183,3 +195,5 @@ Each one cost time once. Turn new ones into a rule here.
 | Manual Docker verification of R1 sent two questions to the paid model because the local `.env` sets `OPENROUTER_API_KEY` | Run verification stacks with `AI_MODEL=test` unless the owner asks for the real model |
 | R1's adoption of pre-Alembic databases passed on a full-schema copy but broke an EX1-era `app.db` that lacked later tables | Test a migration against the oldest real database shape, not only the newest |
 | A rename with `sed 's/\bname\b/...'` silently did nothing on macOS (BSD `sed` has no `\b`) | Do word-boundary renames with `perl -pi`, then grep that the old name is gone |
+| An agent called a stage done after `tsc -p .` (CI runs `tsc -b`) and ruled that local unions may stay literals | One entry point (`scripts/check_all.sh`), a Stop hook that runs it, and hard rule 10: relaxing a standard is the owner's call |
+| R3 moved texts by Ruff's EM rules, which miss a text passed through a helper; review still found 11 | A gate is proven on the old code it should have caught (`scripts/check_python_standards.py` found them all) |

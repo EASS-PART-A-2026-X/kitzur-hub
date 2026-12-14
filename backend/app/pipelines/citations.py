@@ -6,6 +6,7 @@ from kitzur_contracts.ai_stream import (
 from kitzur_contracts.limits import MAX_CITATIONS
 from kitzur_contracts.quotes import grounded_quote
 
+from app import messages
 from app.events import (
     FailureReason,
 )
@@ -44,7 +45,7 @@ def validate_lecture_result(
         if not (raw.general_answer and raw.general_answer.strip()):
             raise JobError(
                 FailureReason.AI_BAD_OUTPUT,
-                "Unsupported answer missing general fallback",
+                messages.UNSUPPORTED_NO_FALLBACK,
                 retryable=False,
             )
         return AskLectureResult(
@@ -54,7 +55,7 @@ def validate_lecture_result(
     if not (raw.answer and raw.answer.strip()) or not 1 <= len(raw.citations) <= MAX_CITATIONS:
         raise JobError(
             FailureReason.AI_BAD_OUTPUT,
-            f"Supported answer needs text and 1 to {MAX_CITATIONS} citations",
+            messages.SUPPORTED_NEEDS_CITATIONS.format(limit=MAX_CITATIONS),
             retryable=False,
         )
     resolved: list[CitationPublic] = []
@@ -65,7 +66,7 @@ def validate_lecture_result(
         if seg is None:
             raise JobError(
                 FailureReason.INVALID_CITATION,
-                f"Citation references unknown segment {citation.segment_ref!r}",
+                messages.UNKNOWN_SEGMENT.format(ref=citation.segment_ref),
                 retryable=False,
             )
         key = (seg.lecture_id, seg.seg_index)
@@ -90,7 +91,7 @@ def validate_lecture_result(
     if not resolved:
         raise JobError(
             FailureReason.INVALID_CITATION,
-            "No citation quote appears in its excerpt",
+            messages.NO_GROUNDED_QUOTE,
             retryable=False,
         )
     return AskLectureResult(

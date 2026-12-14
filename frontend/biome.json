@@ -82,12 +82,7 @@
     {
       "includes": ["src/api/generated.ts"],
       "linter": {
-        "rules": {
-          "style": {
-            "noMagicNumbers": "off",
-            "noExcessiveLinesPerFile": "off"
-          }
-        }
+        "enabled": false
       }
     }
   ]

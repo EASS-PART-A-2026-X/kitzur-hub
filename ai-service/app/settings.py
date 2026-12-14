@@ -13,6 +13,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 OFFLINE_MODEL = "test"
 # Pydantic AI needs a provider prefix; OpenRouter slugs are written without one.
 OPENROUTER_PREFIX = "openrouter:"
+# "provider:model" names a provider; a bare "vendor/model" is an OpenRouter model id.
+PROVIDER_SEPARATOR = ":"
+VENDOR_SEPARATOR = "/"
 # Reasoning models bill reasoning tokens inside max_tokens; "low" leaves room for the answer.
 REASONING_EFFORT = "low"
 
@@ -38,7 +41,7 @@ def resolve_model_name(raw: str | None) -> str:
     name = (raw or "").strip()
     if not name or name == OFFLINE_MODEL:
         return OFFLINE_MODEL
-    if ":" not in name and "/" in name:
+    if PROVIDER_SEPARATOR not in name and VENDOR_SEPARATOR in name:
         return f"{OPENROUTER_PREFIX}{name}"
     return name
 

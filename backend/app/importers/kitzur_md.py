@@ -20,6 +20,8 @@ TITLE = re.compile(r"^#\s+(.+)$")
 DATE = re.compile(r"^-\s*\*\*תאריך:\*\*\s*(.+)$")
 LENGTH = re.compile(r"^-\s*\*\*אורך:\*\*\s*([\d:]+)\s*$")
 KITZUR_DEFAULT_TITLE = "הקלטת שיעור"
+# A Markdown horizontal rule between blocks; it is layout, not transcript text.
+RULE_LINE = "---"
 
 
 def parse(text: str) -> RawTranscript:
@@ -50,7 +52,7 @@ def parse(text: str) -> RawTranscript:
             if segments:
                 segments[-1].end_sec = max(segments[-1].start_sec, start)
             segments.append(RawSegment(start, start, block["name"], block["text"]))
-        elif segments and line and line != "---":
+        elif segments and line and line != RULE_LINE:
             segments[-1].text += f" {line}"
         elif not segments and (match := TITLE.match(line)):
             title = None if match[1].strip() == KITZUR_DEFAULT_TITLE else match[1]

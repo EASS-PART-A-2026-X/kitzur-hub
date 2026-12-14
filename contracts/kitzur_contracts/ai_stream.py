@@ -56,6 +56,7 @@ class LectureAnswerRequest(BaseModel):
         """
         refs = [segment.ref for segment in self.segments]
         if len(refs) != len(set(refs)):
+            # standards: allow inline-message - contracts has no messages module (owner)
             raise ValueError(DUPLICATE_SEGMENT_REFS)
         return self
 

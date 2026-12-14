@@ -1,0 +1,91 @@
+"""Drift tests for tool configuration that lives in more than one place (Code standard 3)."""
+
+import json
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import check_file_length
+
+ROOT = Path(__file__).resolve().parents[2]
+SERVICES = ("backend", "ai-service", "contracts")
+CI = ROOT / ".github" / "workflows" / "ci.yml"
+CHECK_ALL = "scripts/check_all.sh"
+# Setup commands CI may run besides check_all.sh; anything else would be a second check list.
+CI_SETUP = frozenset({"uv sync --locked", "npm ci && npx playwright install --with-deps chromium"})
+BIOME = ROOT / "frontend" / "biome.json"
+EXCLUDE = "!"
+
+
+def ruff_lint(service: str) -> dict[str, object]:
+    """Read one project's ``[tool.ruff]`` table.
+
+    Args:
+        service: Project folder.
+
+    Returns:
+        The table.
+    """
+    data = tomllib.loads((ROOT / service / "pyproject.toml").read_text())
+    return data["tool"]["ruff"]
+
+
+def locked_version(service: str, package: str) -> str:
+    """Read a package's locked version from a project's ``uv.lock``.
+
+    Args:
+        service: Project folder.
+        package: Package name.
+
+    Returns:
+        The version string.
+    """
+    lock = tomllib.loads((ROOT / service / "uv.lock").read_text())
+    return next(p["version"] for p in lock["package"] if p["name"] == package)
+
+
+def test_ruff_rules_match_across_services() -> None:
+    """All three Python projects lint with the same rules, so a rule cannot be on in only one."""
+    first, *rest = (ruff_lint(service) for service in SERVICES)
+    for other in rest:
+        assert other == first
+
+
+def test_ruff_version_matches_across_services() -> None:
+    """The same rules mean the same thing only on the same Ruff version."""
+    versions = {service: locked_version(service, "ruff") for service in SERVICES}
+    assert len(set(versions.values())) == 1, versions
+
+
+def test_ci_runs_only_check_all() -> None:
+    """Every CI step is either setup or ``scripts/check_all.sh <section>``: one list of checks."""
+    runs = re.findall(r"^[ \t]*(?:-[ \t]*)?run:[ \t]*(\S.*)$", CI.read_text(), flags=re.MULTILINE)
+    assert runs
+    for command in runs:
+        assert command.startswith(CHECK_ALL) or command in CI_SETUP, command
+
+
+def test_ci_has_no_unpinned_tools() -> None:
+    """``uvx``/``pipx run``/``npx pkg@latest`` fetch whatever is newest; tools come from locks."""
+    text = CI.read_text()
+    assert not re.search(r"\buvx\b|pipx run|pip install|@latest", text)
+
+
+def test_generated_files_are_skipped_by_every_tool() -> None:
+    """A generated file skipped by the length check is also unlinted by Biome, and vice versa."""
+    config = json.loads(BIOME.read_text())
+    excluded = {
+        Path(entry.removeprefix(EXCLUDE)).parts
+        for entry in config["files"]["includes"]
+        if entry.startswith(EXCLUDE) and entry.endswith((".ts", ".tsx"))
+    }
+    unlinted = {
+        Path(path).parts
+        for override in config.get("overrides", [])
+        if override.get("linter", {}).get("enabled") is False
+        for path in override["includes"]
+    }
+    assert excluded | unlinted == set(check_file_length.GENERATED)

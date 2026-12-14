@@ -11,6 +11,7 @@ from kitzur_contracts.ai_stream import (
 from kitzur_contracts.enums import AnswerMode
 from sqlmodel import Session
 
+from app import messages
 from app.ai_client import AIClient, AIServiceBadOutput, AIServiceUnavailable
 from app.events import (
     AIRequestSent,
@@ -31,8 +32,6 @@ from app.search.retrieve import RetrievedSegment, search_segments
 
 # Excerpts are sent to the model as S1, S2, ...; citations come back with the same refs.
 SEGMENT_REF_PREFIX = "S"
-NO_RESULT = "AI stream ended without a result"
-NO_COURSE = "Lecture question job has no course"
 
 
 def _general_fallback(ctx: Context, ai: AIClient, question: str) -> PipelineResult:
@@ -60,7 +59,7 @@ def _general_fallback(ctx: Context, ai: AIClient, question: str) -> PipelineResu
                 answer = item.answer.strip()
     if not answer:
         raise JobError(
-            FailureReason.AI_BAD_OUTPUT, "General fallback returned no text", retryable=False
+            FailureReason.AI_BAD_OUTPUT, messages.GENERAL_FALLBACK_EMPTY, retryable=False
         )
     return PipelineResult(
         result=AskLectureResult(supported=False, answer=None, citations=[], general_answer=answer),
@@ -108,7 +107,7 @@ def _grounded_answer(
                 raw = item
     if raw is None:
         # The AI client already raises on a stream without a result; this keeps the type honest.
-        raise JobError(FailureReason.AI_BAD_OUTPUT, NO_RESULT, retryable=False)
+        raise JobError(FailureReason.AI_BAD_OUTPUT, messages.AI_NO_RESULT, retryable=False)
     validated, dropped = validate_lecture_result(raw, segment_map)
     return PipelineResult(
         result=validated,
@@ -140,7 +139,7 @@ def ask_lecture(ctx: Context) -> PipelineResult:
     question, lecture_id = job.question, job.lecture_id
     course_id = ctx.lease.course_id
     if course_id is None:
-        raise JobError(FailureReason.CRASH, NO_COURSE, retryable=False)
+        raise JobError(FailureReason.CRASH, messages.QUESTION_JOB_NO_COURSE, retryable=False)
     with Session(ctx.engine) as session:
         hits = search_segments(session, course_id, question, lecture_id=lecture_id)
     ctx.event(SegmentsRetrieved(segments=len(hits), lectures=len({h.lecture_id for h in hits})))
@@ -152,11 +151,11 @@ def ask_lecture(ctx: Context) -> PipelineResult:
         return _grounded_answer(ctx, ai, question, hits)
     except AIServiceUnavailable as exc:
         raise JobError(
-            FailureReason.AI_UNAVAILABLE, "AI service unavailable", retryable=True
+            FailureReason.AI_UNAVAILABLE, messages.AI_UNAVAILABLE, retryable=True
         ) from exc
     except AIServiceBadOutput as exc:
         raise JobError(
-            FailureReason.AI_BAD_OUTPUT, "AI service returned invalid output", retryable=False
+            FailureReason.AI_BAD_OUTPUT, messages.AI_INVALID_OUTPUT, retryable=False
         ) from exc
     finally:
         ai.close()
