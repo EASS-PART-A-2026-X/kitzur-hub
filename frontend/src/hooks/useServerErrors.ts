@@ -18,8 +18,7 @@ export function useServerErrors() {
   const describeError = useErrorMessage();
   const notify = useNotify();
   return useCallback(
-    // biome-ignore lint/suspicious/noExplicitAny: works with any form's value type
-    (form: UseFormReturnType<any>, error: unknown) => {
+    <Values extends object>(form: UseFormReturnType<Values>, error: unknown) => {
       const { fields } = describeError(error);
       const shown = Object.keys(fields).filter((field) => field in form.getValues());
       form.setErrors(Object.fromEntries(shown.map((field) => [field, fields[field]])));

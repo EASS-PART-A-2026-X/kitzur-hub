@@ -11,6 +11,7 @@ import type {
   PracticeSummary,
   QuestionType,
 } from "../api/types";
+import { HTTP_METHOD } from "../config/constants";
 
 /** What the user chose for a practice session. */
 export interface PracticeOptions {
@@ -29,7 +30,7 @@ export function usePracticeSummary(courseId: number) {
   return useQuery({
     queryKey: queryKeys.practice.summary(courseId),
     queryFn: (): Promise<PracticeSummary> =>
-      request("GET", () =>
+      request(HTTP_METHOD.GET, () =>
         api.GET("/courses/{course_id}/practice/summary", {
           params: { path: { course_id: courseId } },
         }),
@@ -61,7 +62,7 @@ export function usePracticeSession(
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     queryFn: (): Promise<PracticeQuestion[]> =>
-      request("GET", () =>
+      request(HTTP_METHOD.GET, () =>
         api.GET("/courses/{course_id}/practice", {
           params: {
             path: { course_id: courseId },
@@ -92,7 +93,7 @@ export function useAnswerQuestion(courseId: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ questionId, answer }: AnswerVars): Promise<AttemptResult> =>
-      request("POST", () =>
+      request(HTTP_METHOD.POST, () =>
         api.POST("/questions/{question_id}/attempts", {
           params: { path: { question_id: questionId } },
           body: answer,

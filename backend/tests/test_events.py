@@ -1,32 +1,18 @@
 """Typed job events: storage round trip, the SSE body, and strict event data."""
 
-from collections.abc import Iterator
-
 import pytest
 from pydantic import ValidationError
 from sqlalchemy import Engine
-from sqlmodel import Session, SQLModel, col, select
+from sqlmodel import Session, col, select
 
-from app.db import make_engine
 from app.events import CharsReceived, FailureReason, JobEventType, RetryScheduled
 from app.job_payloads import GeneralAnswerInput
 from app.models.job import JobEvent, JobEventPublic, JobKind
-from app.queue.enqueue import claim, enqueue
+from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.settings import QueueSettings
-from app.queue.transitions import retry_or_fail
+from app.queue.transitions import Failure, retry_or_fail
 from app.routers.jobs import sse
 from tests.conftest import FakeClock
-
-
-@pytest.fixture
-def engine(db_url: str) -> Iterator[Engine]:
-    """Create a fresh SQLite file engine with tables and dispose it afterwards."""
-    eng = make_engine(db_url)
-    SQLModel.metadata.create_all(eng)
-    try:
-        yield eng
-    finally:
-        eng.dispose()
 
 
 def stored_events(engine: Engine, job_id: int) -> list[JobEvent]:
@@ -39,11 +25,18 @@ def stored_events(engine: Engine, job_id: int) -> list[JobEvent]:
 def test_event_round_trips_through_storage(engine: Engine) -> None:
     """A retry event read back through the public model equals the one written."""
     clock, settings = FakeClock(), QueueSettings()
-    job = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
+    job = enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
+        settings,
+        clock,
+    )
     lease = claim(engine, "w1", settings, clock)
     assert job.id is not None and lease is not None
 
-    retry_or_fail(engine, lease, FailureReason.AI_UNAVAILABLE, "down", True, settings, clock)
+    retry_or_fail(
+        engine, lease, Failure(FailureReason.AI_UNAVAILABLE, "down", True), settings, clock
+    )
 
     last = JobEventPublic.from_row(stored_events(engine, job.id)[-1])
     assert last.data == RetryScheduled(
@@ -55,8 +48,7 @@ def test_sse_body_is_typed(engine: Engine) -> None:
     """The SSE data line parses as a typed public event."""
     job = enqueue(
         engine,
-        JobKind.GENERAL_ANSWER,
-        GeneralAnswerInput(question="q"),
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
         QueueSettings(),
         FakeClock(),
     )

@@ -11,13 +11,109 @@
       "!test-results"
     ]
   },
-  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
   "linter": {
     "rules": {
       "preset": "recommended",
-      "suspicious": { "noExplicitAny": "error" },
-      "security": { "noDangerouslySetInnerHtml": "error" }
+      "suspicious": {
+        "noExplicitAny": "error"
+      },
+      "security": {
+        "noDangerouslySetInnerHtml": "error"
+      },
+      "style": {
+        "noMagicNumbers": "error",
+        "noExcessiveLinesPerFile": {
+          "level": "error",
+          "options": {
+            "maxLines": 300
+          }
+        },
+        "noInlineStyles": "error",
+        "noNonNullAssertion": "error"
+      },
+      "nursery": {
+        "noUnsafeTypeAssertion": "error"
+      }
     }
   },
-  "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always" } }
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "always"
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/**/*.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": {
+                "maxLines": 200
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tests/**", "e2e/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noMagicNumbers": "off",
+            "noExcessiveLinesPerFile": "off"
+          },
+          "nursery": {
+            "noUnsafeTypeAssertion": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/config/constants.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noMagicNumbers": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/api/generated.ts"],
+      "linter": {
+        "enabled": false
+      }
+    }
+  ],
+  "plugins": [
+    {
+      "path": "./biome-plugins/no-string-compare.grit",
+      "includes": ["src/**"]
+    },
+    {
+      "path": "./biome-plugins/no-string-case.grit",
+      "includes": ["src/**"]
+    },
+    {
+      "path": "./biome-plugins/no-inline-style-props.grit",
+      "includes": ["src/**"]
+    },
+    {
+      "path": "./biome-plugins/no-http-method-literal.grit",
+      "includes": ["src/**", "!src/config/constants.ts"]
+    },
+    {
+      "path": "./biome-plugins/no-raw-px.grit",
+      "includes": ["src/**/*.css", "!src/app/tokens.css"]
+    }
+  ]
 }

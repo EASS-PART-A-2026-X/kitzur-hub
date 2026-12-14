@@ -1,16 +1,10 @@
 """Query tokenizing: Hebrew and Latin words minus stop words."""
 
 import re
+from importlib.resources import files
 
-STOP_WORDS = frozenset(
-    {
-        "מה", "מי", "איך", "למה", "מתי", "איפה", "האם", "את", "של", "על", "עם", "אל", "או",
-        "גם", "כי", "אם", "זה", "זו", "זאת", "הוא", "היא", "הם", "הן", "יש", "אין", "לא", "כן",
-        "כל", "רק", "עוד", "כמו", "אבל", "אז", "אני", "אתה", "אנחנו", "עד", "כך", "שם", "לו",
-        "לה", "לי", "לך", "בו", "בה", "בי", "פה", "אך", "אף", "מן", "די", "the", "is", "are",
-        "what", "how", "why", "and", "or", "in", "on", "of", "to", "for", "a", "an",
-    }
-)  # fmt: skip
+# One word per line, UTF-8; read once at import. Edit the file, not this module, to tune them.
+STOP_WORDS = frozenset((files(__package__) / "stop_words.txt").read_text(encoding="utf-8").split())
 
 
 # Geresh and gershayim stay inside Hebrew words (צ'אט, מנכ"ל) instead of splitting them.

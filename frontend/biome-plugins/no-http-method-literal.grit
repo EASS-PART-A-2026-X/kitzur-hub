@@ -1,0 +1,7 @@
+language js
+
+// Code standard 1 (AGENTS.md): HTTP methods are HTTP_METHOD members from config/constants.ts.
+JsStringLiteralExpression() as $lit where {
+  $lit <: r"[\"'](?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)[\"']",
+  register_diagnostic(span=$lit, message="HTTP method as a string literal: use HTTP_METHOD from config/constants.ts (AGENTS.md Code standard 1).")
+}

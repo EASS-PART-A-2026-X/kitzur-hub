@@ -14,7 +14,6 @@ from kitzur_contracts.ai_stream import (
     ValidatorRetry,
 )
 from kitzur_contracts.enums import FailureCode
-from kitzur_contracts.speakers import SPEAKER_LABELS
 from pydantic import BaseModel
 from pydantic_ai import (
     AgentRunResultEvent,
@@ -25,14 +24,18 @@ from pydantic_ai import (
 )
 from pydantic_ai.messages import TextPart, TextPartDelta, ToolCallPart, ToolCallPartDelta
 
+from app import messages
 from app.agents.general import general_agent
 from app.agents.lecture import LectureAgentDeps, lecture_agent
-from app.settings import AI_MODEL
+from app.prompts import lecture_prompt
+from app.settings import get_settings
 
 NDJSON = "application/x-ndjson"
 
 
 # Start of pydantic-ai's message once the output retries (schema or validator) are used up.
+# pydantic-ai exposes no structured field for this; a test runs a real exhaustion
+# (test_exhausted_retries_end_with_error_and_no_result) and fails if the library rewords it.
 OUTPUT_RETRIES_EXHAUSTED = "Exceeded maximum output retries"
 
 
@@ -63,7 +66,7 @@ async def general_answer_events(question: str) -> AsyncIterator[str]:
     Yields:
         NDJSON lines: ``started``, zero or more ``progress``, then ``result`` or ``error``.
     """
-    yield line(Started(model=AI_MODEL))
+    yield line(Started(model=get_settings().ai_model))
     chars = 0
     try:
         async with general_agent.run_stream(question) as run:
@@ -73,22 +76,9 @@ async def general_answer_events(question: str) -> AsyncIterator[str]:
             answer = await run.get_output()
     except Exception:
         logger.exception("general answer run failed")
-        yield line(Failed(detail="model run failed"))
+        yield line(Failed(detail=messages.RUN_FAILED))
         return
     yield line(Result(answer=answer))
-
-
-def lecture_prompt(body: LectureAnswerRequest) -> str:
-    """Format the question and excerpts as compact prompt lines.
-
-    Args:
-        body: The validated question and lecture excerpts.
-
-    Returns:
-        The user prompt, one ``[ref | time | speaker] text`` line per excerpt.
-    """
-    lines = [f"[{s.ref} | {s.time} | {SPEAKER_LABELS[s.speaker]}] {s.text}" for s in body.segments]
-    return f"שאלה: {body.question}\n\nקטעי הרצאה:\n" + "\n".join(lines)
 
 
 def received_chars(event: AgentStreamEvent | AgentRunResultEvent) -> int:
@@ -113,6 +103,30 @@ def received_chars(event: AgentStreamEvent | AgentRunResultEvent) -> int:
     return 0
 
 
+def failure_event(exc: Exception) -> Failed:
+    """Log a failed lecture run and map it to its error event.
+
+    Developer note: only spent output retries mean the model keeps giving rejected answers;
+    retrying the job would pay for that again. Empty, garbled or filtered responses are
+    provider faults that a later attempt can survive. Call it from an ``except`` block, so
+    the log keeps the traceback.
+
+    Args:
+        exc: The exception the run raised.
+
+    Returns:
+        The ``error`` event to stream.
+    """
+    if not isinstance(exc, UnexpectedModelBehavior):
+        logger.exception("lecture answer run failed")
+        return Failed(detail=messages.RUN_FAILED, code=FailureCode.PROVIDER)
+    if exc.message.startswith(OUTPUT_RETRIES_EXHAUSTED):
+        logger.exception("lecture answer failed validation")
+        return Failed(detail=messages.OUTPUT_VALIDATION_FAILED, code=FailureCode.VALIDATION)
+    logger.exception("lecture answer got an unusable model response")
+    return Failed(detail=messages.UNUSABLE_RESPONSE, code=FailureCode.PROVIDER)
+
+
 async def lecture_answer_events(body: LectureAnswerRequest) -> AsyncIterator[str]:
     """Run the grounded lecture agent and yield its stream events.
 
@@ -128,7 +142,7 @@ async def lecture_answer_events(body: LectureAnswerRequest) -> AsyncIterator[str
         NDJSON lines: ``started``, ``progress`` and ``validator_retry`` events, then
         ``result`` or ``error`` (``code="validation"`` once the retries are used up).
     """
-    yield line(Started(model=AI_MODEL))
+    yield line(Started(model=get_settings().ai_model))
     retries: list[ValidatorRetry] = []
     deps = LectureAgentDeps(
         texts={s.ref: s.text for s in body.segments},
@@ -147,20 +161,9 @@ async def lecture_answer_events(body: LectureAnswerRequest) -> AsyncIterator[str
                 if isinstance(event, AgentRunResultEvent):
                     output = event.result.output
         if output is None:
-            raise RuntimeError("run ended without a result")
-    except UnexpectedModelBehavior as exc:
-        # Only spent output retries mean the model keeps giving rejected answers; retrying
-        # the job would pay for that again. Empty, garbled or filtered responses are
-        # provider faults that a later attempt can survive.
-        if exc.message.startswith(OUTPUT_RETRIES_EXHAUSTED):
-            logger.exception("lecture answer failed validation")
-            failure = Failed(detail="model output validation failed", code=FailureCode.VALIDATION)
-        else:
-            logger.exception("lecture answer got an unusable model response")
-            failure = Failed(detail="unusable model response", code=FailureCode.PROVIDER)
-    except Exception:
-        logger.exception("lecture answer run failed")
-        failure = Failed(detail="model run failed", code=FailureCode.PROVIDER)
+            raise RuntimeError(messages.NO_RESULT)
+    except Exception as exc:
+        failure = failure_event(exc)
     else:
         yield line(LectureResult(**output.model_dump()))
         return

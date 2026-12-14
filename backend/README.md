@@ -33,7 +33,7 @@ Instead, the `job` table in SQLite **is** the queue. Three parts split the work 
 1. **`app/queue/` (the only writer of job state):**
    Handles enqueueing, claiming, renewing leases, completing, retrying, sweeping stuck jobs, and queue stats. Nothing else mutates `Job.status` or lease columns.
 2. **`app/pipelines/` (the recipes, listed in `catalog.py`):**
-   Maps each `JobKind` to a function, whether it is safe to retry (`retry_safe`), and its timeout. Each recipe gets a `Context` with `ctx.engine` (for reading course/lecture data) and `ctx.event(...)` (to record real progress steps). When finished, it returns a `PipelineResult` with an optional `on_commit(session)` callback so new domain rows save in the exact same transaction as `Job.DONE`.
+   Maps each `JobKind` to a function, whether it is safe to retry (`retry_safe`), and its timeout. Each recipe gets a `Context` with `ctx.engine` (for reading course/lecture data) and `ctx.event(...)` (to record real progress steps). When finished, it returns a `PipelineResult`, which the worker saves with `Job.DONE`.
 3. **`app/worker.py` (the workers):**
    A fixed pool of daemon threads (`JOB_WORKERS=2` by default) started in the FastAPI lifespan. At most 2 jobs run at once; everything else waits in line.
 
@@ -48,7 +48,7 @@ Instead, the `job` table in SQLite **is** the queue. Three parts split the work 
 4. **Fencing (stopping zombie workers):**
    Before writing an event, finishing, or failing, `queue.py` runs `UPDATE job ... WHERE id=:id AND status='running' AND worker=:worker AND attempt=:attempt` first. If `rowcount == 0`, another worker already took over; `queue.py` raises `LeaseLost` and the stale worker backs off without corrupting the job.
 5. **Finish (`complete`):**
-   Marks the job `done`, runs `on_commit(session)` if present, and appends the final event in one transaction. Either the job and its domain rows all save, or none of them do.
+   Marks the job `done` and appends the final event in one transaction.
 6. **Errors and retries (`retry_or_fail`):**
    - Temporary error (like `ai_unavailable`) on a `retry_safe` pipeline with attempts left (max 3): goes back to `queued` with `available_at = now + 2**attempt` seconds (`2s`, then `4s`). The SSE stream stays open across retries and streams the next attempt.
    - Non-retryable error (bad output, timeout), unexpected crash, or out of attempts: marked `failed`. The worker logs the crash and keeps running for the next job.

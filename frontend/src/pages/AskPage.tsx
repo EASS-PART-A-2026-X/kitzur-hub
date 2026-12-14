@@ -12,6 +12,7 @@ import { AskAnswerCard } from "../components/AskAnswerCard";
 import { JobProgressCard } from "../components/JobProgressCard";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
+import { API_ERROR_KIND, KEY, SEARCH_PARAMS } from "../config/constants";
 import { isActiveJob, useAskJobs, useAskLecture, useJobEvents } from "../hooks/useAskLecture";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useErrorMessage } from "../hooks/useErrorMessage";
@@ -42,12 +43,12 @@ export function AskPage() {
   const progress = useJobEvents(active?.id ?? null);
 
   const lectureList = lectures.data ?? [];
-  const fromUrl = params.get("lectureId");
+  const fromUrl = params.get(SEARCH_PARAMS.lecture);
   const scope =
     picked ?? (lectureList.some((l) => String(l.id) === fromUrl) && fromUrl ? fromUrl : ALL);
   const busy = ask.isPending || active !== null;
   // The server allows one question per course at a time (a second tab may have asked).
-  const conflict = ask.error instanceof ApiError && ask.error.kind === "conflict";
+  const conflict = ask.error instanceof ApiError && ask.error.kind === API_ERROR_KIND.CONFLICT;
   const trimmed = question.trim();
 
   /**
@@ -75,7 +76,7 @@ export function AskPage() {
             value={question}
             onChange={(event) => setQuestion(event.currentTarget.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              if (event.key === KEY.ENTER && !event.shiftKey && !event.nativeEvent.isComposing) {
                 submit(event);
               }
             }}
@@ -96,7 +97,7 @@ export function AskPage() {
                 })),
               ]}
               onChange={setPicked}
-              style={{ flex: 1 }}
+              flex={1}
             />
             <Button type="submit" loading={ask.isPending} disabled={!trimmed || busy}>
               {t("ask.submit")}

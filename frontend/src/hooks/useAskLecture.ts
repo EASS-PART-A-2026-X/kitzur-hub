@@ -4,29 +4,35 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api, jobEventsUrl, request } from "../api/client";
+import { JOB_EVENT_TYPE } from "../api/generated";
 import { queryKeys } from "../api/keys";
 import type { AskJob, AskLectureCreate, Job, JobEventData, JobEventType } from "../api/types";
 import {
   ACTIVE_JOB_STATUSES,
   ASK_HISTORY_LIMIT,
   ASK_JOB_KIND,
+  HTTP_METHOD,
   SSE_RECONNECT_MAX_MS,
   SSE_RECONNECT_MS,
 } from "../config/constants";
+import { isRecord } from "../lib/guards";
 
 /** Event types that end a job's stream; a test checks these and the progress ones cover all. */
-export const TERMINAL_EVENTS = ["answer_saved", "failed"] as const satisfies JobEventType[];
+export const TERMINAL_EVENTS = [
+  JOB_EVENT_TYPE.ANSWER_SAVED,
+  JOB_EVENT_TYPE.FAILED,
+] as const satisfies JobEventType[];
 
 /** Progress event types shown to the user. `heartbeat` is a keepalive and is ignored. */
 export const PROGRESS_EVENTS = [
-  "queued",
-  "attempt_started",
-  "segments_retrieved",
-  "ai_request_sent",
-  "chars_received",
-  "validator_retry",
-  "retry_scheduled",
-  "lease_expired",
+  JOB_EVENT_TYPE.QUEUED,
+  JOB_EVENT_TYPE.ATTEMPT_STARTED,
+  JOB_EVENT_TYPE.SEGMENTS_RETRIEVED,
+  JOB_EVENT_TYPE.AI_REQUEST_SENT,
+  JOB_EVENT_TYPE.CHARS_RECEIVED,
+  JOB_EVENT_TYPE.VALIDATOR_RETRY,
+  JOB_EVENT_TYPE.RETRY_SCHEDULED,
+  JOB_EVENT_TYPE.LEASE_EXPIRED,
 ] as const satisfies JobEventType[];
 
 /** One measured step of the current attempt: a stored progress event's data. */
@@ -70,7 +76,7 @@ export function useAskJobs(courseId: number) {
   return useQuery({
     queryKey: queryKeys.jobs.ask(courseId),
     queryFn: async (): Promise<AskJob[]> => {
-      const jobs = await request("GET", () =>
+      const jobs = await request(HTTP_METHOD.GET, () =>
         api.GET("/jobs", {
           params: {
             query: { course_id: courseId, kind: ASK_JOB_KIND, limit: ASK_HISTORY_LIMIT },
@@ -92,7 +98,7 @@ export function useAskLecture(courseId: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: AskLectureCreate): Promise<Job> =>
-      request("POST", () =>
+      request(HTTP_METHOD.POST, () =>
         api.POST("/courses/{course_id}/ask", { params: { path: { course_id: courseId } }, body }),
       ),
     onSettled: () => client.invalidateQueries({ queryKey: queryKeys.jobs.ask(courseId) }),
@@ -112,8 +118,9 @@ export function useAskLecture(courseId: number) {
  * @returns The new progress.
  */
 function applyStep(progress: JobProgress, step: JobStep): JobProgress {
-  if (step.type === "attempt_started") return { attempt: step.attempt, steps: [step] };
-  const replaceable = step.type === "chars_received" || step.type === "queued";
+  if (step.type === JOB_EVENT_TYPE.ATTEMPT_STARTED) return { attempt: step.attempt, steps: [step] };
+  const replaceable =
+    step.type === JOB_EVENT_TYPE.CHARS_RECEIVED || step.type === JOB_EVENT_TYPE.QUEUED;
   const index = replaceable ? progress.steps.findIndex((s) => s.type === step.type) : -1;
   const steps =
     index >= 0 ? progress.steps.map((s, i) => (i === index ? step : s)) : [...progress.steps, step];
@@ -130,7 +137,7 @@ function applyStep(progress: JobProgress, step: JobStep): JobProgress {
  * @returns True when `value.type` is a progress event type.
  */
 function isStep(value: unknown): value is JobStep {
-  if (typeof value !== "object" || value === null || !("type" in value)) return false;
+  if (!isRecord(value) || !("type" in value)) return false;
   const progress: readonly unknown[] = PROGRESS_EVENTS;
   return progress.includes(value.type);
 }
@@ -144,7 +151,7 @@ function isStep(value: unknown): value is JobStep {
 function parseStep(raw: string): JobStep | null {
   try {
     const body: unknown = JSON.parse(raw);
-    if (typeof body !== "object" || body === null || !("data" in body)) return null;
+    if (!isRecord(body) || !("data" in body)) return null;
     return isStep(body.data) ? body.data : null;
   } catch {
     return null;

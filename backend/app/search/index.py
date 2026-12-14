@@ -1,9 +1,11 @@
 """Keeping the FTS5 search index in sync with stored lectures."""
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, delete, insert
 from sqlmodel import Session, col, select
 
+from app.models.common import saved_id
 from app.models.lecture import Lecture
+from app.search.fts import segment_fts
 
 
 def ensure_search_index(engine: Engine) -> None:
@@ -18,9 +20,7 @@ def ensure_search_index(engine: Engine) -> None:
     with Session(engine) as session:
         indexed = {
             row[0]
-            for row in session.connection().execute(
-                text("SELECT DISTINCT lecture_id FROM segment_fts")
-            )
+            for row in session.connection().execute(select(segment_fts.c.lecture_id).distinct())
         }
         for lecture in session.exec(select(Lecture).where(col(Lecture.id).not_in(indexed))):
             index_lecture(session, lecture)
@@ -34,20 +34,14 @@ def index_lecture(session: Session, lecture: Lecture) -> None:
         session: Open session; the caller commits.
         lecture: Lecture with an assigned id.
     """
-    assert lecture.id is not None
-    delete_lecture_index(session, lecture.id)
+    lecture_id = saved_id(lecture.id, "lecture")
+    delete_lecture_index(session, lecture_id)
     rows = [
-        {"text": seg.text, "course_id": lecture.course_id, "lecture_id": lecture.id, "i": i}
+        {"text": seg.text, "course_id": lecture.course_id, "lecture_id": lecture_id, "seg_index": i}
         for i, seg in enumerate(lecture.segments)
     ]
     if rows:
-        session.connection().execute(
-            text(
-                "INSERT INTO segment_fts (text, course_id, lecture_id, seg_index) "
-                "VALUES (:text, :course_id, :lecture_id, :i)"
-            ),
-            rows,
-        )
+        session.connection().execute(insert(segment_fts), rows)
 
 
 def delete_lecture_index(session: Session, lecture_id: int) -> None:
@@ -57,9 +51,7 @@ def delete_lecture_index(session: Session, lecture_id: int) -> None:
         session: Open session; the caller commits.
         lecture_id: Lecture id.
     """
-    session.connection().execute(
-        text("DELETE FROM segment_fts WHERE lecture_id = :id"), {"id": lecture_id}
-    )
+    session.connection().execute(delete(segment_fts).where(segment_fts.c.lecture_id == lecture_id))
 
 
 def delete_course_index(session: Session, course_id: int) -> None:
@@ -69,6 +61,4 @@ def delete_course_index(session: Session, course_id: int) -> None:
         session: Open session; the caller commits.
         course_id: Course id.
     """
-    session.connection().execute(
-        text("DELETE FROM segment_fts WHERE course_id = :id"), {"id": course_id}
-    )
+    session.connection().execute(delete(segment_fts).where(segment_fts.c.course_id == course_id))

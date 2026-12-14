@@ -12,7 +12,7 @@ from sqlmodel import Session
 from app.job_payloads import GeneralAnswerInput
 from app.main import create_app
 from app.models.job import Job, JobKind, JobStatus
-from app.queue.enqueue import claim, enqueue
+from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.settings import QueueSettings
 from app.routers.jobs import event_stream
 from tests.conftest import COURSE, FakeClock
@@ -32,11 +32,9 @@ def test_list_jobs_filters_by_course_and_status(client: TestClient) -> None:
 
     j1 = enqueue(
         engine,
-        JobKind.GENERAL_ANSWER,
-        GeneralAnswerInput(question="1"),
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1"), course_id=c1),
         settings,
         clock,
-        course_id=c1,
     )
     assert j1.id is not None
     use_ai(client, ai_service(GOOD))
@@ -44,11 +42,9 @@ def test_list_jobs_filters_by_course_and_status(client: TestClient) -> None:
 
     j2 = enqueue(
         engine,
-        JobKind.GENERAL_ANSWER,
-        GeneralAnswerInput(question="2"),
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2"), course_id=c2),
         settings,
         clock,
-        course_id=c2,
     )
     assert j2.id is not None
     use_ai(client, ai_service(ndjson({"type": "started", "model": "m"})))
@@ -56,13 +52,16 @@ def test_list_jobs_filters_by_course_and_status(client: TestClient) -> None:
 
     j3 = enqueue(
         engine,
-        JobKind.GENERAL_ANSWER,
-        GeneralAnswerInput(question="3"),
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="3"), course_id=c1),
         settings,
         clock,
-        course_id=c1,
     )
-    j4 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="4"), settings, clock)
+    j4 = enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="4")),
+        settings,
+        clock,
+    )
     assert j3.id is not None and j4.id is not None
 
     all_jobs = client.get("/jobs").json()

@@ -7,10 +7,11 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Response
+from fastapi import status as http_status
 from sqlalchemy import case, func
 from sqlmodel import Session, col, select
 
-from app.deps import Limit, Offset, SessionDep, get_or_404
+from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
 from app.models.course import Course, CourseCreate, CoursePublic, CourseUpdate
 from app.models.lecture import Lecture
 from app.models.task import Task, TaskStatus
@@ -71,13 +72,15 @@ def with_counts(session: Session, courses: list[Course]) -> list[CoursePublic]:
 
 
 @router.get("", response_model=list[CoursePublic])
-def list_courses(session: SessionDep, limit: Limit = 50, offset: Offset = 0) -> list[CoursePublic]:
+def list_courses(
+    session: SessionDep, limit: Limit = PAGE_SIZE_DEFAULT, offset: Offset = 0
+) -> list[CoursePublic]:
     """List courses ordered by id."""
     courses = list(session.exec(select(Course).order_by(Course.id).offset(offset).limit(limit)))
     return with_counts(session, courses)
 
 
-@router.post("", response_model=CoursePublic, status_code=201)
+@router.post("", response_model=CoursePublic, status_code=http_status.HTTP_201_CREATED)
 def create_course(body: CourseCreate, session: SessionDep) -> Course:
     """Create a course."""
     course = Course.model_validate(body)
@@ -109,11 +112,11 @@ def update_course(course_id: int, body: CourseUpdate, session: SessionDep) -> Co
     return course
 
 
-@router.delete("/{course_id}", status_code=204)
+@router.delete("/{course_id}", status_code=http_status.HTTP_204_NO_CONTENT)
 def delete_course(course_id: int, session: SessionDep) -> Response:
     """Delete a course together with its lectures, tasks and search index rows."""
     session.delete(get_or_404(session, Course, course_id))
     delete_course_index(session, course_id)
     session.commit()
 
-    return Response(status_code=204)
+    return Response(status_code=http_status.HTTP_204_NO_CONTENT)

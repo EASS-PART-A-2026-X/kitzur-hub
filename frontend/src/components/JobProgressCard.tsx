@@ -3,6 +3,7 @@
  */
 import { Group, Loader, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { ANSWER_MODE, JOB_EVENT_TYPE } from "../api/generated";
 import type { JobProgress, JobStep } from "../hooks/useAskLecture";
 
 /**
@@ -14,25 +15,27 @@ import type { JobProgress, JobStep } from "../hooks/useAskLecture";
  */
 function stepText(step: JobStep, t: ReturnType<typeof useTranslation>["t"]): string {
   switch (step.type) {
-    case "queued":
+    case JOB_EVENT_TYPE.QUEUED:
       return t("ask.progress.queued", { position: step.position });
-    case "attempt_started":
+    case JOB_EVENT_TYPE.ATTEMPT_STARTED:
       return t("ask.progress.attempt_started");
-    case "segments_retrieved":
+    case JOB_EVENT_TYPE.SEGMENTS_RETRIEVED:
       return step.segments === 0
         ? t("ask.progress.noSegments")
         : t("ask.progress.segments", { segments: step.segments, lectures: step.lectures });
-    case "ai_request_sent":
+    case JOB_EVENT_TYPE.AI_REQUEST_SENT:
       return t(
-        step.mode === "general" ? "ask.progress.requestGeneral" : "ask.progress.requestLecture",
+        step.mode === ANSWER_MODE.GENERAL
+          ? "ask.progress.requestGeneral"
+          : "ask.progress.requestLecture",
       );
-    case "chars_received":
+    case JOB_EVENT_TYPE.CHARS_RECEIVED:
       return t("ask.progress.chars", { count: step.chars });
-    case "validator_retry":
+    case JOB_EVENT_TYPE.VALIDATOR_RETRY:
       return t("ask.progress.validatorRetry", { retry: step.retry });
-    case "retry_scheduled":
+    case JOB_EVENT_TYPE.RETRY_SCHEDULED:
       return t("ask.progress.retryScheduled");
-    case "lease_expired":
+    case JOB_EVENT_TYPE.LEASE_EXPIRED:
       return t("ask.progress.leaseExpired");
   }
 }

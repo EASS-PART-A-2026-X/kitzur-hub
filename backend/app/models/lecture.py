@@ -2,13 +2,18 @@
 
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from kitzur_contracts.enums import SpeakerRole
 from sqlalchemy import JSON, Column, Dialect, TypeDecorator, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
-from app.models.common import STRICT, UpdateSchema
+from app.models.common import SHA256_HEX_LENGTH, STRICT, JsonObject, UpdateSchema
+
+# One transcript block; real blocks are far shorter, longer ones are a broken import.
+SEGMENT_TEXT_MAX = 5000
+# Title limit, shared by Base and Update.
+TITLE_MAX = 200
 
 
 class SourceFormat(StrEnum):
@@ -32,7 +37,7 @@ class Segment(SQLModel):
     start_sec: float = Field(ge=0)
     end_sec: float = Field(ge=0)
     speaker: SpeakerRole
-    text: str = Field(min_length=1, max_length=5000)
+    text: str = Field(min_length=1, max_length=SEGMENT_TEXT_MAX)
 
 
 class SegmentList(TypeDecorator[list[Segment]]):
@@ -43,7 +48,7 @@ class SegmentList(TypeDecorator[list[Segment]]):
 
     def process_bind_param(
         self, value: list[Segment] | None, dialect: Dialect
-    ) -> list[dict[str, Any]] | None:
+    ) -> list[JsonObject] | None:
         """Dump segments to JSON-ready dicts before writing.
 
         Args:
@@ -58,7 +63,7 @@ class SegmentList(TypeDecorator[list[Segment]]):
         return [segment.model_dump(mode="json") for segment in value]
 
     def process_result_value(
-        self, value: list[dict[str, Any]] | None, dialect: Dialect
+        self, value: list[JsonObject] | None, dialect: Dialect
     ) -> list[Segment] | None:
         """Validate stored JSON back into segments.
 
@@ -77,7 +82,7 @@ class SegmentList(TypeDecorator[list[Segment]]):
 class LectureBase(SQLModel):
     """Fields the user can see and edit on a lecture."""
 
-    title: str = Field(min_length=1, max_length=200)
+    title: str = Field(min_length=1, max_length=TITLE_MAX)
     held_on: date | None = None
 
 
@@ -96,7 +101,7 @@ class Lecture(LectureBase, table=True):
     source_format: SourceFormat
     segments: list[Segment] = Field(sa_column=Column(SegmentList, nullable=False))
     duration_sec: float = Field(ge=0)
-    sha256: str = Field(min_length=64, max_length=64)
+    sha256: str = Field(min_length=SHA256_HEX_LENGTH, max_length=SHA256_HEX_LENGTH)
     created_at: datetime
 
 
@@ -105,7 +110,7 @@ class LectureUpdate(UpdateSchema):
 
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"title"})
 
-    title: str | None = Field(default=None, min_length=1, max_length=200)
+    title: str | None = Field(default=None, min_length=1, max_length=TITLE_MAX)
     held_on: date | None = None
 
 

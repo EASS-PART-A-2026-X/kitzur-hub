@@ -3,19 +3,17 @@
  * translation happens in hooks/useErrorMessage.
  */
 
+import {
+  API_ERROR_KIND,
+  type ApiErrorKind,
+  HTTP_METHOD,
+  HTTP_STATUS,
+  type HttpMethod,
+} from "../config/constants";
+import { isRecord } from "../lib/guards";
+
 /** What went wrong, from the user's point of view. */
-export type ApiErrorKind =
-  | "validation"
-  | "unprocessable"
-  | "not_found"
-  | "conflict"
-  | "too_large"
-  | "unsupported"
-  | "server"
-  | "unreachable"
-  | "unknown_outcome"
-  | "rate_limited"
-  | "service_unavailable";
+export type { ApiErrorKind };
 
 /** One field-level validation problem, taken from a FastAPI 422 body. */
 export interface FieldError {
@@ -58,13 +56,13 @@ export class ApiError extends Error {
 }
 
 const KIND_BY_STATUS: Record<number, ApiErrorKind> = {
-  404: "not_found",
-  409: "conflict",
-  413: "too_large",
-  415: "unsupported",
-  422: "validation",
-  429: "rate_limited",
-  503: "service_unavailable",
+  [HTTP_STATUS.NOT_FOUND]: API_ERROR_KIND.NOT_FOUND,
+  [HTTP_STATUS.CONFLICT]: API_ERROR_KIND.CONFLICT,
+  [HTTP_STATUS.CONTENT_TOO_LARGE]: API_ERROR_KIND.TOO_LARGE,
+  [HTTP_STATUS.UNSUPPORTED_MEDIA_TYPE]: API_ERROR_KIND.UNSUPPORTED,
+  [HTTP_STATUS.UNPROCESSABLE]: API_ERROR_KIND.VALIDATION,
+  [HTTP_STATUS.TOO_MANY_REQUESTS]: API_ERROR_KIND.RATE_LIMITED,
+  [HTTP_STATUS.SERVICE_UNAVAILABLE]: API_ERROR_KIND.SERVICE_UNAVAILABLE,
 };
 
 /**
@@ -76,14 +74,14 @@ const KIND_BY_STATUS: Record<number, ApiErrorKind> = {
 export function parseFieldErrors(detail: unknown): FieldError[] {
   if (!Array.isArray(detail)) return [];
   return detail.flatMap((item) => {
-    if (typeof item !== "object" || item === null) return [];
-    const { loc, type, ctx, msg } = item as Record<string, unknown>;
+    if (!isRecord(item)) return [];
+    const { loc, type, ctx, msg } = item;
     const path = Array.isArray(loc) ? loc : [];
     return [
       {
         field: String(path.at(-1) ?? "body"),
         type: typeof type === "string" ? type : "unknown",
-        ctx: typeof ctx === "object" && ctx !== null ? (ctx as Record<string, unknown>) : {},
+        ctx: isRecord(ctx) ? ctx : {},
         message: typeof msg === "string" ? msg : "",
       },
     ];
@@ -91,7 +89,11 @@ export function parseFieldErrors(detail: unknown): FieldError[] {
 }
 
 /** Gateway statuses a proxy (nginx) sends when it could not get an answer from the backend. */
-const GATEWAY_STATUSES = new Set([502, 503, 504]);
+const GATEWAY_STATUSES = new Set<number>([
+  HTTP_STATUS.BAD_GATEWAY,
+  HTTP_STATUS.SERVICE_UNAVAILABLE,
+  HTTP_STATUS.GATEWAY_TIMEOUT,
+]);
 
 /**
  * Build an ApiError from a non-2xx response.
@@ -109,20 +111,28 @@ const GATEWAY_STATUSES = new Set([502, 503, 504]);
  * @param method HTTP method of the request.
  * @returns The classified error.
  */
-export function fromResponse(status: number, body: unknown, method = "GET"): ApiError {
-  const hasDetail = typeof body === "object" && body !== null && "detail" in body;
-  const detail = hasDetail ? (body as { detail: unknown }).detail : body;
+export function fromResponse(
+  status: number,
+  body: unknown,
+  method: HttpMethod = HTTP_METHOD.GET,
+): ApiError {
+  const hasDetail = isRecord(body) && "detail" in body;
+  const detail = hasDetail ? body.detail : body;
   if (GATEWAY_STATUSES.has(status) && !hasDetail) {
-    const maybeApplied = status === 504 && method !== "GET";
-    return new ApiError(maybeApplied ? "unknown_outcome" : "unreachable", status, null);
+    const maybeApplied = status === HTTP_STATUS.GATEWAY_TIMEOUT && method !== HTTP_METHOD.GET;
+    return new ApiError(
+      maybeApplied ? API_ERROR_KIND.UNKNOWN_OUTCOME : API_ERROR_KIND.UNREACHABLE,
+      status,
+      null,
+    );
   }
-  const fieldErrors = status === 422 ? parseFieldErrors(detail) : [];
+  const fieldErrors = status === HTTP_STATUS.UNPROCESSABLE ? parseFieldErrors(detail) : [];
   // A 422 without field errors is a business rule ("no transcript in this file"),
   // not a form mistake, so it gets its own message.
   const kind =
-    status === 422 && fieldErrors.length === 0
-      ? "unprocessable"
-      : (KIND_BY_STATUS[status] ?? "server");
+    status === HTTP_STATUS.UNPROCESSABLE && fieldErrors.length === 0
+      ? API_ERROR_KIND.UNPROCESSABLE
+      : (KIND_BY_STATUS[status] ?? API_ERROR_KIND.SERVER);
   return new ApiError(kind, status, detail, fieldErrors);
 }
 
@@ -134,6 +144,7 @@ export function fromResponse(status: number, body: unknown, method = "GET"): Api
  * @returns "unreachable" for reads, "unknown_outcome" for writes.
  */
 export function fromNetworkFailure(method: string, cause: unknown): ApiError {
-  const kind: ApiErrorKind = method === "GET" ? "unreachable" : "unknown_outcome";
+  const kind: ApiErrorKind =
+    method === HTTP_METHOD.GET ? API_ERROR_KIND.UNREACHABLE : API_ERROR_KIND.UNKNOWN_OUTCOME;
   return new ApiError(kind, null, cause instanceof Error ? cause.message : null);
 }

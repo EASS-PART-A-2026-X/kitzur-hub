@@ -10,6 +10,8 @@ from typing import Annotated, Literal
 from kitzur_contracts.enums import AnswerMode
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models.common import JsonObject
+
 
 class JobEventType(StrEnum):
     """What a stored job event records. Also the SSE ``event:`` name."""
@@ -137,7 +139,7 @@ JobEventData = Annotated[
 ]
 
 
-def stored_facts(data: _EventData) -> dict[str, object]:
+def stored_facts(data: _EventData) -> JsonObject:
     """Return the facts stored in ``JobEvent.data``: the event without its type.
 
     Args:

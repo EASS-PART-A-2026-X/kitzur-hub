@@ -12,7 +12,7 @@ from app.models.job import JobKind
 from app.pipelines.catalog import PIPELINES
 from app.pipelines.general_answer import general_answer
 from app.pipelines.registry import Pipeline
-from app.queue.enqueue import claim, enqueue
+from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.settings import QueueSettings
 from tests.conftest import FakeClock
 from tests.fake_ai import FAILED_RUN, GOOD, ndjson, refused, use_ai
@@ -145,7 +145,10 @@ def test_restart_recovers_unfinished_jobs(db_url: str, monkeypatch: pytest.Monke
     engine = make_engine(db_url)
     try:
         safe_job = enqueue(
-            engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(**QUESTION), settings, clock
+            engine,
+            JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(**QUESTION)),
+            settings,
+            clock,
         )
         assert safe_job.id is not None
         assert claim(engine, "prior-boot-w1", settings, clock) is not None
@@ -181,7 +184,10 @@ def test_restart_recovers_unfinished_jobs(db_url: str, monkeypatch: pytest.Monke
     engine = make_engine(db_url)
     try:
         unsafe_job = enqueue(
-            engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(**QUESTION), settings, clock
+            engine,
+            JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(**QUESTION)),
+            settings,
+            clock,
         )
         assert unsafe_job.id is not None
         assert claim(engine, "prior-boot-w2", settings, clock) is not None

@@ -7,24 +7,56 @@ so a status, message or header cannot drift between two copies.
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
+from app import messages
 from app.ai_client import AIServiceUnavailable
 from app.queue.errors import JobActive, QueueFull
+
+# Long enough for a running answer to free a slot, short enough that a retry feels immediate.
+QUEUE_RETRY_AFTER_SECONDS = 5
+RETRY_AFTER = "Retry-After"
+
+
+class DuplicateLecture(BaseModel):
+    """409 detail when the same transcript is imported twice into a course."""
+
+    message: str = messages.TRANSCRIPT_DUPLICATE
+    lecture_id: int
+
+
+class DuplicateMaterial(BaseModel):
+    """409 detail when the same document is uploaded twice into a course."""
+
+    message: str = messages.MATERIAL_DUPLICATE
+    material_id: int
+
+
+def error_body(detail: str) -> dict[str, str]:
+    """Shape a message the way FastAPI shapes ``HTTPException`` details.
+
+    Args:
+        detail: The message.
+
+    Returns:
+        The JSON body.
+    """
+    return {"detail": detail}
 
 
 def queue_full(request: Request, exc: Exception) -> JSONResponse:
     """Answer a full queue with 429 and a hint when to retry."""
     return JSONResponse(
-        {"detail": "Job queue is full, try again soon"},
+        error_body(messages.QUEUE_FULL),
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        headers={"Retry-After": "5"},
+        headers={RETRY_AFTER: str(QUEUE_RETRY_AFTER_SECONDS)},
     )
 
 
 def job_active(request: Request, exc: Exception) -> JSONResponse:
     """Answer a second question while the course's first one is active with 409."""
     return JSONResponse(
-        {"detail": "A question in this course is still in progress"},
+        error_body(messages.JOB_ACTIVE),
         status_code=status.HTTP_409_CONFLICT,
     )
 
@@ -32,7 +64,7 @@ def job_active(request: Request, exc: Exception) -> JSONResponse:
 def ai_unavailable(request: Request, exc: Exception) -> JSONResponse:
     """Answer a stopped or failing AI service with 503."""
     return JSONResponse(
-        {"detail": "AI service unavailable"},
+        error_body(messages.AI_UNAVAILABLE),
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
     )
 

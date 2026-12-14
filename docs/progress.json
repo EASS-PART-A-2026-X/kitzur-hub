@@ -205,17 +205,25 @@
    "id": "R3",
    "phase": "EX3",
    "title": "Refactor R3 cleanup: named constants, settings, errors and prompts modules, tokens, typed frontend",
-   "status": "todo",
-   "agent": "",
-   "note": ""
+   "status": "done",
+   "agent": "claude",
+   "note": "Settings, messages and prompts modules, named constants, typed queue/search arguments, generated enum maps and guards, CSS tokens; R4 lint dry run at zero findings"
   },
   {
    "id": "R4",
    "phase": "EX3",
    "title": "Refactor R4 guards: Ruff and Biome rules, file length gate in CI, break-it checks",
-   "status": "todo",
-   "agent": "",
-   "note": ""
+   "status": "done",
+   "agent": "claude",
+   "note": "Ruff PLR2004/PLR0913/C901/S101/ERA in all three Python projects with a rule-parity test; Biome noMagicNumbers and file length; length check and script tests in CI"
+  },
+  {
+   "id": "R5",
+   "phase": "EX3",
+   "title": "Refactor R5 gates: one check entry point, Biome plugins, Python standards, suppression and docs checks, hooks",
+   "status": "done",
+   "agent": "claude",
+   "note": "check_all.sh is the one entry point; Biome plugins, Ruff TID251 and string PLR2004, Python standards, suppression budget and docs checks; UI state e2e; Claude Code and pre-commit hooks; every gate broken once"
   },
   {
    "id": "3.5",

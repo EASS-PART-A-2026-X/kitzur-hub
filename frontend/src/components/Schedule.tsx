@@ -4,6 +4,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { TASK_KIND, TASK_STATUS } from "../api/generated";
 import type { Task } from "../api/types";
 import { daysUntil, formatNumericDate } from "../lib/dates";
 import { relativeDays } from "../lib/format";
@@ -70,7 +71,7 @@ function ScheduleRow({ task }: { task: Task }) {
   const days = task.due_at ? daysUntil(task.due_at) : null;
   // Red wins over yellow: an overdue exam is an error first.
   const dateClass =
-    days !== null && days < 0 ? "kh-overdue" : task.kind === "exam" ? "kh-on-exam" : "";
+    days !== null && days < 0 ? "kh-overdue" : task.kind === TASK_KIND.EXAM ? "kh-on-exam" : "";
 
   return (
     <tr>
@@ -88,7 +89,7 @@ function ScheduleRow({ task }: { task: Task }) {
       </td>
       <td dir={dirOf(task.title)}>{task.title}</td>
       <td>{task.weight_pct != null && <span className="kh-num">{task.weight_pct}%</span>}</td>
-      <td className={task.status === "doing" ? undefined : "kh-muted"}>
+      <td className={task.status === TASK_STATUS.DOING ? undefined : "kh-muted"}>
         {t(`tasks.statuses.${task.status}`)}
       </td>
     </tr>

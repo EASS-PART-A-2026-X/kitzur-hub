@@ -12,10 +12,10 @@ from pydantic_ai.exceptions import ContentFilterError
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 
+from app import messages
 from app.agents.lecture import lecture_agent
-from app.offline import OFFLINE_UNSUPPORTED_MARKER
+from app.prompts import OFFLINE_UNSUPPORTED_MARKER, lecture_prompt
 from app.settings import build_model_settings, resolve_model_name
-from app.streams import lecture_prompt
 
 EVENTS = TypeAdapter(LectureStreamEvent)
 SEGMENTS = [
@@ -140,7 +140,7 @@ def test_exhausted_retries_end_with_error_and_no_result(client: TestClient) -> N
 
     assert stream[-1] == {
         "type": "error",
-        "detail": "model output validation failed",
+        "detail": messages.OUTPUT_VALIDATION_FAILED,
         "code": "validation",
     }
     assert all(e["type"] != "result" for e in stream)
@@ -169,7 +169,7 @@ def test_retry_event_is_kept_when_the_retry_call_fails(client: TestClient) -> No
         "validator_retry",
         "error",
     ]
-    assert stream_events[-1] == {"type": "error", "detail": "model run failed", "code": "provider"}
+    assert stream_events[-1] == {"type": "error", "detail": messages.RUN_FAILED, "code": "provider"}
 
 
 def test_invented_quote_triggers_one_validator_retry(client: TestClient) -> None:
@@ -239,7 +239,7 @@ def test_filtered_or_garbled_response_is_a_provider_error(client: TestClient) ->
 
     assert stream_events[-1] == {
         "type": "error",
-        "detail": "unusable model response",
+        "detail": messages.UNUSABLE_RESPONSE,
         "code": "provider",
     }
 

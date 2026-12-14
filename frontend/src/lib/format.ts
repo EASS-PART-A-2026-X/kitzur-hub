@@ -3,6 +3,11 @@
  */
 import type { TFunction } from "i18next";
 
+const SECONDS_PER_MINUTE = 60;
+const SECONDS_PER_HOUR = 3600;
+/** Minutes and seconds are always shown with two digits ("1:05"). */
+const CLOCK_FIELD_WIDTH = 2;
+
 /**
  * Format seconds as H:MM:SS (or M:SS under an hour), like a video player.
  *
@@ -11,11 +16,11 @@ import type { TFunction } from "i18next";
  */
 export function formatClock(totalSeconds: number): string {
   const whole = Math.max(0, Math.floor(totalSeconds));
-  const hours = Math.floor(whole / 3600);
-  const minutes = Math.floor((whole % 3600) / 60);
-  const seconds = String(whole % 60).padStart(2, "0");
+  const hours = Math.floor(whole / SECONDS_PER_HOUR);
+  const minutes = Math.floor((whole % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE);
+  const seconds = String(whole % SECONDS_PER_MINUTE).padStart(CLOCK_FIELD_WIDTH, "0");
   return hours > 0
-    ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
+    ? `${hours}:${String(minutes).padStart(CLOCK_FIELD_WIDTH, "0")}:${seconds}`
     : `${minutes}:${seconds}`;
 }
 

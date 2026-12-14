@@ -5,7 +5,7 @@ import { Button, Group, Modal, NumberInput, Select, Stack, TextInput } from "@ma
 import { useForm } from "@mantine/form";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { FieldLimits, TaskStatusValues } from "../api/generated";
+import { FieldLimits, TASK_KIND, TASK_STATUS, TaskStatusValues } from "../api/generated";
 import type { Task, TaskCreate, TaskKind, TaskStatus } from "../api/types";
 import { TASK_KINDS } from "../config/constants";
 import { useNotify } from "../hooks/useNotify";
@@ -38,10 +38,10 @@ interface TaskFormValues {
 function toValues(task?: Task): TaskFormValues {
   return {
     title: task?.title ?? "",
-    kind: task?.kind ?? "hw",
+    kind: task?.kind ?? TASK_KIND.HW,
     due_at: toDateTimeInput(task?.due_at),
     weight_pct: task?.weight_pct ?? "",
-    status: task?.status ?? "todo",
+    status: task?.status ?? TASK_STATUS.TODO,
   };
 }
 

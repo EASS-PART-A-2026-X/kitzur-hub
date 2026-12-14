@@ -1,42 +1,21 @@
 """Unit tests for the job pipeline registry and Context timeout checks."""
 
-from collections.abc import Iterator
-
-import httpx
 import pytest
 from kitzur_contracts.enums import AnswerMode
 from sqlalchemy import Engine
-from sqlmodel import Session, SQLModel, col, select
+from sqlmodel import Session, col, select
 
-from app.ai_client import AIClient
-from app.db import make_engine
 from app.events import AIRequestSent, AnswerSaved, CharsReceived
 from app.job_payloads import GeneralAnswerInput, GeneralAnswerResult
 from app.models.job import JobEvent, JobKind
 from app.pipelines.catalog import PIPELINES
 from app.pipelines.general_answer import general_answer
 from app.pipelines.registry import Context, JobError, PipelineResult
-from app.queue.enqueue import claim, enqueue
+from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.settings import QueueSettings
 from app.queue.transitions import complete
 from tests.conftest import FakeClock
-from tests.fake_ai import FAILED_RUN, GOOD, fake, ndjson, refused
-
-
-@pytest.fixture
-def engine(db_url: str) -> Iterator[Engine]:
-    """Create a fresh SQLite engine with tables and dispose it afterwards."""
-    eng = make_engine(db_url)
-    SQLModel.metadata.create_all(eng)
-    try:
-        yield eng
-    finally:
-        eng.dispose()
-
-
-def _stream_ai(stream: bytes) -> AIClient:
-    """Create a fake AI client that streams ``stream`` for any POST."""
-    return fake(lambda _req: httpx.Response(200, content=stream))
+from tests.fake_ai import FAILED_RUN, GOOD, fake, ndjson, refused, streaming
 
 
 def _events(engine: Engine, job_id: int) -> list[tuple[int, str, dict]]:
@@ -53,7 +32,10 @@ def test_general_answer_emits_the_3_3_sequence(engine: Engine) -> None:
     clock = FakeClock()
     settings = QueueSettings()
     enqueue(
-        engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="מה זה BFS?"), settings, clock
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="מה זה BFS?")),
+        settings,
+        clock,
     )
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
@@ -65,7 +47,7 @@ def test_general_answer_emits_the_3_3_sequence(engine: Engine) -> None:
     ctx = Context(
         engine=engine,
         lease=lease,
-        make_ai=lambda: _stream_ai(GOOD),
+        make_ai=lambda: streaming(GOOD),
         settings=settings,
         clock=clock,
         timeout_seconds=pipeline.timeout_seconds,
@@ -75,7 +57,6 @@ def test_general_answer_emits_the_3_3_sequence(engine: Engine) -> None:
     assert res == PipelineResult(
         result=GeneralAnswerResult(answer="תשובה כללית"),
         final=AnswerSaved(chars=len("תשובה כללית")),
-        on_commit=None,
     )
     assert _events(engine, lease.job_id) == [
         (1, "queued", {"position": 1}),
@@ -97,14 +78,19 @@ def test_unavailable_is_retryable(engine: Engine) -> None:
     """AI outage or mid-stream error event raises a retryable JobError."""
     clock = FakeClock()
     settings = QueueSettings()
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q1"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q1")),
+        settings,
+        clock,
+    )
     lease1 = claim(engine, "w1", settings, clock)
     assert lease1 is not None
 
     ctx1 = Context(
         engine=engine,
         lease=lease1,
-        make_ai=lambda: _stream_ai(FAILED_RUN),
+        make_ai=lambda: streaming(FAILED_RUN),
         settings=settings,
         clock=clock,
         timeout_seconds=120,
@@ -116,7 +102,12 @@ def test_unavailable_is_retryable(engine: Engine) -> None:
     assert exc_info.value.error == "AI service unavailable"
     assert exc_info.value.retryable is True
 
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q2"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q2")),
+        settings,
+        clock,
+    )
     lease2 = claim(engine, "w1", settings, clock)
     assert lease2 is not None
     ctx2 = Context(
@@ -138,14 +129,19 @@ def test_bad_output_is_not_retryable(engine: Engine) -> None:
     """A contract violation raises a non-retryable JobError."""
     clock = FakeClock()
     settings = QueueSettings()
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
+        settings,
+        clock,
+    )
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
 
     ctx = Context(
         engine=engine,
         lease=lease,
-        make_ai=lambda: _stream_ai(ndjson({"type": "started", "model": "m"})),
+        make_ai=lambda: streaming(ndjson({"type": "started", "model": "m"})),
         settings=settings,
         clock=clock,
         timeout_seconds=120,
@@ -162,14 +158,19 @@ def test_timeout_raises_non_retryable_job_error(engine: Engine) -> None:
     """Advancing the clock past timeout_seconds before an event raises non-retryable JobError."""
     clock = FakeClock()
     settings = QueueSettings()
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q")),
+        settings,
+        clock,
+    )
     lease = claim(engine, "w1", settings, clock)
     assert lease is not None
 
     ctx = Context(
         engine=engine,
         lease=lease,
-        make_ai=lambda: _stream_ai(GOOD),
+        make_ai=lambda: streaming(GOOD),
         settings=settings,
         clock=clock,
         timeout_seconds=120,

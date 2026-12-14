@@ -1,6 +1,5 @@
 """The keyless offline model: answers from the given excerpts without a network call."""
 
-import re
 from collections.abc import AsyncIterator
 
 from kitzur_contracts.ai_stream import CitationOutput, LectureAnswerOutput
@@ -14,11 +13,15 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls
 
-# A question containing this marker makes the offline demo model answer "not in the lectures".
-OFFLINE_UNSUPPORTED_MARKER = "[offline-unsupported]"
+from app.prompts import (
+    EXCERPT_LINE_PATTERN,
+    OFFLINE_GENERAL_ANSWER,
+    OFFLINE_LECTURE_ANSWER,
+    OFFLINE_UNSUPPORTED_MARKER,
+)
 
-
-_SEGMENT_LINE = re.compile(r"^\[([^\s|\]]+) \| [^\]]*\] (.+)$", re.MULTILINE)
+# Small enough that the keyless demo streams several progress events per answer.
+OFFLINE_CHUNK_CHARS = 40
 
 
 def _offline_output(prompt: str) -> LectureAnswerOutput:
@@ -30,16 +33,16 @@ def _offline_output(prompt: str) -> LectureAnswerOutput:
     Returns:
         A supported answer citing the first excerpt, or an unsupported one with a general answer.
     """
-    first = _SEGMENT_LINE.search(prompt)
+    first = EXCERPT_LINE_PATTERN.search(prompt)
     if first is None or OFFLINE_UNSUPPORTED_MARKER in prompt:
         return LectureAnswerOutput(
             supported=False,
-            general_answer="זו תשובת הדגמה כללית ממצב לא מקוון, ללא מודל שפה אמיתי.",
+            general_answer=OFFLINE_GENERAL_ANSWER,
         )
     ref, text = first.group(1), first.group(2)
     return LectureAnswerOutput(
         supported=True,
-        answer=f"תשובת הדגמה ממצב לא מקוון, על בסיס הקטע {ref} מההרצאה.",
+        answer=OFFLINE_LECTURE_ANSWER.format(ref=ref),
         citations=[CitationOutput(segment_ref=ref, quote=text[:QUOTE_MAX])],
     )
 
@@ -100,5 +103,5 @@ async def offline_stream(
     """
     args = _offline_args(messages)
     yield {0: DeltaToolCall(name=info.output_tools[0].name)}
-    for start in range(0, len(args), 40):
-        yield {0: DeltaToolCall(json_args=args[start : start + 40])}
+    for start in range(0, len(args), OFFLINE_CHUNK_CHARS):
+        yield {0: DeltaToolCall(json_args=args[start : start + OFFLINE_CHUNK_CHARS])}

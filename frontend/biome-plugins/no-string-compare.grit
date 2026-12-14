@@ -1,0 +1,17 @@
+language js
+
+// Code standard 1 (AGENTS.md): a state, kind, event, code or method is a named constant or a
+// generated enum member, so comparing against a bare string literal is a bug. Allowed: the empty
+// string and `typeof x === "..."` (a language keyword, not an app value).
+or {
+  `$left === $right`,
+  `$left !== $right`,
+  `$left == $right`,
+  `$left != $right`
+} as $cmp where {
+  or {
+    and { $right <: JsStringLiteralExpression(), $right <: not `""`, $left <: not `typeof $_` },
+    and { $left <: JsStringLiteralExpression(), $left <: not `""`, $right <: not `typeof $_` }
+  },
+  register_diagnostic(span=$cmp, message="Compare against a named constant or generated enum map, not a string literal (AGENTS.md Code standard 1).")
+}

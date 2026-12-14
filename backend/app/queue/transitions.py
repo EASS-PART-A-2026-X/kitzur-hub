@@ -1,13 +1,14 @@
 """Job state transitions after claim: progress events and finishing."""
 
-from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
+from typing import TypedDict
 
 from pydantic import BaseModel
 from sqlalchemy import Engine, func, update
-from sqlmodel import Session, col, select
+from sqlmodel import Session, select
 
+from app import messages
 from app.events import (
     AnswerSaved,
     FailureReason,
@@ -20,6 +21,9 @@ from app.models.job import Job, JobEvent, JobStatus
 from app.queue.errors import LeaseLost
 from app.queue.lease import Lease, lease_fence
 from app.queue.settings import Clock, QueueSettings
+
+# Retry n waits BACKOFF_BASE ** n seconds: 2 then 4 with the default three attempts.
+BACKOFF_BASE = 2
 
 
 def append_events(
@@ -38,20 +42,46 @@ def append_events(
         )
 
 
+@dataclass(frozen=True)
+class Failure:
+    """Why an attempt failed and whether trying again could help.
+
+    Attributes:
+        reason: Why the attempt failed; recorded on the follow-up event.
+        error: Human-readable message stored on the job if it fails for good.
+        retryable: Whether the failure is transient and eligible for retry.
+    """
+
+    reason: FailureReason
+    error: str
+    retryable: bool
+
+
+class JobUpdate(TypedDict, total=False):
+    """Column values a failure writes to its job row."""
+
+    status: JobStatus
+    error: str
+    worker: None
+    lease_until: None
+    started_at: None
+    available_at: datetime
+    finished_at: datetime
+
+
 def failure_transition(
     attempt: int,
-    reason: FailureReason,
-    error: str,
-    retryable: bool,
+    failure: Failure,
     settings: QueueSettings,
     now: datetime,
     *,
     delay_seconds: int | None = None,
-) -> tuple[dict[str, Any], JobEventData]:
+) -> tuple[JobUpdate, JobEventData]:
     """Compute column updates and follow-up event for a retryable or terminal failure."""
+    reason, retryable = failure.reason, failure.retryable
     if retryable and attempt < settings.max_attempts:
-        delay = 2**attempt if delay_seconds is None else delay_seconds
-        values: dict[str, Any] = {
+        delay = BACKOFF_BASE**attempt if delay_seconds is None else delay_seconds
+        values: JobUpdate = {
             "status": JobStatus.QUEUED,
             "worker": None,
             "lease_until": None,
@@ -62,13 +92,13 @@ def failure_transition(
 
     exhausted = retryable and attempt >= settings.max_attempts
     fail_reason = FailureReason.MAX_ATTEMPTS if exhausted else reason
-    values = {
-        "status": JobStatus.FAILED,
-        "error": error,
-        "worker": None,
-        "lease_until": None,
-        "finished_at": now,
-    }
+    values = JobUpdate(
+        status=JobStatus.FAILED,
+        error=failure.error,
+        worker=None,
+        lease_until=None,
+        finished_at=now,
+    )
     return values, JobFailed(reason=fail_reason)
 
 
@@ -100,7 +130,7 @@ def event(
         )
         if res.rowcount != 1:
             session.rollback()
-            raise LeaseLost(f"Lost lease on job {lease.job_id}")
+            raise LeaseLost(messages.LEASE_LOST.format(job_id=lease.job_id))
         append_events(session, lease.job_id, now, data)
         session.commit()
 
@@ -111,10 +141,8 @@ def complete(
     result: BaseModel,
     final: AnswerSaved,
     clock: Clock,
-    *,
-    on_commit: Callable[[Session], dict[str, Any] | None] | None = None,
 ) -> None:
-    """Mark a job done under the lease fence, optionally committing domain rows atomically.
+    """Mark a job done under the lease fence and append its final event.
 
     Args:
         engine: Database engine.
@@ -122,8 +150,6 @@ def complete(
         result: The pipeline result; stored as JSON.
         final: The final event and its measured facts.
         clock: Aware-UTC clock.
-        on_commit: Optional callback run in the same transaction; returning a dict
-            replaces ``Job.result``.
 
     Raises:
         LeaseLost: If the lease is no longer active on this job.
@@ -144,14 +170,8 @@ def complete(
         )
         if res.rowcount != 1:
             session.rollback()
-            raise LeaseLost(f"Lost lease on job {lease.job_id}")
+            raise LeaseLost(messages.LEASE_LOST.format(job_id=lease.job_id))
         try:
-            if on_commit is not None:
-                updated = on_commit(session)
-                if updated is not None:
-                    session.exec(
-                        update(Job).where(col(Job.id) == lease.job_id).values(result=updated)
-                    )
             append_events(session, lease.job_id, now, final)
             session.commit()
         except Exception:
@@ -160,22 +180,14 @@ def complete(
 
 
 def retry_or_fail(
-    engine: Engine,
-    lease: Lease,
-    reason: FailureReason,
-    error: str,
-    retryable: bool,
-    settings: QueueSettings,
-    clock: Clock,
+    engine: Engine, lease: Lease, failure: Failure, settings: QueueSettings, clock: Clock
 ) -> None:
     """Schedule a retry with exponential backoff or fail the job under the lease fence.
 
     Args:
         engine: Database engine.
         lease: Active worker lease.
-        reason: Why the attempt failed.
-        error: Human-readable error stored if the job fails.
-        retryable: Whether this failure is safe and eligible to retry.
+        failure: Why the attempt failed and whether it may be retried.
         settings: Queue configuration.
         clock: Aware-UTC clock.
 
@@ -183,11 +195,11 @@ def retry_or_fail(
         LeaseLost: If the lease is no longer active on this job.
     """
     now = clock()
-    values, follow_up = failure_transition(lease.attempt, reason, error, retryable, settings, now)
+    values, follow_up = failure_transition(lease.attempt, failure, settings, now)
     with Session(engine) as session:
         res = session.exec(update(Job).where(*lease_fence(lease)).values(**values))
         if res.rowcount != 1:
             session.rollback()
-            raise LeaseLost(f"Lost lease on job {lease.job_id}")
+            raise LeaseLost(messages.LEASE_LOST.format(job_id=lease.job_id))
         append_events(session, lease.job_id, now, follow_up)
         session.commit()

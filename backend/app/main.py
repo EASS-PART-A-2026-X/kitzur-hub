@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.ai_client import AIClient, get_ai_factory
-from app.db import database_url, make_engine
+from app.db import make_engine
 from app.deps import RequireAI
 from app.errors import register_error_handlers
 from app.migrate import upgrade_database
@@ -16,6 +16,7 @@ from app.queue.stats import stats as queue_stats
 from app.routers import ask, courses, jobs, lectures, materials, questions, tasks
 from app.search.index import ensure_search_index
 from app.seed import seed
+from app.settings import APP_VERSION, get_settings
 from app.state import AppState, ClockDep, EngineDep, WorkersDep
 from app.worker import WorkerPool
 
@@ -38,7 +39,7 @@ def create_app(
         url: Database URL. Defaults to ``DATABASE_URL`` from the environment.
         seed_demo: Insert demo data into an empty database on startup.
         start_workers: Start background worker threads during lifespan startup.
-        queue_settings: Optional queue configuration; defaults to ``QueueSettings.from_env()``.
+        queue_settings: Optional queue configuration; defaults to ``QueueSettings()``.
         clock: Aware-UTC clock used by the queue, worker pool, and stats endpoints.
 
     Returns:
@@ -48,13 +49,13 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         """Initialize DB and search index, recover jobs, start workers; stop and dispose on exit."""
-        engine = make_engine(url or database_url())
+        engine = make_engine(url or get_settings().database_url)
         upgrade_database(engine)
         if seed_demo:
             seed(engine)
         ensure_search_index(engine)
 
-        settings = queue_settings if queue_settings is not None else QueueSettings.from_env()
+        settings = queue_settings if queue_settings is not None else QueueSettings()
 
         def resolve_ai() -> AIClient:
             """Resolve the active AI factory dynamically so test overrides apply to workers."""
@@ -73,7 +74,7 @@ def create_app(
         workers.stop()
         engine.dispose()
 
-    app = FastAPI(title="Kitzur Hub API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Kitzur Hub API", version=APP_VERSION, lifespan=lifespan)
     register_error_handlers(app)
 
     @app.get("/health", tags=["health"])

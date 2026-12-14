@@ -5,6 +5,7 @@ import { Skeleton, Stack, Text, UnstyledButton } from "@mantine/core";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { SKELETON_ROWS } from "../config/constants";
 import { useErrorMessage } from "../hooks/useErrorMessage";
 
 /** Stable keys for placeholder rows (the rows have no identity of their own). */
@@ -37,7 +38,7 @@ export function QueryState<T>({
   isEmpty = (data) => Array.isArray(data) && data.length === 0,
   empty,
   emptyAction,
-  skeletonRows = 3,
+  skeletonRows = SKELETON_ROWS.LIST,
 }: QueryStateProps<T>) {
   const { t } = useTranslation();
   const describeError = useErrorMessage();

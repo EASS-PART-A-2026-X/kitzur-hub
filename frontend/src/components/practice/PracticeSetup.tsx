@@ -3,9 +3,11 @@
  */
 import { Button, Group, SegmentedControl, Select, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import type { Lecture, PracticeSummary, QuestionType } from "../../api/types";
-import { PRACTICE_COUNTS } from "../../config/constants";
+import { QUESTION_TYPE } from "../../api/generated";
+import type { Lecture, PracticeSummary } from "../../api/types";
+import { PERCENT, PRACTICE_COUNTS } from "../../config/constants";
 import type { PracticeOptions } from "../../hooks/usePractice";
+import { isQuestionType } from "../../lib/guards";
 
 const ALL = "all";
 
@@ -39,7 +41,7 @@ export function PracticeSetup({
             ? t("practice.summary", {
                 attempted: summary.attempted_questions,
                 total: summary.questions,
-                accuracy: Math.round(summary.accuracy * 100),
+                accuracy: Math.round(summary.accuracy * PERCENT),
               })
             : t("practice.summaryFresh", { count: summary.questions })}
         </Text>
@@ -65,13 +67,14 @@ export function PracticeSetup({
             <SegmentedControl
               aria-label={t("practice.type")}
               value={options.type ?? ALL}
-              onChange={(value) =>
-                onChange({ ...options, type: value === ALL ? null : (value as QuestionType) })
-              }
+              onChange={(value) => {
+                if (value === ALL) onChange({ ...options, type: null });
+                else if (isQuestionType(value)) onChange({ ...options, type: value });
+              }}
               data={[
                 { value: ALL, label: t("practice.types.all") },
-                { value: "mcq", label: t("practice.types.mcq") },
-                { value: "flashcard", label: t("practice.types.flashcard") },
+                { value: QUESTION_TYPE.MCQ, label: t("practice.types.mcq") },
+                { value: QUESTION_TYPE.FLASHCARD, label: t("practice.types.flashcard") },
               ]}
             />
           </Stack>
@@ -87,7 +90,7 @@ export function PracticeSetup({
             />
           </Stack>
         </Group>
-        <Button onClick={onStart} style={{ alignSelf: "flex-start" }}>
+        <Button onClick={onStart} className="kh-self-start">
           {t("practice.start")}
         </Button>
       </Stack>

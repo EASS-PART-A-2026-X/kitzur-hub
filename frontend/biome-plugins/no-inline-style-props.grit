@@ -1,0 +1,9 @@
+language js
+
+// Code standard 12 (AGENTS.md): no inline styles. Biome's noInlineStyles covers `style` on DOM
+// elements; this also covers Mantine's `style` and `styles` props on components. Use a CSS
+// class (`className`, `classNames`) or Mantine style props instead.
+JsxAttribute(name=$name) as $attr where {
+  $name <: r"^styles?$",
+  register_diagnostic(span=$attr, message="No inline `style`/`styles` props: use a CSS class or `classNames` (AGENTS.md Code standard 12).")
+}

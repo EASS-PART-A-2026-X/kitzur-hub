@@ -55,7 +55,7 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
           </Text>
         ) : result.supported ? (
           <>
-            <Text style={{ whiteSpace: "pre-wrap" }} dir={dirOf(result.answer)}>
+            <Text className="kh-pre-wrap" dir={dirOf(result.answer)}>
               {result.answer}
             </Text>
             <Stack gap="xs">
@@ -80,11 +80,7 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
                   <Text size="xs" fw={500} c="dimmed">
                     {t("ask.generalLabel")}
                   </Text>
-                  <Text
-                    size="sm"
-                    style={{ whiteSpace: "pre-wrap" }}
-                    dir={dirOf(result.general_answer)}
-                  >
+                  <Text size="sm" className="kh-pre-wrap" dir={dirOf(result.general_answer)}>
                     {result.general_answer}
                   </Text>
                 </Stack>

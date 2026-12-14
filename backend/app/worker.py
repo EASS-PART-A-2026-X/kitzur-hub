@@ -19,7 +19,12 @@ from app.queue.errors import LeaseLost
 from app.queue.lease import Lease
 from app.queue.recovery import recover_previous_boots, sweep_expired
 from app.queue.settings import Clock, QueueSettings, utcnow
-from app.queue.transitions import complete, retry_or_fail
+from app.queue.transitions import Failure, complete, retry_or_fail
+
+# 8 hex characters tell boots apart in worker names without making them long.
+BOOT_ID_BYTES = 4
+# Long enough for an idle worker to wake and exit, short enough not to stall shutdown.
+STOP_TIMEOUT_SECONDS = 5.0
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +59,7 @@ class WorkerPool:
         self.make_ai = make_ai
         self.settings = settings
         self.clock = clock
-        self.boot_id = boot_id or secrets.token_hex(4)
+        self.boot_id = boot_id or secrets.token_hex(BOOT_ID_BYTES)
         self._cond = threading.Condition()
         self._stopped = False
         self._wake_seq = 0
@@ -94,7 +99,7 @@ class WorkerPool:
         for thread in self._threads:
             thread.start()
 
-    def stop(self, timeout: float = 5.0) -> None:
+    def stop(self, timeout: float = STOP_TIMEOUT_SECONDS) -> None:
         """Signal workers to stop, wake idle sleepers, and join within a shared deadline.
 
         Args:
@@ -124,13 +129,7 @@ class WorkerPool:
         """Record a retry or terminal failure, ignoring a lease already taken elsewhere."""
         with contextlib.suppress(LeaseLost):
             retry_or_fail(
-                self.engine,
-                lease,
-                reason,
-                error,
-                retryable,
-                self.settings,
-                self.clock,
+                self.engine, lease, Failure(reason, error, retryable), self.settings, self.clock
             )
 
     def run_once(self, worker: str) -> bool:
@@ -163,14 +162,7 @@ class WorkerPool:
         )
         try:
             res = pipeline.run(ctx)
-            complete(
-                self.engine,
-                lease,
-                res.result,
-                res.final,
-                self.clock,
-                on_commit=res.on_commit,
-            )
+            complete(self.engine, lease, res.result, res.final, self.clock)
         except JobError as exc:
             self._finish_error(lease, exc.reason, exc.error, exc.retryable and pipeline.retry_safe)
         except LeaseLost:

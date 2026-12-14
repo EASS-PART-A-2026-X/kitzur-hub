@@ -10,10 +10,10 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import Engine
 from sqlmodel import Session, col, select
 
-from app.deps import Limit, Offset, RequireAI, SessionDep, get_or_404
+from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, RequireAI, SessionDep, get_or_404
 from app.job_payloads import GeneralAnswerInput, JobPublic, job_public
 from app.models.job import GeneralAnswerCreate, Job, JobEvent, JobEventPublic, JobKind, JobStatus
-from app.queue.enqueue import enqueue
+from app.queue.enqueue import JobRequest, enqueue
 from app.queue.settings import FINISHED
 from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
 
@@ -42,7 +42,7 @@ def list_jobs(
     course_id: int | None = None,
     status: JobStatus | None = None,
     kind: JobKind | None = None,
-    limit: Limit = 50,
+    limit: Limit = PAGE_SIZE_DEFAULT,
     offset: Offset = 0,
 ) -> list[JobPublic]:
     """List jobs newest first, optionally filtered by course, status and kind.
@@ -104,8 +104,7 @@ def create_general_answer(
 
     job = enqueue(
         engine,
-        JobKind.GENERAL_ANSWER,
-        GeneralAnswerInput(question=body.question),
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question=body.question)),
         queue_settings,
         clock,
     )

@@ -3,10 +3,77 @@
  * Values marked "mirrors backend" must change together with the backend.
  */
 
+import { JOB_KIND, JOB_STATUS, SPEAKER_ROLE, TASK_KIND } from "../api/generated";
 import type { JobKind, JobStatus, SpeakerRole, TaskKind } from "../api/types";
 
 /** Same-origin prefix that the dev proxy and nginx forward to the backend. */
 export const API_BASE_URL = "/api";
+
+/** Ratios (0 to 1) are shown as percentages. */
+export const PERCENT = 100;
+
+/** Icon sizes: beside body text, and inside small menu controls. */
+export const ICON_SIZE = { TEXT: 16, MENU: 14 } as const;
+
+/** Loading placeholder rows, by how much a view shows once it has loaded. */
+export const SKELETON_ROWS = { SINGLE: 1, SHORT: 2, LIST: 3, DETAIL: 4, DOCUMENT: 6 } as const;
+
+/** HTTP methods the API client sends. */
+export const HTTP_METHOD = { GET: "GET", POST: "POST", PATCH: "PATCH", DELETE: "DELETE" } as const;
+
+/** One HTTP method. */
+export type HttpMethod = (typeof HTTP_METHOD)[keyof typeof HTTP_METHOD];
+
+/** DOM `KeyboardEvent.key` names the app reacts to. */
+export const KEY = { ENTER: "Enter" } as const;
+
+/** How a failed request is classified for the user (each has a message in he.ts). */
+export const API_ERROR_KIND = {
+  VALIDATION: "validation",
+  UNPROCESSABLE: "unprocessable",
+  NOT_FOUND: "not_found",
+  CONFLICT: "conflict",
+  TOO_LARGE: "too_large",
+  UNSUPPORTED: "unsupported",
+  SERVER: "server",
+  UNREACHABLE: "unreachable",
+  UNKNOWN_OUTCOME: "unknown_outcome",
+  RATE_LIMITED: "rate_limited",
+  SERVICE_UNAVAILABLE: "service_unavailable",
+} as const;
+
+/** One error classification. */
+export type ApiErrorKind = (typeof API_ERROR_KIND)[keyof typeof API_ERROR_KIND];
+
+/** State of one file in an upload queue. */
+export const UPLOAD_STATUS = {
+  WAITING: "waiting",
+  UPLOADING: "uploading",
+  DONE: "done",
+  ERROR: "error",
+} as const;
+
+/** One upload state. */
+export type UploadStatus = (typeof UPLOAD_STATUS)[keyof typeof UPLOAD_STATUS];
+
+/** What the course desk suggests doing next. */
+export const NEXT_STEP_KIND = { TASK: "task", LECTURE: "lecture", MOCK_EXAM: "mockExam" } as const;
+
+/** HTTP statuses the error model tells apart. */
+export const HTTP_STATUS = {
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  CONTENT_TOO_LARGE: 413,
+  UNSUPPORTED_MEDIA_TYPE: 415,
+  UNPROCESSABLE: 422,
+  TOO_MANY_REQUESTS: 429,
+  BAD_GATEWAY: 502,
+  SERVICE_UNAVAILABLE: 503,
+  GATEWAY_TIMEOUT: 504,
+} as const;
+
+/** URL search params the app reads and writes, one name each. */
+export const SEARCH_PARAMS = { segment: "seg", time: "t", lecture: "lectureId" } as const;
 
 /** Default page size for list requests. Mirrors backend: limit is 1..100. */
 export const LIST_PAGE_SIZE = 50;
@@ -52,16 +119,22 @@ export const PRACTICE_COUNTS = [5, 10, 20] as const;
 export const DEFAULT_PRACTICE_COUNT = 10;
 
 /** Job states in which a job is still waiting or being worked on. */
-export const ACTIVE_JOB_STATUSES: readonly JobStatus[] = ["queued", "running"];
+export const ACTIVE_JOB_STATUSES: readonly JobStatus[] = [JOB_STATUS.QUEUED, JOB_STATUS.RUNNING];
 /** The state of a job that failed for good. */
-export const FAILED_JOB_STATUS: JobStatus = "failed";
+export const FAILED_JOB_STATUS: JobStatus = JOB_STATUS.FAILED;
 /** The job kind the ask page lists and creates. */
-export const ASK_JOB_KIND: JobKind = "ask_lecture";
+export const ASK_JOB_KIND: JobKind = JOB_KIND.ASK_LECTURE;
 /** The default voice of a transcript; its rows carry no speaker label. */
-export const DEFAULT_SPEAKER: SpeakerRole = "lecturer";
+export const DEFAULT_SPEAKER: SpeakerRole = SPEAKER_ROLE.LECTURER;
 
 /** Task kinds in display order; tests/generated.test.ts fails if it drifts from the API enum. */
-export const TASK_KINDS: readonly TaskKind[] = ["hw", "project", "exam", "quiz", "other"];
+export const TASK_KINDS: readonly TaskKind[] = [
+  TASK_KIND.HW,
+  TASK_KIND.PROJECT,
+  TASK_KIND.EXAM,
+  TASK_KIND.QUIZ,
+  TASK_KIND.OTHER,
+];
 
 /** Delay before a typed search filters the transcript. */
 export const SEARCH_DEBOUNCE_MS = 200;
@@ -105,7 +178,9 @@ export const ROUTES = {
   section: (courseId: number, section: CourseSection) => `/courses/${courseId}/${section}`,
   lecture: (courseId: number, lectureId: number) => `/courses/${courseId}/lectures/${lectureId}`,
   askLecture: (courseId: number, lectureId?: number) =>
-    lectureId ? `/courses/${courseId}/ask?lectureId=${lectureId}` : `/courses/${courseId}/ask`,
+    lectureId
+      ? `/courses/${courseId}/ask?${SEARCH_PARAMS.lecture}=${lectureId}`
+      : `/courses/${courseId}/ask`,
   lectureSegment: (courseId: number, lectureId: number, segIndex: number) =>
-    `/courses/${courseId}/lectures/${lectureId}?seg=${segIndex}`,
+    `/courses/${courseId}/lectures/${lectureId}?${SEARCH_PARAMS.segment}=${segIndex}`,
 } as const;

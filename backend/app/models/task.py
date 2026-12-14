@@ -8,6 +8,11 @@ from sqlmodel import Field, SQLModel
 
 from app.models.common import STRICT, UpdateSchema
 
+# Title limit, shared by Base and Update.
+TITLE_MAX = 200
+# A grade weight is a percentage of the final grade.
+WEIGHT_PCT_MAX = 100
+
 
 class TaskKind(StrEnum):
     """What kind of work a task represents."""
@@ -43,10 +48,10 @@ class TaskBase(SQLModel):
     ("23:59 Israel time"). Input with a UTC offset is rejected rather than guessed.
     """
 
-    title: str = Field(min_length=1, max_length=200)
+    title: str = Field(min_length=1, max_length=TITLE_MAX)
     kind: TaskKind = TaskKind.OTHER
     due_at: NaiveDatetime | None = None
-    weight_pct: int | None = Field(default=None, ge=0, le=100)
+    weight_pct: int | None = Field(default=None, ge=0, le=WEIGHT_PCT_MAX)
     status: TaskStatus = TaskStatus.TODO
 
 
@@ -69,10 +74,10 @@ class TaskUpdate(UpdateSchema):
 
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"title", "kind", "status"})
 
-    title: str | None = Field(default=None, min_length=1, max_length=200)
+    title: str | None = Field(default=None, min_length=1, max_length=TITLE_MAX)
     kind: TaskKind | None = None
     due_at: NaiveDatetime | None = None
-    weight_pct: int | None = Field(default=None, ge=0, le=100)
+    weight_pct: int | None = Field(default=None, ge=0, le=WEIGHT_PCT_MAX)
     status: TaskStatus | None = None
 
 

@@ -1,32 +1,45 @@
 """Putting jobs on the queue and claiming them for a worker."""
 
+from dataclasses import dataclass
 from datetime import timedelta
 
 from pydantic import BaseModel
 from sqlalchemy import Engine, func, update
 from sqlmodel import Session, col, select
 
+from app import messages
 from app.events import (
     AttemptStarted,
     Queued,
 )
+from app.models.common import UnsavedRowError, saved_id
 from app.models.job import Job, JobKind, JobStatus
 from app.queue.errors import JobActive, QueueFull
 from app.queue.lease import Lease
 from app.queue.settings import Clock, QueueSettings
 from app.queue.transitions import append_events
+from app.settings import SQLITE_DIALECT
 
 
-def enqueue(
-    engine: Engine,
-    kind: JobKind,
-    input: BaseModel,
-    settings: QueueSettings,
-    clock: Clock,
-    *,
-    course_id: int | None = None,
-    one_per_course: bool = False,
-) -> Job:
+@dataclass(frozen=True)
+class JobRequest:
+    """What to queue.
+
+    Attributes:
+        kind: Pipeline kind to run.
+        input: The pipeline input for this job kind; stored as JSON.
+        course_id: Optional owning course id.
+        one_per_course: Refuse when the course already has a queued or running job of
+            this kind, checked under the same write lock as the insert.
+    """
+
+    kind: JobKind
+    input: BaseModel
+    course_id: int | None = None
+    one_per_course: bool = False
+
+
+def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock: Clock) -> Job:
     """Queue a new job atomically while enforcing ``settings.queue_max``.
 
     Developer note: on SQLite, ``BEGIN IMMEDIATE`` acquires the write lock before
@@ -34,32 +47,30 @@ def enqueue(
 
     Args:
         engine: Database engine.
-        kind: Pipeline kind to run.
-        input: The pipeline input for this job kind; stored as JSON.
+        request: The job to queue.
         settings: Queue configuration.
         clock: Aware-UTC clock.
-        course_id: Optional owning course id.
-        one_per_course: Refuse when the course already has a queued or running job of
-            this kind, checked under the same write lock as the insert.
 
     Returns:
         The persisted and refreshed ``Job``.
 
     Raises:
         QueueFull: If ``QUEUED`` jobs already meet or exceed ``settings.queue_max``.
-        JobActive: If ``one_per_course`` and the course already has an active job of ``kind``.
+        JobActive: If ``request.one_per_course`` and the course already has an active job
+            of that kind.
     """
+    kind, course_id = request.kind, request.course_id
     now = clock()
     with Session(engine) as session:
-        if engine.dialect.name == "sqlite":
+        if engine.dialect.name == SQLITE_DIALECT:
             session.connection().exec_driver_sql("BEGIN IMMEDIATE")
         count = session.exec(
             select(func.count()).select_from(Job).where(Job.status == JobStatus.QUEUED)
         ).one()
         if count >= settings.queue_max:
             session.rollback()
-            raise QueueFull("Job queue is full")
-        if one_per_course and course_id is not None:
+            raise QueueFull(messages.QUEUE_FULL_INTERNAL)
+        if request.one_per_course and course_id is not None:
             active = session.exec(
                 select(func.count())
                 .select_from(Job)
@@ -71,19 +82,18 @@ def enqueue(
             ).one()
             if active:
                 session.rollback()
-                raise JobActive(f"Course {course_id} already has an active {kind} job")
+                raise JobActive(messages.COURSE_JOB_ACTIVE.format(course_id=course_id, kind=kind))
 
         job = Job(
             kind=kind,
             course_id=course_id,
-            input=input.model_dump(mode="json"),
+            input=request.input.model_dump(mode="json"),
             created_at=now,
             available_at=now,
         )
         session.add(job)
         session.flush()
-        assert job.id is not None
-        append_events(session, job.id, now, Queued(position=count + 1))
+        append_events(session, saved_id(job.id, "job"), now, Queued(position=count + 1))
         session.commit()
         session.refresh(job)
         return job
@@ -138,7 +148,8 @@ def claim(engine: Engine, worker: str, settings: QueueSettings, clock: Clock) ->
             session.rollback()
             return None
         job_id, attempt, kind, job_input, started_at, course_id = row
-        assert job_id is not None and started_at is not None
+        if job_id is None or started_at is None:
+            raise UnsavedRowError(messages.CLAIMED_ROW_UNSAVED)
         append_events(session, job_id, now, AttemptStarted(attempt=attempt))
         session.commit()
     return Lease(

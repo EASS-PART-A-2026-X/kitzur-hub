@@ -63,3 +63,9 @@ def test_reports_offender(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     write_lines(tmp_path / "app" / "big.py", 301)
     check_file_length.main([str(tmp_path)])
     assert "big.py: 301 lines (limit 300)" in capsys.readouterr().out
+
+
+def test_generated_name_elsewhere_is_checked(tmp_path: Path) -> None:
+    """Only the generated files in src/api are skipped, not any file that shares their name."""
+    write_lines(tmp_path / "src" / "lib" / "generated.ts", 301)
+    assert check_file_length.main([str(tmp_path)]) == 1

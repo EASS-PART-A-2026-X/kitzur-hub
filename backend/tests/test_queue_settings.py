@@ -14,7 +14,7 @@ from app.queue.settings import QueueSettings
 
 
 def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
-    """QueueSettings.from_env uses the documented defaults when unset."""
+    """QueueSettings uses the documented defaults when unset."""
     for key in (
         "JOB_WORKERS",
         "JOB_QUEUE_MAX",
@@ -25,7 +25,7 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     ):
         monkeypatch.delenv(key, raising=False)
 
-    settings = QueueSettings.from_env()
+    settings = QueueSettings()
     assert settings == QueueSettings(
         workers=2,
         queue_max=20,
@@ -37,7 +37,7 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """QueueSettings.from_env reads overrides from JOB_* environment variables."""
+    """QueueSettings reads overrides from JOB_* environment variables."""
     monkeypatch.setenv("JOB_WORKERS", "4")
     monkeypatch.setenv("JOB_QUEUE_MAX", "50")
     monkeypatch.setenv("JOB_LEASE_SECONDS", "120")
@@ -45,7 +45,7 @@ def test_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("JOB_POLL_SECONDS", "0.25")
     monkeypatch.setenv("JOB_RECOVER_ON_STARTUP", "false")
 
-    settings = QueueSettings.from_env()
+    settings = QueueSettings()
     assert settings == QueueSettings(
         workers=4,
         queue_max=50,

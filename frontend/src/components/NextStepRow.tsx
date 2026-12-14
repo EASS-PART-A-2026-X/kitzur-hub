@@ -6,7 +6,7 @@ import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { Course, Lecture, Task } from "../api/types";
-import { ROUTES } from "../config/constants";
+import { NEXT_STEP_KIND, ROUTES } from "../config/constants";
 import { useOpenedLectures } from "../hooks/useLocalMemory";
 import { daysUntil, formatNumericDate } from "../lib/dates";
 import { formatClock, relativeDays } from "../lib/format";
@@ -74,7 +74,7 @@ function describeStep(
   courseId: number,
   t: ReturnType<typeof useTranslation>["t"],
 ): StepView {
-  if (step.kind === "task") {
+  if (step.kind === NEXT_STEP_KIND.TASK) {
     const { task } = step;
     const due = task.due_at;
     const days = daysUntil(due);
@@ -93,7 +93,7 @@ function describeStep(
       href: ROUTES.section(courseId, "tasks"),
     };
   }
-  if (step.kind === "lecture") {
+  if (step.kind === NEXT_STEP_KIND.LECTURE) {
     const { lecture } = step;
     return {
       title: lecture.title,

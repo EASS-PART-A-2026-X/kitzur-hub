@@ -4,11 +4,13 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import status as http_status
 from sqlalchemy import case, func
 from sqlalchemy.sql.elements import Label
 from sqlmodel import Session, col, select
 
-from app.deps import Limit, Offset, SessionDep, get_or_404
+from app import messages
+from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
 from app.models.course import Course
 from app.models.lecture import Lecture
 from app.models.question import (
@@ -25,7 +27,10 @@ from app.models.question import (
 
 router = APIRouter(tags=["questions"])
 
-PracticeCount = Annotated[int, Query(ge=1, le=50)]
+# A practice round stays short enough to finish in one sitting.
+PRACTICE_COUNT_MAX = 50
+PRACTICE_COUNT_DEFAULT = 10
+PracticeCount = Annotated[int, Query(ge=1, le=PRACTICE_COUNT_MAX)]
 
 
 def attempt_count_column() -> Label[int]:
@@ -57,10 +62,19 @@ def check_lecture(session: Session, course_id: int, lecture_id: int | None) -> N
         return
     lecture = session.get(Lecture, lecture_id)
     if lecture is None or lecture.course_id != course_id:
-        raise HTTPException(422, f"lecture {lecture_id} is not part of course {course_id}")
+        raise HTTPException(
+            http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+            messages.LINKED_LECTURE_NOT_IN_COURSE.format(
+                lecture_id=lecture_id, course_id=course_id
+            ),
+        )
 
 
-@router.post("/courses/{course_id}/questions", response_model=QuestionDetail, status_code=201)
+@router.post(
+    "/courses/{course_id}/questions",
+    response_model=QuestionDetail,
+    status_code=http_status.HTTP_201_CREATED,
+)
 def create_question(course_id: int, body: QuestionCreate, session: SessionDep) -> QuestionDetail:
     """Add a question to a course, optionally linked to one of its lectures."""
     get_or_404(session, Course, course_id)
@@ -78,7 +92,7 @@ def list_questions(
     session: SessionDep,
     lecture_id: int | None = None,
     type: QuestionType | None = None,
-    limit: Limit = 50,
+    limit: Limit = PAGE_SIZE_DEFAULT,
     offset: Offset = 0,
 ) -> list[QuestionDetail]:
     """List a course's questions with their answers, for review."""
@@ -97,7 +111,7 @@ def list_questions(
 def practice_session(
     course_id: int,
     session: SessionDep,
-    count: PracticeCount = 10,
+    count: PracticeCount = PRACTICE_COUNT_DEFAULT,
     lecture_id: int | None = None,
     type: QuestionType | None = None,
 ) -> list[QuestionPublic]:
@@ -154,15 +168,19 @@ def read_question(question_id: int, session: SessionDep) -> QuestionDetail:
     return QuestionDetail.model_validate(question, update={"attempt_count": count})
 
 
-@router.delete("/questions/{question_id}", status_code=204)
+@router.delete("/questions/{question_id}", status_code=http_status.HTTP_204_NO_CONTENT)
 def delete_question(question_id: int, session: SessionDep) -> Response:
     """Delete a question and its attempts."""
     session.delete(get_or_404(session, Question, question_id))
     session.commit()
-    return Response(status_code=204)
+    return Response(status_code=http_status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/questions/{question_id}/attempts", response_model=AttemptResult, status_code=201)
+@router.post(
+    "/questions/{question_id}/attempts",
+    response_model=AttemptResult,
+    status_code=http_status.HTTP_201_CREATED,
+)
 def answer_question(question_id: int, body: AttemptCreate, session: SessionDep) -> AttemptResult:
     """Grade and store one answer, then reveal the solution.
 
@@ -176,11 +194,15 @@ def answer_question(question_id: int, body: AttemptCreate, session: SessionDep) 
     question = get_or_404(session, Question, question_id)
     if question.type is QuestionType.MCQ:
         if body.chosen_index is None or body.knew is not None:
-            raise HTTPException(422, "multiple choice expects chosen_index only")
+            raise HTTPException(
+                http_status.HTTP_422_UNPROCESSABLE_CONTENT, messages.MCQ_EXPECTS_CHOSEN_INDEX
+            )
         correct = body.chosen_index == question.correct_index
     else:
         if body.knew is None or body.chosen_index is not None:
-            raise HTTPException(422, "a flashcard expects knew only")
+            raise HTTPException(
+                http_status.HTTP_422_UNPROCESSABLE_CONTENT, messages.FLASHCARD_EXPECTS_KNEW
+            )
         correct = body.knew
 
     attempt = Attempt(

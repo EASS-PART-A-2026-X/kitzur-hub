@@ -2,7 +2,7 @@
 .kh-desk {
   display: flex;
   flex-direction: column;
-  gap: 40px;
+  gap: var(--kh-space-40);
 }
 
 .kh-desk h1,
@@ -16,7 +16,7 @@
 }
 
 .kh-small {
-  font-size: 14px;
+  font-size: var(--kh-font-14);
 }
 
 .kh-text {
@@ -33,13 +33,13 @@
 
 .kh-text-link {
   color: var(--kh-muted);
-  font-size: 14px;
+  font-size: var(--kh-font-14);
   text-decoration: none;
 }
 
 .kh-text-link:focus-visible {
-  outline: 2px solid var(--kh-accent);
-  outline-offset: 2px;
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
 }
 
 .kh-text-link:hover {
@@ -52,30 +52,30 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: end;
-  gap: 24px;
+  gap: var(--kh-space-24);
 }
 
 .kh-desk-title {
   font-weight: 700;
-  font-size: 44px;
+  font-size: var(--kh-font-44);
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
 .kh-desk-actions {
   display: flex;
-  gap: 16px;
-  margin-block-start: 8px;
+  gap: var(--kh-space-16);
+  margin-block-start: var(--kh-space-8);
 }
 
 .kh-countdown {
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--kh-space-12);
 }
 
 .kh-countdown .kh-countdown-number {
-  font-size: 88px;
+  font-size: var(--kh-font-88);
   font-weight: 500;
   line-height: 0.9;
   color: var(--kh-accent);
@@ -85,11 +85,11 @@
   display: flex;
   flex-direction: column;
   align-items: start;
-  font-size: 15px;
+  font-size: var(--kh-font-15);
 }
 
 .kh-countdown-label .kh-num {
-  font-size: 14px;
+  font-size: var(--kh-font-14);
 }
 
 .kh-next {
@@ -97,26 +97,26 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
-  padding-block: 28px;
-  border-block: 1px solid var(--kh-raised);
+  gap: var(--kh-space-20);
+  padding-block: var(--kh-space-28);
+  border-block: var(--kh-border-1) solid var(--kh-raised);
 }
 
 .kh-next-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--kh-space-6);
   min-inline-size: 0;
 }
 
 .kh-eyebrow {
-  font-size: 13px;
+  font-size: var(--kh-font-13);
   font-weight: 600;
   color: var(--kh-muted);
 }
 
 .kh-next-title {
-  font-size: 26px;
+  font-size: var(--kh-font-26);
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -125,29 +125,29 @@
 /* Facts are separate spans; the dot between them is decoration, not text. */
 .kh-facts > * + *::before {
   content: "·";
-  margin-inline: 6px;
+  margin-inline: var(--kh-space-6);
   color: var(--kh-muted);
 }
 
 .kh-facts .kh-num {
-  font-size: 14px;
+  font-size: var(--kh-font-14);
 }
 
 .kh-schedule {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--kh-space-8);
 }
 
 .kh-section-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 16px;
+  gap: var(--kh-space-16);
 }
 
 .kh-section-head h2 {
-  font-size: 20px;
+  font-size: var(--kh-font-20);
   font-weight: 600;
 }
 
@@ -157,39 +157,39 @@
 
 .kh-table {
   inline-size: 100%;
-  min-inline-size: 560px;
+  min-inline-size: var(--kh-main-min);
   border-collapse: collapse;
-  font-size: 15px;
+  font-size: var(--kh-font-15);
 }
 
 .kh-table th {
-  padding-block: 8px;
-  font-size: 12px;
+  padding-block: var(--kh-space-8);
+  font-size: var(--kh-font-12);
   font-weight: 500;
   color: var(--kh-muted);
   text-align: start;
 }
 
 .kh-table td {
-  padding-block: 14px;
-  padding-inline-end: 12px;
-  border-block-start: 1px solid var(--kh-raised);
+  padding-block: var(--kh-space-14);
+  padding-inline-end: var(--kh-space-12);
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
 }
 
 .kh-table .kh-num {
-  font-size: 15px;
+  font-size: var(--kh-font-15);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 37.5em) {
   .kh-desk {
-    gap: 28px;
+    gap: var(--kh-space-28);
   }
 
   .kh-desk-title {
-    font-size: 32px;
+    font-size: var(--kh-font-32);
   }
 
   .kh-countdown .kh-countdown-number {
-    font-size: 64px;
+    font-size: var(--kh-font-64);
   }
 }

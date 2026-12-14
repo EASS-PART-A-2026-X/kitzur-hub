@@ -1,0 +1,5 @@
+# Root scripts use the backend's Ruff rules, so a repo tool meets the same standard as app code.
+extend = "../backend/pyproject.toml"
+
+[lint.per-file-ignores]
+"tests/**" = ["PLR2004", "S101", "C901", "TID251"]

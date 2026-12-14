@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 from app.job_payloads import GeneralAnswerInput
 from app.models.course import Course
 from app.models.job import Job, JobKind, JobStatus
-from app.queue.enqueue import claim, enqueue
+from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.errors import QueueFull
 from app.queue.settings import FINISHED, QueueSettings
 from tests.conftest import FakeClock
@@ -29,15 +29,23 @@ def test_enqueue_records_position(engine: Engine) -> None:
         assert course.id is not None
         course_id = course.id
 
-    j1 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1"), settings, clock)
-    j2 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2"), settings, clock)
-    j3 = enqueue(
+    j1 = enqueue(
         engine,
-        JobKind.GENERAL_ANSWER,
-        GeneralAnswerInput(question="3"),
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1")),
         settings,
         clock,
-        course_id=course_id,
+    )
+    j2 = enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2")),
+        settings,
+        clock,
+    )
+    j3 = enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="3"), course_id=course_id),
+        settings,
+        clock,
     )
 
     assert FINISHED == (JobStatus.DONE, JobStatus.FAILED)
@@ -57,18 +65,38 @@ def test_queue_full_raises(engine: Engine) -> None:
     clock = FakeClock()
     settings = QueueSettings(queue_max=2)
 
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1"), settings, clock)
-    enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2"), settings, clock)
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="1")),
+        settings,
+        clock,
+    )
+    enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="2")),
+        settings,
+        clock,
+    )
 
     with pytest.raises(QueueFull):
-        enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="3"), settings, clock)
+        enqueue(
+            engine,
+            JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="3")),
+            settings,
+            clock,
+        )
 
     with Session(engine) as session:
         assert len(session.exec(select(Job)).all()) == 2
 
     # Claiming one frees a queued slot because queue_max bounds QUEUED depth.
     assert claim(engine, "w1", settings, clock) is not None
-    j4 = enqueue(engine, JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="4"), settings, clock)
+    j4 = enqueue(
+        engine,
+        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="4")),
+        settings,
+        clock,
+    )
     assert j4.id is not None
     assert job_events(engine, j4.id) == [(1, "queued", {"position": 2})]
 
@@ -89,8 +117,7 @@ def test_concurrent_enqueue_respects_queue_max(engine: Engine) -> None:
         try:
             job = enqueue(
                 engine,
-                JobKind.GENERAL_ANSWER,
-                GeneralAnswerInput(question=str(idx)),
+                JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question=str(idx))),
                 settings,
                 clock,
             )

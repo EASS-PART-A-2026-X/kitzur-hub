@@ -1,10 +1,9 @@
 """Queue settings and clock."""
 
-import os
 from collections.abc import Callable
-from dataclasses import dataclass, fields
 from datetime import UTC, datetime
-from typing import Any, Self
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.models.job import JobStatus
 
@@ -19,9 +18,10 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-@dataclass(frozen=True)
-class QueueSettings:
-    """Configuration for the job queue and worker pool."""
+class QueueSettings(BaseSettings):
+    """Configuration for the job queue and worker pool, read from ``JOB_<FIELD>`` variables."""
+
+    model_config = SettingsConfigDict(env_prefix="JOB_", frozen=True)
 
     workers: int = 2
     queue_max: int = 20
@@ -29,22 +29,3 @@ class QueueSettings:
     max_attempts: int = 3
     poll_seconds: float = 1.0
     recover_on_startup: bool = True
-
-    @classmethod
-    def from_env(cls) -> Self:
-        """Load queue settings from ``JOB_*`` environment variables.
-
-        Returns:
-            Parsed settings with field defaults applied for unset variables.
-        """
-        # Each variable is JOB_<FIELD>, so defaults live only on the fields above.
-        overrides: dict[str, Any] = {}
-        for field in fields(cls):
-            raw = os.environ.get(f"JOB_{field.name.upper()}")
-            if raw is None:
-                continue
-            if isinstance(field.default, bool):
-                overrides[field.name] = raw.strip().lower() in {"1", "true", "yes", "on"}
-            else:
-                overrides[field.name] = type(field.default)(raw)
-        return cls(**overrides)
