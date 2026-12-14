@@ -10,6 +10,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import check_doc_refs as checker
 
+# Git hook environments export these; clear them so tmp_path runs as its own repository.
+GIT_ENV_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -22,6 +25,8 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     Returns:
         The repository folder.
     """
+    for var in GIT_ENV_VARS:
+        monkeypatch.delenv(var, raising=False)
     (tmp_path / "app").mkdir()
     (tmp_path / "app" / "worker.py").write_text("def complete(session):\n    return session\n")
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)

@@ -237,9 +237,9 @@
    "id": "3.6",
    "phase": "EX3",
    "title": "Solver library: knapsack, KMP, Prim, MST threshold, Huffman, BFS/DFS",
-   "status": "todo",
-   "agent": "",
-   "note": ""
+   "status": "done",
+   "agent": "claude",
+   "note": "Solvers for knapsack, KMP prefix, Prim, MST threshold, Huffman, BFS/DFS; review fixes: exact Fraction sums, tie_broken, 3.5 key parity test, size limits, messages in app/messages.py"
   },
   {
    "id": "3.7",
