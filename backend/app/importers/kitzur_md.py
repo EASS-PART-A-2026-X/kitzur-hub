@@ -11,6 +11,7 @@ Shape (see Kitzur ``lib/transcript.js`` toMarkdown):
 
 import re
 
+from app import messages
 from app.importers.common import RawSegment, RawTranscript, TranscriptError
 from app.importers.parsing import hms_to_sec, parse_loose_date
 
@@ -60,7 +61,7 @@ def parse(text: str) -> RawTranscript:
 
     # If no segments are found, raise an error.
     if not segments:
-        raise TranscriptError("no '**[HH:MM:SS] name:** text' blocks found")
+        raise TranscriptError(messages.KITZUR_NO_BLOCKS)
 
     if duration is not None:
         segments[-1].end_sec = max(segments[-1].start_sec, duration)

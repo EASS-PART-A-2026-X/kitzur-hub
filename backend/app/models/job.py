@@ -2,14 +2,14 @@
 
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any, Self
+from typing import Self
 
 from kitzur_contracts.limits import QUESTION_MAX
 from sqlalchemy import JSON, Column, Index, UniqueConstraint
 from sqlmodel import AutoString, Field, SQLModel
 
 from app.events import JobEventData, JobEventType
-from app.models.common import STRICT, UTCDateTime
+from app.models.common import STRICT, JsonObject, UTCDateTime
 
 # Longest JobEventType value plus room to grow without a migration.
 EVENT_TYPE_LENGTH = 40
@@ -47,8 +47,8 @@ class Job(SQLModel, table=True):
     lease_until: datetime | None = Field(default=None, sa_type=UTCDateTime)
     available_at: datetime = Field(default_factory=lambda: datetime.now(UTC), sa_type=UTCDateTime)
     started_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
-    input: dict[str, Any] = Field(sa_column=Column(JSON, nullable=False))
-    result: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
+    input: JsonObject = Field(sa_column=Column(JSON, nullable=False))
+    result: JsonObject | None = Field(default=None, sa_column=Column(JSON))
     error: str | None = None
     created_at: datetime = Field(sa_type=UTCDateTime)
     finished_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
@@ -68,7 +68,7 @@ class JobEvent(SQLModel, table=True):
     seq: int = Field(ge=1)
     # Stored as the enum value (not SQLModel's default enum name), so rows read as plain text.
     type: JobEventType = Field(sa_type=AutoString(length=EVENT_TYPE_LENGTH))
-    data: dict[str, Any] = Field(sa_column=Column(JSON, nullable=False))
+    data: JsonObject = Field(sa_column=Column(JSON, nullable=False))
     at: datetime = Field(sa_type=UTCDateTime)
 
 

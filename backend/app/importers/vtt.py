@@ -6,6 +6,7 @@ only when it is short, so a sentence that happens to contain a colon stays text.
 
 import re
 
+from app import messages
 from app.importers.common import RawSegment, RawTranscript, TranscriptError
 from app.importers.parsing import hms_to_sec
 
@@ -27,7 +28,7 @@ def parse(text: str) -> RawTranscript:
     """
     lines = text.splitlines()
     if not lines or not lines[0].strip().startswith("WEBVTT"):
-        raise TranscriptError("missing WEBVTT header")
+        raise TranscriptError(messages.VTT_NO_HEADER)
 
     segments: list[RawSegment] = []
     current: RawSegment | None = None
@@ -46,5 +47,5 @@ def parse(text: str) -> RawTranscript:
             current.text = f"{current.text} {line}".strip()
 
     if not segments:
-        raise TranscriptError("no cues found")
+        raise TranscriptError(messages.VTT_NO_CUES)
     return RawTranscript(segments=segments)

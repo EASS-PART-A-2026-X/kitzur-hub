@@ -6,13 +6,13 @@ by construction instead of by a blacklist.
 """
 
 import json
-from typing import Any
 
+from app import messages
 from app.importers.common import RawSegment, RawTranscript, TranscriptError
 from app.importers.parsing import hms_to_sec, parse_loose_date
 
 
-def _segment(item: Any) -> RawSegment | None:
+def _segment(item: object) -> RawSegment | None:
     """Read one ``transcriptList`` entry, keeping only ts, end_ts, username and text.
 
     Args:
@@ -50,12 +50,12 @@ def parse(text: str) -> RawTranscript:
     try:
         payload = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise TranscriptError(f"invalid JSON: {exc.msg}") from None
+        raise TranscriptError(messages.INVALID_JSON.format(reason=exc.msg)) from None
 
     result = payload.get("result") if isinstance(payload, dict) else None
     items = result.get("transcriptList") if isinstance(result, dict) else None
     if not isinstance(items, list) or not items:
-        raise TranscriptError("JSON has no result.transcriptList")
+        raise TranscriptError(messages.ZOOM_NO_TRANSCRIPT)
 
     meet = result.get("meet") if isinstance(result.get("meet"), dict) else {}
     topic = meet.get("topic") if isinstance(meet.get("topic"), str) else None

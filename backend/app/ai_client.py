@@ -21,6 +21,7 @@ from kitzur_contracts.ai_stream import (
 from kitzur_contracts.enums import FailureCode
 from pydantic import TypeAdapter, ValidationError
 
+from app import messages
 from app.settings import get_settings
 
 # Connect fast, let the model think. "read" limits the gap between stream lines, not the total.
@@ -69,7 +70,7 @@ class AIClient:
         try:
             self._http.get("/health", timeout=HEALTH_TIMEOUT).raise_for_status()
         except httpx.HTTPError as exc:
-            raise AIServiceUnavailable(f"ai-service health failed: {exc!r}") from exc
+            raise AIServiceUnavailable(messages.AI_HEALTH_FAILED.format(error=exc)) from exc
 
     def stream_general_answer(self, question: str) -> Iterator[Started | Progress | Result]:
         """Ask for a general (non-lecture) answer and yield its stream events.
@@ -131,22 +132,24 @@ class AIClient:
                     if isinstance(event, Failed):
                         if event.code is FailureCode.VALIDATION:
                             raise AIServiceBadOutput(
-                                f"ai-service validation failed: {event.detail}"
+                                messages.AI_VALIDATION_FAILED.format(detail=event.detail)
                             )
-                        raise AIServiceUnavailable(f"ai-service run failed: {event.detail}")
+                        raise AIServiceUnavailable(
+                            messages.AI_RUN_FAILED.format(detail=event.detail)
+                        )
                     yield event
                     if isinstance(event, Result | LectureResult):
                         return
         except httpx.HTTPStatusError as exc:
             code = exc.response.status_code
             if not httpx.codes.is_server_error(code):
-                raise AIServiceBadOutput(f"ai-service returned {code}") from exc
-            raise AIServiceUnavailable(f"ai-service returned {code}") from exc
+                raise AIServiceBadOutput(messages.AI_RETURNED_STATUS.format(code=code)) from exc
+            raise AIServiceUnavailable(messages.AI_RETURNED_STATUS.format(code=code)) from exc
         except httpx.HTTPError as exc:
-            raise AIServiceUnavailable(f"ai-service unreachable: {exc!r}") from exc
+            raise AIServiceUnavailable(messages.AI_UNREACHABLE.format(error=exc)) from exc
         except ValidationError as exc:
-            raise AIServiceBadOutput("ai-service event broke the contract") from exc
-        raise AIServiceBadOutput("ai-service stream ended without a result")
+            raise AIServiceBadOutput(messages.AI_EVENT_BROKE_CONTRACT) from exc
+        raise AIServiceBadOutput(messages.AI_STREAM_WITHOUT_RESULT)
 
 
 def get_ai_factory() -> Callable[[], AIClient]:

@@ -6,6 +6,7 @@ from collections import Counter
 from kitzur_contracts.enums import SpeakerRole
 from kitzur_contracts.speakers import SPEAKER_LABELS
 
+from app import messages
 from app.importers.common import (
     MAX_TRANSCRIPT_CHARS,
     NormalizedTranscript,
@@ -147,11 +148,11 @@ def normalize(raw: RawTranscript) -> NormalizedTranscript:
 
     # If there are no blocks, raise an error.
     if not blocks:
-        raise TranscriptError("the file contains no transcript text")
+        raise TranscriptError(messages.TRANSCRIPT_EMPTY)
 
     # If the total length of the blocks is greater than the maximum allowed length, raise an error.
     if sum(len(b.text) for b in blocks) > MAX_TRANSCRIPT_CHARS:
-        raise TranscriptError(f"transcript is longer than {MAX_TRANSCRIPT_CHARS} characters")
+        raise TranscriptError(messages.TRANSCRIPT_TOO_LONG.format(limit=MAX_TRANSCRIPT_CHARS))
 
     # Merge the blocks.
     blocks = merge(blocks)

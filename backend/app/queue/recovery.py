@@ -3,7 +3,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
 
 from sqlalchemy import ColumnElement, Engine, not_, or_, update
 from sqlmodel import Session, col, select
@@ -19,7 +18,9 @@ from app.queue.transitions import Failure, append_events, failure_transition
 LEASE_EXPIRED = "Job lease expired"
 
 
-def _running_jobs(engine: Engine, *where: Any) -> list[tuple[int | None, JobKind, str | None, int]]:
+def _running_jobs(
+    engine: Engine, *where: ColumnElement[bool]
+) -> list[tuple[int | None, JobKind, str | None, int]]:
     """Return ``(id, kind, worker, attempt)`` for RUNNING jobs matching ``where``.
 
     Developer note: ``JobKind(kind)`` is a no-op at runtime; it narrows the column

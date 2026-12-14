@@ -2,10 +2,11 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
 
+from sqlalchemy import ColumnElement
 from sqlmodel import col
 
+from app.models.common import JsonObject
 from app.models.job import Job, JobKind, JobStatus
 
 
@@ -17,12 +18,12 @@ class Lease:
     worker: str
     attempt: int
     kind: JobKind
-    input: dict[str, Any]
+    input: JsonObject
     started_at: datetime
     course_id: int | None = None
 
 
-def lease_fence(lease: Lease) -> tuple[Any, ...]:
+def lease_fence(lease: Lease) -> tuple[ColumnElement[bool], ...]:
     """Return WHERE predicates ensuring the caller still owns the active lease."""
     return (
         col(Job.id) == lease.job_id,

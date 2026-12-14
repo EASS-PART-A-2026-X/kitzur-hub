@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from pathlib import PurePath
 
+from app import messages
 from app.importers import kitzur_md, txt, vtt, zoom_json
 from app.importers.common import NormalizedTranscript, TranscriptError, UnsupportedFormatError
 from app.importers.normalize import normalize
@@ -35,11 +36,11 @@ def import_transcript(filename: str, data: bytes) -> tuple[SourceFormat, Normali
     path = PurePath(filename or "")
     entry = PARSERS.get(path.suffix.lower())
     if entry is None:
-        raise UnsupportedFormatError("supported formats: .md (Kitzur), .json (Zoom), .vtt, .txt")
+        raise UnsupportedFormatError(messages.TRANSCRIPT_FORMATS)
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        raise TranscriptError("file is not UTF-8 text") from None
+        raise TranscriptError(messages.NOT_UTF8) from None
 
     source_format, parse = entry
     result = normalize(parse(text))

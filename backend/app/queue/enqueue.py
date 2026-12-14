@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import Engine, func, update
 from sqlmodel import Session, col, select
 
+from app import messages
 from app.events import (
     AttemptStarted,
     Queued,
@@ -17,6 +18,7 @@ from app.queue.errors import JobActive, QueueFull
 from app.queue.lease import Lease
 from app.queue.settings import Clock, QueueSettings
 from app.queue.transitions import append_events
+from app.settings import SQLITE_DIALECT
 
 
 @dataclass(frozen=True)
@@ -60,14 +62,14 @@ def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock:
     kind, course_id = request.kind, request.course_id
     now = clock()
     with Session(engine) as session:
-        if engine.dialect.name == "sqlite":
+        if engine.dialect.name == SQLITE_DIALECT:
             session.connection().exec_driver_sql("BEGIN IMMEDIATE")
         count = session.exec(
             select(func.count()).select_from(Job).where(Job.status == JobStatus.QUEUED)
         ).one()
         if count >= settings.queue_max:
             session.rollback()
-            raise QueueFull("Job queue is full")
+            raise QueueFull(messages.QUEUE_FULL_INTERNAL)
         if request.one_per_course and course_id is not None:
             active = session.exec(
                 select(func.count())
@@ -80,7 +82,7 @@ def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock:
             ).one()
             if active:
                 session.rollback()
-                raise JobActive(f"Course {course_id} already has an active {kind} job")
+                raise JobActive(messages.COURSE_JOB_ACTIVE.format(course_id=course_id, kind=kind))
 
         job = Job(
             kind=kind,
@@ -147,7 +149,7 @@ def claim(engine: Engine, worker: str, settings: QueueSettings, clock: Clock) ->
             return None
         job_id, attempt, kind, job_input, started_at, course_id = row
         if job_id is None or started_at is None:
-            raise UnsavedRowError("claimed job row has no id or start time")
+            raise UnsavedRowError(messages.CLAIMED_ROW_UNSAVED)
         append_events(session, job_id, now, AttemptStarted(attempt=attempt))
         session.commit()
     return Lease(

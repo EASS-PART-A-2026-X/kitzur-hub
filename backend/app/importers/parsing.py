@@ -3,6 +3,7 @@
 import re
 from datetime import date
 
+from app import messages
 from app.importers.common import TranscriptError
 
 # A timestamp is MM:SS or HH:MM:SS; each part counts 60 of the next one.
@@ -51,10 +52,10 @@ def hms_to_sec(value: str) -> float:
     try:
         numbers = [float(p) for p in parts]
     except ValueError:
-        raise TranscriptError(f"invalid timestamp: {value!r}") from None
+        raise TranscriptError(messages.INVALID_TIMESTAMP.format(value=value)) from None
 
     if len(numbers) not in TIMESTAMP_PARTS or any(n < 0 for n in numbers):
-        raise TranscriptError(f"invalid timestamp: {value!r}")
+        raise TranscriptError(messages.INVALID_TIMESTAMP.format(value=value))
     seconds = 0.0
 
     # Convert the numbers to seconds.

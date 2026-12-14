@@ -6,7 +6,11 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-DEFAULT_DATABASE_URL = "sqlite:///./data/app.db"
+# SQLAlchemy's dialect name for SQLite, the URL prefix of a SQLite file, and the in-memory path.
+SQLITE_DIALECT = "sqlite"
+SQLITE_FILE_PREFIX = "sqlite:///"
+SQLITE_MEMORY = ":memory:"
+DEFAULT_DATABASE_URL = f"{SQLITE_FILE_PREFIX}./data/app.db"
 DEFAULT_AI_SERVICE_URL = "http://localhost:8001"
 
 
