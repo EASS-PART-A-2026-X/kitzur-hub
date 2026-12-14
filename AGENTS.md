@@ -127,7 +127,7 @@ Code that breaks one of these is not done, even when tests pass.
 Whole stack: `docker compose up --build --wait`, then http://localhost:8501 (API on :8000).
 
 Repo checks (from the root): `python3 scripts/check_no_em_dash.py`, `python3 scripts/check_file_length.py`,
-`uvx pytest scripts/tests`.
+`uvx ruff@0.17.2 check scripts`, `uvx pytest@9.1.1 -W error scripts/tests`.
 
 Frontend (from `frontend/`): `npm ci`, `npm run dev` (http://localhost:5173, proxies `/api` to :8000),
 `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run e2e`
@@ -155,7 +155,7 @@ separate copy: macOS and Linux need different native binaries.
 ## Before finishing any stage
 1. Backend and AI service: pytest and ruff pass. Frontend: tests, lint, typecheck and build pass.
 2. `python3 scripts/check_no_em_dash.py` and `python3 scripts/check_file_length.py` pass (CI runs both,
-   plus `uvx pytest scripts/tests`).
+   plus `uvx ruff@0.17.2 check scripts` and `uvx pytest@9.1.1 -W error scripts/tests`).
 3. UI changes were looked at in a real browser (desktop and phone width), not only in tests.
 4. The stage summary says what was done, how, what to understand, and what was not verified.
 5. `python3 scripts/progress.py <id> done --note "..."`; new decisions appended to `docs/decisions.md`;

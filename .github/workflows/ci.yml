@@ -98,5 +98,8 @@ jobs:
       - run: python3 scripts/check_no_em_dash.py
       - name: File length limits (code standard 6)
         run: python3 scripts/check_file_length.py
+      # Versions match backend/uv.lock, so the repo scripts are checked like the services.
+      - name: Repo script lint (same Ruff rules as the services)
+        run: uvx ruff@0.17.2 check scripts && uvx ruff@0.17.2 format --check scripts
       - name: Repo script tests (length checker, shared Ruff rules)
-        run: uvx pytest scripts/tests
+        run: uvx pytest@9.1.1 -W error scripts/tests

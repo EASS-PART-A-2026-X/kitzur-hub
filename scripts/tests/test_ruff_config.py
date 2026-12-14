@@ -1,44 +1,66 @@
-"""The three Python projects lint with the same Ruff rules."""
+"""Every Python code base in the repo lints with the same Ruff rules."""
 
 import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PROJECTS = ("backend", "ai-service", "contracts")
+# Each project and where its Ruff settings live; the repo scripts use a plain ruff.toml.
+CONFIGS = {
+    "backend": ("pyproject.toml", ("tool", "ruff", "lint")),
+    "ai-service": ("pyproject.toml", ("tool", "ruff", "lint")),
+    "contracts": ("pyproject.toml", ("tool", "ruff", "lint")),
+    "scripts": ("ruff.toml", ("lint",)),
+}
 # Rules only the backend ignores, each with its reason in backend/pyproject.toml.
-BACKEND_ONLY_IGNORES = {"UP037"}
+BACKEND_ONLY_IGNORES = frozenset({"UP037"})
 # The R4 gates: magic numbers, argument count, complexity, assert, commented-out code.
-GATES = {"PLR2004", "PLR0913", "C901", "S101", "ERA"}
-TEST_EXEMPT = {"PLR2004", "S101", "C901"}
+GATES = frozenset({"PLR2004", "PLR0913", "C901", "S101", "ERA"})
+TEST_EXEMPT = frozenset({"PLR2004", "S101", "C901"})
 MAX_COMPLEXITY = 10
 
 
-def lint_config(project: str) -> dict:
-    """Read a project's ``[tool.ruff.lint]`` table.
+@dataclass(frozen=True)
+class LintRules:
+    """The parts of a Ruff lint config that must match across projects."""
+
+    select: frozenset[str]
+    ignore: frozenset[str]
+    test_ignores: frozenset[str]
+    max_complexity: int
+
+
+def lint_rules(project: str) -> LintRules:
+    """Read a project's Ruff lint settings.
 
     Args:
         project: Folder name of the project.
 
     Returns:
-        The lint table.
+        Its select, ignore, test ignores and complexity limit.
     """
-    with (ROOT / project / "pyproject.toml").open("rb") as file:
-        return tomllib.load(file)["tool"]["ruff"]["lint"]
+    file_name, keys = CONFIGS[project]
+    with (ROOT / project / file_name).open("rb") as file:
+        table = tomllib.load(file)
+    for key in keys:
+        table = table[key]
+    ignore = frozenset(table["ignore"])
+    if project == "backend":
+        ignore -= BACKEND_ONLY_IGNORES
+    return LintRules(
+        select=frozenset(table["select"]),
+        ignore=ignore,
+        test_ignores=frozenset(table["per-file-ignores"]["tests/**"]),
+        max_complexity=table["mccabe"]["max-complexity"],
+    )
 
 
 def test_rule_sets_match() -> None:
     """Every project selects and ignores the same rules and exempts tests the same way."""
-    configs = {project: lint_config(project) for project in PROJECTS}
-    selects = {project: set(config["select"]) for project, config in configs.items()}
-    ignores = {
-        project: set(config["ignore"]) - (BACKEND_ONLY_IGNORES if project == "backend" else set())
-        for project, config in configs.items()
-    }
-    test_ignores = {
-        project: set(config["per-file-ignores"]["tests/**"]) for project, config in configs.items()
-    }
-    assert len({frozenset(s) for s in selects.values()}) == 1, selects
-    assert len({frozenset(s) for s in ignores.values()}) == 1, ignores
-    assert all(test == TEST_EXEMPT for test in test_ignores.values()), test_ignores
-    assert all(GATES <= select for select in selects.values()), selects
-    assert all(config["mccabe"]["max-complexity"] == MAX_COMPLEXITY for config in configs.values())
+    rules = {project: lint_rules(project) for project in CONFIGS}
+    first = rules["backend"]
+    for project, project_rules in rules.items():
+        assert project_rules == first, project
+    assert first.test_ignores == TEST_EXEMPT
+    assert first.select >= GATES
+    assert first.max_complexity == MAX_COMPLEXITY
