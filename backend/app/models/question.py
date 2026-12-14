@@ -8,6 +8,7 @@ from pydantic import model_validator
 from sqlalchemy import JSON, Column
 from sqlmodel import Field, Relationship, SQLModel
 
+from app import messages
 from app.models.common import STRICT
 
 # Field limits, shared by Base and Update: a prompt fits on a card, an answer in a short paragraph.
@@ -83,19 +84,19 @@ class QuestionCreate(QuestionBase):
         if self.type is QuestionType.MCQ:
             cleaned = [option.strip() for option in self.options]
             if len(cleaned) != MCQ_OPTIONS or not all(cleaned):
-                raise ValueError(f"multiple choice needs exactly {MCQ_OPTIONS} non-empty options")
+                raise ValueError(messages.MCQ_OPTION_COUNT.format(count=MCQ_OPTIONS))
             if any(len(option) > OPTION_MAX for option in cleaned):
-                raise ValueError(f"options are limited to {OPTION_MAX} characters")
+                raise ValueError(messages.MCQ_OPTION_TOO_LONG.format(limit=OPTION_MAX))
             if len(set(cleaned)) != MCQ_OPTIONS:
-                raise ValueError("options must be distinct")
+                raise ValueError(messages.MCQ_OPTIONS_DISTINCT)
             if self.correct_index is None:
-                raise ValueError("multiple choice needs correct_index")
+                raise ValueError(messages.MCQ_NEEDS_INDEX)
             self.options = cleaned
         else:
             if self.options or self.correct_index is not None:
-                raise ValueError("a flashcard has no options or correct_index")
+                raise ValueError(messages.FLASHCARD_NO_OPTIONS)
             if self.answer is None:
-                raise ValueError("a flashcard needs an answer")
+                raise ValueError(messages.FLASHCARD_NEEDS_ANSWER)
         return self
 
 

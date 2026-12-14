@@ -12,7 +12,7 @@ import { AskAnswerCard } from "../components/AskAnswerCard";
 import { JobProgressCard } from "../components/JobProgressCard";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
-import { SEARCH_PARAMS } from "../config/constants";
+import { API_ERROR_KIND, SEARCH_PARAMS } from "../config/constants";
 import { isActiveJob, useAskJobs, useAskLecture, useJobEvents } from "../hooks/useAskLecture";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useErrorMessage } from "../hooks/useErrorMessage";
@@ -48,7 +48,7 @@ export function AskPage() {
     picked ?? (lectureList.some((l) => String(l.id) === fromUrl) && fromUrl ? fromUrl : ALL);
   const busy = ask.isPending || active !== null;
   // The server allows one question per course at a time (a second tab may have asked).
-  const conflict = ask.error instanceof ApiError && ask.error.kind === "conflict";
+  const conflict = ask.error instanceof ApiError && ask.error.kind === API_ERROR_KIND.CONFLICT;
   const trimmed = question.trim();
 
   /**

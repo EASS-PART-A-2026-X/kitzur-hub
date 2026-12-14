@@ -11,10 +11,15 @@ Each resource follows the same pattern:
 from datetime import UTC, datetime
 from typing import ClassVar, Self
 
-from pydantic import model_validator
+from pydantic import JsonValue, model_validator
 from sqlalchemy import DateTime, Dialect, TypeDecorator
 from sqlmodel import SQLModel
 from sqlmodel._compat import SQLModelConfig
+
+from app import messages
+
+# A JSON object as stored in a JSON column: typed values, never ``Any``.
+type JsonObject = dict[str, JsonValue]
 
 # SQLModel types model_config as SQLModelConfig, which a plain pydantic ConfigDict does not satisfy.
 STRICT = SQLModelConfig(extra="forbid", str_strip_whitespace=True)
@@ -41,7 +46,7 @@ def saved_id(value: int | None, what: str) -> int:
         UnsavedRowError: The id is still None.
     """
     if value is None:
-        raise UnsavedRowError(f"{what} has no id; flush it first")
+        raise UnsavedRowError(messages.UNSAVED_ROW.format(what=what))
     return value
 
 
@@ -56,7 +61,7 @@ class UTCDateTime(TypeDecorator[datetime]):
         if value is None:
             return None
         if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError("UTCDateTime requires a timezone-aware datetime")
+            raise ValueError(messages.NAIVE_DATETIME)
         return value.astimezone(UTC).replace(tzinfo=None)
 
     def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
@@ -92,5 +97,5 @@ class UpdateSchema(SQLModel):
         """
         for name in self.model_fields_set & self.NOT_NULL:
             if getattr(self, name) is None:
-                raise ValueError(f"{name} cannot be null")
+                raise ValueError(messages.FIELD_NOT_NULL.format(name=name))
         return self

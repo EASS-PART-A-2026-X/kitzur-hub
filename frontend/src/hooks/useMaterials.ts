@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, postMultipart, request } from "../api/client";
 import { queryKeys } from "../api/keys";
 import type { Material, MaterialDetail, MaterialKind, MaterialUpdate } from "../api/types";
-import { LIST_PAGE_SIZE } from "../config/constants";
+import { HTTP_METHOD, LIST_PAGE_SIZE } from "../config/constants";
 
 /**
  * List a course's materials, newest first.
@@ -17,7 +17,7 @@ export function useMaterials(courseId: number) {
   return useQuery({
     queryKey: queryKeys.materials.byCourse(courseId),
     queryFn: (): Promise<Material[]> =>
-      request("GET", () =>
+      request(HTTP_METHOD.GET, () =>
         api.GET("/courses/{course_id}/materials", {
           params: { path: { course_id: courseId }, query: { limit: LIST_PAGE_SIZE } },
         }),
@@ -36,7 +36,7 @@ export function useMaterial(materialId: number | null) {
     queryKey: queryKeys.materials.detail(materialId ?? 0),
     enabled: materialId !== null,
     queryFn: (): Promise<MaterialDetail> =>
-      request("GET", () =>
+      request(HTTP_METHOD.GET, () =>
         api.GET("/materials/{material_id}", {
           params: { path: { material_id: materialId ?? 0 } },
         }),
@@ -85,7 +85,7 @@ export function useUpdateMaterial() {
   const invalidate = useInvalidateMaterials();
   return useMutation({
     mutationFn: ({ materialId, changes }: MaterialUpdateVars): Promise<Material> =>
-      request("PATCH", () =>
+      request(HTTP_METHOD.PATCH, () =>
         api.PATCH("/materials/{material_id}", {
           params: { path: { material_id: materialId } },
           body: changes,
@@ -104,7 +104,7 @@ export function useDeleteMaterial() {
   const invalidate = useInvalidateMaterials();
   return useMutation({
     mutationFn: (materialId: number): Promise<void> =>
-      request("DELETE", () =>
+      request(HTTP_METHOD.DELETE, () =>
         api.DELETE("/materials/{material_id}", { params: { path: { material_id: materialId } } }),
       ),
     onSettled: invalidate,

@@ -6,6 +6,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine
 
+from app.settings import SQLITE_DIALECT
+
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -34,7 +36,7 @@ def upgrade_database(engine: Engine) -> None:
     """
     config = alembic_config()
     with engine.connect() as connection:
-        if engine.dialect.name == "sqlite":
+        if engine.dialect.name == SQLITE_DIALECT:
             connection.exec_driver_sql("BEGIN IMMEDIATE")
         config.attributes["connection"] = connection
         command.upgrade(config, "head")

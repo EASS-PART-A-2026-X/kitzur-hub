@@ -12,6 +12,7 @@ from kitzur_contracts.enums import SpeakerRole
 from kitzur_contracts.limits import MAX_CITATIONS, QUESTION_MAX
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
+from app import messages
 from app.models.job import Job, JobKind, JobStatus
 
 
@@ -63,9 +64,9 @@ class AskLectureResult(BaseModel):
         """
         if self.supported:
             if not (self.answer and self.citations) or self.general_answer is not None:
-                raise ValueError("A supported answer has text, citations and no general answer")
+                raise ValueError(messages.SUPPORTED_ANSWER_SHAPE)
         elif self.answer is not None or self.citations or not self.general_answer:
-            raise ValueError("An unsupported answer has only a general answer")
+            raise ValueError(messages.UNSUPPORTED_ANSWER_SHAPE)
         return self
 
 

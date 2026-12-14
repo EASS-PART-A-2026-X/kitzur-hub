@@ -6,6 +6,7 @@ from pathlib import Path
 from sqlalchemy import Engine, event
 from sqlmodel import Session, create_engine
 
+from app.settings import SQLITE_DIALECT, SQLITE_FILE_PREFIX, SQLITE_MEMORY
 from app.state import EngineDep
 
 # How long a writer waits for the SQLite lock before failing; covers a worker commit burst.
@@ -28,11 +29,11 @@ def make_engine(url: str) -> Engine:
     Returns:
         A configured engine.
     """
-    if not url.startswith("sqlite"):
+    if not url.startswith(SQLITE_DIALECT):
         return create_engine(url)
 
-    path = url.removeprefix("sqlite:///")
-    is_file = bool(path and path != url and not path.startswith(":memory:"))
+    path = url.removeprefix(SQLITE_FILE_PREFIX)
+    is_file = bool(path and path != url and not path.startswith(SQLITE_MEMORY))
     if is_file:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
 

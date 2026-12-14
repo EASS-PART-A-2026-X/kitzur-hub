@@ -14,6 +14,8 @@ from kitzur_contracts.limits import (
     SEGMENT_TIME_MAX,
 )
 
+DUPLICATE_SEGMENT_REFS = "Segment refs must be unique"
+
 
 class GeneralAnswerRequest(BaseModel):
     """A student question the lectures did not answer."""
@@ -54,7 +56,7 @@ class LectureAnswerRequest(BaseModel):
         """
         refs = [segment.ref for segment in self.segments]
         if len(refs) != len(set(refs)):
-            raise ValueError("segment refs must be unique")
+            raise ValueError(DUPLICATE_SEGMENT_REFS)
         return self
 
 

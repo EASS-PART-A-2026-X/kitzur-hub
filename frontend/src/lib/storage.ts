@@ -9,14 +9,16 @@
 /**
  * Read a JSON value from localStorage.
  *
+ * Returns `unknown`: storage is user-editable, so callers check the shape themselves.
+ *
  * @param key Storage key.
  * @param fallback Returned when nothing is stored, the value is malformed, or storage throws.
  * @returns The parsed value, or the fallback.
  */
-export function readJson<T>(key: string, fallback: T): T {
+export function readJson(key: string, fallback: unknown): unknown {
   try {
     const raw = window.localStorage.getItem(key);
-    return raw === null ? fallback : (JSON.parse(raw) as T);
+    return raw === null ? fallback : JSON.parse(raw);
   } catch {
     return fallback;
   }

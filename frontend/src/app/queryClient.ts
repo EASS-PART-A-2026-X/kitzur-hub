@@ -3,7 +3,7 @@
  */
 import { QueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api/errors";
-import { QUERY_RETRY_COUNT, QUERY_STALE_MS } from "../config/constants";
+import { API_ERROR_KIND, QUERY_RETRY_COUNT, QUERY_STALE_MS } from "../config/constants";
 
 /**
  * Decide whether a failed read is worth retrying.
@@ -16,7 +16,9 @@ import { QUERY_RETRY_COUNT, QUERY_STALE_MS } from "../config/constants";
  */
 export function shouldRetry(failureCount: number, error: unknown): boolean {
   const transient =
-    !(error instanceof ApiError) || error.kind === "unreachable" || error.kind === "server";
+    !(error instanceof ApiError) ||
+    error.kind === API_ERROR_KIND.UNREACHABLE ||
+    error.kind === API_ERROR_KIND.SERVER;
   return transient && failureCount < QUERY_RETRY_COUNT;
 }
 

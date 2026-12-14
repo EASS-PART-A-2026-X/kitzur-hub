@@ -12,6 +12,8 @@ from pathlib import PurePath
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
+from app import messages
+
 MAX_MATERIAL_CHARS = 200_000
 MIN_TEXT_CHARS_PER_PAGE = 20
 WORD_PER_LINE_AVG = 15
@@ -95,15 +97,13 @@ def extract_pdf(data: bytes) -> ExtractedText:
     try:
         reader = PdfReader(BytesIO(data))
         if reader.is_encrypted:
-            raise MaterialError("the PDF is password protected")
+            raise MaterialError(messages.PDF_PASSWORD)
         pages = [normalize_page(page.extract_text() or "") for page in reader.pages]
     except PdfReadError as exc:
-        raise MaterialError(f"the PDF cannot be read: {exc}") from None
+        raise MaterialError(messages.PDF_UNREADABLE.format(reason=exc)) from None
     text = "\n\n".join(page for page in pages if page)
     if len(text.replace(" ", "")) < MIN_TEXT_CHARS_PER_PAGE * max(len(pages), 1):
-        raise MaterialError(
-            "the PDF has no text layer (scanned?). Upload a text PDF or a .txt file"
-        )
+        raise MaterialError(messages.PDF_NO_TEXT)
     return ExtractedText(text=text, page_count=len(pages))
 
 
@@ -122,9 +122,9 @@ def extract_plain(data: bytes) -> ExtractedText:
     try:
         text = data.decode("utf-8-sig").replace("\r\n", "\n").strip()
     except UnicodeDecodeError:
-        raise MaterialError("file is not UTF-8 text") from None
+        raise MaterialError(messages.NOT_UTF8) from None
     if not text:
-        raise MaterialError("the file is empty")
+        raise MaterialError(messages.FILE_EMPTY)
     return ExtractedText(text=text, page_count=None)
 
 
@@ -147,8 +147,8 @@ def extract_material(filename: str, data: bytes) -> ExtractedText:
     """
     extractor = EXTRACTORS.get(PurePath(filename or "").suffix.lower())
     if extractor is None:
-        raise UnsupportedMaterialError("supported formats: .pdf, .txt, .md")
+        raise UnsupportedMaterialError(messages.MATERIAL_FORMATS)
     result = extractor(data)
     if len(result.text) > MAX_MATERIAL_CHARS:
-        raise MaterialError(f"text is longer than {MAX_MATERIAL_CHARS} characters")
+        raise MaterialError(messages.MATERIAL_TOO_LONG.format(limit=MAX_MATERIAL_CHARS))
     return result

@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, request } from "../api/client";
 import { queryKeys } from "../api/keys";
 import type { Task, TaskCreate, TaskStatus, TaskUpdate } from "../api/types";
-import { LIST_PAGE_SIZE } from "../config/constants";
+import { HTTP_METHOD, LIST_PAGE_SIZE } from "../config/constants";
 
 /**
  * List a course's tasks, earliest deadline first.
@@ -18,7 +18,7 @@ export function useTasks(courseId: number, status: TaskStatus | null) {
   return useQuery({
     queryKey: queryKeys.tasks.list(courseId, status),
     queryFn: (): Promise<Task[]> =>
-      request("GET", () =>
+      request(HTTP_METHOD.GET, () =>
         api.GET("/courses/{course_id}/tasks", {
           params: {
             path: { course_id: courseId },
@@ -54,7 +54,7 @@ export function useCreateTask(courseId: number) {
   const invalidate = useInvalidateTasks(courseId);
   return useMutation({
     mutationFn: (body: TaskCreate): Promise<Task> =>
-      request("POST", () =>
+      request(HTTP_METHOD.POST, () =>
         api.POST("/courses/{course_id}/tasks", { params: { path: { course_id: courseId } }, body }),
       ),
     onSettled: invalidate,
@@ -77,7 +77,7 @@ export function useUpdateTask(courseId: number) {
   const invalidate = useInvalidateTasks(courseId);
   return useMutation({
     mutationFn: ({ taskId, changes }: TaskUpdateVars): Promise<Task> =>
-      request("PATCH", () =>
+      request(HTTP_METHOD.PATCH, () =>
         api.PATCH("/tasks/{task_id}", { params: { path: { task_id: taskId } }, body: changes }),
       ),
     onSettled: invalidate,
@@ -94,7 +94,7 @@ export function useDeleteTask(courseId: number) {
   const invalidate = useInvalidateTasks(courseId);
   return useMutation({
     mutationFn: (taskId: number): Promise<void> =>
-      request("DELETE", () =>
+      request(HTTP_METHOD.DELETE, () =>
         api.DELETE("/tasks/{task_id}", { params: { path: { task_id: taskId } } }),
       ),
     onSettled: invalidate,

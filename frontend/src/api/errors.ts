@@ -3,22 +3,17 @@
  * translation happens in hooks/useErrorMessage.
  */
 
-import { HTTP_STATUS } from "../config/constants";
+import {
+  API_ERROR_KIND,
+  type ApiErrorKind,
+  HTTP_METHOD,
+  HTTP_STATUS,
+  type HttpMethod,
+} from "../config/constants";
 import { isRecord } from "../lib/guards";
 
 /** What went wrong, from the user's point of view. */
-export type ApiErrorKind =
-  | "validation"
-  | "unprocessable"
-  | "not_found"
-  | "conflict"
-  | "too_large"
-  | "unsupported"
-  | "server"
-  | "unreachable"
-  | "unknown_outcome"
-  | "rate_limited"
-  | "service_unavailable";
+export type { ApiErrorKind };
 
 /** One field-level validation problem, taken from a FastAPI 422 body. */
 export interface FieldError {
@@ -61,13 +56,13 @@ export class ApiError extends Error {
 }
 
 const KIND_BY_STATUS: Record<number, ApiErrorKind> = {
-  [HTTP_STATUS.NOT_FOUND]: "not_found",
-  [HTTP_STATUS.CONFLICT]: "conflict",
-  [HTTP_STATUS.CONTENT_TOO_LARGE]: "too_large",
-  [HTTP_STATUS.UNSUPPORTED_MEDIA_TYPE]: "unsupported",
-  [HTTP_STATUS.UNPROCESSABLE]: "validation",
-  [HTTP_STATUS.TOO_MANY_REQUESTS]: "rate_limited",
-  [HTTP_STATUS.SERVICE_UNAVAILABLE]: "service_unavailable",
+  [HTTP_STATUS.NOT_FOUND]: API_ERROR_KIND.NOT_FOUND,
+  [HTTP_STATUS.CONFLICT]: API_ERROR_KIND.CONFLICT,
+  [HTTP_STATUS.CONTENT_TOO_LARGE]: API_ERROR_KIND.TOO_LARGE,
+  [HTTP_STATUS.UNSUPPORTED_MEDIA_TYPE]: API_ERROR_KIND.UNSUPPORTED,
+  [HTTP_STATUS.UNPROCESSABLE]: API_ERROR_KIND.VALIDATION,
+  [HTTP_STATUS.TOO_MANY_REQUESTS]: API_ERROR_KIND.RATE_LIMITED,
+  [HTTP_STATUS.SERVICE_UNAVAILABLE]: API_ERROR_KIND.SERVICE_UNAVAILABLE,
 };
 
 /**
@@ -116,20 +111,28 @@ const GATEWAY_STATUSES = new Set<number>([
  * @param method HTTP method of the request.
  * @returns The classified error.
  */
-export function fromResponse(status: number, body: unknown, method = "GET"): ApiError {
+export function fromResponse(
+  status: number,
+  body: unknown,
+  method: HttpMethod = HTTP_METHOD.GET,
+): ApiError {
   const hasDetail = isRecord(body) && "detail" in body;
   const detail = hasDetail ? body.detail : body;
   if (GATEWAY_STATUSES.has(status) && !hasDetail) {
-    const maybeApplied = status === HTTP_STATUS.GATEWAY_TIMEOUT && method !== "GET";
-    return new ApiError(maybeApplied ? "unknown_outcome" : "unreachable", status, null);
+    const maybeApplied = status === HTTP_STATUS.GATEWAY_TIMEOUT && method !== HTTP_METHOD.GET;
+    return new ApiError(
+      maybeApplied ? API_ERROR_KIND.UNKNOWN_OUTCOME : API_ERROR_KIND.UNREACHABLE,
+      status,
+      null,
+    );
   }
   const fieldErrors = status === HTTP_STATUS.UNPROCESSABLE ? parseFieldErrors(detail) : [];
   // A 422 without field errors is a business rule ("no transcript in this file"),
   // not a form mistake, so it gets its own message.
   const kind =
     status === HTTP_STATUS.UNPROCESSABLE && fieldErrors.length === 0
-      ? "unprocessable"
-      : (KIND_BY_STATUS[status] ?? "server");
+      ? API_ERROR_KIND.UNPROCESSABLE
+      : (KIND_BY_STATUS[status] ?? API_ERROR_KIND.SERVER);
   return new ApiError(kind, status, detail, fieldErrors);
 }
 
@@ -141,6 +144,7 @@ export function fromResponse(status: number, body: unknown, method = "GET"): Api
  * @returns "unreachable" for reads, "unknown_outcome" for writes.
  */
 export function fromNetworkFailure(method: string, cause: unknown): ApiError {
-  const kind: ApiErrorKind = method === "GET" ? "unreachable" : "unknown_outcome";
+  const kind: ApiErrorKind =
+    method === HTTP_METHOD.GET ? API_ERROR_KIND.UNREACHABLE : API_ERROR_KIND.UNKNOWN_OUTCOME;
   return new ApiError(kind, null, cause instanceof Error ? cause.message : null);
 }
