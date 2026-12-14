@@ -13,7 +13,7 @@ import { MaterialPreviewModal } from "../components/MaterialPreviewModal";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { UploadResults } from "../components/UploadResults";
-import { MATERIAL_EXTENSIONS } from "../config/constants";
+import { API_ERROR_KIND, MATERIAL_EXTENSIONS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import {
   useDeleteMaterial,
@@ -76,7 +76,7 @@ export function MaterialsPage() {
         title={t(`materials.dropTitle.${kind}`)}
         hint={t("materials.dropHint", { formats: MATERIAL_EXTENSIONS.join(" ") })}
         onFiles={(files) => void queue.add(files)}
-        onTooLarge={(names) => queue.reject(names, new ApiError("too_large", null))}
+        onTooLarge={(names) => queue.reject(names, new ApiError(API_ERROR_KIND.TOO_LARGE, null))}
       />
       <UploadResults
         rows={queue.rows}

@@ -2,12 +2,13 @@
  * Uploads dropped files one at a time and keeps a result row per file.
  */
 import { useCallback, useState } from "react";
+import { UPLOAD_STATUS, type UploadStatus } from "../config/constants";
 
 /** State of one file in the queue. */
 export interface UploadRow<T> {
   key: string;
   name: string;
-  status: "waiting" | "uploading" | "done" | "error";
+  status: UploadStatus;
   result?: T;
   error?: unknown;
 }
@@ -39,15 +40,15 @@ export function useUploadQueue<T>(upload: (file: File) => Promise<T>) {
     async (files: File[]) => {
       const queued = files.map((file) => ({ file, key: `upload-${nextKey++}` }));
       setRows((current) => [
-        ...queued.map(({ file, key }) => ({ key, name: file.name, status: "waiting" as const })),
+        ...queued.map(({ file, key }) => ({ key, name: file.name, status: UPLOAD_STATUS.WAITING })),
         ...current,
       ]);
       for (const { file, key } of queued) {
-        patch(key, { status: "uploading" });
+        patch(key, { status: UPLOAD_STATUS.UPLOADING });
         try {
-          patch(key, { status: "done", result: await upload(file) });
+          patch(key, { status: UPLOAD_STATUS.DONE, result: await upload(file) });
         } catch (error) {
-          patch(key, { status: "error", error });
+          patch(key, { status: UPLOAD_STATUS.ERROR, error });
         }
       }
     },
@@ -60,7 +61,7 @@ export function useUploadQueue<T>(upload: (file: File) => Promise<T>) {
       ...names.map((name) => ({
         key: `upload-${nextKey++}`,
         name,
-        status: "error" as const,
+        status: UPLOAD_STATUS.ERROR,
         error,
       })),
       ...current,
@@ -70,7 +71,9 @@ export function useUploadQueue<T>(upload: (file: File) => Promise<T>) {
   /** Remove rows that are no longer in progress. */
   const clearFinished = useCallback(() => {
     setRows((current) =>
-      current.filter((row) => row.status === "waiting" || row.status === "uploading"),
+      current.filter(
+        (row) => row.status === UPLOAD_STATUS.WAITING || row.status === UPLOAD_STATUS.UPLOADING,
+      ),
     );
   }, []);
 

@@ -2,7 +2,7 @@
  * The only module that performs HTTP. Everything else goes through hooks/.
  */
 import createClient from "openapi-fetch";
-import { API_BASE_URL } from "../config/constants";
+import { API_BASE_URL, HTTP_METHOD, type HttpMethod } from "../config/constants";
 import { ApiError, fromNetworkFailure, fromResponse } from "./errors";
 import type { paths } from "./schema";
 
@@ -39,7 +39,7 @@ interface FetchResult<T> {
  * @throws {ApiError} For any non-2xx response or network failure.
  */
 export async function request<T>(
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: HttpMethod,
   call: () => Promise<FetchResult<T>>,
 ): Promise<T> {
   let result: FetchResult<T>;
@@ -51,6 +51,8 @@ export async function request<T>(
   if (!result.response.ok) {
     throw fromResponse(result.response.status, result.error, method);
   }
+  // The trust boundary: openapi-fetch types `data` from the schema but leaves it optional in this
+  // generic wrapper, and the body is not validated at runtime (same as openapi-fetch itself).
   return result.data as T;
 }
 
@@ -87,9 +89,9 @@ function toFormData(fields: MultipartFields): FormData {
  * @returns The response body.
  */
 export function postMultipart<T>(path: string, fields: MultipartFields): Promise<T> {
-  return request<T>("POST", async () => {
+  return request<T>(HTTP_METHOD.POST, async () => {
     const response = await globalThis.fetch(`${window.location.origin}${API_BASE_URL}${path}`, {
-      method: "POST",
+      method: HTTP_METHOD.POST,
       body: toFormData(fields),
     });
     const body: unknown = await response.json().catch(() => null);

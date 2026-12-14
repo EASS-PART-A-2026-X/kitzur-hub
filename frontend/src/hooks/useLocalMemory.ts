@@ -11,7 +11,7 @@ import { readJson, writeJson } from "../lib/storage";
  * @returns The id, or null.
  */
 function readLastCourse(): number | null {
-  const value = readJson<unknown>(STORAGE_KEYS.lastCourse, null);
+  const value = readJson(STORAGE_KEYS.lastCourse, null);
   return typeof value === "number" && Number.isInteger(value) ? value : null;
 }
 
@@ -21,7 +21,7 @@ function readLastCourse(): number | null {
  * @returns The ids as a set.
  */
 function readOpened(): ReadonlySet<number> {
-  const value = readJson<unknown>(STORAGE_KEYS.openedLectures, []);
+  const value = readJson(STORAGE_KEYS.openedLectures, []);
   if (!Array.isArray(value)) return new Set();
   return new Set(value.filter((id): id is number => Number.isInteger(id)));
 }

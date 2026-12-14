@@ -18,6 +18,44 @@ export const ICON_SIZE = { TEXT: 16, MENU: 14 } as const;
 /** Loading placeholder rows, by how much a view shows once it has loaded. */
 export const SKELETON_ROWS = { SINGLE: 1, SHORT: 2, LIST: 3, DETAIL: 4, DOCUMENT: 6 } as const;
 
+/** HTTP methods the API client sends. */
+export const HTTP_METHOD = { GET: "GET", POST: "POST", PATCH: "PATCH", DELETE: "DELETE" } as const;
+
+/** One HTTP method. */
+export type HttpMethod = (typeof HTTP_METHOD)[keyof typeof HTTP_METHOD];
+
+/** How a failed request is classified for the user (each has a message in he.ts). */
+export const API_ERROR_KIND = {
+  VALIDATION: "validation",
+  UNPROCESSABLE: "unprocessable",
+  NOT_FOUND: "not_found",
+  CONFLICT: "conflict",
+  TOO_LARGE: "too_large",
+  UNSUPPORTED: "unsupported",
+  SERVER: "server",
+  UNREACHABLE: "unreachable",
+  UNKNOWN_OUTCOME: "unknown_outcome",
+  RATE_LIMITED: "rate_limited",
+  SERVICE_UNAVAILABLE: "service_unavailable",
+} as const;
+
+/** One error classification. */
+export type ApiErrorKind = (typeof API_ERROR_KIND)[keyof typeof API_ERROR_KIND];
+
+/** State of one file in an upload queue. */
+export const UPLOAD_STATUS = {
+  WAITING: "waiting",
+  UPLOADING: "uploading",
+  DONE: "done",
+  ERROR: "error",
+} as const;
+
+/** One upload state. */
+export type UploadStatus = (typeof UPLOAD_STATUS)[keyof typeof UPLOAD_STATUS];
+
+/** What the course desk suggests doing next. */
+export const NEXT_STEP_KIND = { TASK: "task", LECTURE: "lecture", MOCK_EXAM: "mockExam" } as const;
+
 /** HTTP statuses the error model tells apart. */
 export const HTTP_STATUS = {
   NOT_FOUND: 404,

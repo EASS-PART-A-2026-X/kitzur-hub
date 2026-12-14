@@ -11,6 +11,7 @@ import {
   ACTIVE_JOB_STATUSES,
   ASK_HISTORY_LIMIT,
   ASK_JOB_KIND,
+  HTTP_METHOD,
   SSE_RECONNECT_MAX_MS,
   SSE_RECONNECT_MS,
 } from "../config/constants";
@@ -75,7 +76,7 @@ export function useAskJobs(courseId: number) {
   return useQuery({
     queryKey: queryKeys.jobs.ask(courseId),
     queryFn: async (): Promise<AskJob[]> => {
-      const jobs = await request("GET", () =>
+      const jobs = await request(HTTP_METHOD.GET, () =>
         api.GET("/jobs", {
           params: {
             query: { course_id: courseId, kind: ASK_JOB_KIND, limit: ASK_HISTORY_LIMIT },
@@ -97,7 +98,7 @@ export function useAskLecture(courseId: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: AskLectureCreate): Promise<Job> =>
-      request("POST", () =>
+      request(HTTP_METHOD.POST, () =>
         api.POST("/courses/{course_id}/ask", { params: { path: { course_id: courseId } }, body }),
       ),
     onSettled: () => client.invalidateQueries({ queryKey: queryKeys.jobs.ask(courseId) }),

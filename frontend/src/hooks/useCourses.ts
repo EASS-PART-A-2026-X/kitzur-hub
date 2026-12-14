@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, request } from "../api/client";
 import { queryKeys } from "../api/keys";
 import type { Course, CourseCreate, CourseUpdate } from "../api/types";
-import { LIST_PAGE_SIZE } from "../config/constants";
+import { HTTP_METHOD, LIST_PAGE_SIZE } from "../config/constants";
 
 /**
  * List all courses.
@@ -16,7 +16,9 @@ export function useCourses() {
   return useQuery({
     queryKey: queryKeys.courses.list(),
     queryFn: (): Promise<Course[]> =>
-      request("GET", () => api.GET("/courses", { params: { query: { limit: LIST_PAGE_SIZE } } })),
+      request(HTTP_METHOD.GET, () =>
+        api.GET("/courses", { params: { query: { limit: LIST_PAGE_SIZE } } }),
+      ),
   });
 }
 
@@ -30,7 +32,7 @@ export function useCourse(courseId: number) {
   return useQuery({
     queryKey: queryKeys.courses.detail(courseId),
     queryFn: (): Promise<Course> =>
-      request("GET", () =>
+      request(HTTP_METHOD.GET, () =>
         api.GET("/courses/{course_id}", { params: { path: { course_id: courseId } } }),
       ),
   });
@@ -58,7 +60,7 @@ export function useCreateCourse() {
   const invalidate = useInvalidateCourses();
   return useMutation({
     mutationFn: (body: CourseCreate): Promise<Course> =>
-      request("POST", () => api.POST("/courses", { body })),
+      request(HTTP_METHOD.POST, () => api.POST("/courses", { body })),
     onSettled: invalidate,
   });
 }
@@ -73,7 +75,7 @@ export function useUpdateCourse(courseId: number) {
   const invalidate = useInvalidateCourses();
   return useMutation({
     mutationFn: (body: CourseUpdate): Promise<Course> =>
-      request("PATCH", () =>
+      request(HTTP_METHOD.PATCH, () =>
         api.PATCH("/courses/{course_id}", { params: { path: { course_id: courseId } }, body }),
       ),
     onSettled: invalidate,
@@ -90,7 +92,7 @@ export function useDeleteCourse(courseId: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (): Promise<void> =>
-      request("DELETE", () =>
+      request(HTTP_METHOD.DELETE, () =>
         api.DELETE("/courses/{course_id}", { params: { path: { course_id: courseId } } }),
       ),
     onSuccess: () => {

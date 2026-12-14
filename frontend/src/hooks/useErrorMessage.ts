@@ -4,6 +4,7 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, type FieldError } from "../api/errors";
+import he from "../i18n/locales/he";
 
 /** Translated messages for one failed request. */
 export interface ErrorMessages {
@@ -44,10 +45,18 @@ export function useErrorMessage(): (error: unknown) => ErrorMessages {
  * @returns The field message.
  */
 function describeField(fieldError: FieldError, t: ReturnType<typeof useTranslation>["t"]): string {
-  const key = `validation.${fieldError.type}`;
-  // i18next keys are typed, so an unknown Pydantic type is checked at runtime.
-  return t(key as "validation.fallback", {
-    ...fieldError.ctx,
-    defaultValue: t("validation.fallback"),
-  });
+  // Pydantic adds error types over time; one without a message falls back to a generic one.
+  return isValidationType(fieldError.type)
+    ? t(`validation.${fieldError.type}`, fieldError.ctx)
+    : t("validation.fallback");
+}
+
+/**
+ * Check that a Pydantic error type has a message in the locale.
+ *
+ * @param type Pydantic's error type, such as "string_too_long".
+ * @returns True when `validation.<type>` is a translation key.
+ */
+function isValidationType(type: string): type is keyof typeof he.validation {
+  return Object.hasOwn(he.validation, type);
 }
