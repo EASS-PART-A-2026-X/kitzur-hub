@@ -1,30 +1,17 @@
 """The ask-the-lecture pipeline: retrieve segments, ask the AI, keep only grounded citations."""
 
-from kitzur_contracts.ai_stream import (
-    LectureResult,
-    LectureSegmentInput,
-    Progress,
-    Result,
-    Started,
-    ValidatorRetry,
-)
+from kitzur_contracts.ai_stream import LectureResult, LectureSegmentInput, Result
 from kitzur_contracts.enums import AnswerMode
 from sqlmodel import Session
 
 from app import messages
 from app.ai_client import AIClient, AIServiceBadOutput, AIServiceUnavailable
-from app.events import (
-    AIRequestSent,
-    AnswerSaved,
-    CharsReceived,
-    FailureReason,
-    SegmentsRetrieved,
-    ValidatorRetried,
-)
+from app.events import AnswerSaved, FailureReason, SegmentsRetrieved
 from app.job_payloads import (
     AskLectureInput,
     AskLectureResult,
 )
+from app.pipelines.ai_stream import relay_ai_stream
 from app.pipelines.citations import validate_lecture_result
 from app.pipelines.registry import Context, JobError, PipelineResult
 from app.search.excerpt import format_time
@@ -48,15 +35,8 @@ def _general_fallback(ctx: Context, ai: AIClient, question: str) -> PipelineResu
     Raises:
         JobError: ``ai_bad_output`` when the model returned no text.
     """
-    answer = ""
-    for item in ai.stream_general_answer(question):
-        match item:
-            case Started():
-                ctx.event(AIRequestSent(model=item.model, mode=AnswerMode.GENERAL))
-            case Progress():
-                ctx.event(CharsReceived(chars=item.chars))
-            case Result():
-                answer = item.answer.strip()
+    stream = ai.stream_general_answer(question)
+    answer = relay_ai_stream(ctx, stream, AnswerMode.GENERAL, Result).answer.strip()
     if not answer:
         raise JobError(
             FailureReason.AI_BAD_OUTPUT, messages.GENERAL_FALLBACK_EMPTY, retryable=False
@@ -94,20 +74,8 @@ def _grounded_answer(
         )
         for ref, seg in segment_map.items()
     ]
-    raw: LectureResult | None = None
-    for item in ai.stream_lecture_answer(question, payload):
-        match item:
-            case Started():
-                ctx.event(AIRequestSent(model=item.model, mode=AnswerMode.LECTURE))
-            case Progress():
-                ctx.event(CharsReceived(chars=item.chars))
-            case ValidatorRetry():
-                ctx.event(ValidatorRetried(retry=item.retry, reason=item.reason))
-            case LectureResult():
-                raw = item
-    if raw is None:
-        # The AI client already raises on a stream without a result; this keeps the type honest.
-        raise JobError(FailureReason.AI_BAD_OUTPUT, messages.AI_NO_RESULT, retryable=False)
+    stream = ai.stream_lecture_answer(question, payload)
+    raw = relay_ai_stream(ctx, stream, AnswerMode.LECTURE, LectureResult)
     validated, dropped = validate_lecture_result(raw, segment_map)
     return PipelineResult(
         result=validated,

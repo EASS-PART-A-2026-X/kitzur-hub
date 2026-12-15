@@ -1,24 +1,16 @@
 """The general answer pipeline: one question to the AI service, no course context."""
 
-from kitzur_contracts.ai_stream import (
-    Progress,
-    Result,
-    Started,
-)
+from kitzur_contracts.ai_stream import Result
 from kitzur_contracts.enums import AnswerMode
 
 from app import messages
 from app.ai_client import AIServiceBadOutput, AIServiceUnavailable
-from app.events import (
-    AIRequestSent,
-    AnswerSaved,
-    CharsReceived,
-    FailureReason,
-)
+from app.events import AnswerSaved, FailureReason
 from app.job_payloads import (
     GeneralAnswerInput,
     GeneralAnswerResult,
 )
+from app.pipelines.ai_stream import relay_ai_stream
 from app.pipelines.registry import Context, JobError, PipelineResult
 
 
@@ -36,16 +28,9 @@ def general_answer(ctx: Context) -> PipelineResult:
     """
     job = GeneralAnswerInput.model_validate(ctx.lease.input)
     ai = ctx.make_ai()
-    answer = ""
     try:
-        for item in ai.stream_general_answer(job.question):
-            match item:
-                case Started():
-                    ctx.event(AIRequestSent(model=item.model, mode=AnswerMode.GENERAL))
-                case Progress():
-                    ctx.event(CharsReceived(chars=item.chars))
-                case Result():
-                    answer = item.answer
+        stream = ai.stream_general_answer(job.question)
+        answer = relay_ai_stream(ctx, stream, AnswerMode.GENERAL, Result).answer
     except AIServiceUnavailable as exc:
         raise JobError(
             FailureReason.AI_UNAVAILABLE, messages.AI_UNAVAILABLE, retryable=True

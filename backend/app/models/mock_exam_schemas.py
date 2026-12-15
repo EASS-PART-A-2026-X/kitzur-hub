@@ -6,17 +6,16 @@ submitted. The keys, model solutions and rubrics reach the student only inside
 """
 
 from datetime import datetime
-from typing import Self
+from typing import Annotated, Self
 
-from kitzur_contracts.limits import MAX_ANSWERS
+from kitzur_contracts.limits import MAX_ANSWERS, TEMPLATE_QUESTIONS_MAX
 from kitzur_contracts.mock_exams import ExamWarning
 from kitzur_contracts.questions import ChoiceMode, PartPublic, choice_mode, public_part
-from kitzur_contracts.stimuli import Stimulus, duplicates
+from kitzur_contracts.stimuli import Stimulus
 from pydantic import Field, model_validator
 from sqlmodel import SQLModel
 
-from app import messages
-from app.models.attempt import PartAnswer, RubricAnswer, SubmitAnswer
+from app.models.attempt import PartAnswer, RubricAnswer, SubmitAnswer, require_answered_once
 from app.models.common import STRICT, saved_id
 from app.models.mock_exam import (
     MOCK_EXAM_TITLE_MAX,
@@ -122,7 +121,10 @@ class MockExamSubmitBody(SQLModel):
 
     model_config = STRICT
 
-    answers: dict[int, list[SubmitAnswer]] = Field(default_factory=dict, max_length=MAX_ANSWERS)
+    answers: dict[
+        Annotated[int, Field(ge=1)],
+        Annotated[list[SubmitAnswer], Field(max_length=MAX_ANSWERS)],
+    ] = Field(default_factory=dict, max_length=TEMPLATE_QUESTIONS_MAX)
 
     @model_validator(mode="after")
     def parts_answered_once(self) -> Self:
@@ -130,14 +132,9 @@ class MockExamSubmitBody(SQLModel):
 
         Returns:
             The validated body.
-
-        Raises:
-            ValueError: A part id repeats within a question.
         """
         for answers in self.answers.values():
-            repeated = duplicates(answer.part_id for answer in answers)
-            if repeated:
-                raise ValueError(messages.DUPLICATE_ANSWERS.format(ids=", ".join(repeated)))
+            require_answered_once(answers)
         return self
 
 
@@ -155,13 +152,8 @@ class MockExamRubricBody(SQLModel):
 
         Returns:
             The validated body.
-
-        Raises:
-            ValueError: A part id repeats.
         """
-        repeated = duplicates(answer.part_id for answer in self.rubric)
-        if repeated:
-            raise ValueError(messages.DUPLICATE_ANSWERS.format(ids=", ".join(repeated)))
+        require_answered_once(self.rubric)
         return self
 
 

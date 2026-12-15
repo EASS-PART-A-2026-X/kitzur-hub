@@ -1,4 +1,4 @@
-"""Order a template's questions, decide whether enough survived, and save the mock exam."""
+"""Decide whether enough of a template's questions survived, and save the mock exam."""
 
 import math
 from dataclasses import dataclass
@@ -6,8 +6,7 @@ from dataclasses import dataclass
 from kitzur_contracts.limits import EXAM_WARNING_DETAIL_MAX
 from kitzur_contracts.mock_exams import ExamWarning, ExamWarningCode
 from kitzur_contracts.questions import POINTS_TOLERANCE
-from kitzur_contracts.templates import ExamTemplateSpec, TemplateQuestion, template_question_points
-from pydantic import BaseModel
+from kitzur_contracts.templates import ExamTemplateSpec, template_question_points
 from sqlalchemy import func
 from sqlmodel import Session, select
 
@@ -15,13 +14,17 @@ from app import messages
 from app.events import FailureReason, MockExamSaved
 from app.job_payloads import GenerateMockExamResult
 from app.models.common import saved_id
+from app.models.exam_template import ExamTemplate
 from app.models.mock_exam import MockExam, MockExamQuestion
-from app.pipelines.exam_question import VerifiedExamQuestion
+from app.pipelines.mock_exam.question import VerifiedExamQuestion
 from app.pipelines.registry import Context, JobError
-from app.queue.transitions import FinalFromSaved, OnCommit
+from app.queue.transitions import OnCommit, SavedCompletion
 
 # At least half the template's questions must survive for an exam worth taking.
 SURVIVAL_RATIO = 0.5
+# The default title of a course's n-th mock exam, stored as display text because the student
+# may rename it; the frontend shows the stored title as is.
+DEFAULT_TITLE = "מבחן לדוגמה #{number}"
 
 
 @dataclass(frozen=True)
@@ -41,31 +44,6 @@ class ExamDraft:
     total_points: float
     cap_points: float
     warnings: list[ExamWarning]
-
-
-def plan_order(questions: list[TemplateQuestion]) -> list[TemplateQuestion]:
-    """Order questions so each comes after the question it shares stimuli with.
-
-    Developer note: a stable topological sort. The template already puts a parent first, so
-    this keeps the template's order; it only matters if that rule is ever relaxed.
-
-    Args:
-        questions: Template questions, in template order.
-
-    Returns:
-        The same questions, parents before their dependents, otherwise in template order.
-    """
-    ordered: list[TemplateQuestion] = []
-    placed: set[str] = set()
-    pending = list(questions)
-    while pending:
-        ready = [q for q in pending if q.shares_stimulus_with in (None, *placed)]
-        # A parent that never comes (unknown id or a cycle) cannot block the rest forever.
-        batch = ready[:1] or pending[:1]
-        ordered.extend(batch)
-        placed.update(q.id for q in batch)
-        pending = [q for q in pending if q.id not in placed]
-    return ordered
 
 
 def required_questions(spec: ExamTemplateSpec) -> int:
@@ -132,8 +110,11 @@ def assemble(
 
 def save_exam(
     ctx: Context, course_id: int, template_id: int, title: str | None, draft: ExamDraft
-) -> tuple[FinalFromSaved, OnCommit]:
-    """Build the writer that saves the exam and the final event that names it.
+) -> OnCommit:
+    """Build the writer that saves the exam and returns the result and final event naming it.
+
+    Developer note: the template may be deleted while the exam is generated; the exam is then
+    saved without it (as the ``SET NULL`` foreign key would leave it) instead of failing.
 
     Args:
         ctx: Pipeline execution context (supplies the clock).
@@ -143,17 +124,17 @@ def save_exam(
         draft: The exam to save.
 
     Returns:
-        A builder of the ``mock_exam_saved`` event, and the ``on_commit`` writer.
+        The ``on_commit`` writer.
     """
 
-    def save(session: Session) -> GenerateMockExamResult:
+    def save(session: Session) -> SavedCompletion:
         """Insert the exam and its questions inside the completing commit."""
         count = session.exec(select(func.count()).where(MockExam.course_id == course_id)).one()
         spec = draft.spec
         exam = MockExam(
             course_id=course_id,
-            template_id=template_id,
-            title=title or messages.MOCK_EXAM_TITLE.format(number=count + 1),
+            template_id=template_id if session.get(ExamTemplate, template_id) else None,
+            title=title or DEFAULT_TITLE.format(number=count + 1),
             duration_minutes=spec.duration_minutes,
             total_points=draft.total_points,
             cap_points=draft.cap_points,
@@ -182,15 +163,12 @@ def save_exam(
             session.add(row)
             session.flush()
             saved[question.template.id] = saved_id(row.id, "mock exam question")
-        return GenerateMockExamResult(mock_exam_id=exam_id)
-
-    def final(result: BaseModel | None) -> MockExamSaved:
-        """Name the saved exam in the final event."""
-        return MockExamSaved(
-            mock_exam_id=GenerateMockExamResult.model_validate(result).mock_exam_id,
+        final = MockExamSaved(
+            mock_exam_id=exam_id,
             questions_saved=len(draft.questions),
             questions_total=len(draft.spec.questions),
             warnings=len(draft.warnings),
         )
+        return SavedCompletion(result=GenerateMockExamResult(mock_exam_id=exam_id), final=final)
 
-    return final, save
+    return save

@@ -2,7 +2,6 @@
 
 import heapq
 from dataclasses import dataclass
-from decimal import Decimal
 from fractions import Fraction
 
 from kitzur_contracts.final_keys import (
@@ -14,15 +13,13 @@ from kitzur_contracts.final_keys import (
 
 from app import messages
 from app.solvers.types import SolverInputError, WeightedGraph, solver_key
-from app.solvers.validation import exact, require_vertex, to_float
+from app.solvers.validation import exact, format_number, require_vertex, to_float
 from app.solvers.weighted import WeightedAdjacency, reachable, undirected_adjacency
 
 DEFAULT_VARIABLE = "X"
 # Answer texts for the threshold question: "X < 5" (every MST) and "X <= 5" (some MST).
 EVERY_MST_CONDITION = "{variable} < {threshold}"
 SOME_MST_CONDITION = "{variable} <= {threshold}"
-# Fixed-point format, so a threshold reads as a student writes it ("0.0000001", not "1e-07").
-FIXED_POINT = "f"
 
 # A frontier entry: (weight, outside vertex, join index of the inside vertex, inside vertex).
 type _Crossing = tuple[float, str, int, str]
@@ -220,7 +217,7 @@ def solve_mst_edge_threshold(
     if from_u != adjacency.keys():
         raise SolverInputError(messages.DISCONNECTED)
     threshold, path = _bottleneck_path(adjacency, u, v)
-    shown = _format_number(threshold)
+    shown = format_number(threshold)
     return MstThresholdResult(
         is_bridge=False,
         threshold=threshold,
@@ -289,11 +286,3 @@ def _bottleneck_path(adjacency: WeightedAdjacency, u: str, v: str) -> tuple[floa
         path.append(parents[path[-1]])
     path.reverse()
     return cost, path
-
-
-def _format_number(value: float) -> str:
-    """Show a number in fixed point without trailing zeros, as a student writes it.
-
-    ``5.0`` is ``"5"`` and ``1e-07`` is ``"0.0000001"``; adding ``0.0`` turns ``-0.0`` into ``0``.
-    """
-    return format(Decimal(repr(value + 0.0)).normalize(), FIXED_POINT)

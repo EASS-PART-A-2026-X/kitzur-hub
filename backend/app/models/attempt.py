@@ -11,6 +11,7 @@ from kitzur_contracts.limits import (
     MAX_ANSWERS,
     RUBRIC_ITEMS_MAX,
 )
+from kitzur_contracts.messages import LIST_SEPARATOR
 from kitzur_contracts.questions import AnswerType, RubricItem
 from kitzur_contracts.stimuli import FORBID, ShortId, duplicates
 from pydantic import BaseModel, TypeAdapter, model_validator
@@ -99,15 +100,18 @@ class Attempt(SQLModel, table=True):
     answered_at: datetime
 
 
-def _answered_once(answers: Iterable[ChoiceAnswer | FinalAnswer | RubricAnswer]) -> None:
+def require_answered_once(answers: Iterable[ChoiceAnswer | FinalAnswer | RubricAnswer]) -> None:
     """Reject two answers to the same part.
+
+    Args:
+        answers: One question's answers or rubric ticks.
 
     Raises:
         ValueError: A part id repeats.
     """
     repeated = duplicates(answer.part_id for answer in answers)
     if repeated:
-        raise ValueError(messages.DUPLICATE_ANSWERS.format(ids=", ".join(repeated)))
+        raise ValueError(messages.DUPLICATE_ANSWERS.format(ids=LIST_SEPARATOR.join(repeated)))
 
 
 class AttemptCreate(SQLModel):
@@ -129,7 +133,7 @@ class AttemptCreate(SQLModel):
         Returns:
             The validated body.
         """
-        _answered_once(self.answers)
+        require_answered_once(self.answers)
         return self
 
 
@@ -150,7 +154,7 @@ class AttemptRubricUpdate(SQLModel):
         Returns:
             The validated body.
         """
-        _answered_once(self.rubric)
+        require_answered_once(self.rubric)
         return self
 
 

@@ -4,7 +4,7 @@ from app.models.job import JobKind
 from app.pipelines.ask_lecture import ask_lecture
 from app.pipelines.extract_template import extract_template
 from app.pipelines.general_answer import general_answer
-from app.pipelines.generate_mock_exam import generate_mock_exam
+from app.pipelines.mock_exam.pipeline import generate_mock_exam
 from app.pipelines.registry import Pipeline
 
 # Above the AI client's stream gap timeout plus a validator retry. It may exceed the queue

@@ -28,13 +28,6 @@ from app.queue.settings import Clock, QueueSettings
 # Retry n waits BACKOFF_BASE ** n seconds: 2 then 4 with the default three attempts.
 BACKOFF_BASE = 2
 
-OnCommit = Callable[[Session], BaseModel | None]
-"""Writes a pipeline's domain rows inside the job's completing transaction.
-
-Returns the job result when it names a row the write inserts (its id exists only after a
-flush), or None to keep ``Completion.result``.
-"""
-
 
 def append_events(
     session: Session,
@@ -53,8 +46,27 @@ def append_events(
 
 
 FinalEvent = AnswerSaved | TemplateSaved | MockExamSaved
-FinalFromSaved = Callable[[BaseModel | None], FinalEvent]
-"""Builds the final event from what ``on_commit`` returned, for facts known only after the write."""
+
+
+@dataclass(frozen=True)
+class SavedCompletion:
+    """The job result and final event of a write that saved domain rows.
+
+    Attributes:
+        result: The job result, naming the rows saved (their ids exist only after a flush).
+        final: The final event, which may name them too.
+    """
+
+    result: BaseModel
+    final: FinalEvent
+
+
+OnCommit = Callable[[Session], SavedCompletion | None]
+"""Writes a pipeline's domain rows inside the job's completing transaction.
+
+Returns the job result and final event when they name a row the write inserts, or None to
+keep ``Completion.result`` and ``Completion.final``.
+"""
 
 
 @dataclass(frozen=True)
@@ -63,13 +75,12 @@ class Completion:
 
     Attributes:
         result: The pipeline result; stored as JSON. None when ``on_commit`` returns it.
-        final: The final event and its measured facts, or a builder that names a row
-            ``on_commit`` inserted (such as the saved mock exam's id).
+        final: The final event and its measured facts. None when ``on_commit`` returns it.
         on_commit: Optional writer for domain rows, run atomically with completion.
     """
 
     result: BaseModel | None
-    final: FinalEvent | FinalFromSaved
+    final: FinalEvent | None
     on_commit: OnCommit | None = None
 
 
@@ -171,8 +182,8 @@ def complete(engine: Engine, lease: Lease, done: Completion, clock: Clock) -> No
 
     Developer note: ``done.on_commit`` runs only after the fenced update matched this
     lease, and in the same transaction, so a stale worker never writes domain rows and a
-    failing write leaves the job running with nothing saved. A result it returns replaces
-    ``done.result`` in that same transaction.
+    failing write leaves the job running with nothing saved. A ``SavedCompletion`` it returns
+    replaces ``done.result`` and ``done.final`` in that same transaction.
 
     Args:
         engine: Database engine.
@@ -182,6 +193,7 @@ def complete(engine: Engine, lease: Lease, done: Completion, clock: Clock) -> No
 
     Raises:
         LeaseLost: If the lease is no longer active on this job.
+        ValueError: Neither ``done`` nor its ``on_commit`` gave a final event.
     """
     now = clock()
     with Session(engine) as session:
@@ -202,13 +214,16 @@ def complete(engine: Engine, lease: Lease, done: Completion, clock: Clock) -> No
             raise LeaseLost(messages.LEASE_LOST.format(job_id=lease.job_id))
         try:
             saved = None if done.on_commit is None else done.on_commit(session)
+            final = done.final
             if saved is not None:
+                final = saved.final
                 session.exec(
                     update(Job)
                     .where(col(Job.id) == lease.job_id)
-                    .values(result=saved.model_dump(mode="json"))
+                    .values(result=saved.result.model_dump(mode="json"))
                 )
-            final = done.final(saved) if callable(done.final) else done.final
+            if final is None:
+                raise ValueError(messages.COMPLETION_WITHOUT_FINAL.format(job_id=lease.job_id))
             append_events(session, lease.job_id, now, final)
             session.commit()
         except Exception:

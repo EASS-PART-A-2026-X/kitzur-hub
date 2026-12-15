@@ -5,16 +5,12 @@ from datetime import datetime
 from enum import StrEnum
 from typing import ClassVar
 
+from kitzur_contracts.enums import ExamTerm
+from kitzur_contracts.limits import EXAM_YEAR_MAX, EXAM_YEAR_MIN, FILENAME_MAX
 from sqlalchemy import UniqueConstraint
-from sqlmodel import Field, SQLModel
+from sqlmodel import Field, Session, SQLModel, select
 
 from app.models.common import SHA256_HEX_LENGTH, UpdateSchema
-
-# Longest stored file name; longer upload names are cut to this.
-FILENAME_MAX = 200
-# Plausible exam years: catches a typo such as 226 without limiting real courses.
-EXAM_YEAR_MIN = 2000
-EXAM_YEAR_MAX = 2100
 
 
 class MaterialKind(StrEnum):
@@ -22,19 +18,6 @@ class MaterialKind(StrEnum):
 
     SYLLABUS = "syllabus"
     PAST_EXAM = "past_exam"
-
-
-class ExamTerm(StrEnum):
-    """When a past exam was held: semester and sitting (moed)."""
-
-    SEM_A_MOED_A = "sem_a_moed_a"
-    SEM_A_MOED_B = "sem_a_moed_b"
-    SEM_A_MOED_C = "sem_a_moed_c"
-    SEM_B_MOED_A = "sem_b_moed_a"
-    SEM_B_MOED_B = "sem_b_moed_b"
-    SEM_B_MOED_C = "sem_b_moed_c"
-    SUMMER_MOED_A = "summer_moed_a"
-    SUMMER_MOED_B = "summer_moed_b"
 
 
 # Chronological order within one academic year: semester A, then B, then summer.
@@ -103,7 +86,8 @@ def order_past_exams(materials: Sequence[Material]) -> list[Material]:
     """Sort past exams newest first.
 
     Developer note: an exam with a year beats one without; within a year the term decides,
-    then the upload time and id, so the order is total and stable.
+    then the upload time and id, so the order is total and stable. A term without a year says
+    nothing about age, so undated exams order by upload time only.
 
     Args:
         materials: Past exam rows.
@@ -116,9 +100,25 @@ def order_past_exams(materials: Sequence[Material]) -> list[Material]:
         key=lambda m: (
             m.exam_year is not None,
             m.exam_year or 0,
-            EXAM_TERM_RANK[m.exam_term] if m.exam_term else 0,
+            EXAM_TERM_RANK[m.exam_term] if m.exam_year is not None and m.exam_term else 0,
             m.created_at,
             m.id or 0,
         ),
         reverse=True,
     )
+
+
+def list_past_exams(session: Session, course_id: int) -> list[Material]:
+    """Return a course's past exams, newest first.
+
+    Args:
+        session: Open session.
+        course_id: The course.
+
+    Returns:
+        Its past exams in ``order_past_exams`` order.
+    """
+    query = select(Material).where(
+        Material.course_id == course_id, Material.kind == MaterialKind.PAST_EXAM
+    )
+    return order_past_exams(session.exec(query).all())

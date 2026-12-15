@@ -8,12 +8,12 @@ graded by ``app.grading``, so an exam answer is checked exactly like a practice 
 from datetime import datetime
 from enum import StrEnum
 
-from kitzur_contracts.limits import QUESTION_PROMPT_MAX, TOPIC_MAX
+from kitzur_contracts.limits import QUESTION_PROMPT_MAX, SHORT_ID_MAX, TOPIC_MAX
 from kitzur_contracts.mock_exams import ExamWarning
 from kitzur_contracts.questions import PartSpec
 from kitzur_contracts.stimuli import FORBID, Stimulus
 from pydantic import BaseModel, TypeAdapter
-from sqlalchemy import Column
+from sqlalchemy import Column, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 from app.models.attempt import PartAnswer, PartResult
@@ -90,17 +90,19 @@ class MockExamQuestion(SQLModel, table=True):
     this one reuses. Parts hold their keys; the API strips them until an attempt is submitted.
     """
 
+    __table_args__ = (UniqueConstraint("mock_exam_id", "position"),)
+
     id: int | None = Field(default=None, primary_key=True)
     mock_exam_id: int = Field(foreign_key="mockexam.id", index=True, ondelete="CASCADE")
     position: int = Field(ge=1)
-    template_question_id: str
+    template_question_id: str = Field(min_length=1, max_length=SHORT_ID_MAX)
     prompt: str = Field(max_length=QUESTION_PROMPT_MAX)
     topic: str = Field(max_length=TOPIC_MAX)
-    choose_k: int | None = None
+    choose_k: int | None = Field(default=None, ge=1)
     shared_stimulus_from_id: int | None = Field(
         default=None, foreign_key="mockexamquestion.id", ondelete="SET NULL"
     )
-    points: float
+    points: float = Field(gt=0)
     stimuli: list[Stimulus] = Field(sa_column=Column(TypedJson(STIMULI), nullable=False))
     parts: list[PartSpec] = Field(sa_column=Column(TypedJson(PARTS), nullable=False))
 
@@ -123,9 +125,9 @@ class MockExamAttempt(SQLModel, table=True):
     question_results: list[QuestionGradeResult] = Field(
         default_factory=list, sa_column=Column(TypedJson(QUESTION_RESULTS), nullable=False)
     )
-    earned_points: float | None = None
-    capped_points: float | None = None
-    max_points: float
+    earned_points: float | None = Field(default=None, ge=0)
+    capped_points: float | None = Field(default=None, ge=0)
+    max_points: float = Field(ge=0)
     topic_scores: list[TopicScore] = Field(
         default_factory=list, sa_column=Column(TypedJson(TOPIC_SCORES), nullable=False)
     )

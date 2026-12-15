@@ -8,7 +8,8 @@ from kitzur_contracts.mock_exams import SolvedPartAnswer
 from kitzur_contracts.questions import AnswerType, PartSpec, leaf_parts
 from kitzur_contracts.templates import SolverKind, TemplateQuestion, template_leaf_parts
 
-from app.exam_keys import keys_agree
+from app.grading import ROUND_DIGITS
+from app.mock_exams.keys import keys_agree
 
 # Parts an independent second solve checks when no backend solver does.
 DOUBLE_SOLVED_TYPES = frozenset({AnswerType.CHOICE, AnswerType.FINAL})
@@ -83,7 +84,7 @@ def drop_parts(
             continue
         subs = [sub for sub in part.sub_parts if sub.id not in dropped]
         if subs:
-            points = sum(sub.points for sub in subs)
+            points = round(sum(sub.points for sub in subs), ROUND_DIGITS)
             kept.append(part.model_copy(update={"sub_parts": subs, "points": points}))
     if not kept:
         return None

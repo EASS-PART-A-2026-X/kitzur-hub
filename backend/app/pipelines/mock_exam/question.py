@@ -5,7 +5,7 @@ what went wrong instead of guessing again. Only an AI outage stops the job (it i
 whole); any other failure costs this question one of its attempts.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from kitzur_contracts.exam_stream import (
     ExamExcerpt,
@@ -14,6 +14,7 @@ from kitzur_contracts.exam_stream import (
     SolvePartsRequest,
 )
 from kitzur_contracts.limits import EXAM_WARNING_DETAIL_MAX, RETRY_FEEDBACK_MAX
+from kitzur_contracts.messages import LIST_SEPARATOR
 from kitzur_contracts.mock_exams import ExamWarning, ExamWarningCode
 from kitzur_contracts.questions import PartSpec, public_part
 from kitzur_contracts.stimuli import Stimulus
@@ -22,19 +23,20 @@ from kitzur_contracts.templates import TemplateQuestion
 from app import messages
 from app.ai_client import AIClient
 from app.events import QuestionDropped, QuestionRetried, QuestionVerified
-from app.exam_solvers import verify_and_build_stimuli
-from app.exam_stimuli import ExamSolverError
 from app.grading import question_points
-from app.pipelines.double_solve import double_solve_targets, drop_parts, mismatched_parts
-from app.pipelines.exam_ai import generate_draft, solve_parts
-from app.pipelines.exam_checks import (
-    LIST_SEPARATOR,
+from app.mock_exams.solvers import verify_and_build_stimuli
+from app.mock_exams.stimuli import ExamSolverError
+from app.pipelines.ai_stream import AIStreamBadOutput
+from app.pipelines.mock_exam.ai import generate_draft, solve_parts
+from app.pipelines.mock_exam.checks import (
     Phrases,
     QuestionRejected,
     check_no_copy,
     check_structure,
+    count_citations,
     ground_parts,
 )
+from app.pipelines.mock_exam.double_solve import double_solve_targets, drop_parts, mismatched_parts
 from app.pipelines.registry import Context
 
 # Each question gets two retries with feedback before it is dropped (decisions log, 3.8a).
@@ -110,10 +112,59 @@ def _request(task: QuestionTask, feedback: str | None) -> GenerateQuestionReques
     )
 
 
+def _double_solve(
+    ctx: Context, ai: AIClient, task: QuestionTask, question: VerifiedExamQuestion, last: bool
+) -> tuple[VerifiedExamQuestion, list[str]]:
+    """Solve the non-solver choice and final parts again and drop those that disagree.
+
+    Developer note: a failed independent solve says nothing about the draft, so its error is
+    never sent to the generator. Before the last attempt the question is retried with a reason
+    about the parts; on the last attempt the unconfirmed parts are dropped like disagreeing ones.
+
+    Returns:
+        The question without the dropped parts, and the dropped part ids.
+
+    Raises:
+        QuestionRejected: A part disagreed or could not be solved before the last attempt, or
+            no part remains after dropping.
+    """
+    targets = double_solve_targets(task.template)
+    if not targets:
+        return question, []
+    parent_stimuli = [] if task.parent is None else task.parent.stimuli
+    body = SolvePartsRequest(
+        course_name=task.course_name,
+        prompt=question.prompt,
+        stimuli=[*parent_stimuli, *question.stimuli],
+        parts=[public_part(part) for part in question.parts],
+        target_part_ids=targets,
+    )
+    try:
+        dropped = mismatched_parts(question.parts, targets, solve_parts(ctx, ai, body))
+    except AIStreamBadOutput as error:
+        if not last:
+            ids = LIST_SEPARATOR.join(targets)
+            raise QuestionRejected(messages.QUESTION_DOUBLE_SOLVE_FAILED.format(ids=ids)) from error
+        dropped = targets
+    if not dropped:
+        return question, []
+    if not last:
+        ids = LIST_SEPARATOR.join(dropped)
+        raise QuestionRejected(messages.QUESTION_DOUBLE_SOLVE_MISMATCH.format(ids=ids))
+    kept = drop_parts(question.parts, question.choose_k, set(dropped))
+    if kept is None:
+        raise QuestionRejected(messages.QUESTION_NO_PARTS_LEFT)
+    parts, choose_k = kept
+    return replace(question, parts=parts, choose_k=choose_k), dropped
+
+
 def _attempt(
     ctx: Context, ai: AIClient, task: QuestionTask, feedback: str | None, last: bool
 ) -> tuple[VerifiedExamQuestion, list[ExamWarning]]:
     """Generate one draft and run every check on it.
+
+    Developer note: dropping parts can drop every grounded one, so the citations are counted
+    on what is kept and an ungrounded question is rejected like one that never cited.
 
     Returns:
         The verified question, and a warning per part dropped on the last attempt.
@@ -122,11 +173,10 @@ def _attempt(
         QuestionRejected: A check failed.
     """
     template, parent = task.template, task.parent
-    parent_stimuli = [] if parent is None else parent.stimuli
-    parent_ids = {stimulus.id for stimulus in parent_stimuli}
+    parent_ids = set() if parent is None else {stimulus.id for stimulus in parent.stimuli}
     draft = generate_draft(ctx, ai, _request(task, feedback))
     check_structure(template, draft, parent_ids)
-    grounded, citations = ground_parts(draft.parts, task.excerpts)
+    grounded = ground_parts(draft.parts, task.excerpts)
     check_no_copy(draft, task.past_exams)
     try:
         verified = verify_and_build_stimuli(
@@ -134,43 +184,27 @@ def _attempt(
         )
     except ExamSolverError as error:
         raise QuestionRejected(error.reason) from error
-    parts, choose_k = verified.parts, draft.choose_k
-    dropped: list[str] = []
-    targets = double_solve_targets(template)
-    if targets:
-        body = SolvePartsRequest(
-            course_name=task.course_name,
-            prompt=draft.prompt,
-            stimuli=[*parent_stimuli, *verified.stimuli],
-            parts=[public_part(part) for part in parts],
-            target_part_ids=targets,
-        )
-        dropped = mismatched_parts(parts, targets, solve_parts(ctx, ai, body))
-    if dropped:
-        if not last:
-            ids = LIST_SEPARATOR.join(dropped)
-            raise QuestionRejected(messages.QUESTION_DOUBLE_SOLVE_MISMATCH.format(ids=ids))
-        kept = drop_parts(parts, choose_k, set(dropped))
-        if kept is None:
-            raise QuestionRejected(messages.QUESTION_NO_PARTS_LEFT)
-        parts, choose_k = kept
+    checked = VerifiedExamQuestion(
+        template=template,
+        prompt=draft.prompt,
+        topic=draft.topic,
+        choose_k=draft.choose_k,
+        stimuli=verified.stimuli,
+        parts=verified.parts,
+    )
+    question, dropped = _double_solve(ctx, ai, task, checked, last)
+    citations = count_citations(question.parts)
+    if task.excerpts and not citations:
+        raise QuestionRejected(messages.QUESTION_NOT_GROUNDED)
     ctx.event(
         QuestionVerified(
             index=task.index,
             total=task.total,
             question_id=template.id,
             solver_parts=verified.solver_parts_verified,
-            double_solved_parts=len(targets) - len(dropped),
+            double_solved_parts=len(double_solve_targets(template)) - len(dropped),
             citations=citations,
         )
-    )
-    question = VerifiedExamQuestion(
-        template=template,
-        prompt=draft.prompt,
-        topic=draft.topic,
-        choose_k=choose_k,
-        stimuli=verified.stimuli,
-        parts=parts,
     )
     warnings = [
         ExamWarning(

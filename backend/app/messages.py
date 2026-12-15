@@ -62,10 +62,10 @@ QUEUE_FULL_INTERNAL = "Job queue is full"
 COURSE_JOB_ACTIVE = "Course {course_id} already has an active {kind} job"
 CLAIMED_ROW_UNSAVED = "Claimed job row has no id or start time"
 LEASE_LOST = "Lost lease on job {job_id}"
+COMPLETION_WITHOUT_FINAL = "Job {job_id} completed without a final event"
 
 # Job pipelines (stored as the failed job's error)
 JOB_TIMED_OUT = "Job timed out"
-AI_UNAVAILABLE = "AI service unavailable"
 AI_INVALID_OUTPUT = "AI service returned invalid output"
 AI_NO_RESULT = "AI stream ended without a result"
 GENERAL_FALLBACK_EMPTY = "General fallback returned no text"
@@ -128,6 +128,10 @@ ASYMMETRIC_NEIGHBORS = "Undirected graph lists {u!r} -> {v!r} but not {v!r} -> {
 # Mock exam verification (stage 3.8a, raised as ExamSolverError and sent back as retry feedback)
 STIMULUS_INVALID = "Solver bundle {bundle!r} does not draw as a valid stimulus: {reason}"
 STIMULUS_SELF_LOOP = "Solver bundle {bundle!r} lists a self-loop at {node!r}, which cannot be drawn"
+STIMULUS_UNSORTED_NEIGHBORS = (
+    "Solver bundle {bundle!r} lists the neighbours of {node!r} out of order; list every"
+    " neighbour list alphabetically, because the drawn graph cannot show a scan order"
+)
 SOLVER_WRONG_BUNDLE = "Solver {solver} needs a {expected} bundle, got {got}"
 SOLVER_REJECTED_INPUT = "Solver {solver} rejected its bundle: {reason}"
 SOLVER_TIE = "Solver {solver} found more than one optimal answer; change the instance"
@@ -139,6 +143,10 @@ SOLVER_PART_NO_BUNDLE = "Part {part_id!r} ({solver}) has no entry in part_solver
 SOLVER_BUNDLE_NOT_SHOWN = (
     "Part {part_id!r} is solved on bundle {bundle!r}, which neither it nor its parent part shows"
 )
+SOLVER_ENTRY_WITHOUT_SOLVER = (
+    "part_solvers names parts {ids}, which have no solver; remove those entries"
+)
+SOLVER_BUNDLE_UNUSED = "Solver bundles {ids} are not used by any solver part; remove them"
 SOLVER_PART_FAILED = "Part {part_id!r}: {reason}"
 SOLVER_KEY_MISMATCH = (
     "Part {part_id!r}: the final_key does not match the {solver} answer for bundle {bundle!r}"
@@ -150,7 +158,6 @@ MOCK_EXAM_NEEDS_TEMPLATE = "Confirm this course's exam template before generatin
 MOCK_EXAM_TOO_FEW_QUESTIONS = (
     "Only {saved} of {total} questions passed verification; at least {required} are needed"
 )
-MOCK_EXAM_TITLE = "מבחן לדוגמה #{number}"
 QUESTION_CHOOSE_K_MISMATCH = "choose_k must be {expected}, got {got}"
 QUESTION_PARTS_MISMATCH = "Parts must be exactly {expected} (sub-parts in brackets), got {got}"
 QUESTION_PART_TYPE_MISMATCH = (
@@ -167,18 +174,24 @@ QUESTION_COPIED = (
 QUESTION_DOUBLE_SOLVE_MISMATCH = (
     "An independent solver disagreed with the keys of parts {ids}; fix those keys or parts"
 )
+QUESTION_DOUBLE_SOLVE_FAILED = (
+    "An independent solver could not answer parts {ids}; make them answerable from the question"
+)
 QUESTION_NO_PARTS_LEFT = "Every part of the question failed the independent solve"
 QUESTION_SKIPPED_PARENT = (
     "Question {question_id!r} shares stimuli with {parent!r}, which was dropped"
 )
 QUESTION_DROPPED_DETAIL = "Dropped after {attempts} attempts: {reason}"
-PART_DROPPED_DETAIL = "Part {part_id!r} was dropped: an independent solver disagreed with its key"
+PART_DROPPED_DETAIL = "Part {part_id!r} was dropped: an independent solver did not confirm its key"
 CAP_ADJUSTED_DETAIL = (
-    "The cap was lowered from {old} to {new} points because questions were dropped"
+    "The cap was lowered from {old} to {new} points because questions or parts were dropped"
 )
 
 # Mock exams and their attempts (shown as 404/409/422 details)
 MOCK_EXAM_ATTEMPT_SUBMITTED = "This attempt is already submitted"
 MOCK_EXAM_ATTEMPT_IN_PROGRESS = "Submit the attempt before ticking rubric items"
 MOCK_EXAM_UNKNOWN_QUESTION = "Mock exam {exam_id} has no question {question_id}"
+PRACTICE_TOO_MANY_STIMULI = (
+    "This part shows {count} stimuli; a practice question holds at most {limit}"
+)
 MOCK_EXAM_UNKNOWN_PART = "Question {question_id} has no top-level part {part_id!r}"

@@ -26,10 +26,10 @@ from app.job_payloads import GenerateMockExamInput
 from app.models.common import saved_id
 from app.models.course import Course
 from app.models.exam_template import ExamTemplate
-from app.models.material import Material, MaterialKind, order_past_exams
-from app.pipelines.exam_assembly import assemble, plan_order, save_exam
-from app.pipelines.exam_checks import Phrases, phrases
-from app.pipelines.exam_question import QuestionTask, VerifiedExamQuestion, write_question
+from app.models.material import list_past_exams
+from app.pipelines.mock_exam.assembly import assemble, save_exam
+from app.pipelines.mock_exam.checks import Phrases, phrases
+from app.pipelines.mock_exam.question import QuestionTask, VerifiedExamQuestion, write_question
 from app.pipelines.registry import Context, JobError, PipelineResult
 from app.search.excerpt import format_time
 from app.search.retrieve import search_segments
@@ -72,13 +72,7 @@ def _load(ctx: Context, course_id: int) -> ExamSources:
         ).first()
         if template is None or not template.confirmed:
             raise JobError(FailureReason.CRASH, messages.MOCK_EXAM_NEEDS_TEMPLATE, retryable=False)
-        exams = order_past_exams(
-            session.exec(
-                select(Material).where(
-                    Material.course_id == course_id, Material.kind == MaterialKind.PAST_EXAM
-                )
-            ).all()
-        )
+        exams = list_past_exams(session, course_id)
         newest = exams[0].text[:PAST_EXAM_EXCERPT_MAX].strip() if exams else ""
         return ExamSources(
             course_name=course.name,
@@ -111,12 +105,15 @@ def _excerpts(ctx: Context, course_id: int, question: TemplateQuestion) -> list[
 def _write_all(
     ctx: Context, course_id: int, sources: ExamSources, warnings: list[ExamWarning]
 ) -> dict[str, VerifiedExamQuestion]:
-    """Write every question in plan order, skipping those whose parent was dropped.
+    """Write every question in template order, skipping those whose parent was dropped.
+
+    Developer note: the template contract puts a shared-stimulus parent before its dependents
+    (``ExamTemplateSpec``), so template order is already dependency order.
 
     Raises:
         AIServiceUnavailable: The AI service is down.
     """
-    order = plan_order(sources.spec.questions)
+    order = sources.spec.questions
     total = len(order)
     ctx.event(ExamPlanBuilt(total_questions=total, template_id=sources.template_id))
     verified: dict[str, VerifiedExamQuestion] = {}
@@ -169,14 +166,13 @@ def generate_mock_exam(ctx: Context) -> PipelineResult:
 
     Developer note: the exam is written by ``on_commit``, inside the transaction that marks
     the job done, so a worker that lost its lease never saves an exam. Its id exists only
-    after that write, so ``on_commit`` returns the job result and the final event is built
-    from it.
+    after that write, so ``on_commit`` returns the job result and the final event.
 
     Args:
         ctx: Pipeline execution context; the course is the job's ``course_id``.
 
     Returns:
-        The ``mock_exam_saved`` event builder and the writer that saves the exam.
+        The writer that saves the exam and names it.
 
     Raises:
         JobError: The job has no course or confirmed template (not retryable), the AI service
@@ -195,5 +191,5 @@ def generate_mock_exam(ctx: Context) -> PipelineResult:
             FailureReason.AI_UNAVAILABLE, messages.AI_UNAVAILABLE, retryable=True
         ) from exc
     draft = assemble(sources.spec, verified, warnings)
-    final, save = save_exam(ctx, course_id, sources.template_id, job.title, draft)
-    return PipelineResult(result=None, final=final, on_commit=save)
+    save = save_exam(ctx, course_id, sources.template_id, job.title, draft)
+    return PipelineResult(result=None, final=None, on_commit=save)

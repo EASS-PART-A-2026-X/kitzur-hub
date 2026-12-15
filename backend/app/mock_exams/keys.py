@@ -28,9 +28,10 @@ from kitzur_contracts.solver_inputs import (
 from kitzur_contracts.templates import SolverKind
 
 from app import messages
-from app.exam_stimuli import ExamSolverError
-from app.final_answers import DASH, match_edge_list, match_exact_string, match_sequence
-from app.solvers.huffman import HuffmanTieRule, solve_huffman
+from app.final_answers import BIDI_MARKS, DASH, match_final
+from app.grading_errors import GradingError
+from app.mock_exams.stimuli import ExamSolverError
+from app.solvers.huffman import solve_huffman
 from app.solvers.kmp import solve_kmp_prefix
 from app.solvers.knapsack import KnapsackResult, solve_knapsack_01
 from app.solvers.mst import solve_mst_edge_threshold, solve_prim
@@ -44,10 +45,13 @@ from app.solvers.types import (
     WeightedGraph,
 )
 
-# Two number keys closer than this are the same answer, even when both have zero tolerance.
+# Two number keys closer than this are the same answer, even when the expected key has zero
+# tolerance; absolute, so a large value never earns a wide margin.
 KEY_MATCH_TOLERANCE = 1e-6
 # How a proposed key's items are typed when it is graded as an answer against the solver's key.
 ITEM_JOIN = ", "
+# Keys are compared outside any part, so no part id names a grading error.
+NO_PART = ""
 
 
 def _bundle[B: SolverInput](solver: SolverKind, bundle: SolverInput, model: type[B]) -> B:
@@ -65,9 +69,17 @@ def _bundle[B: SolverInput](solver: SolverKind, bundle: SolverInput, model: type
     return bundle
 
 
-def _knapsack(bundle: SolverInput) -> KnapsackResult:
-    """Solve a knapsack bundle (shared by the value and the items parts)."""
-    instance = _bundle(SolverKind.KNAPSACK_01_VALUE, bundle, KnapsackSolverInput)
+def _knapsack(solver: SolverKind, bundle: SolverInput) -> KnapsackResult:
+    """Solve a knapsack bundle (shared by the value and the items parts).
+
+    Args:
+        solver: The part's solver, named when the bundle is the wrong kind.
+        bundle: The instance.
+
+    Returns:
+        The solver's result.
+    """
+    instance = _bundle(solver, bundle, KnapsackSolverInput)
     items = [KnapsackItem(id=i.id, weight=i.weight, value=i.value) for i in instance.items]
     return solve_knapsack_01(items, instance.capacity)
 
@@ -101,12 +113,12 @@ def _unique[K](solver: SolverKind, key: K | None, tie_broken: bool) -> K:
 
 def _knapsack_value(bundle: SolverInput) -> FinalKey:
     """The best knapsack value; a tie between sets does not change it."""
-    return _knapsack(bundle).max_value_key()
+    return _knapsack(SolverKind.KNAPSACK_01_VALUE, bundle).max_value_key()
 
 
 def _knapsack_items(bundle: SolverInput) -> FinalKey:
     """The one optimal knapsack set."""
-    result = _knapsack(bundle)
+    result = _knapsack(SolverKind.KNAPSACK_01_ITEMS, bundle)
     return _unique(SolverKind.KNAPSACK_01_ITEMS, result.chosen_key(), result.tie_broken)
 
 
@@ -139,7 +151,7 @@ def _huffman(bundle: SolverInput) -> FinalKey:
     """The average bits per symbol of the one Huffman tree the tie rule never decided."""
     instance = _bundle(SolverKind.HUFFMAN_AVG_BITS, bundle, HuffmanSolverInput)
     symbols = [HuffmanSymbol(symbol=s.symbol, frequency=s.frequency) for s in instance.symbols]
-    result = solve_huffman(symbols, HuffmanTieRule(instance.tie_rule))
+    result = solve_huffman(symbols, instance.tie_rule)
     return _unique(SolverKind.HUFFMAN_AVG_BITS, result.average_bits_key(), result.tie_broken)
 
 
@@ -190,30 +202,63 @@ def solve_part(solver_kind: SolverKind, solver_input: SolverInput) -> FinalKey:
         ) from error
 
 
+def _unmarked(text: str) -> str:
+    """Remove the invisible direction marks a Hebrew editor may leave in a key."""
+    return BIDI_MARKS.sub("", text)
+
+
+def _without_marks(key: FinalKey) -> FinalKey:
+    """Return a key whose texts hold no direction marks."""
+    match key:
+        case SequenceFinalKey():
+            return key.model_copy(update={"items": [_unmarked(item) for item in key.items]})
+        case EdgeListFinalKey():
+            edges = [(_unmarked(u), _unmarked(v)) for u, v in key.edges]
+            return key.model_copy(update={"edges": edges})
+        case ExactStringFinalKey():
+            return key.model_copy(update={"value": _unmarked(key.value)})
+    return key
+
+
+def _typed(key: SequenceFinalKey | EdgeListFinalKey | ExactStringFinalKey) -> str:
+    """Write a key out as a student would type it."""
+    match key:
+        case SequenceFinalKey():
+            return ITEM_JOIN.join(key.items)
+        case EdgeListFinalKey():
+            return ITEM_JOIN.join(f"{u}{DASH}{v}" for u, v in key.edges)
+        case ExactStringFinalKey():
+            return key.value
+
+
 def keys_agree(expected: FinalKey, proposed: FinalKey) -> bool:
     """Return whether a proposed key gives the same answer as the expected one.
 
-    Developer note: apart from numbers, the proposed key is typed out and graded against the
-    expected key, so "agree" means exactly "a student writing it would be marked right". Its
-    items cannot hold a separator (the key formats forbid them), so the typed text reads back.
+    Developer note: the proposed key is untrusted (the AI wrote it), so its own tolerance is
+    never used: a number agrees within the expected key's tolerance or ``KEY_MATCH_TOLERANCE``,
+    absolute only. Other keys are typed out and graded against the expected key with
+    ``match_final``, so "agree" means exactly "a student writing it would be marked right".
+    Their items cannot hold a separator (the key formats forbid them), so the typed text reads
+    back; direction marks are removed from both keys first.
 
     Args:
-        expected: The solver's key, whose rules (order, case, direction) apply.
+        expected: The trusted key, whose rules (tolerance, order, case, direction) apply.
         proposed: The AI's key.
 
     Returns:
         True when both are the same format and the same answer.
     """
-    part_id = ""
     match expected, proposed:
         case NumberFinalKey(), NumberFinalKey():
-            tolerance = max(expected.tolerance, proposed.tolerance, KEY_MATCH_TOLERANCE)
-            return math.isclose(expected.value, proposed.value, abs_tol=tolerance)
-        case SequenceFinalKey(), SequenceFinalKey():
-            return match_sequence(part_id, ITEM_JOIN.join(proposed.items), expected)
-        case EdgeListFinalKey(), EdgeListFinalKey():
-            typed = ITEM_JOIN.join(f"{u}{DASH}{v}" for u, v in proposed.edges)
-            return match_edge_list(part_id, typed, expected)
-        case ExactStringFinalKey(), ExactStringFinalKey():
-            return match_exact_string(part_id, proposed.value, expected)
+            tolerance = max(expected.tolerance, KEY_MATCH_TOLERANCE)
+            return math.isclose(expected.value, proposed.value, rel_tol=0.0, abs_tol=tolerance)
+        case (
+            (SequenceFinalKey(), SequenceFinalKey())
+            | (EdgeListFinalKey(), EdgeListFinalKey())
+            | (ExactStringFinalKey(), ExactStringFinalKey())
+        ):
+            try:
+                return match_final(NO_PART, _typed(proposed), _without_marks(expected))
+            except GradingError:
+                return False
     return False

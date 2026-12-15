@@ -12,7 +12,7 @@ from sqlmodel import Session, col, select
 from app.job_payloads import GenerateMockExamInput
 from app.models.job import JobKind
 from app.models.mock_exam import MockExam, MockExamQuestion
-from app.pipelines.generate_mock_exam import generate_mock_exam
+from app.pipelines.mock_exam.pipeline import generate_mock_exam
 from app.pipelines.registry import Context
 from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.errors import LeaseLost
@@ -32,6 +32,7 @@ from tests.mock_exam_helpers import (
     field_names,
     generate,
     generated,
+    grounding,
     happy_ai,
     setup_course,
     solved,
@@ -65,6 +66,16 @@ def _types(engine: Engine, job_id: int) -> list[str]:
 def _wrong_structure(lecture_id: int, question_id: str) -> dict[str, Any]:
     """Return a draft with the wrong counting rule for ``question_id``."""
     return {**drafts(lecture_id)[question_id], "choose_k": 1}
+
+
+def _disagreeing_q3(valid: dict[str, dict[str, Any]]) -> ExamAI:
+    """An AI whose independent solver always disagrees with q3a's key."""
+    disagree = [
+        {"part_id": "q3a", "answer_type": "final", "final_key": {"format": "number", "value": 4}},
+        SOLVED["q3"][1],
+    ]
+    generate_bodies = [generated(valid[q]) for q in ("q1", "q2", "q3", "q3", "q3", "q4")]
+    return ExamAI(generate_bodies, [solved(SOLVED["q2"]), *[solved(disagree)] * 3])
 
 
 def test_full_generation_saves_four_questions_with_a_shared_table(
@@ -144,12 +155,8 @@ def test_double_solve_mismatch_drops_the_part_on_the_last_attempt(
     """q3a keeps disagreeing: it is retried twice, then dropped and choose_k cleared."""
     lecture_id = setup_course(client, course_id)
     valid = drafts(lecture_id)
-    disagree = [
-        {"part_id": "q3a", "answer_type": "final", "final_key": {"format": "number", "value": 4}},
-        SOLVED["q3"][1],
-    ]
-    generate_bodies = [generated(valid[q]) for q in ("q1", "q2", "q3", "q3", "q3", "q4")]
-    ai = ExamAI(generate_bodies, [solved(SOLVED["q2"]), *[solved(disagree)] * 3])
+    valid["q3"]["parts"][1]["grounding"] = grounding(lecture_id)
+    ai = _disagreeing_q3(valid)
 
     job = generate(client, course_id, ai)
 
@@ -165,6 +172,26 @@ def test_double_solve_mismatch_drops_the_part_on_the_last_attempt(
         "q3a",
     )
     assert _types(engine, job["id"]).count("question_retried") == 2
+
+
+def test_dropping_the_only_grounded_part_drops_the_question(
+    client: TestClient, course_id: int
+) -> None:
+    """q3b has no grounding, so once q3a is dropped q3 is ungrounded and is not saved."""
+    lecture_id = setup_course(client, course_id)
+    ai = _disagreeing_q3(drafts(lecture_id))
+
+    job = generate(client, course_id, ai)
+
+    assert job["status"] == "done"
+    engine = engine_of(client)
+    assert [q.template_question_id for q in _questions(engine)] == ["q1", "q2", "q4"]
+    [exam] = _exams(engine)
+    dropped = [w for w in exam.warnings if w.question_id == "q3"]
+    assert [w.code for w in dropped] == [ExamWarningCode.QUESTION_DROPPED_VERIFICATION]
+    assert "word for word" in dropped[0].detail
+    verified = [d for _, k, d in job_events(engine, job["id"]) if k == "question_verified"]
+    assert all(d["citations"] >= 1 for d in verified)
 
 
 def test_failed_parent_skips_its_dependent_and_saves_a_partial_exam(

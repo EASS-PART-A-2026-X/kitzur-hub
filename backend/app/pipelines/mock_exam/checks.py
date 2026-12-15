@@ -9,6 +9,8 @@ import re
 from collections.abc import Iterable
 
 from kitzur_contracts.exam_stream import ExamExcerpt
+from kitzur_contracts.limits import EXAM_RUBRIC_ITEMS_MAX, EXAM_RUBRIC_ITEMS_MIN
+from kitzur_contracts.messages import LIST_SEPARATOR
 from kitzur_contracts.mock_exams import GeneratedQuestionDraft
 from kitzur_contracts.questions import (
     POINTS_TOLERANCE,
@@ -18,6 +20,7 @@ from kitzur_contracts.questions import (
     leaf_parts,
 )
 from kitzur_contracts.quotes import grounded_quote
+from kitzur_contracts.stimuli import TextStimulus
 from kitzur_contracts.templates import (
     TemplatePart,
     TemplateQuestion,
@@ -26,15 +29,16 @@ from kitzur_contracts.templates import (
 
 from app import messages
 
-# A rubric short enough to tick in a minute, long enough to give partial credit.
-EXAM_RUBRIC_ITEMS_MIN = 3
-EXAM_RUBRIC_ITEMS_MAX = 5
 # Five-word phrases: long enough that shared course vocabulary rarely repeats by chance.
 NGRAM_WORDS = 5
 # Above this share of a draft's phrases found in one past exam, the draft is a copy.
 NO_COPY_OVERLAP_MAX = 0.45
+# A draft with fewer phrases is too short to call a copy: standard instructions such as
+# "explain your answer in full" repeat across every exam.
+MIN_NO_COPY_NGRAMS = 4
 WORD = re.compile(r"\w+")
-LIST_SEPARATOR = ", "
+# Sub-part ids inside one outline bracket, and the texts joined into one for the no-copy check.
+WORD_SEPARATOR = " "
 
 type Phrases = set[tuple[str, ...]]
 
@@ -59,7 +63,7 @@ class QuestionRejected(ValueError):
 def _outline(parts: Iterable[PartSpec] | Iterable[TemplatePart]) -> str:
     """Write part ids with their sub-part ids in brackets, for a structure mismatch message."""
     return LIST_SEPARATOR.join(
-        f"{part.id}[{' '.join(sub.id for sub in part.sub_parts)}]" for part in parts
+        f"{part.id}[{WORD_SEPARATOR.join(sub.id for sub in part.sub_parts)}]" for part in parts
     )
 
 
@@ -144,7 +148,19 @@ def _grounding(
     )
 
 
-def ground_parts(parts: list[PartSpec], excerpts: list[ExamExcerpt]) -> tuple[list[PartSpec], int]:
+def count_citations(parts: list[PartSpec]) -> int:
+    """Count the groundings left on a question's parts and sub-parts.
+
+    Args:
+        parts: Top-level parts.
+
+    Returns:
+        How many parts and sub-parts carry a grounding.
+    """
+    return sum(item.grounding is not None for part in parts for item in (part, *part.sub_parts))
+
+
+def ground_parts(parts: list[PartSpec], excerpts: list[ExamExcerpt]) -> list[PartSpec]:
     """Keep only the groundings whose quote appears word for word in their excerpt.
 
     Developer note: a grounding becomes a "rewatch 34:10" link, so an invented quote or a
@@ -156,7 +172,7 @@ def ground_parts(parts: list[PartSpec], excerpts: list[ExamExcerpt]) -> tuple[li
         excerpts: The lecture excerpts the generator was given.
 
     Returns:
-        The parts with checked groundings, and how many groundings survived.
+        The parts with checked groundings.
 
     Raises:
         QuestionRejected: Excerpts were given but no grounding survived.
@@ -173,12 +189,9 @@ def ground_parts(parts: list[PartSpec], excerpts: list[ExamExcerpt]) -> tuple[li
         )
 
     grounded = [checked(part) for part in parts]
-    citations = sum(
-        item.grounding is not None for part in grounded for item in (part, *part.sub_parts)
-    )
-    if excerpts and not citations:
+    if excerpts and not count_citations(grounded):
         raise QuestionRejected(messages.QUESTION_NOT_GROUNDED)
-    return grounded, citations
+    return grounded
 
 
 def phrases(text: str) -> Phrases:
@@ -198,7 +211,9 @@ def check_no_copy(draft: GeneratedQuestionDraft, past_exams: list[Phrases]) -> N
     """Reject a draft whose wording is mostly taken from one past exam.
 
     Developer note: containment (the share of the draft's phrases found in the exam), not
-    Jaccard, because a short question copied from a long exam must still count as a copy.
+    Jaccard, because a short question copied from a long exam must still count as a copy. The
+    stem, part prompts, options and text stimuli are read: a copied scenario is a copy too.
+    A draft with fewer than ``MIN_NO_COPY_NGRAMS`` phrases is never rejected.
 
     Args:
         draft: The generated question.
@@ -207,9 +222,15 @@ def check_no_copy(draft: GeneratedQuestionDraft, past_exams: list[Phrases]) -> N
     Raises:
         QuestionRejected: The overlap with a past exam is above ``NO_COPY_OVERLAP_MAX``.
     """
-    prompts = [item.prompt for part in draft.parts for item in (part, *part.sub_parts)]
-    own = phrases(" ".join([draft.prompt, *(p for p in prompts if p)]))
-    if not own:
+    items = [item for part in draft.parts for item in (part, *part.sub_parts)]
+    texts = [
+        draft.prompt,
+        *(item.prompt for item in items if item.prompt),
+        *(option for item in items for option in item.options),
+        *(s.body for s in draft.stimuli if isinstance(s, TextStimulus)),
+    ]
+    own = phrases(WORD_SEPARATOR.join(texts))
+    if len(own) < MIN_NO_COPY_NGRAMS:
         return
     overlap = max((len(own & exam) / len(own) for exam in past_exams), default=0.0)
     if overlap > NO_COPY_OVERLAP_MAX:

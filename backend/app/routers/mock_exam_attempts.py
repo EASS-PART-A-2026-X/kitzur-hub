@@ -11,7 +11,7 @@ from sqlmodel import col, select
 
 from app import messages
 from app.deps import SessionDep, get_or_404
-from app.mock_exam_grading import apply_results, grade_question
+from app.mock_exams.grading import apply_results, grade_question
 from app.models.attempt import PartAnswer, with_ticks
 from app.models.common import saved_id
 from app.models.mock_exam import ExamAttemptStatus, MockExam, MockExamAttempt
@@ -22,6 +22,7 @@ from app.models.mock_exam_schemas import (
     MockExamSubmitBody,
     attempt_detail,
     attempt_summary,
+    exam_public,
 )
 from app.routers.attempts import GRADING_RESPONSES
 from app.routers.mock_exams import exam_questions, read_exam
@@ -31,7 +32,7 @@ router = APIRouter(tags=["mock exams"])
 
 
 def _detail(session: SessionDep, attempt: MockExamAttempt) -> MockExamAttemptDetail:
-    """Build an attempt's full view with its exam."""
+    """Build an attempt's full view with its exam, read from the database."""
     return attempt_detail(attempt, read_exam(session, attempt.mock_exam_id)[1])
 
 
@@ -47,7 +48,7 @@ def _unknown_question(exam_id: int, question_id: int) -> HTTPException:
     "/mock-exams/{exam_id}/attempts",
     status_code=http_status.HTTP_201_CREATED,
     response_model=MockExamAttemptDetail,
-    responses={404: {}},
+    responses={http_status.HTTP_404_NOT_FOUND: {}},
 )
 def start_attempt(exam_id: int, session: SessionDep, clock: ClockDep) -> MockExamAttemptDetail:
     """Start an attempt: the server records when it began, and the exam comes back without keys."""
@@ -62,7 +63,7 @@ def start_attempt(exam_id: int, session: SessionDep, clock: ClockDep) -> MockExa
 @router.get(
     "/mock-exams/{exam_id}/attempts",
     response_model=list[MockExamAttemptSummary],
-    responses={404: {}},
+    responses={http_status.HTTP_404_NOT_FOUND: {}},
 )
 def list_attempts(exam_id: int, session: SessionDep) -> list[MockExamAttemptSummary]:
     """List a mock exam's attempts newest first."""
@@ -76,7 +77,9 @@ def list_attempts(exam_id: int, session: SessionDep) -> list[MockExamAttemptSumm
 
 
 @router.get(
-    "/mock-exam-attempts/{attempt_id}", response_model=MockExamAttemptDetail, responses={404: {}}
+    "/mock-exam-attempts/{attempt_id}",
+    response_model=MockExamAttemptDetail,
+    responses={http_status.HTTP_404_NOT_FOUND: {}},
 )
 def read_attempt(attempt_id: int, session: SessionDep) -> MockExamAttemptDetail:
     """Return an attempt; its results, with every key, only once it is submitted."""
@@ -86,7 +89,11 @@ def read_attempt(attempt_id: int, session: SessionDep) -> MockExamAttemptDetail:
 @router.post(
     "/mock-exam-attempts/{attempt_id}/submit",
     response_model=MockExamAttemptDetail,
-    responses={404: {}, 409: {}, **GRADING_RESPONSES},
+    responses={
+        http_status.HTTP_404_NOT_FOUND: {},
+        http_status.HTTP_409_CONFLICT: {},
+        **GRADING_RESPONSES,
+    },
 )
 def submit_attempt(
     attempt_id: int, body: MockExamSubmitBody, session: SessionDep, clock: ClockDep
@@ -103,10 +110,8 @@ def submit_attempt(
     if attempt.status == ExamAttemptStatus.SUBMITTED:
         raise HTTPException(http_status.HTTP_409_CONFLICT, messages.MOCK_EXAM_ATTEMPT_SUBMITTED)
     exam = get_or_404(session, MockExam, attempt.mock_exam_id)
-    questions = {
-        saved_id(q.id, "mock exam question"): q
-        for q in exam_questions(session, attempt.mock_exam_id)
-    }
+    ordered = exam_questions(session, attempt.mock_exam_id)
+    questions = {saved_id(q.id, "mock exam question"): q for q in ordered}
     unknown = [question_id for question_id in body.answers if question_id not in questions]
     if unknown:
         raise _unknown_question(attempt.mock_exam_id, unknown[0])
@@ -118,16 +123,22 @@ def submit_attempt(
     attempt.answers = answers
     attempt.status = ExamAttemptStatus.SUBMITTED
     attempt.submitted_at = clock()
+    # Built before the commit, which would expire the loaded exam and questions.
+    public = exam_public(exam, ordered)
     session.add(attempt)
     session.commit()
     session.refresh(attempt)
-    return _detail(session, attempt)
+    return attempt_detail(attempt, public)
 
 
 @router.patch(
     "/mock-exam-attempts/{attempt_id}/rubric",
     response_model=MockExamAttemptDetail,
-    responses={404: {}, 409: {}, **GRADING_RESPONSES},
+    responses={
+        http_status.HTTP_404_NOT_FOUND: {},
+        http_status.HTTP_409_CONFLICT: {},
+        **GRADING_RESPONSES,
+    },
 )
 def tick_rubric(
     attempt_id: int, body: MockExamRubricBody, session: SessionDep
@@ -143,9 +154,8 @@ def tick_rubric(
         raise HTTPException(http_status.HTTP_409_CONFLICT, messages.MOCK_EXAM_ATTEMPT_IN_PROGRESS)
     exam = get_or_404(session, MockExam, attempt.mock_exam_id)
     question_id = body.question_id
-    question = next(
-        (q for q in exam_questions(session, attempt.mock_exam_id) if q.id == question_id), None
-    )
+    ordered = exam_questions(session, attempt.mock_exam_id)
+    question = next((q for q in ordered if q.id == question_id), None)
     if question is None:
         raise _unknown_question(attempt.mock_exam_id, question_id)
     answers = with_ticks(attempt.answers.get(question_id, []), body.rubric)
@@ -156,7 +166,9 @@ def tick_rubric(
     ]
     apply_results(attempt, results, exam.cap_points)
     attempt.answers = {**attempt.answers, question_id: answers}
+    # Built before the commit, which would expire the loaded exam and questions.
+    public = exam_public(exam, ordered)
     session.add(attempt)
     session.commit()
     session.refresh(attempt)
-    return _detail(session, attempt)
+    return attempt_detail(attempt, public)

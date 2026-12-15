@@ -8,15 +8,17 @@ from kitzur_contracts.mock_exams import GeneratedQuestionDraft
 from kitzur_contracts.questions import PartSpec
 from kitzur_contracts.templates import ExamTemplateSpec, TemplateQuestion
 
-from app.pipelines.double_solve import double_solve_targets, drop_parts
-from app.pipelines.exam_assembly import plan_order, required_questions
-from app.pipelines.exam_checks import (
+from app.pipelines.mock_exam.assembly import required_questions
+from app.pipelines.mock_exam.checks import (
+    MIN_NO_COPY_NGRAMS,
     QuestionRejected,
     check_no_copy,
     check_structure,
+    count_citations,
     ground_parts,
     phrases,
 )
+from app.pipelines.mock_exam.double_solve import double_solve_targets, drop_parts
 from tests.mock_exam_helpers import COPIED_PROMPT, PAST_EXAM, QUOTE, SPEC, drafts
 
 LECTURE_ID = 3
@@ -54,6 +56,19 @@ def test_structure_rejects_a_different_shape(
         check_structure(_template(question_id), _draft(question_id, **changes), set())
 
 
+def test_structure_rejects_another_answer_type_or_points() -> None:
+    """A part answered another way, or worth other points, is sent back with the expected ones."""
+    q3 = drafts(LECTURE_ID)["q3"]
+    q3["parts"][0] = {**q3["parts"][1], "id": "q3a", "label": "q3a"}
+    with pytest.raises(QuestionRejected, match="'q3a' must be answered as final"):
+        check_structure(_template("q3"), GeneratedQuestionDraft.model_validate(q3), set())
+    q4 = drafts(LECTURE_ID)["q4"]
+    q4["parts"][0]["points"] = 12
+    q4["parts"][0]["rubric"][0]["points"] += 2
+    with pytest.raises(QuestionRejected, match="'q4a' must be worth 10"):
+        check_structure(_template("q4"), GeneratedQuestionDraft.model_validate(q4), set())
+
+
 def test_structure_rejects_short_rubrics_and_parent_id_clashes() -> None:
     """A rubric needs 3 to 5 items, and a stimulus id may not reuse the parent's."""
     q4 = drafts(LECTURE_ID)["q4"]
@@ -68,15 +83,15 @@ def test_structure_rejects_short_rubrics_and_parent_id_clashes() -> None:
 def test_grounding_keeps_only_quotes_found_in_their_segment() -> None:
     """A quote in its excerpt gets the excerpt's timestamp; another segment's is cleared."""
     q4 = _draft("q4")
-    grounded, citations = ground_parts(q4.parts, [EXCERPT])
-    assert citations == 1
+    grounded = ground_parts(q4.parts, [EXCERPT])
+    assert count_citations(grounded) == 1
     assert grounded[0].grounding is not None and grounded[0].grounding.timestamp == "01:10"
 
     other = EXCERPT.model_copy(update={"segment_index": 1})
     with pytest.raises(QuestionRejected, match="word for word"):
         ground_parts(q4.parts, [other])
-    cleared, count = ground_parts(q4.parts, [])
-    assert (cleared[0].grounding, count) == (None, 0)
+    cleared = ground_parts(q4.parts, [])
+    assert (cleared[0].grounding, count_citations(cleared)) == (None, 0)
 
 
 def test_no_copy_uses_five_word_containment() -> None:
@@ -86,6 +101,26 @@ def test_no_copy_uses_five_word_containment() -> None:
         check_no_copy(_draft("q4", prompt=COPIED_PROMPT), past)
     check_no_copy(_draft("q4", prompt="A thief carries a bag through a new city tonight"), past)
     assert phrases("one two three four") == set()
+
+
+def test_no_copy_reads_options_and_text_stimuli() -> None:
+    """A copied scenario in a text stimulus or a choice option is a copy too."""
+    past = [phrases(PAST_EXAM)]
+    story = {"id": "t9", "kind": "text", "title": "Story", "body": COPIED_PROMPT}
+    with pytest.raises(QuestionRejected, match="past exam"):
+        check_no_copy(_draft("q4", prompt="Answer", stimuli=[story]), past)
+    q3 = drafts(LECTURE_ID)["q3"]
+    q3["prompt"] = "Answer"
+    q3["parts"][1]["options"] = [COPIED_PROMPT, "two", "three"]
+    with pytest.raises(QuestionRejected, match="past exam"):
+        check_no_copy(GeneratedQuestionDraft.model_validate(q3), past)
+
+
+def test_no_copy_ignores_drafts_too_short_to_judge() -> None:
+    """Three copied phrases (seven words) are below ``MIN_NO_COPY_NGRAMS``: not a copy."""
+    short = "carries a bag with capacity five and"
+    assert len(phrases(short)) < MIN_NO_COPY_NGRAMS
+    check_no_copy(_draft("q4", prompt=short), [phrases(PAST_EXAM)])
 
 
 def test_drop_parts_keeps_containers_and_clears_choose_k() -> None:
@@ -107,12 +142,9 @@ def test_double_solve_targets_skip_solver_and_rubric_parts() -> None:
     assert double_solve_targets(_template("q3")) == ["q3a", "q3b"]
 
 
-def test_plan_order_and_survival_threshold() -> None:
-    """Parents come first in template order; half the questions, rounded up, must survive."""
+def test_survival_threshold() -> None:
+    """Half the template's questions, rounded up, must survive."""
     spec = ExamTemplateSpec.model_validate(SPEC)
-    assert [q.id for q in plan_order(spec.questions)] == ["q1", "q2", "q3", "q4"]
-    child, parent = spec.questions[1], spec.questions[0]
-    assert [q.id for q in plan_order([child, parent])] == ["q1", "q2"]
     assert required_questions(spec) == 2
     three = spec.model_copy(update={"questions": spec.questions[2:]})
     assert required_questions(three) == 1

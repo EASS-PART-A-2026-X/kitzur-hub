@@ -8,7 +8,7 @@ from sqlmodel import Session, col, select
 from app import messages
 from app.deps import RequireAI, SessionDep, get_or_404
 from app.job_payloads import GenerateMockExamInput, JobPublic, job_public
-from app.mock_exam_practice import practice_copy
+from app.mock_exams.practice import practice_copy
 from app.models.common import saved_id
 from app.models.course import Course
 from app.models.job import JobKind
@@ -60,7 +60,13 @@ def read_exam(session: Session, exam_id: int) -> tuple[MockExam, MockExamPublic]
     "/courses/{course_id}/mock-exams/generate",
     status_code=http_status.HTTP_202_ACCEPTED,
     response_model=JobPublic,
-    responses={404: {}, 409: {}, 422: {}, 429: {}, 503: {}},
+    responses={
+        http_status.HTTP_404_NOT_FOUND: {},
+        http_status.HTTP_409_CONFLICT: {},
+        http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
+        http_status.HTTP_429_TOO_MANY_REQUESTS: {},
+        http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
+    },
 )
 def generate_mock_exam(
     course_id: int,
@@ -111,6 +117,8 @@ def list_mock_exams(course_id: int, session: SessionDep) -> list[MockExamSummary
         .where(MockExam.course_id == course_id)
         .order_by(col(MockExam.created_at).desc(), col(MockExam.id).desc())
     ).all()
+    if not exams:
+        return []
     ids = [saved_id(exam.id, "mock exam") for exam in exams]
     counts = dict(
         session.exec(
@@ -119,16 +127,25 @@ def list_mock_exams(course_id: int, session: SessionDep) -> list[MockExamSummary
             .group_by(col(MockExamQuestion.mock_exam_id))
         ).all()
     )
+    # Only the columns the summary needs: the attempts' JSON answers and results stay unread.
     attempts = session.exec(
-        select(MockExamAttempt)
+        select(
+            MockExamAttempt.mock_exam_id,
+            MockExamAttempt.id,
+            MockExamAttempt.status,
+            MockExamAttempt.capped_points,
+        )
         .where(col(MockExamAttempt.mock_exam_id).in_(ids))
         .order_by(col(MockExamAttempt.id))
     ).all()
+    by_exam: dict[int, list[tuple[int | None, ExamAttemptStatus, float | None]]] = {}
+    for exam_id, attempt_id, status, capped in attempts:
+        by_exam.setdefault(exam_id, []).append((attempt_id, status, capped))
     summaries = []
     for exam, exam_id in zip(exams, ids, strict=True):
-        own = [attempt for attempt in attempts if attempt.mock_exam_id == exam_id]
-        scores = [a.capped_points for a in own if a.capped_points is not None]
-        active = [a.id for a in own if a.status == ExamAttemptStatus.IN_PROGRESS]
+        own = by_exam.get(exam_id, [])
+        scores = [capped for _, _, capped in own if capped is not None]
+        active = [a_id for a_id, status, _ in own if status == ExamAttemptStatus.IN_PROGRESS]
         summaries.append(
             MockExamSummary(
                 id=exam_id,
@@ -148,14 +165,20 @@ def list_mock_exams(course_id: int, session: SessionDep) -> list[MockExamSummary
     return summaries
 
 
-@router.get("/mock-exams/{exam_id}", response_model=MockExamPublic, responses={404: {}})
+@router.get(
+    "/mock-exams/{exam_id}",
+    response_model=MockExamPublic,
+    responses={http_status.HTTP_404_NOT_FOUND: {}},
+)
 def read_mock_exam(exam_id: int, session: SessionDep) -> MockExamPublic:
     """Return a mock exam as shown while taking it: no key, solution or rubric."""
     return read_exam(session, exam_id)[1]
 
 
 @router.delete(
-    "/mock-exams/{exam_id}", status_code=http_status.HTTP_204_NO_CONTENT, responses={404: {}}
+    "/mock-exams/{exam_id}",
+    status_code=http_status.HTTP_204_NO_CONTENT,
+    responses={http_status.HTTP_404_NOT_FOUND: {}},
 )
 def delete_mock_exam(exam_id: int, session: SessionDep) -> Response:
     """Delete a mock exam with its questions and attempts."""
@@ -168,7 +191,7 @@ def delete_mock_exam(exam_id: int, session: SessionDep) -> Response:
     "/mock-exams/{exam_id}/questions/{question_id}/parts/{part_id}/save-to-practice",
     status_code=http_status.HTTP_201_CREATED,
     response_model=QuestionPublic,
-    responses={404: {}, 422: {}},
+    responses={http_status.HTTP_404_NOT_FOUND: {}, http_status.HTTP_422_UNPROCESSABLE_CONTENT: {}},
 )
 def save_part_to_practice(
     exam_id: int, question_id: int, part_id: str, session: SessionDep
@@ -194,7 +217,7 @@ def save_part_to_practice(
         )
     source = question.shared_stimulus_from_id
     parent = None if source is None else session.get(MockExamQuestion, source)
-    row = build_question(session, exam.course_id, practice_copy(question, parent, part))
+    row = build_question(session, exam.course_id, practice_copy(session, question, parent, part))
     session.add(row)
     session.commit()
     session.refresh(row)

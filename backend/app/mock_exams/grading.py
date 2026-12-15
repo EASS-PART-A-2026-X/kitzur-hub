@@ -77,5 +77,5 @@ def apply_results(
     earned = round(sum(result.earned_points for result in results), ROUND_DIGITS)
     attempt.question_results = results
     attempt.earned_points = earned
-    attempt.capped_points = min(earned, cap_points)
+    attempt.capped_points = round(min(earned, cap_points), ROUND_DIGITS)
     attempt.topic_scores = topic_scores(results)

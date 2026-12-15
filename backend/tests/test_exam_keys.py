@@ -4,14 +4,12 @@ from typing import Any
 
 import pytest
 from kitzur_contracts.final_keys import FinalKey
-from kitzur_contracts.solver_inputs import HuffmanTieRule as ContractTieRule
 from kitzur_contracts.solver_inputs import SolverInput
 from kitzur_contracts.templates import SolverKind
 from pydantic import TypeAdapter
 
-from app.exam_keys import keys_agree, solve_part
-from app.exam_stimuli import ExamSolverError
-from app.solvers.huffman import HuffmanTieRule as SolverTieRule
+from app.mock_exams.keys import keys_agree, solve_part
+from app.mock_exams.stimuli import ExamSolverError
 from tests.exam_bundles import (
     BFS,
     DFS,
@@ -166,9 +164,10 @@ def test_solve_part_rejects_malformed_bundles(
         _solve(kind, bundle)
 
 
-def test_tie_rule_mirrors_the_solver() -> None:
-    """The contract's Huffman tie rules are exactly the solver's (drift guard)."""
-    assert {rule.value for rule in ContractTieRule} == {rule.value for rule in SolverTieRule}
+def test_knapsack_items_names_its_own_solver_on_a_wrong_bundle() -> None:
+    """A wrong bundle for the items part names ``knapsack_01_items``, not the value solver."""
+    with pytest.raises(ExamSolverError, match="Solver knapsack_01_items needs a knapsack_01"):
+        _solve(SolverKind.KNAPSACK_01_ITEMS, BFS)
 
 
 @pytest.mark.parametrize(
@@ -178,7 +177,15 @@ def test_tie_rule_mirrors_the_solver() -> None:
         (_n(1), _n(1.0000001), True),
         (_n(7), _n(7.1), False),
         (_n(1.375, tolerance=0.01), _n(1.38), True),
-        (_n(1), _n(1.4, tolerance=0.5), True),
+        (_n(1), _n(1.4, tolerance=0.5), False),
+        (_n(1), _n(1.4, tolerance=1e9), False),
+        (_n(1e10), _n(1e10 + 9), False),
+        (_n(1, tolerance=0.5), _n(1.4), True),
+        (_s("A", "B"), _s("A\u200f", "\u200eB"), True),
+        (_s("A\u200f", "B"), _s("A", "B"), True),
+        (_e("AB"), {"format": "edge_list", "edges": [("A\u200f", "\u200eB")]}, True),
+        (_x("O(n)"), _x("\u2067O(n)\u2069"), True),
+        (_x("\u200eO(n)"), _x("O(n)"), True),
         (_s("A", "B"), _s("B", "A"), False),
         (_s("A", "B", ordered=False), _s("B", "A"), True),
         (_s("A", "A", ordered=False), _s("A"), False),

@@ -7,8 +7,8 @@ from kitzur_contracts.final_keys import NumberFinalKey, SequenceFinalKey
 from kitzur_contracts.mock_exams import GeneratedQuestionDraft
 from kitzur_contracts.templates import TemplateQuestion
 
-from app.exam_solvers import verify_and_build_stimuli
-from app.exam_stimuli import ExamSolverError
+from app.mock_exams.solvers import verify_and_build_stimuli
+from app.mock_exams.stimuli import ExamSolverError
 from tests.exam_bundles import HUFFMAN, KNAPSACK, KNAPSACK_TIE
 
 VALUE_PART = {
@@ -104,9 +104,8 @@ def test_verified_huffman_key_is_the_canonical_rounding() -> None:
 def test_key_mismatch_names_the_part_and_solver() -> None:
     """A wrong AI key is rejected with feedback naming the part and the solver kind."""
     wrong = {**DRAFT_VALUE, "final_key": {"format": "number", "value": 6}}
-    with pytest.raises(ExamSolverError, match="knapsack_01_value") as caught:
+    with pytest.raises(ExamSolverError, match=r"Part 'a': .*knapsack_01_value"):
         _verify(parts=[wrong, DRAFT_ITEMS, DRAFT_PROOF])
-    assert caught.value.part_id == "a"
 
 
 def test_tie_in_the_shared_bundle_rejects_the_items_part() -> None:
@@ -114,15 +113,22 @@ def test_tie_in_the_shared_bundle_rejects_the_items_part() -> None:
     tie = KNAPSACK_TIE
     value = {**DRAFT_VALUE, "final_key": {"format": "number", "value": 1}}
     items = {**DRAFT_ITEMS, "final_key": {"format": "sequence", "items": ["A"]}}
-    with pytest.raises(ExamSolverError, match="more than one optimal answer") as caught:
+    with pytest.raises(ExamSolverError, match=r"Part 'b': .*more than one optimal answer"):
         _verify(solver_bundles={"s1": tie}, parts=[value, items, DRAFT_PROOF])
-    assert caught.value.part_id == "b"
 
 
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
         ({"part_solvers": {"a": "s1"}}, "'b' \\(knapsack_01_items\\) has no entry in part_solvers"),
+        (
+            {"part_solvers": {"a": "s1", "b": "s1", "c": "s1"}},
+            "part_solvers names parts c, which have no solver",
+        ),
+        (
+            {"solver_bundles": {"s1": KNAPSACK, "s9": KNAPSACK}},
+            "Solver bundles s9 are not used by any solver part",
+        ),
         (
             {"parts": [DRAFT_VALUE, {**DRAFT_ITEMS, "stimulus_refs": ["t1"]}, DRAFT_PROOF]},
             "neither it nor its parent part shows",

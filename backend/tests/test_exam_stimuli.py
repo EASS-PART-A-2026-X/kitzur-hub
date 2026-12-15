@@ -5,9 +5,9 @@ from typing import Any
 import pytest
 from kitzur_contracts.solver_inputs import SolverInput
 from kitzur_contracts.stimuli import GraphStimulus, StringStimulus, TableStimulus
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
-from app.exam_stimuli import ExamSolverError, build_stimulus
+from app.mock_exams.stimuli import ExamSolverError, build_stimulus
 
 SOLVER_INPUT = TypeAdapter(SolverInput)
 EDGES = [
@@ -137,12 +137,22 @@ def test_self_loop_cannot_be_drawn() -> None:
         )
 
 
-def test_graph_too_large_to_draw_is_a_solver_error() -> None:
-    """A complete graph of 15 vertices has 105 edges, over the drawing's limit."""
-    nodes = [f"v{n}" for n in range(15)]
+def test_graph_too_large_to_draw_is_rejected_by_the_contract() -> None:
+    """A complete graph of 15 vertices has 105 edges: the bundle fails before it is drawn."""
+    nodes = [f"v{n:02d}" for n in range(15)]
     adjacency = {node: [other for other in nodes if other != node] for node in nodes}
-    with pytest.raises(ExamSolverError, match="does not draw as a valid stimulus"):
-        _build({"kind": "bfs", "nodes": nodes, "adjacency": adjacency, "start": "v0", "title": "G"})
+    bundle = {"kind": "bfs", "nodes": nodes, "adjacency": adjacency, "start": "v00", "title": "G"}
+    with pytest.raises(ValidationError, match="at most 100 edges"):
+        SOLVER_INPUT.validate_python(bundle)
+
+
+@pytest.mark.parametrize("kind", ["bfs", "dfs"])
+def test_unsorted_neighbours_cannot_be_drawn(kind: str) -> None:
+    """A drawing cannot show a scan order, so neighbour lists must be alphabetical."""
+    adjacency = {"A": ["C", "B"], "B": ["A"], "C": ["A"]}
+    bundle = {"kind": kind, "nodes": ["A", "B", "C"], "adjacency": adjacency, "start": "A"}
+    with pytest.raises(ExamSolverError, match="neighbours of 'A' out of order"):
+        _build({**bundle, "title": "G"})
 
 
 def test_edge_to_unknown_node_cannot_be_drawn() -> None:

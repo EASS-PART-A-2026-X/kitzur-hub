@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -31,7 +32,7 @@ DEMO_SOLVERS = {
 TOPIC_QUERIES = ("נוסחת נסיגה לבעיית התרמיל", "תכונת החתך בעץ פורש מינימלי", "פונקציית הרישא pi")
 
 
-def _demo_course(client: TestClient) -> dict:
+def _demo_course(client: TestClient) -> dict[str, Any]:
     """Return the seeded Algorithms 1 course."""
     return next(c for c in client.get("/courses").json() if c["code"] == ALG_COURSE.code)
 

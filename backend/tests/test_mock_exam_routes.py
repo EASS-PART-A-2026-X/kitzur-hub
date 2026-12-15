@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from kitzur_contracts.limits import TEMPLATE_QUESTIONS_MAX
 from kitzur_contracts.questions import PartSpec
 from kitzur_contracts.stimuli import TableStimulus, TextStimulus
 from sqlmodel import Session
@@ -13,7 +14,8 @@ from app.models.mock_exam import MockExam, MockExamQuestion
 from tests.mock_exam_helpers import KEY_FIELDS, field_names
 from tests.test_search import add_lecture, engine_of
 
-CAP = 12.0
+# Below what the sample answers earn, so every scoring test exceeds it and is capped.
+CAP = 10.0
 TABLE = {"id": "s1", "kind": "table", "title": "Items", "headers": ["i"], "rows": [["A"]]}
 STORY = {"id": "t1", "kind": "text", "title": "Story", "body": "A thief packs a bag"}
 CHOICE = {
@@ -64,7 +66,7 @@ def _exam(client: TestClient, course_id: int) -> tuple[int, int, int]:
     """Store an exam of two questions (q2 shares q1's table); return the exam and question ids.
 
     q1 holds choice, final and rubric parts (14 points); q2 holds the container part and a
-    final part under choose 1 (4 points). The total is 18 and the cap 12.
+    final part under choose 1 (4 points). The total is 18 and the cap 10.
     """
     lecture_id = add_lecture(engine_of(client), course_id, ["q"])
     with Session(engine_of(client)) as session:
@@ -170,7 +172,7 @@ def test_attempt_in_progress_shows_no_results(
 
 
 def test_submit_grades_caps_and_reveals(client: TestClient, exam: tuple[int, int, int]) -> None:
-    """Right choice and final answers earn 8 + 4 + 4; the total is capped at 12."""
+    """Right choice and final answers earn 4 + 4 + 4 = 12, over the cap: the score is capped."""
     exam_id, q1, q2 = exam
     attempt = _start(client, exam_id)
     choice = {"answer_type": "choice", "part_id": "a", "chosen_index": 1}
@@ -184,6 +186,7 @@ def test_submit_grades_caps_and_reveals(client: TestClient, exam: tuple[int, int
     assert response.status_code == 200, response.text
     body = response.json()
     assert (body["status"], body["earned_points"], body["capped_points"]) == ("submitted", 12, CAP)
+    assert body["max_points"] == CAP
     assert body["topic_scores"] == [{"topic": "Knapsack", "earned_points": 12, "max_points": 18}]
     first = body["question_results"][0]
     assert first["part_results"][2]["model_solution"] == "Exchange argument"
@@ -202,12 +205,15 @@ def test_submit_rejects_answers_that_do_not_fit(
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "choice_out_of_range"
     assert _submit(client, attempt["id"], {999: []}).status_code == 422
+    assert _submit(client, attempt["id"], {0: []}).status_code == 422
+    too_many = {n: [] for n in range(1, TEMPLATE_QUESTIONS_MAX + 2)}
+    assert _submit(client, attempt["id"], too_many).status_code == 422
     detail = client.get(f"/mock-exam-attempts/{attempt['id']}").json()
     assert detail["status"] == "in_progress"
 
 
 def test_rubric_ticks_regrade_after_submit(client: TestClient, exam: tuple[int, int, int]) -> None:
-    """Ticks before submitting are a 409; after it they add points under the cap."""
+    """Ticks before submitting are a 409; after it they add points, and the total is capped."""
     exam_id, q1, _ = exam
     attempt = _start(client, exam_id)
     url = f"/mock-exam-attempts/{attempt['id']}/rubric"
@@ -217,16 +223,17 @@ def test_rubric_ticks_regrade_after_submit(client: TestClient, exam: tuple[int, 
     }
     assert client.patch(url, json=ticks).status_code == 409
 
-    _submit(
-        client, attempt["id"], {q1: [{"answer_type": "choice", "part_id": "a", "chosen_index": 1}]}
-    )
+    choice = {"answer_type": "choice", "part_id": "a", "chosen_index": 1}
+    final = {"answer_type": "final", "part_id": "b", "value": "7"}
+    submitted = _submit(client, attempt["id"], {q1: [choice, final]}).json()
+    assert (submitted["earned_points"], submitted["capped_points"]) == (8, 8)
     response = client.patch(url, json=ticks)
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert (body["earned_points"], body["capped_points"]) == (7, 7)
-    assert body["question_results"][0]["earned_points"] == 7
-    assert body["topic_scores"][0]["earned_points"] == 7
+    assert (body["earned_points"], body["capped_points"]) == (11, CAP)
+    assert body["question_results"][0]["earned_points"] == 11
+    assert body["topic_scores"][0]["earned_points"] == 11
     unknown = {**ticks, "rubric": [{**ticks["rubric"][0], "ticked": ["r9"]}]}
     assert client.patch(url, json=unknown).json()["detail"]["code"] == "unknown_rubric_items"
 

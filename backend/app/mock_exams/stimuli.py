@@ -26,7 +26,7 @@ from kitzur_contracts.stimuli import (
 from pydantic import ValidationError
 
 from app import messages
-from app.solvers.mst import _format_number as format_number
+from app.solvers.validation import format_number
 
 CAPACITY_CAPTION = "W = {capacity}"
 
@@ -38,19 +38,16 @@ class ExamSolverError(ValueError):
 
     Attributes:
         reason: What is wrong, worded as feedback the generator can act on.
-        part_id: The part that failed, when one did.
     """
 
-    def __init__(self, reason: str, part_id: str | None = None) -> None:
-        """Keep the reason and the failing part.
+    def __init__(self, reason: str) -> None:
+        """Keep the reason.
 
         Args:
             reason: What is wrong.
-            part_id: The part that failed, when one did.
         """
         super().__init__(reason)
         self.reason = reason
-        self.part_id = part_id
 
 
 def build_stimulus(stimulus_id: str, solver_input: SolverInput) -> BuiltStimulus:
@@ -64,7 +61,8 @@ def build_stimulus(stimulus_id: str, solver_input: SolverInput) -> BuiltStimulus
         A table (knapsack, Huffman), an indexed string (KMP) or a graph (the rest).
 
     Raises:
-        ExamSolverError: The instance cannot be drawn (a self-loop, or too many edges).
+        ExamSolverError: The instance cannot be drawn (a self-loop, an edge to an unknown node,
+            or a neighbour list out of alphabetical order).
     """
     try:
         match solver_input:
@@ -161,14 +159,20 @@ def _adjacency_edges(stimulus_id: str, bundle: BfsSolverInput | DfsSolverInput) 
     """List each edge of an adjacency graph once, in first-seen order.
 
     Developer note: an undirected graph lists every edge in both neighbour lists, so ``{u, v}``
-    is drawn once; a directed one keeps ``u -> v`` and ``v -> u`` apart.
+    is drawn once; a directed one keeps ``u -> v`` and ``v -> u`` apart. BFS and DFS visit
+    neighbours in list order, which a drawing cannot show, so every list must be alphabetical:
+    the order a student assumes when reading the graph.
 
     Raises:
-        ExamSolverError: A neighbour list holds its own node, which a drawing cannot show.
+        ExamSolverError: A neighbour list holds its own node or is not alphabetical.
     """
     seen: set[tuple[str, str] | frozenset[str]] = set()
     edges: list[GraphEdge] = []
     for source, neighbors in bundle.adjacency.items():
+        if neighbors != sorted(neighbors):
+            raise ExamSolverError(
+                messages.STIMULUS_UNSORTED_NEIGHBORS.format(bundle=stimulus_id, node=source)
+            )
         for target in neighbors:
             if source == target:
                 raise ExamSolverError(

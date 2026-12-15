@@ -7,15 +7,11 @@ import random
 import re
 
 import pytest
+from kitzur_contracts.solver_inputs import HuffmanTieRule
 from pydantic import ValidationError
 
 from app import messages
-from app.solvers.huffman import (
-    AVERAGE_BITS_TOLERANCE,
-    HuffmanResult,
-    HuffmanTieRule,
-    solve_huffman,
-)
+from app.solvers.huffman import AVERAGE_BITS_TOLERANCE, HuffmanResult, solve_huffman
 from app.solvers.limits import HUFFMAN_SYMBOLS_MAX
 from app.solvers.types import HuffmanSymbol, SolverInputError
 

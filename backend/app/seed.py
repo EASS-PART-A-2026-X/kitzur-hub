@@ -4,6 +4,7 @@ import json
 from datetime import date, datetime
 from pathlib import Path
 
+from kitzur_contracts.enums import ExamTerm
 from kitzur_contracts.templates import ExamTemplateSpec
 from sqlalchemy import Engine
 from sqlmodel import Session, select
@@ -13,7 +14,7 @@ from app.materials import extract_plain, text_sha256
 from app.models.common import saved_id
 from app.models.course import Course, CourseCreate
 from app.models.exam_template import ExamTemplate
-from app.models.material import ExamTerm, Material, MaterialKind
+from app.models.material import Material, MaterialKind
 from app.models.question import QuestionCreate
 from app.models.task import Task, TaskCreate, TaskKind
 from app.question_build import build_question

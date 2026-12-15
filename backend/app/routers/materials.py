@@ -6,6 +6,8 @@ from typing import Annotated
 from fastapi import APIRouter, Form, HTTPException, Response, UploadFile
 from fastapi import status as http_status
 from fastapi.concurrency import run_in_threadpool
+from kitzur_contracts.enums import ExamTerm
+from kitzur_contracts.limits import EXAM_YEAR_MAX, EXAM_YEAR_MIN, FILENAME_MAX
 from sqlmodel import col, select
 
 from app import messages
@@ -19,10 +21,6 @@ from app.materials import (
 )
 from app.models.course import Course
 from app.models.material import (
-    EXAM_YEAR_MAX,
-    EXAM_YEAR_MIN,
-    FILENAME_MAX,
-    ExamTerm,
     Material,
     MaterialDetail,
     MaterialKind,
@@ -70,7 +68,12 @@ def to_public(material: Material) -> MaterialPublic:
     "/courses/{course_id}/materials",
     response_model=MaterialPublic,
     status_code=http_status.HTTP_201_CREATED,
-    responses={409: {}, 413: {}, 415: {}, 422: {}},
+    responses={
+        http_status.HTTP_409_CONFLICT: {},
+        http_status.HTTP_413_CONTENT_TOO_LARGE: {},
+        http_status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: {},
+        http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
+    },
 )
 async def upload_material(
     course_id: int,
@@ -160,7 +163,11 @@ def read_material(material_id: int, session: SessionDep) -> MaterialDetail:
     return MaterialDetail.model_validate(material, update={"char_count": len(material.text)})
 
 
-@router.patch("/materials/{material_id}", response_model=MaterialPublic, responses={422: {}})
+@router.patch(
+    "/materials/{material_id}",
+    response_model=MaterialPublic,
+    responses={http_status.HTTP_422_UNPROCESSABLE_CONTENT: {}},
+)
 def update_material(material_id: int, body: MaterialUpdate, session: SessionDep) -> MaterialPublic:
     """Change the kind, display name or exam date. The extracted text cannot be edited.
 
