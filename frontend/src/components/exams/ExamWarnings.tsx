@@ -20,7 +20,7 @@ export function ExamWarnings({ warnings }: { warnings: ExamWarning[] }) {
       <Text fw={600}>{t("exams.mock.runner.warningsTitle")}</Text>
       <ul>
         {warnings.map((warning) => (
-          <li key={`${warning.code}-${warning.question_id}-${warning.part_id ?? ""}`}>
+          <li key={`${warning.code}-${warning.question_id ?? ""}-${warning.part_id ?? ""}`}>
             <Text size="sm">{t(`exams.mock.runner.warnings.${warning.code}`)}</Text>
             <Text size="sm" className="kh-muted" dir={dirOf(warning.detail)}>
               {warning.detail}

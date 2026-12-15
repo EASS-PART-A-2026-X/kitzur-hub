@@ -32,7 +32,7 @@ export function MockExamHub({ courseId, template, editor }: MockExamHubProps) {
   const [editing, edit] = useDisclosure(false);
   const generation = useMockExamGeneration(courseId);
   const generating = generation.progress !== null;
-  const { busy, run } = useBusyStart(generation.start, generating);
+  const { busy, run } = useBusyStart(generation.start, generating, generation.conflictSettled);
 
   return (
     <Stack gap="lg">

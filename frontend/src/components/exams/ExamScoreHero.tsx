@@ -44,7 +44,9 @@ export function ExamScoreHero({ attempt }: { attempt: MockExamAttemptDetail }) {
           </span>
         )}
         {ungraded > 0 && (
-          <span className="kh-accent">{t("exams.mock.results.ungraded", { count: ungraded })}</span>
+          <span className="kh-on-exam">
+            {t("exams.mock.results.ungraded", { count: ungraded })}
+          </span>
         )}
       </p>
     </section>

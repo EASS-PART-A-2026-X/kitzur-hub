@@ -16,6 +16,8 @@ interface MockExamCardProps {
   exam: MockExamSummary;
   /** An attempt of this exam is being started. */
   starting: boolean;
+  /** Another exam is currently starting an attempt. */
+  startDisabled: boolean;
   onStart: () => void;
   onDelete: () => void;
 }
@@ -27,9 +29,15 @@ interface MockExamCardProps {
  * @param props The exam and its handlers.
  * @returns The card.
  */
-export function MockExamCard({ exam, starting, onStart, onDelete }: MockExamCardProps) {
+export function MockExamCard({
+  exam,
+  starting,
+  startDisabled,
+  onStart,
+  onDelete,
+}: MockExamCardProps) {
   const { t, i18n } = useTranslation();
-  const attempts = useMockExamAttempts(exam.id, exam.attempt_count > 0);
+  const attempts = useMockExamAttempts(exam.id, exam.best_capped_points !== null);
   const latestSubmitted = attempts.data?.find(
     (attempt) => attempt.status === EXAM_ATTEMPT_STATUS.SUBMITTED,
   );
@@ -50,8 +58,8 @@ export function MockExamCard({ exam, starting, onStart, onDelete }: MockExamCard
             date: formatInstantDate(exam.created_at, i18n.language),
           })}
         </span>
-        <span>{t("exams.mock.facts.duration", { minutes: exam.duration_minutes })}</span>
-        <span>{t("exams.mock.facts.questions", { count: exam.question_count })}</span>
+        <span>{t("exams.facts.duration", { minutes: exam.duration_minutes })}</span>
+        <span>{t("exams.facts.questions", { count: exam.question_count })}</span>
         <span>{t("exams.mock.facts.cap", { points: formatPoints(exam.cap_points) })}</span>
       </p>
       {exam.attempt_count > 0 && (
@@ -74,7 +82,7 @@ export function MockExamCard({ exam, starting, onStart, onDelete }: MockExamCard
             {t("exams.mock.resume")}
           </Button>
         ) : (
-          <Button variant="filled" loading={starting} onClick={onStart}>
+          <Button variant="filled" loading={starting} disabled={startDisabled} onClick={onStart}>
             {t("exams.mock.start")}
           </Button>
         )}

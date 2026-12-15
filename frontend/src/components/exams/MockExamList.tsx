@@ -41,6 +41,7 @@ export function MockExamList({ courseId }: { courseId: number }) {
                 key={exam.id}
                 exam={exam}
                 starting={start.isPending && start.variables === exam.id}
+                startDisabled={start.isPending && start.variables !== exam.id}
                 onStart={() =>
                   start.mutate(exam.id, {
                     onSuccess: (attempt) =>

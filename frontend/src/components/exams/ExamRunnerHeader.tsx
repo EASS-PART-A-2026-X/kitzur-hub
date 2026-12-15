@@ -5,6 +5,7 @@ import { Button, Popover, Text, UnstyledButton } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import type { MockExamPublic } from "../../api/types";
 import { formatClock } from "../../lib/format";
+import { byPosition } from "../../lib/keys";
 import { timeIsShort } from "../../lib/mockExam";
 import { dirOf } from "../../lib/text";
 
@@ -48,12 +49,12 @@ export function ExamRunnerHeader(props: ExamRunnerHeaderProps) {
             data-done={complete[index] || undefined}
             aria-current={index === active ? "step" : undefined}
             aria-label={t(
-              complete[index] ? "exams.mock.runner.pillAnswered" : "exams.mock.runner.pillLabel",
-              { n: index + 1 },
+              complete[index] ? "exams.mock.runner.pillAnswered" : "exams.mock.runner.question",
+              { n: question.position },
             )}
             onClick={() => props.onJump(index)}
           >
-            {t("exams.mock.runner.pill", { n: index + 1 })}
+            {t("exams.mock.runner.pill", { n: question.position })}
           </UnstyledButton>
         ))}
       </nav>
@@ -65,8 +66,8 @@ export function ExamRunnerHeader(props: ExamRunnerHeaderProps) {
             </Popover.Target>
             <Popover.Dropdown className="kh-runner-rules">
               <ul>
-                {exam.rules.map((rule) => (
-                  <li key={rule}>
+                {byPosition(exam.rules).map(({ key, value: rule }) => (
+                  <li key={key}>
                     <Text size="sm" dir={dirOf(rule)}>
                       {rule}
                     </Text>

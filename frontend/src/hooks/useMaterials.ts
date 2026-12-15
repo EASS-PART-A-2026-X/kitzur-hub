@@ -67,7 +67,7 @@ function useInvalidateMaterials(courseId: number) {
 }
 
 /** What the uploaded files are: a kind, and for a past exam an optional year and term. */
-export interface UploadFields {
+interface UploadFields {
   kind: MaterialKind;
   examYear: number | null;
   examTerm: ExamTerm | null;
@@ -95,7 +95,7 @@ export function useUploadMaterial(courseId: number, { kind, examYear, examTerm }
 }
 
 /** Variables for useUpdateMaterial. */
-export interface MaterialUpdateVars {
+interface MaterialUpdateVars {
   materialId: number;
   changes: MaterialUpdate;
 }

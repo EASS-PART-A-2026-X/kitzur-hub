@@ -62,7 +62,7 @@ export function useCreateTask(courseId: number) {
 }
 
 /** Variables for useUpdateTask. */
-export interface TaskUpdateVars {
+interface TaskUpdateVars {
   taskId: number;
   changes: TaskUpdate;
 }

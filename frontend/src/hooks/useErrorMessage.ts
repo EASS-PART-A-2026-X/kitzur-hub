@@ -7,7 +7,7 @@ import { ApiError, type FieldError } from "../api/errors";
 import he from "../i18n/locales/he";
 
 /** Translated messages for one failed request. */
-export interface ErrorMessages {
+interface ErrorMessages {
   /** One sentence for an alert or toast. */
   summary: string;
   /** Per-field messages for forms, keyed by field name. */

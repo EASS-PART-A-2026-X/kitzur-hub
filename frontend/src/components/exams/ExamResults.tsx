@@ -1,11 +1,13 @@
 /**
  * A submitted mock exam: the score, the topics, and every question with its revealed keys.
  */
-import { Stack, Text } from "@mantine/core";
+import { Stack, Title } from "@mantine/core";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { MockExamAttemptDetail } from "../../api/types";
 import { ROUTES } from "../../config/constants";
+import { clearExamDraft } from "../../lib/examDraft";
 import { dirOf } from "../../lib/text";
 import { ExamQuestionResult } from "./ExamQuestionResult";
 import { ExamScoreHero } from "./ExamScoreHero";
@@ -26,14 +28,18 @@ interface ExamResultsProps {
 export function ExamResults({ attempt, courseId }: ExamResultsProps) {
   const { t } = useTranslation();
   const { exam } = attempt;
+
+  // Drop any leftover draft from another tab once the submitted attempt renders.
+  useEffect(() => clearExamDraft(attempt.id), [attempt.id]);
+
   return (
     <Stack gap="lg">
       <Link className="kh-text-action" to={ROUTES.section(courseId, "exams")}>
         {t("exams.mock.results.back")}
       </Link>
-      <Text fw={600} size="xl" dir={dirOf(exam.title)}>
+      <Title order={1} size="h2" dir={dirOf(exam.title)}>
         {exam.title}
-      </Text>
+      </Title>
       <ExamScoreHero attempt={attempt} />
       <ExamTopicBreakdown topics={attempt.topic_scores} />
       {exam.questions.map((question) => (

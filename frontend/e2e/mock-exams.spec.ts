@@ -82,11 +82,23 @@ test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 
   await rubricBox.check();
   await expect(score).not.toHaveText(scoreBefore ?? "");
 
+  // Verify rewatch link targets a lecture segment and keeps LTR directionality.
+  const rewatchLink = page.getByRole("link", { name: /צפייה בהרצאה/ }).first();
+  await expect(rewatchLink).toBeVisible();
+  await expect(rewatchLink).toHaveAttribute("dir", "ltr");
+  await expect(rewatchLink).toHaveAttribute("href", /\?seg=\d+/);
+
   // Save a top-level part to Practice and confirm it flips to a saved badge + link.
   await page.getByRole("button", { name: "שמור לתרגול" }).first().click();
   await expect(page.getByText("נשמר לתרגול").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "לתרגול" }).first()).toBeVisible();
 
   await expectNoOverflow(page);
+
+  // Navigate back to the hub and confirm "latest result" appears immediately (no stale cache).
+  await page.getByRole("link", { name: "חזרה למבחנים" }).click();
+  await expect(page).toHaveURL(/\/courses\/\d+\/exams$/);
+  await expect(page.getByRole("link", { name: "לתוצאה האחרונה" }).first()).toBeVisible();
+
   expect(consoleErrors).toEqual([]);
 });

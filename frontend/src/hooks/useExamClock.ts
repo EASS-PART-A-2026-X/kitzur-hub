@@ -14,9 +14,12 @@ import { secondsLeft } from "../lib/mockExam";
  */
 export function useExamClock(startedAt: string, durationMinutes: number): number {
   const [now, setNow] = useState(() => Date.now());
+  const left = secondsLeft(startedAt, durationMinutes, now);
+  const running = left > 0;
   useEffect(() => {
+    if (!running) return;
     const timer = setInterval(() => setNow(Date.now()), EXAM_TICK_MS);
     return () => clearInterval(timer);
-  }, []);
-  return secondsLeft(startedAt, durationMinutes, now);
+  }, [running]);
+  return left;
 }

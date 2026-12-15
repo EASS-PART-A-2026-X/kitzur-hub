@@ -114,6 +114,14 @@
     {
       "path": "./biome-plugins/no-raw-px.grit",
       "includes": ["src/**/*.css", "!src/app/tokens.css"]
+    },
+    {
+      "path": "./biome-plugins/no-physical-css.grit",
+      "includes": ["src/**/*.css"]
+    },
+    {
+      "path": "./biome-plugins/no-raw-z-index.grit",
+      "includes": ["src/**/*.css", "!src/app/tokens.css"]
     }
   ]
 }

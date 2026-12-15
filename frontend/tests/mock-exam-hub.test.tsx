@@ -10,9 +10,11 @@ import type { GenerateMockExamJob, MockExamSummary } from "../src/api/types";
 import { FakeEventSource } from "./fakeEventSource";
 import {
   generateJob,
+  inProgressAttempt,
   MOCK_EXAM_SUMMARY,
   PARTIAL_EXAM_SUMMARY,
   SUBMITTED_ATTEMPT_SUMMARY,
+  submittedAttempt,
 } from "./mockExamFixtures";
 import { serveMockExamHub } from "./msw/mockExams";
 import { apiUrl, server } from "./msw/server";
@@ -123,7 +125,8 @@ describe("Mock exam hub", () => {
   });
 
   it("shows a busy notice on 409 conflict and an alert when the latest generation failed", async () => {
-    serveMockExamHub([], [generateJob({ status: "failed", finished_at: "2026-12-15T10:02:00Z" })]);
+    const jobs = [generateJob({ status: "failed", finished_at: "2026-12-15T10:02:00Z" })];
+    serveMockExamHub([], jobs);
     server.use(
       http.post(apiUrl("/courses/1/mock-exams/generate"), () =>
         HttpResponse.json({ detail: "already running" }, { status: 409 }),
@@ -132,8 +135,91 @@ describe("Mock exam hub", () => {
     renderRoute("/courses/1/exams");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/יצירת המבחן נכשלה/);
+    jobs[0] = generateJob({ id: 32, status: "running" });
     await userEvent.click(screen.getByRole("button", { name: "צור מבחן לדוגמה" }));
     expect(await screen.findByText(/מבחן לדוגמה כבר נכתב/)).toBeInTheDocument();
+  });
+
+  it("clears the 409 busy notice and loads the new exam when the conflicting job finishes fast", async () => {
+    const exams: MockExamSummary[] = [];
+    const jobs: GenerateMockExamJob[] = [];
+    serveMockExamHub(exams, jobs);
+    server.use(
+      http.post(apiUrl("/courses/1/mock-exams/generate"), () => {
+        // Simulate the other tab's job completing right before /jobs refetches.
+        exams.push(MOCK_EXAM_SUMMARY);
+        jobs.unshift(generateJob({ id: 35, status: "done", finished_at: "2026-12-15T10:03:00Z" }));
+        return HttpResponse.json({ detail: "already running" }, { status: 409 });
+      }),
+    );
+    renderRoute("/courses/1/exams");
+
+    await userEvent.click(await screen.findByRole("button", { name: "צור מבחן לדוגמה" }));
+    expect(await screen.findByRole("article", { name: "מבחן לדוגמה #1" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/מבחן לדוגמה כבר נכתב/)).toBeNull());
+  });
+
+  it("shows retry_scheduled and lease_expired after Q1 starts, plus retryNote on attempt > 1", async () => {
+    serveMockExamHub([], [generateJob({ status: "running" })]);
+    renderRoute("/courses/1/exams");
+
+    const stream = await openStream();
+    stream.emit("attempt_started", { attempt: 1 });
+    stream.emit("question_started", { index: 1, total: 4, question_id: "q1", topic: "גרפים" });
+    stream.emit("retry_scheduled", {
+      attempt: 1,
+      next_attempt: 2,
+      delay_seconds: 5,
+      reason: "timeout",
+    });
+
+    const progress = await screen.findByTestId("mock-progress");
+    expect(within(progress).getByText("שאלה 1 מתוך 4")).toBeInTheDocument();
+    expect(within(progress).getByText("תקלה זמנית, מתזמן ניסיון נוסף...")).toBeInTheDocument();
+
+    stream.emit("attempt_started", { attempt: 2 });
+    expect(await within(progress).findByText("ניסיון 2")).toBeInTheDocument();
+    expect(within(progress).getByText("הניסיון הקודם נכשל, מתחילים מחדש.")).toBeInTheDocument();
+  });
+
+  it("skips attempts fetch when best_capped_points is null and invalidates attempts on submit", async () => {
+    const exams: MockExamSummary[] = [{ ...MOCK_EXAM_SUMMARY, attempt_count: 1 }];
+    const attemptsByExam: Record<number, (typeof SUBMITTED_ATTEMPT_SUMMARY)[]> = { 50: [] };
+    const calls = serveMockExamHub(exams, [], attemptsByExam);
+    const activeAttempt = inProgressAttempt({ id: 99, mock_exam_id: 50 });
+    let currentAttempt = activeAttempt;
+    server.use(
+      http.get(apiUrl("/mock-exam-attempts/99"), () => HttpResponse.json(currentAttempt)),
+      http.post(apiUrl("/mock-exam-attempts/99/submit"), () => {
+        currentAttempt = submittedAttempt({ id: 99, mock_exam_id: 50 });
+        exams[0] = {
+          ...exams[0],
+          attempt_count: 1,
+          best_capped_points: 80,
+          active_attempt_id: null,
+        };
+        attemptsByExam[50] = [{ ...SUBMITTED_ATTEMPT_SUMMARY, id: 99, mock_exam_id: 50 }];
+        return HttpResponse.json(currentAttempt);
+      }),
+    );
+    renderRoute("/courses/1/exams");
+
+    const card = await screen.findByRole("article", { name: "מבחן לדוגמה #1" });
+    expect(calls.attemptReads).toEqual([]);
+
+    await userEvent.click(within(card).getByRole("button", { name: "התחל מבחן" }));
+    await screen.findByRole("timer", { name: "זמן שנותר" });
+
+    await userEvent.click(screen.getByRole("button", { name: "הגש מבחן" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "הגשה" }));
+    await screen.findByTestId("exam-score");
+
+    await userEvent.click(screen.getByRole("link", { name: "חזרה למבחנים" }));
+    const updatedCard = await screen.findByRole("article", { name: "מבחן לדוגמה #1" });
+    expect(
+      await within(updatedCard).findByRole("link", { name: "לתוצאה האחרונה" }),
+    ).toHaveAttribute("href", "/courses/1/exams/50/attempts/99");
   });
 
   it("renders exam list, resume/result links, starts an attempt and deletes after confirmation", async () => {

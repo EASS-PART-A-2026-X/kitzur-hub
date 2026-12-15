@@ -3,9 +3,8 @@
  * progress, starting an attempt, an exam's attempt history and deleting an exam.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
 import { api, request } from "../api/client";
-import { JOB_STATUS } from "../api/generated";
+import { JOB_KIND, JOB_STATUS } from "../api/generated";
 import { queryKeys } from "../api/keys";
 import type {
   GenerateMockExamJob,
@@ -14,8 +13,8 @@ import type {
   MockExamAttemptSummary,
   MockExamSummary,
 } from "../api/types";
-import { ACTIVE_JOB_STATUSES, GENERATE_MOCK_EXAM_JOB_KIND, HTTP_METHOD } from "../config/constants";
-import { type JobProgress, useJobEvents } from "./useJobEvents";
+import { HTTP_METHOD } from "../config/constants";
+import { useCourseJob } from "./useCourseJob";
 
 /**
  * The course's mock exams, newest first, with their attempt history in numbers.
@@ -39,7 +38,7 @@ export function useMockExams(courseId: number) {
  * One exam's attempts, newest first.
  *
  * @param examId Mock exam id.
- * @param enabled Fetch only when the exam has attempts.
+ * @param enabled Fetch only when the exam has submitted attempts.
  * @returns The query for the attempts.
  */
 export function useMockExamAttempts(examId: number, enabled: boolean) {
@@ -66,7 +65,11 @@ export function useStartMockExam(courseId: number) {
       request(HTTP_METHOD.POST, () =>
         api.POST("/mock-exams/{exam_id}/attempts", { params: { path: { exam_id: examId } } }),
       ),
-    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.mockExams.byCourse(courseId) }),
+    onSettled: (_data, _error, examId) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.mockExams.byCourse(courseId) }),
+        client.invalidateQueries({ queryKey: queryKeys.mockExams.attempts(examId) }),
+      ]),
     onSuccess: (attempt) => client.setQueryData(queryKeys.mockExams.attempt(attempt.id), attempt),
   });
 }
@@ -84,7 +87,11 @@ export function useDeleteMockExam(courseId: number) {
       request(HTTP_METHOD.DELETE, () =>
         api.DELETE("/mock-exams/{exam_id}", { params: { path: { exam_id: examId } } }),
       ),
-    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.mockExams.byCourse(courseId) }),
+    onSettled: (_data, _error, examId) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.mockExams.byCourse(courseId) }),
+        client.invalidateQueries({ queryKey: queryKeys.mockExams.attempts(examId) }),
+      ]),
   });
 }
 
@@ -95,85 +102,30 @@ export function useDeleteMockExam(courseId: number) {
  * @returns True for generate_mock_exam jobs, narrowing the type.
  */
 function isGenerateJob(job: Job): job is GenerateMockExamJob {
-  return job.kind === GENERATE_MOCK_EXAM_JOB_KIND;
+  return job.kind === JOB_KIND.GENERATE_MOCK_EXAM;
 }
 
 /**
- * Enqueue a mock exam generation from the confirmed template (202 with the job).
+ * Follow the course's mock exam generation.
  *
  * @param courseId Course id.
- * @returns The mutation; call `mutate()`.
+ * @returns The newest job, its live progress, the start mutation and conflict settle counter.
  */
-function useStartGeneration(courseId: number) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (): Promise<Job> =>
+export function useMockExamGeneration(courseId: number) {
+  return useCourseJob({
+    courseId,
+    kind: JOB_KIND.GENERATE_MOCK_EXAM,
+    jobsKey: queryKeys.jobs.generateMockExam(courseId),
+    isKind: isGenerateJob,
+    startJob: (): Promise<Job> =>
       request(HTTP_METHOD.POST, () =>
         api.POST("/courses/{course_id}/mock-exams/generate", {
           params: { path: { course_id: courseId } },
           body: null,
         }),
       ),
-    onSettled: () =>
-      client.invalidateQueries({ queryKey: queryKeys.jobs.generateMockExam(courseId) }),
+    doneKey: queryKeys.mockExams.byCourse(courseId),
   });
-}
-
-/** The course's newest generation, the live progress of an active one, and how to start one. */
-export interface MockExamGeneration {
-  /** The newest generation job, or null when none ran yet. */
-  latest: GenerateMockExamJob | null;
-  /** Live progress while the newest job is queued or running, else null. */
-  progress: JobProgress | null;
-  /** Starts a generation; its error goes through `useErrorMessage`. */
-  start: ReturnType<typeof useStartGeneration>;
-}
-
-/**
- * Follow the course's mock exam generation.
- *
- * Developer note: the newest job is read from `/jobs`, so a reload reconnects to a running
- * generation and replays its stored events. Once a job this page saw running (or started)
- * settles, the exam list is refetched so the new exam appears; a job that was already
- * finished when the page opened needs no refetch, the list loaded its result already.
- *
- * @param courseId Course id.
- * @returns The newest job, its live progress and the start mutation.
- */
-export function useMockExamGeneration(courseId: number): MockExamGeneration {
-  const client = useQueryClient();
-  const jobs = useQuery({
-    queryKey: queryKeys.jobs.generateMockExam(courseId),
-    queryFn: async (): Promise<GenerateMockExamJob[]> => {
-      const list = await request(HTTP_METHOD.GET, () =>
-        api.GET("/jobs", {
-          params: { query: { course_id: courseId, kind: GENERATE_MOCK_EXAM_JOB_KIND, limit: 1 } },
-        }),
-      );
-      return list.filter(isGenerateJob);
-    },
-  });
-  const start = useStartGeneration(courseId);
-  const latest = jobs.data?.[0] ?? null;
-  const active = latest !== null && ACTIVE_JOB_STATUSES.includes(latest.status);
-  const progress = useJobEvents(active ? latest.id : null);
-  const followed = useRef<number | null>(null);
-  const refreshed = useRef<number | null>(null);
-  const started = start.data?.id ?? null;
-
-  useEffect(() => {
-    if (latest === null) return;
-    if (active) {
-      followed.current = latest.id;
-      return;
-    }
-    if (refreshed.current === latest.id) return;
-    if (latest.id !== followed.current && latest.id !== started) return;
-    refreshed.current = latest.id;
-    void client.invalidateQueries({ queryKey: queryKeys.mockExams.byCourse(courseId) });
-  }, [latest, active, started, client, courseId]);
-
-  return { latest, progress, start };
 }
 
 /**

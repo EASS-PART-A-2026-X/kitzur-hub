@@ -9,6 +9,9 @@ export interface CourseOutletContext {
   course: Course;
 }
 
+/** Only unsigned decimal digits are accepted as numeric route ids. */
+const ROUTE_ID_PATTERN = /^\d+$/;
+
 /**
  * Read an id route parameter.
  *
@@ -16,8 +19,9 @@ export interface CourseOutletContext {
  * @returns A positive integer id, or null when the parameter holds anything else.
  */
 export function parseRouteId(value: string | undefined): number | null {
+  if (!value || !ROUTE_ID_PATTERN.test(value)) return null;
   const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 /**

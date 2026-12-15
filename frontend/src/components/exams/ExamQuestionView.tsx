@@ -11,7 +11,7 @@ import { questionProgress } from "../../lib/mockExam";
 import type { PartDraft } from "../../lib/practice";
 import { dirOf } from "../../lib/text";
 import { PartCard } from "../practice/PartCard";
-import { StimulusView } from "../practice/StimulusView";
+import { ExamStimuliBlock } from "./ExamStimuliBlock";
 
 interface ExamQuestionViewProps {
   question: MockExamQuestion;
@@ -47,7 +47,7 @@ export function ExamQuestionView({ question, drafts, problem, onDraft }: ExamQue
         {question.choice_mode === CHOICE_MODE.CHOOSE_K ? (
           <span className="kh-tag kh-tag-accent">
             {t("exams.mock.runner.chooseK", {
-              k: progress.required,
+              k: question.choose_k ?? question.parts.length,
               n: question.parts.length,
               answered: progress.answered,
             })}
@@ -61,25 +61,7 @@ export function ExamQuestionView({ question, drafts, problem, onDraft }: ExamQue
       <Text size="lg" fw={500} className="kh-pre-wrap" dir={dirOf(question.prompt)}>
         {question.prompt}
       </Text>
-      {question.shared_stimuli.length > 0 && (
-        <div className="kh-stimuli kh-stimuli-shared">
-          {question.shared_stimulus_from_position !== null && (
-            <Text size="sm" className="kh-muted">
-              {t("exams.mock.runner.shared", { n: question.shared_stimulus_from_position })}
-            </Text>
-          )}
-          {question.shared_stimuli.map((stimulus) => (
-            <StimulusView key={stimulus.id} stimulus={stimulus} />
-          ))}
-        </div>
-      )}
-      {question.stimuli.length > 0 && (
-        <div className="kh-stimuli">
-          {question.stimuli.map((stimulus) => (
-            <StimulusView key={stimulus.id} stimulus={stimulus} />
-          ))}
-        </div>
-      )}
+      <ExamStimuliBlock question={question} />
       {question.parts.map((part) => (
         <PartCard
           key={part.id}

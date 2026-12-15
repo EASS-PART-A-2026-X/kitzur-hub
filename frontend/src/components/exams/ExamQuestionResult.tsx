@@ -3,7 +3,7 @@
  * regrade at once, rewatch links and "save to practice" per top-level part.
  */
 import { Text } from "@mantine/core";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ANSWER_TYPE } from "../../api/generated";
 import type { MockExamAttemptDetail, MockExamQuestion, PartResult } from "../../api/types";
@@ -13,8 +13,8 @@ import { formatPoints } from "../../lib/format";
 import { EMPTY_DRAFT, type PartDraft } from "../../lib/practice";
 import { dirOf } from "../../lib/text";
 import { PartCard } from "../practice/PartCard";
-import { StimulusView } from "../practice/StimulusView";
 import { ExamPartActions } from "./ExamPartActions";
+import { ExamStimuliBlock } from "./ExamStimuliBlock";
 
 interface ExamQuestionResultProps {
   attempt: MockExamAttemptDetail;
@@ -22,29 +22,49 @@ interface ExamQuestionResultProps {
   courseId: number;
 }
 
+/** One optimistic rubric toggle waiting on the server's regraded attempt. */
+interface PendingTick {
+  partId: string;
+  ticked: string[];
+}
+
 /**
- * Rebuild the drafts the student sent, plus the rubric ticks saved so far.
+ * Rebuild the immutable choice and final drafts the student submitted for one question.
  *
- * @param attempt The submitted attempt.
- * @param questionId The question.
- * @param results The question's part results by part id.
+ * @param answers Submitted answers for the question.
  * @returns Drafts by part id.
  */
-function sentDrafts(
-  attempt: MockExamAttemptDetail,
-  questionId: number,
-  results: Record<string, PartResult>,
+function submittedDrafts(
+  answers: MockExamAttemptDetail["answers"][number] | undefined,
 ): Record<string, PartDraft> {
   const drafts: Record<string, PartDraft> = {};
-  for (const answer of attempt.answers[questionId] ?? []) {
+  for (const answer of answers ?? []) {
     const draft = { ...EMPTY_DRAFT };
     if (answer.answer_type === ANSWER_TYPE.CHOICE) draft.chosen = answer.chosen_index;
     else if (answer.answer_type === ANSWER_TYPE.FINAL) draft.value = answer.value;
     drafts[answer.part_id] = draft;
   }
+  return drafts;
+}
+
+/**
+ * Merge server rubric ticks (and any in-flight optimistic toggle) onto the submitted drafts.
+ *
+ * @param base Immutable choice and final drafts.
+ * @param results Graded part results by part id.
+ * @param pending In-flight rubric toggle, if any.
+ * @returns Complete drafts by part id.
+ */
+function mergedDrafts(
+  base: Record<string, PartDraft>,
+  results: Record<string, PartResult>,
+  pending: PendingTick | null,
+): Record<string, PartDraft> {
+  const drafts: Record<string, PartDraft> = { ...base };
   for (const result of Object.values(results)) {
     if (result.answer_type !== ANSWER_TYPE.RUBRIC) continue;
-    drafts[result.part_id] = { ...EMPTY_DRAFT, ticked: result.ticked ?? [] };
+    const ticked = pending?.partId === result.part_id ? pending.ticked : (result.ticked ?? []);
+    drafts[result.part_id] = { ...EMPTY_DRAFT, ticked };
   }
   return drafts;
 }
@@ -58,17 +78,27 @@ function sentDrafts(
 export function ExamQuestionResult({ attempt, question, courseId }: ExamQuestionResultProps) {
   const { t } = useTranslation();
   const notify = useNotify();
-  const grade = useGradeMockExamRubric(attempt.id, courseId);
+  const grade = useGradeMockExamRubric(attempt.id, attempt.mock_exam_id, courseId);
   const save = useSaveExamPartToPractice(courseId);
   const graded = attempt.question_results.find((q) => q.question_id === question.id);
-  const results = Object.fromEntries(
-    (graded?.part_results ?? []).map((part) => [part.part_id, part]),
+  const results = useMemo(
+    () => Object.fromEntries((graded?.part_results ?? []).map((part) => [part.part_id, part])),
+    [graded],
   );
-  const [drafts, setDrafts] = useState(() => sentDrafts(attempt, question.id, results));
+  const baseDrafts = useMemo(
+    () => submittedDrafts(attempt.answers[question.id]),
+    [attempt.answers, question.id],
+  );
+  const [pending, setPending] = useState<PendingTick | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
+  const drafts = useMemo(
+    () => mergedDrafts(baseDrafts, results, pending),
+    [baseDrafts, results, pending],
+  );
 
   /**
-   * Keep a rubric tick and save it; on failure, go back to the saved ticks.
+   * Optimistically show a rubric toggle and save it; clearing pending on settle reflects either
+   * the regraded attempt or rolls back to the last server ticks on error.
    *
    * @param partId The rubric part.
    * @param change The new ticks (other changes cannot happen after submitting).
@@ -76,18 +106,15 @@ export function ExamQuestionResult({ attempt, question, courseId }: ExamQuestion
   const tick = (partId: string, change: Partial<PartDraft>) => {
     const ticked = change.ticked;
     if (!ticked) return;
-    const before = drafts[partId] ?? EMPTY_DRAFT;
-    setDrafts((all) => ({ ...all, [partId]: { ...before, ticked } }));
+    setPending({ partId, ticked });
     grade.mutate(
       {
         question_id: question.id,
         rubric: [{ answer_type: ANSWER_TYPE.RUBRIC, part_id: partId, ticked }],
       },
       {
-        onError: (error) => {
-          setDrafts((all) => ({ ...all, [partId]: before }));
-          notify.error(error);
-        },
+        onError: notify.error,
+        onSettled: () => setPending(null),
       },
     );
   };
@@ -95,10 +122,12 @@ export function ExamQuestionResult({ attempt, question, courseId }: ExamQuestion
   return (
     <section
       className="kh-exam-question"
-      aria-label={t("exams.mock.results.question", { n: question.position })}
+      aria-label={t("exams.mock.runner.question", { n: question.position })}
     >
       <header className="kh-exam-question-head">
-        <Text fw={600}>{t("exams.mock.results.question", { n: question.position })}</Text>
+        <Text fw={600} className="kh-figures">
+          {t("exams.mock.runner.question", { n: question.position })}
+        </Text>
         <Text size="sm" className="kh-muted" dir={dirOf(question.topic)}>
           {question.topic}
         </Text>
@@ -114,13 +143,7 @@ export function ExamQuestionResult({ attempt, question, courseId }: ExamQuestion
       <Text fw={500} className="kh-pre-wrap" dir={dirOf(question.prompt)}>
         {question.prompt}
       </Text>
-      {question.shared_stimuli.length + question.stimuli.length > 0 && (
-        <div className="kh-stimuli">
-          {[...question.shared_stimuli, ...question.stimuli].map((stimulus) => (
-            <StimulusView key={stimulus.id} stimulus={stimulus} />
-          ))}
-        </div>
-      )}
+      <ExamStimuliBlock question={question} />
       {question.parts.map((part) => (
         <div key={part.id} className="kh-result-part">
           <PartCard
@@ -137,6 +160,7 @@ export function ExamQuestionResult({ attempt, question, courseId }: ExamQuestion
             part={part}
             saved={saved.includes(part.id)}
             saving={save.isPending && save.variables?.partId === part.id}
+            saveDisabled={save.isPending && save.variables?.partId !== part.id}
             onSave={() =>
               save.mutate(
                 { examId: attempt.mock_exam_id, questionId: question.id, partId: part.id },

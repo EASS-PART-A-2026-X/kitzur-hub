@@ -3,7 +3,7 @@
  */
 import createClient from "openapi-fetch";
 import { API_BASE_URL, HTTP_METHOD, type HttpMethod } from "../config/constants";
-import { ApiError, fromNetworkFailure, fromResponse } from "./errors";
+import { fromNetworkFailure, fromResponse } from "./errors";
 import type { paths } from "./schema";
 
 /**
@@ -58,7 +58,7 @@ export async function request<T>(
 }
 
 /** Upload fields: files or plain strings. */
-export type MultipartFields = Record<string, Blob | string>;
+type MultipartFields = Record<string, Blob | string>;
 
 /**
  * Serialize upload fields as multipart/form-data.
@@ -111,5 +111,3 @@ export function postMultipart<T>(path: string, fields: MultipartFields): Promise
 export function jobEventsUrl(jobId: number): string {
   return `${API_BASE_URL}/jobs/${jobId}/events`;
 }
-
-export { ApiError };

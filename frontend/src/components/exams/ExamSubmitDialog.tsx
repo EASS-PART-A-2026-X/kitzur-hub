@@ -33,7 +33,15 @@ export function ExamSubmitDialog({
 }: ExamSubmitDialogProps) {
   const { t } = useTranslation();
   return (
-    <Modal opened={opened} onClose={onClose} title={t("exams.mock.runner.confirmTitle")} centered>
+    <Modal
+      opened={opened}
+      onClose={sending ? () => undefined : onClose}
+      closeOnClickOutside={!sending}
+      closeOnEscape={!sending}
+      withCloseButton={!sending}
+      title={t("exams.mock.runner.confirmTitle")}
+      centered
+    >
       <Text>{t("exams.mock.runner.confirmIntro")}</Text>
       <ul className="kh-submit-summary">
         {questions.map((question, index) => {
@@ -52,7 +60,7 @@ export function ExamSubmitDialog({
         })}
       </ul>
       <Group justify="flex-end" mt="lg">
-        <Button variant="default" onClick={onClose} data-autofocus>
+        <Button variant="default" disabled={sending} onClick={onClose} data-autofocus>
           {t("common.cancel")}
         </Button>
         <Button variant="filled" loading={sending} onClick={onConfirm}>
