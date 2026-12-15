@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-84%25%20%2832%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 16/22 · next: 3.8b Mock exam frontend: timed taking, choose k of n, results with rewatch links, save to Practice
+[![progress](https://img.shields.io/badge/progress-87%25%20%2833%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 17/22 · next: 3.8c Search v2: chunked hybrid FTS5 + bge-m3 embeddings + bilingual boost + optional Jev reranker
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -205,6 +205,8 @@ Each guard below was removed once to confirm that a test fails without it.
 | A question whose grounded parts were all dropped by the second solve is not saved (`pipelines/mock_exam/question.py`; removing the post-drop count was tried) | `test_mock_exam_pipeline.py` (`test_dropping_the_only_grounded_part_drops_the_question`) |
 | A failed independent solve never becomes the generator's retry feedback (`pipelines/mock_exam/question.py` `_double_solve`) | `test_mock_exam_pipeline_retries.py` (`test_failed_independent_solve_never_reaches_the_generator`) |
 | A mock exam score is capped at the exam's cap on submit and after rubric ticks (`app/mock_exams/grading.py` `apply_results`; removing `min(earned, cap)` was tried) | `test_mock_exam_routes.py` (`test_submit_grades_caps_and_reveals`, `test_rubric_ticks_regrade_after_submit`) |
+| Mock exam drafts restore from `localStorage` across reloads and clear on submit (`components/exams/ExamRunner.tsx`, `lib/examDraft.ts`; skipping `readExamDraft` on init was tried) | `mock-exam-runner.test.tsx`, `e2e/mock-exams.spec.ts` |
+| Mock exam titles and topics set explicit text direction via `dirOf` (`components/exams/ExamRunner.tsx`, `components/exams/ExamQuestionView.tsx`; removing `dirOf` was tried) | `mock-exam-runner.test.tsx` |
 | No StrEnum, and no constant with the same name and value, is defined in two services: one side imports it (Code standard 3; the ai-service copy of `LIST_SEPARATOR` was tried) | `scripts/tests/test_single_source.py` |
 | Claude Code hooks: wrong check commands are blocked, a gate or standard edit asks the owner, the edited file is linted, and a turn cannot end on failing fast checks (`.claude/hooks/`) | `test_guard_tool_use.py`; the pre-commit hook exits 1 on a failing fast check |
 
