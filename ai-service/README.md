@@ -4,11 +4,12 @@ Small internal FastAPI service that runs Pydantic AI agents. It never touches SQ
 
 ## Where things live
 
-- `app/main.py`: HTTP endpoints (`/health`, `POST /answer/general`, `POST /answer/lecture`, `POST /templates/extract`, `POST /exams/generate-question`, `POST /exams/solve-parts`).
+- `app/main.py`: HTTP endpoints (`/health`, `POST /answer/general`, `POST /answer/lecture`, `POST /templates/extract`, `POST /exams/generate-question`, `POST /exams/solve-parts`, plus `POST /embeddings` and `POST /rerank` from `app/retrieval.py`).
+- `app/retrieval.py`: Search v2 OpenRouter proxy for `POST /embeddings` (`EMBEDDING_MODEL`, default `baai/bge-m3`) and batched `POST /rerank` (`RERANK_MODEL`, default `typesafe/jev-1.14`, on by default via `RERANK_ENABLED=true`). Returns `enabled=False` with zero network calls when `AI_MODEL=test` (or `RERANK_ENABLED=false` for rerank).
 - `app/streams.py` and `app/run_events.py`: run an agent and turn it into NDJSON stream events (one shared retry loop for every structured agent).
 - `app/agents/`: Pydantic AI agent definitions (`general.py`, `lecture.py`, `template.py`, `exam_generate.py`, `exam_solve.py`).
-- `app/settings.py`: `AI_MODEL` selection and per-agent model settings; `app/offline.py` and `app/offline_exam_drafts.py`: keyless offline `FunctionModel`s.
-- `contracts/kitzur_contracts/`: shared request models and stream event contracts (`ai_stream.py`, `template_stream.py`, `exam_stream.py`).
+- `app/settings.py`: `AI_MODEL` selection, retrieval model/flag settings, and per-agent model settings; `app/offline.py` and `app/offline_exam_drafts.py`: keyless offline `FunctionModel`s.
+- `contracts/kitzur_contracts/`: shared request models and stream event contracts (`ai_stream.py`, `template_stream.py`, `exam_stream.py`, `search.py`).
 
 ## How it works
 

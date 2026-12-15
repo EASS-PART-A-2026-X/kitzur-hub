@@ -5,17 +5,21 @@ Re-importing the same transcript in one course is rejected (409).
 Full segments only on GET ``/lectures/{id}``.
 """
 
-from fastapi import APIRouter, HTTPException, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, UploadFile
 from fastapi import status as http_status
 from sqlmodel import col, select
 
 from app import messages
+from app.ai_client import AIFactoryDep
 from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
 from app.errors import DuplicateLecture
 from app.importers import TranscriptError, UnsupportedFormatError, build_lecture
+from app.models.common import saved_id
 from app.models.course import Course
 from app.models.lecture import Lecture, LectureDetail, LecturePublic, LectureUpdate
+from app.search.embeddings import embed_lecture
 from app.search.index import delete_lecture_index, index_lecture
+from app.state import EngineDep
 
 # Real transcripts and course PDFs stay well under this; larger files are almost always a mistake.
 MAX_UPLOAD_MEGABYTES = 5
@@ -72,7 +76,14 @@ def list_lectures(
     status_code=http_status.HTTP_201_CREATED,
     responses={409: {}, 413: {}, 415: {}, 422: {}},
 )
-async def import_lecture(course_id: int, file: UploadFile, session: SessionDep) -> LecturePublic:
+async def import_lecture(
+    course_id: int,
+    file: UploadFile,
+    session: SessionDep,
+    background: BackgroundTasks,
+    engine: EngineDep,
+    make_ai: AIFactoryDep,
+) -> LecturePublic:
     """Create a lecture from an uploaded transcript file.
 
     Accepted: Kitzur ``.transcript.md``, raw Zoom ``.json``, ``.vtt`` and ``.txt``.
@@ -115,6 +126,7 @@ async def import_lecture(course_id: int, file: UploadFile, session: SessionDep) 
     index_lecture(session, lecture)
     session.commit()
     session.refresh(lecture)
+    background.add_task(embed_lecture, engine, make_ai, saved_id(lecture.id, "lecture"))
 
     return to_public(lecture)
 

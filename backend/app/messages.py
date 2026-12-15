@@ -24,6 +24,7 @@ AI_RETURNED_STATUS = "AI service returned {code}"
 AI_UNREACHABLE = "AI service unreachable: {error!r}"
 AI_EVENT_BROKE_CONTRACT = "AI service event broke the contract"
 AI_STREAM_WITHOUT_RESULT = "AI service stream ended without a result"
+AI_REPLY_COUNT = "AI service reply does not have one item per request item"
 
 # Transcript import (shown as 415/422 details)
 TRANSCRIPT_FORMATS = "Supported formats: .md (Kitzur), .json (Zoom), .vtt, .txt"
