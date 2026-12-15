@@ -38,7 +38,7 @@ from app import messages
 from app.settings import get_settings
 
 # Connect fast, let the model think. "read" limits the gap between stream lines, not the total.
-TIMEOUT = httpx.Timeout(connect=2.0, read=30.0, write=5.0, pool=2.0)
+TIMEOUT = httpx.Timeout(connect=2.0, read=60.0, write=5.0, pool=2.0)
 HEALTH_TIMEOUT = httpx.Timeout(2.0)
 
 

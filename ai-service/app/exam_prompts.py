@@ -43,7 +43,10 @@ GENERATE_INSTRUCTIONS = (
     f"segment_index ו-timestamp של הקטע, ו-quote שהוא ציטוט מילולי מדויק מתוך text (עד "
     f"{GROUNDING_QUOTE_MAX} תווים). אל תנסחו מחדש ואל תמציאו ציטוט.\n"
     "8. גירויים אחרים (טקסט, טבלה, גרף, מחרוזת, נוסחה) נכתבים ב-stimuli כנתונים, בלי markup.\n"
-    "9. כשיש retry_feedback, תקנו קודם כל את הבעיה שמתוארת בו."
+    "9. פלט JSON מלא: החזירו תמיד prompt, topic, stimuli (מערך JSON, ריק [] כשאין), "
+    "solver_bundles (אובייקט {}), part_solvers (אובייקט {}), ו-parts (מערך הכולל בדיוק את "
+    "הסעיפים מ-template_question.parts ובלי אף סעיף נוסף).\n"
+    "10. כשיש retry_feedback, תקנו קודם כל את הבעיה שמתוארת בו."
 )
 
 SOLVE_INSTRUCTIONS = (

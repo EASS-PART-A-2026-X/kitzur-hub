@@ -26,7 +26,7 @@ from app.settings import (
     get_settings,
 )
 
-GENERATE_RETRIES = 1
+GENERATE_RETRIES = 2
 
 
 @dataclass

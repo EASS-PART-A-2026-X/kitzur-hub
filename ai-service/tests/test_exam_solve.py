@@ -154,11 +154,11 @@ def test_wrong_answer_shape_is_reported(client: TestClient) -> None:
 
 
 def test_exhausted_retries_end_with_a_validation_error(client: TestClient) -> None:
-    """Two rejected solutions exceed retries=1: one retry event, then a validation error."""
-    with solve_agent.override(model=scripted(MISSING, BAD_INDEX)):
+    """Three rejected solutions exceed retries=2: two retry events, then a validation error."""
+    with solve_agent.override(model=scripted(MISSING, BAD_INDEX, MISSING)):
         events = solve(client, TWO_TARGETS)
 
-    assert kinds(events) == ["started", "validator_retry", "error"]
+    assert kinds(events) == ["started", "validator_retry", "validator_retry", "error"]
     assert events[-1] == {
         "type": "error",
         "detail": messages.OUTPUT_VALIDATION_FAILED,

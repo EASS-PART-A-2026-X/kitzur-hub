@@ -45,13 +45,16 @@ def generate_draft(
         QuestionRejected: The AI service gave up on a valid draft.
         AIServiceUnavailable: The AI service is down (the job is retried).
     """
+    last_reason: str | None = None
     try:
         for item in ai.stream_generate_question(body):
             if isinstance(item, GenerateQuestionResult):
                 return item.draft
+            if isinstance(item, ValidatorRetry):
+                last_reason = item.reason
             _relay(ctx, item, AnswerMode.EXAM_QUESTION)
     except AIServiceBadOutput as error:
-        raise QuestionRejected(messages.AI_INVALID_OUTPUT) from error
+        raise QuestionRejected(last_reason or messages.AI_INVALID_OUTPUT) from error
     raise QuestionRejected(messages.AI_NO_RESULT)
 
 
@@ -70,11 +73,14 @@ def solve_parts(ctx: Context, ai: AIClient, body: SolvePartsRequest) -> list[Sol
         QuestionRejected: The AI service gave up on valid answers.
         AIServiceUnavailable: The AI service is down (the job is retried).
     """
+    last_reason: str | None = None
     try:
         for item in ai.stream_solve_parts(body):
             if isinstance(item, SolvePartsResult):
                 return item.solution.answers
+            if isinstance(item, ValidatorRetry):
+                last_reason = item.reason
             _relay(ctx, item, AnswerMode.EXAM_SOLVE)
     except AIServiceBadOutput as error:
-        raise QuestionRejected(messages.AI_INVALID_OUTPUT) from error
+        raise QuestionRejected(last_reason or messages.AI_INVALID_OUTPUT) from error
     raise QuestionRejected(messages.AI_NO_RESULT)

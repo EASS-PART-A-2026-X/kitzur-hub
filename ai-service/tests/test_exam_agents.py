@@ -181,15 +181,18 @@ def test_contract_rejection_is_a_validator_retry_too(client: TestClient) -> None
     assert retry["reason"].startswith("parts.0: ")
 
 
-@pytest.mark.parametrize("outputs", [(NO_SOLVERS, NO_SOLVERS), (NO_SOLVERS, BAD_RUBRIC)])
+@pytest.mark.parametrize(
+    "outputs",
+    [(NO_SOLVERS, NO_SOLVERS, NO_SOLVERS), (NO_SOLVERS, BAD_RUBRIC, BAD_RUBRIC)],
+)
 def test_exhausted_retries_end_with_a_validation_error(
-    client: TestClient, outputs: tuple[dict, dict]
+    client: TestClient, outputs: tuple[dict, dict, dict]
 ) -> None:
-    """Two rejected drafts exceed retries=1: one retry event, then a validation error."""
+    """Three rejected drafts exceed retries=2: two retry events, then a validation error."""
     with generate_agent.override(model=scripted(*outputs)):
         events = generate(client, body("q1"))
 
-    assert kinds(events) == ["started", "validator_retry", "error"]
+    assert kinds(events) == ["started", "validator_retry", "validator_retry", "error"]
     assert events[-1] == {
         "type": "error",
         "detail": messages.OUTPUT_VALIDATION_FAILED,

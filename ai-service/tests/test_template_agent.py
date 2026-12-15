@@ -125,12 +125,13 @@ def test_broken_template_triggers_one_validator_retry(client: TestClient) -> Non
 
 
 def test_exhausted_retries_end_with_a_validation_error(client: TestClient) -> None:
-    """Two broken templates exceed retries=1: one retry event, then a validation error."""
-    with template_agent.override(model=scripted(BROKEN, BROKEN)):
+    """Three broken templates exceed retries=2: two retry events, then a validation error."""
+    with template_agent.override(model=scripted(BROKEN, BROKEN, BROKEN)):
         stream = events(client)
 
     assert [e["type"] for e in stream if e["type"] != "progress"] == [
         "started",
+        "validator_retry",
         "validator_retry",
         "error",
     ]

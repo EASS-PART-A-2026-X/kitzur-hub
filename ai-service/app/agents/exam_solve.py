@@ -15,7 +15,7 @@ from app.exam_shapes import public_leaves
 from app.offline_exams import offline_solve_respond, offline_solve_stream
 from app.settings import EXAM_SOLVE_MAX_TOKENS, OFFLINE_MODEL, build_model_settings, get_settings
 
-SOLVE_RETRIES = 1
+SOLVE_RETRIES = 2
 
 
 @dataclass

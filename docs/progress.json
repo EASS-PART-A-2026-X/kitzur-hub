@@ -253,9 +253,9 @@
    "id": "3.8a",
    "phase": "EX3",
    "title": "Mock exam backend: per-question AI generation, solver-verified keys, exam and attempt API",
-   "status": "in_progress",
+   "status": "done",
    "agent": "",
-   "note": ""
+   "note": "Contracts, solver verifier, AI generate/solve endpoints, migration 0005, per-question pipeline, 10 routes, offline + live OpenRouter smoke test"
   },
   {
    "id": "3.8b",

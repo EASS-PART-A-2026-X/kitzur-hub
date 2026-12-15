@@ -22,7 +22,7 @@ _template_model: Model | str = (
     else get_settings().ai_model
 )
 
-TEMPLATE_RETRIES = 1
+TEMPLATE_RETRIES = 2
 
 template_agent = Agent(
     _template_model,

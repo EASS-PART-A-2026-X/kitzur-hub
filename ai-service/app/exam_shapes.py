@@ -25,8 +25,8 @@ def part_shape(part: TemplatePart | PartSpec) -> PartShape:
         part.id,
         part.label,
         float(part.points),
-        part.answer_type,
-        part.final_format,
+        part.answer_type.value if part.answer_type is not None else None,
+        part.final_format.value if part.final_format is not None else None,
         tuple(part_shape(sub) for sub in part.sub_parts),
     )
 

@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-82%25%20%2831%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 15/22 · now: 3.8a Mock exam backend: per-question AI generation, solver-verified keys, exam and attempt API
+[![progress](https://img.shields.io/badge/progress-84%25%20%2832%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 16/22 · next: 3.8b Mock exam frontend: timed taking, choose k of n, results with rewatch links, save to Practice
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
