@@ -1,5 +1,6 @@
 """Job state transitions after claim: progress events and finishing."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TypedDict
@@ -25,6 +26,9 @@ from app.queue.settings import Clock, QueueSettings
 # Retry n waits BACKOFF_BASE ** n seconds: 2 then 4 with the default three attempts.
 BACKOFF_BASE = 2
 
+OnCommit = Callable[[Session], None]
+"""Writes a pipeline's domain rows inside the job's completing transaction."""
+
 
 def append_events(
     session: Session,
@@ -40,6 +44,21 @@ def append_events(
                 job_id=job_id, seq=last + offset, type=data.type, data=stored_facts(data), at=at
             )
         )
+
+
+@dataclass(frozen=True)
+class Completion:
+    """What a finished attempt stores when it completes its job.
+
+    Attributes:
+        result: The pipeline result; stored as JSON.
+        final: The final event and its measured facts.
+        on_commit: Optional writer for domain rows, run atomically with completion.
+    """
+
+    result: BaseModel
+    final: AnswerSaved
+    on_commit: OnCommit | None = None
 
 
 @dataclass(frozen=True)
@@ -135,20 +154,17 @@ def event(
         session.commit()
 
 
-def complete(
-    engine: Engine,
-    lease: Lease,
-    result: BaseModel,
-    final: AnswerSaved,
-    clock: Clock,
-) -> None:
-    """Mark a job done under the lease fence and append its final event.
+def complete(engine: Engine, lease: Lease, done: Completion, clock: Clock) -> None:
+    """Mark a job done under the lease fence, save its domain rows and append its final event.
+
+    Developer note: ``done.on_commit`` runs only after the fenced update matched this
+    lease, and in the same transaction, so a stale worker never writes domain rows and a
+    failing write leaves the job running with nothing saved.
 
     Args:
         engine: Database engine.
         lease: Active worker lease.
-        result: The pipeline result; stored as JSON.
-        final: The final event and its measured facts.
+        done: The result, final event and optional domain row writer.
         clock: Aware-UTC clock.
 
     Raises:
@@ -161,7 +177,7 @@ def complete(
             .where(*lease_fence(lease))
             .values(
                 status=JobStatus.DONE,
-                result=result.model_dump(mode="json"),
+                result=done.result.model_dump(mode="json"),
                 error=None,
                 worker=None,
                 lease_until=None,
@@ -172,7 +188,9 @@ def complete(
             session.rollback()
             raise LeaseLost(messages.LEASE_LOST.format(job_id=lease.job_id))
         try:
-            append_events(session, lease.job_id, now, final)
+            if done.on_commit is not None:
+                done.on_commit(session)
+            append_events(session, lease.job_id, now, done.final)
             session.commit()
         except Exception:
             session.rollback()

@@ -2,9 +2,11 @@
 
 from dataclasses import dataclass
 
+from kitzur_contracts.final_keys import SequenceFinalKey
+
 from app import messages
 from app.solvers.limits import PATTERN_MAX
-from app.solvers.types import SequenceKey, SolverInputError, solver_key
+from app.solvers.types import SolverInputError, solver_key
 from app.solvers.validation import require_at_most
 
 
@@ -21,13 +23,13 @@ class KmpPrefixResult:
     pattern: str
     pi: list[int]
 
-    def sequence_key(self) -> SequenceKey:
+    def sequence_key(self) -> SequenceFinalKey:
         """Return the prefix function values as an ordered sequence key.
 
         Raises:
             SolverInputError: If the pattern has more values than a sequence key holds.
         """
-        return solver_key(SequenceKey, items=[str(value) for value in self.pi], ordered=True)
+        return solver_key(SequenceFinalKey, items=[str(value) for value in self.pi], ordered=True)
 
 
 def solve_kmp_prefix(pattern: str) -> KmpPrefixResult:

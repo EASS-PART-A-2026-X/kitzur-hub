@@ -9,7 +9,6 @@ from sqlalchemy import Engine
 from app import messages
 from app.ai_client import AIClient
 from app.events import (
-    AnswerSaved,
     FailureReason,
     JobEventData,
 )
@@ -19,6 +18,7 @@ from app.job_payloads import (
 )
 from app.queue.lease import Lease
 from app.queue.settings import Clock, QueueSettings
+from app.queue.transitions import Completion
 from app.queue.transitions import event as record_event
 
 
@@ -40,11 +40,14 @@ class JobError(Exception):
 
 
 @dataclass(frozen=True)
-class PipelineResult:
-    """Result returned by a pipeline for fenced completion in ``app.queue``."""
+class PipelineResult(Completion):
+    """Result returned by a pipeline for fenced completion in ``app.queue``.
+
+    Attributes:
+        result: The pipeline's own result model, narrowed from ``Completion.result``.
+    """
 
     result: GeneralAnswerResult | AskLectureResult
-    final: AnswerSaved
 
 
 @dataclass(frozen=True)

@@ -5,16 +5,15 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from app import messages
-from app.solvers.types import (
-    EdgeListKey,
-    ExactStringKey,
-    NumberKey,
-    SequenceKey,
-    SolverInputError,
-    WeightedGraph,
-    solver_key,
+from kitzur_contracts.final_keys import (
+    EdgeListFinalKey,
+    ExactStringFinalKey,
+    NumberFinalKey,
+    SequenceFinalKey,
 )
+
+from app import messages
+from app.solvers.types import SolverInputError, WeightedGraph, solver_key
 from app.solvers.validation import exact, require_vertex, to_float
 from app.solvers.weighted import WeightedAdjacency, reachable, undirected_adjacency
 
@@ -46,19 +45,19 @@ class PrimResult:
     total_weight: float
     tie_broken: bool
 
-    def edge_key(self) -> EdgeListKey | None:
+    def edge_key(self) -> EdgeListFinalKey | None:
         """Return the added edges as an ordered, undirected edge-list key; None for one vertex."""
         if not self.edge_order:
             return None
-        return solver_key(EdgeListKey, edges=self.edge_order, ordered=True, directed=False)
+        return solver_key(EdgeListFinalKey, edges=self.edge_order, ordered=True, directed=False)
 
-    def vertex_key(self) -> SequenceKey:
+    def vertex_key(self) -> SequenceFinalKey:
         """Return the vertex order as an ordered sequence key."""
-        return solver_key(SequenceKey, items=self.vertex_order, ordered=True)
+        return solver_key(SequenceFinalKey, items=self.vertex_order, ordered=True)
 
-    def total_weight_key(self) -> NumberKey:
+    def total_weight_key(self) -> NumberFinalKey:
         """Return the tree weight as an exact number key."""
-        return solver_key(NumberKey, value=self.total_weight)
+        return solver_key(NumberFinalKey, value=self.total_weight)
 
 
 @dataclass(frozen=True)
@@ -82,24 +81,26 @@ class MstThresholdResult:
     some_mst_condition: str | None
     bottleneck_path: list[str]
 
-    def threshold_key(self) -> NumberKey | None:
+    def threshold_key(self) -> NumberFinalKey | None:
         """Return the threshold as a number key, or None for a bridge."""
-        return None if self.threshold is None else solver_key(NumberKey, value=self.threshold)
+        return None if self.threshold is None else solver_key(NumberFinalKey, value=self.threshold)
 
-    def every_mst_key(self) -> ExactStringKey | None:
+    def every_mst_key(self) -> ExactStringFinalKey | None:
         """Return the "in every MST" condition as a string key, or None for a bridge."""
         return _condition_key(self.every_mst_condition)
 
-    def some_mst_key(self) -> ExactStringKey | None:
+    def some_mst_key(self) -> ExactStringFinalKey | None:
         """Return the "in some MST" condition as a string key, or None for a bridge."""
         return _condition_key(self.some_mst_condition)
 
 
-def _condition_key(condition: str | None) -> ExactStringKey | None:
+def _condition_key(condition: str | None) -> ExactStringFinalKey | None:
     """Wrap a condition text as a key that ignores case and spaces (``x<5`` is ``X < 5``)."""
     if condition is None:
         return None
-    return solver_key(ExactStringKey, value=condition, case_sensitive=False, ignore_whitespace=True)
+    return solver_key(
+        ExactStringFinalKey, value=condition, case_sensitive=False, ignore_whitespace=True
+    )
 
 
 def solve_prim(graph: WeightedGraph, start: str) -> PrimResult:

@@ -1,30 +1,28 @@
-"""Solver inputs, the solver error, and the answer-key shapes a solver result exports.
+"""Solver inputs, the solver error, and how a solver result builds its answer keys.
 
-The four key models copy the stage 3.5 ``final`` keys (``kitzur_contracts.final_keys``) field for
-field: names, defaults and bounds. ``tests/test_solvers_keys.py`` pins them so a drift fails a
-test; once 3.5 is merged, stage 3.8 can import the contract models and delete this copy. The one
-difference is that ``format`` has a default here, so solver code need not repeat it.
+The keys themselves are the stage 3.5 ``final`` keys from ``kitzur_contracts.final_keys``.
 """
 
-from enum import StrEnum
-from typing import Annotated, Literal
-
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from kitzur_contracts.final_keys import (
+    EdgeListFinalKey,
+    ExactStringFinalKey,
+    FinalFormat,
+    NumberFinalKey,
+    SequenceFinalKey,
+)
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app import messages
-from app.solvers.limits import (
-    EDGE_LIST_MAX,
-    EXACT_STRING_MAX,
-    SEQUENCE_ITEM_MAX,
-    SEQUENCE_ITEMS_MAX,
-    SHORT_ID_MAX,
-)
 
-# A sum of exact inputs, computed in exact arithmetic, is exact.
-EXACT_TOLERANCE = 0.0
+type SolverKey = NumberFinalKey | SequenceFinalKey | EdgeListFinalKey | ExactStringFinalKey
 
-SequenceItem = Annotated[str, Field(min_length=1, max_length=SEQUENCE_ITEM_MAX)]
-ShortId = Annotated[str, Field(min_length=1, max_length=SHORT_ID_MAX)]
+# Each key model's ``format`` tag, so solver code names the model once instead of twice.
+_KEY_FORMATS: dict[type[SolverKey], FinalFormat] = {
+    NumberFinalKey: FinalFormat.NUMBER,
+    SequenceFinalKey: FinalFormat.SEQUENCE,
+    EdgeListFinalKey: FinalFormat.EDGE_LIST,
+    ExactStringFinalKey: FinalFormat.EXACT_STRING,
+}
 
 
 class SolverInputError(ValueError):
@@ -80,65 +78,22 @@ class AdjacencyGraph(_Strict):
     directed: bool = False
 
 
-class KeyFormat(StrEnum):
-    """The ``final`` answer formats a solver key can take."""
-
-    NUMBER = "number"
-    SEQUENCE = "sequence"
-    EDGE_LIST = "edge_list"
-    EXACT_STRING = "exact_string"
-
-
-class NumberKey(_Strict):
-    """A numeric answer, accepted within ``tolerance``."""
-
-    format: Literal[KeyFormat.NUMBER] = KeyFormat.NUMBER
-    value: float = Field(allow_inf_nan=False)
-    tolerance: float = Field(default=EXACT_TOLERANCE, ge=0, allow_inf_nan=False)
-
-
-class SequenceKey(_Strict):
-    """A list of tokens, in order or as a set."""
-
-    format: Literal[KeyFormat.SEQUENCE] = KeyFormat.SEQUENCE
-    items: list[SequenceItem] = Field(min_length=1, max_length=SEQUENCE_ITEMS_MAX)
-    ordered: bool = True
-    case_sensitive: bool = False
-
-
-class EdgeListKey(_Strict):
-    """A list of edges, in order or as a set, with or without direction."""
-
-    format: Literal[KeyFormat.EDGE_LIST] = KeyFormat.EDGE_LIST
-    edges: list[tuple[ShortId, ShortId]] = Field(min_length=1, max_length=EDGE_LIST_MAX)
-    ordered: bool = True
-    directed: bool = False
-
-
-class ExactStringKey(_Strict):
-    """A short string compared exactly, optionally ignoring case or whitespace."""
-
-    format: Literal[KeyFormat.EXACT_STRING] = KeyFormat.EXACT_STRING
-    value: str = Field(min_length=1, max_length=EXACT_STRING_MAX)
-    case_sensitive: bool = False
-    ignore_whitespace: bool = True
-
-
-def solver_key[K: BaseModel](model: type[K], **fields: object) -> K:
+def solver_key[K: SolverKey](model: type[K], **fields: object) -> K:
     """Build an answer key, turning a value the key format cannot hold into a solver error.
 
     Args:
-        model: One of the key models.
-        **fields: Its fields.
+        model: One of the ``kitzur_contracts.final_keys`` models.
+        **fields: Its fields, without ``format`` (taken from ``_KEY_FORMATS``).
 
     Returns:
         The key.
 
     Raises:
-        SolverInputError: If the answer breaks a key bound (too long, too many items, not finite).
+        SolverInputError: If the answer breaks a key bound (too long, too many items, not finite,
+            or a character the typed answer is split on).
     """
     try:
-        return model(**fields)
+        return model(format=_KEY_FORMATS[model], **fields)
     except ValidationError as error:
         reason = error.errors()[0]["msg"]
         raise SolverInputError(messages.KEY_OUT_OF_BOUNDS.format(reason=reason)) from error

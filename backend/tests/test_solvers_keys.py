@@ -1,96 +1,98 @@
-"""The solver key models match the stage 3.5 ``final`` key contract.
-
-Code standard 3 allows the hand copy in ``app/solvers/types.py`` only with a test that fails on
-drift. The expected shapes below are written out from ``kitzur_contracts.final_keys`` (3.5) with
-literal bounds, so a changed default, bound or field name here fails. Once 3.5 is merged, stage
-3.8 can import the contract models and replace this test with a direct comparison.
-"""
+"""Solver results export the stage 3.5 ``final`` keys from ``kitzur_contracts.final_keys``."""
 
 import math
 
 import pytest
-from pydantic import BaseModel, ValidationError
+from kitzur_contracts.final_keys import (
+    EdgeListFinalKey,
+    ExactStringFinalKey,
+    FinalKey,
+    NumberFinalKey,
+    SequenceFinalKey,
+)
+from pydantic import BaseModel, TypeAdapter
 
+from app.solvers.huffman import solve_huffman
+from app.solvers.kmp import solve_kmp_prefix
+from app.solvers.knapsack import solve_knapsack_01
+from app.solvers.mst import solve_mst_edge_threshold, solve_prim
+from app.solvers.traversal import solve_bfs, solve_dfs
 from app.solvers.types import (
-    EdgeListKey,
-    ExactStringKey,
-    NumberKey,
-    SequenceKey,
+    AdjacencyGraph,
+    HuffmanSymbol,
+    KnapsackItem,
     SolverInputError,
+    WeightedEdge,
+    WeightedGraph,
     solver_key,
 )
 
-SHORT_ID = {"maxLength": 20, "minLength": 1, "type": "string"}
-
-# The 3.5 contract, field by field (``format`` aside, which the solver copy defaults).
-CONTRACT = {
-    NumberKey: {
-        "value": {"type": "number"},
-        "tolerance": {"default": 0.0, "minimum": 0, "type": "number"},
-    },
-    SequenceKey: {
-        "items": {
-            "items": {"maxLength": 40, "minLength": 1, "type": "string"},
-            "maxItems": 50,
-            "minItems": 1,
-            "type": "array",
-        },
-        "ordered": {"default": True, "type": "boolean"},
-        "case_sensitive": {"default": False, "type": "boolean"},
-    },
-    EdgeListKey: {
-        "edges": {
-            "items": {
-                "maxItems": 2,
-                "minItems": 2,
-                "prefixItems": [SHORT_ID, SHORT_ID],
-                "type": "array",
-            },
-            "maxItems": 100,
-            "minItems": 1,
-            "type": "array",
-        },
-        "ordered": {"default": True, "type": "boolean"},
-        "directed": {"default": False, "type": "boolean"},
-    },
-    ExactStringKey: {
-        "value": {"maxLength": 200, "minLength": 1, "type": "string"},
-        "case_sensitive": {"default": False, "type": "boolean"},
-        "ignore_whitespace": {"default": True, "type": "boolean"},
-    },
-}
+FINAL_KEY = TypeAdapter(FinalKey)
+CONTRACT_KEYS = NumberFinalKey | SequenceFinalKey | EdgeListFinalKey | ExactStringFinalKey
+# A dash splits a typed edge, so the contract refuses it in a node name.
+DASHED_NODE = "a-b"
 
 
-def _fields(model: type[BaseModel]) -> dict[str, dict[str, object]]:
-    """A key model's JSON schema properties without titles and without ``format``."""
-    properties = model.model_json_schema()["properties"]
-    return {
-        name: {k: v for k, v in schema.items() if k != "title"}
-        for name, schema in properties.items()
-        if name != "format"
-    }
+def _weighted(nodes: str, *edges: tuple[str, str, float]) -> WeightedGraph:
+    """An undirected weighted graph over single-letter nodes."""
+    return WeightedGraph(
+        nodes=list(nodes), edges=[WeightedEdge(u=u, v=v, weight=w) for u, v, w in edges]
+    )
 
 
-@pytest.mark.parametrize("model", list(CONTRACT))
-def test_key_matches_the_contract(model: type[BaseModel]) -> None:
-    """Break-it check: names, defaults and bounds equal the 3.5 contract."""
-    assert _fields(model) == CONTRACT[model]
+def _keys() -> list[BaseModel | None]:
+    """One key from every solver key method, on small instances."""
+    knapsack = solve_knapsack_01([KnapsackItem(id="x", weight=1, value=2)], capacity=1)
+    huffman = solve_huffman(
+        [HuffmanSymbol(symbol="a", frequency=0.5), HuffmanSymbol(symbol="b", frequency=0.5)]
+    )
+    path = AdjacencyGraph(nodes=["a", "b"], neighbors={"a": ["b"]}, directed=True)
+    triangle = _weighted("abc", ("a", "b", 1), ("b", "c", 2), ("a", "c", 3))
+    prim = solve_prim(triangle, "a")
+    threshold = solve_mst_edge_threshold(triangle, "a", "c")
+    dfs = solve_dfs(path, "a")
+    return [
+        knapsack.max_value_key(),
+        knapsack.chosen_key(),
+        solve_kmp_prefix("abab").sequence_key(),
+        huffman.encoding_key("ab"),
+        huffman.code_key("a"),
+        huffman.weighted_path_length_key(),
+        huffman.average_bits_key(),
+        solve_bfs(path, "a").visit_key(),
+        solve_bfs(path, "a").tree_edge_key(),
+        dfs.discovery_key(),
+        dfs.finish_key(),
+        dfs.tree_edge_key(),
+        prim.edge_key(),
+        prim.vertex_key(),
+        prim.total_weight_key(),
+        threshold.threshold_key(),
+        threshold.every_mst_key(),
+        threshold.some_mst_key(),
+    ]
 
 
-@pytest.mark.parametrize("value", [math.inf, -math.inf, math.nan])
-def test_number_key_refuses_non_finite_values(value: float) -> None:
-    """Like the contract, a number key holds only finite numbers."""
-    with pytest.raises(ValidationError):
-        NumberKey(value=value)
-    with pytest.raises(ValidationError):
-        NumberKey(value=1, tolerance=value)
+@pytest.mark.parametrize("key", _keys())
+def test_solver_keys_are_contract_final_keys(key: BaseModel | None) -> None:
+    """Every solver key is a contract model that round-trips through ``FinalKey`` unchanged."""
+    assert key is not None
+    assert isinstance(key, CONTRACT_KEYS)
+    assert FINAL_KEY.validate_python(key.model_dump(mode="json")) == key
 
 
 def test_solver_key_turns_a_bound_breach_into_a_solver_error() -> None:
     """An answer the key cannot hold is a solver error, not a raw validation error."""
     with pytest.raises(SolverInputError):
-        solver_key(SequenceKey, items=[])
+        solver_key(SequenceFinalKey, items=[])
     with pytest.raises(SolverInputError):
-        solver_key(NumberKey, value=math.inf)
+        solver_key(NumberFinalKey, value=math.inf)
     with pytest.raises(SolverInputError):
-        solver_key(EdgeListKey, edges=[("a", "b" * 21)])
+        solver_key(EdgeListFinalKey, edges=[("a", "b" * 21)])
+
+
+def test_a_node_name_the_contract_refuses_is_a_solver_error() -> None:
+    """A dashed node passes the solver input checks but not the edge key: a solver error."""
+    graph = AdjacencyGraph(nodes=["a", DASHED_NODE], neighbors={"a": [DASHED_NODE]}, directed=True)
+    with pytest.raises(SolverInputError):
+        solve_bfs(graph, "a").tree_edge_key()

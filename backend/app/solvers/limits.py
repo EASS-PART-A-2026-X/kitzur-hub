@@ -1,18 +1,11 @@
-"""Size limits of solver inputs and of the answer keys they export.
+"""Size limits of solver inputs.
 
-Developer note: the key limits mirror ``kitzur_contracts.limits`` from stage 3.5
-(``SEQUENCE_ITEMS_MAX``, ``SEQUENCE_ITEM_MAX``, ``EDGE_LIST_MAX``, ``SHORT_ID_MAX``,
-``EXACT_STRING_MAX``); ``tests/test_solvers_keys.py`` pins them until stage 3.8 imports them.
-The input limits keep an AI-written variant from hanging or exhausting a worker (plan rule 6
-feeds variant parameters straight into a solver), while staying far above any exam instance.
+Developer note: the input limits keep an AI-written variant from hanging or exhausting a worker
+(plan rule 6 feeds variant parameters straight into a solver), while staying far above any exam
+instance. Answer-key bounds live in ``kitzur_contracts.limits``.
 """
 
-# Answer keys (the 3.5 ``final`` formats).
-SEQUENCE_ITEMS_MAX = 50
-SEQUENCE_ITEM_MAX = 40
-EDGE_LIST_MAX = 100
-SHORT_ID_MAX = 20
-EXACT_STRING_MAX = 200
+from kitzur_contracts.limits import SEQUENCE_ITEM_MAX, SHORT_ID_MAX
 
 # Knapsack: an exam table fits on a page; the cell cap bounds the table's memory and time.
 KNAPSACK_ITEMS_MAX = 50
