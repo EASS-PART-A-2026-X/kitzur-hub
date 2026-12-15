@@ -48,6 +48,11 @@ PDF_NO_TEXT = "The PDF has no text layer (scanned?). Upload a text PDF or a .txt
 FILE_EMPTY = "The file is empty"
 MATERIAL_FORMATS = "Supported formats: .pdf, .txt, .md"
 MATERIAL_TOO_LONG = "Text is longer than {limit} characters"
+EXAM_META_ONLY_FOR_PAST_EXAM = "Only a past exam has an exam year and term"
+
+# Exam templates (shown as 404/422 details)
+TEMPLATE_NOT_FOUND = "Course {course_id} has no exam template"
+TEMPLATE_NEEDS_PAST_EXAM = "Upload a past exam to this course before extracting a template"
 
 # Job queue internals (logged, not shown to users)
 QUEUE_FULL_INTERNAL = "Job queue is full"
@@ -62,6 +67,8 @@ AI_INVALID_OUTPUT = "AI service returned invalid output"
 AI_NO_RESULT = "AI stream ended without a result"
 GENERAL_FALLBACK_EMPTY = "General fallback returned no text"
 QUESTION_JOB_NO_COURSE = "Lecture question job has no course"
+TEMPLATE_JOB_NO_COURSE = "Template extraction job has no course"
+TEMPLATE_EXTRACT_NOT_READY = "Template extraction is not available yet"
 UNSUPPORTED_NO_FALLBACK = "Unsupported answer missing general fallback"
 SUPPORTED_NEEDS_CITATIONS = "Supported answer needs text and 1 to {limit} citations"
 UNKNOWN_SEGMENT = "Citation references unknown segment {ref!r}"

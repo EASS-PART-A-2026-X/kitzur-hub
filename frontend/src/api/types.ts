@@ -58,7 +58,7 @@ export type FinalKey = NonNullable<PartResult["final_key"]>;
 export type PracticeSummary = Schemas["PracticeSummary"];
 
 export type AskJob = Schemas["AskLectureJobPublic"];
-export type Job = Schemas["GeneralAnswerJobPublic"] | AskJob;
+export type Job = Schemas["GeneralAnswerJobPublic"] | AskJob | Schemas["ExtractTemplateJobPublic"];
 export type JobStatus = Schemas["JobStatus"];
 export type JobKind = Schemas["JobKind"];
 export type AskLectureCreate = Schemas["AskLectureCreate"];

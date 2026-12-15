@@ -16,6 +16,7 @@ from app.events import (
     JobEventData,
     JobFailed,
     RetryScheduled,
+    TemplateSaved,
     stored_facts,
 )
 from app.models.job import Job, JobEvent, JobStatus
@@ -57,7 +58,7 @@ class Completion:
     """
 
     result: BaseModel
-    final: AnswerSaved
+    final: AnswerSaved | TemplateSaved
     on_commit: OnCommit | None = None
 
 

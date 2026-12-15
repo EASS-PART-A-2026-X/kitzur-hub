@@ -12,11 +12,11 @@ const OUT = "src/api/generated.ts";
 const REQUEST_SUFFIXES = ["Create", "Update"];
 /**
  * Unions whose member tags become a value list: name -> [schema, property, tag]. The property
- * holds the union itself or a list of it.
+ * holds the union itself or a list of it. StimulusKind is not here: exam templates made it an
+ * enum schema, so the enum loop above already emits it.
  */
 const UNIONS = {
   JobEventType: ["JobEventPublic", "data", "type"],
-  StimulusKind: ["QuestionPublic", "stimuli", "kind"],
 };
 /** Limit keywords copied per property. */
 const LIMIT_KEYS = ["maxLength", "maximum"];

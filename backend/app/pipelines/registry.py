@@ -14,6 +14,7 @@ from app.events import (
 )
 from app.job_payloads import (
     AskLectureResult,
+    ExtractTemplateResult,
     GeneralAnswerResult,
 )
 from app.queue.lease import Lease
@@ -47,7 +48,7 @@ class PipelineResult(Completion):
         result: The pipeline's own result model, narrowed from ``Completion.result``.
     """
 
-    result: GeneralAnswerResult | AskLectureResult
+    result: GeneralAnswerResult | AskLectureResult | ExtractTemplateResult
 
 
 @dataclass(frozen=True)

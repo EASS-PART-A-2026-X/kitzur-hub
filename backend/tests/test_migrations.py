@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
@@ -115,3 +116,53 @@ def test_two_apps_on_one_file_start_cleanly(db_url: str) -> None:
         first.post("/courses", json=COURSE)
     with TestClient(create_app(db_url, seed_demo=False, start_workers=False)) as second:
         assert len(second.get("/courses").json()) == 1
+
+
+def migrate_to(engine: Engine, revision: str, *, down: bool = False) -> None:
+    """Upgrade or downgrade a database to one revision."""
+    config = alembic_config()
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        (command.downgrade if down else command.upgrade)(config, revision)
+
+
+JOB_ROW = (
+    "INSERT INTO job (id, kind, status, attempt, available_at, input, created_at, course_id)"
+    " VALUES (:id, :kind, 'DONE', 1, '2026-12-01 10:00:00', '{}', '2026-12-01 10:00:00', 1)"
+)
+EVENT_ROW = (
+    "INSERT INTO jobevent (job_id, seq, type, data, at)"
+    " VALUES (:job_id, 1, 'queued', '{\"position\": 1}', '2026-12-01 10:00:00')"
+)
+
+
+def test_0004_upgrade_keeps_jobs_and_downgrade_is_clean(db_url: str) -> None:
+    """0004 widens job kinds without losing job events, and its downgrade undoes every change."""
+    with engine_for(db_url) as engine:
+        migrate_to(engine, "0003")
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO course (id, name, code, semester) VALUES (1, 'A', 'A', 'S')")
+            )
+            conn.execute(text(JOB_ROW), {"id": 1, "kind": "ASK_LECTURE"})
+            conn.execute(text(EVENT_ROW), {"job_id": 1})
+
+        migrate_to(engine, "0004")
+        columns = {c["name"] for c in inspect(engine).get_columns("material")}
+        assert {"exam_year", "exam_term", "image_count"} <= columns
+        assert "examtemplate" in inspect(engine).get_table_names()
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT count(*) FROM jobevent")).scalar_one() == 1
+            conn.execute(text(JOB_ROW), {"id": 2, "kind": "EXTRACT_TEMPLATE"})
+            conn.execute(text(EVENT_ROW), {"job_id": 2})
+
+        migrate_to(engine, "0003", down=True)
+        columns = {c["name"] for c in inspect(engine).get_columns("material")}
+        assert not {"exam_year", "exam_term", "image_count"} & columns
+        assert "examtemplate" not in inspect(engine).get_table_names()
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT id FROM job")).scalars().all() == [1]
+            assert conn.execute(text("SELECT job_id FROM jobevent")).scalars().all() == [1]
+
+        upgrade_database(engine)
+        assert current_revision(engine) == head_revision()

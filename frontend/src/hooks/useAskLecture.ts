@@ -20,6 +20,7 @@ import { isRecord } from "../lib/guards";
 /** Event types that end a job's stream; a test checks these and the progress ones cover all. */
 export const TERMINAL_EVENTS = [
   JOB_EVENT_TYPE.ANSWER_SAVED,
+  JOB_EVENT_TYPE.TEMPLATE_SAVED,
   JOB_EVENT_TYPE.FAILED,
 ] as const satisfies JobEventType[];
 
@@ -33,6 +34,7 @@ export const PROGRESS_EVENTS = [
   JOB_EVENT_TYPE.VALIDATOR_RETRY,
   JOB_EVENT_TYPE.RETRY_SCHEDULED,
   JOB_EVENT_TYPE.LEASE_EXPIRED,
+  JOB_EVENT_TYPE.MATERIALS_LOADED,
 ] as const satisfies JobEventType[];
 
 /** One measured step of the current attempt: a stored progress event's data. */

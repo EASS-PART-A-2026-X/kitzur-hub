@@ -25,6 +25,8 @@ class JobEventType(StrEnum):
     RETRY_SCHEDULED = "retry_scheduled"
     LEASE_EXPIRED = "lease_expired"
     ANSWER_SAVED = "answer_saved"
+    MATERIALS_LOADED = "materials_loaded"
+    TEMPLATE_SAVED = "template_saved"
     FAILED = "failed"
 
 
@@ -117,6 +119,23 @@ class AnswerSaved(_EventData):
     quotes_dropped: int | None = Field(default=None, ge=0)
 
 
+class MaterialsLoaded(_EventData):
+    """The pipeline read ``exams`` past exams; ``newest_material_id`` weighs most."""
+
+    type: Literal[JobEventType.MATERIALS_LOADED] = JobEventType.MATERIALS_LOADED
+    exams: int = Field(ge=1)
+    newest_material_id: int = Field(ge=1)
+
+
+class TemplateSaved(_EventData):
+    """The extracted exam template was saved, unconfirmed."""
+
+    type: Literal[JobEventType.TEMPLATE_SAVED] = JobEventType.TEMPLATE_SAVED
+    questions: int = Field(ge=1)
+    parts: int = Field(ge=1)
+    total_points: float = Field(gt=0)
+
+
 class JobFailed(_EventData):
     """The job failed for good."""
 
@@ -134,6 +153,8 @@ JobEventData = Annotated[
     | RetryScheduled
     | LeaseExpired
     | AnswerSaved
+    | MaterialsLoaded
+    | TemplateSaved
     | JobFailed,
     Field(discriminator="type"),
 ]

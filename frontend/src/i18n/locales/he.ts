@@ -135,6 +135,7 @@ const he = {
       validatorRetry: "אימות ציטוטים נכשל, מנסה שוב (ניסיון {{retry}})...",
       retryScheduled: "תקלה זמנית, מתזמן ניסיון נוסף...",
       leaseExpired: "העיבוד נתקע, מחזירים את השאלה לתור...",
+      materialsLoaded: "נקראו {{count}} מבחני עבר, מהחדש לישן...",
     },
   },
   upload: {

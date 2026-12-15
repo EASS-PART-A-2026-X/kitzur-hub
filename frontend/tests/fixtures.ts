@@ -51,6 +51,7 @@ export const MATERIAL: Material = {
   kind: "syllabus",
   filename: "syllabus.pdf",
   page_count: 6,
+  image_count: null,
   char_count: 10492,
   created_at: "2026-11-01T10:00:00Z",
 };

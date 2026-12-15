@@ -8,12 +8,17 @@ from io import BytesIO
 
 from pypdf import PdfReader, PdfWriter
 
+# A 1 x 1 grey pixel, drawn by pages that ask for an image.
+IMAGE = b"<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray"
+IMAGE += b" /BitsPerComponent 8 /Length 1 >>\nstream\n\x00\nendstream"
 
-def make_pdf(pages: list[list[str]]) -> bytes:
+
+def make_pdf(pages: list[list[str]], *, image: bool = False) -> bytes:
     """Create a PDF with one text line per list entry on each page.
 
     Args:
         pages: Lines of text for each page. An empty list gives a blank page.
+        image: Draw one embedded image on every page.
 
     Returns:
         PDF bytes.
@@ -21,18 +26,25 @@ def make_pdf(pages: list[list[str]]) -> bytes:
     objects: list[bytes] = []
     page_ids: list[int] = []
     font_id = 3  # 1 catalog, 2 pages, 3 font, then a page and its content per page
+    image_id = 4 + 2 * len(pages)  # the image, when drawn, follows the pages
+    xobject = f"/XObject << /Im1 {image_id} 0 R >>" if image else ""
     for index, lines in enumerate(pages):
         page_id, content_id = 4 + 2 * index, 5 + 2 * index
         page_ids.append(page_id)
         ops = ["BT /F1 12 Tf 72 720 Td 14 TL"]
         ops += [f"({line}) Tj T*" for line in lines]
         ops.append("ET")
+        if image:
+            ops.append("q 10 0 0 10 72 600 cm /Im1 Do Q")
         stream = "\n".join(ops).encode("latin-1")
         objects.append(
             f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-            f"/Resources << /Font << /F1 {font_id} 0 R >> >> /Contents {content_id} 0 R >>".encode()
+            f"/Resources << /Font << /F1 {font_id} 0 R >> {xobject} >> "
+            f"/Contents {content_id} 0 R >>".encode()
         )
         objects.append(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
+    if image:
+        objects.append(IMAGE)
     kids = " ".join(f"{pid} 0 R" for pid in page_ids)
     header = [
         b"<< /Type /Catalog /Pages 2 0 R >>",

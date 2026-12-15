@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-79%25%20%2830%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 14/22 · next: 3.7 Exam templates: from past exams, newest first, owner-confirmed, plus seeded Algorithms 1 demo course
+[![progress](https://img.shields.io/badge/progress-79%25%20%2830%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 14/22 · now: 3.7 Exam templates: from past exams, newest first, owner-confirmed, plus seeded Algorithms 1 demo course
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -213,6 +213,9 @@ Each guard below was removed once to confirm that a test fails without it.
 | GET, PATCH, DELETE | `/lectures/{id}`                                   | 200, 200, 204 | 404, 422                |
 | GET, POST          | `/courses/{id}/tasks` (`?status=`)                 | 200, 201      | 404, 422                |
 | GET, PATCH, DELETE | `/tasks/{id}`                                      | 200, 200, 204 | 404, 422                |
+| GET, PUT, DELETE   | `/courses/{id}/exam-template`                      | 200, 200, 204 | 404, 422                |
+| POST               | `/courses/{id}/exam-template/confirm`              | 200           | 404                     |
+| POST               | `/courses/{id}/exam-template/extract`              | 202           | 404, 409, 422, 429, 503 |
 
 Lists accept `limit` (1-100, default 50) and `offset`. Request bodies reject unknown fields. PATCH changes only the fields sent; `null` clears optional fields and is rejected for required ones.
 
@@ -270,6 +273,8 @@ Syllabus and past exams (`kind`: `syllabus` or `past_exam`) are stored as extrac
 
 - **Hebrew PDFs:** right-to-left PDFs often extract with mirrored parentheses (`)טקסט(`); complete mirrored pairs are swapped back. Pages that come out one word per line are joined into paragraphs, and other pages keep their line breaks.
 - **Duplicates:** the same text uploaded twice to one course returns 409 with the existing `material_id`.
+- **Past exam date:** a past exam may carry `exam_year` (2000 to 2100) and `exam_term` (for example `sem_b_moed_a`); a syllabus with either returns 422, and switching a past exam to a syllabus clears them. Past exams order newest first by these, not by upload time. PDFs also report `image_count`, the number of embedded images, whose content is not read.
+- **Exam template:** one per course (`GET /courses/{id}/exam-template` returns `{"template": null | {...}, "past_exam_count": n}`). `PUT` with `{"spec": {...}, "confirm": false}` saves it unconfirmed unless `confirm` is true, and `POST .../confirm` confirms it. `POST .../extract` queues one `extract_template` job per course (422 without a past exam, 409 while one is active); in this first part of stage 3.7 the job reads the past exams and then fails, the AI extraction follows.
 - **Checking a real file:** `uv run python -m scripts.extract_material <file>` prints what would be stored.
 
 ### Manual checks

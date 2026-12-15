@@ -20,6 +20,7 @@ class JobKind(StrEnum):
 
     GENERAL_ANSWER = "general_answer"
     ASK_LECTURE = "ask_lecture"
+    EXTRACT_TEMPLATE = "extract_template"
 
 
 class JobStatus(StrEnum):

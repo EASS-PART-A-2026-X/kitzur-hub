@@ -37,6 +37,8 @@ function stepText(step: JobStep, t: ReturnType<typeof useTranslation>["t"]): str
       return t("ask.progress.retryScheduled");
     case JOB_EVENT_TYPE.LEASE_EXPIRED:
       return t("ask.progress.leaseExpired");
+    case JOB_EVENT_TYPE.MATERIALS_LOADED:
+      return t("ask.progress.materialsLoaded", { count: step.exams });
   }
 }
 
