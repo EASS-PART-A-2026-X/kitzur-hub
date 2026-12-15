@@ -13,12 +13,23 @@ from app.models import (
     material,
     mock_exam,
     question,
+    search_chunk,
     task,
 )
 from app.settings import get_settings
 
 # Importing every model module registers its table on SQLModel.metadata for autogenerate.
-MODEL_MODULES = (course, exam_template, job, lecture, material, mock_exam, question, task)
+MODEL_MODULES = (
+    course,
+    exam_template,
+    job,
+    lecture,
+    material,
+    mock_exam,
+    question,
+    search_chunk,
+    task,
+)
 
 
 def run(connection: Connection) -> None:

@@ -8,6 +8,8 @@ Checks application code only (``backend/app``, ``ai-service/app``, ``contracts/k
   ``messages`` module.
 - ``untyped-dict`` (Code standard 4): ``dict[str, object]`` or ``Mapping[str, object]`` in a public
   function signature or a class field. ``typing.Any`` itself is banned by Ruff ``TID251``.
+- ``unbounded-float``: any ``float`` field on a Pydantic ``BaseModel`` schema or ``Annotated``
+  alias must reject ``NaN`` and ``Inf`` via ``Field(..., allow_inf_nan=False)`` or ``FiniteFloat``.
 
 Run: ``python3 scripts/check_python_standards.py [paths...]``. A line may opt out with
 ``# standards: allow <check> - <reason>``, on it or on the line above; every opt-out counts toward
@@ -28,6 +30,12 @@ OPT_OUT = "# standards: allow"
 VENV = ".venv"
 LOOSE_CONTAINERS = frozenset({"dict", "Dict", "Mapping", "MutableMapping"})
 LOOSE_VALUES = frozenset({"object", "Any"})
+BASE_MODEL = "BaseModel"
+ANNOTATED = "Annotated"
+FLOAT_NAME = "float"
+FIELD_NAME = "Field"
+ALLOW_INF_NAN = "allow_inf_nan"
+UNION_CONTAINERS = frozenset({"Optional", "Union"})
 
 
 @dataclass(frozen=True)
@@ -44,12 +52,13 @@ class Finding:
         return f"{self.path}:{self.line}: {self.check}: {self.detail}"
 
 
-def _is_text_literal(node: ast.AST) -> bool:
-    """Return True for a non-empty string literal, an f-string, or ``+``/``%`` built on one.
+def _name_of(node: ast.AST) -> str:
+    """Return the identifier or attribute name of an AST expression."""
+    return node.attr if isinstance(node, ast.Attribute) else getattr(node, "id", "")
 
-    Only the argument itself counts: ``messages.X.format(sep=", ")`` is a template from the
-    messages module, so literals nested inside a call are not the message text.
-    """
+
+def _is_text_literal(node: ast.AST) -> bool:
+    """Return True for a non-empty string literal, an f-string, or ``+``/``%`` built on one."""
     if isinstance(node, ast.JoinedStr):
         return True
     if isinstance(node, ast.Constant):
@@ -60,14 +69,7 @@ def _is_text_literal(node: ast.AST) -> bool:
 
 
 def _text_names(scope: ast.AST) -> set[str]:
-    """Names a scope's own statements assign a string literal or f-string to.
-
-    Args:
-        scope: A module or a function.
-
-    Returns:
-        The assigned names (nested functions are their own scope).
-    """
+    """Names a scope's own statements assign a string literal or f-string to."""
     body = (
         scope.body if isinstance(scope, ast.Module | ast.FunctionDef | ast.AsyncFunctionDef) else []
     )
@@ -95,15 +97,7 @@ def _scopes(tree: ast.Module) -> Iterator[ast.AST]:
 
 
 def inline_messages(path: Path, tree: ast.Module) -> list[Finding]:
-    """Find raised exceptions whose text is written at the raise site.
-
-    Args:
-        path: File being checked (for the report).
-        tree: Its parsed module.
-
-    Returns:
-        One finding per offending ``raise``.
-    """
+    """Find raised exceptions whose text is written at the raise site."""
     module_texts = _text_names(tree)
     seen: set[int] = set()
     found: list[Finding] = []
@@ -136,29 +130,15 @@ def _is_loose_dict(annotation: ast.expr | None) -> bool:
     for node in ast.walk(annotation):
         if not isinstance(node, ast.Subscript):
             continue
-        container = node.value
-        name = (
-            container.attr if isinstance(container, ast.Attribute) else getattr(container, "id", "")
-        )
-        if name not in LOOSE_CONTAINERS or not isinstance(node.slice, ast.Tuple):
+        if _name_of(node.value) not in LOOSE_CONTAINERS or not isinstance(node.slice, ast.Tuple):
             continue
-        value = node.slice.elts[-1]
-        value_name = value.attr if isinstance(value, ast.Attribute) else getattr(value, "id", "")
-        if value_name in LOOSE_VALUES:
+        if _name_of(node.slice.elts[-1]) in LOOSE_VALUES:
             return True
     return False
 
 
 def untyped_dicts(path: Path, tree: ast.Module) -> list[Finding]:
-    """Find loose dict types on a module boundary: public signatures and class fields.
-
-    Args:
-        path: File being checked.
-        tree: Its parsed module.
-
-    Returns:
-        One finding per offending annotation.
-    """
+    """Find loose dict types on a module boundary: public signatures and class fields."""
     found: list[Finding] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and not node.name.startswith(
@@ -175,6 +155,91 @@ def untyped_dicts(path: Path, tree: ast.Module) -> list[Finding]:
     return found
 
 
+def _has_finite_field(node: ast.AST | None) -> bool:
+    """Return True when ``node`` contains ``Field(..., allow_inf_nan=False)``."""
+    if node is None:
+        return False
+    for call in ast.walk(node):
+        if not isinstance(call, ast.Call) or _name_of(call.func) != FIELD_NAME:
+            continue
+        if any(
+            kw.arg == ALLOW_INF_NAN
+            and isinstance(kw.value, ast.Constant)
+            and kw.value.value is False
+            for kw in call.keywords
+        ):
+            return True
+    return False
+
+
+def _is_scalar_float(node: ast.expr) -> bool:
+    """Return True for ``float``, ``float | None`` or ``Optional[float]``."""
+    if isinstance(node, ast.Name):
+        return node.id == FLOAT_NAME
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return _is_scalar_float(node.left) or _is_scalar_float(node.right)
+    if isinstance(node, ast.Subscript) and _name_of(node.value) in UNION_CONTAINERS:
+        elts = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+        return any(_is_scalar_float(e) for e in elts)
+    return False
+
+
+def _slice_elts(node: ast.Subscript) -> list[ast.expr]:
+    """Return the element expressions of a subscript slice."""
+    return list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
+
+
+def _has_unbounded_float(annotation: ast.expr, value: ast.expr | None) -> bool:
+    """Return True when ``annotation`` contains a ``float`` lacking ``allow_inf_nan=False``."""
+    if isinstance(annotation, ast.Name):
+        return annotation.id == FLOAT_NAME and not _has_finite_field(value)
+    if isinstance(annotation, ast.BinOp) and isinstance(annotation.op, ast.BitOr):
+        return _has_unbounded_float(annotation.left, value) or _has_unbounded_float(
+            annotation.right, value
+        )
+    if not isinstance(annotation, ast.Subscript):
+        return False
+    origin, elts = _name_of(annotation.value), _slice_elts(annotation)
+    if origin == ANNOTATED and elts:
+        inner, meta = elts[0], elts[1:]
+        if _is_scalar_float(inner) and any(_has_finite_field(m) for m in meta):
+            return False
+        return _has_unbounded_float(inner, value if _is_scalar_float(inner) else None)
+    passed = value if origin in UNION_CONTAINERS else None
+    return any(_has_unbounded_float(e, passed) for e in elts)
+
+
+def unbounded_floats(path: Path, tree: ast.Module) -> list[Finding]:
+    """Find ``float`` fields on ``BaseModel`` or ``Annotated`` aliases lacking finite guards.
+
+    Args:
+        path: File being checked.
+        tree: Its parsed module.
+
+    Returns:
+        One finding per offending field or alias.
+    """
+    found: list[Finding] = []
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and any(_name_of(b) == BASE_MODEL for b in node.bases):
+            for item in node.body:
+                if isinstance(item, ast.AnnAssign) and _has_unbounded_float(
+                    item.annotation, item.value
+                ):
+                    found.append(
+                        Finding(path, item.lineno, "unbounded-float", f"{node.name} field")
+                    )
+        elif isinstance(node, ast.Assign | ast.TypeAlias):
+            expr = node.value
+            if (
+                isinstance(expr, ast.Subscript)
+                and _name_of(expr.value) == ANNOTATED
+                and _has_unbounded_float(expr, None)
+            ):
+                found.append(Finding(path, node.lineno, "unbounded-float", "Annotated float alias"))
+    return found
+
+
 def check_file(path: Path) -> list[Finding]:
     """Run every check on one file, dropping lines that carry an opt-out comment.
 
@@ -186,7 +251,7 @@ def check_file(path: Path) -> list[Finding]:
     """
     source = path.read_text(encoding="utf-8")
     tree = ast.parse(source, filename=str(path))
-    found = untyped_dicts(path, tree)
+    found = untyped_dicts(path, tree) + unbounded_floats(path, tree)
     if path.name not in TEXT_MODULES:
         found += inline_messages(path, tree)
     lines = source.splitlines()
@@ -194,24 +259,14 @@ def check_file(path: Path) -> list[Finding]:
 
 
 def _opted_out(lines: list[str], finding: Finding) -> bool:
-    """Return True when the finding's line, or the line above it, opts out of its check.
-
-    The line above is allowed because a reason rarely fits after a raise within the line limit.
-    """
+    """Return True when the finding's line, or the line above it, opts out of its check."""
     marker = f"{OPT_OUT} {finding.check}"
     above = lines[finding.line - 2] if finding.line > 1 else ""
     return marker in lines[finding.line - 1] or above.strip().startswith(marker)
 
 
 def python_files(roots: list[Path]) -> list[Path]:
-    """List the ``.py`` files under the given roots.
-
-    Args:
-        roots: Folders or files.
-
-    Returns:
-        Sorted paths.
-    """
+    """List the ``.py`` files under the given roots."""
     files: list[Path] = []
     for root in roots:
         files.extend([root] if root.is_file() else root.rglob("*.py"))

@@ -35,7 +35,7 @@ from kitzur_contracts.stimuli import FORBID, ShortId, require_unique
 # Points are halves and quarters at most; a float sum of them is exact well inside this.
 POINTS_TOLERANCE = 1e-6
 
-Points = Annotated[float, Field(gt=0, le=PART_POINTS_MAX)]
+Points = Annotated[float, Field(gt=0, le=PART_POINTS_MAX, allow_inf_nan=False)]
 
 
 class AnswerType(StrEnum):

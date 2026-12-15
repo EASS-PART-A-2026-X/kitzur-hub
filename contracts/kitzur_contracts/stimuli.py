@@ -33,7 +33,7 @@ FORBID = ConfigDict(extra="forbid")
 
 ShortId = Annotated[str, Field(min_length=1, max_length=SHORT_ID_MAX)]
 Cell = Annotated[str, Field(max_length=TABLE_CELL_MAX)]
-Coordinate = Annotated[float, Field(ge=0, le=COORDINATE_MAX)]
+Coordinate = Annotated[float, Field(ge=0, le=COORDINATE_MAX, allow_inf_nan=False)]
 
 
 class StimulusKind(StrEnum):

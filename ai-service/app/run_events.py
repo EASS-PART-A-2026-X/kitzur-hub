@@ -1,6 +1,7 @@
 """Shared machinery that turns one structured-output agent run into NDJSON stream events."""
 
 import logging
+import time
 from collections.abc import AsyncIterator, Callable, Mapping
 
 from kitzur_contracts.ai_stream import Failed, Progress, Started, ValidatorRetry
@@ -26,7 +27,60 @@ from app.settings import get_settings
 # (test_exhausted_retries_end_with_error_and_no_result) and fails if the library rewords it.
 OUTPUT_RETRIES_EXHAUSTED = "Exceeded maximum output retries"
 
+# Emit progress at most once per 500 chars or 0.5 s (plus the first chunk and final count).
+# Prevents a long LLM stream from writing thousands of SQLite JobEvent rows while keeping
+# live UI updates responsive and renewing the backend job lease.
+PROGRESS_MIN_CHARS = 500
+PROGRESS_MIN_SECONDS = 0.5
+
 logger = logging.getLogger(__name__)
+
+
+class ProgressThrottle:
+    """Coalesce streamed character counts into bounded ``progress`` events.
+
+    Developer note: every ``progress`` line becomes a SQLite write in the backend
+    ``jobevent`` table. Emitting on the first chunk, then every ``min_chars`` or
+    ``min_seconds``, and flushing the final count caps event volume while keeping live
+    progress responsive and renewing the worker lease.
+    """
+
+    def __init__(
+        self,
+        min_chars: int = PROGRESS_MIN_CHARS,
+        min_seconds: float = PROGRESS_MIN_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """Start at zero characters with thresholds and an injectable monotonic clock."""
+        self._min_chars = min_chars
+        self._min_seconds = min_seconds
+        self._clock = clock
+        self._chars = 0
+        self._emitted = 0
+        self._last_time: float | None = None
+
+    def add(self, count: int) -> str | None:
+        """Record ``count`` new characters and return a ``progress`` line when due."""
+        if count <= 0:
+            return None
+        self._chars += count
+        now = self._clock()
+        due = (
+            self._last_time is None
+            or self._chars - self._emitted >= self._min_chars
+            or now - self._last_time >= self._min_seconds
+        )
+        return self._emit(now) if due else None
+
+    def flush(self) -> str | None:
+        """Emit the final total if more characters arrived since the last ``progress`` line."""
+        return self._emit(self._clock()) if self._chars > self._emitted else None
+
+    def _emit(self, now: float) -> str:
+        """Record ``now`` and serialize the current character total."""
+        self._emitted = self._chars
+        self._last_time = now
+        return line(Progress(chars=self._chars))
 
 
 def line(event: BaseModel) -> str:
@@ -152,11 +206,7 @@ class RetryLog:
         self.pending.append(reason)
 
     def drain(self) -> list[str]:
-        """Return the queued rejections still within the budget as NDJSON lines.
-
-        Returns:
-            One ``validator_retry`` line per reported rejection.
-        """
+        """Return the queued rejections still within the budget as NDJSON lines."""
         lines: list[str] = []
         for reason in self.pending:
             if self.reported < self.max_retries:
@@ -164,6 +214,14 @@ class RetryLog:
                 lines.append(line(ValidatorRetry(retry=self.reported, reason=reason)))
         self.pending.clear()
         return lines
+
+    def flush_and_drain(self, progress: ProgressThrottle) -> list[str]:
+        """Flush pending progress before any queued retries, then return the lines to yield."""
+        retries = self.drain()
+        if not retries:
+            return []
+        pending = progress.flush()
+        return [pending, *retries] if pending else retries
 
 
 async def checked_run_events[D, O](
@@ -193,22 +251,23 @@ async def checked_run_events[D, O](
         or ``error`` (``code="validation"`` once the retries are used up).
     """
     yield line(Started(model=get_settings().ai_model))
-    chars = 0
+    progress = ProgressThrottle()
     output: O | None = None
     try:
         async with agent.run_stream_events(prompt, deps=deps) as stream:
             async for event in stream:
-                for retry_line in log.drain():
+                for retry_line in log.flush_and_drain(progress):
                     yield retry_line
-                if added := received_chars(event):
-                    chars += added
-                    yield line(Progress(chars=chars))
+                if progress_line := progress.add(received_chars(event)):
+                    yield progress_line
                 if (reason := rejected_output_reason(event)) is not None:
                     log.add(reason)
                 if isinstance(event, AgentRunResultEvent):
                     output = event.result.output
         if output is None:
             raise RuntimeError(messages.NO_RESULT)
+        if final_progress := progress.flush():
+            yield final_progress
         last = wrap(output)
     except Exception as exc:
         last = failure_event(exc)

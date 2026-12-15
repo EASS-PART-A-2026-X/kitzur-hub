@@ -158,3 +158,27 @@ def template_prompt(body: TemplateExtractRequest) -> str:
         for index, exam in enumerate(body.exams, start=1)
     ]
     return f"{COURSE_HEADER}{body.course_name}\n\n" + "\n\n".join(blocks)
+
+
+# Search v2 reranker (stage 3.8c): one batched decisions call, one yes/no question per excerpt.
+# The wording is the one probed live on 2026-12-15 (exact match 0.97, off-topic 0.02).
+RERANK_STATE_HEADER = "Student question: {query}\n\nCandidate lecture excerpts:\n"
+RERANK_DOC_FORMAT = "[{index}] {text}"
+RERANK_DOC_SEPARATOR = "\n\n"
+RERANK_INSTRUCTIONS = "Does excerpt [{index}] directly help answer the student question?"
+
+
+def rerank_state(query: str, documents: list[str]) -> str:
+    """Format the question and its numbered candidate excerpts as the reranker's state.
+
+    Args:
+        query: The student question.
+        documents: Candidate excerpts, numbered from 0 in order.
+
+    Returns:
+        The state text the reranker reads before answering one question per excerpt.
+    """
+    docs = RERANK_DOC_SEPARATOR.join(
+        RERANK_DOC_FORMAT.format(index=i, text=doc) for i, doc in enumerate(documents)
+    )
+    return RERANK_STATE_HEADER.format(query=query) + docs

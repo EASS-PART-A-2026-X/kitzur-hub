@@ -1,4 +1,4 @@
-"""FastAPI entry point: health and streamed agent runs."""
+"""FastAPI entry point: health, streamed agent runs, and search embeddings and reranking."""
 
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
@@ -9,6 +9,7 @@ from kitzur_contracts.ai_stream import (
 from kitzur_contracts.exam_stream import GenerateQuestionRequest, SolvePartsRequest
 from kitzur_contracts.template_stream import TemplateExtractRequest
 
+from app import retrieval
 from app.settings import APP_VERSION
 from app.streams import (
     NDJSON,
@@ -20,6 +21,7 @@ from app.streams import (
 )
 
 app = FastAPI(title="Kitzur Hub AI service", version=APP_VERSION)
+app.include_router(retrieval.router)
 
 
 @app.get("/health", tags=["health"])

@@ -147,3 +147,19 @@ EXAM_YEAR_MIN = 2000
 EXAM_YEAR_MAX = 2100
 # The newest past exam sent for template extraction: an 18-page exam with worked solutions.
 TEMPLATE_EXAM_TEXT_MAX = 60_000
+
+# Search v2 (stage 3.8c): embedding and reranking calls the backend makes to the AI service.
+# One backfill request: a whole lecture of about 100 chunks takes two calls, each one fast.
+EMBED_BATCH_MAX = 64
+# One text to embed: a chunk (about 1,000 characters) or one long segment, clipped by the caller.
+EMBED_TEXT_MAX = 4000
+# bge-m3 vectors have 1024 dimensions; the cap only rejects a broken response, not a new model.
+EMBED_DIM_MAX = 4096
+# A rerank query is a question or a mock exam topic with its patterns, clipped by the caller.
+RERANK_QUERY_MAX = 2000
+# Candidates one rerank call scores in one batched request: cheap and fast (one call, ~250 ms).
+RERANK_DOCS_MAX = 30
+# One candidate excerpt sent for scoring, clipped by the caller.
+RERANK_DOC_MAX = 2000
+# The model name echoed back, such as "baai/bge-m3" or "typesafe/jev-1.14".
+RETRIEVAL_MODEL_MAX = 100

@@ -108,12 +108,13 @@ def ask_lecture(ctx: Context) -> PipelineResult:
     course_id = ctx.lease.course_id
     if course_id is None:
         raise JobError(FailureReason.CRASH, messages.QUESTION_JOB_NO_COURSE, retryable=False)
-    with Session(ctx.engine) as session:
-        hits = search_segments(session, course_id, question, lecture_id=lecture_id)
-    ctx.event(SegmentsRetrieved(segments=len(hits), lectures=len({h.lecture_id for h in hits})))
-
     ai = ctx.make_ai()
     try:
+        with Session(ctx.engine) as session:
+            hits = search_segments(
+                session, course_id, question, lecture_id=lecture_id, ai_client=ai
+            )
+        ctx.event(SegmentsRetrieved(segments=len(hits), lectures=len({h.lecture_id for h in hits})))
         if not hits:
             return _general_fallback(ctx, ai, question)
         return _grounded_answer(ctx, ai, question, hits)

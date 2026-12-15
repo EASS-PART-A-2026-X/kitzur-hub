@@ -8,7 +8,6 @@ from kitzur_contracts.ai_stream import (
     Failed,
     LectureAnswerRequest,
     LectureResult,
-    Progress,
     Result,
     Started,
 )
@@ -29,7 +28,7 @@ from app.agents.template import TEMPLATE_RETRIES, template_agent
 from app.exam_prompts import generate_prompt, solve_prompt
 from app.offline_exam_drafts import GENERATE_REQUEST, SOLVE_REQUEST
 from app.prompts import lecture_prompt, template_prompt
-from app.run_events import RetryLog, checked_run_events, line
+from app.run_events import ProgressThrottle, RetryLog, checked_run_events, line
 from app.settings import get_settings
 
 NDJSON = "application/x-ndjson"
@@ -50,17 +49,19 @@ async def general_answer_events(question: str) -> AsyncIterator[str]:
         NDJSON lines: ``started``, zero or more ``progress``, then ``result`` or ``error``.
     """
     yield line(Started(model=get_settings().ai_model))
-    chars = 0
+    progress = ProgressThrottle()
     try:
         async with general_agent.run_stream(question) as run:
             async for delta in run.stream_text(delta=True):
-                chars += len(delta)
-                yield line(Progress(chars=chars))
+                if progress_line := progress.add(len(delta)):
+                    yield progress_line
             answer = await run.get_output()
     except Exception:
         logger.exception("general answer run failed")
         yield line(Failed(detail=messages.RUN_FAILED))
         return
+    if final_progress := progress.flush():
+        yield final_progress
     yield line(Result(answer=answer))
 
 

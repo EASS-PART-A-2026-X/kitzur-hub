@@ -27,7 +27,7 @@ class TemplateExtractExam(BaseModel):
     filename: str = Field(min_length=1, max_length=FILENAME_MAX)
     exam_year: int | None = Field(default=None, ge=EXAM_YEAR_MIN, le=EXAM_YEAR_MAX)
     exam_term: ExamTerm | None = None
-    weight: float = Field(gt=0, le=1.0)
+    weight: float = Field(gt=0, le=1.0, allow_inf_nan=False)
     text: str = Field(min_length=1, max_length=TEMPLATE_EXAM_TEXT_MAX)
 
 
