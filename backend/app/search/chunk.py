@@ -10,6 +10,7 @@ import sys
 from array import array
 from dataclasses import dataclass
 
+from app import messages
 from app.models.lecture import Segment
 
 # A chunk aims for about one spoken paragraph: long enough to carry meaning for an embedding.
@@ -73,8 +74,13 @@ def pack_vector(vector: list[float]) -> bytes:
 
     Returns:
         Four bytes per value.
+
+    Raises:
+        ValueError: Any component is NaN or overflows float32 to infinity.
     """
     values = array(FLOAT32, vector)
+    if not all(math.isfinite(v) for v in values):
+        raise ValueError(messages.NON_FINITE_VECTOR)
     if sys.byteorder != LITTLE_ENDIAN:
         values.byteswap()
     return values.tobytes()
@@ -109,6 +115,7 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
     if len(a) != len(b):
         return 0.0
     norm = math.sqrt(math.fsum(x * x for x in a)) * math.sqrt(math.fsum(y * y for y in b))
-    if norm == 0.0:
+    if norm == 0.0 or not math.isfinite(norm):
         return 0.0
-    return math.fsum(x * y for x, y in zip(a, b, strict=True)) / norm
+    score = math.fsum(x * y for x, y in zip(a, b, strict=True)) / norm
+    return score if math.isfinite(score) else 0.0

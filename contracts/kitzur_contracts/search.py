@@ -27,7 +27,7 @@ Vector = Annotated[
     Field(min_length=1, max_length=EMBED_DIM_MAX),
 ]
 RerankDoc = Annotated[str, Field(min_length=1, max_length=RERANK_DOC_MAX)]
-Score = Annotated[float, Field(ge=0.0, le=1.0)]
+Score = Annotated[float, Field(ge=0.0, le=1.0, allow_inf_nan=False)]
 ModelName = Annotated[str, Field(min_length=1, max_length=RETRIEVAL_MODEL_MAX)]
 
 

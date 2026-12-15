@@ -189,6 +189,7 @@ Each guard below was removed once to confirm that a test fails without it.
 | Solver results agree with brute force: knapsack subsets, KMP by definition, MST enumeration, Huffman optimality, BFS shortest paths, DFS parenthesis theorem | `test_solvers_*.py` (the tests named "Break-it check") |
 | Ruff bans `typing.Any` (`TID251`) and counts bare strings as magic values (`PLR2004`), in all four configs | `ruff check` (`X: Any` and `s == "done"` were flagged) |
 | Every exception text comes from a messages module, also through a variable or helper; no `dict[str, object]` on a boundary (`scripts/check_python_standards.py`) | `test_check_python_standards.py`; `raise ValueError("bad")` in `backend/app` exits 1 |
+| Every `float` field on a `BaseModel` schema or `Annotated` alias rejects NaN and Inf (`scripts/check_python_standards.py` `unbounded_floats`; dropping `allow_inf_nan=False` from `_Answer` was tried) | `test_check_python_standards.py` (`test_unbounded_float_on_basemodel_fails`, `test_bounded_float_forms_pass`) |
 | Every suppression names its rule and a reason, within a budget of 10 (`scripts/check_suppressions.py`) | `test_check_suppressions.py`; a `biome-ignore` with a one-word reason exits 1 |
 | A name in backticks in the docs exists in the code (`scripts/check_doc_refs.py`) | `test_check_doc_refs.py`; a missing name added to `docs/plan.md` exits 1 |
 | A task status keeps its colour while its change is saving (real CSS) | `e2e/ui-states.spec.ts` (fails when the `[data-disabled]` colour rule is removed) |

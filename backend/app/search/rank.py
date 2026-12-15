@@ -70,7 +70,7 @@ def prune_weak_tail(hits: list[tuple[int, int, float]]) -> list[tuple[int, int, 
     return strong if len(strong) >= MIN_STRONG_HITS else hits
 
 
-def _token_pattern(token: str) -> re.Pattern[str]:
+def token_pattern(token: str) -> re.Pattern[str]:
     """Compile a matcher for one token.
 
     Developer note: Latin tokens match whole words, or ``ai`` would hit "again". A short
@@ -98,7 +98,7 @@ def scan_hits(
 ) -> list[tuple[int, int, float]]:
     """Case-insensitive scan for tokens too short for the trigram index.
 
-    Developer note: see ``_token_pattern`` for how each kind of token is matched.
+    Developer note: see ``token_pattern`` for how each kind of token is matched.
 
     Args:
         lectures: Lectures in scope.
@@ -108,7 +108,7 @@ def scan_hits(
     Returns:
         Hits ranked by how many tokens a segment contains (score is minus that count).
     """
-    patterns = [_token_pattern(t) for t in tokens if len(t) >= FALLBACK_MIN]
+    patterns = [token_pattern(t) for t in tokens if len(t) >= FALLBACK_MIN]
     hits: list[tuple[int, int, float]] = []
     for lecture in lectures:
         lecture_id = saved_id(lecture.id, "lecture")
@@ -144,8 +144,8 @@ def merge_short_hits(
     Returns:
         Deduplicated hits with short-token matches prioritized by total token overlap.
     """
-    short_patterns = [_token_pattern(t) for t in short]
-    other_patterns = [_token_pattern(t) for t in tokens if len(t) >= TRIGRAM_MIN]
+    short_patterns = [token_pattern(t) for t in short]
+    other_patterns = [token_pattern(t) for t in tokens if len(t) >= TRIGRAM_MIN]
     fts_scores = {(lec, idx): score for lec, idx, score in fts_hits}
 
     short_hits: list[tuple[int, int, float]] = []

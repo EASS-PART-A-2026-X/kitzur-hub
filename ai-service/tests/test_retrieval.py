@@ -55,24 +55,36 @@ def embedding(index: int, value: float) -> dict:
 
 
 def test_offline_embeddings_and_rerank_make_no_calls(
-    client: TestClient, use: Callable[..., None]
+    client: TestClient, use: Callable[..., None], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With AI_MODEL=test both endpoints answer enabled=False and never reach OpenRouter."""
+    """With AI_MODEL=test both endpoints answer enabled=False and never build an HTTP client."""
     router = OpenRouter(httpx.Response(200))
     use(router, ai_model="test")
+
+    def fail_client(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("httpx.AsyncClient should not be constructed offline")
+
+    monkeypatch.setattr(httpx, "AsyncClient", fail_client)
     embed = client.post("/embeddings", json={"texts": ["גרף"]}).json()
     scores = client.post("/rerank", json={"query": "q", "documents": ["a"]}).json()
     assert embed == {"enabled": False, "model": "test", "vectors": []}
-    assert scores["enabled"] is False and scores["scores"] == []
+    assert scores == {"enabled": False, "model": "test", "scores": []}
     assert router.requests == []
 
 
-def test_rerank_switched_off_makes_no_call(client: TestClient, use: Callable[..., None]) -> None:
-    """RERANK_ENABLED=false disables the reranker even with a live model."""
+def test_rerank_switched_off_makes_no_call(
+    client: TestClient, use: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RERANK_ENABLED=false disables the reranker without opening an HTTP client."""
     router = OpenRouter(httpx.Response(200))
     use(router, ai_model=LIVE_MODEL, rerank_enabled=False)
+
+    def fail_client(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("httpx.AsyncClient should not be constructed when rerank is off")
+
+    monkeypatch.setattr(httpx, "AsyncClient", fail_client)
     scores = client.post("/rerank", json={"query": "q", "documents": ["a"]}).json()
-    assert scores["enabled"] is False
+    assert scores == {"enabled": False, "model": "typesafe/jev-1.14", "scores": []}
     assert router.requests == []
 
 
@@ -153,6 +165,28 @@ def test_rerank_errors(
     use(OpenRouter(reply), ai_model=LIVE_MODEL)
     response = client.post("/rerank", json={"query": "q", "documents": ["a", "b"]})
     assert response.status_code == status
+
+
+@pytest.mark.parametrize("bad_value", ["NaN", "Infinity", "-Infinity"])
+def test_rerank_rejects_non_finite_scores(
+    client: TestClient, use: Callable[..., None], bad_value: str
+) -> None:
+    """Non-finite JSON scores fail with 502 before clamping can mask them."""
+    raw = f'{{"answers": {{"d0": {{"noul": {bad_value}}}, "d1": {{"noul": 0.5}}}}}}'.encode()
+    use(OpenRouter(httpx.Response(200, content=raw)), ai_model=LIVE_MODEL)
+    response = client.post("/rerank", json={"query": "q", "documents": ["a", "b"]})
+    assert response.status_code == 502
+
+
+@pytest.mark.parametrize("bad_value", ["NaN", "Infinity", "-Infinity"])
+def test_embeddings_rejects_non_finite_vectors(
+    client: TestClient, use: Callable[..., None], bad_value: str
+) -> None:
+    """Non-finite JSON embedding components fail with 502."""
+    raw = f'{{"data": [{{"index": 0, "embedding": [0.1, {bad_value}]}}]}}'.encode()
+    use(OpenRouter(httpx.Response(200, content=raw)), ai_model=LIVE_MODEL)
+    response = client.post("/embeddings", json={"texts": ["a"]})
+    assert response.status_code == 502
 
 
 def test_requests_are_validated(client: TestClient) -> None:

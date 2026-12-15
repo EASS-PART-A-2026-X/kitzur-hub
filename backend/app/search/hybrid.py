@@ -5,6 +5,7 @@ Developer note: every step here is optional. With no AI client, an offline AI se
 degrades to the lexical order instead of failing the question.
 """
 
+import re
 from dataclasses import dataclass
 
 from kitzur_contracts.limits import EMBED_TEXT_MAX, RERANK_DOC_MAX, RERANK_QUERY_MAX
@@ -15,6 +16,7 @@ from app.models.lecture import Lecture
 from app.models.search_chunk import LectureChunk
 from app.search.chunk import cosine_similarity, unpack_vector
 from app.search.embeddings import embed_missing_chunks
+from app.search.rank import token_pattern
 
 # A search result: (lecture_id, seg_index).
 Key = tuple[int, int]
@@ -75,7 +77,8 @@ def refine(ctx: SearchContext, ranked: list[Key]) -> list[Key]:
         return ranked
     lectures: dict[int, Lecture] = {}
     lexical_rank = {key: rank for rank, key in enumerate(ranked)}
-    dense = [_representative(ctx, lectures, c, lexical_rank) for c in chunks]
+    patterns = tuple(token_pattern(word) for word in ctx.words)
+    dense = [_representative(ctx, lectures, c, lexical_rank, patterns) for c in chunks]
     return _rerank(ctx, fuse([ranked, dense]))
 
 
@@ -107,7 +110,7 @@ def _dense_chunks(ctx: SearchContext) -> list[LectureChunk]:
     vector = probe.vectors[0]
     scored = [
         (cosine_similarity(vector, unpack_vector(chunk.embedding)), chunk)
-        for chunk in ctx.session.exec(stmt)
+        for chunk in ctx.session.exec(stmt.execution_options(populate_existing=True))
         if chunk.embedding is not None
     ]
     scored.sort(key=lambda pair: -pair[0])
@@ -129,6 +132,7 @@ def _representative(
     lectures: dict[int, Lecture],
     chunk: LectureChunk,
     lexical_rank: dict[Key, int],
+    patterns: tuple[re.Pattern[str], ...],
 ) -> Key:
     """Pick the segment that stands for a dense chunk in the results.
 
@@ -143,7 +147,7 @@ def _representative(
     lecture = _lecture(ctx.session, lectures, chunk.lecture_id)
     best, best_count = start, 0
     for index, seg in enumerate(lecture.segments[start : end + 1] if lecture else [], start):
-        count = sum(word in seg.text.lower() for word in ctx.words)
+        count = sum(pattern.search(seg.text) is not None for pattern in patterns)
         if count > best_count:
             best, best_count = index, count
     return chunk.lecture_id, best
@@ -177,13 +181,16 @@ def _rerank(ctx: SearchContext, ranked: list[Key]) -> list[Key]:
     """
     pool = ranked[:RERANK_POOL]
     docs = [_context(ctx.session, key)[:RERANK_DOC_MAX] for key in pool]
-    if not pool or not all(docs):
+    pairs = [(key, doc) for key, doc in zip(pool, docs, strict=True) if doc]
+    if not pairs:
         return ranked
+    live_keys = [key for key, _ in pairs]
+    live_docs = [doc for _, doc in pairs]
     try:
-        reply = ctx.ai.rerank_documents(ctx.query[:RERANK_QUERY_MAX], docs)
+        reply = ctx.ai.rerank_documents(ctx.query[:RERANK_QUERY_MAX], live_docs)
     except AIServiceUnavailable, AIServiceBadOutput:
         return ranked
     if not reply.enabled:
         return ranked
-    order = sorted(range(len(pool)), key=lambda i: -reply.scores[i])
-    return [pool[i] for i in order if reply.scores[i] >= RERANK_MIN_SCORE]
+    order = sorted(range(len(live_keys)), key=lambda i: -reply.scores[i])
+    return [live_keys[i] for i in order if reply.scores[i] >= RERANK_MIN_SCORE]

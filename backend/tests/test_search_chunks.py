@@ -113,6 +113,60 @@ def test_pack_unpack_vector_and_cosine_similarity() -> None:
     assert cosine_similarity([1.0, 2.0], [1.0]) == 0.0
 
 
+@pytest.mark.parametrize(
+    "bad_vector",
+    [[float("nan"), 1.0], [float("inf"), 0.0], [float("-inf"), 0.0], [1e39, 0.0], [-1e39, 1.0]],
+)
+def test_pack_vector_rejects_non_finite_and_float32_overflow(bad_vector: list[float]) -> None:
+    """Packing NaN, infinity or float64 values that overflow float32 raises ValueError."""
+    with pytest.raises(ValueError):
+        pack_vector(bad_vector)
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ([float("nan"), 1.0], [1.0, 1.0]),
+        ([float("inf"), 1.0], [1.0, 1.0]),
+        ([float("inf"), float("-inf")], [1.0, 1.0]),
+        ([1e200, 1e200], [1e200, -1e200]),
+    ],
+)
+def test_cosine_similarity_returns_zero_on_non_finite_inputs(
+    a: list[float], b: list[float]
+) -> None:
+    """Non-finite inputs and float overflows return 0.0 and never NaN."""
+    score = cosine_similarity(a, b)
+    assert score == 0.0
+    assert math.isfinite(score)
+
+
+def test_representative_uses_word_boundary_for_short_ascii(
+    client: TestClient, course_id: int
+) -> None:
+    """Short ASCII tokens like 'dp' do not substring-match 'endpoint' in dense representative."""
+    from app.search.hybrid import SearchContext, _representative
+    from app.search.rank import token_pattern
+    from tests.fake_ai import SearchAI, fake
+
+    engine = engine_of(client)
+    lec = add_lecture(
+        engine,
+        course_id,
+        ["intro segment", "configure the endpoint url", "solving with dp table"],
+        title="DP",
+    )
+    chunk = _chunk_rows(engine, lec)[0]
+    ai = fake(SearchAI())
+    try:
+        with Session(engine) as session:
+            ctx = SearchContext(session, ai, course_id, lec, "dp", ("dp",))
+            key = _representative(ctx, {}, chunk, {}, (token_pattern("dp"),))
+        assert key == (lec, 2)
+    finally:
+        ai.close()
+
+
 def test_deleting_lecture_or_course_removes_chunks(client: TestClient, course_id: int) -> None:
     """API delete and SQL ON DELETE CASCADE both remove ``lecturechunk`` rows."""
     engine = engine_of(client)
