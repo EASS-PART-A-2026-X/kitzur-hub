@@ -10,8 +10,16 @@ from pydantic import TypeAdapter
 
 from app import messages
 from app.agents.exam_solve import solve_agent
-from app.offline_exam_drafts import OFFLINE_EXAMS, offline_draft
-from tests.exam_helpers import CUSTOM, assert_progress_then_result, kinds, scripted, stream_events
+from app.offline_exam_data import OFFLINE_EXAMS
+from app.offline_exam_drafts import offline_draft
+from tests.helpers import (
+    CUSTOM,
+    assert_progress_then_result,
+    failing_model,
+    kinds,
+    scripted,
+    stream_events,
+)
 
 EVENTS = TypeAdapter(SolvePartsStreamEvent)
 PATH = "/exams/solve-parts"
@@ -59,6 +67,17 @@ TWO_TARGETS = {**BODY, "target_part_ids": ["p1", "p2"]}
 MISSING = {"answers": VALID["answers"][:1]}
 # The contract accepts it; the part check does not: p1 has only three options.
 BAD_INDEX = {"answers": [{**VALID["answers"][0], "chosen_index": 3}, VALID["answers"][1]]}
+# The contract accepts it; the part check does not: p2 takes a number, not a sequence.
+BAD_FORMAT = {
+    "answers": [
+        VALID["answers"][0],
+        {
+            "part_id": "p2",
+            "answer_type": "final",
+            "final_key": {"format": "sequence", "items": ["3"]},
+        },
+    ]
+}
 
 
 def solve(client: TestClient, request: dict) -> list[dict]:
@@ -119,6 +138,7 @@ def test_offline_double_solve_agrees_with_the_generic_draft(client: TestClient) 
     [
         (MISSING, "answer exactly the target parts ['p1', 'p2']; you answered ['p1']"),
         (BAD_INDEX, "part p1: chosen_index must be below 3"),
+        (BAD_FORMAT, "part p2: final_key must be in the number format"),
     ],
 )
 def test_bad_answers_trigger_one_validator_retry(
@@ -171,3 +191,12 @@ def test_repeated_target_is_422(client: TestClient) -> None:
     response = client.post(PATH, json={**BODY, "target_part_ids": ["p1", "p1"]})
 
     assert response.status_code == 422
+
+
+def test_model_failure_is_a_provider_error(client: TestClient) -> None:
+    """A model or network fault ends the stream with a retryable provider error."""
+    with solve_agent.override(model=failing_model(RuntimeError("provider down"))):
+        events = solve(client, TWO_TARGETS)
+
+    assert [event["type"] for event in events] == ["started", "error"]
+    assert events[-1] == {"type": "error", "detail": messages.RUN_FAILED, "code": "provider"}

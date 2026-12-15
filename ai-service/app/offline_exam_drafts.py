@@ -1,12 +1,10 @@
-"""The keyless offline models of the mock exam agents: demo questions and agreeing solutions.
+"""The keyless offline models of the mock exam agents: finished drafts and agreeing solutions.
 
-For the four demo template questions the offline model returns hand-written Algorithms 1 variants
-(``offline_exams.json``) whose solver bundles have one right answer each. Any other template
-question gets a generic draft built from its structure, so pipeline tests can use any template.
+A demo template question gets its hand-written variant, any other one the generic draft. The
+streams set the typed request of each run in a context variable that the models read here.
 """
 
-from dataclasses import dataclass, field
-from pathlib import Path
+from contextvars import ContextVar
 
 from kitzur_contracts.exam_stream import (
     ExamExcerpt,
@@ -14,194 +12,21 @@ from kitzur_contracts.exam_stream import (
     ParentQuestionContext,
     SolvePartsRequest,
 )
-from kitzur_contracts.final_keys import FinalFormat, FinalKey
 from kitzur_contracts.limits import MAX_STIMULI
 from kitzur_contracts.mock_exams import GeneratedQuestionDraft, SolvedPartAnswer, SolvePartsDraft
-from kitzur_contracts.questions import AnswerType, PartGrounding, PartSpec, RubricItem
-from kitzur_contracts.solver_inputs import SolverInput
-from kitzur_contracts.stimuli import FORBID
-from kitzur_contracts.templates import (
-    ExamTemplateSpec,
-    SolverKind,
-    TemplatePart,
-    TemplateQuestion,
-    template_leaf_parts,
-)
-from pydantic import BaseModel
+from kitzur_contracts.questions import AnswerType, PartGrounding, PartSpec
+from kitzur_contracts.quotes import clip_quote
+from pydantic_ai.messages import ModelMessage
 
-from app import exam_prompts
+from app import messages
 from app.exam_shapes import public_leaves, question_shape
-from app.offline import OFFLINE_TEMPLATE_ARGS
+from app.offline_exam_data import CORRECT_OPTION, DEMO_QUESTIONS, OFFLINE_EXAMS
+from app.offline_generic_draft import generic_draft
 
-# A rubric's points are split in steps of half a point, the finest the demo exam uses.
-RUBRIC_POINT_STEP = 0.5
-# A grounding quote short enough to read in a "rewatch" link, cut at a word boundary.
-OFFLINE_QUOTE_CHARS = 80
-WORD_BREAK = " "
-# A generic draft names each solver bundle by its instance kind, so both knapsack parts share one.
-OFFLINE_BUNDLE_ID = "b_{kind}"
-RUBRIC_ITEM_ID = "r{number}"
-CORRECT_OPTION = 0
-
-
-class SolverExample(BaseModel):
-    """A solver instance with one right answer, and that answer."""
-
-    model_config = FORBID
-
-    bundle: SolverInput
-    key: FinalKey
-
-
-class OfflineExamData(BaseModel):
-    """The offline model's data: demo drafts, traversal examples and generic final keys."""
-
-    model_config = FORBID
-
-    drafts: dict[str, GeneratedQuestionDraft]
-    traversals: dict[SolverKind, SolverExample]
-    final_keys: dict[FinalFormat, FinalKey]
-
-
-# Validated once at import, so a broken file fails the service at startup, not mid-stream.
-OFFLINE_EXAMS = OfflineExamData.model_validate_json(
-    Path(__file__).with_name("offline_exams.json").read_text(encoding="utf-8")
+GENERATE_REQUEST: ContextVar[GenerateQuestionRequest | None] = ContextVar(
+    "generate_request", default=None
 )
-DEMO_QUESTIONS = {
-    question.id: question
-    for question in ExamTemplateSpec.model_validate_json(OFFLINE_TEMPLATE_ARGS).questions
-}
-
-
-def _demo_examples() -> dict[SolverKind, SolverExample]:
-    """Collect one checked example per solver kind from the demo drafts and the traversals.
-
-    Returns:
-        The example each generic solver part reuses.
-    """
-    examples = dict(OFFLINE_EXAMS.traversals)
-    for question_id, question in DEMO_QUESTIONS.items():
-        draft = OFFLINE_EXAMS.drafts[question_id]
-        leaves = {leaf.id: leaf for part in draft.parts for leaf in (part.sub_parts or [part])}
-        for leaf in template_leaf_parts(question.parts):
-            key = leaves[leaf.id].final_key
-            if leaf.solver_kind != SolverKind.NONE and key is not None:
-                bundle = draft.solver_bundles[draft.part_solvers[leaf.id]]
-                examples[leaf.solver_kind] = SolverExample(bundle=bundle, key=key)
-    return examples
-
-
-SOLVER_EXAMPLES = _demo_examples()
-
-
-def split_points(total: float, count: int = len(exam_prompts.OFFLINE_RUBRIC_TEXTS)) -> list[float]:
-    """Split a part's points into rubric item points that add up exactly.
-
-    Args:
-        total: The part's points.
-        count: How many items to aim for.
-
-    Returns:
-        ``count`` positive points (the last one takes the rest), or one item when too small.
-    """
-    step = int(total / RUBRIC_POINT_STEP) // count * RUBRIC_POINT_STEP
-    if step <= 0:
-        return [total]
-    return [step] * (count - 1) + [total - step * (count - 1)]
-
-
-@dataclass
-class _Bundles:
-    """The solver bundles a generic draft collects while its parts are built."""
-
-    solver_bundles: dict[str, SolverInput] = field(default_factory=dict)
-    part_solvers: dict[str, str] = field(default_factory=dict)
-
-
-def _rubric(points: float) -> list[RubricItem]:
-    """Build the generic rubric items of a part worth ``points``."""
-    # A part too small to split gets one item, so the texts may outnumber the points.
-    pairs = zip(exam_prompts.OFFLINE_RUBRIC_TEXTS, split_points(points), strict=False)
-    return [
-        RubricItem(id=RUBRIC_ITEM_ID.format(number=number), text=text, points=item_points)
-        for number, (text, item_points) in enumerate(pairs, start=1)
-    ]
-
-
-def _final_key(part: TemplatePart, bundles: _Bundles) -> FinalKey:
-    """Return a final leaf's key, registering the solver example it is solved on."""
-    if part.solver_kind == SolverKind.NONE:
-        return OFFLINE_EXAMS.final_keys[part.final_format or FinalFormat.NUMBER]
-    example = SOLVER_EXAMPLES[part.solver_kind]
-    bundle_id = OFFLINE_BUNDLE_ID.format(kind=example.bundle.kind)
-    bundles.solver_bundles[bundle_id] = example.bundle
-    bundles.part_solvers[part.id] = bundle_id
-    return example.key
-
-
-def _generic_part(part: TemplatePart, bundles: _Bundles) -> PartSpec:
-    """Build one generic part (and its sub-parts) matching the template part's structure."""
-    fields: dict[str, object] = {
-        "id": part.id,
-        "label": part.label,
-        "points": part.points,
-        "prompt": exam_prompts.OFFLINE_PART_PROMPT.format(label=part.label),
-        "answer_type": part.answer_type,
-    }
-    match part.answer_type:
-        case AnswerType.CHOICE:
-            fields["options"] = list(exam_prompts.OFFLINE_CHOICE_OPTIONS)
-            fields["correct_index"] = CORRECT_OPTION
-        case AnswerType.RUBRIC:
-            fields["model_solution"] = exam_prompts.OFFLINE_MODEL_SOLUTION
-            fields["rubric"] = _rubric(part.points)
-        case AnswerType.FINAL:
-            fields["final_format"] = part.final_format
-            fields["final_key"] = _final_key(part, bundles)
-            fields["explanation"] = exam_prompts.OFFLINE_EXPLANATION
-            if part.id in bundles.part_solvers:
-                fields["stimulus_refs"] = [bundles.part_solvers[part.id]]
-        case None:
-            fields["sub_parts"] = [_generic_part(sub, bundles) for sub in part.sub_parts]
-    return PartSpec.model_validate(fields)
-
-
-def generic_draft(question: TemplateQuestion) -> GeneratedQuestionDraft:
-    """Build a valid draft for any template question from its structure alone.
-
-    Args:
-        question: The template question.
-
-    Returns:
-        A draft with the template's parts, tie-free solver bundles and matching keys.
-    """
-    bundles = _Bundles()
-    parts = [_generic_part(part, bundles) for part in question.parts]
-    return GeneratedQuestionDraft(
-        prompt=exam_prompts.OFFLINE_QUESTION_PROMPT.format(topic=question.topic),
-        topic=question.topic,
-        choose_k=question.choose_k,
-        solver_bundles=bundles.solver_bundles,
-        part_solvers=bundles.part_solvers,
-        parts=parts,
-    )
-
-
-def grounding_quote(text: str) -> str | None:
-    """Cut a verbatim quote of at most ``OFFLINE_QUOTE_CHARS`` from the start of an excerpt.
-
-    Args:
-        text: The excerpt text.
-
-    Returns:
-        A non-empty prefix of the text ending at a word boundary, or None for a blank text.
-    """
-    text = text.strip()
-    if len(text) <= OFFLINE_QUOTE_CHARS:
-        return text or None
-    head = text[:OFFLINE_QUOTE_CHARS]
-    cut = head.rfind(WORD_BREAK)
-    return (head[:cut] if cut > 0 else head).rstrip()
+SOLVE_REQUEST: ContextVar[SolvePartsRequest | None] = ContextVar("solve_request", default=None)
 
 
 def _grounded(part: PartSpec, grounding: PartGrounding) -> PartSpec:
@@ -236,8 +61,8 @@ def finish_draft(
     if parent is not None and parent.stimuli:
         parts[0] = _with_parent(parts[0], parent)
     first: ExamExcerpt | None = request.excerpts[0] if request.excerpts else None
-    quote = grounding_quote(first.text) if first is not None else None
-    if first is not None and quote is not None:
+    quote = clip_quote(" ".join(first.text.split())) if first is not None else ""
+    if first is not None and quote:
         grounding = PartGrounding(
             lecture_id=first.lecture_id,
             segment_index=first.segment_index,
@@ -291,3 +116,39 @@ def offline_solution(request: SolvePartsRequest) -> SolvePartsDraft:
                 SolvedPartAnswer(part_id=part_id, answer_type=AnswerType.FINAL, final_key=key)
             )
     return SolvePartsDraft(answers=answers)
+
+
+def offline_generate_args(_messages: list[ModelMessage]) -> str:
+    """Serialize the offline draft for the running request as output tool arguments.
+
+    Args:
+        _messages: The messages sent to the model so far (the draft comes from the request).
+
+    Returns:
+        The draft as a JSON object string.
+
+    Raises:
+        RuntimeError: No generation request is running in this context.
+    """
+    request = GENERATE_REQUEST.get()
+    if request is None:
+        raise RuntimeError(messages.NO_REQUEST)
+    return offline_draft(request).model_dump_json()
+
+
+def offline_solve_args(_messages: list[ModelMessage]) -> str:
+    """Serialize the offline solution for the running request as output tool arguments.
+
+    Args:
+        _messages: The messages sent to the model so far (the answers come from the request).
+
+    Returns:
+        The answers as a JSON object string.
+
+    Raises:
+        RuntimeError: No solve request is running in this context.
+    """
+    request = SOLVE_REQUEST.get()
+    if request is None:
+        raise RuntimeError(messages.NO_REQUEST)
+    return offline_solution(request).model_dump_json()

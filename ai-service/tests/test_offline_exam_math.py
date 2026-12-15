@@ -4,13 +4,14 @@ These brute-force checks share no code with the backend solvers, so a wrong demo
 tie (which the backend would reject) fails here first.
 """
 
-import re
+import math
 from fractions import Fraction
 from itertools import combinations
-from pathlib import Path
 
 import pytest
 from kitzur_contracts.final_keys import EdgeListFinalKey, NumberFinalKey, SequenceFinalKey
+from kitzur_contracts.limits import EXAM_RUBRIC_ITEMS_MIN
+from kitzur_contracts.questions import POINTS_TOLERANCE
 from kitzur_contracts.solver_inputs import (
     BfsSolverInput,
     DfsSolverInput,
@@ -22,15 +23,8 @@ from kitzur_contracts.solver_inputs import (
 )
 from kitzur_contracts.templates import SolverKind
 
-from app.offline_exam_drafts import OFFLINE_EXAMS, SOLVER_EXAMPLES, grounding_quote, split_points
-
-PAST_EXAM = (
-    Path(__file__).resolve().parents[2]
-    / "backend/app/seed_data/algorithms1/alg-2026-sem-b-moed-a.txt"
-)
-NGRAM = 5
-# The backend rejects a question whose 5-grams overlap a past exam more than this.
-NO_COPY_OVERLAP_MAX = 0.45
+from app.offline_exam_data import SOLVER_EXAMPLES
+from app.offline_generic_draft import split_points
 
 
 def example[T](kind: SolverKind, model: type[T]) -> tuple[T, object]:
@@ -172,42 +166,29 @@ def test_traversal_orders() -> None:
     assert dfs_key.items == seen
 
 
-def _ngrams(text: str) -> set[tuple[str, ...]]:
-    """Return the word 5-grams of a text, punctuation dropped."""
-    words = re.findall(r"\w+", text)
-    return {tuple(words[i : i + NGRAM]) for i in range(len(words) - NGRAM + 1)}
-
-
-@pytest.mark.parametrize("question_id", ["q1", "q2", "q3", "q4"])
-def test_demo_questions_do_not_copy_the_past_exam(question_id: str) -> None:
-    """Few of a demo question's 5-grams appear in the seeded past exam."""
-    draft = OFFLINE_EXAMS.drafts[question_id]
-    texts = [draft.prompt, *(item.prompt or "" for p in draft.parts for item in (p, *p.sub_parts))]
-    grams = _ngrams(" ".join(texts))
-    copied = grams & _ngrams(PAST_EXAM.read_text(encoding="utf-8"))
-
-    assert len(copied) / len(grams) < NO_COPY_OVERLAP_MAX / 4
-
-
 @pytest.mark.parametrize(
     ("points", "expected"),
-    [(5, [1.5, 1.5, 2.0]), (10, [3.0, 3.0, 4.0]), (4.5, [1.5, 1.5, 1.5]), (1, [1])],
-)
-def test_rubric_points_add_up(points: float, expected: list[float]) -> None:
-    """Generic rubric items are positive halves that add up to the part's points."""
-    assert split_points(points) == expected
-    assert sum(expected) == points
-
-
-@pytest.mark.parametrize(
-    ("text", "quote"),
     [
-        ("  קצר  ", "קצר"),
-        ("מילה " * 30, ("מילה " * 16).strip()),
-        ("א" * 100, "א" * 80),
-        ("   ", None),
+        (5, [1.5, 1.5, 2.0]),
+        (10, [3.0, 3.0, 4.0]),
+        (4.5, [1.5, 1.5, 1.5]),
+        (1, [0.25, 0.25, 0.5]),
+        (0.5, [0.16, 0.16, 0.18]),
     ],
 )
-def test_grounding_quote_is_a_trimmed_prefix(text: str, quote: str | None) -> None:
-    """The offline quote is a verbatim prefix of at most 80 characters, cut between words."""
-    assert grounding_quote(text) == quote
+def test_rubric_points_add_up(points: float, expected: list[float]) -> None:
+    """Generic rubric items are three positive shares in the coarsest step that fits."""
+    split = split_points(points)
+
+    assert split == pytest.approx(expected)
+    assert math.isclose(sum(split), points, abs_tol=POINTS_TOLERANCE)
+
+
+@pytest.mark.parametrize("points", [1.0, 0.5, 0.25, 0.02, 0.001])
+def test_tiny_rubric_points_still_split_into_three_positive_items(points: float) -> None:
+    """A part worth less than 1.5 points still gets a full rubric that adds up."""
+    split = split_points(points)
+
+    assert len(split) == EXAM_RUBRIC_ITEMS_MIN
+    assert all(share > 0 for share in split)
+    assert math.isclose(sum(split), points, abs_tol=POINTS_TOLERANCE)

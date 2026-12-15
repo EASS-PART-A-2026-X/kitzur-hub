@@ -1,6 +1,6 @@
-"""The keyless offline models: answer from the given excerpts, or return the demo template."""
+"""The keyless offline models: one function model factory, the lecture answer and demo template."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
 from kitzur_contracts.ai_stream import CitationOutput, LectureAnswerOutput
@@ -13,7 +13,8 @@ from pydantic_ai.messages import (
     ToolCallPart,
     UserPromptPart,
 )
-from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls
+from pydantic_ai.models import Model
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 
 from app.prompts import (
     EXCERPT_LINE_PATTERN,
@@ -21,6 +22,7 @@ from app.prompts import (
     OFFLINE_LECTURE_ANSWER,
     OFFLINE_UNSUPPORTED_MARKER,
 )
+from app.settings import OFFLINE_MODEL, get_settings
 
 # Small enough that the keyless demo streams several progress events per answer.
 OFFLINE_CHUNK_CHARS = 40
@@ -73,8 +75,8 @@ def first_user_prompt(messages: list[ModelMessage]) -> str:
     return ""
 
 
-def _offline_args(messages: list[ModelMessage]) -> str:
-    """Serialize the offline answer as output tool arguments.
+def offline_lecture_args(messages: list[ModelMessage]) -> str:
+    """Serialize the offline lecture answer as output tool arguments.
 
     Args:
         messages: The messages sent to the model so far.
@@ -85,17 +87,16 @@ def _offline_args(messages: list[ModelMessage]) -> str:
     return _offline_output(first_user_prompt(messages)).model_dump_json()
 
 
-def offline_respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-    """Answer a non-streamed request by calling the output tool once.
+def offline_template_args(_messages: list[ModelMessage]) -> str:
+    """Return the demo template as output tool arguments.
 
     Args:
-        messages: The messages sent to the model so far.
-        info: The agent's tools, including the output tool.
+        _messages: The messages sent to the model so far (the demo ignores the exams).
 
     Returns:
-        A response holding a single output tool call.
+        The template as a JSON object string.
     """
-    return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, _offline_args(messages))])
+    return OFFLINE_TEMPLATE_ARGS
 
 
 async def chunked_call(args: str, info: AgentInfo) -> AsyncIterator[DeltaToolCalls]:
@@ -113,46 +114,31 @@ async def chunked_call(args: str, info: AgentInfo) -> AsyncIterator[DeltaToolCal
         yield {0: DeltaToolCall(json_args=args[start : start + OFFLINE_CHUNK_CHARS])}
 
 
-async def offline_stream(
-    messages: list[ModelMessage], info: AgentInfo
-) -> AsyncIterator[DeltaToolCalls]:
-    """Stream the offline lecture answer as an output tool call.
+def offline_model(build_args: Callable[[list[ModelMessage]], str]) -> Model | str:
+    """Return the configured model, or a keyless function model when ``AI_MODEL`` is offline.
+
+    Developer note: ``TestModel`` fills every string with "a", which no validator here accepts,
+    so the keyless demo calls the output tool with real arguments instead.
 
     Args:
-        messages: The messages sent to the model so far.
-        info: The agent's tools, including the output tool.
-
-    Yields:
-        Tool call deltas of the answer.
-    """
-    async for delta in chunked_call(_offline_args(messages), info):
-        yield delta
-
-
-def offline_template_respond(_messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-    """Return the demo template in one non-streamed output tool call.
-
-    Args:
-        _messages: The messages sent to the model so far (the demo ignores the exams).
-        info: The agent's tools, including the output tool.
+        build_args: Builds the output tool arguments, as a JSON object string, from the messages.
 
     Returns:
-        A response holding a single output tool call.
+        A ``FunctionModel`` that calls the output tool once (streamed in chunks), or the
+        configured model name.
     """
-    return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, OFFLINE_TEMPLATE_ARGS)])
+    if get_settings().ai_model != OFFLINE_MODEL:
+        return get_settings().ai_model
 
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        """Answer a non-streamed request with a single output tool call."""
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, build_args(messages))])
 
-async def offline_template_stream(
-    _messages: list[ModelMessage], info: AgentInfo
-) -> AsyncIterator[DeltaToolCalls]:
-    """Stream the demo template as an output tool call.
+    async def stream(
+        messages: list[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[DeltaToolCalls]:
+        """Stream the output tool call in chunks."""
+        async for delta in chunked_call(build_args(messages), info):
+            yield delta
 
-    Args:
-        _messages: The messages sent to the model so far (the demo ignores the exams).
-        info: The agent's tools, including the output tool.
-
-    Yields:
-        Tool call deltas of the template.
-    """
-    async for delta in chunked_call(OFFLINE_TEMPLATE_ARGS, info):
-        yield delta
+    return FunctionModel(respond, stream_function=stream, model_name=OFFLINE_MODEL)

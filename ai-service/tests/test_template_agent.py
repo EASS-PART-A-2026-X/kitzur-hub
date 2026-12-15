@@ -1,22 +1,20 @@
 """POST /templates/extract: the NDJSON contract and template validation, run with fake models."""
 
 import json
-from collections.abc import AsyncIterator
 
 from fastapi.testclient import TestClient
+from kitzur_contracts.enums import ExamTerm
 from kitzur_contracts.template_stream import TemplateExtractRequest, TemplateStreamEvent
 from kitzur_contracts.templates import SolverKind, template_leaf_parts, template_total_points
 from pydantic import TypeAdapter
-from pydantic_ai.messages import ModelMessage
-from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 
 from app import messages
 from app.agents.template import template_agent
 from app.offline import OFFLINE_TEMPLATE_ARGS
-from app.prompts import template_prompt
+from app.prompts import EXAM_TERM_LABELS, template_prompt
+from tests.helpers import failing_model, kinds, scripted, stream_events
 
 EVENTS = TypeAdapter(TemplateStreamEvent)
-CHUNK = 50
 VALID = json.loads(OFFLINE_TEMPLATE_ARGS)
 # Points the questions can earn before the cap: 30 + 25 + 20 + 30.
 DEMO_TOTAL = 105
@@ -48,46 +46,9 @@ BODY = {
 }
 
 
-def scripted(*outputs: dict) -> FunctionModel:
-    """Build a streaming fake model that returns the given outputs, one per request.
-
-    Args:
-        *outputs: The output tool arguments for each successive model request.
-
-    Returns:
-        A ``FunctionModel`` that streams each output in chunks.
-    """
-    queue = list(outputs)
-
-    async def stream(
-        _messages: list[ModelMessage], info: AgentInfo
-    ) -> AsyncIterator[DeltaToolCalls]:
-        """Stream the next scripted output as output tool call deltas."""
-        args = json.dumps(queue.pop(0), ensure_ascii=False)
-        yield {0: DeltaToolCall(name=info.output_tools[0].name)}
-        for start in range(0, len(args), CHUNK):
-            yield {0: DeltaToolCall(json_args=args[start : start + CHUNK])}
-
-    return FunctionModel(stream_function=stream)
-
-
 def events(client: TestClient, body: dict = BODY) -> list[dict]:
-    """Post an extraction request and return every stream event, validated against the contract.
-
-    Args:
-        client: Test client for the AI service.
-        body: The request body.
-
-    Returns:
-        The decoded events in stream order.
-    """
-    response = client.post("/templates/extract", json=body)
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("application/x-ndjson")
-    lines = response.text.splitlines()
-    for raw in lines:
-        EVENTS.validate_json(raw)
-    return [json.loads(raw) for raw in lines]
+    """Post an extraction request and return its decoded events."""
+    return stream_events(client, "/templates/extract", body, EVENTS)
 
 
 def test_offline_model_streams_the_demo_template(client: TestClient) -> None:
@@ -129,12 +90,7 @@ def test_exhausted_retries_end_with_a_validation_error(client: TestClient) -> No
     with template_agent.override(model=scripted(BROKEN, BROKEN, BROKEN)):
         stream = events(client)
 
-    assert [e["type"] for e in stream if e["type"] != "progress"] == [
-        "started",
-        "validator_retry",
-        "validator_retry",
-        "error",
-    ]
+    assert kinds(stream) == ["started", "validator_retry", "validator_retry", "error"]
     assert stream[-1] == {
         "type": "error",
         "detail": messages.OUTPUT_VALIDATION_FAILED,
@@ -144,19 +100,11 @@ def test_exhausted_retries_end_with_a_validation_error(client: TestClient) -> No
 
 def test_model_failure_is_a_provider_error(client: TestClient) -> None:
     """A model or network fault ends the stream with a retryable provider error."""
+    with template_agent.override(model=failing_model(RuntimeError("provider down"))):
+        stream = events(client)
 
-    async def stream(
-        _messages: list[ModelMessage], _info: AgentInfo
-    ) -> AsyncIterator[DeltaToolCalls]:
-        """Fail like a provider outage."""
-        raise RuntimeError("provider down")
-        yield {}
-
-    with template_agent.override(model=FunctionModel(stream_function=stream)):
-        stream_events = events(client)
-
-    assert [e["type"] for e in stream_events] == ["started", "error"]
-    assert stream_events[-1] == {"type": "error", "detail": messages.RUN_FAILED, "code": "provider"}
+    assert [e["type"] for e in stream] == ["started", "error"]
+    assert stream[-1] == {"type": "error", "detail": messages.RUN_FAILED, "code": "provider"}
 
 
 def test_prompt_lists_exams_newest_first_with_weights() -> None:
@@ -164,9 +112,15 @@ def test_prompt_lists_exams_newest_first_with_weights() -> None:
     prompt = template_prompt(TemplateExtractRequest.model_validate(BODY))
 
     assert prompt.startswith("קורס: אלגוריתמים 1\n\n")
-    newest = prompt.index("מבחן 1: 2026-b-a.txt | שנה: 2026 | מועד: sem_b_moed_a | משקל: 1.0")
+    newest = prompt.index("מבחן 1: 2026-b-a.txt | שנה: 2026 | מועד: סמסטר ב, מועד א | משקל: 1.0")
     older = prompt.index("מבחן 2: old.txt | שנה: לא ידוע | מועד: לא ידוע | משקל: 0.5")
     assert newest < older
+    assert "sem_b_moed_a" not in prompt
+
+
+def test_every_exam_term_has_a_hebrew_label() -> None:
+    """A new term in the contract cannot reach the prompt as its English identifier."""
+    assert EXAM_TERM_LABELS.keys() == set(ExamTerm)
 
 
 def test_empty_exam_list_is_422(client: TestClient) -> None:

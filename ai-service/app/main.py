@@ -9,12 +9,13 @@ from kitzur_contracts.ai_stream import (
 from kitzur_contracts.exam_stream import GenerateQuestionRequest, SolvePartsRequest
 from kitzur_contracts.template_stream import TemplateExtractRequest
 
-from app.exam_streams import generate_question_events, solve_parts_events
 from app.settings import APP_VERSION
 from app.streams import (
     NDJSON,
     general_answer_events,
+    generate_question_events,
     lecture_answer_events,
+    solve_parts_events,
     template_extract_events,
 )
 

@@ -1,4 +1,4 @@
-"""Shared helpers of the mock exam agent tests: scripted models and stream decoding."""
+"""Shared test helpers: scripted streaming models, NDJSON stream decoding and a custom template."""
 
 import json
 from collections.abc import AsyncIterator
@@ -55,11 +55,12 @@ CUSTOM = {
 }
 
 
-def scripted(*outputs: dict) -> FunctionModel:
+def scripted(*outputs: dict, chunk: int = CHUNK) -> FunctionModel:
     """Build a streaming fake model that returns the given outputs, one per request.
 
     Args:
         *outputs: The output tool arguments for each successive model request.
+        chunk: Characters per streamed piece of the arguments.
 
     Returns:
         A ``FunctionModel`` that streams each output in chunks.
@@ -72,8 +73,28 @@ def scripted(*outputs: dict) -> FunctionModel:
         """Stream the next scripted output as output tool call deltas."""
         args = json.dumps(queue.pop(0), ensure_ascii=False)
         yield {0: DeltaToolCall(name=info.output_tools[0].name)}
-        for start in range(0, len(args), CHUNK):
-            yield {0: DeltaToolCall(json_args=args[start : start + CHUNK])}
+        for start in range(0, len(args), chunk):
+            yield {0: DeltaToolCall(json_args=args[start : start + chunk])}
+
+    return FunctionModel(stream_function=stream)
+
+
+def failing_model(error: Exception) -> FunctionModel:
+    """Build a streaming fake model whose every request raises ``error``.
+
+    Args:
+        error: The exception to raise, such as a provider outage.
+
+    Returns:
+        A ``FunctionModel`` that fails before streaming anything.
+    """
+
+    async def stream(
+        _messages: list[ModelMessage], _info: AgentInfo
+    ) -> AsyncIterator[DeltaToolCalls]:
+        """Fail like the given provider fault."""
+        raise error
+        yield {}
 
     return FunctionModel(stream_function=stream)
 

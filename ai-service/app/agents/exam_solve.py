@@ -7,14 +7,14 @@ from kitzur_contracts.exam_stream import SolvePartsRequest
 from kitzur_contracts.mock_exams import SolvedPartAnswer, SolvePartsDraft
 from kitzur_contracts.questions import PartPublic
 from pydantic_ai import Agent, ModelRetry, RunContext
-from pydantic_ai.models import Model
-from pydantic_ai.models.function import FunctionModel
 
 from app import exam_prompts
 from app.exam_shapes import public_leaves
-from app.offline_exams import offline_solve_respond, offline_solve_stream
-from app.settings import EXAM_SOLVE_MAX_TOKENS, OFFLINE_MODEL, build_model_settings, get_settings
+from app.offline import offline_model
+from app.offline_exam_drafts import offline_solve_args
+from app.settings import EXAM_SOLVE_MAX_TOKENS, build_model_settings, get_settings
 
+# Two retries: a missed target and a wrong answer shape are separate slips the model fixes in turn.
 SOLVE_RETRIES = 2
 
 
@@ -31,16 +31,8 @@ class SolveAgentDeps:
     on_retry: Callable[[str], None]
 
 
-_solve_model: Model | str = (
-    FunctionModel(
-        offline_solve_respond, stream_function=offline_solve_stream, model_name=OFFLINE_MODEL
-    )
-    if get_settings().ai_model == OFFLINE_MODEL
-    else get_settings().ai_model
-)
-
 solve_agent = Agent(
-    _solve_model,
+    offline_model(offline_solve_args),
     deps_type=SolveAgentDeps,
     output_type=SolvePartsDraft,
     instructions=exam_prompts.SOLVE_INSTRUCTIONS,

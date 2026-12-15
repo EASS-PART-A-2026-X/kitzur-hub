@@ -3,16 +3,25 @@
 import pytest
 from fastapi.testclient import TestClient
 from kitzur_contracts.exam_stream import GenerateQuestionStreamEvent
+from kitzur_contracts.limits import EXAM_RUBRIC_ITEMS_MAX, EXAM_RUBRIC_ITEMS_MIN, QUOTE_MAX
 from kitzur_contracts.mock_exams import GeneratedQuestionDraft
 from kitzur_contracts.questions import AnswerType, leaf_parts
-from kitzur_contracts.templates import SolverKind, template_leaf_parts
+from kitzur_contracts.templates import SolverKind, TemplateQuestion, template_leaf_parts
 from pydantic import TypeAdapter
 
-from app import messages
-from app.agents.exam_generate import generate_agent
+from app import exam_prompts, messages
+from app.agents.exam_generate import generate_agent, template_issues
 from app.exam_shapes import part_shape
-from app.offline_exam_drafts import DEMO_QUESTIONS, OFFLINE_EXAMS
-from tests.exam_helpers import CUSTOM, assert_progress_then_result, kinds, scripted, stream_events
+from app.offline_exam_data import DEMO_QUESTIONS, OFFLINE_EXAMS
+from app.offline_generic_draft import generic_draft
+from tests.helpers import (
+    CUSTOM,
+    assert_progress_then_result,
+    failing_model,
+    kinds,
+    scripted,
+    stream_events,
+)
 
 EVENTS = TypeAdapter(GenerateQuestionStreamEvent)
 PATH = "/exams/generate-question"
@@ -89,10 +98,10 @@ def test_offline_demo_question_follows_its_template(client: TestClient, question
         assert leaf.grounding.timestamp == EXCERPT["timestamp"]
         quote = leaf.grounding.quote or ""
         assert quote
-        assert len(quote) <= 80
+        assert len(quote) <= QUOTE_MAX
         assert quote in EXCERPT_TEXT
         if leaf.answer_type == AnswerType.RUBRIC:
-            assert 3 <= len(leaf.rubric) <= 5
+            assert EXAM_RUBRIC_ITEMS_MIN <= len(leaf.rubric) <= EXAM_RUBRIC_ITEMS_MAX
 
 
 def test_solver_questions_carry_bundles(client: TestClient) -> None:
@@ -205,3 +214,105 @@ def test_template_question_is_required(client: TestClient) -> None:
     response = client.post(PATH, json={"course_name": "קורס"})
 
     assert response.status_code == 422
+
+
+def test_model_failure_is_a_provider_error(client: TestClient) -> None:
+    """A model or network fault ends the stream with a retryable provider error."""
+    with generate_agent.override(model=failing_model(RuntimeError("provider down"))):
+        events = generate(client, body("q1"))
+
+    assert [event["type"] for event in events] == ["started", "error"]
+    assert events[-1] == {"type": "error", "detail": messages.RUN_FAILED, "code": "provider"}
+
+
+@pytest.mark.parametrize("points", [1.0, 0.5])
+def test_offline_rubric_part_under_one_and_a_half_points_passes(
+    client: TestClient, points: float
+) -> None:
+    """A rubric part too small for half-point items still gets a full rubric that is accepted."""
+    template = {
+        **CUSTOM,
+        "parts": [*CUSTOM["parts"][:-1], {**CUSTOM["parts"][-1], "points": points}],
+    }
+    events = generate(client, {"course_name": "קורס", "template_question": template})
+
+    rubric = leaf_parts(draft_of(events).parts)[-1]
+    assert kinds(events) == ["started", "result"]
+    assert len(rubric.rubric) == EXAM_RUBRIC_ITEMS_MIN
+    assert sum(item.points for item in rubric.rubric) == pytest.approx(points)
+
+
+TEMPLATE = TemplateQuestion.model_validate(CUSTOM)
+DRAFT = generic_draft(TEMPLATE)
+BFS_BUNDLE = DRAFT.solver_bundles["b_bfs"]
+SHORT_RUBRIC = DRAFT.parts[-1].model_copy(update={"rubric": DRAFT.parts[-1].rubric[:2]})
+
+
+@pytest.mark.parametrize(
+    ("template", "draft", "issue"),
+    [
+        (
+            TEMPLATE.model_copy(update={"choose_k": None}),
+            DRAFT,
+            exam_prompts.RETRY_CHOOSE_K.format(expected=None, got=2),
+        ),
+        (
+            TEMPLATE.model_copy(
+                update={"parts": [TEMPLATE.parts[0].model_copy(update={"points": 8})]}
+            ),
+            DRAFT,
+            exam_prompts.RETRY_PART_SHAPE.format(
+                expected=[part_shape(TEMPLATE.parts[0].model_copy(update={"points": 8}))],
+                got=[part_shape(part) for part in DRAFT.parts],
+            ),
+        ),
+        (
+            TEMPLATE,
+            DRAFT.model_copy(update={"part_solvers": {"c3y": "b_dfs"}}),
+            exam_prompts.RETRY_NO_BUNDLE.format(part_id="c3x", solver="bfs_order"),
+        ),
+        (
+            TEMPLATE,
+            DRAFT.model_copy(update={"part_solvers": {"c3x": "b_dfs", "c3y": "b_dfs"}}),
+            exam_prompts.RETRY_WRONG_BUNDLE.format(
+                part_id="c3x", solver="bfs_order", expected="bfs", got="dfs"
+            ),
+        ),
+        (
+            TEMPLATE,
+            DRAFT.model_copy(
+                update={
+                    "solver_bundles": {**DRAFT.solver_bundles, "b_hidden": BFS_BUNDLE},
+                    "part_solvers": {**DRAFT.part_solvers, "c3x": "b_hidden"},
+                }
+            ),
+            exam_prompts.RETRY_BUNDLE_NOT_SHOWN.format(part_id="c3x", bundle="b_hidden"),
+        ),
+        (
+            TEMPLATE,
+            DRAFT.model_copy(update={"parts": [*DRAFT.parts[:-1], SHORT_RUBRIC]}),
+            exam_prompts.RETRY_RUBRIC_SIZE.format(
+                part_id="c4", low=EXAM_RUBRIC_ITEMS_MIN, high=EXAM_RUBRIC_ITEMS_MAX, count=2
+            ),
+        ),
+    ],
+    ids=["choose-k", "part-shape", "no-bundle", "wrong-bundle", "bundle-not-shown", "rubric-size"],
+)
+def test_template_issues_name_each_break(
+    template: TemplateQuestion, draft: GeneratedQuestionDraft, issue: str
+) -> None:
+    """Each way a draft can break its template question yields its own retry reason."""
+    assert template_issues(template, draft) == [issue]
+
+
+def test_generic_draft_follows_its_template() -> None:
+    """The unbroken generic draft of the custom template has no issues."""
+    assert template_issues(TEMPLATE, DRAFT) == []
+
+
+def test_points_within_tolerance_match_the_template() -> None:
+    """A part worth 7 written as 7.0000001 still follows the template."""
+    close = DRAFT.parts[0].model_copy(update={"points": 7.0000001})
+    draft = DRAFT.model_copy(update={"parts": [close, *DRAFT.parts[1:]]})
+
+    assert template_issues(TEMPLATE, draft) == []

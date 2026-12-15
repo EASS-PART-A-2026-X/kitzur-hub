@@ -3,8 +3,9 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from kitzur_contracts.limits import EXAM_RUBRIC_ITEMS_MAX, EXAM_RUBRIC_ITEMS_MIN
 from kitzur_contracts.mock_exams import GeneratedQuestionDraft
-from kitzur_contracts.questions import AnswerType
+from kitzur_contracts.questions import AnswerType, leaf_parts
 from kitzur_contracts.solver_inputs import SOLVER_INPUT_KIND
 from kitzur_contracts.templates import (
     SolverKind,
@@ -13,19 +14,14 @@ from kitzur_contracts.templates import (
     template_leaf_parts,
 )
 from pydantic_ai import Agent, ModelRetry, RunContext
-from pydantic_ai.models import Model
-from pydantic_ai.models.function import FunctionModel
 
 from app import exam_prompts
-from app.exam_shapes import part_shape
-from app.offline_exams import offline_generate_respond, offline_generate_stream
-from app.settings import (
-    EXAM_GENERATE_MAX_TOKENS,
-    OFFLINE_MODEL,
-    build_model_settings,
-    get_settings,
-)
+from app.exam_shapes import part_shape, shapes_match
+from app.offline import offline_model
+from app.offline_exam_drafts import offline_generate_args
+from app.settings import EXAM_GENERATE_MAX_TOKENS, build_model_settings, get_settings
 
+# Two retries: a draft fixed here is far cheaper than a backend retry, which regenerates it all.
 GENERATE_RETRIES = 2
 
 
@@ -42,18 +38,8 @@ class GenerateAgentDeps:
     on_retry: Callable[[str], None]
 
 
-_generate_model: Model | str = (
-    FunctionModel(
-        offline_generate_respond,
-        stream_function=offline_generate_stream,
-        model_name=OFFLINE_MODEL,
-    )
-    if get_settings().ai_model == OFFLINE_MODEL
-    else get_settings().ai_model
-)
-
 generate_agent = Agent(
-    _generate_model,
+    offline_model(offline_generate_args),
     deps_type=GenerateAgentDeps,
     output_type=GeneratedQuestionDraft,
     instructions=exam_prompts.GENERATE_INSTRUCTIONS,
@@ -99,7 +85,7 @@ def template_issues(template: TemplateQuestion, draft: GeneratedQuestionDraft) -
         return [exam_prompts.RETRY_CHOOSE_K.format(expected=template.choose_k, got=draft.choose_k)]
     expected = [part_shape(part) for part in template.parts]
     got = [part_shape(part) for part in draft.parts]
-    if expected != got:
+    if not shapes_match(expected, got):
         return [exam_prompts.RETRY_PART_SHAPE.format(expected=expected, got=got)]
     shown = {
         sub.id: {*part.stimulus_refs, *sub.stimulus_refs}
@@ -115,14 +101,13 @@ def template_issues(template: TemplateQuestion, draft: GeneratedQuestionDraft) -
     issues += [
         exam_prompts.RETRY_RUBRIC_SIZE.format(
             part_id=leaf.id,
-            low=exam_prompts.RUBRIC_ITEMS_MIN,
-            high=exam_prompts.RUBRIC_ITEMS_TOP,
+            low=EXAM_RUBRIC_ITEMS_MIN,
+            high=EXAM_RUBRIC_ITEMS_MAX,
             count=len(leaf.rubric),
         )
-        for part in draft.parts
-        for leaf in (part.sub_parts or [part])
+        for leaf in leaf_parts(draft.parts)
         if leaf.answer_type == AnswerType.RUBRIC
-        and not exam_prompts.RUBRIC_ITEMS_MIN <= len(leaf.rubric) <= exam_prompts.RUBRIC_ITEMS_TOP
+        and not EXAM_RUBRIC_ITEMS_MIN <= len(leaf.rubric) <= EXAM_RUBRIC_ITEMS_MAX
     ]
     return issues
 
