@@ -148,3 +148,35 @@ test("a rich question draws its stimuli with real CSS and grades every answer ty
   await page.getByRole("button", { name: "שמירת הסימון" }).click();
   await expect(page.getByText("קיבלתם 10 מתוך 10 נקודות.")).toBeVisible();
 });
+
+test("a hand-built exam template saves, confirms and fits a phone screen", async ({ page }) => {
+  const course = await page.request.post("/api/courses", {
+    data: { name: `קורס תבנית ${Date.now()}`, code: "E2E", semester: "2027A" },
+  });
+  const { id } = await course.json();
+  await page.goto(`/courses/${id}`);
+  await page
+    .getByRole("navigation", { name: "הקורס" })
+    .getByRole("link", { name: "מבחנים לדוגמה" })
+    .click();
+  await expect(page).toHaveURL(`/courses/${id}/exams`);
+
+  await page.getByRole("button", { name: "צור תבנית ידנית" }).click();
+  await page.getByLabel("נושא").fill("תכנון דינמי");
+  await page.getByLabel("מה הסעיף בודק").fill("חישוב טבלת תרמיל");
+  await page.getByLabel("תקרת ניקוד").fill("10");
+  await page.getByRole("button", { name: "שמור שינויים" }).click();
+  await expect(page.getByText("טיוטה - ממתין לאישור")).toBeVisible();
+
+  await page.getByRole("button", { name: "אשר תבנית" }).click();
+  await expect(page.getByText("מאושר לשימוש")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("התבנית מאושרת ומוכנה ליצירת מבחן לדוגמה.")).toBeVisible();
+
+  // The editor wraps instead of scrolling sideways at phone width.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});

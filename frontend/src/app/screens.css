@@ -148,6 +148,7 @@
 
 .kh-row-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--kh-space-4);
 }

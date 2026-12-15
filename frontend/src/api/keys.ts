@@ -8,9 +8,13 @@ export const queryKeys = {
     list: () => [...queryKeys.courses.all, "list"] as const,
     detail: (courseId: number) => [...queryKeys.courses.all, "detail", courseId] as const,
   },
+  examTemplate: (courseId: number) =>
+    [...queryKeys.courses.all, courseId, "exam-template"] as const,
   jobs: {
     all: ["jobs"] as const,
     ask: (courseId: number) => [...queryKeys.jobs.all, "ask", courseId] as const,
+    extractTemplate: (courseId: number) =>
+      [...queryKeys.jobs.all, "extract-template", courseId] as const,
   },
   lectures: {
     all: ["lectures"] as const,

@@ -1,0 +1,106 @@
+/**
+ * Visual editor of a whole exam template: exam-level facts, rules and questions.
+ */
+import { NumberInput, Stack, UnstyledButton } from "@mantine/core";
+import { useTranslation } from "react-i18next";
+import type { ExamTemplateSpec, TemplateQuestion } from "../../api/types";
+import {
+  TEMPLATE_DURATION_MAX,
+  TEMPLATE_DURATION_MIN,
+  TEMPLATE_QUESTIONS_MAX,
+} from "../../config/exams";
+import {
+  inputValue,
+  moveItem,
+  newQuestion,
+  repairSharedRefs,
+  templateTotalPoints,
+  toNumber,
+} from "../../lib/templateEditor";
+import type { TemplateIssue } from "../../lib/templateValidation";
+import { TemplateIssueList } from "./TemplateIssueList";
+import { TemplateQuestionCard } from "./TemplateQuestionCard";
+import { TemplateRulesEditor } from "./TemplateRulesEditor";
+
+interface TemplateEditorProps {
+  spec: ExamTemplateSpec;
+  issues: readonly TemplateIssue[];
+  onChange: (spec: ExamTemplateSpec) => void;
+}
+
+/**
+ * Edit the template as a form. The total is computed from the questions (respecting
+ * `choose_k`), so the cap is always compared with what the exam can really award.
+ *
+ * @param props The draft, its issues and its change handler.
+ * @returns The editor.
+ */
+export function TemplateEditor({ spec, issues, onChange }: TemplateEditorProps) {
+  const { t } = useTranslation();
+  const { questions } = spec;
+  /** Set the questions, dropping shared-stimulus links a move or removal broke. */
+  const setQuestions = (next: TemplateQuestion[]) =>
+    onChange({ ...spec, questions: repairSharedRefs(next) });
+
+  return (
+    <Stack gap="lg">
+      <div className="kh-template-bar">
+        <NumberInput
+          label={t("exams.editor.duration")}
+          dir="auto"
+          min={TEMPLATE_DURATION_MIN}
+          max={TEMPLATE_DURATION_MAX}
+          allowDecimal={false}
+          className="kh-template-short"
+          value={inputValue(spec.duration_minutes)}
+          onChange={(value) => onChange({ ...spec, duration_minutes: toNumber(value) })}
+        />
+        <NumberInput
+          label={t("exams.editor.cap")}
+          dir="auto"
+          min={0}
+          className="kh-template-short"
+          value={inputValue(spec.cap_points)}
+          onChange={(value) => onChange({ ...spec, cap_points: toNumber(value) })}
+        />
+        <div>
+          <p className="kh-field-label">{t("exams.editor.total")}</p>
+          <p className="kh-template-total kh-num" data-testid="template-total">
+            {templateTotalPoints(spec)}
+          </p>
+        </div>
+      </div>
+      <TemplateIssueList issues={issues.filter((issue) => issue.questionId === undefined)} />
+      <TemplateRulesEditor
+        rules={spec.rules ?? []}
+        onChange={(rules) => onChange({ ...spec, rules })}
+      />
+      <h2 className="kh-eyebrow">{t("exams.editor.questions")}</h2>
+      {questions.map((question, index) => (
+        <TemplateQuestionCard
+          key={question.id}
+          question={question}
+          number={index + 1}
+          earlier={questions.slice(0, index)}
+          issues={issues.filter((issue) => issue.questionId === question.id)}
+          isLast={index === questions.length - 1}
+          onChange={(next) => setQuestions(questions.map((q, i) => (i === index ? next : q)))}
+          onMove={(offset) => setQuestions(moveItem(questions, index, index + offset))}
+          onRemove={
+            questions.length > 1
+              ? () => setQuestions(questions.filter((_, i) => i !== index))
+              : null
+          }
+        />
+      ))}
+      {questions.length < TEMPLATE_QUESTIONS_MAX && (
+        <UnstyledButton
+          className="kh-text-action kh-self-start"
+          onClick={() => setQuestions([...questions, newQuestion(questions)])}
+        >
+          {t("exams.editor.addQuestion")}
+        </UnstyledButton>
+      )}
+    </Stack>
+  );
+}

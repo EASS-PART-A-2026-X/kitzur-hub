@@ -19,7 +19,13 @@ export const ICON_SIZE = { TEXT: 16, MENU: 14 } as const;
 export const SKELETON_ROWS = { SINGLE: 1, SHORT: 2, LIST: 3, DETAIL: 4, DOCUMENT: 6 } as const;
 
 /** HTTP methods the API client sends. */
-export const HTTP_METHOD = { GET: "GET", POST: "POST", PATCH: "PATCH", DELETE: "DELETE" } as const;
+export const HTTP_METHOD = {
+  GET: "GET",
+  POST: "POST",
+  PUT: "PUT",
+  PATCH: "PATCH",
+  DELETE: "DELETE",
+} as const;
 
 /** One HTTP method. */
 export type HttpMethod = (typeof HTTP_METHOD)[keyof typeof HTTP_METHOD];
@@ -57,7 +63,13 @@ export const UPLOAD_STATUS = {
 export type UploadStatus = (typeof UPLOAD_STATUS)[keyof typeof UPLOAD_STATUS];
 
 /** What the course desk suggests doing next. */
-export const NEXT_STEP_KIND = { TASK: "task", LECTURE: "lecture", MOCK_EXAM: "mockExam" } as const;
+export const NEXT_STEP_KIND = {
+  TASK: "task",
+  LECTURE: "lecture",
+  MOCK_EXAM: "mockExam",
+  CONFIRM_TEMPLATE: "confirmTemplate",
+  PRACTICE: "practice",
+} as const;
 
 /** HTTP statuses the error model tells apart. */
 export const HTTP_STATUS = {
@@ -106,7 +118,7 @@ export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 export const DEFAULT_LANGUAGE: Language = "he";
 
 /** Course sections linked from the side column, in display order. Each is a route under the course. */
-export const COURSE_SECTIONS = ["ask", "tasks", "materials", "practice"] as const;
+export const COURSE_SECTIONS = ["ask", "tasks", "materials", "practice", "exams"] as const;
 
 /** One section of a course. */
 export type CourseSection = (typeof COURSE_SECTIONS)[number];
@@ -157,6 +169,8 @@ export const ACTIVE_JOB_STATUSES: readonly JobStatus[] = [JOB_STATUS.QUEUED, JOB
 export const FAILED_JOB_STATUS: JobStatus = JOB_STATUS.FAILED;
 /** The job kind the ask page lists and creates. */
 export const ASK_JOB_KIND: JobKind = JOB_KIND.ASK_LECTURE;
+/** The job kind the exams page lists and creates. */
+export const EXTRACT_TEMPLATE_JOB_KIND: JobKind = JOB_KIND.EXTRACT_TEMPLATE;
 /** The default voice of a transcript; its rows carry no speaker label. */
 export const DEFAULT_SPEAKER: SpeakerRole = SPEAKER_ROLE.LECTURER;
 

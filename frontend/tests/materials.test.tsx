@@ -102,4 +102,91 @@ describe("Materials page", () => {
     await userEvent.click(await screen.findByRole("option", { name: "מבחן קודם" }));
     await waitFor(() => expect(patched).toEqual({ kind: "past_exam" }));
   });
+
+  it("uploads a past exam with its year and term", async () => {
+    let form: FormData | null = null;
+    serveMaterials([]);
+    server.use(
+      http.post(apiUrl("/courses/1/materials"), async ({ request }) => {
+        form = await request.formData();
+        return HttpResponse.json({ ...MATERIAL, kind: "past_exam" }, { status: 201 });
+      }),
+    );
+    renderRoute("/courses/1/materials");
+    await screen.findByText(/העלו סילבוס/);
+    expect(screen.queryByLabelText("שנת המבחן")).toBeNull();
+    await userEvent.click(screen.getByText("מבחן קודם"));
+    await userEvent.type(screen.getByLabelText("שנת המבחן"), "2026");
+    await userEvent.click(screen.getByRole("combobox", { name: "מועד" }));
+    await userEvent.click(await screen.findByRole("option", { name: "סמסטר ב' · מועד א'" }));
+    await userEvent.upload(fileInput(), new File(["%PDF"], "exam.pdf"));
+    await waitFor(() => expect(form).not.toBeNull());
+    const sent = form as unknown as FormData;
+    expect(sent.get("kind")).toBe("past_exam");
+    expect(sent.get("exam_year")).toBe("2026");
+    expect(sent.get("exam_term")).toBe("sem_b_moed_a");
+  });
+
+  it("sends no exam date with a syllabus", async () => {
+    let form: FormData | null = null;
+    serveMaterials([]);
+    server.use(
+      http.post(apiUrl("/courses/1/materials"), async ({ request }) => {
+        form = await request.formData();
+        return HttpResponse.json(MATERIAL, { status: 201 });
+      }),
+    );
+    renderRoute("/courses/1/materials");
+    await screen.findByText(/העלו סילבוס/);
+    await userEvent.click(screen.getByText("מבחן קודם"));
+    await userEvent.type(screen.getByLabelText("שנת המבחן"), "2026");
+    await userEvent.click(screen.getByText("סילבוס"));
+    await userEvent.upload(fileInput(), new File(["%PDF"], "syllabus.pdf"));
+    await waitFor(() => expect(form).not.toBeNull());
+    expect((form as unknown as FormData).has("exam_year")).toBe(false);
+  });
+
+  it("tags a past exam with its date and notes the images in its PDF", async () => {
+    serveMaterials([
+      {
+        ...MATERIAL,
+        kind: "past_exam",
+        filename: "exam.pdf",
+        exam_year: 2026,
+        exam_term: "sem_a_moed_b",
+        image_count: 3,
+      },
+    ]);
+    renderRoute("/courses/1/materials");
+    expect(await screen.findByText("2026 · סמסטר א' · מועד ב'")).toBeInTheDocument();
+    expect(screen.getByText(/זוהו 3 איורים ב-PDF/)).toBeInTheDocument();
+  });
+
+  it("shows no date tag or image notice on a plain syllabus", async () => {
+    serveMaterials([{ ...MATERIAL, image_count: 0 }]);
+    renderRoute("/courses/1/materials");
+    await screen.findByText("syllabus.pdf");
+    expect(screen.queryByText(/איורים/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /עריכת מועד המבחן/ })).toBeNull();
+  });
+
+  it("edits a past exam's date", async () => {
+    let patched: unknown = null;
+    serveMaterials([{ ...MATERIAL, kind: "past_exam", filename: "exam.pdf" }]);
+    server.use(
+      http.patch(apiUrl("/materials/3"), async ({ request }) => {
+        patched = await request.json();
+        return HttpResponse.json({ ...MATERIAL, kind: "past_exam", exam_year: 2025 });
+      }),
+    );
+    renderRoute("/courses/1/materials");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "עריכת מועד המבחן: exam.pdf" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("שנת המבחן"), "2025");
+    await userEvent.click(within(dialog).getByRole("button", { name: "שמירה" }));
+    await waitFor(() => expect(patched).toEqual({ exam_year: 2025, exam_term: null }));
+    expect(await screen.findByText("מועד המבחן נשמר.")).toBeInTheDocument();
+  });
 });

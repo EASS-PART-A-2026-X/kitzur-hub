@@ -1,0 +1,52 @@
+/**
+ * A past exam's optional year and term inputs, shared by the upload form and the edit dialog.
+ */
+import { Group, NumberInput, Select } from "@mantine/core";
+import { useTranslation } from "react-i18next";
+import { ExamTermValues } from "../api/generated";
+import type { ExamTerm } from "../api/types";
+import { EXAM_YEAR_MAX, EXAM_YEAR_MIN } from "../config/exams";
+import { isExamTerm } from "../lib/guards";
+
+/** A past exam's date: both parts optional. */
+export interface ExamDate {
+  examYear: number | null;
+  examTerm: ExamTerm | null;
+}
+
+interface ExamDateFieldsProps {
+  value: ExamDate;
+  onChange: (value: ExamDate) => void;
+}
+
+/**
+ * Year and term of a past exam, so the newest exam can weigh most.
+ *
+ * @param props The current date and its change handler.
+ * @returns The two inputs side by side.
+ */
+export function ExamDateFields({ value, onChange }: ExamDateFieldsProps) {
+  const { t } = useTranslation();
+  return (
+    <Group gap="sm" align="flex-end">
+      <NumberInput
+        label={t("exams.examYear")}
+        dir="auto"
+        min={EXAM_YEAR_MIN}
+        max={EXAM_YEAR_MAX}
+        allowDecimal={false}
+        value={value.examYear ?? ""}
+        onChange={(year) =>
+          onChange({ ...value, examYear: typeof year === "number" ? year : null })
+        }
+      />
+      <Select
+        label={t("exams.examTerm")}
+        clearable
+        value={value.examTerm}
+        data={ExamTermValues.map((term) => ({ value: term, label: t(`exams.terms.${term}`) }))}
+        onChange={(term) => onChange({ ...value, examTerm: isExamTerm(term) ? term : null })}
+      />
+    </Group>
+  );
+}

@@ -5,7 +5,7 @@ import { Button } from "@mantine/core";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import type { Course, Lecture, Task } from "../api/types";
+import type { Course, ExamTemplateState, Lecture, Task } from "../api/types";
 import { NEXT_STEP_KIND, ROUTES } from "../config/constants";
 import { useOpenedLectures } from "../hooks/useLocalMemory";
 import { daysUntil, formatNumericDate } from "../lib/dates";
@@ -20,19 +20,21 @@ interface NextStepRowProps {
   tasks: Task[];
   /** The course's lectures. */
   lectures: Lecture[];
+  /** The course's exam template state; undefined while loading or after an error. */
+  examState?: ExamTemplateState;
 }
 
 /**
  * The one next step: a title, a line of facts and the page's only primary button.
  *
- * @param props The course with its tasks and lectures.
+ * @param props The course with its tasks, lectures and exam template state.
  * @returns The next-step section.
  */
-export function NextStepRow({ course, tasks, lectures }: NextStepRowProps) {
+export function NextStepRow({ course, tasks, lectures, examState }: NextStepRowProps) {
   const { t } = useTranslation();
   const { opened } = useOpenedLectures();
   const headingId = useId();
-  const step = pickNextStep(tasks, lectures, opened, new Date());
+  const step = pickNextStep(tasks, lectures, opened, new Date(), examState);
   const { title, facts, action, href } = describeStep(step, course.id, t);
 
   return (
@@ -112,7 +114,22 @@ function describeStep(
       href: ROUTES.lecture(courseId, lecture.id),
     };
   }
-  // The mock exam route ships in stage 3.8; until then practice is the closest real page.
+  if (step.kind === NEXT_STEP_KIND.MOCK_EXAM) {
+    return {
+      title: t("desk.examsTitle"),
+      facts: <span>{t("desk.examsFacts")}</span>,
+      action: t("desk.exams"),
+      href: ROUTES.section(courseId, "exams"),
+    };
+  }
+  if (step.kind === NEXT_STEP_KIND.CONFIRM_TEMPLATE) {
+    return {
+      title: t("desk.templateTitle"),
+      facts: <span>{t("desk.templateFacts")}</span>,
+      action: t("desk.template"),
+      href: ROUTES.section(courseId, "exams"),
+    };
+  }
   return {
     title: t("desk.practiceTitle"),
     facts: <span>{t("desk.practiceFacts")}</span>,

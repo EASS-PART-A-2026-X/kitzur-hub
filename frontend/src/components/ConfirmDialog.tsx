@@ -11,6 +11,8 @@ interface ConfirmDialogProps {
   message: string;
   /** Shows a spinner on the confirm button while the action runs. */
   loading?: boolean;
+  /** The confirm button's text; "delete" when not given. */
+  confirmLabel?: string;
   onConfirm: () => void;
   onClose: () => void;
 }
@@ -27,6 +29,7 @@ export function ConfirmDialog({
   title,
   message,
   loading = false,
+  confirmLabel,
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
@@ -44,7 +47,7 @@ export function ConfirmDialog({
           loading={loading}
           onClick={onConfirm}
         >
-          {t("common.delete")}
+          {confirmLabel ?? t("common.delete")}
         </Button>
       </Group>
     </Modal>

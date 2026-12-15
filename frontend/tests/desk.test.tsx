@@ -5,6 +5,7 @@ import { screen, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Course, Task } from "../src/api/types";
+import { TEMPLATE } from "./examFixtures";
 import { COURSE, LECTURE, TASK } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
@@ -135,5 +136,44 @@ describe("Desk", () => {
       "href",
       "/courses/1/practice",
     );
+  });
+
+  it("sends a course with past exams to confirm its exam template", async () => {
+    serveFrame();
+    server.use(
+      http.get(apiUrl("/courses/1/exam-template"), () =>
+        HttpResponse.json({ template: null, past_exam_count: 2 }),
+      ),
+    );
+    renderRoute("/courses/1");
+    const next = await screen.findByRole("region", { name: "הצעד הבא" });
+    expect(
+      await within(next).findByRole("link", { name: "חלץ או אשר תבנית מבחן" }),
+    ).toHaveAttribute("href", "/courses/1/exams");
+  });
+
+  it("sends a course with a confirmed template to the mock exams", async () => {
+    serveFrame();
+    server.use(
+      http.get(apiUrl("/courses/1/exam-template"), () =>
+        HttpResponse.json({ template: TEMPLATE, past_exam_count: 1 }),
+      ),
+    );
+    renderRoute("/courses/1");
+    const next = await screen.findByRole("region", { name: "הצעד הבא" });
+    expect(await within(next).findByRole("link", { name: "המשך למבחנים לדוגמה" })).toHaveAttribute(
+      "href",
+      "/courses/1/exams",
+    );
+  });
+
+  it("still shows the next step when the exam template fails to load", async () => {
+    serveFrame();
+    server.use(
+      http.get(apiUrl("/courses/1/exam-template"), () => HttpResponse.json({}, { status: 500 })),
+    );
+    renderRoute("/courses/1");
+    const next = await screen.findByRole("region", { name: "הצעד הבא" });
+    expect(await within(next).findByRole("link", { name: "לתרגול" })).toBeInTheDocument();
   });
 });

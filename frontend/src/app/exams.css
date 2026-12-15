@@ -1,0 +1,154 @@
+/* Exams section: past exam tags on materials and the exam template editor. Logical properties only. */
+
+.kh-tag {
+  display: inline-block;
+  padding-block: var(--kh-space-2);
+  padding-inline: var(--kh-space-8);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  color: var(--kh-text);
+  font-size: var(--kh-font-13);
+}
+
+/* "Confirmed" is the template's current, usable state: the one accent. */
+.kh-tag-accent {
+  border-color: var(--kh-accent);
+  color: var(--kh-accent);
+}
+
+.kh-notice {
+  margin-block: var(--kh-space-4) 0;
+}
+
+.kh-field-label {
+  margin-block: 0 var(--kh-space-4);
+  font-size: var(--kh-font-14);
+  font-weight: 500;
+}
+
+.kh-grow {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.kh-exams-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-16);
+  max-inline-size: var(--kh-main-min);
+}
+
+.kh-exams-empty p {
+  margin: 0;
+}
+
+.kh-template-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+  padding: var(--kh-space-16);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-template-status p {
+  margin: 0;
+}
+
+.kh-template-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kh-space-8) var(--kh-space-16);
+}
+
+.kh-template-bar,
+.kh-template-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--kh-space-12) var(--kh-space-16);
+}
+
+.kh-template-fields > * {
+  flex: 1 1 var(--kh-field-min);
+  min-inline-size: 0;
+}
+
+.kh-template-fields > .kh-template-short,
+.kh-template-bar > * {
+  flex: 0 1 var(--kh-field-short);
+}
+
+.kh-template-total {
+  margin: 0;
+  font-size: var(--kh-font-20);
+  line-height: 2;
+}
+
+.kh-template-question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-16);
+  padding: var(--kh-space-16);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  min-inline-size: 0;
+}
+
+.kh-template-question h3,
+.kh-template-question h4 {
+  margin: 0;
+}
+
+.kh-template-question-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--kh-space-8) var(--kh-space-16);
+}
+
+.kh-template-question-head h3 {
+  font-size: var(--kh-font-18);
+  font-weight: 600;
+}
+
+.kh-template-actions {
+  margin-inline-start: auto;
+}
+
+.kh-template-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+  padding-block-start: var(--kh-space-12);
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
+}
+
+.kh-template-part p {
+  margin: 0;
+}
+
+.kh-template-sub {
+  padding-inline-start: var(--kh-space-16);
+  border-block-start: 0;
+  border-inline-start: var(--kh-border-2) solid var(--kh-raised);
+}
+
+.kh-template-issues {
+  margin: 0;
+  padding-inline-start: var(--kh-space-20);
+  font-size: var(--kh-font-14);
+}
+
+@media (max-width: 37.5em) {
+  .kh-template-question {
+    padding: var(--kh-space-12);
+  }
+
+  .kh-template-actions {
+    margin-inline-start: 0;
+  }
+}
