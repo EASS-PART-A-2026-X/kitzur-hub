@@ -171,6 +171,8 @@ export const FAILED_JOB_STATUS: JobStatus = JOB_STATUS.FAILED;
 export const ASK_JOB_KIND: JobKind = JOB_KIND.ASK_LECTURE;
 /** The job kind the exams page lists and creates. */
 export const EXTRACT_TEMPLATE_JOB_KIND: JobKind = JOB_KIND.EXTRACT_TEMPLATE;
+/** The job kind that writes a mock exam from the confirmed template. */
+export const GENERATE_MOCK_EXAM_JOB_KIND: JobKind = JOB_KIND.GENERATE_MOCK_EXAM;
 /** The default voice of a transcript; its rows carry no speaker label. */
 export const DEFAULT_SPEAKER: SpeakerRole = SPEAKER_ROLE.LECTURER;
 
@@ -208,6 +210,8 @@ export const TOAST_MS = 3000;
 export const STORAGE_KEYS = {
   lastCourse: "kh.lastCourse",
   openedLectures: "kh.openedLectures",
+  /** Prefix of one mock exam attempt's unsent answers; the attempt id follows a dot. */
+  examDraft: "kh.examDraft",
 } as const;
 
 /** Route patterns for the router. */
@@ -216,6 +220,8 @@ export const ROUTE_PATTERNS = {
   course: "/courses/:courseId",
   /** Relative to the course route. */
   lecture: "lectures/:lectureId",
+  /** Relative to the course route. */
+  mockExamAttempt: "exams/:examId/attempts/:attemptId",
 } as const;
 
 /** Route builders for links, so links and the router cannot drift apart. */
@@ -232,4 +238,6 @@ export const ROUTES = {
       : `/courses/${courseId}/ask`,
   lectureSegment: (courseId: number, lectureId: number, segIndex: number) =>
     `/courses/${courseId}/lectures/${lectureId}?${SEARCH_PARAMS.segment}=${segIndex}`,
+  mockExamAttempt: (courseId: number, examId: number, attemptId: number) =>
+    `/courses/${courseId}/exams/${examId}/attempts/${attemptId}`,
 } as const;

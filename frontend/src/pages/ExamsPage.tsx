@@ -1,21 +1,22 @@
 /**
- * Exams page: the course's exam template, extracted from past exams or built by hand.
+ * Exams page: the course's exam template, extracted from past exams or built by hand, and
+ * once it is confirmed, the mock exams written from it.
  */
 import { Text } from "@mantine/core";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiError } from "../api/errors";
 import { JOB_STATUS } from "../api/generated";
 import type { ExamTemplatePublic, ExtractTemplateJob } from "../api/types";
 import { ExamsEmptyState } from "../components/exams/ExamsEmptyState";
+import { MockExamHub } from "../components/exams/MockExamHub";
 import { TemplateExtractProgress } from "../components/exams/TemplateExtractProgress";
 import { TemplateWorkspace } from "../components/exams/TemplateWorkspace";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
-import { API_ERROR_KIND, SKELETON_ROWS } from "../config/constants";
+import { SKELETON_ROWS } from "../config/constants";
+import { useBusyStart } from "../hooks/useBusyStart";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useExamTemplate, useTemplateExtraction } from "../hooks/useExamTemplate";
-import { useNotify } from "../hooks/useNotify";
 import { newTemplate } from "../lib/templateEditor";
 
 /**
@@ -35,38 +36,20 @@ function failedSinceSave(
 }
 
 /**
- * Show the template's empty state or workspace, with live extraction progress above it.
+ * Show the template's empty state or workspace, with live extraction progress above it; a
+ * confirmed template shows its summary and the mock exams instead, the editor on request.
  *
  * @returns The page content.
  */
 export function ExamsPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
-  const notify = useNotify();
   const state = useExamTemplate(course.id);
   const extraction = useTemplateExtraction(course.id);
   const [manual, setManual] = useState(false);
   const extracting = extraction.progress !== null;
   const { start } = extraction;
-  const conflict = start.error instanceof ApiError && start.error.kind === API_ERROR_KIND.CONFLICT;
-  const resetStart = start.reset;
-  const wasExtracting = useRef(extracting);
-
-  // A 409 means another extraction was running; once it finishes, the notice is stale.
-  useEffect(() => {
-    if (wasExtracting.current && !extracting) resetStart();
-    wasExtracting.current = extracting;
-  }, [extracting, resetStart]);
-
-  /** Start an extraction; a running one (409) is explained inline, other errors as a toast. */
-  const extract = () =>
-    start.mutate(undefined, {
-      onError: (error) => {
-        if (!(error instanceof ApiError && error.kind === API_ERROR_KIND.CONFLICT)) {
-          notify.error(error);
-        }
-      },
-    });
+  const { busy: conflict, run: extract } = useBusyStart(start, extracting);
 
   return (
     <div className="kh-page">
@@ -77,16 +60,19 @@ export function ExamsPage() {
       />
       {conflict && <Text className="kh-muted">{t("exams.busy")}</Text>}
       <QueryState query={state} isEmpty={() => false} skeletonRows={SKELETON_ROWS.DETAIL}>
-        {({ template, past_exam_count }) =>
-          template === null && !manual ? (
-            <ExamsEmptyState
-              courseId={course.id}
-              pastExamCount={past_exam_count}
-              extracting={extracting || start.isPending}
-              onExtract={extract}
-              onManual={() => setManual(true)}
-            />
-          ) : (
+        {({ template, past_exam_count }) => {
+          if (template === null && !manual) {
+            return (
+              <ExamsEmptyState
+                courseId={course.id}
+                pastExamCount={past_exam_count}
+                extracting={extracting || start.isPending}
+                onExtract={extract}
+                onManual={() => setManual(true)}
+              />
+            );
+          }
+          const workspace = (
             <TemplateWorkspace
               key={template ? `${template.id}-${template.updated_at}` : "new"}
               courseId={course.id}
@@ -97,8 +83,17 @@ export function ExamsPage() {
               onReextract={extract}
               onLeaveNew={() => setManual(false)}
             />
-          )
-        }
+          );
+          if (template?.confirmed) {
+            return <MockExamHub courseId={course.id} template={template} editor={workspace} />;
+          }
+          return (
+            <>
+              {template && <Text className="kh-muted">{t("exams.mock.needsConfirm")}</Text>}
+              {workspace}
+            </>
+          );
+        }}
       </QueryState>
     </div>
   );

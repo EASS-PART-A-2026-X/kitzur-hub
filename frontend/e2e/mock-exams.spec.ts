@@ -1,0 +1,92 @@
+/// <reference lib="dom" />
+/**
+ * Full mock exam flow against the real 3-service offline stack (backend + AI_MODEL=test + Vite)
+ * on the seeded Algorithms 1 demo course: generate, take exam, persist draft across reload,
+ * submit, tick rubric to update score, save a part to practice, and fit desktop and phone widths.
+ */
+import { expect, type Page, test } from "@playwright/test";
+
+const DESKTOP = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+
+/**
+ * Assert the page has zero horizontal overflow at both desktop and phone widths.
+ *
+ * @param page Playwright page.
+ */
+async function expectNoOverflow(page: Page) {
+  for (const viewport of [DESKTOP, PHONE]) {
+    await page.setViewportSize(viewport);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize(DESKTOP);
+}
+
+test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 1 (demo)", async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  page.on("pageerror", (error) => consoleErrors.push(error.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+  });
+
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/");
+
+  // Switch to the seeded "אלגוריתמים 1 (דמו)" course and open its Exams hub.
+  const side = page.getByRole("navigation", { name: "הקורס" });
+  await side.getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
+  await side.getByRole("link", { name: "מבחנים לדוגמה" }).click();
+  await expect(page).toHaveURL(/\/courses\/\d+\/exams$/);
+
+  await expect(page.getByRole("region", { name: "תבנית מאושרת" })).toBeVisible();
+  await expectNoOverflow(page);
+
+  // Generate a mock exam through the offline AI service and wait for its card.
+  await page.getByRole("button", { name: "צור מבחן לדוגמה" }).click();
+  const examCard = page.getByRole("article").first();
+  await expect(examCard).toBeVisible({ timeout: 30_000 });
+  await expectNoOverflow(page);
+
+  // Start an attempt, enter an answer on question 1, and confirm draft survives reload.
+  await examCard.getByRole("button", { name: "התחל מבחן" }).click();
+  await expect(page).toHaveURL(/\/courses\/\d+\/exams\/\d+\/attempts\/\d+$/);
+  await expect(page.getByRole("timer", { name: "זמן שנותר" })).toBeVisible();
+
+  const firstInput = page.getByRole("textbox", { name: "התשובה שלך" }).first();
+  await expect(firstInput).toBeVisible();
+  await firstInput.fill("42");
+  await expectNoOverflow(page);
+
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "התשובה שלך" }).first()).toHaveValue("42");
+
+  // Submit the exam and verify results render.
+  await page.getByRole("button", { name: "הגש מבחן" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "הגשה" }).click();
+
+  const score = page.getByTestId("exam-score");
+  await expect(score).toBeVisible();
+  const scoreBefore = await score.textContent();
+
+  // Tick a rubric item and confirm the score hero updates from the server.
+  const rubricBox = page.getByRole("checkbox").first();
+  await expect(rubricBox).toBeVisible();
+  await rubricBox.check();
+  await expect(score).not.toHaveText(scoreBefore ?? "");
+
+  // Save a top-level part to Practice and confirm it flips to a saved badge + link.
+  await page.getByRole("button", { name: "שמור לתרגול" }).first().click();
+  await expect(page.getByText("נשמר לתרגול").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "לתרגול" }).first()).toBeVisible();
+
+  await expectNoOverflow(page);
+  expect(consoleErrors).toEqual([]);
+});

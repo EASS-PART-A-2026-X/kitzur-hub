@@ -1,0 +1,130 @@
+/**
+ * One mock exam attempt: read it, submit its answers, tick its rubric parts, and copy a part
+ * of its exam into the course's practice questions.
+ */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, request } from "../api/client";
+import { queryKeys } from "../api/keys";
+import type {
+  MockExamAttemptDetail,
+  MockExamRubricBody,
+  MockExamSubmitBody,
+  PracticeQuestion,
+} from "../api/types";
+import { HTTP_METHOD } from "../config/constants";
+import { clearExamDraft } from "../lib/examDraft";
+
+/**
+ * An attempt with its exam; once submitted, its graded results with every key.
+ *
+ * @param attemptId Attempt id.
+ * @returns The query for the attempt.
+ */
+export function useMockExamAttempt(attemptId: number) {
+  return useQuery({
+    queryKey: queryKeys.mockExams.attempt(attemptId),
+    queryFn: (): Promise<MockExamAttemptDetail> =>
+      request(HTTP_METHOD.GET, () =>
+        api.GET("/mock-exam-attempts/{attempt_id}", {
+          params: { path: { attempt_id: attemptId } },
+        }),
+      ),
+  });
+}
+
+/**
+ * Keep a graded attempt the server returned, and refetch what it changes when a write settles.
+ *
+ * @param attemptId Attempt id.
+ * @param courseId Course whose exam list shows the attempt's score.
+ * @returns The success and settled handlers.
+ */
+function useAttemptWriteHandlers(attemptId: number, courseId: number) {
+  const client = useQueryClient();
+  return {
+    onSuccess: (attempt: MockExamAttemptDetail) =>
+      client.setQueryData(queryKeys.mockExams.attempt(attemptId), attempt),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.mockExams.attempt(attemptId) }),
+        client.invalidateQueries({ queryKey: queryKeys.mockExams.byCourse(courseId) }),
+      ]),
+  };
+}
+
+/**
+ * Submit the attempt's choice and final answers; the result grades them and reveals every key.
+ * A 422 names the part that could not be graded (`gradingProblemOf`).
+ *
+ * @param attemptId Attempt id.
+ * @param courseId Course whose exam list changes.
+ * @returns The mutation; call `mutate(body)`.
+ */
+export function useSubmitMockExam(attemptId: number, courseId: number) {
+  const handlers = useAttemptWriteHandlers(attemptId, courseId);
+  return useMutation({
+    mutationFn: (body: MockExamSubmitBody): Promise<MockExamAttemptDetail> =>
+      request(HTTP_METHOD.POST, () =>
+        api.POST("/mock-exam-attempts/{attempt_id}/submit", {
+          params: { path: { attempt_id: attemptId } },
+          body,
+        }),
+      ),
+    ...handlers,
+    onSuccess: (attempt) => {
+      clearExamDraft(attemptId);
+      handlers.onSuccess(attempt);
+    },
+  });
+}
+
+/**
+ * Save one question's rubric ticks, and get the regraded attempt with its new scores.
+ *
+ * @param attemptId Attempt id.
+ * @param courseId Course whose exam list changes.
+ * @returns The mutation; call `mutate(body)`.
+ */
+export function useGradeMockExamRubric(attemptId: number, courseId: number) {
+  const handlers = useAttemptWriteHandlers(attemptId, courseId);
+  return useMutation({
+    mutationFn: (body: MockExamRubricBody): Promise<MockExamAttemptDetail> =>
+      request(HTTP_METHOD.PATCH, () =>
+        api.PATCH("/mock-exam-attempts/{attempt_id}/rubric", {
+          params: { path: { attempt_id: attemptId } },
+          body,
+        }),
+      ),
+    ...handlers,
+    onSuccess: (attempt) => {
+      clearExamDraft(attemptId);
+      handlers.onSuccess(attempt);
+    },
+  });
+}
+
+/** Variables for useSaveExamPartToPractice. */
+export interface SavePartVars {
+  examId: number;
+  questionId: number;
+  partId: string;
+}
+
+/**
+ * Copy one top-level part of an exam question into the course's practice questions.
+ *
+ * @param courseId Course whose practice totals change.
+ * @returns The mutation; call `mutate({ examId, questionId, partId })`.
+ */
+export function useSaveExamPartToPractice(courseId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ examId, questionId, partId }: SavePartVars): Promise<PracticeQuestion> =>
+      request(HTTP_METHOD.POST, () =>
+        api.POST("/mock-exams/{exam_id}/questions/{question_id}/parts/{part_id}/save-to-practice", {
+          params: { path: { exam_id: examId, question_id: questionId, part_id: partId } },
+        }),
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.practice.summary(courseId) }),
+  });
+}

@@ -35,6 +35,7 @@ describe("Template extraction", () => {
     const calls = serveExams(state, jobs);
     renderRoute("/courses/1/exams");
 
+    await userEvent.click(await screen.findByRole("button", { name: "ערוך תבנית" }));
     await userEvent.click(await screen.findByRole("button", { name: "חלץ מחדש ממבחני עבר" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/החילוץ יחליף את התבנית הנוכחית/)).toBeInTheDocument();

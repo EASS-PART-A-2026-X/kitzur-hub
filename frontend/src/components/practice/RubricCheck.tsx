@@ -13,6 +13,8 @@ interface RubricCheckProps {
   result: PartResult | null;
   ticked: string[];
   disabled: boolean;
+  /** The reminder shown before the result; the practice one when not given. */
+  note?: string;
   onToggle: (itemId: string) => void;
 }
 
@@ -23,12 +25,12 @@ interface RubricCheckProps {
  * @param props The result, the student's ticks and the toggle handler.
  * @returns The rubric block.
  */
-export function RubricCheck({ result, ticked, disabled, onToggle }: RubricCheckProps) {
+export function RubricCheck({ result, ticked, disabled, note, onToggle }: RubricCheckProps) {
   const { t } = useTranslation();
   if (!result) {
     return (
       <Text size="sm" className="kh-muted">
-        {t("practice.solveOnPaper")}
+        {note ?? t("practice.solveOnPaper")}
       </Text>
     );
   }
@@ -40,9 +42,12 @@ export function RubricCheck({ result, ticked, disabled, onToggle }: RubricCheckP
     .reduce((sum, item) => sum + item.points, 0);
   return (
     <Stack gap="sm">
-      <Text className="kh-answer kh-pre-wrap" dir={dirOf(modelSolution)}>
-        {modelSolution}
-      </Text>
+      <details open className="kh-model-solution">
+        <summary>{t("practice.modelSolution")}</summary>
+        <Text className="kh-answer kh-pre-wrap" dir={dirOf(modelSolution)}>
+          {modelSolution}
+        </Text>
+      </details>
       {!result.answered && (
         <Text size="sm" className="kh-muted">
           {t("practice.rubricHint")}

@@ -67,13 +67,27 @@ export type PartResult = AttemptResult["part_results"][number];
 export type FinalKey = NonNullable<PartResult["final_key"]>;
 export type PracticeSummary = Schemas["PracticeSummary"];
 
+export type MockExamSummary = Schemas["MockExamSummary"];
+export type MockExamPublic = Schemas["MockExamPublic"];
+export type MockExamQuestion = Schemas["MockExamQuestionPublic"];
+export type MockExamAttemptSummary = Schemas["MockExamAttemptSummary"];
+/** An attempt as openapi-fetch returns it, so its part results match `PartResult`. */
+export type MockExamAttemptDetail = Readable<Schemas["MockExamAttemptDetail"]>;
+export type MockExamSubmitBody = Schemas["MockExamSubmitBody"];
+export type MockExamRubricBody = Schemas["MockExamRubricBody"];
+export type QuestionGradeResult = MockExamAttemptDetail["question_results"][number];
+export type TopicScore = Schemas["TopicScore"];
+export type ExamWarning = Schemas["ExamWarning"];
+export type ExamAttemptStatus = Schemas["ExamAttemptStatus"];
+
 export type AskJob = Schemas["AskLectureJobPublic"];
 export type ExtractTemplateJob = Schemas["ExtractTemplateJobPublic"];
+export type GenerateMockExamJob = Schemas["GenerateMockExamJobPublic"];
 export type Job =
   | Schemas["GeneralAnswerJobPublic"]
   | AskJob
   | ExtractTemplateJob
-  | Schemas["GenerateMockExamJobPublic"];
+  | GenerateMockExamJob;
 export type JobStatus = Schemas["JobStatus"];
 export type JobKind = Schemas["JobKind"];
 export type AskLectureCreate = Schemas["AskLectureCreate"];

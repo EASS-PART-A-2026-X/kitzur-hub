@@ -1,14 +1,22 @@
 # Exam Components (`src/components/exams/`)
 
-Night Studio RTL UI for viewing, extracting, editing, and confirming a course's `ExamTemplate`. Composed by `src/pages/ExamsPage.tsx` and powered by `src/hooks/useExamTemplate.ts`.
+Night Studio RTL UI for exam templates and timed mock exams. Composed by `src/pages/ExamsPage.tsx` and `src/pages/MockExamAttemptPage.tsx`, powered by `src/hooks/useExamTemplate.ts`, `src/hooks/useMockExams.ts`, and `src/hooks/useMockExamAttempt.ts`.
 
-## Where things live
+## Template Editor (Stage 3.7)
 
-- `ExamsEmptyState.tsx`: empty state shown before a template exists (lets the student extract from past exams or start a manual blueprint).
-- `TemplateExtractProgress.tsx`: live SSE extraction progress card using `JobProgressCard` with template-specific step wording.
-- `TemplateWorkspace.tsx`: holds draft editing state, dirty tracking, validation issues, and Save / Confirm / Discard / Re-extract / Delete actions.
-- `TemplateStatusBar.tsx`: top summary bar (confirmed vs draft badge, duration, total/cap points, question count) and action buttons.
-- `TemplateEditor.tsx`: top-level form for duration, cap points, rules (`TemplateRulesEditor.tsx`), and the list of questions.
-- `TemplateQuestionCard.tsx`: one question card (topic, mandatory vs `choose_k`, shared stimulus link, reorder/delete, and its parts).
-- `TemplatePartRow.tsx` and `TemplateAnswerFields.tsx`: one part (and optional 1-level sub-parts) with points, pattern, stimulus kind, answer type, and solver-locked final format.
-- `TemplateIssueList.tsx`: inline Hebrew validation list mirroring `ExamTemplateSpec` rules from `src/lib/templateValidation.ts`.
+- `ExamsEmptyState.tsx`: empty state before a template exists (extract from past exams or start a manual blueprint).
+- `TemplateExtractProgress.tsx`: live SSE extraction progress card using `JobProgressCard`.
+- `TemplateWorkspace.tsx`: draft editing state, dirty tracking, validation issues, and Save / Confirm / Discard / Re-extract / Delete actions.
+- `TemplateStatusBar.tsx`: status strip (confirmed vs draft badge, duration, points, question count) and actions.
+- `TemplateEditor.tsx` and `TemplateRulesEditor.tsx`: duration, cap points, rules list, and questions.
+- `TemplateQuestionCard.tsx`, `TemplatePartRow.tsx`, `TemplateAnswerFields.tsx`, `TemplateIssueList.tsx`: per-question/part fields and inline validation.
+
+## Mock Exams Hub, Runner, and Results (Stage 3.8b)
+
+- `MockExamHub.tsx`: confirmed-template landing view combining `TemplateSummaryCard`, collapsible `TemplateWorkspace`, `MockExamGenerateProgress`, and `MockExamList`.
+- `TemplateSummaryCard.tsx`: compact confirmed-template summary with the primary "create mock exam" CTA and editor toggle.
+- `MockExamGenerateProgress.tsx`: live SSE progress card showing measured per-question facts (question counter, topic, verified/retried/dropped counts) or latest failure.
+- `MockExamList.tsx` and `MockExamCard.tsx`: generated mock exams list with partial-exam badge, attempt history, start/resume/last-result links, and delete confirmation.
+- `ExamRunner.tsx` and `ExamRunnerHeader.tsx`: sticky soft countdown timer (warning accent under 15 minutes, non-locking banner at zero), question jump pills, rules popover, `localStorage` draft persistence, and confirmed submit with inline 422 errors.
+- `ExamQuestionView.tsx`, `ExamWarnings.tsx`, and `ExamSubmitDialog.tsx`: single-question view reusing `components/practice/` (`StimulusView`, `PartCard`), shared-stimulus label, `choose_k` badge, partial-exam warnings, and submit checklist modal.
+- `ExamResults.tsx`, `ExamScoreHero.tsx`, `ExamTopicBreakdown.tsx`, `ExamQuestionResult.tsx`, and `ExamPartActions.tsx`: capped score hero, per-topic progress bars, immediate rubric self-grading via `PATCH /rubric`, `▶ MM:SS` rewatch links, and per-part Save to Practice.
