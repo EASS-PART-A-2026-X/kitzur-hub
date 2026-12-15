@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-74%25%20%2828%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 12/22 · next: 3.5 Question model v2 + Practice: parts, stimuli (table, graph, LaTeX), choice / final / rubric
+[![progress](https://img.shields.io/badge/progress-78%25%20%2829%2F37%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 13/21 · next: 3.6 Solver library: knapsack, KMP, Prim, MST threshold, Huffman, BFS/DFS
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -62,7 +62,7 @@ cd backend && uv sync && uv run fastapi dev    # API on http://localhost:8000, d
 cd frontend && npm ci && npm run dev           # app on http://localhost:5173 (proxies /api to :8000)
 ```
 
-The database is created at `backend/data/app.db` and seeded on first start with the EASS course itself: its first two real lectures (anonymized), 12 practice questions and its four deadlines.
+The database is created at `backend/data/app.db` and seeded on first start with the EASS course itself: its first two real lectures (anonymized), 15 practice questions (12 on the lectures and 3 course-level showcase questions that use every stimulus kind and answer type) and its four deadlines.
 
 ### Backend container alone
 
@@ -142,7 +142,16 @@ Each guard below was removed once to confirm that a test fails without it.
 | 404 and 422 are never retried (`app/queryClient.ts`) | `errors.test.tsx` |
 | Deadlines use the Israeli calendar day (`lib/dates.ts`) | `dates.test.ts` |
 | Mixed Hebrew/English text renders right to left (`lib/text.ts`) | `text.test.ts` |
-| The server, not the client, grades answers (`routers/questions.py`) | `test_questions.py` |
+| The server, not the client, grades answers (`routers/attempts.py`, `app/grading.py`) | `test_questions.py` |
+| Practice never sends a key, explanation, model solution or rubric before submitting (`PartPublic` built from `PartFields` in `kitzur_contracts/questions.py`; moving `model_solution` back into `PartFields` was tried) | `test_questions.py` (`test_practice_never_shows_keys_or_solutions`), `contracts/tests/test_questions.py` (`test_public_part_strips_every_key`, `test_public_model_has_no_key_fields`) |
+| Text outside the pairs of an edge list is an error, not ignored (`final_answers.py` `parse_edges`) | `test_grading.py` (`test_edge_list_rejects_text_outside_pairs`) |
+| Typed numbers follow a strict decimal pattern, and direction marks are stripped (`final_answers.py` `match_number`, `match_final`) | `test_grading.py` (`test_number_rejects_what_is_not_a_finite_number`, `test_bidi_marks_are_ignored_in_every_format`) |
+| Answers to unknown parts, of the wrong type or with unknown rubric items are a 422 with a code (`app/grading.py`, `app/grading_errors.py`) | `test_questions.py` (`test_server_rejects_answers_that_do_not_fit`, `test_rubric_ticks_are_checked`) |
+| A grading 422 is shown on the part it names (`PartCard.tsx`, `api/errors.ts` `gradingProblemOf`) | `practice.test.tsx`, `question-card.test.tsx` |
+| Only the best k parts count under `choose_k` (`app/grading.py`) | `test_grading.py` (`test_choose_k_caps_and_breaks_ties_by_order`), `test_questions.py` (`test_choose_k_counts_best_parts`) |
+| Deleting a question copies its shared stimuli into the questions that use them (`question_build.py` `detach_dependents`) | `test_questions.py` (`test_shared_stimuli_resolve_in_practice`) |
+| A part's grounding lecture must be in the question's course (`question_build.py` `build_question`) | `test_questions.py` (`test_lecture_must_belong_to_course`) |
+| Hebrew in a formula renders without KaTeX warnings (`StimulusMath.tsx`, `strict` set to ignore) | `stimulus-math.test.tsx` |
 | Mirrored PDF brackets are fixed (`materials.py`) | `test_materials.py` |
 | A 4xx from the AI service is a contract break (502), not an outage (503) (`ai_client.py`) | `test_ai_client.py` |
 | An AI stream without a result is rejected (`ai_client.py`) | `test_ai_client.py` |
@@ -237,10 +246,13 @@ If upgrading a local SQLite database created before the queue columns were added
 
 ### Practice questions
 
-- **Types:** multiple choice (exactly 4 distinct options plus `correct_index`) or a flashcard (`answer`). A question may belong to a lecture or to the whole course.
-- **Practice sessions** serve the least practiced questions first, with random order among ties. They hide the correct option and explanation of multiple choice questions.
-- **Attempts** are graded by the server: send `chosen_index` for multiple choice, or `knew` (self-graded) for a flashcard. The response reveals the solution.
-- **Seed:** the demo course ships with 12 hand-written questions on its two lectures. From EX3 the AI service generates them.
+- **Shape (question model v2):** a question has a prompt, optional `topic`, stimuli (text, table, graph, string or LaTeX formula, drawn by the frontend from data) and up to 12 parts. A part may hold one level of sub-parts; only leaf parts are answered. A question may belong to a lecture or to the whole course, and may reuse an earlier question's stimuli with `shared_stimulus_from_id` (same course only).
+- **Answer types:** `choice` (2 to 6 distinct options and `correct_index`), `final` (the student solves on paper and types the result in one of four formats: `number` with a tolerance, `sequence`, `edge_list` or `exact_string`) and `rubric` (a model solution with rubric items worth the part's points). Nothing is graded by AI.
+- **Final formats:** sequences and edge lists may be separated by commas, semicolons or spaces and wrapped in brackets; edges are written `A-B`, `A -> B` or `(A,B)`. Edge node names are case-insensitive, sequences are case-insensitive unless the key says otherwise. Text the server cannot read returns 422 with the part and a code (for example `edge_invalid`), shown under that part.
+- **Points:** `choose_k` makes only the best k top-level parts count (the exam's "choose 2 of 3"); a question's points are the sum of its parts, or of the k largest. An attempt is correct when every counted part is right; a rubric part is right at half its points.
+- **Practice sessions** (`GET /courses/{id}/practice`) serve the least practiced questions first, with random order among ties, and never include keys, explanations, model solutions or rubrics.
+- **Attempts, in two steps:** `POST /questions/{id}/attempts` with `{"answers": [...]}` grades the choice and final parts and returns every key, plus each rubric part's model solution and rubric. Then `PATCH /attempts/{id}/rubric` with `{"rubric": [{"answer_type": "rubric", "part_id": "...", "ticked": [...]}]}` saves the ticked items and regrades the attempt. A question of rubric parts only is submitted with `{"answers": []}`.
+- **Seed:** the demo course ships with 15 hand-written questions. From EX3 the AI service generates them.
 
 ### Course materials
 
@@ -275,7 +287,11 @@ Browser (http://localhost:8501), with what the user sees:
 | Side column "הוספת הרצאה": drop `samples/eass-syllabus.md` | "לא הצלחנו לעבד את התוכן..." (it is not a transcript) |
 | `docker compose stop backend`, then reload | "השרת לא זמין כרגע. בדקו שהוא רץ ונסו שוב." with a retry button, no stack trace |
 | `docker compose start backend`, then press retry | The page loads again with all data |
-| Practice: answer a multiple choice question | The correct option gets a bright outline, a wrong pick turns red, the explanation appears |
+| Practice: answer a multiple choice question | The correct option gets a bright outline and "נכון" for screen readers, a wrong pick turns red, the explanation appears |
+| Practice, type "הכל": open a showcase question (graph, table, formula, string) | The graph is drawn with its weights, the table and the KaTeX formula render, no model solution is visible before "בדיקה" |
+| Type an edge list with extra text, such as `(A,B) X-Y`, and press "בדיקה" | "לא הצלחנו לקרוא את הצלעות..." under that part only; typing again clears it |
+| Press "בדיקה" on a question with a rubric part, tick items, press "שמירת הסימון" | The model solution and rubric appear only after "בדיקה"; the score updates after saving and the ticks lock |
+| Lecture page "תרגל הרצאה זו", then "סיום מוקדם" and reload | A session on that lecture starts; after reload the setup shows, not another session |
 
 ## Repository layout
 

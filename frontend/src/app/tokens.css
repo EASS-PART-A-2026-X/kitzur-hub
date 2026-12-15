@@ -55,6 +55,13 @@
   --kh-course-button-min: 56px;
   --kh-index-column: 28px;
   --kh-time-column: 70px;
+
+  /* Practice stimuli. Graph sizes are in the SVG's 100-unit box (1px = one unit there). */
+  --kh-graph-max: 360px;
+  --kh-graph-line: 0.6px;
+  --kh-graph-node-font: 5px;
+  --kh-graph-weight-font: 4.5px;
+  --kh-string-cell: 28px;
 }
 
 body {

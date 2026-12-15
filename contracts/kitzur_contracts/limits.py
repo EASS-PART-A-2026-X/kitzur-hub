@@ -1,4 +1,4 @@
-"""Size limits of the AI contract, shared so both sides validate the same bounds.
+"""Size limits of the AI contract and the question model, shared so all sides check one bound.
 
 Developer note: the excerpt and citation limits are token-cost controls (decisions log,
 2026-12-08): five excerpts of at most 2,000 characters and three short quotes keep one
@@ -13,3 +13,49 @@ SEGMENT_TEXT_MAX = 2000
 MAX_SEGMENTS = 10
 MAX_CITATIONS = 3
 QUOTE_MAX = 120
+
+# Question model v2 (stage 3.5). Sized for the Algorithms 1 exam: 4 questions of up to 8 parts,
+# graphs of a dozen vertices, knapsack tables of about 10 x 10, a KMP string of 20 letters.
+# The stem fits on a card; a long scenario belongs in a text stimulus.
+QUESTION_PROMPT_MAX = 500
+TOPIC_MAX = 80
+SHORT_ID_MAX = 20
+PART_LABEL_MAX = 20
+PART_PROMPT_MAX = 1500
+EXPLANATION_MAX = 1500
+MODEL_SOLUTION_MAX = 3000
+SOURCE_QUOTE_MAX = 300
+GROUNDING_QUOTE_MAX = 300
+MAX_PARTS = 12
+MAX_SUB_PARTS = 8
+# One answer per leaf part at most.
+MAX_ANSWERS = MAX_PARTS * MAX_SUB_PARTS
+# The exam's largest part is worth 30 points; 100 leaves room for a one-part question.
+PART_POINTS_MAX = 100.0
+CHOICE_OPTIONS_MIN = 2
+CHOICE_OPTIONS_MAX = 6
+OPTION_MAX = 300
+RUBRIC_ITEMS_MAX = 8
+RUBRIC_TEXT_MAX = 300
+MAX_STIMULI = 8
+STIMULUS_TITLE_MAX = 200
+TEXT_STIMULUS_MAX = 3000
+TABLE_COLUMNS_MAX = 12
+TABLE_ROWS_MAX = 30
+TABLE_CELL_MAX = 100
+CAPTION_MAX = 300
+GRAPH_NODES_MAX = 30
+GRAPH_EDGES_MAX = 100
+NODE_LABEL_MAX = 40
+EDGE_WEIGHT_MAX = 20
+# Graph coordinates are percentages of the drawing box, so a layout is independent of its size.
+COORDINATE_MAX = 100.0
+STRING_VALUE_MAX = 200
+STRING_LABEL_MAX = 80
+LATEX_MAX = 2000
+SEQUENCE_ITEMS_MAX = 50
+SEQUENCE_ITEM_MAX = 40
+EDGE_LIST_MAX = 100
+EXACT_STRING_MAX = 200
+# A typed final answer: room for an edge list of 100 short pairs.
+FINAL_ANSWER_MAX = 1000

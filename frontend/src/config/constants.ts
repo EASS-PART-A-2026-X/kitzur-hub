@@ -118,6 +118,39 @@ export const MATERIAL_EXTENSIONS = [".pdf", ".txt", ".md"] as const;
 export const PRACTICE_COUNTS = [5, 10, 20] as const;
 export const DEFAULT_PRACTICE_COUNT = 10;
 
+/**
+ * Graph stimulus drawing, in the units of a 100 x 100 viewBox (node coordinates from the API
+ * are percentages of the same box). Nodes without coordinates sit on a circle, first on top.
+ */
+export const GRAPH_LAYOUT = {
+  VIEW: 100,
+  CENTER: 50,
+  CIRCLE_RADIUS: 36,
+  NODE_RADIUS: 6,
+  /** Room between a node at a coordinate of 0 or 100 and the edge of the box. */
+  NODE_MARGIN: 2,
+  /** The contract's largest coordinate (COORDINATE_MAX): coordinates are percentages. */
+  COORDINATE_MAX: 100,
+  START_ANGLE: -Math.PI / 2,
+  /** How far a weight label sits off its edge, so the line does not cross the text. */
+  LABEL_OFFSET: 4,
+} as const;
+
+/**
+ * KaTeX options: Hebrew inside `\\text{}` is allowed without console warnings, and a formula
+ * it cannot parse shows its source in the theme's error colour (read from this CSS token).
+ */
+export const KATEX = { STRICT: "ignore", ERROR_COLOR_TOKEN: "--kh-error" } as const;
+
+/** The arrowhead of a directed edge: a triangle in its own 10 x 10 box, tip at the line's end. */
+export const GRAPH_ARROW = {
+  VIEW_BOX: "0 0 10 10",
+  PATH: "M 0 0 L 10 5 L 0 10 z",
+  TIP_X: 10,
+  TIP_Y: 5,
+  SIZE: 5,
+} as const;
+
 /** Job states in which a job is still waiting or being worked on. */
 export const ACTIVE_JOB_STATUSES: readonly JobStatus[] = [JOB_STATUS.QUEUED, JOB_STATUS.RUNNING];
 /** The state of a job that failed for good. */
@@ -177,6 +210,8 @@ export const ROUTES = {
   course: (courseId: number) => `/courses/${courseId}`,
   section: (courseId: number, section: CourseSection) => `/courses/${courseId}/${section}`,
   lecture: (courseId: number, lectureId: number) => `/courses/${courseId}/lectures/${lectureId}`,
+  practiceLecture: (courseId: number, lectureId: number) =>
+    `/courses/${courseId}/practice?${SEARCH_PARAMS.lecture}=${lectureId}`,
   askLecture: (courseId: number, lectureId?: number) =>
     lectureId
       ? `/courses/${courseId}/ask?${SEARCH_PARAMS.lecture}=${lectureId}`

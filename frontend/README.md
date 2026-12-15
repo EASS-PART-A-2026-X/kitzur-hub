@@ -31,6 +31,13 @@ Each folder has one job so UI components stay clean and easy to test:
 - **Reload reconnect:** The running job is read from `GET /jobs`, not kept in local state, so a reload or a second tab reconnects and the stream replays every stored event. If the browser gives up on the stream (nginx `502` during a restart), the hook refetches and reopens it after a short wait.
 - **Transcript deep links:** Citation chips (`▶ MM:SS`) open `/lectures/:id?seg=<index>`; `?t=<seconds>` picks the block at that time. `LecturePage` renders enough blocks to reach the target (even past the first 200), clears the search, scrolls to it and highlights it (`data-highlighted="true"`).
 
+## Practice
+
+- **Session (`components/practice/PracticeSession.tsx`):** one question at a time. A question's choice and final answers go in one request; the result reveals the keys, and for rubric parts the model solution and rubric, which the student ticks and saves in a second request (`useSaveRubric`). Nothing about a solution reaches the browser before "בדיקה".
+- **Grading errors on the part:** a 422 from grading names the part and a code (`gradingProblemOf` in `api/errors.ts`); `PartCard.tsx` shows its Hebrew text under that part, and any edit clears it.
+- **Stimuli:** graphs are SVG from `lib/graphLayout.ts` (stored 0 to 100 coordinates are inset so no node is clipped), formulas are KaTeX with Hebrew allowed and the error colour read from the `--kh-error` token, strings are a ribbon of indexed cells.
+- **Deep link:** "תרגל הרצאה זו" opens `?lectureId=`; the page starts a session only when the lecture belongs to the course, then drops the param, so a reload returns to the setup.
+
 ## Local commands
 
 ```bash

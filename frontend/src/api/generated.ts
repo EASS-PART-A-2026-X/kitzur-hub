@@ -2,6 +2,10 @@
 
 export const AnswerModeValues = ["lecture", "general"] as const;
 export const ANSWER_MODE = { LECTURE: "lecture", GENERAL: "general" } as const;
+export const AnswerTypeValues = ["choice", "final", "rubric"] as const;
+export const ANSWER_TYPE = { CHOICE: "choice", FINAL: "final", RUBRIC: "rubric" } as const;
+export const ChoiceModeValues = ["mandatory", "choose_k"] as const;
+export const CHOICE_MODE = { MANDATORY: "mandatory", CHOOSE_K: "choose_k" } as const;
 export const FailureReasonValues = [
   "timeout",
   "ai_unavailable",
@@ -20,6 +24,33 @@ export const FAILURE_REASON = {
   LEASE_EXPIRED: "lease_expired",
   MAX_ATTEMPTS: "max_attempts",
 } as const;
+export const FinalFormatValues = ["number", "sequence", "edge_list", "exact_string"] as const;
+export const FINAL_FORMAT = {
+  NUMBER: "number",
+  SEQUENCE: "sequence",
+  EDGE_LIST: "edge_list",
+  EXACT_STRING: "exact_string",
+} as const;
+export const GradingErrorCodeValues = [
+  "unknown_part",
+  "wrong_answer_type",
+  "choice_out_of_range",
+  "number_invalid",
+  "sequence_empty",
+  "edge_invalid",
+  "unknown_rubric_items",
+  "duplicate_ticks",
+] as const;
+export const GRADING_ERROR_CODE = {
+  UNKNOWN_PART: "unknown_part",
+  WRONG_ANSWER_TYPE: "wrong_answer_type",
+  CHOICE_OUT_OF_RANGE: "choice_out_of_range",
+  NUMBER_INVALID: "number_invalid",
+  SEQUENCE_EMPTY: "sequence_empty",
+  EDGE_INVALID: "edge_invalid",
+  UNKNOWN_RUBRIC_ITEMS: "unknown_rubric_items",
+  DUPLICATE_TICKS: "duplicate_ticks",
+} as const;
 export const JobKindValues = ["general_answer", "ask_lecture"] as const;
 export const JOB_KIND = { GENERAL_ANSWER: "general_answer", ASK_LECTURE: "ask_lecture" } as const;
 export const JobStatusValues = ["queued", "running", "done", "failed"] as const;
@@ -31,8 +62,6 @@ export const JOB_STATUS = {
 } as const;
 export const MaterialKindValues = ["syllabus", "past_exam"] as const;
 export const MATERIAL_KIND = { SYLLABUS: "syllabus", PAST_EXAM: "past_exam" } as const;
-export const QuestionTypeValues = ["mcq", "flashcard"] as const;
-export const QUESTION_TYPE = { MCQ: "mcq", FLASHCARD: "flashcard" } as const;
 export const SourceFormatValues = ["md", "json", "vtt", "txt"] as const;
 export const SOURCE_FORMAT = { MD: "md", JSON: "json", VTT: "vtt", TXT: "txt" } as const;
 export const SpeakerRoleValues = ["lecturer", "student", "unknown"] as const;
@@ -77,6 +106,14 @@ export const JOB_EVENT_TYPE = {
   ANSWER_SAVED: "answer_saved",
   FAILED: "failed",
 } as const;
+export const StimulusKindValues = ["text", "table", "graph", "string", "math"] as const;
+export const STIMULUS_KIND = {
+  TEXT: "text",
+  TABLE: "table",
+  GRAPH: "graph",
+  STRING: "string",
+  MATH: "math",
+} as const;
 
 export const FieldLimits = {
   AskLectureCreate: { question: 500 },
@@ -85,7 +122,7 @@ export const FieldLimits = {
   GeneralAnswerCreate: { question: 500 },
   LectureUpdate: { title: 200 },
   MaterialUpdate: { filename: 200 },
-  QuestionCreate: { prompt: 500, answer: 1500, explanation: 1500, source_quote: 300 },
+  QuestionCreate: { prompt: 500, topic: 80, source_quote: 300 },
   TaskCreate: { title: 200, weight_pct: 100 },
   TaskUpdate: { title: 200, weight_pct: 100 },
 } as const;

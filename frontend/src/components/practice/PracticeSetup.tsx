@@ -3,11 +3,11 @@
  */
 import { Button, Group, SegmentedControl, Select, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { QUESTION_TYPE } from "../../api/generated";
+import { AnswerTypeValues } from "../../api/generated";
 import type { Lecture, PracticeSummary } from "../../api/types";
 import { PERCENT, PRACTICE_COUNTS } from "../../config/constants";
 import type { PracticeOptions } from "../../hooks/usePractice";
-import { isQuestionType } from "../../lib/guards";
+import { isAnswerType } from "../../lib/guards";
 
 const ALL = "all";
 
@@ -20,7 +20,7 @@ interface PracticeSetupProps {
 }
 
 /**
- * Let the user pick a lecture, a question type and a session size.
+ * Let the user pick a lecture, an answer type and a session size.
  *
  * @param props Current options, lectures to choose from, totals and handlers.
  * @returns The setup panel.
@@ -66,15 +66,17 @@ export function PracticeSetup({
             </Text>
             <SegmentedControl
               aria-label={t("practice.type")}
-              value={options.type ?? ALL}
+              value={options.answerType ?? ALL}
               onChange={(value) => {
-                if (value === ALL) onChange({ ...options, type: null });
-                else if (isQuestionType(value)) onChange({ ...options, type: value });
+                if (value === ALL) onChange({ ...options, answerType: null });
+                else if (isAnswerType(value)) onChange({ ...options, answerType: value });
               }}
               data={[
                 { value: ALL, label: t("practice.types.all") },
-                { value: QUESTION_TYPE.MCQ, label: t("practice.types.mcq") },
-                { value: QUESTION_TYPE.FLASHCARD, label: t("practice.types.flashcard") },
+                ...AnswerTypeValues.map((type) => ({
+                  value: type,
+                  label: t(`practice.types.${type}`),
+                })),
               ]}
             />
           </Stack>

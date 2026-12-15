@@ -1,8 +1,8 @@
 """Exception handlers for errors that several routes raise, registered once per app.
 
 Developer note: routes raise the domain error (``QueueFull``, ``JobActive``,
-``AIServiceUnavailable``) and these handlers turn it into the same HTTP answer everywhere,
-so a status, message or header cannot drift between two copies.
+``AIServiceUnavailable``, ``GradingError``, ``QuestionInvalid``) and these handlers turn it into
+the same HTTP answer everywhere, so a status, message or header cannot drift between two copies.
 """
 
 from fastapi import FastAPI, Request, status
@@ -11,6 +11,8 @@ from pydantic import BaseModel
 
 from app import messages
 from app.ai_client import AIServiceUnavailable
+from app.grading_errors import GradingError, GradingProblemBody
+from app.question_build import QuestionInvalid
 from app.queue.errors import JobActive, QueueFull
 
 # Long enough for a running answer to free a slot, short enough that a retry feels immediate.
@@ -69,6 +71,25 @@ def ai_unavailable(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+def grading_failed(request: Request, exc: Exception) -> JSONResponse:
+    """Answer an attempt that does not fit its question with 422, naming the part and why."""
+    detail = exc.problem if isinstance(exc, GradingError) else None
+    if detail is None:
+        return question_invalid(request, exc)
+    return JSONResponse(
+        GradingProblemBody(detail=detail).model_dump(mode="json"),
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+    )
+
+
+def question_invalid(request: Request, exc: Exception) -> JSONResponse:
+    """Answer a question or filter that points outside its course with 422 and the reason."""
+    return JSONResponse(
+        error_body(str(exc)),
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+    )
+
+
 def register_error_handlers(app: FastAPI) -> None:
     """Map the shared domain errors to their HTTP answers.
 
@@ -78,3 +99,5 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(QueueFull, queue_full)
     app.add_exception_handler(JobActive, job_active)
     app.add_exception_handler(AIServiceUnavailable, ai_unavailable)
+    app.add_exception_handler(GradingError, grading_failed)
+    app.add_exception_handler(QuestionInvalid, question_invalid)

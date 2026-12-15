@@ -1,14 +1,16 @@
 /**
- * Practice page: setup, a graded multiple choice question, a flashcard, the score.
+ * Practice page: setup, a session of a choice and a rubric question (ticked after checking), a
+ * grading error on its part, the score, the setup filters, and the deep link from a lecture.
  */
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import type { PracticeSummary } from "../src/api/types";
-import { FLASHCARD, LECTURE, MCQ } from "./fixtures";
+import type { AttemptResult, PracticeSummary } from "../src/api/types";
+import { LECTURE, LECTURE_DETAIL } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
+import { CHOICE_Q, NUMBER_Q, RUBRIC_Q } from "./practiceFixtures";
 import { renderRoute } from "./render";
 
 const SUMMARY: PracticeSummary = {
@@ -17,6 +19,62 @@ const SUMMARY: PracticeSummary = {
   attempts: 0,
   correct_attempts: 0,
   accuracy: null,
+};
+
+const CHOICE_RESULT: AttemptResult = {
+  id: 1,
+  question_id: 21,
+  correct: false,
+  earned_points: 0,
+  max_points: 1,
+  part_results: [
+    {
+      part_id: "1",
+      answer_type: "choice",
+      answered: true,
+      counted: true,
+      correct: false,
+      earned: 0,
+      points: 1,
+      correct_index: 2,
+      explanation: "204 בלי גוף.",
+    },
+  ],
+};
+
+const RUBRIC_SUBMITTED: AttemptResult = {
+  id: 2,
+  question_id: 22,
+  correct: false,
+  earned_points: 0,
+  max_points: 1,
+  part_results: [
+    {
+      part_id: "1",
+      answer_type: "rubric",
+      answered: false,
+      counted: true,
+      correct: false,
+      earned: 0,
+      points: 1,
+      model_solution: "Problem, Actions, Result, Desired",
+      rubric: [{ id: "1", text: "התשובה שלי תואמת את תשובת המודל", points: 1 }],
+      ticked: [],
+    },
+  ],
+};
+
+const RUBRIC_TICKED: AttemptResult = {
+  ...RUBRIC_SUBMITTED,
+  correct: true,
+  earned_points: 1,
+  part_results: RUBRIC_SUBMITTED.part_results.map((part) => ({
+    ...part,
+    answered: true,
+    correct: true,
+    earned: 1,
+    ticked: ["1"],
+  })),
 };
 
 /**
@@ -39,70 +97,142 @@ function servePractice(questions: unknown[], summary: PracticeSummary = SUMMARY)
   return seen;
 }
 
+/**
+ * Record each attempt body sent for a question and answer with a fixed result.
+ *
+ * @param questionId The question.
+ * @param result The graded attempt to return.
+ * @param sent Where the request bodies are pushed.
+ */
+function serveAttempt(questionId: number, result: AttemptResult, sent: unknown[]) {
+  server.use(
+    http.post(apiUrl(`/questions/${questionId}/attempts`), async ({ request }) => {
+      sent.push(await request.json());
+      return HttpResponse.json(result, { status: 201 });
+    }),
+  );
+}
+
+/**
+ * Record each rubric update sent for an attempt and answer with a fixed result.
+ *
+ * @param attemptId The attempt.
+ * @param result The regraded attempt to return.
+ * @param sent Where the request bodies are pushed.
+ */
+function serveTicks(attemptId: number, result: AttemptResult, sent: unknown[]) {
+  server.use(
+    http.patch(apiUrl(`/attempts/${attemptId}/rubric`), async ({ request }) => {
+      sent.push(await request.json());
+      return HttpResponse.json(result);
+    }),
+  );
+}
+
 describe("Practice page", () => {
-  it("runs a session: graded multiple choice, then a self-graded flashcard, then the score", async () => {
-    const seen = servePractice([MCQ, FLASHCARD]);
+  it("runs a session: a checked choice, then a self-graded rubric, then the score", async () => {
+    const seen = servePractice([CHOICE_Q, RUBRIC_Q]);
     const sent: unknown[] = [];
-    server.use(
-      http.post(apiUrl("/questions/21/attempts"), async ({ request }) => {
-        sent.push(await request.json());
-        return HttpResponse.json(
-          {
-            id: 1,
-            question_id: 21,
-            correct: false,
-            correct_index: 2,
-            explanation: "204 בלי גוף.",
-            answer: null,
-          },
-          { status: 201 },
-        );
-      }),
-      http.post(apiUrl("/questions/22/attempts"), async ({ request }) => {
-        sent.push(await request.json());
-        return HttpResponse.json(
-          {
-            id: 2,
-            question_id: 22,
-            correct: true,
-            correct_index: null,
-            explanation: null,
-            answer: FLASHCARD.answer,
-          },
-          { status: 201 },
-        );
-      }),
-    );
+    serveAttempt(21, CHOICE_RESULT, sent);
+    serveAttempt(22, RUBRIC_SUBMITTED, sent);
+    serveTicks(2, RUBRIC_TICKED, sent);
     renderRoute("/courses/1/practice");
     expect(await screen.findByText(/עוד לא תרגלתם/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "התחלת תרגול" }));
 
-    expect(await screen.findByText(MCQ.prompt)).toBeInTheDocument();
+    expect(await screen.findByText(CHOICE_Q.prompt)).toBeInTheDocument();
     expect(seen.query).toBe("?count=10");
+    const check = screen.getByRole("button", { name: "בדיקה" });
+    expect(check).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "200" }));
+    expect(screen.getByRole("button", { name: "200" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(check);
     expect(await screen.findByText("204 בלי גוף.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "204" })).toBeDisabled();
+    expect(screen.getByText("קיבלתם 0 מתוך 1 נקודות.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^נכון.*204$/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^לא נכון.*200$/ })).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: "לשאלה הבאה" }));
-    expect(await screen.findByText(FLASHCARD.prompt)).toBeInTheDocument();
-    expect(screen.queryByText(FLASHCARD.answer as string)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "הצגת התשובה" }));
-    await userEvent.click(screen.getByRole("button", { name: "ידעתי" }));
-    await userEvent.click(await screen.findByRole("button", { name: "לסיכום" }));
+    expect(await screen.findByText(RUBRIC_Q.prompt)).toBeInTheDocument();
+    expect(screen.queryByText("Problem, Actions, Result, Desired")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "בדיקה" }));
+    expect(await screen.findByText("Problem, Actions, Result, Desired")).toBeInTheDocument();
+    expect(screen.getByText("סימנתם 0 מתוך 1 נק׳")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: /התשובה שלי תואמת/ }));
+    expect(screen.getByText("סימנתם 1 מתוך 1 נק׳")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "שמירת הסימון" }));
+    expect(await screen.findByText("קיבלתם 1 מתוך 1 נקודות.")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /התשובה שלי תואמת/ })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "לסיכום" }));
 
     expect(await screen.findByText("עניתם נכון על 1 מתוך 2.")).toBeInTheDocument();
-    expect(sent).toEqual([{ chosen_index: 0 }, { knew: true }]);
+    expect(screen.getByText("סך הכול 1 מתוך 2 נקודות.")).toBeInTheDocument();
+    expect(sent).toEqual([
+      { answers: [{ answer_type: "choice", part_id: "1", chosen_index: 0 }] },
+      { answers: [] },
+      { rubric: [{ answer_type: "rubric", part_id: "1", ticked: ["1"] }] },
+    ]);
   });
 
-  it("sends the chosen lecture, type and size", async () => {
-    const seen = servePractice([MCQ]);
+  it("shows an answer the server cannot read under its part, and clears it on edit", async () => {
+    servePractice([NUMBER_Q]);
+    server.use(
+      http.post(apiUrl("/questions/23/attempts"), () =>
+        HttpResponse.json(
+          { detail: { code: "number_invalid", part_id: "2", message: "Part '2' expects" } },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderRoute("/courses/1/practice");
+    await userEvent.click(await screen.findByRole("button", { name: "התחלת תרגול" }));
+    const [first, second] = await screen.findAllByRole("textbox", { name: "התשובה שלך" });
+    await userEvent.type(first, "4");
+    await userEvent.type(second, "1_000");
+    await userEvent.click(screen.getByRole("button", { name: "בדיקה" }));
+    const failing = screen.getByRole("region", { name: "סעיף ב" });
+    expect(await within(failing).findByText(/לא הצלחנו לקרוא מספר/)).toBeInTheDocument();
+    const fine = screen.getByRole("region", { name: "סעיף א" });
+    expect(within(fine).queryByText(/לא הצלחנו/)).not.toBeInTheDocument();
+    await userEvent.type(second, "0");
+    expect(within(failing).queryByText(/לא הצלחנו/)).not.toBeInTheDocument();
+  });
+
+  it("sends the chosen lecture, answer type and size", async () => {
+    const seen = servePractice([CHOICE_Q]);
     renderRoute("/courses/1/practice");
     await userEvent.click(await screen.findByRole("combobox", { name: "הרצאה" }));
     await userEvent.click(await screen.findByRole("option", { name: LECTURE.title }));
-    await userEvent.click(screen.getByText("כרטיסיות"));
+    await userEvent.click(screen.getByText("הוכחה ומחוון"));
     await userEvent.click(screen.getByText("5"));
     await userEvent.click(screen.getByRole("button", { name: "התחלת תרגול" }));
-    await waitFor(() => expect(seen.query).toBe("?count=5&lecture_id=5&type=flashcard"));
+    await waitFor(() => expect(seen.query).toBe("?count=5&lecture_id=5&answer_type=rubric"));
+  });
+
+  it("offers every answer type in the setup", async () => {
+    servePractice([]);
+    renderRoute("/courses/1/practice");
+    for (const label of ["הכל", "בחירה", "תוצאה סופית", "הוכחה ומחוון"]) {
+      expect(await screen.findByText(label)).toBeInTheDocument();
+    }
+  });
+
+  it("starts a session on the lecture in the URL, once", async () => {
+    const seen = servePractice([CHOICE_Q]);
+    const { router } = renderRoute("/courses/1/practice?lectureId=5");
+    expect(await screen.findByText(CHOICE_Q.prompt)).toBeInTheDocument();
+    expect(seen.query).toBe("?count=10&lecture_id=5");
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    await userEvent.click(screen.getByRole("button", { name: "סיום מוקדם" }));
+    expect(await screen.findByRole("combobox", { name: "הרצאה" })).toHaveValue(LECTURE.title);
+  });
+
+  it.each(["abc", "999"])("shows the setup for lecture id %s in the URL", async (id) => {
+    const seen = servePractice([CHOICE_Q]);
+    renderRoute(`/courses/1/practice?lectureId=${id}`);
+    expect(await screen.findByRole("button", { name: "התחלת תרגול" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "הרצאה" })).toHaveValue("כל ההרצאות");
+    expect(seen.query).toBe("");
   });
 
   it("has no stat tile grid", async () => {
@@ -129,5 +259,17 @@ describe("Practice page", () => {
     renderRoute("/courses/1/practice");
     await userEvent.click(await screen.findByRole("button", { name: "התחלת תרגול" }));
     expect(await screen.findByText(/אין עדיין שאלות/)).toBeInTheDocument();
+  });
+});
+
+describe("Lecture page", () => {
+  it("links to practice on this lecture", async () => {
+    serveFrame({ lectures: [LECTURE] });
+    server.use(http.get(apiUrl("/lectures/5"), () => HttpResponse.json(LECTURE_DETAIL)));
+    renderRoute("/courses/1/lectures/5");
+    expect(await screen.findByRole("link", { name: "תרגל הרצאה זו" })).toHaveAttribute(
+      "href",
+      "/courses/1/practice?lectureId=5",
+    );
   });
 });

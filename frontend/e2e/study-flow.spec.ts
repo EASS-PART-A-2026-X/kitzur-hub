@@ -80,10 +80,23 @@ test("the seeded course can be practised and an answer is graded", async ({ page
     page.getByRole("heading", { level: 1, name: "Engineering of Advanced Software Solutions" }),
   ).toBeVisible();
   await sideColumn(page).getByRole("link", { name: "תרגול" }).click();
-  await page.getByText("אמריקאיות").click();
+  await page.getByText("בחירה", { exact: true }).click();
   await page.getByRole("button", { name: "התחלת תרגול" }).click();
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible();
 
   await page.getByRole("group", { name: "אפשרויות תשובה" }).getByRole("button").first().click();
+  await page.getByRole("button", { name: "בדיקה", exact: true }).click();
+  await expect(page.getByText(/קיבלתם .* נקודות/)).toBeVisible();
   await expect(page.getByRole("button", { name: /לשאלה הבאה|לסיכום/ })).toBeVisible();
+});
+
+test("a lecture links to a practice round on that lecture", async ({ page }) => {
+  await page.goto("/");
+  await sideColumn(page)
+    .getByRole("link", { name: /EASS שיעור 1/ })
+    .click();
+  await page.getByRole("link", { name: "תרגל הרצאה זו" }).click();
+  await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible();
+  // The link is used once: a reload returns to the setup, not to another session.
+  await expect(page).toHaveURL(/\/practice$/);
 });

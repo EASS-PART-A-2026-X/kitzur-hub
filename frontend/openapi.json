@@ -1150,7 +1150,7 @@
           "questions"
         ],
         "summary": "List Questions",
-        "description": "List a course's questions with their answers, for review.",
+        "description": "List a course's questions with their keys, for review.",
         "operationId": "list_questions_courses__course_id__questions_get",
         "parameters": [
           {
@@ -1179,19 +1179,19 @@
             }
           },
           {
-            "name": "type",
+            "name": "answer_type",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/QuestionType"
+                  "$ref": "#/components/schemas/AnswerType"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Type"
+              "title": "Answer Type"
             }
           },
           {
@@ -1252,7 +1252,7 @@
           "questions"
         ],
         "summary": "Practice Session",
-        "description": "Pick questions for a practice session, least practiced first.\n\nDeveloper note: ordering by attempt count and then random() means a new\nsession covers unseen questions before repeating any, while ties are\nshuffled so two sessions do not look identical.",
+        "description": "Pick questions for a practice session, least practiced first, keys stripped.\n\nDeveloper note: ordering by attempt count and then random() means a new\nsession covers unseen questions before repeating any, while ties are\nshuffled so two sessions do not look identical.",
         "operationId": "practice_session_courses__course_id__practice_get",
         "parameters": [
           {
@@ -1293,19 +1293,19 @@
             }
           },
           {
-            "name": "type",
+            "name": "answer_type",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/QuestionType"
+                  "$ref": "#/components/schemas/AnswerType"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Type"
+              "title": "Answer Type"
             }
           }
         ],
@@ -1386,7 +1386,7 @@
           "questions"
         ],
         "summary": "Read Question",
-        "description": "Return one question with its answer.",
+        "description": "Return one question with its keys.",
         "operationId": "read_question_questions__question_id__get",
         "parameters": [
           {
@@ -1427,7 +1427,7 @@
           "questions"
         ],
         "summary": "Delete Question",
-        "description": "Delete a question and its attempts.",
+        "description": "Delete a question and its attempts; questions sharing its stimuli get copies of them.",
         "operationId": "delete_question_questions__question_id__delete",
         "parameters": [
           {
@@ -1463,7 +1463,7 @@
           "questions"
         ],
         "summary": "Answer Question",
-        "description": "Grade and store one answer, then reveal the solution.\n\nMultiple choice is graded by the server against ``correct_index``; a\nflashcard is self-graded with ``knew``.\n\nRaises:\n    HTTPException: 404 unknown question, 422 if the body does not match\n        the question type.",
+        "description": "Grade and store the choice and final answers, then reveal every part's key.\n\nRubric parts earn 0 until their ticks are saved with ``PATCH /attempts/{id}/rubric``.\n\nRaises:\n    HTTPException: 404 unknown question.\n    GradingError: 422 when an answer names an unknown part or does not fit its part.",
         "operationId": "answer_question_questions__question_id__attempts_post",
         "parameters": [
           {
@@ -1498,14 +1498,67 @@
             }
           },
           "422": {
-            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/GradingProblemBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/attempts/{attempt_id}/rubric": {
+      "patch": {
+        "tags": [
+          "questions"
+        ],
+        "summary": "Tick Rubric",
+        "description": "Save the rubric items the student ticked after reading the solution, and regrade.\n\nRaises:\n    HTTPException: 404 unknown attempt.\n    GradingError: 422 when a part is unknown or not a rubric part, or an item is unknown.",
+        "operationId": "tick_rubric_attempts__attempt_id__rubric_patch",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Attempt Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttemptRubricUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptResult"
                 }
               }
             }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradingProblemBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
           }
         }
       }
@@ -1983,6 +2036,16 @@
         "title": "AnswerSaved",
         "description": "The job's answer was saved. The ask pipeline also records its citation counts."
       },
+      "AnswerType": {
+        "type": "string",
+        "enum": [
+          "choice",
+          "final",
+          "rubric"
+        ],
+        "title": "AnswerType",
+        "description": "How a part is answered and graded. No answer type is graded by AI."
+      },
       "AskLectureCreate": {
         "properties": {
           "question": {
@@ -2176,35 +2239,33 @@
       },
       "AttemptCreate": {
         "properties": {
-          "chosen_index": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "exclusiveMaximum": 4.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
+          "answers": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ChoiceAnswer"
+                },
+                {
+                  "$ref": "#/components/schemas/FinalAnswer"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "answer_type",
+                "mapping": {
+                  "choice": "#/components/schemas/ChoiceAnswer",
+                  "final": "#/components/schemas/FinalAnswer"
+                }
               }
-            ],
-            "title": "Chosen Index"
-          },
-          "knew": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Knew"
+            },
+            "type": "array",
+            "maxItems": 96,
+            "title": "Answers"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "AttemptCreate",
-        "description": "POST /questions/{id}/attempts body.\n\nSend ``chosen_index`` for multiple choice, or ``knew`` (self-graded) for a\nflashcard. The endpoint checks that the right one was sent."
+        "description": "POST /questions/{id}/attempts body: one answer per choice or final part answered.\n\nA part left out scores 0; under ``choose_k`` the student answers only the parts they chose.\nRubric parts are not answered here: their ticks follow with ``AttemptRubricUpdate`` once the\nresult has shown the model solution, so a question of rubric parts only sends no answers."
       },
       "AttemptResult": {
         "properties": {
@@ -2220,38 +2281,20 @@
             "type": "boolean",
             "title": "Correct"
           },
-          "correct_index": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Correct Index"
+          "earned_points": {
+            "type": "number",
+            "title": "Earned Points"
           },
-          "explanation": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Explanation"
+          "max_points": {
+            "type": "number",
+            "title": "Max Points"
           },
-          "answer": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Answer"
+          "part_results": {
+            "items": {
+              "$ref": "#/components/schemas/PartResult"
+            },
+            "type": "array",
+            "title": "Part Results"
           }
         },
         "type": "object",
@@ -2259,12 +2302,32 @@
           "id",
           "question_id",
           "correct",
-          "correct_index",
-          "explanation",
-          "answer"
+          "earned_points",
+          "max_points",
+          "part_results"
         ],
         "title": "AttemptResult",
-        "description": "Graded attempt, revealing the solution."
+        "description": "Graded attempt: the score, and every part's result with its key revealed."
+      },
+      "AttemptRubricUpdate": {
+        "properties": {
+          "rubric": {
+            "items": {
+              "$ref": "#/components/schemas/RubricAnswer"
+            },
+            "type": "array",
+            "maxItems": 96,
+            "minItems": 1,
+            "title": "Rubric"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rubric"
+        ],
+        "title": "AttemptRubricUpdate",
+        "description": "PATCH /attempts/{id}/rubric body: the items ticked per rubric part, after reading.\n\nEach listed part's ticks replace any saved before; parts not listed keep theirs."
       },
       "AttemptStarted": {
         "properties": {
@@ -2341,6 +2404,45 @@
         ],
         "title": "CharsReceived",
         "description": "Characters of model output received so far (a measured count)."
+      },
+      "ChoiceAnswer": {
+        "properties": {
+          "answer_type": {
+            "type": "string",
+            "const": "choice",
+            "title": "Answer Type"
+          },
+          "part_id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Part Id"
+          },
+          "chosen_index": {
+            "type": "integer",
+            "exclusiveMaximum": 6.0,
+            "minimum": 0.0,
+            "title": "Chosen Index"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "answer_type",
+          "part_id",
+          "chosen_index"
+        ],
+        "title": "ChoiceAnswer",
+        "description": "The option the student picked."
+      },
+      "ChoiceMode": {
+        "type": "string",
+        "enum": [
+          "mandatory",
+          "choose_k"
+        ],
+        "title": "ChoiceMode",
+        "description": "Whether every part of a question counts, or only the best k (the exam's \"choose 2 of 3\")."
       },
       "CitationPublic": {
         "properties": {
@@ -2559,6 +2661,91 @@
         "title": "CourseUpdate",
         "description": "PATCH /courses/{id} body."
       },
+      "EdgeListFinalKey": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "const": "edge_list",
+            "title": "Format"
+          },
+          "edges": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "string",
+                  "maxLength": 20,
+                  "minLength": 1,
+                  "pattern": "^[^\\s,;()\\[\\]{}<>-]+$"
+                },
+                {
+                  "type": "string",
+                  "maxLength": 20,
+                  "minLength": 1,
+                  "pattern": "^[^\\s,;()\\[\\]{}<>-]+$"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Edges"
+          },
+          "ordered": {
+            "type": "boolean",
+            "title": "Ordered",
+            "default": true
+          },
+          "directed": {
+            "type": "boolean",
+            "title": "Directed",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "format",
+          "edges"
+        ],
+        "title": "EdgeListFinalKey",
+        "description": "A list of edges, such as the order Prim adds them or an MST's edge set."
+      },
+      "ExactStringFinalKey": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "const": "exact_string",
+            "title": "Format"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Value"
+          },
+          "case_sensitive": {
+            "type": "boolean",
+            "title": "Case Sensitive",
+            "default": false
+          },
+          "ignore_whitespace": {
+            "type": "boolean",
+            "title": "Ignore Whitespace",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "format",
+          "value"
+        ],
+        "title": "ExactStringFinalKey",
+        "description": "A short exact text, such as a Huffman code or a complexity like ``O(n log n)``."
+      },
       "FailureReason": {
         "type": "string",
         "enum": [
@@ -2572,6 +2759,47 @@
         ],
         "title": "FailureReason",
         "description": "Why a job attempt failed, recorded on ``retry_scheduled`` and ``failed`` events."
+      },
+      "FinalAnswer": {
+        "properties": {
+          "answer_type": {
+            "type": "string",
+            "const": "final",
+            "title": "Answer Type"
+          },
+          "part_id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Part Id"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "answer_type",
+          "part_id",
+          "value"
+        ],
+        "title": "FinalAnswer",
+        "description": "The result the student typed, parsed by the part's final format when graded."
+      },
+      "FinalFormat": {
+        "type": "string",
+        "enum": [
+          "number",
+          "sequence",
+          "edge_list",
+          "exact_string"
+        ],
+        "title": "FinalFormat",
+        "description": "The shape of a final answer the student solved on paper."
       },
       "GeneralAnswerCreate": {
         "properties": {
@@ -2706,6 +2934,197 @@
         ],
         "title": "GeneralAnswerResult",
         "description": "A general-knowledge answer."
+      },
+      "GradingErrorCode": {
+        "type": "string",
+        "enum": [
+          "unknown_part",
+          "wrong_answer_type",
+          "choice_out_of_range",
+          "number_invalid",
+          "sequence_empty",
+          "edge_invalid",
+          "unknown_rubric_items",
+          "duplicate_ticks"
+        ],
+        "title": "GradingErrorCode",
+        "description": "What is wrong with one part's answer."
+      },
+      "GradingProblem": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/GradingErrorCode"
+          },
+          "part_id": {
+            "type": "string",
+            "title": "Part Id"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "part_id",
+          "message"
+        ],
+        "title": "GradingProblem",
+        "description": "The ``detail`` of a 422 for an answer that does not fit its part."
+      },
+      "GradingProblemBody": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/GradingProblem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "GradingProblemBody",
+        "description": "A 422 body for an answer that does not fit its part, shaped like ``HTTPException``."
+      },
+      "GraphEdge": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Source"
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Target"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "target"
+        ],
+        "title": "GraphEdge",
+        "description": "An edge; the weight is text so a variable weight such as ``X`` needs no special case."
+      },
+      "GraphNode": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "GraphNode",
+        "description": "A vertex; without coordinates the frontend places it on a circle."
+      },
+      "GraphStimulus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "const": "graph",
+            "title": "Kind"
+          },
+          "directed": {
+            "type": "boolean",
+            "title": "Directed",
+            "default": false
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/GraphNode"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Nodes"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/GraphEdge"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Edges"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "nodes"
+        ],
+        "title": "GraphStimulus",
+        "description": "A directed or undirected graph, optionally weighted."
       },
       "HTTPValidationError": {
         "properties": {
@@ -3197,6 +3616,720 @@
         "title": "MaterialUpdate",
         "description": "PATCH /materials/{id} body: fix the kind or the display name."
       },
+      "MathStimulus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "const": "math",
+            "title": "Kind"
+          },
+          "latex": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Latex"
+          },
+          "display": {
+            "type": "boolean",
+            "title": "Display",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "latex"
+        ],
+        "title": "MathStimulus",
+        "description": "A formula in LaTeX, drawn with KaTeX as a block (``display``) or inline."
+      },
+      "NumberFinalKey": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "const": "number",
+            "title": "Format"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "tolerance": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Tolerance",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "format",
+          "value"
+        ],
+        "title": "NumberFinalKey",
+        "description": "An integer or decimal answer, right when within ``tolerance``."
+      },
+      "PartGrounding": {
+        "properties": {
+          "lecture_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lecture Id"
+          },
+          "segment_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment Index"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PartGrounding",
+        "description": "Where in the lectures a part is taught, for \"rewatch 34:10\" links."
+      },
+      "PartPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          },
+          "points": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Points"
+          },
+          "answer_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stimulus_refs": {
+            "items": {
+              "type": "string",
+              "maxLength": 20,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Stimulus Refs"
+          },
+          "grounding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartGrounding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "options": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Options"
+          },
+          "final_format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FinalFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sub_parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartPublic"
+            },
+            "type": "array",
+            "title": "Sub Parts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "points"
+        ],
+        "title": "PartPublic",
+        "description": "A part as shown while practising: no key, explanation, model solution or rubric.\n\nMock exam rule 3: the student answers first; a rubric part's solution and rubric come in\nthe attempt's result, and the ticks follow in a second request."
+      },
+      "PartResult": {
+        "properties": {
+          "part_id": {
+            "type": "string",
+            "title": "Part Id"
+          },
+          "answer_type": {
+            "$ref": "#/components/schemas/AnswerType"
+          },
+          "answered": {
+            "type": "boolean",
+            "title": "Answered"
+          },
+          "counted": {
+            "type": "boolean",
+            "title": "Counted"
+          },
+          "correct": {
+            "type": "boolean",
+            "title": "Correct"
+          },
+          "earned": {
+            "type": "number",
+            "title": "Earned"
+          },
+          "points": {
+            "type": "number",
+            "title": "Points"
+          },
+          "correct_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct Index"
+          },
+          "final_key": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NumberFinalKey"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SequenceFinalKey"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EdgeListFinalKey"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExactStringFinalKey"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "format",
+                  "mapping": {
+                    "edge_list": "#/components/schemas/EdgeListFinalKey",
+                    "exact_string": "#/components/schemas/ExactStringFinalKey",
+                    "number": "#/components/schemas/NumberFinalKey",
+                    "sequence": "#/components/schemas/SequenceFinalKey"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Key"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "model_solution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Solution"
+          },
+          "rubric": {
+            "items": {
+              "$ref": "#/components/schemas/RubricItem"
+            },
+            "type": "array",
+            "title": "Rubric"
+          },
+          "ticked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ticked"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "part_id",
+          "answer_type",
+          "answered",
+          "counted",
+          "correct",
+          "earned",
+          "points"
+        ],
+        "title": "PartResult",
+        "description": "How one leaf part was graded, revealing its key.\n\n``counted`` is False for a part left out by the question's ``choose_k`` rule. A rubric part\nreveals its model solution and rubric here, so the student reads them only after submitting."
+      },
+      "PartSpec-Input": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          },
+          "points": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Points"
+          },
+          "answer_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stimulus_refs": {
+            "items": {
+              "type": "string",
+              "maxLength": 20,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Stimulus Refs"
+          },
+          "grounding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartGrounding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "options": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Options"
+          },
+          "final_format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FinalFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model_solution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Solution"
+          },
+          "rubric": {
+            "items": {
+              "$ref": "#/components/schemas/RubricItem"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Rubric"
+          },
+          "correct_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct Index"
+          },
+          "final_key": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NumberFinalKey"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SequenceFinalKey"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EdgeListFinalKey"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExactStringFinalKey"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "format",
+                  "mapping": {
+                    "edge_list": "#/components/schemas/EdgeListFinalKey",
+                    "exact_string": "#/components/schemas/ExactStringFinalKey",
+                    "number": "#/components/schemas/NumberFinalKey",
+                    "sequence": "#/components/schemas/SequenceFinalKey"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Key"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "sub_parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartSpec-Input"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Sub Parts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "points"
+        ],
+        "title": "PartSpec",
+        "description": "A part with its answer key. ``answer_type`` is None only on a part that has sub-parts.\n\nA rubric part's model solution and rubric are part of its key: the result reveals them."
+      },
+      "PartSpec-Output": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          },
+          "points": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Points"
+          },
+          "answer_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stimulus_refs": {
+            "items": {
+              "type": "string",
+              "maxLength": 20,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Stimulus Refs"
+          },
+          "grounding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartGrounding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "options": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Options"
+          },
+          "final_format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FinalFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model_solution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Solution"
+          },
+          "rubric": {
+            "items": {
+              "$ref": "#/components/schemas/RubricItem"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Rubric"
+          },
+          "correct_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct Index"
+          },
+          "final_key": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NumberFinalKey"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SequenceFinalKey"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EdgeListFinalKey"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExactStringFinalKey"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "format",
+                  "mapping": {
+                    "edge_list": "#/components/schemas/EdgeListFinalKey",
+                    "exact_string": "#/components/schemas/ExactStringFinalKey",
+                    "number": "#/components/schemas/NumberFinalKey",
+                    "sequence": "#/components/schemas/SequenceFinalKey"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Key"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "sub_parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartSpec-Output"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Sub Parts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "points"
+        ],
+        "title": "PartSpec",
+        "description": "A part with its answer key. ``answer_type`` is None only on a part that has sub-parts.\n\nA rubric part's model solution and rubric are part of its key: the result reveals them."
+      },
       "PracticeSummary": {
         "properties": {
           "questions": {
@@ -3240,9 +4373,6 @@
       },
       "QuestionCreate": {
         "properties": {
-          "type": {
-            "$ref": "#/components/schemas/QuestionType"
-          },
           "prompt": {
             "type": "string",
             "maxLength": 500,
@@ -3260,52 +4390,84 @@
             ],
             "title": "Lecture Id"
           },
-          "options": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "maxItems": 4,
-            "title": "Options"
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           },
-          "correct_index": {
+          "choose_k": {
             "anyOf": [
               {
                 "type": "integer",
-                "exclusiveMaximum": 4.0,
-                "minimum": 0.0
+                "minimum": 1.0
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Correct Index"
+            "title": "Choose K"
           },
-          "answer": {
+          "shared_stimulus_from_id": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 1500,
-                "minLength": 1
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Answer"
+            "title": "Shared Stimulus From Id"
           },
-          "explanation": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 1500,
-                "minLength": 1
-              },
-              {
-                "type": "null"
+          "stimuli": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TextStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/TableStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/GraphStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/StringStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/MathStimulus"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "graph": "#/components/schemas/GraphStimulus",
+                  "math": "#/components/schemas/MathStimulus",
+                  "string": "#/components/schemas/StringStimulus",
+                  "table": "#/components/schemas/TableStimulus",
+                  "text": "#/components/schemas/TextStimulus"
+                }
               }
-            ],
-            "title": "Explanation"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Stimuli"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartSpec-Input"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Parts"
           },
           "source_quote": {
             "anyOf": [
@@ -3324,17 +4486,14 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "type",
-          "prompt"
+          "prompt",
+          "parts"
         ],
         "title": "QuestionCreate",
-        "description": "POST /courses/{id}/questions body.\n\nMultiple choice needs exactly 4 distinct options and ``correct_index``;\na flashcard needs ``answer`` and no options."
+        "description": "POST /courses/{id}/questions body.\n\nParts carry their keys; the server checks the shape of every part and that stimulus\nreferences resolve (shared stimuli are checked by the route, which can read the database)."
       },
       "QuestionDetail": {
         "properties": {
-          "type": {
-            "$ref": "#/components/schemas/QuestionType"
-          },
           "prompt": {
             "type": "string",
             "maxLength": 500,
@@ -3352,38 +4511,32 @@
             ],
             "title": "Lecture Id"
           },
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "course_id": {
-            "type": "integer",
-            "title": "Course Id"
-          },
-          "options": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Options"
-          },
-          "answer": {
+          "topic": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Answer"
+            "title": "Topic"
           },
-          "attempt_count": {
-            "type": "integer",
-            "title": "Attempt Count",
-            "default": 0
+          "choose_k": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choose K"
           },
-          "correct_index": {
+          "shared_stimulus_from_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -3392,18 +4545,67 @@
                 "type": "null"
               }
             ],
-            "title": "Correct Index"
+            "title": "Shared Stimulus From Id"
           },
-          "explanation": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "integer",
+            "title": "Course Id"
+          },
+          "points": {
+            "type": "number",
+            "title": "Points"
+          },
+          "choice_mode": {
+            "$ref": "#/components/schemas/ChoiceMode"
+          },
+          "attempt_count": {
+            "type": "integer",
+            "title": "Attempt Count",
+            "default": 0
+          },
+          "stimuli": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TextStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/TableStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/GraphStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/StringStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/MathStimulus"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "graph": "#/components/schemas/GraphStimulus",
+                  "math": "#/components/schemas/MathStimulus",
+                  "string": "#/components/schemas/StringStimulus",
+                  "table": "#/components/schemas/TableStimulus",
+                  "text": "#/components/schemas/TextStimulus"
+                }
               }
-            ],
-            "title": "Explanation"
+            },
+            "type": "array",
+            "title": "Stimuli"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartSpec-Output"
+            },
+            "type": "array",
+            "title": "Parts"
           },
           "source_quote": {
             "anyOf": [
@@ -3419,24 +4621,20 @@
         },
         "type": "object",
         "required": [
-          "type",
           "prompt",
           "id",
           "course_id",
-          "options",
-          "answer",
-          "correct_index",
-          "explanation",
+          "points",
+          "choice_mode",
+          "stimuli",
+          "parts",
           "source_quote"
         ],
         "title": "QuestionDetail",
-        "description": "Question with everything, for review and editing."
+        "description": "Question with its keys, for review and editing. ``stimuli`` are its own only."
       },
       "QuestionPublic": {
         "properties": {
-          "type": {
-            "$ref": "#/components/schemas/QuestionType"
-          },
           "prompt": {
             "type": "string",
             "maxLength": 500,
@@ -3454,6 +4652,42 @@
             ],
             "title": "Lecture Id"
           },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "choose_k": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choose K"
+          },
+          "shared_stimulus_from_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared Stimulus From Id"
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -3462,50 +4696,71 @@
             "type": "integer",
             "title": "Course Id"
           },
-          "options": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Options"
+          "points": {
+            "type": "number",
+            "title": "Points"
           },
-          "answer": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Answer"
+          "choice_mode": {
+            "$ref": "#/components/schemas/ChoiceMode"
           },
           "attempt_count": {
             "type": "integer",
             "title": "Attempt Count",
             "default": 0
+          },
+          "stimuli": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TextStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/TableStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/GraphStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/StringStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/MathStimulus"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "graph": "#/components/schemas/GraphStimulus",
+                  "math": "#/components/schemas/MathStimulus",
+                  "string": "#/components/schemas/StringStimulus",
+                  "table": "#/components/schemas/TableStimulus",
+                  "text": "#/components/schemas/TextStimulus"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Stimuli"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartPublic"
+            },
+            "type": "array",
+            "title": "Parts"
           }
         },
         "type": "object",
         "required": [
-          "type",
           "prompt",
           "id",
           "course_id",
-          "options",
-          "answer"
+          "points",
+          "choice_mode",
+          "stimuli",
+          "parts"
         ],
         "title": "QuestionPublic",
-        "description": "Question as shown while practising.\n\nThe correct option and explanation of a multiple choice question are left\nout: the server grades the attempt and reveals them in the result. A\nflashcard's answer is included because the student flips the card and\ngrades themselves."
-      },
-      "QuestionType": {
-        "type": "string",
-        "enum": [
-          "mcq",
-          "flashcard"
-        ],
-        "title": "QuestionType",
-        "description": "Practice question format."
+        "description": "Question as shown while practising.\n\nChoice and final keys and explanations are left out of every part: the server grades the\nattempt and reveals them in the result. ``stimuli`` already includes any shared stimuli."
       },
       "Queued": {
         "properties": {
@@ -3560,6 +4815,70 @@
         ],
         "title": "RetryScheduled",
         "description": "The attempt failed and the job waits ``delay_seconds`` before the next one."
+      },
+      "RubricAnswer": {
+        "properties": {
+          "answer_type": {
+            "type": "string",
+            "const": "rubric",
+            "title": "Answer Type"
+          },
+          "part_id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Part Id"
+          },
+          "ticked": {
+            "items": {
+              "type": "string",
+              "maxLength": 20,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Ticked"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "answer_type",
+          "part_id"
+        ],
+        "title": "RubricAnswer",
+        "description": "The rubric items the student ticked after reading the model solution."
+      },
+      "RubricItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "points": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "points"
+        ],
+        "title": "RubricItem",
+        "description": "One point of a model solution the student ticks when their answer reached it."
       },
       "Segment": {
         "properties": {
@@ -3622,6 +4941,45 @@
         "title": "SegmentsRetrieved",
         "description": "Search found ``segments`` excerpts in ``lectures`` lectures."
       },
+      "SequenceFinalKey": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "const": "sequence",
+            "title": "Format"
+          },
+          "items": {
+            "items": {
+              "type": "string",
+              "maxLength": 40,
+              "minLength": 1,
+              "pattern": "^[^\\s,;()\\[\\]{}]+$"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items"
+          },
+          "ordered": {
+            "type": "boolean",
+            "title": "Ordered",
+            "default": true
+          },
+          "case_sensitive": {
+            "type": "boolean",
+            "title": "Case Sensitive",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "format",
+          "items"
+        ],
+        "title": "SequenceFinalKey",
+        "description": "A sequence of tokens, such as a Prim order or a prefix function."
+      },
       "SourceFormat": {
         "type": "string",
         "enum": [
@@ -3642,6 +5000,128 @@
         ],
         "title": "SpeakerRole",
         "description": "Anonymized role of whoever spoke a transcript segment. Real names are never stored."
+      },
+      "StringStimulus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "const": "string",
+            "title": "Kind"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Value"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "indexed": {
+            "type": "boolean",
+            "title": "Indexed",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "value"
+        ],
+        "title": "StringStimulus",
+        "description": "A string shown letter by letter, with indices when ``indexed`` (KMP, edit distance)."
+      },
+      "TableStimulus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "const": "table",
+            "title": "Kind"
+          },
+          "headers": {
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Headers"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Rows"
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "headers",
+          "rows"
+        ],
+        "title": "TableStimulus",
+        "description": "A table of short cells, such as item weights and values."
       },
       "TaskCreate": {
         "properties": {
@@ -3853,6 +5333,43 @@
         "type": "object",
         "title": "TaskUpdate",
         "description": "PATCH /tasks/{id} body."
+      },
+      "TextStimulus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "const": "text",
+            "title": "Kind"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 1,
+            "title": "Body"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "body"
+        ],
+        "title": "TextStimulus",
+        "description": "A scenario in prose, such as the story a knapsack question hides in."
       },
       "ValidationError": {
         "properties": {
