@@ -69,7 +69,7 @@ export function TemplateQuestionCard({
     <section className="kh-template-question" aria-labelledby={headingId}>
       <header className="kh-template-question-head">
         <h3 id={headingId}>{t("exams.editor.question", { n: number })}</h3>
-        <span className="kh-num">
+        <span className="kh-muted kh-small">
           {t("exams.editor.questionPoints", { points: templateQuestionPoints(question) })}
         </span>
         <Group gap="md" className="kh-template-actions">

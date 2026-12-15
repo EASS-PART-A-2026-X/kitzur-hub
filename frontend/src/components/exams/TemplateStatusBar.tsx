@@ -44,13 +44,9 @@ export function TemplateStatusBar(props: TemplateStatusBarProps) {
           {t(`exams.status.${status}`)}
         </span>
         <p className="kh-facts kh-muted">
-          <span className="kh-num">
-            {t("exams.facts.duration", { minutes: spec.duration_minutes })}
-          </span>
-          <span className="kh-num">
-            {t("exams.facts.total", { points: templateTotalPoints(spec) })}
-          </span>
-          <span className="kh-num">{t("exams.facts.cap", { points: spec.cap_points })}</span>
+          <span>{t("exams.facts.duration", { minutes: spec.duration_minutes })}</span>
+          <span>{t("exams.facts.total", { points: templateTotalPoints(spec) })}</span>
+          <span>{t("exams.facts.cap", { points: spec.cap_points })}</span>
           <span>{t("exams.facts.questions", { count: spec.questions.length })}</span>
         </p>
       </div>
