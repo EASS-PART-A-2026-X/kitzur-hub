@@ -70,3 +70,19 @@ TEMPLATE_RULE_MAX = 300
 TEMPLATE_QUESTIONS_MAX = 12
 # The newest past exam plus two older ones (weights 1.0, 0.5, 0.25).
 TEMPLATE_EXTRACT_MAX_EXAMS = 3
+
+# Mock exams (stage 3.8a). A solver input is bounded by the stimulus the backend builds from it
+# (one table row per item or symbol, one graph node per vertex), so every valid input draws.
+# A knapsack capacity an exam table can be filled for by hand; far below the solver's own cap.
+SOLVER_CAPACITY_MAX = 1000
+# An item weight or value short enough to read in a table cell.
+SOLVER_ITEM_NUMBER_MAX = 10_000
+# Huffman coding needs two symbols to build a tree with any code at all.
+HUFFMAN_SYMBOLS_MIN = 2
+EXAM_WARNING_DETAIL_MAX = 500
+LECTURE_TITLE_MAX = 200
+# One past exam page as a style example: enough to show tone, short enough to stay cheap.
+PAST_EXAM_EXCERPT_MAX = 4000
+RETRY_FEEDBACK_MAX = 2000
+# A shared question shows its parent's stimuli next to its own.
+SOLVE_STIMULI_MAX = 2 * MAX_STIMULI

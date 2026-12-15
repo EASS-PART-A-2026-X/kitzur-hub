@@ -123,3 +123,22 @@ NON_POSITIVE_FREQUENCY = "Symbol {symbol!r} needs a positive frequency, got {fre
 UNKNOWN_SYMBOL = "Symbol {symbol!r} has no code"
 DUPLICATE_NEIGHBOR = "Node {vertex!r} lists neighbour {neighbor!r} more than once"
 ASYMMETRIC_NEIGHBORS = "Undirected graph lists {u!r} -> {v!r} but not {v!r} -> {u!r}"
+
+# Mock exam verification (stage 3.8a, raised as ExamSolverError and sent back as retry feedback)
+STIMULUS_INVALID = "Solver bundle {bundle!r} does not draw as a valid stimulus: {reason}"
+STIMULUS_SELF_LOOP = "Solver bundle {bundle!r} lists a self-loop at {node!r}, which cannot be drawn"
+SOLVER_WRONG_BUNDLE = "Solver {solver} needs a {expected} bundle, got {got}"
+SOLVER_REJECTED_INPUT = "Solver {solver} rejected its bundle: {reason}"
+SOLVER_TIE = "Solver {solver} found more than one optimal answer; change the instance"
+SOLVER_NO_ANSWER = "Solver {solver} has no answer for this instance; change the instance"
+SOLVER_BRIDGE = "The variable edge is a bridge, so {solver} has no finite threshold"
+SOLVER_PART_MISSING = "Template part {part_id!r} ({solver}) has no answerable part in the draft"
+SOLVER_PART_NOT_FINAL = "Part {part_id!r} ({solver}) needs a final answer with a final_key"
+SOLVER_PART_NO_BUNDLE = "Part {part_id!r} ({solver}) has no entry in part_solvers"
+SOLVER_BUNDLE_NOT_SHOWN = (
+    "Part {part_id!r} is solved on bundle {bundle!r}, which neither it nor its parent part shows"
+)
+SOLVER_PART_FAILED = "Part {part_id!r}: {reason}"
+SOLVER_KEY_MISMATCH = (
+    "Part {part_id!r}: the final_key does not match the {solver} answer for bundle {bundle!r}"
+)
