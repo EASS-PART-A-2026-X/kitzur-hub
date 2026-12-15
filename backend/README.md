@@ -15,6 +15,7 @@ FastAPI + SQLModel + SQLite. This is the only service allowed to touch the datab
 - `app/importers/` and `app/materials.py`: transcript parsers (`.md`, `.json`, `.vtt`, `.txt`) and material extraction (`.pdf`, `.txt`, `.md`). Slow PDF parsing runs in a thread pool so it never blocks the event loop.
 - `app/ai_client.py`: talks to `ai-service` over NDJSON and maps outages/timeouts/5xx to 503 and broken output to 502.
 - `app/queue/`, `app/pipelines/`, `app/worker.py`: the durable job queue (details below).
+- `app/solvers/`: pure solvers that compute answer keys for computational exam parts (details below).
 
 ## Ask the lecture (search + `ask_lecture` pipeline)
 
@@ -24,6 +25,16 @@ FastAPI + SQLModel + SQLite. This is the only service allowed to touch the datab
 - **Small prompts:** at most 5 segments and 4,500 characters. Segments over 900 characters are cut to a window around the match.
 - **Pipeline (`app/pipelines/ask_lecture.py`):** no hits skips the grounded call and asks `/answer/general`. Otherwise the segments go to `/answer/lecture` as `S1`..`S5`.
 - **Citation validator (`validate_lecture_result`):** the backend's final check. A ref that was never sent fails the job (`invalid_citation`). A quote that is not in the excerpt is replaced by real lecture text. An unsupported answer is always saved with no citations. AI-side validation failures are bad output, so the job is not retried.
+
+## Solvers (`app/solvers/`)
+
+Pure functions, no database or network. Each takes a strict Pydantic input, raises `SolverInputError` (texts in `app/messages.py`) on bad or oversized input, and returns a frozen result whose `*_key()` methods build answer keys in the stage 3.5 `final` shapes (`types.py`, pinned by `tests/test_solvers_keys.py`).
+
+- **Solvers:** `knapsack.py` (0/1 value, table, chosen set), `kmp.py` (prefix function), `mst.py` (Prim order from a start vertex, the "edge in every MST" threshold), `huffman.py` (codes with a tie rule), `traversal.py` and `dfs.py` (BFS and DFS in the caller's neighbour order, DFS times and edge classes).
+- **Ties are deterministic and reported:** knapsack skips an item when taking it gives the same value; Prim takes the lightest crossing edge, then the smallest outside vertex, then the earliest joined tree vertex (as in CLRS); Huffman pops by weight, then `LEXICOGRAPHIC` (smallest symbol) or `OLDEST_FIRST`. Each of these results has `tie_broken`, true when another answer was equally valid, so stage 3.8 can drop the variant or print the rule.
+- **Exact numbers:** Huffman and Prim sum in `fractions.Fraction` of the decimals given, so `0.1 + 0.2` ties with `0.3` and totals read `0.3`. Average code length is graded within `AVERAGE_BITS_TOLERANCE` (0.01). The threshold condition prints fixed point (`X < 0.0000001`).
+- **Empty answers have no key:** an empty chosen set, a one-vertex tree, or a bridge's conditions return `None` instead of a key 3.5 would refuse.
+- **Size limits (`limits.py`):** up to 50 knapsack items, capacity 5,000 and 50,000 table cells; 50 nodes and 200 edges per graph; patterns up to 200 characters; 50 Huffman symbols. They keep an AI-written variant from hanging a worker.
 
 ## How the job queue works
 

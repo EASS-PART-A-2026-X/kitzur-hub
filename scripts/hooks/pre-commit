@@ -3,6 +3,8 @@
 # Enable once per clone: git config core.hooksPath scripts/hooks
 # The full suite (tests, build, e2e) runs in CI and in /finish-stage via scripts/check_all.sh.
 LOG="$(git rev-parse --git-dir)/pre-commit.log"
+# Clear Git's hook env so subprocess git commands in tests (such as git init in a worktree) use their own cwd.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 if ! scripts/check_all.sh fast >"$LOG" 2>&1; then
   sed -n '/^FAILED (/,$p' "$LOG" >&2
   echo "pre-commit: fix the checks above (full log: $LOG)." >&2
