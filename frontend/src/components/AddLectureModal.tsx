@@ -1,8 +1,9 @@
 /**
  * "Add lecture" dialog: transcript drop zone and per-file upload results.
  */
-import { Modal, Stack } from "@mantine/core";
+import { Anchor, Modal, Stack } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { ApiError } from "../api/errors";
 import type { Lecture } from "../api/types";
 import { API_ERROR_KIND, ROUTES, TRANSCRIPT_EXTENSIONS, UPLOAD_STATUS } from "../config/constants";
@@ -54,6 +55,9 @@ export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalPr
           onFiles={(files) => void queue.add(files)}
           onTooLarge={(names) => queue.reject(names, new ApiError(API_ERROR_KIND.TOO_LARGE, null))}
         />
+        <Anchor component={Link} to={ROUTES.zoomImport} onClick={onClose} size="sm">
+          {t("lectures.fromZoom")}
+        </Anchor>
         <UploadResults
           rows={queue.rows}
           linkFor={lectureLink}

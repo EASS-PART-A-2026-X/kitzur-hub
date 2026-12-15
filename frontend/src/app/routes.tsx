@@ -4,7 +4,7 @@
 import type { ReactElement } from "react";
 import type { RouteObject } from "react-router";
 import { ContentPanel } from "../components/ContentPanel";
-import { COURSE_SECTIONS, type CourseSection, ROUTE_PATTERNS } from "../config/constants";
+import { COURSE_SECTIONS, type CourseSection, ROUTE_PATTERNS, ROUTES } from "../config/constants";
 import { AskPage } from "../pages/AskPage";
 import { CourseLayout } from "../pages/CourseLayout";
 import { DeskPage } from "../pages/DeskPage";
@@ -17,6 +17,7 @@ import { NotFoundPage } from "../pages/NotFoundPage";
 import { PracticePage } from "../pages/PracticePage";
 import { StatusPage } from "../pages/StatusPage";
 import { TasksPage } from "../pages/TasksPage";
+import { ZoomImportPage } from "../pages/ZoomImportPage";
 import { Layout } from "./Layout";
 
 /** The page for each course section. */
@@ -33,6 +34,7 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       { path: ROUTE_PATTERNS.home, element: <HomeRedirect /> },
+      { path: ROUTES.zoomImport, element: <ZoomImportPage /> },
       {
         path: ROUTE_PATTERNS.status,
         element: (
