@@ -66,7 +66,7 @@ def test_general_answer_emits_the_3_3_sequence(engine: Engine) -> None:
         (5, "chars_received", {"chars": 9}),
     ]
 
-    complete(engine, lease, res.result, res.final, clock)
+    complete(engine, lease, res, clock)
     assert _events(engine, lease.job_id)[-1] == (
         6,
         "answer_saved",

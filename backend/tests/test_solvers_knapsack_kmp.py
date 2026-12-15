@@ -5,6 +5,7 @@ import random
 import re
 
 import pytest
+from kitzur_contracts.limits import SEQUENCE_ITEMS_MAX
 from pydantic import ValidationError
 
 from app import messages
@@ -16,7 +17,6 @@ from app.solvers.limits import (
     KNAPSACK_CELLS_MAX,
     KNAPSACK_ITEMS_MAX,
     PATTERN_MAX,
-    SEQUENCE_ITEMS_MAX,
 )
 from app.solvers.types import KnapsackItem, SolverInputError
 

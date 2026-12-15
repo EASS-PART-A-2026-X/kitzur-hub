@@ -6,15 +6,11 @@ from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
 
+from kitzur_contracts.final_keys import ExactStringFinalKey, NumberFinalKey
+
 from app import messages
 from app.solvers.limits import HUFFMAN_SYMBOLS_MAX, ITEM_ID_MAX
-from app.solvers.types import (
-    ExactStringKey,
-    HuffmanSymbol,
-    NumberKey,
-    SolverInputError,
-    solver_key,
-)
+from app.solvers.types import HuffmanSymbol, SolverInputError, solver_key
 from app.solvers.validation import exact, require_at_most, require_unique_names, to_float
 
 LEFT_BIT = "0"
@@ -96,30 +92,30 @@ class HuffmanResult:
         """
         return CODE_JOIN.join(self._code(symbol) for symbol in text)
 
-    def encoding_key(self, text: str) -> ExactStringKey:
+    def encoding_key(self, text: str) -> ExactStringFinalKey:
         """Return the encoding of ``text`` as an exact string key.
 
         Raises:
             SolverInputError: If a character has no code, or the encoding is empty or too long.
         """
-        return solver_key(ExactStringKey, value=self.encode(text))
+        return solver_key(ExactStringFinalKey, value=self.encode(text))
 
-    def code_key(self, symbol: str) -> ExactStringKey:
+    def code_key(self, symbol: str) -> ExactStringFinalKey:
         """Return one symbol's code as an exact string key.
 
         Raises:
             SolverInputError: If the symbol has no code.
         """
-        return solver_key(ExactStringKey, value=self._code(symbol))
+        return solver_key(ExactStringFinalKey, value=self._code(symbol))
 
-    def weighted_path_length_key(self) -> NumberKey:
+    def weighted_path_length_key(self) -> NumberFinalKey:
         """Return the weighted path length as an exact number key."""
-        return solver_key(NumberKey, value=self.weighted_path_length)
+        return solver_key(NumberFinalKey, value=self.weighted_path_length)
 
-    def average_bits_key(self) -> NumberKey:
+    def average_bits_key(self) -> NumberFinalKey:
         """Return the average bits per symbol, graded within ``AVERAGE_BITS_TOLERANCE``."""
         return solver_key(
-            NumberKey,
+            NumberFinalKey,
             value=round(self.average_bits, AVERAGE_BITS_DECIMALS),
             tolerance=AVERAGE_BITS_TOLERANCE,
         )

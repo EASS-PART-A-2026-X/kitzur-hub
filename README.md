@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-81%25%20%2830%2F37%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 14/21 · next: 3.7 Exam templates: from past exams, newest first, owner-confirmed, plus seeded Algorithms 1 demo course
+[![progress](https://img.shields.io/badge/progress-79%25%20%2830%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 14/22 · next: 3.7 Exam templates: from past exams, newest first, owner-confirmed, plus seeded Algorithms 1 demo course
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -185,7 +185,7 @@ Each guard below was removed once to confirm that a test fails without it.
 | Huffman sums frequencies exactly, so `0.1 + 0.2` ties with `0.3` (`app/solvers/huffman.py`) | `test_solvers_huffman.py` (`test_decimal_frequencies_tie_as_on_paper`) |
 | Solvers report when a tie rule chose the answer (`tie_broken` in `knapsack.py`, `mst.py`, `huffman.py`) | `test_solvers_knapsack_kmp.py` (brute-force count of optimal sets), `test_solvers_mst.py` (`test_prim_follows_tie_rule_step_by_step`), `test_solvers_huffman.py` (`test_unique_weights_are_not_a_tie`) |
 | Solver size limits, such as the knapsack capacity cap (`app/solvers/limits.py`) | `test_solvers_knapsack_kmp.py` (`test_knapsack_rejects_bad_input`) |
-| Solver keys keep the 3.5 contract's names, defaults and bounds (`app/solvers/types.py`) | `test_solvers_keys.py` (`test_key_matches_the_contract`) |
+| Solvers export the 3.5 contract keys (`app/solvers/types.py` imports `kitzur_contracts.final_keys`) | `test_solvers_keys.py` (`test_solver_keys_are_contract_final_keys`) |
 | Solver results agree with brute force: knapsack subsets, KMP by definition, MST enumeration, Huffman optimality, BFS shortest paths, DFS parenthesis theorem | `test_solvers_*.py` (the tests named "Break-it check") |
 | Ruff bans `typing.Any` (`TID251`) and counts bare strings as magic values (`PLR2004`), in all four configs | `ruff check` (`X: Any` and `s == "done"` were flagged) |
 | Every exception text comes from a messages module, also through a variable or helper; no `dict[str, object]` on a boundary (`scripts/check_python_standards.py`) | `test_check_python_standards.py`; `raise ValueError("bad")` in `backend/app` exits 1 |

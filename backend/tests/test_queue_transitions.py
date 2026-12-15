@@ -15,9 +15,11 @@ from app.queue.errors import LeaseLost
 from app.queue.lease import Lease
 from app.queue.recovery import sweep_expired
 from app.queue.settings import QueueSettings
-from app.queue.transitions import Failure, complete, event, retry_or_fail
+from app.queue.transitions import Completion, Failure, complete, event, retry_or_fail
 from tests.conftest import FakeClock
 from tests.queue_helpers import job_events
+
+STALE_SAVE = AnswerSaved(chars=5)
 
 
 def test_event_renews_the_lease(engine: Engine) -> None:
@@ -76,7 +78,7 @@ def test_stale_worker_same_name_gets_lease_lost(engine: Engine) -> None:
     with pytest.raises(LeaseLost):
         event(engine, lease1, CharsReceived(chars=10), settings, clock)
     with pytest.raises(LeaseLost):
-        complete(engine, lease1, GeneralAnswerResult(answer="stale"), AnswerSaved(chars=5), clock)
+        complete(engine, lease1, Completion(GeneralAnswerResult(answer="stale"), STALE_SAVE), clock)
     with pytest.raises(LeaseLost):
         retry_or_fail(
             engine, lease1, Failure(FailureReason.AI_UNAVAILABLE, "err", True), settings, clock
@@ -131,8 +133,7 @@ def test_stale_worker_other_name_gets_lease_lost(engine: Engine) -> None:
         complete(
             engine,
             wrong_worker_same_attempt,
-            GeneralAnswerResult(answer="stale"),
-            AnswerSaved(chars=5),
+            Completion(GeneralAnswerResult(answer="stale"), STALE_SAVE),
             clock,
         )
     with pytest.raises(LeaseLost):

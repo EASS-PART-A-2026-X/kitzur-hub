@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from kitzur_contracts.final_keys import NumberFinalKey, SequenceFinalKey
+
 from app import messages
 from app.solvers.limits import (
     ITEM_ID_MAX,
@@ -9,7 +11,7 @@ from app.solvers.limits import (
     KNAPSACK_CELLS_MAX,
     KNAPSACK_ITEMS_MAX,
 )
-from app.solvers.types import KnapsackItem, NumberKey, SequenceKey, SolverInputError, solver_key
+from app.solvers.types import KnapsackItem, SolverInputError, solver_key
 from app.solvers.validation import require_at_most, require_unique_names
 
 
@@ -32,15 +34,15 @@ class KnapsackResult:
     total_weight: int
     tie_broken: bool
 
-    def max_value_key(self) -> NumberKey:
+    def max_value_key(self) -> NumberFinalKey:
         """Return the best value as a number key."""
-        return solver_key(NumberKey, value=self.max_value)
+        return solver_key(NumberFinalKey, value=self.max_value)
 
-    def chosen_key(self) -> SequenceKey | None:
+    def chosen_key(self) -> SequenceFinalKey | None:
         """Return the chosen ids as an unordered sequence key, or None when nothing is chosen."""
         if not self.chosen_ids:
             return None
-        return solver_key(SequenceKey, items=self.chosen_ids, ordered=False)
+        return solver_key(SequenceFinalKey, items=self.chosen_ids, ordered=False)
 
 
 def solve_knapsack_01(items: list[KnapsackItem], capacity: int) -> KnapsackResult:

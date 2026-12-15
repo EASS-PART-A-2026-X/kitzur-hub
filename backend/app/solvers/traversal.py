@@ -3,16 +3,12 @@
 from collections import deque
 from dataclasses import dataclass
 
+from kitzur_contracts.final_keys import EdgeListFinalKey, SequenceFinalKey
+
 from app import messages
 from app.solvers.dfs import DfsResult, run_dfs
 from app.solvers.limits import GRAPH_EDGES_MAX
-from app.solvers.types import (
-    AdjacencyGraph,
-    EdgeListKey,
-    SequenceKey,
-    SolverInputError,
-    solver_key,
-)
+from app.solvers.types import AdjacencyGraph, SolverInputError, solver_key
 from app.solvers.validation import require_at_most, require_nodes, require_vertex
 
 
@@ -36,15 +32,17 @@ class BfsResult:
     levels: list[list[str]]
     directed: bool
 
-    def visit_key(self) -> SequenceKey:
+    def visit_key(self) -> SequenceFinalKey:
         """Return the visit order as an ordered sequence key."""
-        return solver_key(SequenceKey, items=self.visit_order, ordered=True)
+        return solver_key(SequenceFinalKey, items=self.visit_order, ordered=True)
 
-    def tree_edge_key(self) -> EdgeListKey | None:
+    def tree_edge_key(self) -> EdgeListFinalKey | None:
         """Return the tree edges as an ordered edge-list key, or None when the start is alone."""
         if not self.tree_edges:
             return None
-        return solver_key(EdgeListKey, edges=self.tree_edges, ordered=True, directed=self.directed)
+        return solver_key(
+            EdgeListFinalKey, edges=self.tree_edges, ordered=True, directed=self.directed
+        )
 
 
 def _checked_neighbors(graph: AdjacencyGraph) -> dict[str, list[str]]:
