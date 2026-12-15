@@ -13,14 +13,15 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { CHOICE_MODE } from "../../api/generated";
 import type { TemplatePart, TemplateQuestion } from "../../api/types";
-import { MAX_PARTS, TOPIC_MAX } from "../../config/exams";
+import { CHOOSE_K_MIN_PARTS, MAX_PARTS, TOPIC_MAX } from "../../config/exams";
 import {
   inputValue,
   newQuestionPart,
   partIds,
-  templateQuestionPoints,
+  removePart,
   toNumber,
 } from "../../lib/templateEditor";
+import { templateQuestionPoints } from "../../lib/templatePoints";
 import type { TemplateIssue } from "../../lib/templateValidation";
 import { TemplateIssueList } from "./TemplateIssueList";
 import { TemplatePartRow } from "./TemplatePartRow";
@@ -33,13 +34,14 @@ interface TemplateQuestionCardProps {
   earlier: readonly TemplateQuestion[];
   issues: readonly TemplateIssue[];
   onChange: (question: TemplateQuestion) => void;
-  onMove: ((offset: number) => void) | null;
+  onMove: (offset: number) => void;
   onRemove: (() => void) | null;
   isLast: boolean;
 }
 
 /**
- * Edit one question. "Choose k" asks for k of its parts; the question is worth its k largest.
+ * Edit one question. "Choose k" asks for k of its parts; the question is worth its k largest,
+ * so it needs at least two parts.
  *
  * @param props The question, its position, earlier questions, issues and handlers.
  * @returns The question card.
@@ -61,9 +63,6 @@ export function TemplateQuestionCard({
   /** Replace one part. */
   const setPart = (index: number, part: TemplatePart) =>
     onChange({ ...question, parts: question.parts.map((p, i) => (i === index ? part : p)) });
-  /** Remove one part. */
-  const removePart = (index: number) =>
-    onChange({ ...question, parts: question.parts.filter((_, i) => i !== index) });
 
   return (
     <section className="kh-template-question" aria-labelledby={headingId}>
@@ -73,12 +72,12 @@ export function TemplateQuestionCard({
           {t("exams.editor.questionPoints", { points: templateQuestionPoints(question) })}
         </span>
         <Group gap="md" className="kh-template-actions">
-          {onMove && number > 1 && (
+          {number > 1 && (
             <UnstyledButton className="kh-text-action" onClick={() => onMove(-1)}>
               {t("exams.editor.moveUp", { n: number })}
             </UnstyledButton>
           )}
-          {onMove && !isLast && (
+          {!isLast && (
             <UnstyledButton className="kh-text-action" onClick={() => onMove(1)}>
               {t("exams.editor.moveDown", { n: number })}
             </UnstyledButton>
@@ -105,13 +104,16 @@ export function TemplateQuestionCard({
             value={chooseK ? CHOICE_MODE.CHOOSE_K : CHOICE_MODE.MANDATORY}
             data={[
               { value: CHOICE_MODE.MANDATORY, label: t("exams.editor.mandatory") },
-              { value: CHOICE_MODE.CHOOSE_K, label: t("exams.editor.chooseK") },
+              {
+                value: CHOICE_MODE.CHOOSE_K,
+                label: t("exams.editor.chooseK"),
+                disabled: question.parts.length < CHOOSE_K_MIN_PARTS,
+              },
             ]}
             onChange={(mode) =>
               onChange({
                 ...question,
-                choose_k:
-                  mode === CHOICE_MODE.CHOOSE_K ? Math.max(question.parts.length - 1, 1) : null,
+                choose_k: mode === CHOICE_MODE.CHOOSE_K ? question.parts.length - 1 : null,
               })
             }
           />
@@ -147,7 +149,7 @@ export function TemplateQuestionCard({
           part={part}
           taken={taken}
           onChange={(next) => setPart(index, next)}
-          onRemove={question.parts.length > 1 ? () => removePart(index) : null}
+          onRemove={question.parts.length > 1 ? () => onChange(removePart(question, index)) : null}
         />
       ))}
       {question.parts.length < MAX_PARTS && (

@@ -2,6 +2,7 @@
  * A past exam's optional year and term inputs, shared by the upload form and the edit dialog.
  */
 import { Group, NumberInput, Select } from "@mantine/core";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ExamTermValues } from "../api/generated";
 import type { ExamTerm } from "../api/types";
@@ -16,16 +17,18 @@ export interface ExamDate {
 
 interface ExamDateFieldsProps {
   value: ExamDate;
+  /** Messages shown under the inputs, such as the server's 422 field errors. */
+  errors?: { examYear?: ReactNode; examTerm?: ReactNode };
   onChange: (value: ExamDate) => void;
 }
 
 /**
  * Year and term of a past exam, so the newest exam can weigh most.
  *
- * @param props The current date and its change handler.
+ * @param props The current date, optional field errors and the change handler.
  * @returns The two inputs side by side.
  */
-export function ExamDateFields({ value, onChange }: ExamDateFieldsProps) {
+export function ExamDateFields({ value, errors, onChange }: ExamDateFieldsProps) {
   const { t } = useTranslation();
   return (
     <Group gap="sm" align="flex-end">
@@ -35,6 +38,7 @@ export function ExamDateFields({ value, onChange }: ExamDateFieldsProps) {
         min={EXAM_YEAR_MIN}
         max={EXAM_YEAR_MAX}
         allowDecimal={false}
+        error={errors?.examYear}
         value={value.examYear ?? ""}
         onChange={(year) =>
           onChange({ ...value, examYear: typeof year === "number" ? year : null })
@@ -43,6 +47,7 @@ export function ExamDateFields({ value, onChange }: ExamDateFieldsProps) {
       <Select
         label={t("exams.examTerm")}
         clearable
+        error={errors?.examTerm}
         value={value.examTerm}
         data={ExamTermValues.map((term) => ({ value: term, label: t(`exams.terms.${term}`) }))}
         onChange={(term) => onChange({ ...value, examTerm: isExamTerm(term) ? term : null })}

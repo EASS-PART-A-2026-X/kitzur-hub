@@ -4,7 +4,7 @@
 import { Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { JOB_EVENT_TYPE } from "../../api/generated";
-import type { JobProgress } from "../../hooks/useAskLecture";
+import type { JobProgress } from "../../hooks/useJobEvents";
 import { type DescribeStep, JobProgressCard, stepText } from "../JobProgressCard";
 
 /**
@@ -15,7 +15,6 @@ import { type DescribeStep, JobProgressCard, stepText } from "../JobProgressCard
  * @returns The step's text.
  */
 const describeExtractStep: DescribeStep = (step, t) => {
-  if (step.type === JOB_EVENT_TYPE.AI_REQUEST_SENT) return t("exams.progress.request");
   if (step.type === JOB_EVENT_TYPE.VALIDATOR_RETRY) {
     return t("exams.progress.validatorRetry", { retry: step.retry });
   }

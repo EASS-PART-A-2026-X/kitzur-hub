@@ -5,7 +5,7 @@ import { Button, Group, UnstyledButton } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import type { ExamTemplateSpec } from "../../api/types";
 import { TEMPLATE_STATUS, type TemplateStatus } from "../../config/exams";
-import { templateTotalPoints } from "../../lib/templateEditor";
+import { templateTotalPoints } from "../../lib/templatePoints";
 
 interface TemplateStatusBarProps {
   status: TemplateStatus;
@@ -27,7 +27,7 @@ interface TemplateStatusBarProps {
 
 /**
  * Status badge, facts and the actions that fit the status. Only one action is filled: confirm
- * for a clean draft, save for unsaved changes.
+ * for a clean draft, save for unsaved changes. A fact whose field is emptied is left out.
  *
  * @param props The status, draft, flags and handlers.
  * @returns The status bar.
@@ -44,9 +44,13 @@ export function TemplateStatusBar(props: TemplateStatusBarProps) {
           {t(`exams.status.${status}`)}
         </span>
         <p className="kh-facts kh-muted">
-          <span>{t("exams.facts.duration", { minutes: spec.duration_minutes })}</span>
+          {Number.isFinite(spec.duration_minutes) && (
+            <span>{t("exams.facts.duration", { minutes: spec.duration_minutes })}</span>
+          )}
           <span>{t("exams.facts.total", { points: templateTotalPoints(spec) })}</span>
-          <span>{t("exams.facts.cap", { points: spec.cap_points })}</span>
+          {Number.isFinite(spec.cap_points) && (
+            <span>{t("exams.facts.cap", { points: spec.cap_points })}</span>
+          )}
           <span>{t("exams.facts.questions", { count: spec.questions.length })}</span>
         </p>
       </div>

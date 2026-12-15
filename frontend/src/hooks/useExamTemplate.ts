@@ -15,7 +15,7 @@ import type {
   Job,
 } from "../api/types";
 import { ACTIVE_JOB_STATUSES, EXTRACT_TEMPLATE_JOB_KIND, HTTP_METHOD } from "../config/constants";
-import { type JobProgress, useJobEvents } from "./useAskLecture";
+import { type JobProgress, useJobEvents } from "./useJobEvents";
 
 /**
  * Read the course's template (or null) and how many past exams it has.
@@ -149,8 +149,9 @@ function useStartExtraction(courseId: number) {
  *
  * Developer note: the newest job is read from `/jobs`, so a reload reconnects to a running
  * extraction and replays its stored events. `useJobEvents` refetches every job list when the
- * stream ends; once the newest job reads `done`, the template is refetched so the extracted
- * draft replaces the progress. The ref makes that happen once per job.
+ * stream ends; once a job this page saw running (or started) reads `done`, the template is
+ * refetched so the extracted draft replaces the progress. A job that was already done when
+ * the page opened is not followed: the template query loaded its result already.
  *
  * @param courseId Course id.
  * @returns The newest job, its live progress and the start mutation.
@@ -172,14 +173,21 @@ export function useTemplateExtraction(courseId: number): TemplateExtraction {
   const latest = jobs.data?.[0] ?? null;
   const active = latest !== null && ACTIVE_JOB_STATUSES.includes(latest.status);
   const progress = useJobEvents(active ? latest.id : null);
+  const followed = useRef<number | null>(null);
   const refreshed = useRef<number | null>(null);
+  const started = start.data?.id ?? null;
 
   useEffect(() => {
-    if (latest === null || latest.status !== JOB_STATUS.DONE) return;
-    if (refreshed.current === latest.id) return;
+    if (latest === null) return;
+    if (active) {
+      followed.current = latest.id;
+      return;
+    }
+    if (latest.status !== JOB_STATUS.DONE || refreshed.current === latest.id) return;
+    if (latest.id !== followed.current && latest.id !== started) return;
     refreshed.current = latest.id;
     void client.invalidateQueries({ queryKey: queryKeys.examTemplate(courseId) });
-  }, [latest, client, courseId]);
+  }, [latest, active, started, client, courseId]);
 
   return { latest, progress, start };
 }

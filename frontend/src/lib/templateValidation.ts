@@ -12,7 +12,7 @@ import {
   TEMPLATE_ISSUE,
   type TemplateIssueCode,
 } from "../config/exams";
-import { subPartSum, templateTotalPoints } from "./templateEditor";
+import { subPartSum, templateTotalPoints } from "./templatePoints";
 
 /** One problem in a draft, located by question and part when it belongs to one. */
 export interface TemplateIssue {

@@ -28,13 +28,14 @@ interface TemplateWorkspaceProps {
   /** An extraction is running, so another cannot start. */
   extracting: boolean;
   onReextract: () => void;
-  /** Leave manual creation without saving. */
-  onCancelNew: () => void;
+  /** Leave manual creation: cancelled, or the template was saved or deleted. */
+  onLeaveNew: () => void;
 }
 
 /**
  * Hold the draft and run the template's actions. The page remounts this component (by key)
  * whenever the saved template changes, so the draft always starts from the saved version.
+ * Discard remounts the editor too, so lists with local row keys (the rules) start over.
  *
  * @param props The course, saved template, starting draft and handlers.
  * @returns The workspace.
@@ -44,13 +45,15 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
   const { t } = useTranslation();
   const notify = useNotify();
   const [draft, setDraft] = useState(initial);
+  const [resets, setResets] = useState(0);
   const [reextracting, reextract] = useDisclosure(false);
   const [deleting, remove] = useDisclosure(false);
   const save = useSaveExamTemplate(courseId);
   const confirm = useConfirmExamTemplate(courseId);
   const destroy = useDeleteExamTemplate(courseId);
   const issues = useMemo(() => validateTemplate(draft), [draft]);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const initialJson = useMemo(() => JSON.stringify(initial), [initial]);
+  const dirty = JSON.stringify(draft) !== initialJson;
   const status =
     template === null
       ? TEMPLATE_STATUS.UNSAVED
@@ -71,7 +74,10 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
           save.mutate(
             { spec: draft, confirm: andConfirm },
             {
-              onSuccess: () => notify.success(t(andConfirm ? "exams.confirmed" : "exams.saved")),
+              onSuccess: () => {
+                notify.success(t(andConfirm ? "exams.confirmed" : "exams.saved"));
+                props.onLeaveNew();
+              },
               onError: notify.error,
             },
           )
@@ -82,11 +88,18 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
             onError: notify.error,
           })
         }
-        onDiscard={() => (template === null ? props.onCancelNew() : setDraft(initial))}
+        onDiscard={() => {
+          if (template === null) {
+            props.onLeaveNew();
+          } else {
+            setDraft(initial);
+            setResets((n) => n + 1);
+          }
+        }}
         onReextract={reextract.open}
         onDelete={remove.open}
       />
-      <TemplateEditor spec={draft} issues={issues} onChange={setDraft} />
+      <TemplateEditor key={resets} spec={draft} issues={issues} onChange={setDraft} />
       <ConfirmDialog
         opened={reextracting}
         title={t("exams.reextractTitle")}
@@ -105,7 +118,10 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
         loading={destroy.isPending}
         onConfirm={() =>
           destroy.mutate(undefined, {
-            onSuccess: () => notify.success(t("exams.deleted")),
+            onSuccess: () => {
+              notify.success(t("exams.deleted"));
+              props.onLeaveNew();
+            },
             onError: notify.error,
             onSettled: remove.close,
           })

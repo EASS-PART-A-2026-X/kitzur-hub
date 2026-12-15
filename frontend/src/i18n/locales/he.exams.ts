@@ -63,7 +63,6 @@ const exams = {
   ready: "התבנית מאושרת ומוכנה ליצירת מבחן לדוגמה.",
   progress: {
     title: "מחלצים את תבנית המבחן",
-    request: "שולח את מבחני העבר למודל...",
     validatorRetry: "התבנית שהתקבלה לא תקינה, מבקש תיקון (ניסיון {{retry}})...",
     failed: "החילוץ נכשל. אפשר לנסות שוב או לבנות את התבנית ידנית.",
   },
@@ -127,7 +126,6 @@ const exams = {
     dfs_order: "DFS: סדר הביקור",
   },
   issues: {
-    title: "צריך לתקן לפני שמירה",
     durationRange: "משך המבחן צריך להיות בין {{min}} ל-{{max}} דקות.",
     capPositive: "תקרת הניקוד צריכה להיות גדולה מאפס.",
     capAboveTotal: "תקרת הניקוד ({{cap}}) גבוהה מסך הנקודות ({{total}}).",
@@ -136,7 +134,7 @@ const exams = {
     chooseKRange: "מספר הסעיפים לבחירה צריך להיות בין 1 ל-{{max}}.",
     labelRequired: "לסעיף חסר סימון.",
     patternRequired: "סעיף {{label}}: חסר תיאור של מה שהסעיף בודק.",
-    pointsRange: "סעיף {{label}}: הניקוד צריך להיות בין 0 ל-{{max}}.",
+    pointsRange: "סעיף {{label}}: הניקוד צריך להיות גדול מ-0 ועד {{max}}.",
     subPartSum: "סעיף {{label}}: סכום תתי-הסעיפים ({{sum}}) שונה מניקוד הסעיף ({{points}}).",
     finalFormatRequired: "סעיף {{label}}: בחרו פורמט לתוצאה.",
   },

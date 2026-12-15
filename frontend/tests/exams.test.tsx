@@ -3,7 +3,7 @@
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ExamTemplateState } from "../src/api/types";
 import { TEMPLATE } from "./examFixtures";
 import { serveExams } from "./msw/exams";
@@ -145,5 +145,72 @@ describe("Exams page", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
     await waitFor(() => expect(calls.deletes).toBe(1));
     expect(await screen.findByText(/בקורס יש מבחן עבר אחד/)).toBeInTheDocument();
+  });
+
+  it("starts the rules over cleanly when changes are discarded", async () => {
+    const errors = vi.spyOn(console, "error");
+    try {
+      serveExams({ template: TEMPLATE, past_exam_count: 1 });
+      renderRoute("/courses/1/exams");
+      await userEvent.click(await screen.findByRole("button", { name: "הסרת הנחיה 1" }));
+      await userEvent.click(screen.getByRole("button", { name: "ביטול השינויים" }));
+      expect(screen.getByLabelText("הנחיה 1")).toHaveValue("אסור חומר עזר");
+      await userEvent.click(screen.getByRole("button", { name: "הוספת הנחיה" }));
+      await userEvent.type(screen.getByLabelText("הנחיה 2"), "מחשבון מותר");
+      expect(screen.getByLabelText("הנחיה 1")).toHaveValue("אסור חומר עזר");
+      expect(screen.getByLabelText("הנחיה 2")).toHaveValue("מחשבון מותר");
+      const keyWarnings = errors.mock.calls.filter((call) => String(call[0]).includes("key"));
+      expect(keyWarnings).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it("never shows NaN when number fields are cleared", async () => {
+    serveExams({ template: TEMPLATE, past_exam_count: 1 });
+    renderRoute("/courses/1/exams");
+    await userEvent.clear(await screen.findByLabelText("משך המבחן (דקות)"));
+    await userEvent.clear(screen.getByLabelText("תקרת ניקוד"));
+    const q1 = screen.getByRole("region", { name: "שאלה 1" });
+    for (const input of within(q1).getAllByLabelText("נקודות")) await userEvent.clear(input);
+    const q2 = screen.getByRole("region", { name: "שאלה 2" });
+    await userEvent.clear(within(q2).getByLabelText("מספר סעיפים לענות"));
+    expect(await screen.findByText("תקרת הניקוד צריכה להיות גדולה מאפס.")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("NaN");
+  });
+
+  it("returns to the empty state after a manual template is saved and deleted", async () => {
+    const state: ExamTemplateState = { template: null, past_exam_count: 0 };
+    const calls = serveExams(state);
+    renderRoute("/courses/1/exams");
+    await userEvent.click(await screen.findByRole("button", { name: "צור תבנית ידנית" }));
+    await userEvent.type(screen.getByLabelText("נושא"), "תכנון דינמי");
+    await userEvent.type(screen.getByLabelText("מה הסעיף בודק"), "חישוב טבלת תרמיל");
+    await retype(screen.getByLabelText("תקרת ניקוד"), "10");
+    await userEvent.click(screen.getByRole("button", { name: "שמור שינויים" }));
+    await waitFor(() => expect(calls.puts).toHaveLength(1));
+
+    await userEvent.click(await screen.findByRole("button", { name: "מחק תבנית" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
+    await waitFor(() => expect(calls.deletes).toBe(1));
+    expect(await screen.findByRole("button", { name: "צור תבנית ידנית" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "תבנית המבחן" })).toBeNull();
+  });
+
+  it("offers choose-k only with two parts, and drops it when a part goes", async () => {
+    serveExams({ template: null, past_exam_count: 0 });
+    renderRoute("/courses/1/exams");
+    await userEvent.click(await screen.findByRole("button", { name: "צור תבנית ידנית" }));
+    const q1 = screen.getByRole("region", { name: "שאלה 1" });
+    expect(within(q1).getByRole("radio", { name: "בחירה" })).toBeDisabled();
+
+    await userEvent.click(within(q1).getByRole("button", { name: "הוספת סעיף" }));
+    await userEvent.click(within(q1).getByRole("radio", { name: "בחירה" }));
+    expect(within(q1).getByLabelText("מספר סעיפים לענות")).toHaveValue("1");
+    await userEvent.click(within(q1).getByRole("button", { name: "הסרת סעיף 2" }));
+    expect(within(q1).getByRole("radio", { name: "כל הסעיפים" })).toBeChecked();
+    expect(within(q1).queryByLabelText("מספר סעיפים לענות")).toBeNull();
+    expect(within(q1).getByRole("radio", { name: "בחירה" })).toBeDisabled();
   });
 });
