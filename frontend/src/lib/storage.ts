@@ -37,3 +37,16 @@ export function writeJson(key: string, value: unknown): void {
     // Storage is optional: the app works the same without it.
   }
 }
+
+/**
+ * Remove a key from localStorage, doing nothing when storage throws.
+ *
+ * @param key Storage key.
+ */
+export function removeKey(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Storage is optional: a value left behind is only a stale convenience.
+  }
+}

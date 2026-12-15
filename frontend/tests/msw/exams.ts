@@ -2,7 +2,13 @@
  * A mock exam template API with state, for the exams page tests.
  */
 import { HttpResponse, http } from "msw";
-import type { ExamTemplatePut, ExamTemplateState, ExtractTemplateJob } from "../../src/api/types";
+import type {
+  ExamTemplatePut,
+  ExamTemplateState,
+  ExtractTemplateJob,
+  Job,
+  MockExamSummary,
+} from "../../src/api/types";
 import { TEMPLATE } from "../examFixtures";
 import { serveFrame } from "./frame";
 import { apiUrl, server } from "./server";
@@ -42,10 +48,15 @@ export function extractJob(overrides: Partial<ExtractTemplateJob> = {}): Extract
  * Serve course 1 with a template state that the page's writes change.
  *
  * @param state The starting state; mutated by saves, confirms, deletes.
- * @param jobs The course's extraction jobs, newest first; an extraction adds a queued one.
+ * @param jobs The course's jobs, newest first; an extraction adds a queued one.
+ * @param mockExams The course's generated mock exams.
  * @returns The calls made so far.
  */
-export function serveExams(state: ExamTemplateState, jobs: ExtractTemplateJob[] = []): ExamCalls {
+export function serveExams(
+  state: ExamTemplateState,
+  jobs: Job[] = [],
+  mockExams: MockExamSummary[] = [],
+): ExamCalls {
   const calls: ExamCalls = { puts: [], confirms: 0, deletes: 0, extracts: 0, reads: 0 };
   let version = 0;
   /** A fresh update time, so the page sees every write as a new version. */
@@ -88,7 +99,11 @@ export function serveExams(state: ExamTemplateState, jobs: ExtractTemplateJob[] 
       jobs.unshift(job);
       return HttpResponse.json(job, { status: 202 });
     }),
-    http.get(apiUrl("/jobs"), () => HttpResponse.json(jobs)),
+    http.get(apiUrl("/jobs"), ({ request }) => {
+      const kind = new URL(request.url).searchParams.get("kind");
+      return HttpResponse.json(kind ? jobs.filter((job) => job.kind === kind) : jobs);
+    }),
+    http.get(apiUrl("/courses/1/mock-exams"), () => HttpResponse.json(mockExams)),
   );
   return calls;
 }

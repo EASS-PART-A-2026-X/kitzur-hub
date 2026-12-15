@@ -13,9 +13,6 @@ import {
 import { isGradingProblem, isRecord } from "../lib/guards";
 import type { GradingProblem } from "./types";
 
-/** What went wrong, from the user's point of view. */
-export type { ApiErrorKind };
-
 /** One field-level validation problem, taken from a FastAPI 422 body. */
 export interface FieldError {
   /** Field name (last element of Pydantic's `loc`). */
@@ -72,7 +69,7 @@ const KIND_BY_STATUS: Record<number, ApiErrorKind> = {
  * @param detail The `detail` array of a 422 response.
  * @returns One entry per invalid field. Body-level errors use the field "body".
  */
-export function parseFieldErrors(detail: unknown): FieldError[] {
+function parseFieldErrors(detail: unknown): FieldError[] {
   if (!Array.isArray(detail)) return [];
   return detail.flatMap((item) => {
     if (!isRecord(item)) return [];
@@ -158,4 +155,14 @@ export function fromNetworkFailure(method: string, cause: unknown): ApiError {
  */
 export function gradingProblemOf(error: unknown): GradingProblem | null {
   return error instanceof ApiError && isGradingProblem(error.detail) ? error.detail : null;
+}
+
+/**
+ * Whether an error is a 409 conflict.
+ *
+ * @param error Any error from a mutation.
+ * @returns True for a conflict.
+ */
+export function isConflict(error: unknown): boolean {
+  return error instanceof ApiError && error.kind === API_ERROR_KIND.CONFLICT;
 }

@@ -25,6 +25,8 @@ interface PartCardProps {
   /** Locks rubric ticks (saving, or already saved). */
   ticksLocked: boolean;
   onDraft: (partId: string, change: Partial<PartDraft>) => void;
+  /** What a rubric part says before its result; the practice reminder when not given. */
+  rubricNote?: string;
 }
 
 /**
@@ -41,6 +43,7 @@ function PartInput({
   disabled,
   ticksLocked,
   onDraft,
+  rubricNote,
 }: PartCardProps & { error: string | null }) {
   const draft = drafts[part.id] ?? EMPTY_DRAFT;
   const result = results?.[part.id] ?? null;
@@ -67,22 +70,27 @@ function PartInput({
           onChange={(value) => onDraft(part.id, { value })}
         />
       ) : null;
-    case ANSWER_TYPE.RUBRIC:
+    case ANSWER_TYPE.RUBRIC: {
+      // Read the caller's draft when supplied (supports optimistic mock-exam toggles); fall back
+      // to server ticks when reviewing a saved practice attempt with no local draft.
+      const hasDraft = part.id in drafts;
+      const currentTicked = result?.answered && !hasDraft ? (result.ticked ?? []) : draft.ticked;
       return (
         <RubricCheck
           result={result}
-          // Once saved, the ticks shown are the ones the server graded.
-          ticked={result?.answered ? (result.ticked ?? []) : draft.ticked}
+          ticked={currentTicked}
           disabled={ticksLocked}
+          note={rubricNote}
           onToggle={(itemId) =>
             onDraft(part.id, {
-              ticked: draft.ticked.includes(itemId)
-                ? draft.ticked.filter((id) => id !== itemId)
-                : [...draft.ticked, itemId],
+              ticked: currentTicked.includes(itemId)
+                ? currentTicked.filter((id) => id !== itemId)
+                : [...currentTicked, itemId],
             })
           }
         />
       );
+    }
     default:
       return null;
   }
@@ -96,13 +104,17 @@ function PartInput({
  */
 function PartOutcome({ result }: { result: PartResult }) {
   const { t } = useTranslation();
+  // A rubric part is graded only once the student ticks it, so until then it is not "wrong".
+  const awaiting = result.answer_type === ANSWER_TYPE.RUBRIC && !result.answered;
   const verdict = !result.counted
     ? t("practice.notCounted")
-    : result.correct
-      ? t("practice.right")
-      : t("practice.wrong");
+    : awaiting
+      ? t("practice.awaitingRubric")
+      : result.correct
+        ? t("practice.right")
+        : t("practice.wrong");
   // A part left out by choose_k is neither right nor wrong for the score, so it stays neutral.
-  const tone = !result.counted ? "kh-muted" : result.correct ? "" : "kh-error";
+  const tone = !result.counted || awaiting ? "kh-muted" : result.correct ? "" : "kh-error";
   return (
     <>
       <Text size="sm" className={`kh-figures ${tone}`.trim()}>

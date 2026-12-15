@@ -112,7 +112,7 @@ export const QUERY_STALE_MS = 30_000;
 export const SUPPORTED_LANGUAGES = ["he"] as const;
 
 /** A language code the UI supports. */
-export type Language = (typeof SUPPORTED_LANGUAGES)[number];
+type Language = (typeof SUPPORTED_LANGUAGES)[number];
 
 /** Language used on first load. */
 export const DEFAULT_LANGUAGE: Language = "he";
@@ -208,6 +208,8 @@ export const TOAST_MS = 3000;
 export const STORAGE_KEYS = {
   lastCourse: "kh.lastCourse",
   openedLectures: "kh.openedLectures",
+  /** Prefix of one mock exam attempt's unsent answers; the attempt id follows a dot. */
+  examDraft: "kh.examDraft",
 } as const;
 
 /** Route patterns for the router. */
@@ -216,6 +218,8 @@ export const ROUTE_PATTERNS = {
   course: "/courses/:courseId",
   /** Relative to the course route. */
   lecture: "lectures/:lectureId",
+  /** Relative to the course route. */
+  mockExamAttempt: "exams/:examId/attempts/:attemptId",
 } as const;
 
 /** Route builders for links, so links and the router cannot drift apart. */
@@ -232,4 +236,6 @@ export const ROUTES = {
       : `/courses/${courseId}/ask`,
   lectureSegment: (courseId: number, lectureId: number, segIndex: number) =>
     `/courses/${courseId}/lectures/${lectureId}?${SEARCH_PARAMS.segment}=${segIndex}`,
+  mockExamAttempt: (courseId: number, examId: number, attemptId: number) =>
+    `/courses/${courseId}/exams/${examId}/attempts/${attemptId}`,
 } as const;

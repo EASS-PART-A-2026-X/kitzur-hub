@@ -181,3 +181,14 @@
   flex-wrap: wrap;
   gap: var(--kh-space-8);
 }
+
+.kh-model-solution summary {
+  cursor: pointer;
+  color: var(--kh-muted);
+  font-size: var(--kh-font-14);
+  margin-block-end: var(--kh-space-6);
+}
+
+.kh-model-solution[open] summary {
+  color: var(--kh-text);
+}

@@ -1,0 +1,9 @@
+language css
+
+// Code standard 2 (AGENTS.md): z-index layers come from tokens.css (var(--kh-z-*)), not raw integers.
+// tokens.css itself is excluded in biome.json (the one file that defines tokens).
+CssGenericProperty(name=$name, value=$val) as $prop where {
+  $name <: r"(?i)^z-index$",
+  $val <: contains CssNumber(),
+  register_diagnostic(span=$prop, message="Raw z-index value: use a var(--kh-z-*) token from tokens.css (AGENTS.md Code standard 2).")
+}

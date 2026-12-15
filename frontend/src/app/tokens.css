@@ -60,6 +60,11 @@
   --kh-field-short: 120px;
   --kh-field-min: 180px;
 
+  /* Mock exam runner: question jump pill size, rules popover cap and sticky bar z-index. */
+  --kh-pill-min: 38px;
+  --kh-rules-max: 320px;
+  --kh-z-sticky: 10;
+
   /* Practice stimuli. Graph sizes are in the SVG's 100-unit box (1px = one unit there). */
   --kh-graph-max: 360px;
   --kh-graph-line: 0.6px;

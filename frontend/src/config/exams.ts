@@ -79,3 +79,8 @@ export const TEMPLATE_ISSUE = {
 
 /** One template issue code. */
 export type TemplateIssueCode = (typeof TEMPLATE_ISSUE)[keyof typeof TEMPLATE_ISSUE];
+
+/** Under this many minutes left, the exam timer turns to its warning colour. */
+export const EXAM_TIME_WARNING_MINUTES = 15;
+/** The exam timer ticks once a second. */
+export const EXAM_TICK_MS = 1000;

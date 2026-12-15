@@ -2,7 +2,10 @@
  * Hebrew strings of the exams section (template editor) and past exam dates, kept apart so
  * `he.ts` stays within its size limit.
  */
+import mock from "./he.mockExams";
+
 const exams = {
+  mock,
   terms: {
     sem_a_moed_a: "סמסטר א' · מועד א'",
     sem_a_moed_b: "סמסטר א' · מועד ב'",

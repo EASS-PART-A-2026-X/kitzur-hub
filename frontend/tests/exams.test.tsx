@@ -12,6 +12,10 @@ import { renderRoute } from "./render";
 /** The status bar of the template. */
 const statusBar = () => screen.findByRole("region", { name: "תבנית המבחן" });
 
+/** Expand the collapsed editor of a confirmed template. */
+const openEditor = async () =>
+  userEvent.click(await screen.findByRole("button", { name: "ערוך תבנית" }));
+
 /**
  * Replace the value of a labelled input.
  *
@@ -92,6 +96,7 @@ describe("Exams page", () => {
   it("saves and confirms an edited template in one step", async () => {
     const calls = serveExams({ template: TEMPLATE, past_exam_count: 1 });
     renderRoute("/courses/1/exams");
+    await openEditor();
     const q2 = await screen.findByRole("region", { name: "שאלה 2" });
     await retype(within(q2).getByLabelText("נושא"), "BFS");
     await userEvent.click(screen.getByRole("button", { name: "שמור ואשר" }));
@@ -103,6 +108,7 @@ describe("Exams page", () => {
   it("shows the facts of the template and its choose-k points", async () => {
     serveExams({ template: TEMPLATE, past_exam_count: 1 });
     renderRoute("/courses/1/exams");
+    await openEditor();
     const bar = await statusBar();
     expect(within(bar).getByText("180 דק׳")).toBeInTheDocument();
     expect(within(bar).getByText("65 נק׳ בסך הכול")).toBeInTheDocument();
@@ -114,6 +120,7 @@ describe("Exams page", () => {
   it("explains an invalid cap and sub-part sum and blocks saving", async () => {
     serveExams({ template: TEMPLATE, past_exam_count: 1 });
     renderRoute("/courses/1/exams");
+    await openEditor();
     await retype(await screen.findByLabelText("תקרת ניקוד"), "70");
     expect(await screen.findByText("תקרת הניקוד (70) גבוהה מסך הנקודות (65).")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "שמור שינויים" })).toBeDisabled();
@@ -128,6 +135,7 @@ describe("Exams page", () => {
   it("locks the final format to the chosen solver", async () => {
     serveExams({ template: TEMPLATE, past_exam_count: 1 });
     renderRoute("/courses/1/exams");
+    await openEditor();
     const q1 = await screen.findByRole("region", { name: "שאלה 1" });
     const format = within(q1).getByRole("combobox", { name: "פורמט התוצאה" });
     expect(format).toBeDisabled();
@@ -140,6 +148,7 @@ describe("Exams page", () => {
   it("deletes the template after confirmation", async () => {
     const calls = serveExams({ template: TEMPLATE, past_exam_count: 1 });
     renderRoute("/courses/1/exams");
+    await openEditor();
     await userEvent.click(await screen.findByRole("button", { name: "מחק תבנית" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
@@ -152,6 +161,7 @@ describe("Exams page", () => {
     try {
       serveExams({ template: TEMPLATE, past_exam_count: 1 });
       renderRoute("/courses/1/exams");
+      await openEditor();
       await userEvent.click(await screen.findByRole("button", { name: "הסרת הנחיה 1" }));
       await userEvent.click(screen.getByRole("button", { name: "ביטול השינויים" }));
       expect(screen.getByLabelText("הנחיה 1")).toHaveValue("אסור חומר עזר");
@@ -169,6 +179,7 @@ describe("Exams page", () => {
   it("never shows NaN when number fields are cleared", async () => {
     serveExams({ template: TEMPLATE, past_exam_count: 1 });
     renderRoute("/courses/1/exams");
+    await openEditor();
     await userEvent.clear(await screen.findByLabelText("משך המבחן (דקות)"));
     await userEvent.clear(screen.getByLabelText("תקרת ניקוד"));
     const q1 = screen.getByRole("region", { name: "שאלה 1" });

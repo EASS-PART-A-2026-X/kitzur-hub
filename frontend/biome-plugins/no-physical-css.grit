@@ -1,0 +1,7 @@
+language css
+
+// Frontend rule 6 (AGENTS.md): RTL layout uses CSS logical properties only, never physical left/right.
+CssGenericProperty(name=$name) as $prop where {
+  $name <: r"(?i)^(?:(?:margin|padding|border)-(?:left|right)(?:-(?:color|width|style))?|left|right|border-(?:top|bottom)-(?:left|right)-radius)$",
+  register_diagnostic(span=$prop, message="Physical CSS property: use a logical property for RTL (AGENTS.md Frontend rule 6).")
+}

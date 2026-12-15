@@ -9,6 +9,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const WEB_PORT = 5174;
 const API_PORT = 8010;
+const AI_PORT = 8011;
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${WEB_PORT}`;
 
 export default defineConfig({
@@ -28,10 +29,21 @@ export default defineConfig({
     ? undefined
     : [
         {
+          command: `uv run fastapi run --port ${AI_PORT}`,
+          cwd: "../ai-service",
+          env: { AI_MODEL: "test" },
+          url: `http://127.0.0.1:${AI_PORT}/health`,
+          reuseExistingServer: false,
+          timeout: 120_000,
+        },
+        {
           // A new database file per run, so every run starts from the seed.
           command: `rm -f data/e2e.db && uv run fastapi run --port ${API_PORT}`,
           cwd: "../backend",
-          env: { DATABASE_URL: "sqlite:///./data/e2e.db" },
+          env: {
+            DATABASE_URL: "sqlite:///./data/e2e.db",
+            AI_SERVICE_URL: `http://127.0.0.1:${AI_PORT}`,
+          },
           url: `http://localhost:${API_PORT}/health`,
           reuseExistingServer: false,
           timeout: 120_000,
