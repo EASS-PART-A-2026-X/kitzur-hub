@@ -15,11 +15,11 @@ def test_data_survives_restart(db_url: str) -> None:
 
 
 def test_seed_is_idempotent(db_url: str) -> None:
-    """Starting twice with seeding on still leaves one demo course and four tasks."""
+    """Starting twice with seeding on still leaves the two demo courses and four EASS tasks."""
     for _ in range(2):
         with TestClient(create_app(db_url)) as client:
             courses = client.get("/courses").json()
-    assert len(courses) == 1
+    assert [course["code"] for course in courses] == ["EASS", "ALG-101"]
     with TestClient(create_app(db_url)) as client:
         assert len(client.get(f"/courses/{courses[0]['id']}/tasks").json()) == 4
 

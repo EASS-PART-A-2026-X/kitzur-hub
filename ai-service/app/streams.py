@@ -14,10 +14,13 @@ from kitzur_contracts.ai_stream import (
     ValidatorRetry,
 )
 from kitzur_contracts.enums import FailureCode
+from kitzur_contracts.template_stream import TemplateExtractRequest, TemplateResult
+from kitzur_contracts.templates import ExamTemplateSpec
 from pydantic import BaseModel
 from pydantic_ai import (
     AgentRunResultEvent,
     AgentStreamEvent,
+    OutputToolResultEvent,
     PartDeltaEvent,
     PartStartEvent,
     UnexpectedModelBehavior,
@@ -27,7 +30,14 @@ from pydantic_ai.messages import TextPart, TextPartDelta, ToolCallPart, ToolCall
 from app import messages
 from app.agents.general import general_agent
 from app.agents.lecture import LectureAgentDeps, lecture_agent
-from app.prompts import lecture_prompt
+from app.agents.template import TEMPLATE_RETRIES, template_agent
+from app.prompts import (
+    TEMPLATE_ERROR_FORMAT,
+    TEMPLATE_ERROR_SEPARATOR,
+    TEMPLATE_LOC_SEPARATOR,
+    lecture_prompt,
+    template_prompt,
+)
 from app.settings import get_settings
 
 NDJSON = "application/x-ndjson"
@@ -104,7 +114,7 @@ def received_chars(event: AgentStreamEvent | AgentRunResultEvent) -> int:
 
 
 def failure_event(exc: Exception) -> Failed:
-    """Log a failed lecture run and map it to its error event.
+    """Log a failed structured-output run and map it to its error event.
 
     Developer note: only spent output retries mean the model keeps giving rejected answers;
     retrying the job would pay for that again. Empty, garbled or filtered responses are
@@ -118,12 +128,12 @@ def failure_event(exc: Exception) -> Failed:
         The ``error`` event to stream.
     """
     if not isinstance(exc, UnexpectedModelBehavior):
-        logger.exception("lecture answer run failed")
+        logger.exception("agent run failed")
         return Failed(detail=messages.RUN_FAILED, code=FailureCode.PROVIDER)
     if exc.message.startswith(OUTPUT_RETRIES_EXHAUSTED):
-        logger.exception("lecture answer failed validation")
+        logger.exception("agent output failed validation")
         return Failed(detail=messages.OUTPUT_VALIDATION_FAILED, code=FailureCode.VALIDATION)
-    logger.exception("lecture answer got an unusable model response")
+    logger.exception("agent got an unusable model response")
     return Failed(detail=messages.UNUSABLE_RESPONSE, code=FailureCode.PROVIDER)
 
 
@@ -170,3 +180,74 @@ async def lecture_answer_events(body: LectureAnswerRequest) -> AsyncIterator[str
     for retry in retries:
         yield line(retry)
     yield line(failure)
+
+
+def rejected_output_reason(event: AgentStreamEvent | AgentRunResultEvent) -> str | None:
+    """Return why the output tool rejected a template, or None for any other event.
+
+    Developer note: the template agent has no output validator of its own; the contract model
+    rejects a broken template while parsing the tool call, and Pydantic AI then returns the
+    validation errors to the model as the output tool's result. That result is a list of
+    error details, where an accepted output returns plain text.
+
+    Args:
+        event: One event from ``template_agent.run_stream_events``.
+
+    Returns:
+        The validation errors joined into one reason, or None.
+    """
+    if not isinstance(event, OutputToolResultEvent) or not isinstance(event.part.content, list):
+        return None
+    return TEMPLATE_ERROR_SEPARATOR.join(
+        _error_text(error) for error in event.part.content if isinstance(error, dict)
+    )
+
+
+def _error_text(error: dict) -> str:
+    """Format one Pydantic error detail as ``loc: msg``, or just ``msg`` for a whole-model error.
+
+    Args:
+        error: One item of a ``ValidationError.errors()`` list.
+
+    Returns:
+        The error as one short line.
+    """
+    loc = TEMPLATE_LOC_SEPARATOR.join(str(item) for item in error.get("loc", ()))
+    msg = str(error.get("msg", ""))
+    return TEMPLATE_ERROR_FORMAT.format(loc=loc, msg=msg) if loc else msg
+
+
+async def template_extract_events(body: TemplateExtractRequest) -> AsyncIterator[str]:
+    """Run the template agent over the past exams and yield its stream events.
+
+    Developer note: a rejected template only counts as a retry while one is left
+    (``TEMPLATE_RETRIES``); the last rejection ends the run with a ``validation`` error.
+
+    Args:
+        body: The validated course name and past exams, newest first.
+
+    Yields:
+        NDJSON lines: ``started``, ``progress`` and ``validator_retry`` events, then
+        ``result`` or ``error``.
+    """
+    yield line(Started(model=get_settings().ai_model))
+    chars = retries = 0
+    output: ExamTemplateSpec | None = None
+    try:
+        async with template_agent.run_stream_events(template_prompt(body)) as stream:
+            async for event in stream:
+                if added := received_chars(event):
+                    chars += added
+                    yield line(Progress(chars=chars))
+                reason = rejected_output_reason(event)
+                if reason is not None and retries < TEMPLATE_RETRIES:
+                    retries += 1
+                    yield line(ValidatorRetry(retry=retries, reason=reason))
+                if isinstance(event, AgentRunResultEvent):
+                    output = event.result.output
+        if output is None:
+            raise RuntimeError(messages.NO_RESULT)
+    except Exception as exc:
+        yield line(failure_event(exc))
+        return
+    yield line(TemplateResult(template=output))

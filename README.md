@@ -62,7 +62,7 @@ cd backend && uv sync && uv run fastapi dev    # API on http://localhost:8000, d
 cd frontend && npm ci && npm run dev           # app on http://localhost:5173 (proxies /api to :8000)
 ```
 
-The database is created at `backend/data/app.db` and seeded on first start with the EASS course itself: its first two real lectures (anonymized), 15 practice questions (12 on the lectures and 3 course-level showcase questions that use every stimulus kind and answer type) and its four deadlines.
+The database is created at `backend/data/app.db` and seeded on first start with the EASS course itself: its first two real lectures (anonymized), 15 practice questions (12 on the lectures and 3 course-level showcase questions that use every stimulus kind and answer type) and its four deadlines. It also gets a fully synthetic "אלגוריתמים 1 (דמו)" course (`backend/app/seed_data/algorithms1/`): three short Hebrew lectures (dynamic programming and knapsack, graphs and MST, Huffman and KMP), one synthetic past exam (2026, semester B, moed A) and its confirmed exam template, so the template page works without uploading anything. No real exam text is used.
 
 ### Backend container alone
 
@@ -192,6 +192,11 @@ Each guard below was removed once to confirm that a test fails without it.
 | Every suppression names its rule and a reason, within a budget of 10 (`scripts/check_suppressions.py`) | `test_check_suppressions.py`; a `biome-ignore` with a one-word reason exits 1 |
 | A name in backticks in the docs exists in the code (`scripts/check_doc_refs.py`) | `test_check_doc_refs.py`; a missing name added to `docs/plan.md` exits 1 |
 | A task status keeps its colour while its change is saving (real CSS) | `e2e/ui-states.spec.ts` (fails when the `[data-disabled]` colour rule is removed) |
+| An extracted template is saved only by `on_commit`, under the lease fence (`pipelines/extract_template.py`; saving it directly was tried) | `test_extract_template_pipeline.py` (`test_lost_lease_saves_no_template`, `test_full_run_saves_an_unconfirmed_template`) |
+| Past exams go to the AI newest first by year and term, weighted 1.0, 0.5, 0.25, the newest cut at 60,000 characters and older ones at 12,000 (`order_past_exams`, `pipelines/extract_template.py`) | `test_extract_template_pipeline.py` (`test_exams_go_newest_first_with_weights_and_caps`), `test_exam_templates.py` (`test_order_past_exams_newest_first`) |
+| Re-extracting resets a confirmed template to unconfirmed (`pipelines/extract_template.py`) | `test_extract_template_pipeline.py` (`test_re_extract_overwrites_a_confirmed_template`) |
+| A second active extraction is a 409 that names template extraction, not a question (`app/errors.py` `JOB_ACTIVE_BY_KIND`) | `test_exam_templates.py` (`test_extract_guards`) |
+| A template the contract rejects is retried once and reported as `validator_retry` (`ai-service/app/streams.py` `template_extract_events`) | `test_template_agent.py` (`test_broken_template_triggers_one_validator_retry`, `test_exhausted_retries_end_with_a_validation_error`) |
 | Claude Code hooks: wrong check commands are blocked, a gate or standard edit asks the owner, the edited file is linted, and a turn cannot end on failing fast checks (`.claude/hooks/`) | `test_guard_tool_use.py`; the pre-commit hook exits 1 on a failing fast check |
 
 ## API

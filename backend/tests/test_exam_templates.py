@@ -16,7 +16,9 @@ from app.models.material import ExamTerm, Material, MaterialKind, order_past_exa
 from tests.ask_helpers import FakeAI
 from tests.conftest import COURSE
 from tests.fake_ai import refused, use_ai
+from tests.job_helpers import ai_service
 from tests.pdf_factory import make_pdf
+from tests.template_helpers import GOOD_TEMPLATE
 
 PART = {
     "id": "a",
@@ -210,20 +212,27 @@ def test_extract_guards(client: TestClient, course_id: int) -> None:
     first = client.post(url(course_id, "/extract"))
     assert first.status_code == 202, first.text
     assert (first.json()["kind"], first.json()["input"]) == ("extract_template", {})
-    assert client.post(url(course_id, "/extract")).status_code == 409
+    second = client.post(url(course_id, "/extract"))
+    assert second.status_code == 409
+    assert second.json() == {"detail": "Template extraction for this course is already in progress"}
 
 
-def test_extract_job_loads_past_exams_newest_first(client: TestClient, course_id: int) -> None:
-    """The first-wave pipeline records the newest past exam, then fails without saving."""
+def test_extract_job_saves_the_template_unconfirmed(client: TestClient, course_id: int) -> None:
+    """A worker run saves the extracted template, unconfirmed, and the job names its id."""
     use_ai(client, FakeAI())
     upload(client, course_id, "old.txt", b"Old", exam_year=2024, exam_term="sem_a_moed_a")
     newest = upload(client, course_id, "new.txt", b"New", exam_year=2026)
     job_id = client.post(url(course_id, "/extract")).json()["id"]
+    use_ai(client, ai_service(GOOD_TEMPLATE))
     assert isinstance(client.app, FastAPI)
     client.app.state.services.workers.run_once("test-w1")
 
     job = client.get(f"/jobs/{job_id}").json()
-    assert (job["status"], job["error"]) == ("failed", "Template extraction is not available yet")
+    template = client.get(url(course_id)).json()["template"]
+    assert job["status"] == "done", job
+    assert job["result"] == {"template_id": template["id"]}
+    assert template["confirmed"] is False
+    assert template["source_material_ids"][0] == newest.json()["id"]
     with Session(app_engine(client)) as session:
         loaded = session.exec(
             select(JobEvent).where(
@@ -231,4 +240,3 @@ def test_extract_job_loads_past_exams_newest_first(client: TestClient, course_id
             )
         ).one()
     assert loaded.data == {"exams": 2, "newest_material_id": newest.json()["id"]}
-    assert client.get(url(course_id)).json()["template"] is None

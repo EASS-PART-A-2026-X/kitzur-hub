@@ -82,7 +82,9 @@ def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock:
             ).one()
             if active:
                 session.rollback()
-                raise JobActive(messages.COURSE_JOB_ACTIVE.format(course_id=course_id, kind=kind))
+                raise JobActive(
+                    messages.COURSE_JOB_ACTIVE.format(course_id=course_id, kind=kind), kind
+                )
 
         job = Job(
             kind=kind,

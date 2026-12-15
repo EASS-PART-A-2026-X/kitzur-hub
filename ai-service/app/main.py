@@ -6,9 +6,15 @@ from kitzur_contracts.ai_stream import (
     GeneralAnswerRequest,
     LectureAnswerRequest,
 )
+from kitzur_contracts.template_stream import TemplateExtractRequest
 
 from app.settings import APP_VERSION
-from app.streams import NDJSON, general_answer_events, lecture_answer_events
+from app.streams import (
+    NDJSON,
+    general_answer_events,
+    lecture_answer_events,
+    template_extract_events,
+)
 
 app = FastAPI(title="Kitzur Hub AI service", version=APP_VERSION)
 
@@ -47,3 +53,16 @@ async def answer_lecture(body: LectureAnswerRequest) -> StreamingResponse:
         An NDJSON stream of ``kitzur_contracts.ai_stream.LectureStreamEvent`` lines.
     """
     return StreamingResponse(lecture_answer_events(body), media_type=NDJSON)
+
+
+@app.post("/templates/extract", tags=["agents"])
+async def extract_template(body: TemplateExtractRequest) -> StreamingResponse:
+    """Stream an exam template extracted from a course's past exams.
+
+    Args:
+        body: The course name and its past exams, newest first, with their weights.
+
+    Returns:
+        An NDJSON stream of ``kitzur_contracts.template_stream.TemplateStreamEvent`` lines.
+    """
+    return StreamingResponse(template_extract_events(body), media_type=NDJSON)

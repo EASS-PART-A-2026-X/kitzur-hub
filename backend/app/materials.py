@@ -4,6 +4,7 @@ Supported: .pdf (text layer only), .txt, .md. The extracted text is what the AI
 service reads in EX3, so it is normalized here once instead of in every consumer.
 """
 
+import hashlib
 import re
 from dataclasses import dataclass
 from io import BytesIO
@@ -132,6 +133,18 @@ def extract_plain(data: bytes) -> ExtractedText:
 
 
 EXTRACTORS = {".pdf": extract_pdf, ".txt": extract_plain, ".md": extract_plain}
+
+
+def text_sha256(text: str) -> str:
+    """Hash extracted text the way duplicate detection compares materials.
+
+    Args:
+        text: The extracted, normalized text.
+
+    Returns:
+        The SHA-256 hex digest of the UTF-8 text.
+    """
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def extract_material(filename: str, data: bytes) -> ExtractedText:

@@ -12,12 +12,19 @@ from pydantic import BaseModel
 from app import messages
 from app.ai_client import AIServiceUnavailable
 from app.grading_errors import GradingError, GradingProblemBody
+from app.models.job import JobKind
 from app.question_build import QuestionInvalid
 from app.queue.errors import JobActive, QueueFull
 
 # Long enough for a running answer to free a slot, short enough that a retry feels immediate.
 QUEUE_RETRY_AFTER_SECONDS = 5
 RETRY_AFTER = "Retry-After"
+
+# What the 409 says, per kind of job the course already has active.
+JOB_ACTIVE_BY_KIND: dict[JobKind, str] = {
+    JobKind.ASK_LECTURE: messages.JOB_ACTIVE_QUESTION,
+    JobKind.EXTRACT_TEMPLATE: messages.JOB_ACTIVE_TEMPLATE,
+}
 
 
 class DuplicateLecture(BaseModel):
@@ -56,11 +63,11 @@ def queue_full(request: Request, exc: Exception) -> JSONResponse:
 
 
 def job_active(request: Request, exc: Exception) -> JSONResponse:
-    """Answer a second question while the course's first one is active with 409."""
-    return JSONResponse(
-        error_body(messages.JOB_ACTIVE),
-        status_code=status.HTTP_409_CONFLICT,
-    )
+    """Answer a second job of a kind the course already has active with 409, named by kind."""
+    detail = messages.JOB_ACTIVE
+    if isinstance(exc, JobActive):
+        detail = JOB_ACTIVE_BY_KIND.get(exc.kind, messages.JOB_ACTIVE)
+    return JSONResponse(error_body(detail), status_code=status.HTTP_409_CONFLICT)
 
 
 def ai_unavailable(request: Request, exc: Exception) -> JSONResponse:

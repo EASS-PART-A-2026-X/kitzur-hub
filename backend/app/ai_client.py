@@ -19,6 +19,11 @@ from kitzur_contracts.ai_stream import (
     ValidatorRetry,
 )
 from kitzur_contracts.enums import FailureCode
+from kitzur_contracts.template_stream import (
+    TemplateExtractRequest,
+    TemplateResult,
+    TemplateStreamEvent,
+)
 from pydantic import TypeAdapter, ValidationError
 
 from app import messages
@@ -31,6 +36,7 @@ HEALTH_TIMEOUT = httpx.Timeout(2.0)
 
 EVENTS: TypeAdapter[StreamEvent] = TypeAdapter(StreamEvent)
 LECTURE_EVENTS: TypeAdapter[LectureStreamEvent] = TypeAdapter(LectureStreamEvent)
+TEMPLATE_EVENTS: TypeAdapter[TemplateStreamEvent] = TypeAdapter(TemplateStreamEvent)
 
 
 class AIServiceUnavailable(Exception):
@@ -108,6 +114,24 @@ class AIClient:
         body = LectureAnswerRequest(question=question, segments=segments)
         yield from self._stream("/answer/lecture", body.model_dump(mode="json"), LECTURE_EVENTS)
 
+    def stream_template_extract(
+        self, body: TemplateExtractRequest
+    ) -> Iterator[Started | Progress | ValidatorRetry | TemplateResult]:
+        """Ask for an exam template extracted from past exams and yield its stream events.
+
+        Args:
+            body: The course name and its past exams, newest first, with their weights.
+
+        Yields:
+            ``started``, ``progress`` and ``validator_retry`` events, then exactly one ``result``.
+
+        Raises:
+            AIServiceUnavailable: Unreachable, timed out, 5xx, or a final ``error`` event.
+            AIServiceBadOutput: 4xx, a line that breaks the contract, a stream without a
+                result, or an ``error`` event with ``code="validation"``.
+        """
+        yield from self._stream("/templates/extract", body.model_dump(mode="json"), TEMPLATE_EVENTS)
+
     def _stream[E](self, path: str, payload: dict, events: TypeAdapter[E]) -> Iterator[E]:
         """POST to a streaming endpoint and yield validated events until the result.
 
@@ -138,7 +162,7 @@ class AIClient:
                             messages.AI_RUN_FAILED.format(detail=event.detail)
                         )
                     yield event
-                    if isinstance(event, Result | LectureResult):
+                    if isinstance(event, Result | LectureResult | TemplateResult):
                         return
         except httpx.HTTPStatusError as exc:
             code = exc.response.status_code

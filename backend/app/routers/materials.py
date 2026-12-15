@@ -1,6 +1,5 @@
 """Course materials: upload (with text extraction), list, read, rename, delete."""
 
-import hashlib
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -12,7 +11,12 @@ from sqlmodel import col, select
 from app import messages
 from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
 from app.errors import DuplicateMaterial
-from app.materials import MaterialError, UnsupportedMaterialError, extract_material
+from app.materials import (
+    MaterialError,
+    UnsupportedMaterialError,
+    extract_material,
+    text_sha256,
+)
 from app.models.course import Course
 from app.models.material import (
     EXAM_YEAR_MAX,
@@ -105,7 +109,7 @@ async def upload_material(
     except MaterialError as exc:
         raise HTTPException(http_status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
-    sha256 = hashlib.sha256(extracted.text.encode("utf-8")).hexdigest()
+    sha256 = text_sha256(extracted.text)
     duplicate = session.exec(
         select(Material.id).where(Material.course_id == course_id, Material.sha256 == sha256)
     ).first()
