@@ -1,0 +1,41 @@
+{
+  "suite": "ask",
+  "case_id": "eass_untaught_kubernetes",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:59.394268Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "ac571447fd3bd0f090ad12f481a0e0a15d26378dcd6d003f3ea851df8c1efa77",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "8497a6361698673ca5f7a304a98df7abbea3b06e104dccc28e07f9cb80322a86",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/lecture",
+      "request_sha256": "48426254137df92713fcd0522ae7a58b2186663ab9ffb31b3716b0eed736a132",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":157}",
+        "{\"type\":\"result\",\"supported\":false,\"answer\":null,\"citations\":[],\"general_answer\":\"הנושא לא נלמד בהרצאות של הקורס. באופן כללי, Helm הוא מנהל חבילות ל-Kubernetes: כותבים chart עם תבניות וקובץ values, ומתקינים אותו באשכול בפקודה helm install.\"}",
+        ""
+      ]
+    }
+  ]
+}

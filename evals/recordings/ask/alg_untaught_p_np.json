@@ -1,0 +1,41 @@
+{
+  "suite": "ask",
+  "case_id": "alg_untaught_p_np",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:58.665974Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "0313cc2283b1173fe10014f7417e9bb256ddae15a8ed65229c4f91fb56db403f",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "01810d6852af711900794b48c023111372dd80535d85c9ad6a8c68205abc7aed",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/lecture",
+      "request_sha256": "d39cc7835af29ce4ca7319ed991f8729e592082d4cf61532c1f5bbc71877734f",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":170}",
+        "{\"type\":\"result\",\"supported\":false,\"answer\":null,\"citations\":[],\"general_answer\":\"הנושא לא נלמד בהרצאות של הקורס. באופן כללי, P היא מחלקת הבעיות שנפתרות בזמן פולינומי, ובעיות NP-Complete הן הקשות ביותר ב-NP: כל בעיה ב-NP מתמפה אליהן ברדוקציה פולינומית.\"}",
+        ""
+      ]
+    }
+  ]
+}

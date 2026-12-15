@@ -1,0 +1,31 @@
+{
+  "suite": "ask",
+  "case_id": "alg_off_topic_cake",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:58.534529Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "c71ecee58485da9d7bf4378f09ba891b06525d9cb2835640cdb610b28ce6cc5c",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/general",
+      "request_sha256": "bb4bb6a9d357fc590598cf2c875b1a577906a7c16490ae6ccbcecbf1cc442eea",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":148}",
+        "{\"type\":\"result\",\"answer\":\"ההרצאות של הקורס לא עוסקות בבישול. באופן כללי, עוגת שוקולד מכינים מקמח, סוכר, ביצים, חמאה וקקאו: מערבבים, יוצקים לתבנית ואופים כחצי שעה בחום בינוני.\"}",
+        ""
+      ]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "suite": "ask",
+  "case_id": "alg_untaught_bellman_ford",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:58.621521Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "e58ca65174edbd4a67a2776b9f3e9375b81bf426c39c7ab457cd2d9dbaa655ae",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "63690b05dc620f8226f747b1d28b538b18ac6b204f32218d749101cbcbf82b8e",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/lecture",
+      "request_sha256": "43d7680c1730b67845de23529d7251bea7eabd84b7123244ce6939f72dc81d3d",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":169}",
+        "{\"type\":\"result\",\"supported\":false,\"answer\":null,\"citations\":[],\"general_answer\":\"הנושא לא נלמד בהרצאות של הקורס. באופן כללי, Bellman-Ford מרפה את כל הקשתות n-1 פעמים ולכן מוצא מסלולים קצרים ביותר גם עם משקלים שליליים, וסבב נוסף מגלה אם יש מעגל שלילי.\"}",
+        ""
+      ]
+    }
+  ]
+}

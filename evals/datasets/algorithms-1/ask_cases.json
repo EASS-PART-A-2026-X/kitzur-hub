@@ -1,0 +1,62 @@
+[
+  {
+    "id": "alg_knapsack_recurrence",
+    "question": "מהי נוסחת הנסיגה של בעיית התרמיל 0/1 ומה זמן הריצה שלה?",
+    "expected_supported": true,
+    "expected_lectures": ["alg-lecture-01.transcript.md"]
+  },
+  {
+    "id": "alg_bfs_vs_dfs",
+    "question": "מה ההבדל בין BFS ל-DFS בגרף לא מכוון?",
+    "expected_supported": true,
+    "expected_lectures": ["alg-lecture-02.transcript.md"]
+  },
+  {
+    "id": "alg_mst_cut_property",
+    "question": "מהי תכונת החתך של עץ פורש מינימלי?",
+    "expected_supported": true,
+    "expected_lectures": ["alg-lecture-02.transcript.md"]
+  },
+  {
+    "id": "alg_kmp_prefix",
+    "question": "איך מחשבים את פונקציית הרישא pi באלגוריתם KMP?",
+    "expected_supported": true,
+    "expected_lectures": ["alg-lecture-03.transcript.md"]
+  },
+  {
+    "id": "alg_greedy_counterexample",
+    "question": "למה מיון לפי יחס ערך למשקל לא נותן פתרון אופטימלי כשכל פריט נבחר פעם אחת?",
+    "expected_supported": true,
+    "expected_lectures": ["alg-lecture-01.transcript.md"]
+  },
+  {
+    "id": "alg_cross_lingual_huffman",
+    "question": "How does Huffman coding build the tree?",
+    "expected_supported": true,
+    "expected_lectures": ["alg-lecture-03.transcript.md"]
+  },
+  {
+    "id": "alg_off_topic_cake",
+    "question": "איך מכינים עוגת שוקולד?",
+    "expected_supported": false,
+    "expected_lectures": []
+  },
+  {
+    "id": "alg_untaught_red_black",
+    "question": "איך מבצעים סיבוב בעץ אדום-שחור (Red-Black Tree)?",
+    "expected_supported": false,
+    "expected_lectures": []
+  },
+  {
+    "id": "alg_untaught_bellman_ford",
+    "question": "איך עובד אלגוריתם Bellman-Ford עם משקלים שליליים?",
+    "expected_supported": false,
+    "expected_lectures": []
+  },
+  {
+    "id": "alg_untaught_p_np",
+    "question": "מה ההבדל בין P ל-NP-Complete?",
+    "expected_supported": false,
+    "expected_lectures": []
+  }
+]

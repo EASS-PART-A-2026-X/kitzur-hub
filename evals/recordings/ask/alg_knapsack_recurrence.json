@@ -1,0 +1,42 @@
+{
+  "suite": "ask",
+  "case_id": "alg_knapsack_recurrence",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:58.251390Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "521649799dbb1a548367c42fb26116a62d3793e9f75ec9bea8e68e7354369c17",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "4eae5a6567ffe2ef0a933494fabf54793e70f2dd406253f2c851df2bf2a5f83e",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/lecture",
+      "request_sha256": "52acf10173e317ec7503aca4687134441c10a623cf26e5ba60f0dafb6988e6df",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":40}",
+        "{\"type\":\"progress\",\"chars\":269}",
+        "{\"type\":\"result\",\"supported\":true,\"answer\":\"תשובת הדגמה ממצב לא מקוון, על בסיס הקטע S1 מההרצאה.\",\"citations\":[{\"segment_ref\":\"S1\",\"quote\":\"הדוגמה שתלווה אותנו היום היא בעיית התרמיל 0/1. יש לנו n פריטים, לכל פריט i יש משקל w_i וערך v_i, ויש תרמיל עם קיבולת W.\"}],\"general_answer\":null}",
+        ""
+      ]
+    }
+  ]
+}

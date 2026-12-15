@@ -1,0 +1,41 @@
+{
+  "suite": "ask",
+  "case_id": "alg_untaught_red_black",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:58.578743Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "b20cca801c91d66ea774f0c03b3e48ea19f2f167bd05102df7c0b36b2f8ac7eb",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "ea37eec94a1562b526ad7566e9a6ce856165a759d19010d7c8217472250af62a",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/lecture",
+      "request_sha256": "b0f68fbdda449a20ce667ecf7cd505fb08e972994cae6beb4269737b9492a477",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":187}",
+        "{\"type\":\"result\",\"supported\":false,\"answer\":null,\"citations\":[],\"general_answer\":\"הנושא לא נלמד בהרצאות של הקורס. באופן כללי, סיבוב בעץ אדום-שחור הוא פעולה מקומית שמחליפה בין צומת להורה שלו ושומרת על סדר החיפוש, ומשתמשים בה אחרי הכנסה או מחיקה כדי לשמור על חוקי הצבעים.\"}",
+        ""
+      ]
+    }
+  ]
+}

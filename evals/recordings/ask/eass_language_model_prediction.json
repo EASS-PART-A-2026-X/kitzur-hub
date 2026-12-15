@@ -1,0 +1,42 @@
+{
+  "suite": "ask",
+  "case_id": "eass_language_model_prediction",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:59.015451Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "8c9d2cdd8f361581c62069bf4ef21b4ab206ad6beaa20206b2110e8a93835439",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "4303ac5bf72783a21f7fb518e8ad38ee0d3a6770e3d3b621c8928298b752b5a4",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/lecture",
+      "request_sha256": "de5d45f43cabbe37b663dbc02d397ec399bf37860067981ba8384777f8d954e6",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":40}",
+        "{\"type\":\"progress\",\"chars\":269}",
+        "{\"type\":\"result\",\"supported\":true,\"answer\":\"תשובת הדגמה ממצב לא מקוון, על בסיס הקטע S1 מההרצאה.\",\"citations\":[{\"segment_ref\":\"S1\",\"quote\":\"יפה, מודלים ללמי, כאילו מודלים שלם משין לרלינג. כן. יפה, אבל מודל זה יכול להיות גם עוד משהו. אנחנו רוצים. אני לא יודע אם\"}],\"general_answer\":null}",
+        ""
+      ]
+    }
+  ]
+}

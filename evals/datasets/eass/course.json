@@ -1,0 +1,10 @@
+{
+  "slug": "eass",
+  "name": "Engineering of Advanced Software Solutions",
+  "code": "EASS",
+  "semester": "2027A",
+  "lectures": [
+    "backend/app/seed_data/eass-lecture-01.transcript.md",
+    "backend/app/seed_data/eass-lecture-02.transcript.md"
+  ]
+}

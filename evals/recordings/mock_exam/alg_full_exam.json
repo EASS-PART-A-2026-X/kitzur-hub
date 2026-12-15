@@ -1,0 +1,180 @@
+{
+  "suite": "mock_exam",
+  "case_id": "alg_full_exam",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:59.680566Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "f704c062d9654f86a589edbeb65f053f0e6d5ab4c87ee09f83c3e2d5f98dd0ec",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "8e446faf0e565f71f26cbb2e3c48af2e0a783385f439ef9effa4aa6c923b6d9d",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/exams/generate-question",
+      "request_sha256": "5839c2a495c12035b91fc38cadd4c732255627438d628309ffcb7d2ddab5477c",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":40}",
+        "{\"type\":\"progress\",\"chars\":560}",
+        "{\"type\":\"progress\",\"chars\":1080}",
+        "{\"type\":\"progress\",\"chars\":1600}",
+        "{\"type\":\"progress\",\"chars\":2120}",
+        "{\"type\":\"progress\",\"chars\":2640}",
+        "{\"type\":\"progress\",\"chars\":3160}",
+        "{\"type\":\"progress\",\"chars\":3680}",
+        "{\"type\":\"progress\",\"chars\":3682}",
+        "{\"type\":\"result\",\"draft\":{\"prompt\":\"סוכנות חלל קטנה משגרת לוויין מחקר זעיר למסלול נמוך. בתא המטען יש מקום מוגבל, וצוות ההנדסה צריך להחליט אילו מכשירי מדידה יעלו ללוויין.\",\"topic\":\"תכנות דינמי: בעיית התרמיל 0/1\",\"choose_k\":null,\"stimuli\":[{\"id\":\"s1_story\",\"title\":\"תרחיש: מטען הלוויין\",\"kind\":\"text\",\"body\":\"תא המטען של הלוויין נושא עד 11 יחידות מסה. לכל מכשיר מדידה מוגדרים מסה וציון תועלת מדעית, וכל מכשיר עולה ללוויין לכל היותר פעם אחת. נתוני המכשירים מופיעים בטבלה.\"}],\"solver_bundles\":{\"s1_knap\":{\"kind\":\"knapsack_01\",\"items\":[{\"id\":\"1\",\"weight\":2,\"value\":6},{\"id\":\"2\",\"weight\":3,\"value\":8},{\"id\":\"3\",\"weight\":4,\"value\":13},{\"id\":\"4\",\"weight\":5,\"value\":15},{\"id\":\"5\",\"weight\":6,\"value\":17}],\"capacity\":11,\"title\":\"מכשירי המדידה המועמדים\",\"item_col\":\"מכשיר\",\"weight_col\":\"מסה\",\"value_col\":\"תועלת\"}},\"part_solvers\":{\"q1b1\":\"s1_knap\",\"q1b2\":\"s1_knap\"},\"parts\":[{\"id\":\"q1a\",\"label\":\"א\",\"prompt\":\"הגדירו תת-בעיה עבור בחירת המכשירים, נסחו נוסחת נסיגה עם מקרי הבסיס, וציינו באיזה סדר יש לחשב את ערכי הטבלה.\",\"points\":10.0,\"answer_type\":\"rubric\",\"stimulus_refs\":[\"s1_story\"],\"grounding\":{\"lecture_id\":1,\"segment_index\":4,\"timestamp\":\"06:15\",\"quote\":\"השלב הראשון בכל פתרון בתכנות דינמי הוא הגדרת תת-הבעיה. נגדיר OPT(i, c) להיות הערך המרבי שאפשר להשיג מתוך i הפריטים\"},\"options\":[],\"final_format\":null,\"model_solution\":\"נגדיר OPT(i, w) כתועלת המרבית שאפשר להשיג מתוך המכשירים 1 עד i כאשר המסה הכוללת אינה עולה על w. מקרי בסיס: OPT(0, w) = 0 לכל w, ו-OPT(i, 0) = 0. אם מסת המכשיר i גדולה מ-w אז OPT(i, w) = OPT(i-1, w), ואחרת OPT(i, w) = max(OPT(i-1, w), OPT(i-1, w - w_i) + v_i). ממלאים את הטבלה שורה אחר שורה לפי i עולה, ובכל שורה לפי w עולה, כי כל תא תלוי רק בשורה הקודמת. התשובה נמצאת בתא OPT(n, W).\",\"rubric\":[{\"id\":\"r1\",\"text\":\"הגדרת תת-בעיה עם שני פרמטרים: קידומת המכשירים והמסה המותרת\",\"points\":4.0},{\"id\":\"r2\",\"text\":\"נוסחת נסיגה נכונה עם שתי האפשרויות: לוותר על המכשיר או לקחת אותו\",\"points\":3.0},{\"id\":\"r3\",\"text\":\"מקרי בסיס נכונים\",\"points\":1.5},{\"id\":\"r4\",\"text\":\"סדר חישוב שבו כל תא תלוי רק בתאים שכבר חושבו\",\"points\":1.5}],\"correct_index\":null,\"final_key\":null,\"explanation\":null,\"sub_parts\":[]},{\"id\":\"q1b\",\"label\":\"ב\",\"prompt\":\"מלאו את טבלת התכנות הדינמי עבור המכשירים שבטבלה ותא מטען של 11 יחידות מסה.\",\"points\":20.0,\"answer_type\":null,\"stimulus_refs\":[\"s1_knap\"],\"grounding\":null,\"options\":[],\"final_format\":null,\"model_solution\":null,\"rubric\":[],\"correct_index\":null,\"final_key\":null,\"explanation\":null,\"sub_parts\":[{\"id\":\"q1b1\",\"label\":\"1\",\"prompt\":\"מהי התועלת המדעית המרבית שאפשר להעלות ללוויין?\",\"points\":12.0,\"answer_type\":\"final\",\"stimulus_refs\":[],\"grounding\":{\"lecture_id\":1,\"segment_index\":4,\"timestamp\":\"06:15\",\"quote\":\"השלב הראשון בכל פתרון בתכנות דינמי הוא הגדרת תת-הבעיה. נגדיר OPT(i, c) להיות הערך המרבי שאפשר להשיג מתוך i הפריטים\"},\"options\":[],\"final_format\":\"number\",\"model_solution\":null,\"rubric\":[],\"correct_index\":null,\"final_key\":{\"format\":\"number\",\"value\":34.0,\"tolerance\":0.0},\"explanation\":\"הקבוצה 1, 3, 4 שוקלת 2 + 4 + 5 = 11 ותועלתה 6 + 13 + 15 = 34, ואין קבוצה אחרת עם תועלת כזו.\",\"sub_parts\":[]},{\"id\":\"q1b2\",\"label\":\"2\",\"prompt\":\"אילו מכשירים נבחרו בפתרון האופטימלי? כתבו את מספרי המכשירים בסדר עולה.\",\"points\":8.0,\"answer_type\":\"final\",\"stimulus_refs\":[],\"grounding\":{\"lecture_id\":1,\"segment_index\":4,\"timestamp\":\"06:15\",\"quote\":\"השלב הראשון בכל פתרון בתכנות דינמי הוא הגדרת תת-הבעיה. נגדיר OPT(i, c) להיות הערך המרבי שאפשר להשיג מתוך i הפריטים\"},\"options\":[],\"final_format\":\"sequence\",\"model_solution\":null,\"rubric\":[],\"correct_index\":null,\"final_key\":{\"format\":\"sequence\",\"items\":[\"1\",\"3\",\"4\"],\"ordered\":false,\"case_sensitive\":false},\"explanation\":\"שחזור מהתא האחרון בטבלה: מכשיר 5 לא נבחר, מכשירים 4 ו-3 נבחרו, מכשיר 2 לא נבחר ומכשיר 1 נבחר.\",\"sub_parts\":[]}]}]}}",
+        ""
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "fb7808bf46f1ffc622d0c65cd6fb2a53184ca94f66a6c5c0eeb096c8f985fef0",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "1d4d1eea02144ca8984225eb42195826b00303357996a4e52c1527feea6d4b8c",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/exams/generate-question",
+      "request_sha256": "16095d9efe02b6808c7afcb8d19a8d17fe7d3253eb0deb9b8918a7556965b714",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":40}",
+        "{\"type\":\"progress\",\"chars\":560}",
+        "{\"type\":\"progress\",\"chars\":1080}",
+        "{\"type\":\"progress\",\"chars\":1600}",
+        "{\"type\":\"progress\",\"chars\":2120}",
+        "{\"type\":\"progress\",\"chars\":2640}",
+        "{\"type\":\"progress\",\"chars\":2664}",
+        "{\"type\":\"result\",\"draft\":{\"prompt\":\"בהמשך לתרחיש הלוויין, צוות ההנדסה בוחן שתי דרכים נוספות לבחור את המכשירים.\",\"topic\":\"תכנות דינמי: הרחבות ומלכודות חמדניות\",\"choose_k\":null,\"stimuli\":[],\"solver_bundles\":{},\"part_solvers\":{},\"parts\":[{\"id\":\"q2a\",\"label\":\"א\",\"prompt\":\"מהנדסת בצוות מציעה למיין את המכשירים לפי היחס בין התועלת למסה, מהגבוה לנמוך, ולהוסיף כל מכשיר שעוד נכנס. הוכיחו או הפריכו: השיטה מוצאת תמיד את הבחירה בעלת התועלת המרבית.\",\"points\":12.0,\"answer_type\":\"rubric\",\"stimulus_refs\":[\"s1_story\",\"s1_knap\"],\"grounding\":{\"lecture_id\":1,\"segment_index\":18,\"timestamp\":\"34:15\",\"quote\":\"עכשיו מלכודת קלאסית. הרבה סטודנטים מציעים אלגוריתם חמדני: למיין לפי יחס ערך למשקל ולקחת כל עוד יש מקום. זה עובד בגרסה\"},\"options\":[],\"final_format\":null,\"model_solution\":\"הטענה אינה נכונה. דוגמה נגדית: קיבולת 10, מכשיר X במסה 1 ותועלת 2 (יחס 2), ומכשיר Y במסה 10 ותועלת 10 (יחס 1). השיטה בוחרת קודם את X, ואז Y כבר לא נכנס, ולכן התועלת היא 2. בחירת Y לבדו נותנת תועלת 10. בתרמיל 0/1 אי אפשר לקחת חלק ממכשיר, ולכן היחס לבדו אינו מבטיח פתרון אופטימלי.\",\"rubric\":[{\"id\":\"r1\",\"text\":\"קביעה נכונה שהטענה אינה נכונה\",\"points\":3.0},{\"id\":\"r2\",\"text\":\"דוגמה נגדית מפורשת עם קיבולת, מסות ותועלות\",\"points\":5.0},{\"id\":\"r3\",\"text\":\"חישוב התועלת של השיטה ושל הפתרון האופטימלי בדוגמה\",\"points\":2.0},{\"id\":\"r4\",\"text\":\"הסבר מדוע חוסר האפשרות לפצל מכשיר שובר את השיטה\",\"points\":2.0}],\"correct_index\":null,\"final_key\":null,\"explanation\":null,\"sub_parts\":[]},{\"id\":\"q2b\",\"label\":\"ב\",\"prompt\":\"סוכנות החלל מוסיפה מגבלה: מותר להעלות ללוויין לכל היותר 3 מכשירים. התאימו את נוסחת הנסיגה למגבלה החדשה ונתחו את זמן הריצה של האלגוריתם.\",\"points\":13.0,\"answer_type\":\"rubric\",\"stimulus_refs\":[],\"grounding\":{\"lecture_id\":1,\"segment_index\":18,\"timestamp\":\"34:15\",\"quote\":\"עכשיו מלכודת קלאסית. הרבה סטודנטים מציעים אלגוריתם חמדני: למיין לפי יחס ערך למשקל ולקחת כל עוד יש מקום. זה עובד בגרסה\"},\"options\":[],\"final_format\":null,\"model_solution\":\"נוסיף פרמטר שלישי: OPT(i, w, k) היא התועלת המרבית מתוך המכשירים 1 עד i, במסה של עד w ועם לכל היותר k מכשירים. מקרי בסיס: OPT(0, w, k) = 0 ו-OPT(i, w, 0) = 0. אם w_i > w אז OPT(i, w, k) = OPT(i-1, w, k), ואחרת OPT(i, w, k) = max(OPT(i-1, w, k), OPT(i-1, w - w_i, k - 1) + v_i). התשובה היא OPT(n, W, 3). יש n * (W + 1) * 4 תאים וכל תא מחושב ב-O(1), ולכן זמן הריצה O(n * W * K) כאשר K הוא מספר המכשירים המותר.\",\"rubric\":[{\"id\":\"r1\",\"text\":\"הוספת פרמטר שסופר את מספר המכשירים שנבחרו\",\"points\":4.0},{\"id\":\"r2\",\"text\":\"נוסחת נסיגה מעודכנת שמקטינה את המונה כשלוקחים מכשיר\",\"points\":4.0},{\"id\":\"r3\",\"text\":\"מקרי בסיס ותא התשובה\",\"points\":2.0},{\"id\":\"r4\",\"text\":\"ניתוח זמן ריצה O(n * W * K) עם נימוק\",\"points\":3.0}],\"correct_index\":null,\"final_key\":null,\"explanation\":null,\"sub_parts\":[]}]}}",
+        ""
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "803b0207ef9387181dab15b98dc0a53da224c21b5f18a18a88aafc160da53f23",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "79ac28749b2ffff8333408cdd308f977ed2c43f662820f8565567313337380a8",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/exams/generate-question",
+      "request_sha256": "f4a36f7f89d6333a66c85265f1e51e6526b19706b080554c7c5db7a8b953cbdf",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":40}",
+        "{\"type\":\"progress\",\"chars\":560}",
+        "{\"type\":\"progress\",\"chars\":1080}",
+        "{\"type\":\"progress\",\"chars\":1600}",
+        "{\"type\":\"progress\",\"chars\":2120}",
+        "{\"type\":\"progress\",\"chars\":2640}",
+        "{\"type\":\"progress\",\"chars\":3160}",
+        "{\"type\":\"progress\",\"chars\":3680}",
+        "{\"type\":\"progress\",\"chars\":4200}",
+        "{\"type\":\"progress\",\"chars\":4305}",
+        "{\"type\":\"result\",\"draft\":{\"prompt\":\"בחרו שניים מבין שלושת הסעיפים. לכל טענה קבעו אם היא נכונה ונמקו: הוכחה אם היא נכונה, ודוגמה נגדית אם לא.\",\"topic\":\"גרפים: הוכח או הפרך\",\"choose_k\":2,\"stimuli\":[{\"id\":\"s3_graph\",\"title\":\"גרף לדוגמה עם מעגלים\",\"kind\":\"graph\",\"directed\":false,\"nodes\":[{\"id\":\"A\",\"label\":\"A\",\"x\":null,\"y\":null},{\"id\":\"B\",\"label\":\"B\",\"x\":null,\"y\":null},{\"id\":\"C\",\"label\":\"C\",\"x\":null,\"y\":null},{\"id\":\"D\",\"label\":\"D\",\"x\":null,\"y\":null},{\"id\":\"E\",\"label\":\"E\",\"x\":null,\"y\":null}],\"edges\":[{\"source\":\"A\",\"target\":\"B\",\"weight\":\"3\"},{\"source\":\"B\",\"target\":\"C\",\"weight\":\"4\"},{\"source\":\"C\",\"target\":\"D\",\"weight\":\"9\"},{\"source\":\"D\",\"target\":\"A\",\"weight\":\"5\"},{\"source\":\"C\",\"target\":\"E\",\"weight\":\"2\"},{\"source\":\"D\",\"target\":\"E\",\"weight\":\"6\"}]}],\"solver_bundles\":{},\"part_solvers\":{},\"parts\":[{\"id\":\"q3a\",\"label\":\"א\",\"prompt\":\"יהי G גרף לא מכוון וקשיר, ו-T עץ BFS שנבנה מהצומת s. טענה: לכל קשת (u, v) בגרף מתקיים |d(s, u) - d(s, v)| ≤ 1, כאשר d(s, x) הוא מספר הקשתות במסלול הקצר ביותר מ-s ל-x.\",\"points\":10.0,\"answer_type\":\"rubric\",\"stimulus_refs\":[],\"grounding\":{\"lecture_id\":2,\"segment_index\":4,\"timestamp\":\"08:35\",\"quote\":\"עכשיו DFS, חיפוש לעומק. DFS נכנס הכי עמוק שאפשר לפני שהוא חוזר אחורה, בעזרת רקורסיה או מחסנית. בגרף לא מכוון, כל קשת\"},\"options\":[],\"final_format\":null,\"model_solution\":\"הטענה נכונה. נניח בלי הגבלת הכלליות ש-d(s, u) ≤ d(s, v). מסלול קצר ביותר מ-s ל-u יחד עם הקשת (u, v) הוא מסלול מ-s ל-v באורך d(s, u) + 1, ולכן d(s, v) ≤ d(s, u) + 1. מכאן 0 ≤ d(s, v) - d(s, u) ≤ 1. BFS מחשב בדיוק את המרחקים האלה, ולכן הרמות של u ו-v בעץ T נבדלות לכל היותר באחת.\",\"rubric\":[{\"id\":\"r1\",\"text\":\"קביעה שהטענה נכונה\",\"points\":2.0},{\"id\":\"r2\",\"text\":\"שימוש במסלול קצר ביותר ל-u והוספת הקשת כדי לחסום את d(s, v)\",\"points\":5.0},{\"id\":\"r3\",\"text\":\"השלמת הטיעון בשני הכיוונים וקישור לרמות עץ ה-BFS\",\"points\":3.0}],\"correct_index\":null,\"final_key\":null,\"explanation\":null,\"sub_parts\":[]},{\"id\":\"q3b\",\"label\":\"ב\",\"prompt\":\"יהי G גרף מכוון. טענה: אם בסריקת DFS מלאה של G, שמתחילה סריקה חדשה מכל צומת שעוד לא התגלה, לא נמצאה אף קשת אחורית, אז אין ב-G מעגל מכוון.\",\"points\":10.0,\"answer_type\":\"rubric\",\"stimulus_refs\":[],\"grounding\":{\"lecture_id\":2,\"segment_index\":4,\"timestamp\":\"08:35\",\"quote\":\"עכשיו DFS, חיפוש לעומק. DFS נכנס הכי עמוק שאפשר לפני שהוא חוזר אחורה, בעזרת רקורסיה או מחסנית. בגרף לא מכוון, כל קשת\"},\"options\":[],\"final_format\":null,\"model_solution\":\"הטענה נכונה. נניח בשלילה שיש מעגל מכוון C. יהי v הצומת הראשון ב-C שהתגלה, ו-u הצומת שלפניו במעגל, כך ש-(u, v) קשת. כשמתגלה v כל שאר צומתי C עוד לא התגלו, ויש מסלול של צמתים שלא התגלו מ-v ל-u. לפי משפט המסלול הלבן u יהיה צאצא של v בעץ ה-DFS, ולכן הקשת (u, v) מובילה מצאצא לאב קדמון והיא קשת אחורית, בסתירה להנחה.\",\"rubric\":[{\"id\":\"r1\",\"text\":\"קביעה שהטענה נכונה\",\"points\":2.0},{\"id\":\"r2\",\"text\":\"בחירת הצומת הראשון במעגל שהתגלה בסריקה\",\"points\":3.0},{\"id\":\"r3\",\"text\":\"שימוש במשפט המסלול הלבן כדי להראות ש-u צאצא של v\",\"points\":3.0},{\"id\":\"r4\",\"text\":\"הסקה שהקשת (u, v) אחורית וסתירה להנחה\",\"points\":2.0}],\"correct_index\":null,\"final_key\":null,\"explanation\":null,\"sub_parts\":[]},{\"id\":\"q3c\",\"label\":\"ג\",\"prompt\":\"יהי G גרף לא מכוון, קשיר וממושקל. טענה: אם e היא הקשת הכבדה ביותר במעגל כלשהו של G, ומשקלה גדול ממש ממשקל כל שאר קשתות המעגל, אז e אינה שייכת לאף עץ פורש מינימלי של G. הגרף באיור הוא דוגמה לגרף כזה.\",\"points\":10.0,\"answer_type\":\"rubric\",\"stimulus_refs\":[\"s3_graph\"],\"grounding\":{\"lecture_id\":2,\"segment_index\":4,\"timestamp\":\"08:35\",\"quote\":\"עכשיו DFS, חיפוש לעומק. DFS נכנס הכי עמוק שאפשר לפני שהוא חוזר אחורה, בעזרת רקורסיה או מחסנית. בגרף לא מכוון, כל קשת\"},\"options\":[],\"final_format\":null,\"model_solution\":\"הטענה נכונה. נניח בשלילה ש-T עץ פורש מינימלי שמכיל את e = (x, y). הסרת e מ-T מפרקת אותו לשני רכיבים, X שמכיל את x ו-Y שמכיל את y. שאר המעגל הוא מסלול מ-x ל-y, ולכן יש בו קשת f שחוצה את החתך בין X ל-Y. משקל f קטן ממש ממשקל e, ולכן T פחות e ועוד f הוא עץ פורש קל יותר מ-T, בסתירה למינימליות. בגרף באיור, במעגל A, B, C, D הקשת (C, D) במשקל 9 היא הכבדה ביותר, ולכן היא אינה באף עץ פורש מינימלי.\",\"rubric\":[{\"id\":\"r1\",\"text\":\"קביעה שהטענה נכונה\",\"points\":2.0},{\"id\":\"r2\",\"text\":\"הנחה בשלילה והסרת e מהעץ כדי ליצור חתך\",\"points\":3.0},{\"id\":\"r3\",\"text\":\"מציאת קשת אחרת במעגל שחוצה את החתך\",\"points\":3.0},{\"id\":\"r4\",\"text\":\"החלפת הקשתות וסתירה למינימליות העץ\",\"points\":2.0}],\"correct_index\":null,\"final_key\":null,\"explanation\":null,\"sub_parts\":[]}]}}",
+        ""
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "521d248e74860e93020fb9bca07b4934bab7b2effd19c6927b565da10c29c841",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "daf942abdf914ed623a1f8f4355a8806bab4399eda97f7afb04bdd41480151c9",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/exams/generate-question",
+      "request_sha256": "d440b7e9ca7d26d4620787f14f7621d5bc2433400bb5367fba4b68d0552aa976",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":40}",
+        "{\"type\":\"progress\",\"chars\":560}",
+        "{\"type\":\"progress\",\"chars\":1080}",
+        "{\"type\":\"progress\",\"chars\":1600}",
+        "{\"type\":\"progress\",\"chars\":2120}",
+        "{\"type\":\"progress\",\"chars\":2640}",
+        "{\"type\":\"progress\",\"chars\":3160}",
+        "{\"type\":\"progress\",\"chars\":3680}",
+        "{\"type\":\"progress\",\"chars\":4200}",
+        "{\"type\":\"progress\",\"chars\":4720}",
+        "{\"type\":\"progress\",\"chars\":5240}",
+        "{\"type\":\"progress\",\"chars\":5760}",
+        "{\"type\":\"progress\",\"chars\":6280}",
+        "{\"type\":\"progress\",\"chars\":6800}",
+        "{\"type\":\"progress\",\"chars\":7320}",
+        "{\"type\":\"progress\",\"chars\":7840}",
+        "{\"type\":\"progress\",\"chars\":8360}",
+        "{\"type\":\"progress\",\"chars\":8790}",
+        "{\"type\":\"result\",\"draft\":{\"prompt\":\"בחרו שניים מבין שלושת הסעיפים. בכל סעיף חשבו את המבוקש לפי הנתונים והסבירו את החישוב.\",\"topic\":\"חשב והסבר: הופמן, עץ פורש מינימלי ו-KMP\",\"choose_k\":2,\"stimuli\":[],\"solver_bundles\":{\"s4_huff\":{\"kind\":\"huffman\",\"symbols\":[{\"symbol\":\"a\",\"frequency\":2.0},{\"symbol\":\"b\",\"frequency\":3.0},{\"symbol\":\"c\",\"frequency\":6.0},{\"symbol\":\"d\",\"frequency\":12.0},{\"symbol\":\"e\",\"frequency\":25.0}],\"tie_rule\":\"lexicographic\",\"title\":\"שכיחות האותות ביממה האחרונה\",\"symbol_col\":\"אות\",\"freq_col\":\"מספר הופעות\"},\"s4_mst\":{\"kind\":\"mst_threshold\",\"nodes\":[\"A\",\"B\",\"C\",\"D\",\"E\",\"F\"],\"edges\":[{\"u\":\"A\",\"v\":\"B\",\"weight\":4.0},{\"u\":\"A\",\"v\":\"C\",\"weight\":2.0},{\"u\":\"B\",\"v\":\"C\",\"weight\":5.0},{\"u\":\"B\",\"v\":\"D\",\"weight\":10.0},{\"u\":\"C\",\"v\":\"E\",\"weight\":3.0},{\"u\":\"D\",\"v\":\"E\",\"weight\":7.0},{\"u\":\"D\",\"v\":\"F\",\"weight\":11.0},{\"u\":\"E\",\"v\":\"F\",\"weight\":9.0}],\"variable_u\":\"B\",\"variable_v\":\"E\",\"variable_label\":\"X\",\"title\":\"רשת הכבלים עם עלות לא ידועה\"},\"s4_prim\":{\"kind\":\"prim\",\"nodes\":[\"A\",\"B\",\"C\",\"D\",\"E\",\"F\"],\"edges\":[{\"u\":\"A\",\"v\":\"B\",\"weight\":4.0},{\"u\":\"A\",\"v\":\"C\",\"weight\":2.0},{\"u\":\"B\",\"v\":\"C\",\"weight\":5.0},{\"u\":\"B\",\"v\":\"D\",\"weight\":10.0},{\"u\":\"C\",\"v\":\"E\",\"weight\":3.0},{\"u\":\"D\",\"v\":\"E\",\"weight\":7.0},{\"u\":\"D\",\"v\":\"F\",\"weight\":11.0},{\"u\":\"E\",\"v\":\"F\",\"weight\":9.0}],\"start\":\"A\",\"title\":\"רשת הכבלים\"},\"s4_kmp\":{\"kind\":\"kmp_prefix\",\"pattern\":\"abacaba\",\"title\":\"התבנית לחיפוש\",\"label\":\"P\"}},\"part_solvers\":{\"q4a1\":\"s4_huff\",\"q4b1\":\"s4_mst\",\"q4b2\":\"s4_prim\",\"q4c1\":\"s4_kmp\"},\"parts\":[{\"id\":\"q4a\",\"label\":\"א\",\"prompt\":\"תחנת ניטור שולחת חמישה סוגי אותות. הטבלה מציגה כמה פעמים הופיע כל אות ביממה האחרונה. בנו עץ הופמן לאותות.\",\"points\":15.0,\"answer_type\":null,\"stimulus_refs\":[\"s4_huff\"],\"grounding\":null,\"options\":[],\"final_format\":null,\"model_solution\":null,\"rubric\":[],\"correct_index\":null,\"final_key\":null,\"explanation\":null,\"sub_parts\":[{\"id\":\"q4a1\",\"label\":\"1\",\"prompt\":\"מהו אורך הקוד הממוצע בביטים לאות? עגלו לשתי ספרות אחרי הנקודה.\",\"points\":9.0,\"answer_type\":\"final\",\"stimulus_refs\":[],\"grounding\":{\"lecture_id\":3,\"segment_index\":20,\"timestamp\":\"45:30\",\"quote\":\"סיכום: בהופמן מחברים תמיד את שני הנדירים ביותר, ובודקים את האורך הממוצע. ב-KMP מחשבים את pi לכל מיקום ומסבירים מה הוא\"},\"options\":[],\"final_format\":\"number\",\"model_solution\":null,\"rubric\":[],\"correct_index\":null,\"final_key\":{\"format\":\"number\",\"value\":1.8125,\"tolerance\":0.01},\"explanation\":\"המיזוגים: 2 + 3 = 5, 5 + 6 = 11, 11 + 12 = 23, 23 + 25 = 48. אורכי הקוד: e באורך 1, d באורך 2, c באורך 3, a ו-b באורך 4. הממוצע הוא (25 + 24 + 18 + 8 + 12) / 48 = 87 / 48, כלומר כ-1.81.\",\"sub_parts\":[]},{\"id\":\"q4a2\",\"label\":\"2\",\"prompt\":\"הסבירו מדוע הקוד שבניתם חסר רישות, ומדוע אין קוד חסר רישות אחר עם אורך ממוצע קטן יותר.\",\"points\":6.0,\"answer_type\":\"rubric\",\"stimulus_refs\":[],\"grounding\":{\"lecture_id\":3,\"segment_index\":20,\"timestamp\":\"45:30\",\"quote\":\"סיכום: בהופמן מחברים תמיד את שני הנדירים ביותר, ובודקים את האורך הממוצע. ב-KMP מחשבים את pi לכל מיקום ומסבירים מה הוא\"},\"options\":[],\"final_format\":null,\"model_solution\":\"כל אות היא עלה בעץ, והקוד שלה הוא המסלול מהשורש לעלה. מסלול לעלה אחד אינו יכול להיות רישא של מסלול לעלה אחר, כי עלה אינו צומת פנימי, ולכן הקוד חסר רישות. האופטימליות נובעת מתכונת הבחירה החמדנית, שלפיה יש עץ אופטימלי שבו שני האותות הנדירים ביותר הם אחים בעומק המרבי, ומתכונת תת-המבנה האופטימלי: מיזוגם לסמל אחד משאיר בעיה קטנה יותר שהפתרון האופטימלי שלה משלים לפתרון אופטימלי.\",\"rubric\":[{\"id\":\"r1\",\"text\":\"הסבר שהאותות נמצאים רק בעלים ולכן אף קוד אינו רישא של קוד אחר\",\"points\":2.0},{\"id\":\"r2\",\"text\":\"תכונת הבחירה החמדנית עבור שני האותות הנדירים ביותר\",\"points\":2.0},{\"id\":\"r3\",\"text\":\"תכונת תת-המבנה האופטימלי והשלמת ההוכחה באינדוקציה\",\"points\":2.0}],\"correct_index\":null,\"final_key\":null,\"explanation\":null,\"sub_parts\":[]}]},{\"id\":\"q4b\",\"label\":\"ב\",\"prompt\":\"רשת סיבים מחברת שישה אתרים, ומשקל קשת הוא עלות הנחת הכבל. בגרף הראשון עלות הכבל בין B ל-E אינה ידועה ומסומנת X.\",\"points\":15.0,\"answer_type\":null,\"stimulus_refs\":[\"s4_mst\",\"s4_prim\"],\"grounding\":null,\"options\":[],\"final_format\":null,\"model_solution\":null,\"rubric\":[],\"correct_index\":null,\"final_key\":null,\"explanation\":null,\"sub_parts\":[{\"id\":\"q4b1\",\"label\":\"1\",\"prompt\":\"בגרף הראשון, הקשת (B, E) שייכת לכל עץ פורש מינימלי אם ורק אם X < T. מהו T?\",\"points\":5.0,\"answer_type\":\"final\",\"stimulus_refs\":[],\"grounding\":{\"lecture_id\":3,\"segment_index\":20,\"timestamp\":\"45:30\",\"quote\":\"סיכום: בהופמן מחברים תמיד את שני הנדירים ביותר, ובודקים את האורך הממוצע. ב-KMP מחשבים את pi לכל מיקום ומסבירים מה הוא\"},\"options\":[],\"final_format\":\"number\",\"model_solution\":null,\"rubric\":[],\"correct_index\":null,\"final_key\":{\"format\":\"number\",\"value\":4.0,\"tolerance\":0.0},\"explanation\":\"המסלול B, A, C, E אינו משתמש בקשת (B, E) והקשת הכבדה בו שוקלת 4, ואין מסלול כזה שהקשת הכבדה בו קלה יותר. לפי תכונת המעגל הקשת בכל עץ פורש מינימלי בדיוק כאשר X < 4.\",\"sub_parts\":[]},{\"id\":\"q4b2\",\"label\":\"2\",\"prompt\":\"הריצו את האלגוריתם של Prim על הגרף השני החל מהצומת A. כתבו את הקשתות לפי סדר הוספתן לעץ.\",\"points\":5.0,\"answer_type\":\"final\",\"stimulus_refs\":[],\"grounding\":{\"lecture_id\":3,\"segment_index\":20,\"timestamp\":\"45:30\",\"quote\":\"סיכום: בהופמן מחברים תמיד את שני הנדירים ביותר, ובודקים את האורך הממוצע. ב-KMP מחשבים את pi לכל מיקום ומסבירים מה הוא\"},\"options\":[],\"final_format\":\"edge_list\",\"model_solution\":null,\"rubric\":[],\"correct_index\":null,\"final_key\":{\"format\":\"edge_list\",\"edges\":[[\"A\",\"C\"],[\"C\",\"E\"],[\"A\",\"B\"],[\"E\",\"D\"],[\"E\",\"F\"]],\"ordered\":true,\"directed\":false},\"explanation\":\"בכל שלב נבחרת הקשת הקלה ביותר שיוצאת מהעץ: (A, C) במשקל 2, (C, E) במשקל 3, (A, B) במשקל 4, (E, D) במשקל 7 ולבסוף (E, F) במשקל 9.\",\"sub_parts\":[]},{\"id\":\"q4b3\",\"label\":\"3\",\"prompt\":\"הסבירו באמצעות תכונת החתך מדוע הקשת (A, C) נבחרת ראשונה ושייכת לכל עץ פורש מינימלי של הגרף השני.\",\"points\":5.0,\"answer_type\":\"rubric\",\"stimulus_refs\":[],\"grounding\":{\"lecture_id\":3,\"segment_index\":20,\"timestamp\":\"45:30\",\"quote\":\"סיכום: בהופמן מחברים תמיד את שני הנדירים ביותר, ובודקים את האורך הממוצע. ב-KMP מחשבים את pi לכל מיקום ומסבירים מה הוא\"},\"options\":[],\"final_format\":null,\"model_solution\":\"בחתך שבין A לשאר הצמתים חוצות הקשתות (A, B) במשקל 4 ו-(A, C) במשקל 2. הקשת (A, C) היא הקלה ביותר בחתך ומשקלה קטן ממש מכל קשת חוצה אחרת, ולכן לפי תכונת החתך היא שייכת לכל עץ פורש מינימלי. Prim בוחר בכל שלב את הקשת הקלה ביותר שחוצה את החתך בין העץ לשאר הצמתים, ולכן היא נבחרת ראשונה.\",\"rubric\":[{\"id\":\"r1\",\"text\":\"זיהוי החתך בין A לשאר הצמתים והקשתות שחוצות אותו\",\"points\":2.0},{\"id\":\"r2\",\"text\":\"ניסוח תכונת החתך והחלתה על הקשת הקלה ביותר\",\"points\":2.0},{\"id\":\"r3\",\"text\":\"קישור לבחירה של Prim בכל שלב\",\"points\":1.0}],\"correct_index\":null,\"final_key\":null,\"explanation\":null,\"sub_parts\":[]}]},{\"id\":\"q4c\",\"label\":\"ג\",\"prompt\":\"עורך טקסטים מחפש את התבנית P שבאיור בתוך מסמך ארוך באמצעות האלגוריתם KMP.\",\"points\":15.0,\"answer_type\":null,\"stimulus_refs\":[\"s4_kmp\"],\"grounding\":null,\"options\":[],\"final_format\":null,\"model_solution\":null,\"rubric\":[],\"correct_index\":null,\"final_key\":null,\"explanation\":null,\"sub_parts\":[{\"id\":\"q4c1\",\"label\":\"1\",\"prompt\":\"חשבו את ערכי פונקציית הרישא pi עבור כל מיקום בתבנית, מהמיקום הראשון עד האחרון.\",\"points\":9.0,\"answer_type\":\"final\",\"stimulus_refs\":[],\"grounding\":{\"lecture_id\":3,\"segment_index\":20,\"timestamp\":\"45:30\",\"quote\":\"סיכום: בהופמן מחברים תמיד את שני הנדירים ביותר, ובודקים את האורך הממוצע. ב-KMP מחשבים את pi לכל מיקום ומסבירים מה הוא\"},\"options\":[],\"final_format\":\"sequence\",\"model_solution\":null,\"rubric\":[],\"correct_index\":null,\"final_key\":{\"format\":\"sequence\",\"items\":[\"0\",\"0\",\"1\",\"0\",\"1\",\"2\",\"3\"],\"ordered\":true,\"case_sensitive\":false},\"explanation\":\"לכל מיקום, pi הוא אורך הרישא הארוכה ביותר של התבנית שהיא גם סיפא ממש של הקידומת עד המיקום: a 0, ab 0, aba 1, abac 0, abaca 1, abacab 2, abacaba 3.\",\"sub_parts\":[]},{\"id\":\"q4c2\",\"label\":\"2\",\"prompt\":\"הסבירו כיצד KMP משתמש בפונקציית הרישא כדי לא לחזור אחורה בטקסט, וכמה השוואות לכל היותר מבצע החיפוש בטקסט באורך n.\",\"points\":6.0,\"answer_type\":\"rubric\",\"stimulus_refs\":[],\"grounding\":{\"lecture_id\":3,\"segment_index\":20,\"timestamp\":\"45:30\",\"quote\":\"סיכום: בהופמן מחברים תמיד את שני הנדירים ביותר, ובודקים את האורך הממוצע. ב-KMP מחשבים את pi לכל מיקום ומסבירים מה הוא\"},\"options\":[],\"final_format\":null,\"model_solution\":\"כשמתגלה אי התאמה אחרי שהותאמו q תווים של התבנית, KMP אינו מזיז את המצביע בטקסט אחורה. הוא ממשיך מ-pi[q-1], כי pi אומרת מהי הרישא הארוכה ביותר של התבנית שהיא גם סיפא של מה שכבר הותאם. למשל אחרי התאמה של abacab ואי התאמה בתו הבא ממשיכים מאורך 2 בלי לבדוק שוב את ab. כל השוואה מקדמת את המצביע בטקסט או מקטינה את q, ו-q גדל לכל היותר n פעמים, ולכן יש לכל היותר 2n השוואות, כלומר O(n), לעומת O(n * m) בחיפוש נאיבי.\",\"rubric\":[{\"id\":\"r1\",\"text\":\"הסבר שהמצביע בטקסט אינו חוזר אחורה\",\"points\":2.0},{\"id\":\"r2\",\"text\":\"שימוש נכון ב-pi כדי לקבוע את המיקום הבא בתבנית\",\"points\":2.0},{\"id\":\"r3\",\"text\":\"חסם של 2n השוואות או O(n) עם נימוק\",\"points\":2.0}],\"correct_index\":null,\"final_key\":null,\"explanation\":null,\"sub_parts\":[]}]}]}}",
+        ""
+      ]
+    }
+  ]
+}

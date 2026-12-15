@@ -1,0 +1,42 @@
+{
+  "suite": "ask",
+  "case_id": "alg_kmp_prefix",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:58.397033Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "f24c716c759fe49fe6b0fafc7ac39daf15b4d7cb20d40069bbc64657818274f2",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "910d137dc650a40dd96affe9902f4daae4210258ca2b198fa5e0c15f7a56daaf",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/lecture",
+      "request_sha256": "a9135d8ac4a502ff372fe58305130bf7b330a014f3c2e3ed139c21bb0fdf434c",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":40}",
+        "{\"type\":\"progress\",\"chars\":269}",
+        "{\"type\":\"result\",\"supported\":true,\"answer\":\"תשובת הדגמה ממצב לא מקוון, על בסיס הקטע S1 מההרצאה.\",\"citations\":[{\"segment_ref\":\"S1\",\"quote\":\"עוברים ל-KMP. הבעיה: למצוא את כל המופעים של תבנית P בטקסט T. החיפוש הנאיבי משווה מחדש מכל מיקום, וזה O(nm) במקרה הגרוע.\"}],\"general_answer\":null}",
+        ""
+      ]
+    }
+  ]
+}

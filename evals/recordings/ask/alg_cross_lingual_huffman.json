@@ -1,0 +1,42 @@
+{
+  "suite": "ask",
+  "case_id": "alg_cross_lingual_huffman",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:58.490568Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "fd37106a028c695cbace0891a152487a2c778af80c1cab08f1e74f1756b036e0",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "4021d1454bce25f889d2d6698f1cd99faec499e8ae9a06cd44cd11475c911085",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/lecture",
+      "request_sha256": "d826ba58fa3913ec27ecc5bce098a9b9f828c25875dbf9af298ccfe8815a816b",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":40}",
+        "{\"type\":\"progress\",\"chars\":269}",
+        "{\"type\":\"result\",\"supported\":true,\"answer\":\"תשובת הדגמה ממצב לא מקוון, על בסיס הקטע S1 מההרצאה.\",\"citations\":[{\"segment_ref\":\"S1\",\"quote\":\"עוברים לעצים פורשים מינימליים. נתון גרף לא מכוון, קשיר וממושקל. עץ פורש מינימלי הוא עץ שמכיל את כל הצמתים וסכום משקלי הק\"}],\"general_answer\":null}",
+        ""
+      ]
+    }
+  ]
+}

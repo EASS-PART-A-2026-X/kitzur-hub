@@ -1,0 +1,42 @@
+{
+  "suite": "ask",
+  "case_id": "alg_bfs_vs_dfs",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:58.296815Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "422a81d3f79dcbc9858d191f216e17518a3d2382bbe392828ca4ac059f2d73d6",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "23813f07ab9b79c1b7b5fd5af45df66cb12c4222cd451e6a6685cbfc81a3aa1e",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/lecture",
+      "request_sha256": "f2269d0fcd32a37912551cd53d211e3d89e29a472b30f0d2160597617b684238",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":40}",
+        "{\"type\":\"progress\",\"chars\":269}",
+        "{\"type\":\"result\",\"supported\":true,\"answer\":\"תשובת הדגמה ממצב לא מקוון, על בסיס הקטע S1 מההרצאה.\",\"citations\":[{\"segment_ref\":\"S1\",\"quote\":\"עכשיו DFS, חיפוש לעומק. DFS נכנס הכי עמוק שאפשר לפני שהוא חוזר אחורה, בעזרת רקורסיה או מחסנית. בגרף לא מכוון, כל קשת שאי\"}],\"general_answer\":null}",
+        ""
+      ]
+    }
+  ]
+}

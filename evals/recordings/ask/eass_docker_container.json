@@ -1,0 +1,42 @@
+{
+  "suite": "ask",
+  "case_id": "eass_docker_container",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:58.758088Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "4616cdebcc32f67364247d2f4d648809b9324b811334c75922457aee41e52e76",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "f89e3e7fb59e5d38114b9d36bf4567cd758fee37186100c9d9a653434121b08d",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/lecture",
+      "request_sha256": "4b184cee87cf0317fad72aedced9c0eff1d8e11d59f5bb9794a9af65e477a21c",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":40}",
+        "{\"type\":\"progress\",\"chars\":269}",
+        "{\"type\":\"result\",\"supported\":true,\"answer\":\"תשובת הדגמה ממצב לא מקוון, על בסיס הקטע S1 מההרצאה.\",\"citations\":[{\"segment_ref\":\"S1\",\"quote\":\"וואלה, מעניין. זה כאילו תשובה חמודה כל כך וגם נכונה, כאילו, גם לא לא נכונה. מתי אנחנו משתמשים בדוקר? מה זה קונטיינר? כאי\"}],\"general_answer\":null}",
+        ""
+      ]
+    }
+  ]
+}

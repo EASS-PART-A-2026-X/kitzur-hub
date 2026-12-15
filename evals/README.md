@@ -1,0 +1,53 @@
+# Evals (`evals/`)
+
+Scores the three AI features through the real backend pipelines (`ask_lecture`, `extract_template`,
+`generate_mock_exam`). Each case gets a fresh, migrated SQLite database with the course's committed
+lectures, past exams and template, so a case never depends on another.
+
+| Suite | Measures |
+|---|---|
+| `ask` | support accuracy, citation validity (quotes re-checked against the stored segment), clean refusals, retrieval hit rate, Hebrew output |
+| `template` | question count, points and cap, choose k, shared stimuli, answer types, solver kinds, against a golden template |
+| `mock_exam` | completion, structure, solver-verified keys, grounding, no copying of past exams, Hebrew stems |
+
+## Run
+
+From the repository root:
+
+```bash
+scripts/run_evals.sh                      # offline replay: no key, no network (CI runs this)
+scripts/run_evals.sh --suite ask --course eass
+scripts/run_evals.sh --json               # the whole report, every case's scores
+```
+
+Offline mode replays `evals/recordings/<suite>/<case_id>.json` through the pipelines. A recording
+holds every AI service call of a case in order (`/embeddings`, `/rerank`, `/answer/*`,
+`/templates/extract`, `/exams/*`): method, path, request hash, status, content type and body. A
+call the pipeline makes that the recording does not expect fails the case loudly; record again.
+
+The run exits 1 when a suite metric is below its threshold (`evals/suites.py`), unless `--no-fail`.
+
+## Live mode and recording
+
+Start the AI service with the model to test, then point the evals at it:
+
+```bash
+cd ai-service && AI_MODEL=z-ai/glm-5.3-flash uv run fastapi dev --port 8001   # needs OPENROUTER_API_KEY
+scripts/run_evals.sh --mode live --model z-ai/glm-5.3-flash               # score only
+scripts/run_evals.sh --mode live --model z-ai/glm-5.3-flash --record      # also overwrite recordings
+```
+
+Live mode calls a paid model: run it only on purpose. `--record` works only with `--mode live`.
+
+The committed recordings are bootstrap ones: recorded against the keyless offline AI service
+(`AI_MODEL=test`), with the six unsupported ask replies replaced by hand-written Hebrew refusals
+(the offline model answers from any retrieved excerpt). They prove the plumbing, not model quality.
+
+## Add a course
+
+1. `evals/datasets/<slug>/course.json`: name, code, semester, lecture paths, past exams (path, year,
+   term) and the confirmed template path. Paths are relative to the repository root.
+2. A synthetic exam in the course's real structure, and its golden template.
+3. `ask_cases.json`, `template_cases.json`, `mock_exam_cases.json` (any may be missing). Check that
+   each supported question really retrieves its expected lecture.
+4. Record the cases with `--mode live --record` and commit the recordings.

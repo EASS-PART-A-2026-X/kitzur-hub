@@ -1,0 +1,42 @@
+{
+  "suite": "ask",
+  "case_id": "eass_open_source_prs",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:58.883722Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "12f938a0e8d9bb2b317811cd82fd79c2a4c07a0183e7ff62837fadf47febd838",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "376e5c35dfdae8f57af00855fbe994e7f72cc1f96bc0e74979ed875e61647879",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/lecture",
+      "request_sha256": "b3c1bff24f6bb7b8c2302028f3f96d89a3f9a08335a38104a1834a885b5f4f19",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":40}",
+        "{\"type\":\"progress\",\"chars\":269}",
+        "{\"type\":\"result\",\"supported\":true,\"answer\":\"תשובת הדגמה ממצב לא מקוון, על בסיס הקטע S1 מההרצאה.\",\"citations\":[{\"segment_ref\":\"S1\",\"quote\":\"...את העולם הדבר הזה. מה עם זה? דוד אריו קרייזי. Gee me the one line and. טוויטק, לייטפס. סשן. צ'ה GPT מקורס אף. טרייסס.\"}],\"general_answer\":null}",
+        ""
+      ]
+    }
+  ]
+}

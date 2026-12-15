@@ -1,0 +1,31 @@
+{
+  "suite": "ask",
+  "case_id": "eass_off_topic_hummus",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:59.293562Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "3df3d3f3b823599e34a7a430df44828baf4bf923083178676f24ab92ab3f53d1",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/general",
+      "request_sha256": "f87c6abddabf941146a7a2a9fb087606f66740926d6ba3b1db3c8b926f1a5689",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":139}",
+        "{\"type\":\"result\",\"answer\":\"ההרצאות של הקורס לא עוסקות בבישול. באופן כללי, חומוס מכינים מגרגירי חומוס מבושלים שטוחנים עם טחינה, מיץ לימון, שום ומלח עד שמתקבל מרקם חלק.\"}",
+        ""
+      ]
+    }
+  ]
+}

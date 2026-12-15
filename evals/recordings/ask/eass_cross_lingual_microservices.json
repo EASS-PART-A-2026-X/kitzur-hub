@@ -1,0 +1,42 @@
+{
+  "suite": "ask",
+  "case_id": "eass_cross_lingual_microservices",
+  "model": "test",
+  "recorded_at": "2026-12-15T21:14:59.138101Z",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "request_sha256": "0a5d4886941b81dda316c73b3684cf477f6f310c30e0c894b9d6b5c3c5af7b38",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"vectors\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rerank",
+      "request_sha256": "e93b94bb4c1b3946957b608e856045e7d826e333f84c7c53fd2a4fc356303095",
+      "status": 200,
+      "content_type": "application/json",
+      "body_lines": [
+        "{\"enabled\":false,\"model\":\"test\",\"scores\":[]}"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/answer/lecture",
+      "request_sha256": "eba91a1de353d5075084429eb8fb1d74198f8fa5b044bd38fc6d74e998bbd595",
+      "status": 200,
+      "content_type": "application/x-ndjson",
+      "body_lines": [
+        "{\"type\":\"started\",\"model\":\"test\"}",
+        "{\"type\":\"progress\",\"chars\":40}",
+        "{\"type\":\"progress\",\"chars\":269}",
+        "{\"type\":\"result\",\"supported\":true,\"answer\":\"תשובת הדגמה ממצב לא מקוון, על בסיס הקטע S1 מההרצאה.\",\"citations\":[{\"segment_ref\":\"S1\",\"quote\":\"...שמשהו קורה, הוא ניסה להשתלט על הזה, והוא לא. והיו, לא יודע, איזה שישה מחבלים, ולא כולם כאילו עשו פעל, חלק היו עדיין ב\"}],\"general_answer\":null}",
+        ""
+      ]
+    }
+  ]
+}
