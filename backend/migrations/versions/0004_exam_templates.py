@@ -54,10 +54,12 @@ def _material_columns() -> list[sa.Column[int] | sa.Column[str]]:
 def _job_events_kept() -> Iterator[None]:
     """Keep ``jobevent`` rows aside while ``job`` is copied, then put them back."""
     op.execute("CREATE TEMP TABLE jobevent_backup AS SELECT * FROM jobevent")
-    yield
-    op.execute("DELETE FROM jobevent")
-    op.execute("INSERT INTO jobevent SELECT * FROM jobevent_backup")
-    op.execute("DROP TABLE jobevent_backup")
+    try:
+        yield
+        op.execute("DELETE FROM jobevent")
+        op.execute("INSERT INTO jobevent SELECT * FROM jobevent_backup")
+    finally:
+        op.execute("DROP TABLE jobevent_backup")
 
 
 def _job_kinds(old: tuple[str, ...], new: tuple[str, ...]) -> None:

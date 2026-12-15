@@ -13,6 +13,8 @@ from app.models.common import STRICT, JsonObject, UTCDateTime
 
 # Longest JobEventType value plus room to grow without a migration.
 EVENT_TYPE_LENGTH = 40
+# Longest JobKind value plus room to grow without a migration.
+JOB_KIND_LENGTH = 40
 
 
 class JobKind(StrEnum):
@@ -21,6 +23,7 @@ class JobKind(StrEnum):
     GENERAL_ANSWER = "general_answer"
     ASK_LECTURE = "ask_lecture"
     EXTRACT_TEMPLATE = "extract_template"
+    GENERATE_MOCK_EXAM = "generate_mock_exam"
 
 
 class JobStatus(StrEnum):
@@ -38,7 +41,8 @@ class Job(SQLModel, table=True):
     __table_args__ = (Index("ix_job_status_available", "status", "available_at", "id"),)
 
     id: int | None = Field(default=None, primary_key=True)
-    kind: JobKind
+    # Stored as the enum value, like ``JobEvent.type``, so a new kind needs no migration.
+    kind: JobKind = Field(sa_type=AutoString(length=JOB_KIND_LENGTH))
     status: JobStatus = JobStatus.QUEUED
     course_id: int | None = Field(
         default=None, foreign_key="course.id", index=True, ondelete="CASCADE"

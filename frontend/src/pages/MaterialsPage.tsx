@@ -130,7 +130,7 @@ export function MaterialsPage() {
         key={dating?.id ?? 0}
         material={dating}
         saving={update.isPending}
-        onSave={(changes) =>
+        onSave={(changes, onError) =>
           dating &&
           update.mutate(
             { materialId: dating.id, changes },
@@ -139,7 +139,7 @@ export function MaterialsPage() {
                 notify.success(t("exams.dateSaved"));
                 setDating(null);
               },
-              onError: notify.error,
+              onError,
             },
           )
         }

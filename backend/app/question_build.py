@@ -4,6 +4,7 @@ Every path that saves a question (the API, the seed, later the AI pipelines) goe
 ``build_question``, so course membership and shared stimuli are checked in one place.
 """
 
+from kitzur_contracts.messages import LIST_SEPARATOR
 from kitzur_contracts.questions import check_refs
 from kitzur_contracts.stimuli import duplicates
 from sqlmodel import Session, col, select
@@ -51,7 +52,7 @@ def check_shared_stimuli(session: Session, course_id: int, body: QuestionCreate)
         )
     clash = duplicates([s.id for s in source.stimuli] + [s.id for s in body.stimuli])
     if clash:
-        raise QuestionInvalid(messages.SHARED_STIMULUS_CLASH.format(ids=", ".join(clash)))
+        raise QuestionInvalid(messages.SHARED_STIMULUS_CLASH.format(ids=LIST_SEPARATOR.join(clash)))
     try:
         check_refs(body.parts, {s.id for s in [*source.stimuli, *body.stimuli]})
     except ValueError as error:

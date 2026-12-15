@@ -9,13 +9,14 @@ import { ApiError } from "../api/errors";
 import { FieldLimits } from "../api/generated";
 import type { AskJob, Lecture } from "../api/types";
 import { AskAnswerCard } from "../components/AskAnswerCard";
-import { JobProgressCard } from "../components/JobProgressCard";
+import { AskProgress } from "../components/AskProgress";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { API_ERROR_KIND, KEY, SEARCH_PARAMS } from "../config/constants";
-import { isActiveJob, useAskJobs, useAskLecture, useJobEvents } from "../hooks/useAskLecture";
+import { isActiveJob, useAskJobs, useAskLecture } from "../hooks/useAskLecture";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useErrorMessage } from "../hooks/useErrorMessage";
+import { useJobEvents } from "../hooks/useJobEvents";
 import { useLectures } from "../hooks/useLectures";
 
 /** Select value for "all lectures" (Mantine options need a non-empty value). */
@@ -116,7 +117,7 @@ export function AskPage() {
         </Stack>
       </form>
 
-      {active && progress && <JobProgressCard progress={progress} />}
+      {active && progress && <AskProgress progress={progress} />}
 
       <Title order={2} size="h4" className="kh-panel-line">
         {t("ask.recent")}

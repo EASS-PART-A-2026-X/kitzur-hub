@@ -24,7 +24,7 @@ interface MaterialRowProps {
 }
 
 /**
- * One material: name, size, upload date, a past exam's date, an image notice, kind and actions.
+ * One material: name, size, upload date, a past exam's date and image notice, kind and actions.
  *
  * @param props The material and its handlers.
  * @returns The row.
@@ -63,7 +63,7 @@ export function MaterialRow({
             {formatInstantDate(material.created_at, i18n.language)}
           </span>
         </div>
-        {images > 0 && (
+        {pastExam && images > 0 && (
           <p className="kh-muted kh-small kh-notice">{t("exams.imageNotice", { count: images })}</p>
         )}
       </div>

@@ -13,6 +13,7 @@ QUEUE_FULL = "Job queue is full, try again soon"
 JOB_ACTIVE = "A job of this kind is already in progress for this course"
 JOB_ACTIVE_QUESTION = "A question in this course is still in progress"
 JOB_ACTIVE_TEMPLATE = "Template extraction for this course is already in progress"
+JOB_ACTIVE_MOCK_EXAM = "A mock exam for this course is already being generated"
 AI_UNAVAILABLE = "AI service unavailable"
 
 # AI service client
@@ -61,10 +62,10 @@ QUEUE_FULL_INTERNAL = "Job queue is full"
 COURSE_JOB_ACTIVE = "Course {course_id} already has an active {kind} job"
 CLAIMED_ROW_UNSAVED = "Claimed job row has no id or start time"
 LEASE_LOST = "Lost lease on job {job_id}"
+COMPLETION_WITHOUT_FINAL = "Job {job_id} completed without a final event"
 
 # Job pipelines (stored as the failed job's error)
 JOB_TIMED_OUT = "Job timed out"
-AI_UNAVAILABLE = "AI service unavailable"
 AI_INVALID_OUTPUT = "AI service returned invalid output"
 AI_NO_RESULT = "AI stream ended without a result"
 GENERAL_FALLBACK_EMPTY = "General fallback returned no text"
@@ -123,3 +124,74 @@ NON_POSITIVE_FREQUENCY = "Symbol {symbol!r} needs a positive frequency, got {fre
 UNKNOWN_SYMBOL = "Symbol {symbol!r} has no code"
 DUPLICATE_NEIGHBOR = "Node {vertex!r} lists neighbour {neighbor!r} more than once"
 ASYMMETRIC_NEIGHBORS = "Undirected graph lists {u!r} -> {v!r} but not {v!r} -> {u!r}"
+
+# Mock exam verification (stage 3.8a, raised as ExamSolverError and sent back as retry feedback)
+STIMULUS_INVALID = "Solver bundle {bundle!r} does not draw as a valid stimulus: {reason}"
+STIMULUS_SELF_LOOP = "Solver bundle {bundle!r} lists a self-loop at {node!r}, which cannot be drawn"
+STIMULUS_UNSORTED_NEIGHBORS = (
+    "Solver bundle {bundle!r} lists the neighbours of {node!r} out of order; list every"
+    " neighbour list alphabetically, because the drawn graph cannot show a scan order"
+)
+SOLVER_WRONG_BUNDLE = "Solver {solver} needs a {expected} bundle, got {got}"
+SOLVER_REJECTED_INPUT = "Solver {solver} rejected its bundle: {reason}"
+SOLVER_TIE = "Solver {solver} found more than one optimal answer; change the instance"
+SOLVER_NO_ANSWER = "Solver {solver} has no answer for this instance; change the instance"
+SOLVER_BRIDGE = "The variable edge is a bridge, so {solver} has no finite threshold"
+SOLVER_PART_MISSING = "Template part {part_id!r} ({solver}) has no answerable part in the draft"
+SOLVER_PART_NOT_FINAL = "Part {part_id!r} ({solver}) needs a final answer with a final_key"
+SOLVER_PART_NO_BUNDLE = "Part {part_id!r} ({solver}) has no entry in part_solvers"
+SOLVER_BUNDLE_NOT_SHOWN = (
+    "Part {part_id!r} is solved on bundle {bundle!r}, which neither it nor its parent part shows"
+)
+SOLVER_ENTRY_WITHOUT_SOLVER = (
+    "part_solvers names parts {ids}, which have no solver; remove those entries"
+)
+SOLVER_BUNDLE_UNUSED = "Solver bundles {ids} are not used by any solver part; remove them"
+SOLVER_PART_FAILED = "Part {part_id!r}: {reason}"
+SOLVER_KEY_MISMATCH = (
+    "Part {part_id!r}: the final_key does not match the {solver} answer for bundle {bundle!r}"
+)
+
+# Mock exam generation (stage 3.8a). Question texts are sent back to the AI as retry feedback.
+MOCK_EXAM_JOB_NO_COURSE = "Mock exam job has no course"
+MOCK_EXAM_NEEDS_TEMPLATE = "Confirm this course's exam template before generating a mock exam"
+MOCK_EXAM_TOO_FEW_QUESTIONS = (
+    "Only {saved} of {total} questions passed verification; at least {required} are needed"
+)
+QUESTION_CHOOSE_K_MISMATCH = "choose_k must be {expected}, got {got}"
+QUESTION_PARTS_MISMATCH = "Parts must be exactly {expected} (sub-parts in brackets), got {got}"
+QUESTION_PART_TYPE_MISMATCH = (
+    "Part {part_id!r} must be answered as {answer_type} with final format {final_format}"
+)
+QUESTION_PART_POINTS_MISMATCH = "Part {part_id!r} must be worth {expected} points, got {got}"
+QUESTION_RUBRIC_SIZE = "Rubric part {part_id!r} needs {low} to {high} rubric items, got {count}"
+QUESTION_STIMULUS_CLASH_PARENT = "Stimulus ids {ids} are already used by the shared parent question"
+QUESTION_NOT_GROUNDED = "No part cites a quote that appears word for word in its lecture excerpt"
+QUESTION_COPIED = (
+    "The question repeats a past exam too closely ({overlap:.0%} of its 5-word phrases);"
+    " write a new variant"
+)
+QUESTION_DOUBLE_SOLVE_MISMATCH = (
+    "An independent solver disagreed with the keys of parts {ids}; fix those keys or parts"
+)
+QUESTION_DOUBLE_SOLVE_FAILED = (
+    "An independent solver could not answer parts {ids}; make them answerable from the question"
+)
+QUESTION_NO_PARTS_LEFT = "Every part of the question failed the independent solve"
+QUESTION_SKIPPED_PARENT = (
+    "Question {question_id!r} shares stimuli with {parent!r}, which was dropped"
+)
+QUESTION_DROPPED_DETAIL = "Dropped after {attempts} attempts: {reason}"
+PART_DROPPED_DETAIL = "Part {part_id!r} was dropped: an independent solver did not confirm its key"
+CAP_ADJUSTED_DETAIL = (
+    "The cap was lowered from {old} to {new} points because questions or parts were dropped"
+)
+
+# Mock exams and their attempts (shown as 404/409/422 details)
+MOCK_EXAM_ATTEMPT_SUBMITTED = "This attempt is already submitted"
+MOCK_EXAM_ATTEMPT_IN_PROGRESS = "Submit the attempt before ticking rubric items"
+MOCK_EXAM_UNKNOWN_QUESTION = "Mock exam {exam_id} has no question {question_id}"
+PRACTICE_TOO_MANY_STIMULI = (
+    "This part shows {count} stimuli; a practice question holds at most {limit}"
+)
+MOCK_EXAM_UNKNOWN_PART = "Question {question_id} has no top-level part {part_id!r}"

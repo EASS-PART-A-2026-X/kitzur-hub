@@ -6,8 +6,17 @@ from typing import Any
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
+from kitzur_contracts.enums import ExamTerm
 from kitzur_contracts.final_keys import FinalFormat
+from kitzur_contracts.limits import (
+    COURSE_NAME_MAX,
+    EXAM_YEAR_MAX,
+    EXAM_YEAR_MIN,
+    FILENAME_MAX,
+    TEMPLATE_EXAM_TEXT_MAX,
+)
 from kitzur_contracts.template_stream import (
+    TemplateExtractExam,
     TemplateExtractRequest,
     TemplateResult,
     TemplateStreamEvent,
@@ -192,3 +201,53 @@ def test_stream_result_event_parses() -> None:
     event = TypeAdapter(TemplateStreamEvent).validate_python({"type": "result", "template": SPEC})
     assert isinstance(event, TemplateResult)
     assert event.template.questions[1].shares_stimulus_with == "q1"
+
+
+EXAM = {"material_id": 1, "filename": "a.txt", "weight": 1.0, "text": "Q1"}
+
+
+def test_extract_exam_keeps_typed_year_and_term() -> None:
+    """A dated exam parses its term into the shared enum."""
+    exam = TemplateExtractExam.model_validate(
+        {**EXAM, "exam_year": EXAM_YEAR_MAX, "exam_term": "summer_moed_b"}
+    )
+    assert exam.exam_term is ExamTerm.SUMMER_MOED_B
+    assert exam.exam_year == EXAM_YEAR_MAX
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"exam_year": EXAM_YEAR_MIN - 1},
+        {"exam_year": EXAM_YEAR_MAX + 1},
+        {"exam_term": "winter_moed_a"},
+        {"filename": "f" * (FILENAME_MAX + 1)},
+        {"text": "t" * (TEMPLATE_EXAM_TEXT_MAX + 1)},
+    ],
+    ids=["year-low", "year-high", "term", "filename", "text"],
+)
+def test_extract_exam_bounds(changes: dict[str, Any]) -> None:
+    """Exam metadata follows the material table; the text stays within the AI budget."""
+    with pytest.raises(ValidationError):
+        TemplateExtractExam.model_validate({**EXAM, **changes})
+
+
+def test_extract_request_course_name_is_bounded() -> None:
+    """The course name is at most ``COURSE_NAME_MAX`` characters, like the course table."""
+    with pytest.raises(ValidationError):
+        TemplateExtractRequest.model_validate(
+            {"course_name": "c" * (COURSE_NAME_MAX + 1), "exams": [EXAM]}
+        )
+
+
+@pytest.mark.parametrize("cap", [float("inf"), float("nan")])
+def test_cap_points_is_finite(cap: float) -> None:
+    """An infinite or undefined cap is a schema error."""
+    with pytest.raises(ValidationError):
+        ExamTemplateSpec.model_validate(spec_with(cap_points=cap))
+
+
+def test_result_event_forbids_extra_fields() -> None:
+    """A template result with an unknown field is a schema error."""
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        TemplateResult.model_validate({"type": "result", "template": SPEC, "extra": 1})

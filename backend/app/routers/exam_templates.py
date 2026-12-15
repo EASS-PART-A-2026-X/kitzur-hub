@@ -71,7 +71,11 @@ def read_template(course_id: int, session: SessionDep) -> ExamTemplateState:
     )
 
 
-@router.put("", response_model=ExamTemplatePublic, responses={404: {}, 422: {}})
+@router.put(
+    "",
+    response_model=ExamTemplatePublic,
+    responses={http_status.HTTP_404_NOT_FOUND: {}, http_status.HTTP_422_UNPROCESSABLE_CONTENT: {}},
+)
 def save_template(
     course_id: int, body: ExamTemplatePut, session: SessionDep, clock: ClockDep
 ) -> ExamTemplatePublic:
@@ -82,7 +86,9 @@ def save_template(
     """
     get_or_404(session, Course, course_id)
     now = clock()
-    row = find_template(session, course_id) or ExamTemplate(course_id=course_id, updated_at=now)
+    row = find_template(session, course_id) or ExamTemplate(
+        course_id=course_id, spec=body.spec, updated_at=now
+    )
     row.spec = body.spec
     row.confirmed = body.confirm
     row.confirmed_at = now if body.confirm else None
@@ -93,7 +99,9 @@ def save_template(
     return to_public(row)
 
 
-@router.post("/confirm", response_model=ExamTemplatePublic, responses={404: {}})
+@router.post(
+    "/confirm", response_model=ExamTemplatePublic, responses={http_status.HTTP_404_NOT_FOUND: {}}
+)
 def confirm_template(course_id: int, session: SessionDep, clock: ClockDep) -> ExamTemplatePublic:
     """Mark the course's template as reviewed, so mock exams can be generated from it."""
     row = template_or_404(session, course_id)
@@ -110,7 +118,13 @@ def confirm_template(course_id: int, session: SessionDep, clock: ClockDep) -> Ex
     "/extract",
     status_code=http_status.HTTP_202_ACCEPTED,
     response_model=JobPublic,
-    responses={404: {}, 409: {}, 422: {}, 429: {}, 503: {}},
+    responses={
+        http_status.HTTP_404_NOT_FOUND: {},
+        http_status.HTTP_409_CONFLICT: {},
+        http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
+        http_status.HTTP_429_TOO_MANY_REQUESTS: {},
+        http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
+    },
 )
 def extract_template(
     course_id: int,
@@ -162,7 +176,9 @@ def extract_template(
     return job_public(job)
 
 
-@router.delete("", status_code=http_status.HTTP_204_NO_CONTENT, responses={404: {}})
+@router.delete(
+    "", status_code=http_status.HTTP_204_NO_CONTENT, responses={http_status.HTTP_404_NOT_FOUND: {}}
+)
 def delete_template(course_id: int, session: SessionDep) -> Response:
     """Delete the course's template."""
     session.delete(template_or_404(session, course_id))

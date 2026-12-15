@@ -19,6 +19,14 @@ from kitzur_contracts.ai_stream import (
     ValidatorRetry,
 )
 from kitzur_contracts.enums import FailureCode
+from kitzur_contracts.exam_stream import (
+    GenerateQuestionRequest,
+    GenerateQuestionResult,
+    GenerateQuestionStreamEvent,
+    SolvePartsRequest,
+    SolvePartsResult,
+    SolvePartsStreamEvent,
+)
 from kitzur_contracts.template_stream import (
     TemplateExtractRequest,
     TemplateResult,
@@ -27,16 +35,29 @@ from kitzur_contracts.template_stream import (
 from pydantic import TypeAdapter, ValidationError
 
 from app import messages
+from app.models.common import JsonObject
 from app.settings import get_settings
 
 # Connect fast, let the model think. "read" limits the gap between stream lines, not the total.
-TIMEOUT = httpx.Timeout(connect=2.0, read=30.0, write=5.0, pool=2.0)
+TIMEOUT = httpx.Timeout(connect=2.0, read=60.0, write=5.0, pool=2.0)
 HEALTH_TIMEOUT = httpx.Timeout(2.0)
+
+# AI service endpoints, and the method every streaming one takes.
+HEALTH_PATH = "/health"
+GENERAL_ANSWER_PATH = "/answer/general"
+LECTURE_ANSWER_PATH = "/answer/lecture"
+TEMPLATE_EXTRACT_PATH = "/templates/extract"
+EXAM_GENERATE_PATH = "/exams/generate-question"
+EXAM_SOLVE_PATH = "/exams/solve-parts"
+HTTP_POST = "POST"
 
 
 EVENTS: TypeAdapter[StreamEvent] = TypeAdapter(StreamEvent)
 LECTURE_EVENTS: TypeAdapter[LectureStreamEvent] = TypeAdapter(LectureStreamEvent)
 TEMPLATE_EVENTS: TypeAdapter[TemplateStreamEvent] = TypeAdapter(TemplateStreamEvent)
+QUESTION_EVENTS: TypeAdapter[GenerateQuestionStreamEvent] = TypeAdapter(GenerateQuestionStreamEvent)
+SOLVE_EVENTS: TypeAdapter[SolvePartsStreamEvent] = TypeAdapter(SolvePartsStreamEvent)
+RESULT_EVENTS = (Result, LectureResult, TemplateResult, GenerateQuestionResult, SolvePartsResult)
 
 
 class AIServiceUnavailable(Exception):
@@ -74,7 +95,7 @@ class AIClient:
             AIServiceUnavailable: It did not answer with a 2xx in time.
         """
         try:
-            self._http.get("/health", timeout=HEALTH_TIMEOUT).raise_for_status()
+            self._http.get(HEALTH_PATH, timeout=HEALTH_TIMEOUT).raise_for_status()
         except httpx.HTTPError as exc:
             raise AIServiceUnavailable(messages.AI_HEALTH_FAILED.format(error=exc)) from exc
 
@@ -92,7 +113,7 @@ class AIClient:
             AIServiceBadOutput: 4xx, a line that breaks the contract, or a stream without a result.
         """
         body = GeneralAnswerRequest(question=question)
-        yield from self._stream("/answer/general", body.model_dump(mode="json"), EVENTS)
+        yield from self._stream(GENERAL_ANSWER_PATH, body.model_dump(mode="json"), EVENTS)
 
     def stream_lecture_answer(
         self, question: str, segments: list[LectureSegmentInput]
@@ -112,7 +133,7 @@ class AIClient:
                 result, or an ``error`` event with ``code="validation"``.
         """
         body = LectureAnswerRequest(question=question, segments=segments)
-        yield from self._stream("/answer/lecture", body.model_dump(mode="json"), LECTURE_EVENTS)
+        yield from self._stream(LECTURE_ANSWER_PATH, body.model_dump(mode="json"), LECTURE_EVENTS)
 
     def stream_template_extract(
         self, body: TemplateExtractRequest
@@ -130,9 +151,47 @@ class AIClient:
             AIServiceBadOutput: 4xx, a line that breaks the contract, a stream without a
                 result, or an ``error`` event with ``code="validation"``.
         """
-        yield from self._stream("/templates/extract", body.model_dump(mode="json"), TEMPLATE_EVENTS)
+        payload = body.model_dump(mode="json")
+        yield from self._stream(TEMPLATE_EXTRACT_PATH, payload, TEMPLATE_EVENTS)
 
-    def _stream[E](self, path: str, payload: dict, events: TypeAdapter[E]) -> Iterator[E]:
+    def stream_generate_question(
+        self, body: GenerateQuestionRequest
+    ) -> Iterator[Started | Progress | ValidatorRetry | GenerateQuestionResult]:
+        """Ask for one mock exam question written from its template question.
+
+        Args:
+            body: The template question, any shared parent, excerpts and retry feedback.
+
+        Yields:
+            ``started``, ``progress`` and ``validator_retry`` events, then exactly one ``result``.
+
+        Raises:
+            AIServiceUnavailable: Unreachable, timed out, 5xx, or a final ``error`` event.
+            AIServiceBadOutput: 4xx, a line that breaks the contract, a stream without a
+                result, or an ``error`` event with ``code="validation"``.
+        """
+        payload = body.model_dump(mode="json")
+        yield from self._stream(EXAM_GENERATE_PATH, payload, QUESTION_EVENTS)
+
+    def stream_solve_parts(
+        self, body: SolvePartsRequest
+    ) -> Iterator[Started | Progress | ValidatorRetry | SolvePartsResult]:
+        """Ask an independent solver to answer a question's choice and final parts.
+
+        Args:
+            body: The question without its keys, and the parts to answer.
+
+        Yields:
+            ``started``, ``progress`` and ``validator_retry`` events, then exactly one ``result``.
+
+        Raises:
+            AIServiceUnavailable: Unreachable, timed out, 5xx, or a final ``error`` event.
+            AIServiceBadOutput: 4xx, a line that breaks the contract, a stream without a
+                result, or an ``error`` event with ``code="validation"``.
+        """
+        yield from self._stream(EXAM_SOLVE_PATH, body.model_dump(mode="json"), SOLVE_EVENTS)
+
+    def _stream[E](self, path: str, payload: JsonObject, events: TypeAdapter[E]) -> Iterator[E]:
         """POST to a streaming endpoint and yield validated events until the result.
 
         Developer note: ``HTTPStatusError`` is a subclass of ``HTTPError``, so it must be
@@ -147,7 +206,7 @@ class AIClient:
             Validated events, ending with the ``result``.
         """
         try:
-            with self._http.stream("POST", path, json=payload) as response:
+            with self._http.stream(HTTP_POST, path, json=payload) as response:
                 response.raise_for_status()
                 for line in response.iter_lines():
                     if not line:
@@ -162,7 +221,7 @@ class AIClient:
                             messages.AI_RUN_FAILED.format(detail=event.detail)
                         )
                     yield event
-                    if isinstance(event, Result | LectureResult | TemplateResult):
+                    if isinstance(event, RESULT_EVENTS):
                         return
         except httpx.HTTPStatusError as exc:
             code = exc.response.status_code

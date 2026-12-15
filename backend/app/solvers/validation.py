@@ -2,11 +2,15 @@
 
 import math
 from collections.abc import Container, Iterable
+from decimal import Decimal
 from fractions import Fraction
 
 from app import messages
 from app.solvers.limits import GRAPH_NODES_MAX, NODE_ID_MAX
 from app.solvers.types import SolverInputError
+
+# Decimal's fixed-point format: never scientific notation, which a student does not write.
+FIXED_POINT = "f"
 
 
 def require_at_most(count: int, limit: int, message: str) -> None:
@@ -108,3 +112,17 @@ def to_float(value: Fraction) -> float:
         return float(value)
     except OverflowError as error:
         raise SolverInputError(messages.NON_FINITE_RESULT) from error
+
+
+def format_number(value: float) -> str:
+    """Show a number in fixed point without trailing zeros, as a student writes it.
+
+    ``5.0`` is ``"5"`` and ``1e-07`` is ``"0.0000001"``; adding ``0.0`` turns ``-0.0`` into ``0``.
+
+    Args:
+        value: A finite number.
+
+    Returns:
+        Its shortest fixed-point text.
+    """
+    return format(Decimal(repr(value + 0.0)).normalize(), FIXED_POINT)

@@ -19,12 +19,15 @@ export const TEMPLATE_RULES_MAX = 12;
 export const TEMPLATE_RULE_MAX = 300;
 export const TEMPLATE_PATTERN_MAX = 300;
 export const PART_LABEL_MAX = 20;
+export const SHORT_ID_MAX = 20;
 export const TOPIC_MAX = 80;
 export const MAX_PARTS = 12;
 export const MAX_SUB_PARTS = 8;
 export const PART_POINTS_MAX = 100;
 /** Points sums are floats; two sums closer than this are equal. Mirrors POINTS_TOLERANCE. */
 export const POINTS_TOLERANCE = 1e-6;
+/** "Choose k of n" needs k < n with k >= 1, so at least two parts. */
+export const CHOOSE_K_MIN_PARTS = 2;
 /** A new template starts as a typical 2-hour exam worth 100 points. */
 export const TEMPLATE_DEFAULT_DURATION = 120;
 export const TEMPLATE_DEFAULT_CAP = 100;

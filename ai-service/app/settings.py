@@ -26,6 +26,11 @@ LECTURE_MAX_TOKENS = 2000
 # A 4-question template with sub-parts and Hebrew patterns runs to about 2,500 tokens of JSON;
 # the rest is headroom for low-effort reasoning, so the output never truncates.
 TEMPLATE_MAX_TOKENS = 4000
+# A 4-part question with rubrics, model solutions and solver bundles runs to about 4,000 tokens of
+# JSON; the rest is headroom for low-effort reasoning.
+EXAM_GENERATE_MAX_TOKENS = 8000
+# Answers to a few choice and final parts are short; the rest is room for working them out.
+EXAM_SOLVE_MAX_TOKENS = 3000
 
 
 def resolve_model_name(raw: str | None) -> str:

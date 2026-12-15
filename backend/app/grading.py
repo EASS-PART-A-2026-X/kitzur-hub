@@ -15,6 +15,7 @@ when every counted leaf is right.
 
 from dataclasses import dataclass
 
+from kitzur_contracts.messages import LIST_SEPARATOR
 from kitzur_contracts.questions import POINTS_TOLERANCE, PartSpec, leaf_parts
 
 from app import messages
@@ -85,7 +86,9 @@ def _check_answer(leaf: PartSpec, answer: PartAnswer) -> None:
             raise GradingError(
                 GradingErrorCode.UNKNOWN_RUBRIC_ITEMS,
                 leaf.id,
-                messages.UNKNOWN_RUBRIC_ITEMS.format(part_id=leaf.id, ids=", ".join(unknown)),
+                messages.UNKNOWN_RUBRIC_ITEMS.format(
+                    part_id=leaf.id, ids=LIST_SEPARATOR.join(unknown)
+                ),
             )
 
 

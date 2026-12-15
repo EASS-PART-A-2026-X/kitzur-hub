@@ -7,7 +7,7 @@ reads, the example in the instructions and the offline model's parser, so the th
 import re
 
 from kitzur_contracts.ai_stream import LectureAnswerRequest
-from kitzur_contracts.enums import SpeakerRole
+from kitzur_contracts.enums import ExamTerm, SpeakerRole
 from kitzur_contracts.limits import MAX_CITATIONS, QUOTE_MAX
 from kitzur_contracts.speakers import SPEAKER_LABELS
 from kitzur_contracts.template_stream import TemplateExtractExam, TemplateExtractRequest
@@ -62,10 +62,11 @@ TEMPLATE_INSTRUCTIONS = (
     "every part and sub-part, and cap_points (the highest grade when the points add up to "
     "more). Older exams (weights 0.5 and 0.25) only inform the topics and recurring patterns "
     "you write; never change the structure because of them. A container part with sub-parts "
-    "has no answer_type and its points equal the sum of its sub-parts. Every other part has "
+    f"has no answer_type, no final_format, and solver_kind={SolverKind.NONE.value}, and its "
+    "points equal the sum of its sub-parts. Every other part has "
     "answer_type: choice (multiple choice), final (the student computes a short result: give "
     "final_format number, sequence, edge_list or exact_string) or rubric (a proof, explanation "
-    "or derivation). Set solver_kind only when a part is clearly a computational final part "
+    "or derivation). Set solver_kind only on a leaf final part (never on a container or rubric) "
     f"that one of these solvers computes, with exactly that final_format: {SOLVER_CHOICES}. "
     f"Otherwise solver_kind={SolverKind.NONE.value}. Use ids q1, q2, ... for questions and "
     "short unique ids for parts. Write every label, topic, pattern and rule in Hebrew, as in "
@@ -77,6 +78,17 @@ EXAM_HEADER_FORMAT = (
     "=== מבחן {index}: {filename} | שנה: {year} | מועד: {term} | משקל: {weight} ==="
 )
 UNKNOWN_EXAM_FIELD = "לא ידוע"
+# The model reads a past exam's term in Hebrew, never the stored English identifier.
+EXAM_TERM_LABELS: dict[ExamTerm, str] = {
+    ExamTerm.SEM_A_MOED_A: "סמסטר א, מועד א",
+    ExamTerm.SEM_A_MOED_B: "סמסטר א, מועד ב",
+    ExamTerm.SEM_A_MOED_C: "סמסטר א, מועד ג",
+    ExamTerm.SEM_B_MOED_A: "סמסטר ב, מועד א",
+    ExamTerm.SEM_B_MOED_B: "סמסטר ב, מועד ב",
+    ExamTerm.SEM_B_MOED_C: "סמסטר ב, מועד ג",
+    ExamTerm.SUMMER_MOED_A: "סמסטר קיץ, מועד א",
+    ExamTerm.SUMMER_MOED_B: "סמסטר קיץ, מועד ב",
+}
 
 RETRY_NO_GENERAL_ANSWER = "supported=false requires a non-empty general_answer"
 RETRY_NO_ANSWER = "supported=true requires a non-empty answer"
@@ -89,10 +101,10 @@ OFFLINE_UNSUPPORTED_MARKER = "[offline-unsupported]"
 OFFLINE_GENERAL_ANSWER = "זו תשובת הדגמה כללית ממצב לא מקוון, ללא מודל שפה אמיתי."
 OFFLINE_LECTURE_ANSWER = "תשובת הדגמה ממצב לא מקוון, על בסיס הקטע {ref} מההרצאה."
 
-# Joins the validation errors of a rejected template into one retry reason.
-TEMPLATE_ERROR_FORMAT = "{loc}: {msg}"
-TEMPLATE_ERROR_SEPARATOR = "; "
-TEMPLATE_LOC_SEPARATOR = "."
+# Joins the schema validation errors of a rejected output into one retry reason.
+OUTPUT_ERROR_FORMAT = "{loc}: {msg}"
+OUTPUT_ERROR_SEPARATOR = "; "
+OUTPUT_LOC_SEPARATOR = "."
 
 
 def lecture_prompt(body: LectureAnswerRequest) -> str:
@@ -127,7 +139,7 @@ def _exam_header(index: int, exam: TemplateExtractExam) -> str:
         index=index,
         filename=exam.filename,
         year=exam.exam_year or UNKNOWN_EXAM_FIELD,
-        term=exam.exam_term or UNKNOWN_EXAM_FIELD,
+        term=EXAM_TERM_LABELS[exam.exam_term] if exam.exam_term else UNKNOWN_EXAM_FIELD,
         weight=exam.weight,
     )
 

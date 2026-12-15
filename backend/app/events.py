@@ -27,6 +27,12 @@ class JobEventType(StrEnum):
     ANSWER_SAVED = "answer_saved"
     MATERIALS_LOADED = "materials_loaded"
     TEMPLATE_SAVED = "template_saved"
+    EXAM_PLAN_BUILT = "exam_plan_built"
+    QUESTION_STARTED = "question_started"
+    QUESTION_RETRIED = "question_retried"
+    QUESTION_VERIFIED = "question_verified"
+    QUESTION_DROPPED = "question_dropped"
+    MOCK_EXAM_SAVED = "mock_exam_saved"
     FAILED = "failed"
 
 
@@ -136,6 +142,63 @@ class TemplateSaved(_EventData):
     total_points: float = Field(gt=0)
 
 
+class ExamPlanBuilt(_EventData):
+    """The mock exam generator ordered the template's ``total_questions`` questions."""
+
+    type: Literal[JobEventType.EXAM_PLAN_BUILT] = JobEventType.EXAM_PLAN_BUILT
+    total_questions: int = Field(ge=1)
+    template_id: int = Field(ge=1)
+
+
+class _QuestionStep(_EventData):
+    """Which question of the plan a mock exam step is about (``index`` counts from 1)."""
+
+    index: int = Field(ge=1)
+    total: int = Field(ge=1)
+    question_id: str
+
+
+class QuestionStarted(_QuestionStep):
+    """The generator started writing one template question."""
+
+    type: Literal[JobEventType.QUESTION_STARTED] = JobEventType.QUESTION_STARTED
+    topic: str
+
+
+class QuestionRetried(_QuestionStep):
+    """A generated question failed a check and is written again with the reason as feedback."""
+
+    type: Literal[JobEventType.QUESTION_RETRIED] = JobEventType.QUESTION_RETRIED
+    retry: int = Field(ge=1)
+    reason: str
+
+
+class QuestionVerified(_QuestionStep):
+    """A generated question passed every check: solver parts, double-solved parts, citations."""
+
+    type: Literal[JobEventType.QUESTION_VERIFIED] = JobEventType.QUESTION_VERIFIED
+    solver_parts: int = Field(ge=0)
+    double_solved_parts: int = Field(ge=0)
+    citations: int = Field(ge=0)
+
+
+class QuestionDropped(_QuestionStep):
+    """A question is left out of the mock exam."""
+
+    type: Literal[JobEventType.QUESTION_DROPPED] = JobEventType.QUESTION_DROPPED
+    reason: str
+
+
+class MockExamSaved(_EventData):
+    """The mock exam was saved with ``questions_saved`` of the template's questions."""
+
+    type: Literal[JobEventType.MOCK_EXAM_SAVED] = JobEventType.MOCK_EXAM_SAVED
+    mock_exam_id: int = Field(ge=1)
+    questions_saved: int = Field(ge=1)
+    questions_total: int = Field(ge=1)
+    warnings: int = Field(ge=0)
+
+
 class JobFailed(_EventData):
     """The job failed for good."""
 
@@ -155,6 +218,12 @@ JobEventData = Annotated[
     | AnswerSaved
     | MaterialsLoaded
     | TemplateSaved
+    | ExamPlanBuilt
+    | QuestionStarted
+    | QuestionRetried
+    | QuestionVerified
+    | QuestionDropped
+    | MockExamSaved
     | JobFailed,
     Field(discriminator="type"),
 ]

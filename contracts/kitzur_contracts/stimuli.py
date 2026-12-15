@@ -70,7 +70,9 @@ def require_unique(ids: Iterable[str], what: str) -> None:
     """
     repeated = duplicates(ids)
     if repeated:
-        raise ValueError(messages.DUPLICATE_IDS.format(what=what, ids=", ".join(repeated)))
+        raise ValueError(
+            messages.DUPLICATE_IDS.format(what=what, ids=messages.LIST_SEPARATOR.join(repeated))
+        )
 
 
 class StimulusBase(BaseModel):

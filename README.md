@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-82%25%20%2831%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 15/22 · next: 3.8a Mock exam backend: per-question AI generation, solver-verified keys, exam and attempt API
+[![progress](https://img.shields.io/badge/progress-84%25%20%2832%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 16/22 · next: 3.8b Mock exam frontend: timed taking, choose k of n, results with rewatch links, save to Practice
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -197,6 +197,15 @@ Each guard below was removed once to confirm that a test fails without it.
 | Re-extracting resets a confirmed template to unconfirmed (`pipelines/extract_template.py`) | `test_extract_template_pipeline.py` (`test_re_extract_overwrites_a_confirmed_template`) |
 | A second active extraction is a 409 that names template extraction, not a question (`app/errors.py` `JOB_ACTIVE_BY_KIND`) | `test_exam_templates.py` (`test_extract_guards`) |
 | A template the contract rejects is retried once and reported as `validator_retry` (`ai-service/app/streams.py` `template_extract_events`) | `test_template_agent.py` (`test_broken_template_triggers_one_validator_retry`, `test_exhausted_retries_end_with_a_validation_error`) |
+| A generated question that repeats a past exam (over 45% of its five-word phrases, `NO_COPY_OVERLAP_MAX`) is sent back with feedback (`pipelines/mock_exam/checks.py` `check_no_copy`; the stem, part prompts, options and text stimuli are read, and a draft under `MIN_NO_COPY_NGRAMS` phrases is never a copy) | `test_mock_exam_pipeline.py` (`test_copied_past_exam_wording_is_rejected`), `test_exam_checks.py` (`test_no_copy_uses_five_word_containment`, `test_no_copy_reads_options_and_text_stimuli`, `test_no_copy_ignores_drafts_too_short_to_judge`) |
+| A mock exam and an in-progress attempt show no key, explanation, model solution or rubric (`models/mock_exam_schemas.py` `question_public`; returning the stored parts was tried) | `test_mock_exam_routes.py` (`test_public_exam_hides_every_key`, `test_attempt_in_progress_shows_no_results`) |
+| A mock exam is saved only when at least half the template's questions (rounded up) pass, with its total and cap recomputed from the survivors (`pipelines/mock_exam/assembly.py` `assemble`) | `test_mock_exam_pipeline.py` (`test_fewer_than_half_fails_the_job_and_saves_nothing`, `test_failed_parent_skips_its_dependent_and_saves_a_partial_exam`) |
+| A mock exam is saved only by `on_commit`, under the lease fence (`pipelines/mock_exam/assembly.py` `save_exam`) | `test_mock_exam_pipeline.py` (`test_lost_lease_saves_no_exam`) |
+| An AI key agrees with a solver's only within the trusted key's tolerance, absolute and never the AI's own (`app/mock_exams/keys.py` `keys_agree`; using the proposed tolerance was tried) | `test_exam_keys.py` (`test_keys_agree`), `test_exam_keys_untrusted.py` (every tolerance, order, case, direction and whitespace rule the AI could claim on a wrong answer) |
+| A question whose grounded parts were all dropped by the second solve is not saved (`pipelines/mock_exam/question.py`; removing the post-drop count was tried) | `test_mock_exam_pipeline.py` (`test_dropping_the_only_grounded_part_drops_the_question`) |
+| A failed independent solve never becomes the generator's retry feedback (`pipelines/mock_exam/question.py` `_double_solve`) | `test_mock_exam_pipeline_retries.py` (`test_failed_independent_solve_never_reaches_the_generator`) |
+| A mock exam score is capped at the exam's cap on submit and after rubric ticks (`app/mock_exams/grading.py` `apply_results`; removing `min(earned, cap)` was tried) | `test_mock_exam_routes.py` (`test_submit_grades_caps_and_reveals`, `test_rubric_ticks_regrade_after_submit`) |
+| No StrEnum, and no constant with the same name and value, is defined in two services: one side imports it (Code standard 3; the ai-service copy of `LIST_SEPARATOR` was tried) | `scripts/tests/test_single_source.py` |
 | Claude Code hooks: wrong check commands are blocked, a gate or standard edit asks the owner, the edited file is linted, and a turn cannot end on failing fast checks (`.claude/hooks/`) | `test_guard_tool_use.py`; the pre-commit hook exits 1 on a failing fast check |
 
 ## API
@@ -221,6 +230,14 @@ Each guard below was removed once to confirm that a test fails without it.
 | GET, PUT, DELETE   | `/courses/{id}/exam-template`                      | 200, 200, 204 | 404, 422                |
 | POST               | `/courses/{id}/exam-template/confirm`              | 200           | 404                     |
 | POST               | `/courses/{id}/exam-template/extract`              | 202           | 404, 409, 422, 429, 503 |
+| POST               | `/courses/{id}/mock-exams/generate`                | 202           | 404, 409, 422, 429, 503 |
+| GET                | `/courses/{id}/mock-exams`                         | 200           | 404                     |
+| GET, DELETE        | `/mock-exams/{id}`                                 | 200, 204      | 404                     |
+| GET, POST          | `/mock-exams/{id}/attempts`                        | 200, 201      | 404                     |
+| GET                | `/mock-exam-attempts/{id}`                         | 200           | 404                     |
+| POST               | `/mock-exam-attempts/{id}/submit`                  | 200           | 404, 409, 422           |
+| PATCH              | `/mock-exam-attempts/{id}/rubric`                  | 200           | 404, 409, 422           |
+| POST               | `/mock-exams/{id}/questions/{qid}/parts/{part}/save-to-practice` | 201 | 404, 422          |
 
 Lists accept `limit` (1-100, default 50) and `offset`. Request bodies reject unknown fields. PATCH changes only the fields sent; `null` clears optional fields and is rejected for required ones.
 
@@ -279,7 +296,8 @@ Syllabus and past exams (`kind`: `syllabus` or `past_exam`) are stored as extrac
 - **Hebrew PDFs:** right-to-left PDFs often extract with mirrored parentheses (`)טקסט(`); complete mirrored pairs are swapped back. Pages that come out one word per line are joined into paragraphs, and other pages keep their line breaks.
 - **Duplicates:** the same text uploaded twice to one course returns 409 with the existing `material_id`.
 - **Past exam date:** a past exam may carry `exam_year` (2000 to 2100) and `exam_term` (for example `sem_b_moed_a`); a syllabus with either returns 422, and switching a past exam to a syllabus clears them. Past exams order newest first by these, not by upload time. PDFs also report `image_count`, the number of embedded images, whose content is not read.
-- **Exam template:** one per course (`GET /courses/{id}/exam-template` returns `{"template": null | {...}, "past_exam_count": n}`). `PUT` with `{"spec": {...}, "confirm": false}` saves it unconfirmed unless `confirm` is true, and `POST .../confirm` confirms it. `POST .../extract` queues one `extract_template` job per course (422 without a past exam, 409 while one is active); in this first part of stage 3.7 the job reads the past exams and then fails, the AI extraction follows.
+- **Exam template:** one per course (`GET /courses/{id}/exam-template` returns `{"template": null | {...}, "past_exam_count": n}`). `PUT` with `{"spec": {...}, "confirm": false}` saves it unconfirmed unless `confirm` is true, and `POST .../confirm` confirms it. `POST .../extract` queues one `extract_template` job per course (422 without a past exam, 409 while one is active); the job sends the newest past exams to the AI and saves the extracted template unconfirmed.
+- **Mock exams:** `POST /courses/{id}/mock-exams/generate` (optional body `{"title": "..."}`) queues one `generate_mock_exam` job per course; it needs a confirmed template (422 otherwise). The job writes the template's questions one at a time, checks each (structure, verbatim lecture quotes, no copying from past exams, backend solvers, and an independent second solve of choice and final parts), retries a failing question twice with the reason as feedback, and saves the exam when at least half the questions pass, with `warnings` naming every change. `GET /mock-exams/{id}` shows no key; an attempt starts on the server, `submit` grades every question and caps the total, and `PATCH .../rubric` ticks one question's rubric items afterwards.
 - **Checking a real file:** `uv run python -m scripts.extract_material <file>` prints what would be stored.
 
 ### Manual checks

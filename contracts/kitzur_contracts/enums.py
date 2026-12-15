@@ -23,8 +23,27 @@ class FailureCode(StrEnum):
 
 
 class AnswerMode(StrEnum):
-    """Which AI endpoint a request went to: lecture excerpts, general knowledge or a template."""
+    """Which AI endpoint a request went to.
+
+    Lecture excerpts, general knowledge, template extraction, writing one mock exam question,
+    or solving a mock exam question's parts independently.
+    """
 
     LECTURE = "lecture"
     GENERAL = "general"
     TEMPLATE = "template"
+    EXAM_QUESTION = "exam_question"
+    EXAM_SOLVE = "exam_solve"
+
+
+class ExamTerm(StrEnum):
+    """When a past exam was held: semester and sitting (moed)."""
+
+    SEM_A_MOED_A = "sem_a_moed_a"
+    SEM_A_MOED_B = "sem_a_moed_b"
+    SEM_A_MOED_C = "sem_a_moed_c"
+    SEM_B_MOED_A = "sem_b_moed_a"
+    SEM_B_MOED_B = "sem_b_moed_b"
+    SEM_B_MOED_C = "sem_b_moed_c"
+    SUMMER_MOED_A = "summer_moed_a"
+    SUMMER_MOED_B = "summer_moed_b"

@@ -3,10 +3,10 @@
 import heapq
 import math
 from dataclasses import dataclass
-from enum import StrEnum
 from fractions import Fraction
 
 from kitzur_contracts.final_keys import ExactStringFinalKey, NumberFinalKey
+from kitzur_contracts.solver_inputs import HuffmanTieRule
 
 from app import messages
 from app.solvers.limits import HUFFMAN_SYMBOLS_MAX, ITEM_ID_MAX
@@ -27,18 +27,6 @@ AVERAGE_BITS_DECIMALS = 4
 # A subtree's symbols in leaf order, such as ``("f", "e")``; tuples keep multi-character symbols
 # apart, where joined text would not ("ab" + "c" and "a" + "bc").
 type Label = tuple[str, ...]
-
-
-class HuffmanTieRule(StrEnum):
-    """Which of two equal-weight subtrees leaves the queue first.
-
-    ``LEXICOGRAPHIC``: the one holding the smallest symbol (by Python string order).
-    ``OLDEST_FIRST``: the one created first; leaves are created in input order, and each merged
-    subtree is newer than everything before it, so new subtrees lose ties.
-    """
-
-    LEXICOGRAPHIC = "lexicographic"
-    OLDEST_FIRST = "oldest_first"
 
 
 @dataclass(frozen=True)

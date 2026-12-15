@@ -16,6 +16,7 @@ from app.job_payloads import (
     AskLectureResult,
     ExtractTemplateResult,
     GeneralAnswerResult,
+    GenerateMockExamResult,
 )
 from app.queue.lease import Lease
 from app.queue.settings import Clock, QueueSettings
@@ -49,7 +50,13 @@ class PipelineResult(Completion):
             when ``on_commit`` returns it.
     """
 
-    result: GeneralAnswerResult | AskLectureResult | ExtractTemplateResult | None
+    result: (
+        GeneralAnswerResult
+        | AskLectureResult
+        | ExtractTemplateResult
+        | GenerateMockExamResult
+        | None
+    )
 
 
 @dataclass(frozen=True)

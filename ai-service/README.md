@@ -4,20 +4,20 @@ Small internal FastAPI service that runs Pydantic AI agents. It never touches SQ
 
 ## Where things live
 
-- `app/main.py`: HTTP endpoints (`/health`, `POST /answer/general`, `POST /answer/lecture`).
-- `app/streams.py`: runs an agent and turns it into NDJSON stream events.
-- `app/agents/`: Pydantic AI agent definitions (`general.py`, and `lecture.py` with its citation validator).
-- `app/settings.py`: `AI_MODEL` selection and per-agent model settings; `app/offline.py`: the keyless offline model.
-- `contracts/kitzur_contracts/ai_stream.py` (shared package): request models and the stream event contracts (`Started`, `Progress`, `Result`, `Failed`, plus `ValidatorRetry` and `LectureResult` for lectures).
+- `app/main.py`: HTTP endpoints (`/health`, `POST /answer/general`, `POST /answer/lecture`, `POST /templates/extract`, `POST /exams/generate-question`, `POST /exams/solve-parts`).
+- `app/streams.py` and `app/run_events.py`: run an agent and turn it into NDJSON stream events (one shared retry loop for every structured agent).
+- `app/agents/`: Pydantic AI agent definitions (`general.py`, `lecture.py`, `template.py`, `exam_generate.py`, `exam_solve.py`).
+- `app/settings.py`: `AI_MODEL` selection and per-agent model settings; `app/offline.py` and `app/offline_exam_drafts.py`: keyless offline `FunctionModel`s.
+- `contracts/kitzur_contracts/`: shared request models and stream event contracts (`ai_stream.py`, `template_stream.py`, `exam_stream.py`).
 
 ## How it works
 
-1. `backend` prepares the prompt inputs (retrieved transcript segments, past exam text, or a student question) and sends them here.
+1. `backend` prepares the prompt inputs (retrieved transcript segments, past exam text, template question, or a student question) and sends them here.
 2. This service runs the matching Pydantic AI agent and streams back one JSON object per line (`application/x-ndjson`):
    - `started` with the model name
    - zero or more `progress` events with `chars` received so far (real counts, never fake percentages)
-   - `/answer/lecture` only: a `validator_retry` event (`retry`, `reason`) when the answer cited a segment we never sent, quoted words that are not in the cited excerpt, or missed a required field, and the model gets its one retry. Over-long quotes and extra citations are trimmed, not retried
-   - one final `result` or `error` event. On `/answer/lecture`, `error` carries `code`: `"validation"` when the retry also failed (retrying the job would just pay for the same bad answer), `"provider"` for anything else
+   - structured endpoints (`/answer/lecture`, `/templates/extract`, `/exams/generate-question`, `/exams/solve-parts`): a `validator_retry` event (`retry`, `reason`) when output validation rejects a draft and asks the model to retry
+   - one final `result` or `error` event. On structured endpoints, `error` carries `code`: `"validation"` when output retries are exhausted (retrying the job would just pay for the same bad answer), `"provider"` for anything else
 3. `backend/app/ai_client.py` validates every line and writes the corresponding `JobEvent` rows.
 
 ## Why we built it this way

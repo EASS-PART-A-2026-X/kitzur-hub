@@ -7,12 +7,13 @@ from kitzur_contracts.ai_stream import CitationOutput, LectureAnswerOutput
 from kitzur_contracts.limits import MAX_CITATIONS
 from kitzur_contracts.quotes import clip_quote, normalize_quote
 from pydantic_ai import Agent, ModelRetry, RunContext
-from pydantic_ai.models import Model
-from pydantic_ai.models.function import FunctionModel
 
 from app import prompts
-from app.offline import offline_respond, offline_stream
-from app.settings import LECTURE_MAX_TOKENS, OFFLINE_MODEL, build_model_settings, get_settings
+from app.offline import offline_lecture_args, offline_model
+from app.settings import LECTURE_MAX_TOKENS, build_model_settings, get_settings
+
+# One retry: a grounding miss is usually fixed at once, and each retry pays for a full answer.
+LECTURE_RETRIES = 1
 
 
 @dataclass
@@ -22,38 +23,26 @@ class LectureAgentDeps:
     Attributes:
         texts: Excerpt text per segment ref sent in this request; citations may use only these
             refs, and each quote must appear verbatim in its excerpt.
-        on_retry: Called with the retry number and reason before the validator asks for a retry.
+        on_retry: Called with the reason before the validator asks for a retry.
     """
 
     texts: dict[str, str]
-    on_retry: Callable[[int, str], None] | None = None
-
-
-# Developer note: TestModel fills every string with "a", which can never pass the citation
-# validator, so the keyless demo uses a FunctionModel that cites a real excerpt instead.
-_lecture_model: Model | str = (
-    FunctionModel(offline_respond, stream_function=offline_stream, model_name=OFFLINE_MODEL)
-    if get_settings().ai_model == OFFLINE_MODEL
-    else get_settings().ai_model
-)
+    on_retry: Callable[[str], None]
 
 
 lecture_agent = Agent(
-    _lecture_model,
+    offline_model(offline_lecture_args),
     deps_type=LectureAgentDeps,
     output_type=LectureAnswerOutput,
     instructions=prompts.LECTURE_INSTRUCTIONS,
-    retries=1,
+    retries=LECTURE_RETRIES,
     defer_model_check=True,
     model_settings=build_model_settings(get_settings().ai_model, LECTURE_MAX_TOKENS),
 )
 
 
 def _retry(ctx: RunContext[LectureAgentDeps], reason: str) -> ModelRetry:
-    """Report a validator retry and build the exception that asks the model to try again.
-
-    Developer note: on the last attempt no retry follows, so reporting one would mislead the
-    client; the run then fails with an error event instead.
+    """Report a rejected answer and build the exception that asks the model to try again.
 
     Args:
         ctx: The run context of the output validator.
@@ -62,8 +51,7 @@ def _retry(ctx: RunContext[LectureAgentDeps], reason: str) -> ModelRetry:
     Returns:
         The ``ModelRetry`` for the caller to raise.
     """
-    if ctx.deps.on_retry is not None and ctx.retry < ctx.max_retries:
-        ctx.deps.on_retry(ctx.retry + 1, reason)
+    ctx.deps.on_retry(reason)
     return ModelRetry(reason)
 
 

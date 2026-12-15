@@ -146,7 +146,7 @@ class ExamTemplateSpec(BaseModel):
     model_config = FORBID
 
     duration_minutes: int = Field(ge=TEMPLATE_DURATION_MIN, le=TEMPLATE_DURATION_MAX)
-    cap_points: float = Field(gt=0)
+    cap_points: float = Field(gt=0, allow_inf_nan=False)
     rules: list[Rule] = Field(default_factory=list, max_length=TEMPLATE_RULES_MAX)
     questions: list[TemplateQuestion] = Field(min_length=1, max_length=TEMPLATE_QUESTIONS_MAX)
 

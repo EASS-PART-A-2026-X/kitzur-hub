@@ -1,67 +1,40 @@
-"""Agent runs as NDJSON event streams."""
+"""Agent runs as NDJSON event streams, one function per endpoint."""
 
 import logging
 from collections.abc import AsyncIterator
+from contextvars import ContextVar
 
 from kitzur_contracts.ai_stream import (
     Failed,
-    LectureAnswerOutput,
     LectureAnswerRequest,
     LectureResult,
     Progress,
     Result,
     Started,
-    ValidatorRetry,
 )
-from kitzur_contracts.enums import FailureCode
+from kitzur_contracts.exam_stream import (
+    GenerateQuestionRequest,
+    GenerateQuestionResult,
+    SolvePartsRequest,
+    SolvePartsResult,
+)
 from kitzur_contracts.template_stream import TemplateExtractRequest, TemplateResult
-from kitzur_contracts.templates import ExamTemplateSpec
-from pydantic import BaseModel
-from pydantic_ai import (
-    AgentRunResultEvent,
-    AgentStreamEvent,
-    OutputToolResultEvent,
-    PartDeltaEvent,
-    PartStartEvent,
-    UnexpectedModelBehavior,
-)
-from pydantic_ai.messages import TextPart, TextPartDelta, ToolCallPart, ToolCallPartDelta
 
 from app import messages
+from app.agents.exam_generate import GENERATE_RETRIES, GenerateAgentDeps, generate_agent
+from app.agents.exam_solve import SOLVE_RETRIES, SolveAgentDeps, solve_agent
 from app.agents.general import general_agent
-from app.agents.lecture import LectureAgentDeps, lecture_agent
+from app.agents.lecture import LECTURE_RETRIES, LectureAgentDeps, lecture_agent
 from app.agents.template import TEMPLATE_RETRIES, template_agent
-from app.prompts import (
-    TEMPLATE_ERROR_FORMAT,
-    TEMPLATE_ERROR_SEPARATOR,
-    TEMPLATE_LOC_SEPARATOR,
-    lecture_prompt,
-    template_prompt,
-)
+from app.exam_prompts import generate_prompt, solve_prompt
+from app.offline_exam_drafts import GENERATE_REQUEST, SOLVE_REQUEST
+from app.prompts import lecture_prompt, template_prompt
+from app.run_events import RetryLog, checked_run_events, line
 from app.settings import get_settings
 
 NDJSON = "application/x-ndjson"
 
-
-# Start of pydantic-ai's message once the output retries (schema or validator) are used up.
-# pydantic-ai exposes no structured field for this; a test runs a real exhaustion
-# (test_exhausted_retries_end_with_error_and_no_result) and fails if the library rewords it.
-OUTPUT_RETRIES_EXHAUSTED = "Exceeded maximum output retries"
-
-
 logger = logging.getLogger(__name__)
-
-
-def line(event: BaseModel) -> str:
-    """Serialize one stream event as an NDJSON line.
-
-    Args:
-        event: A stream event from ``kitzur_contracts.ai_stream``.
-
-    Returns:
-        The event as compact JSON followed by a newline.
-    """
-    return event.model_dump_json() + "\n"
 
 
 async def general_answer_events(question: str) -> AsyncIterator[str]:
@@ -91,163 +64,110 @@ async def general_answer_events(question: str) -> AsyncIterator[str]:
     yield line(Result(answer=answer))
 
 
-def received_chars(event: AgentStreamEvent | AgentRunResultEvent) -> int:
-    """Count the output characters a stream event adds.
-
-    Args:
-        event: One event from ``lecture_agent.run_stream_events``.
-
-    Returns:
-        The number of new text or tool argument characters, 0 for other events.
-    """
-    if isinstance(event, PartStartEvent):
-        part = event.part
-        if isinstance(part, ToolCallPart):
-            return len(part.args_as_json_str()) if part.args else 0
-        return len(part.content) if isinstance(part, TextPart) else 0
-    if isinstance(event, PartDeltaEvent):
-        delta = event.delta
-        if isinstance(delta, ToolCallPartDelta) and isinstance(delta.args_delta, str):
-            return len(delta.args_delta)
-        return len(delta.content_delta) if isinstance(delta, TextPartDelta) else 0
-    return 0
-
-
-def failure_event(exc: Exception) -> Failed:
-    """Log a failed structured-output run and map it to its error event.
-
-    Developer note: only spent output retries mean the model keeps giving rejected answers;
-    retrying the job would pay for that again. Empty, garbled or filtered responses are
-    provider faults that a later attempt can survive. Call it from an ``except`` block, so
-    the log keeps the traceback.
-
-    Args:
-        exc: The exception the run raised.
-
-    Returns:
-        The ``error`` event to stream.
-    """
-    if not isinstance(exc, UnexpectedModelBehavior):
-        logger.exception("agent run failed")
-        return Failed(detail=messages.RUN_FAILED, code=FailureCode.PROVIDER)
-    if exc.message.startswith(OUTPUT_RETRIES_EXHAUSTED):
-        logger.exception("agent output failed validation")
-        return Failed(detail=messages.OUTPUT_VALIDATION_FAILED, code=FailureCode.VALIDATION)
-    logger.exception("agent got an unusable model response")
-    return Failed(detail=messages.UNUSABLE_RESPONSE, code=FailureCode.PROVIDER)
-
-
 async def lecture_answer_events(body: LectureAnswerRequest) -> AsyncIterator[str]:
     """Run the grounded lecture agent and yield its stream events.
-
-    Developer note: ``run_stream()`` cannot retry after an output validator rejects the
-    streamed output, so this uses ``run_stream_events()``, which streams the same deltas
-    and runs the whole graph, retries included. The validator reports retries through a
-    callback that only queues them; they are drained here between model events.
 
     Args:
         body: The validated question and lecture excerpts.
 
     Yields:
-        NDJSON lines: ``started``, ``progress`` and ``validator_retry`` events, then
-        ``result`` or ``error`` (``code="validation"`` once the retries are used up).
+        NDJSON ``LectureStreamEvent`` lines.
     """
-    yield line(Started(model=get_settings().ai_model))
-    retries: list[ValidatorRetry] = []
-    deps = LectureAgentDeps(
-        texts={s.ref: s.text for s in body.segments},
-        on_retry=lambda n, reason: retries.append(ValidatorRetry(retry=n, reason=reason)),
-    )
-    chars = 0
-    output: LectureAnswerOutput | None = None
-    try:
-        async with lecture_agent.run_stream_events(lecture_prompt(body), deps=deps) as stream:
-            async for event in stream:
-                while retries:
-                    yield line(retries.pop(0))
-                if added := received_chars(event):
-                    chars += added
-                    yield line(Progress(chars=chars))
-                if isinstance(event, AgentRunResultEvent):
-                    output = event.result.output
-        if output is None:
-            raise RuntimeError(messages.NO_RESULT)
-    except Exception as exc:
-        failure = failure_event(exc)
-    else:
-        yield line(LectureResult(**output.model_dump()))
-        return
-    for retry in retries:
-        yield line(retry)
-    yield line(failure)
-
-
-def rejected_output_reason(event: AgentStreamEvent | AgentRunResultEvent) -> str | None:
-    """Return why the output tool rejected a template, or None for any other event.
-
-    Developer note: the template agent has no output validator of its own; the contract model
-    rejects a broken template while parsing the tool call, and Pydantic AI then returns the
-    validation errors to the model as the output tool's result. That result is a list of
-    error details, where an accepted output returns plain text.
-
-    Args:
-        event: One event from ``template_agent.run_stream_events``.
-
-    Returns:
-        The validation errors joined into one reason, or None.
-    """
-    if not isinstance(event, OutputToolResultEvent) or not isinstance(event.part.content, list):
-        return None
-    return TEMPLATE_ERROR_SEPARATOR.join(
-        _error_text(error) for error in event.part.content if isinstance(error, dict)
-    )
-
-
-def _error_text(error: dict) -> str:
-    """Format one Pydantic error detail as ``loc: msg``, or just ``msg`` for a whole-model error.
-
-    Args:
-        error: One item of a ``ValidationError.errors()`` list.
-
-    Returns:
-        The error as one short line.
-    """
-    loc = TEMPLATE_LOC_SEPARATOR.join(str(item) for item in error.get("loc", ()))
-    msg = str(error.get("msg", ""))
-    return TEMPLATE_ERROR_FORMAT.format(loc=loc, msg=msg) if loc else msg
+    log = RetryLog(LECTURE_RETRIES)
+    deps = LectureAgentDeps(texts={s.ref: s.text for s in body.segments}, on_retry=log.add)
+    async for event in checked_run_events(
+        lecture_agent,
+        lecture_prompt(body),
+        deps,
+        log,
+        lambda output: LectureResult(**output.model_dump()),
+    ):
+        yield event
 
 
 async def template_extract_events(body: TemplateExtractRequest) -> AsyncIterator[str]:
     """Run the template agent over the past exams and yield its stream events.
 
-    Developer note: a rejected template only counts as a retry while one is left
-    (``TEMPLATE_RETRIES``); the last rejection ends the run with a ``validation`` error.
-
     Args:
         body: The validated course name and past exams, newest first.
 
     Yields:
-        NDJSON lines: ``started``, ``progress`` and ``validator_retry`` events, then
-        ``result`` or ``error``.
+        NDJSON ``TemplateStreamEvent`` lines.
     """
-    yield line(Started(model=get_settings().ai_model))
-    chars = retries = 0
-    output: ExamTemplateSpec | None = None
+    async for event in checked_run_events(
+        template_agent,
+        template_prompt(body),
+        None,
+        RetryLog(TEMPLATE_RETRIES),
+        lambda template: TemplateResult(template=template),
+    ):
+        yield event
+
+
+async def _with_request[R](
+    var: ContextVar[R | None], request: R, events: AsyncIterator[str]
+) -> AsyncIterator[str]:
+    """Yield a run's events while ``var`` holds its request, then clear it.
+
+    Developer note: the keyless offline models build their output from the typed request, and a
+    Pydantic AI function model sees only the messages, never the run's deps. The run's tasks
+    copy this context when they start, so they read the request set here.
+
+    Args:
+        var: The context variable the offline model reads.
+        request: The validated request of this run.
+        events: The run's stream events.
+
+    Yields:
+        The run's NDJSON lines unchanged.
+    """
+    token = var.set(request)
     try:
-        async with template_agent.run_stream_events(template_prompt(body)) as stream:
-            async for event in stream:
-                if added := received_chars(event):
-                    chars += added
-                    yield line(Progress(chars=chars))
-                reason = rejected_output_reason(event)
-                if reason is not None and retries < TEMPLATE_RETRIES:
-                    retries += 1
-                    yield line(ValidatorRetry(retry=retries, reason=reason))
-                if isinstance(event, AgentRunResultEvent):
-                    output = event.result.output
-        if output is None:
-            raise RuntimeError(messages.NO_RESULT)
-    except Exception as exc:
-        yield line(failure_event(exc))
-        return
-    yield line(TemplateResult(template=output))
+        async for event in events:
+            yield event
+    finally:
+        var.reset(token)
+
+
+async def generate_question_events(body: GenerateQuestionRequest) -> AsyncIterator[str]:
+    """Run the question agent for one template question and yield its stream events.
+
+    Args:
+        body: The validated generation request.
+
+    Yields:
+        NDJSON ``GenerateQuestionStreamEvent`` lines.
+    """
+    log = RetryLog(GENERATE_RETRIES)
+    deps = GenerateAgentDeps(template_question=body.template_question, on_retry=log.add)
+    run = checked_run_events(
+        generate_agent,
+        generate_prompt(body),
+        deps,
+        log,
+        lambda draft: GenerateQuestionResult(draft=draft),
+    )
+    async for event in _with_request(GENERATE_REQUEST, body, run):
+        yield event
+
+
+async def solve_parts_events(body: SolvePartsRequest) -> AsyncIterator[str]:
+    """Run the solve agent on a question without keys and yield its stream events.
+
+    Args:
+        body: The validated solve request.
+
+    Yields:
+        NDJSON ``SolvePartsStreamEvent`` lines.
+    """
+    log = RetryLog(SOLVE_RETRIES)
+    deps = SolveAgentDeps(request=body, on_retry=log.add)
+    run = checked_run_events(
+        solve_agent,
+        solve_prompt(body),
+        deps,
+        log,
+        lambda solution: SolvePartsResult(solution=solution),
+    )
+    async for event in _with_request(SOLVE_REQUEST, body, run):
+        yield event

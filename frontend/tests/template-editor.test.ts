@@ -9,13 +9,13 @@ import {
   newQuestion,
   newQuestionPart,
   newTemplate,
+  removePart,
   removeSubPart,
   repairSharedRefs,
-  templateQuestionPoints,
-  templateTotalPoints,
   withAnswerType,
   withSolver,
 } from "../src/lib/templateEditor";
+import { templateQuestionPoints, templateTotalPoints } from "../src/lib/templatePoints";
 import { validateTemplate } from "../src/lib/templateValidation";
 import { part, SPEC } from "./examFixtures";
 
@@ -33,6 +33,15 @@ describe("template point math", () => {
 
   it("sums the questions for the total", () => {
     expect(templateTotalPoints(SPEC)).toBe(65);
+  });
+
+  it("counts an emptied points field as 0, never NaN", () => {
+    const q1 = SPEC.questions[0];
+    const parts = [q1.parts[0], { ...q1.parts[1], points: Number.NaN }];
+    const spec = { ...SPEC, questions: [{ ...q1, parts }, SPEC.questions[1]] };
+    expect(templateQuestionPoints(spec.questions[0])).toBe(20);
+    expect(templateTotalPoints(spec)).toBe(55);
+    expect(codes(spec)).toContain("pointsRange");
   });
 });
 
@@ -54,6 +63,23 @@ describe("template edits", () => {
     expect(container.sub_parts).toEqual([{ ...leaf, id: "p2a", label: "p2.1", sub_parts: [] }]);
     const two = addSubPart(container, ["p1", "p2", "p2a"]);
     expect(two.sub_parts?.map((sub) => sub.id)).toEqual(["p2a", "p2b"]);
+  });
+
+  it("keeps a derived sub-part id and label within the contract's limits", () => {
+    const long = part("p".repeat(20), 10, { label: "l".repeat(19) });
+    const container = addSubPart(long, [long.id, "p1"]);
+    const [sub] = container.sub_parts ?? [];
+    expect(sub.id).toBe("p2");
+    expect(sub.label).toBe("1");
+  });
+
+  it("resets choose-k when removing a part leaves one, and clamps it otherwise", () => {
+    const q2 = SPEC.questions[1];
+    expect(removePart(q2, 0).choose_k).toBe(1);
+    const two = { ...q2, parts: q2.parts.slice(0, 2), choose_k: 1 };
+    expect(removePart(two, 1)).toMatchObject({ parts: [q2.parts[0]], choose_k: null });
+    const four = { ...q2, parts: [...q2.parts, part("p4", 5)], choose_k: 3 };
+    expect(removePart(four, 0).choose_k).toBe(2);
   });
 
   it("turns a container back into a leaf when its last sub-part goes", () => {

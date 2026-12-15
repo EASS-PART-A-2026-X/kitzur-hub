@@ -1,6 +1,6 @@
 /**
  * The exam constants hand-copied from the contracts package fail here when they drift:
- * limits against openapi.json, the solver formats against the contract's own mapping.
+ * limits against openapi.json, the solver formats and points tolerance against the contract.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -11,6 +11,8 @@ import {
   MAX_SUB_PARTS,
   PART_LABEL_MAX,
   PART_POINTS_MAX,
+  POINTS_TOLERANCE,
+  SHORT_ID_MAX,
   SOLVER_FINAL_FORMAT,
   TEMPLATE_DURATION_MAX,
   TEMPLATE_DURATION_MIN,
@@ -36,6 +38,7 @@ describe("exam constants", () => {
     expect(spec.questions.maxItems).toBe(TEMPLATE_QUESTIONS_MAX);
     expect(question.topic.maxLength).toBe(TOPIC_MAX);
     expect(question.parts.maxItems).toBe(MAX_PARTS);
+    expect(part.id.maxLength).toBe(SHORT_ID_MAX);
     expect(part.label.maxLength).toBe(PART_LABEL_MAX);
     expect(part.points.maximum).toBe(PART_POINTS_MAX);
     expect(part.pattern.maxLength).toBe(TEMPLATE_PATTERN_MAX);
@@ -49,10 +52,17 @@ describe("exam constants", () => {
 
   it("match the contract's solver formats", () => {
     const source = readFileSync("../contracts/kitzur_contracts/templates.py", "utf8");
-    const block = source.split("SOLVER_FINAL_FORMAT")[1].split("}")[0];
-    const pairs = [...block.matchAll(/SolverKind\.(\w+): FinalFormat\.(\w+)/g)].map(
+    const block = source.match(/^SOLVER_FINAL_FORMAT\s*:[^=]+=\s*\{([^}]*)\}/m)?.[1] ?? "";
+    const pairs = [...block.matchAll(/SolverKind\.(\w+)\s*:\s*FinalFormat\.(\w+)/g)].map(
       ([, solver, format]) => [solver.toLowerCase(), format.toLowerCase()],
     );
+    expect(pairs.length).toBeGreaterThan(0);
     expect(Object.fromEntries(pairs)).toEqual(SOLVER_FINAL_FORMAT);
+  });
+
+  it("match the contract's points tolerance", () => {
+    const source = readFileSync("../contracts/kitzur_contracts/questions.py", "utf8");
+    const value = source.match(/^POINTS_TOLERANCE\s*(?::[^=]+)?=\s*([^\s#]+)/m)?.[1];
+    expect(Number(value)).toBe(POINTS_TOLERANCE);
   });
 });

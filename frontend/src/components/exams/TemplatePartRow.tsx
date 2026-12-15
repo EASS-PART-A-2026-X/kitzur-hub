@@ -12,13 +12,8 @@ import {
   TEMPLATE_PATTERN_MAX,
 } from "../../config/exams";
 import { isStimulusKind } from "../../lib/guards";
-import {
-  addSubPart,
-  inputValue,
-  removeSubPart,
-  subPartSum,
-  toNumber,
-} from "../../lib/templateEditor";
+import { addSubPart, inputValue, removeSubPart, toNumber } from "../../lib/templateEditor";
+import { subPartSum } from "../../lib/templatePoints";
 import { TemplateAnswerFields } from "./TemplateAnswerFields";
 
 interface TemplatePartRowProps {

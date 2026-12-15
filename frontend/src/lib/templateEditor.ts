@@ -1,7 +1,5 @@
 /**
- * Pure helpers of the exam template editor: starter values, edits and point math.
- *
- * The point math mirrors contracts/kitzur_contracts/templates.py.
+ * Pure helpers of the exam template editor: starter values, edits and input values.
  */
 import { ANSWER_TYPE, FINAL_FORMAT, SOLVER_KIND } from "../api/generated";
 import type {
@@ -12,6 +10,9 @@ import type {
   TemplateQuestion,
 } from "../api/types";
 import {
+  CHOOSE_K_MIN_PARTS,
+  PART_LABEL_MAX,
+  SHORT_ID_MAX,
   SOLVER_FINAL_FORMAT,
   TEMPLATE_DEFAULT_CAP,
   TEMPLATE_DEFAULT_DURATION,
@@ -30,7 +31,7 @@ const SUB_PART_SUFFIXES = "abcdefgh";
  * @param taken Ids already in use.
  * @returns A fresh id.
  */
-export function nextId(prefix: string, taken: readonly string[]): string {
+function nextId(prefix: string, taken: readonly string[]): string {
   let n = 1;
   while (taken.includes(`${prefix}${n}`)) n += 1;
   return `${prefix}${n}`;
@@ -53,7 +54,7 @@ export function partIds(question: TemplateQuestion): string[] {
  * @param label The label printed before it, such as "1".
  * @returns The part.
  */
-export function newPart(id: string, label: string): TemplatePart {
+function newPart(id: string, label: string): TemplatePart {
   return {
     id,
     label,
@@ -113,7 +114,8 @@ export function newTemplate(): ExamTemplateSpec {
 
 /**
  * Add a sub-part. A leaf becomes a container: its first sub-part takes over its answer
- * fields and points, so the container's points still match its sub-parts.
+ * fields and points, so the container's points still match its sub-parts. The id and label
+ * derive from the parent's (`p1a`, `1.1`) unless that would pass the contract's length limit.
  *
  * @param part The part to extend.
  * @param taken Every part id of the question.
@@ -121,9 +123,12 @@ export function newTemplate(): ExamTemplateSpec {
  */
 export function addSubPart(part: TemplatePart, taken: readonly string[]): TemplatePart {
   const subs = part.sub_parts ?? [];
-  const suffix = SUB_PART_SUFFIXES.split("").find((s) => !taken.includes(`${part.id}${s}`)) ?? "";
-  const id = suffix ? `${part.id}${suffix}` : nextId(`${part.id}_`, taken);
-  const label = `${part.label}.${subs.length + 1}`;
+  const suffix = SUB_PART_SUFFIXES.split("").find((s) => !taken.includes(`${part.id}${s}`));
+  const derivedId = `${part.id}${suffix ?? ""}`;
+  const id = suffix && derivedId.length <= SHORT_ID_MAX ? derivedId : nextId(PART_ID_PREFIX, taken);
+  const position = String(subs.length + 1);
+  const derivedLabel = `${part.label}.${position}`;
+  const label = derivedLabel.length <= PART_LABEL_MAX ? derivedLabel : position;
   if (subs.length > 0) return { ...part, sub_parts: [...subs, newPart(id, label)] };
   const first: TemplatePart = { ...part, id, label, sub_parts: [] };
   return {
@@ -146,6 +151,22 @@ export function removeSubPart(part: TemplatePart, index: number): TemplatePart {
   const subs = (part.sub_parts ?? []).filter((_, i) => i !== index);
   if (subs.length > 0) return { ...part, sub_parts: subs };
   return { ...part, answer_type: ANSWER_TYPE.RUBRIC, sub_parts: [] };
+}
+
+/**
+ * Remove a top-level part. "Choose k" needs at least two parts, so a question left with one
+ * goes back to mandatory, and a `choose_k` no longer below the part count is clamped.
+ *
+ * @param question The question.
+ * @param index The part's position.
+ * @returns The changed question.
+ */
+export function removePart(question: TemplateQuestion, index: number): TemplateQuestion {
+  const parts = question.parts.filter((_, i) => i !== index);
+  const k = question.choose_k;
+  if (k == null) return { ...question, parts };
+  const chooseK = parts.length < CHOOSE_K_MIN_PARTS ? null : Math.min(k, parts.length - 1);
+  return { ...question, parts, choose_k: chooseK };
 }
 
 /**
@@ -211,39 +232,6 @@ export function repairSharedRefs(questions: readonly TemplateQuestion[]): Templa
     const earlier = questions.slice(0, index).some((q) => q.id === ref);
     return ref == null || earlier ? question : { ...question, shares_stimulus_with: null };
   });
-}
-
-/**
- * The sum of a container's sub-part points.
- *
- * @param part A part.
- * @returns The sum, or null for a leaf.
- */
-export function subPartSum(part: TemplatePart): number | null {
-  const subs = part.sub_parts ?? [];
-  return subs.length > 0 ? subs.reduce((sum, sub) => sum + sub.points, 0) : null;
-}
-
-/**
- * The most a question can earn: all parts, or its `choose_k` largest.
- *
- * @param question A template question.
- * @returns Its maximum points.
- */
-export function templateQuestionPoints(question: TemplateQuestion): number {
-  const points = question.parts.map((part) => part.points).sort((a, b) => b - a);
-  const counted = question.choose_k == null ? points : points.slice(0, question.choose_k);
-  return counted.reduce((sum, p) => sum + p, 0);
-}
-
-/**
- * The most a whole exam can earn before its cap.
- *
- * @param spec A template.
- * @returns The sum of every question's maximum points.
- */
-export function templateTotalPoints(spec: ExamTemplateSpec): number {
-  return spec.questions.reduce((sum, question) => sum + templateQuestionPoints(question), 0);
 }
 
 /**

@@ -13,7 +13,7 @@ from app.queue.errors import LeaseLost
 from app.queue.lease import Lease
 from app.queue.recovery import sweep_expired
 from app.queue.settings import QueueSettings
-from app.queue.transitions import Completion, complete
+from app.queue.transitions import Completion, SavedCompletion, complete
 from tests.conftest import FakeClock
 from tests.queue_helpers import job_events
 
@@ -70,6 +70,35 @@ def test_on_commit_saves_rows_with_the_job_and_final_event(engine: Engine) -> No
         assert done.result == {"answer": "ok"}
         assert done.finished_at == clock()
     assert job_events(engine, lease.job_id)[-1][1:] == ("answer_saved", {"chars": 2})
+
+
+def test_saved_completion_replaces_result_and_final(engine: Engine) -> None:
+    """A writer that names its rows supplies the job result and the final event."""
+    clock = FakeClock()
+    lease = _claimed(engine, clock, QueueSettings(lease_seconds=LEASE_SECONDS))
+
+    def save(session: Session) -> SavedCompletion:
+        """Write a row and name it in the result and the final event."""
+        _save_course(session)
+        return SavedCompletion(GeneralAnswerResult(answer="saved"), AnswerSaved(chars=5))
+
+    complete(engine, lease, Completion(None, None, save), clock)
+
+    with Session(engine) as session:
+        done = session.get(Job, lease.job_id)
+        assert done is not None and done.result == {"answer": "saved"}
+    assert job_events(engine, lease.job_id)[-1][1:] == ("answer_saved", {"chars": 5})
+
+
+def test_completion_without_a_final_event_rolls_back(engine: Engine) -> None:
+    """No final event from the pipeline or its writer is an error and nothing is saved."""
+    clock = FakeClock()
+    lease = _claimed(engine, clock, QueueSettings(lease_seconds=LEASE_SECONDS))
+
+    with pytest.raises(ValueError, match="without a final event"):
+        complete(engine, lease, Completion(None, None, _save_course), clock)
+
+    assert _courses(engine) == []
 
 
 def test_lease_lost_skips_on_commit(engine: Engine) -> None:

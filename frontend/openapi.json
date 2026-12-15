@@ -1293,6 +1293,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ExtractTemplateJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GenerateMockExamJobPublic"
                     }
                   ],
                   "discriminator": {
@@ -1300,7 +1303,8 @@
                     "mapping": {
                       "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
-                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic"
+                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
+                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic"
                     }
                   },
                   "title": "Response Extract Template Courses  Course Id  Exam Template Extract Post"
@@ -1796,6 +1800,539 @@
         }
       }
     },
+    "/courses/{course_id}/mock-exams/generate": {
+      "post": {
+        "tags": [
+          "mock exams"
+        ],
+        "summary": "Generate Mock Exam",
+        "description": "Enqueue a job that writes a mock exam from the course's confirmed template.\n\nRaises:\n    HTTPException: 404 unknown course, 422 no template or an unconfirmed one.\n    JobActive: A mock exam for this course is already being generated (409).\n    AIServiceUnavailable: The AI service is down (503).\n    QueueFull: The queue is full (429).",
+        "operationId": "generate_mock_exam_courses__course_id__mock_exams_generate_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/MockExamGenerate"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/GeneralAnswerJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AskLectureJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ExtractTemplateJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GenerateMockExamJobPublic"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
+                      "ask_lecture": "#/components/schemas/AskLectureJobPublic",
+                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
+                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic"
+                    }
+                  },
+                  "title": "Response Generate Mock Exam Courses  Course Id  Mock Exams Generate Post"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/courses/{course_id}/mock-exams": {
+      "get": {
+        "tags": [
+          "mock exams"
+        ],
+        "summary": "List Mock Exams",
+        "description": "List a course's mock exams newest first, with their attempt history in numbers.",
+        "operationId": "list_mock_exams_courses__course_id__mock_exams_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MockExamSummary"
+                  },
+                  "title": "Response List Mock Exams Courses  Course Id  Mock Exams Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mock-exams/{exam_id}": {
+      "get": {
+        "tags": [
+          "mock exams"
+        ],
+        "summary": "Read Mock Exam",
+        "description": "Return a mock exam as shown while taking it: no key, solution or rubric.",
+        "operationId": "read_mock_exam_mock_exams__exam_id__get",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Exam Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockExamPublic"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "mock exams"
+        ],
+        "summary": "Delete Mock Exam",
+        "description": "Delete a mock exam with its questions and attempts.",
+        "operationId": "delete_mock_exam_mock_exams__exam_id__delete",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Exam Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mock-exams/{exam_id}/questions/{question_id}/parts/{part_id}/save-to-practice": {
+      "post": {
+        "tags": [
+          "mock exams"
+        ],
+        "summary": "Save Part To Practice",
+        "description": "Copy one top-level part of a mock exam question into the course's practice questions.\n\nRaises:\n    HTTPException: 404 unknown exam, a question of another exam, or an unknown part.\n    QuestionInvalid: 422 when a grounding names a lecture outside the course.",
+        "operationId": "save_part_to_practice_mock_exams__exam_id__questions__question_id__parts__part_id__save_to_practice_post",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Question Id"
+            }
+          },
+          {
+            "name": "part_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Part Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionPublic"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/mock-exams/{exam_id}/attempts": {
+      "post": {
+        "tags": [
+          "mock exams"
+        ],
+        "summary": "Start Attempt",
+        "description": "Start an attempt: the server records when it began, and the exam comes back without keys.",
+        "operationId": "start_attempt_mock_exams__exam_id__attempts_post",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Exam Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockExamAttemptDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "mock exams"
+        ],
+        "summary": "List Attempts",
+        "description": "List a mock exam's attempts newest first.",
+        "operationId": "list_attempts_mock_exams__exam_id__attempts_get",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Exam Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MockExamAttemptSummary"
+                  },
+                  "title": "Response List Attempts Mock Exams  Exam Id  Attempts Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mock-exam-attempts/{attempt_id}": {
+      "get": {
+        "tags": [
+          "mock exams"
+        ],
+        "summary": "Read Attempt",
+        "description": "Return an attempt; its results, with every key, only once it is submitted.",
+        "operationId": "read_attempt_mock_exam_attempts__attempt_id__get",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Attempt Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockExamAttemptDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mock-exam-attempts/{attempt_id}/submit": {
+      "post": {
+        "tags": [
+          "mock exams"
+        ],
+        "summary": "Submit Attempt",
+        "description": "Grade every question, cap the total, and reveal every key.\n\nRubric parts earn 0 until their ticks are saved with ``PATCH .../rubric``.\n\nRaises:\n    HTTPException: 404 unknown attempt, 409 already submitted, 422 unknown question.\n    GradingError: 422 when an answer names an unknown part or does not fit its part.",
+        "operationId": "submit_attempt_mock_exam_attempts__attempt_id__submit_post",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Attempt Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MockExamSubmitBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockExamAttemptDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradingProblemBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/mock-exam-attempts/{attempt_id}/rubric": {
+      "patch": {
+        "tags": [
+          "mock exams"
+        ],
+        "summary": "Tick Rubric",
+        "description": "Save one question's ticked rubric items, regrade it and recompute the scores.\n\nRaises:\n    HTTPException: 404 unknown attempt, 409 not yet submitted, 422 unknown question.\n    GradingError: 422 when a part is unknown or not a rubric part, or an item is unknown.",
+        "operationId": "tick_rubric_mock_exam_attempts__attempt_id__rubric_patch",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Attempt Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MockExamRubricBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockExamAttemptDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradingProblemBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
     "/jobs": {
       "get": {
         "tags": [
@@ -1894,6 +2431,9 @@
                       },
                       {
                         "$ref": "#/components/schemas/ExtractTemplateJobPublic"
+                      },
+                      {
+                        "$ref": "#/components/schemas/GenerateMockExamJobPublic"
                       }
                     ],
                     "discriminator": {
@@ -1901,7 +2441,8 @@
                       "mapping": {
                         "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
                         "ask_lecture": "#/components/schemas/AskLectureJobPublic",
-                        "extract_template": "#/components/schemas/ExtractTemplateJobPublic"
+                        "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
+                        "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic"
                       }
                     }
                   },
@@ -1956,6 +2497,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ExtractTemplateJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GenerateMockExamJobPublic"
                     }
                   ],
                   "title": "Response Create General Answer Jobs General Answer Post",
@@ -1964,7 +2508,8 @@
                     "mapping": {
                       "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
-                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic"
+                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
+                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic"
                     }
                   }
                 }
@@ -2024,6 +2569,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ExtractTemplateJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GenerateMockExamJobPublic"
                     }
                   ],
                   "discriminator": {
@@ -2031,7 +2579,8 @@
                     "mapping": {
                       "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
-                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic"
+                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
+                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic"
                     }
                   },
                   "title": "Response Read Job Jobs  Job Id  Get"
@@ -2151,6 +2700,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ExtractTemplateJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GenerateMockExamJobPublic"
                     }
                   ],
                   "discriminator": {
@@ -2158,7 +2710,8 @@
                     "mapping": {
                       "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
-                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic"
+                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
+                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic"
                     }
                   },
                   "title": "Response Ask Course Courses  Course Id  Ask Post"
@@ -2224,10 +2777,12 @@
         "enum": [
           "lecture",
           "general",
-          "template"
+          "template",
+          "exam_question",
+          "exam_solve"
         ],
         "title": "AnswerMode",
-        "description": "Which AI endpoint a request went to: lecture excerpts, general knowledge or a template."
+        "description": "Which AI endpoint a request went to.\n\nLecture excerpts, general knowledge, template extraction, writing one mock exam question,\nor solving a mock exam question's parts independently."
       },
       "AnswerSaved": {
         "properties": {
@@ -3019,6 +3574,43 @@
         "title": "ExactStringFinalKey",
         "description": "A short exact text, such as a Huffman code or a complexity like ``O(n log n)``."
       },
+      "ExamAttemptStatus": {
+        "type": "string",
+        "enum": [
+          "in_progress",
+          "submitted"
+        ],
+        "title": "ExamAttemptStatus",
+        "description": "An attempt is taken, then submitted once; only a submitted attempt has a score."
+      },
+      "ExamPlanBuilt": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "exam_plan_built",
+            "title": "Type",
+            "default": "exam_plan_built"
+          },
+          "total_questions": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Total Questions"
+          },
+          "template_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Template Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total_questions",
+          "template_id"
+        ],
+        "title": "ExamPlanBuilt",
+        "description": "The mock exam generator ordered the template's ``total_questions`` questions."
+      },
       "ExamTemplatePublic": {
         "properties": {
           "id": {
@@ -3223,6 +3815,58 @@
         ],
         "title": "ExamTerm",
         "description": "When a past exam was held: semester and sitting (moed)."
+      },
+      "ExamWarning": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ExamWarningCode"
+          },
+          "question_id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Question Id"
+          },
+          "part_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Id"
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Detail"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "question_id",
+          "detail"
+        ],
+        "title": "ExamWarning",
+        "description": "One change the generator made to the template, shown with the exam."
+      },
+      "ExamWarningCode": {
+        "type": "string",
+        "enum": [
+          "part_dropped_double_solve",
+          "question_dropped_verification",
+          "question_skipped_parent_failed",
+          "cap_adjusted"
+        ],
+        "title": "ExamWarningCode",
+        "description": "Why a mock exam differs from its template."
       },
       "ExtractTemplateInput": {
         "properties": {},
@@ -3521,6 +4165,128 @@
         "title": "GeneralAnswerResult",
         "description": "A general-knowledge answer."
       },
+      "GenerateMockExamInput": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "title": "GenerateMockExamInput",
+        "description": "What a mock exam job was asked: an optional title (numbered by default)."
+      },
+      "GenerateMockExamJobPublic": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "kind": {
+            "type": "string",
+            "const": "generate_mock_exam",
+            "title": "Kind"
+          },
+          "input": {
+            "$ref": "#/components/schemas/GenerateMockExamInput"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerateMockExamResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "course_id",
+          "attempt",
+          "error",
+          "created_at",
+          "finished_at",
+          "kind",
+          "input",
+          "result"
+        ],
+        "title": "GenerateMockExamJobPublic",
+        "description": "A mock exam generation job."
+      },
+      "GenerateMockExamResult": {
+        "properties": {
+          "mock_exam_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Mock Exam Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mock_exam_id"
+        ],
+        "title": "GenerateMockExamResult",
+        "description": "The mock exam a generation saved."
+      },
       "GradingErrorCode": {
         "type": "string",
         "enum": [
@@ -3772,6 +4538,24 @@
                 "$ref": "#/components/schemas/TemplateSaved"
               },
               {
+                "$ref": "#/components/schemas/ExamPlanBuilt"
+              },
+              {
+                "$ref": "#/components/schemas/QuestionStarted"
+              },
+              {
+                "$ref": "#/components/schemas/QuestionRetried"
+              },
+              {
+                "$ref": "#/components/schemas/QuestionVerified"
+              },
+              {
+                "$ref": "#/components/schemas/QuestionDropped"
+              },
+              {
+                "$ref": "#/components/schemas/MockExamSaved"
+              },
+              {
                 "$ref": "#/components/schemas/JobFailed"
               }
             ],
@@ -3783,9 +4567,15 @@
                 "answer_saved": "#/components/schemas/AnswerSaved",
                 "attempt_started": "#/components/schemas/AttemptStarted",
                 "chars_received": "#/components/schemas/CharsReceived",
+                "exam_plan_built": "#/components/schemas/ExamPlanBuilt",
                 "failed": "#/components/schemas/JobFailed",
                 "lease_expired": "#/components/schemas/LeaseExpired",
                 "materials_loaded": "#/components/schemas/MaterialsLoaded",
+                "mock_exam_saved": "#/components/schemas/MockExamSaved",
+                "question_dropped": "#/components/schemas/QuestionDropped",
+                "question_retried": "#/components/schemas/QuestionRetried",
+                "question_started": "#/components/schemas/QuestionStarted",
+                "question_verified": "#/components/schemas/QuestionVerified",
                 "queued": "#/components/schemas/Queued",
                 "retry_scheduled": "#/components/schemas/RetryScheduled",
                 "segments_retrieved": "#/components/schemas/SegmentsRetrieved",
@@ -3829,7 +4619,8 @@
         "enum": [
           "general_answer",
           "ask_lecture",
-          "extract_template"
+          "extract_template",
+          "generate_mock_exam"
         ],
         "title": "JobKind",
         "description": "What a job runs."
@@ -4374,6 +5165,638 @@
         "title": "MathStimulus",
         "description": "A formula in LaTeX, drawn with KaTeX as a block (``display``) or inline."
       },
+      "MockExamAttemptDetail": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "mock_exam_id": {
+            "type": "integer",
+            "title": "Mock Exam Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExamAttemptStatus"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "earned_points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earned Points"
+          },
+          "capped_points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capped Points"
+          },
+          "max_points": {
+            "type": "number",
+            "title": "Max Points"
+          },
+          "exam": {
+            "$ref": "#/components/schemas/MockExamPublic"
+          },
+          "answers": {
+            "additionalProperties": {
+              "items": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ChoiceAnswer"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FinalAnswer"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RubricAnswer"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "answer_type",
+                  "mapping": {
+                    "choice": "#/components/schemas/ChoiceAnswer",
+                    "final": "#/components/schemas/FinalAnswer",
+                    "rubric": "#/components/schemas/RubricAnswer"
+                  }
+                }
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Answers"
+          },
+          "question_results": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionGradeResult"
+            },
+            "type": "array",
+            "title": "Question Results"
+          },
+          "topic_scores": {
+            "items": {
+              "$ref": "#/components/schemas/TopicScore"
+            },
+            "type": "array",
+            "title": "Topic Scores"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "mock_exam_id",
+          "status",
+          "started_at",
+          "submitted_at",
+          "earned_points",
+          "capped_points",
+          "max_points",
+          "exam",
+          "answers",
+          "question_results",
+          "topic_scores"
+        ],
+        "title": "MockExamAttemptDetail",
+        "description": "An attempt with its exam; answers, results and topic scores appear once submitted."
+      },
+      "MockExamAttemptSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "mock_exam_id": {
+            "type": "integer",
+            "title": "Mock Exam Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExamAttemptStatus"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "earned_points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earned Points"
+          },
+          "capped_points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capped Points"
+          },
+          "max_points": {
+            "type": "number",
+            "title": "Max Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "mock_exam_id",
+          "status",
+          "started_at",
+          "submitted_at",
+          "earned_points",
+          "capped_points",
+          "max_points"
+        ],
+        "title": "MockExamAttemptSummary",
+        "description": "An attempt in its exam's list."
+      },
+      "MockExamGenerate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MockExamGenerate",
+        "description": "POST /courses/{id}/mock-exams/generate body: an optional custom title."
+      },
+      "MockExamPublic": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "integer",
+            "title": "Course Id"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "title": "Duration Minutes"
+          },
+          "total_points": {
+            "type": "number",
+            "title": "Total Points"
+          },
+          "cap_points": {
+            "type": "number",
+            "title": "Cap Points"
+          },
+          "rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rules"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ExamWarning"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/MockExamQuestionPublic"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "template_id",
+          "title",
+          "duration_minutes",
+          "total_points",
+          "cap_points",
+          "rules",
+          "warnings",
+          "created_at",
+          "questions"
+        ],
+        "title": "MockExamPublic",
+        "description": "A whole mock exam as shown while taking it, keys stripped."
+      },
+      "MockExamQuestionPublic": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "template_question_id": {
+            "type": "string",
+            "title": "Template Question Id"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "choose_k": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choose K"
+          },
+          "choice_mode": {
+            "$ref": "#/components/schemas/ChoiceMode"
+          },
+          "shared_stimulus_from_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared Stimulus From Id"
+          },
+          "shared_stimulus_from_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared Stimulus From Position"
+          },
+          "points": {
+            "type": "number",
+            "title": "Points"
+          },
+          "stimuli": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TextStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/TableStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/GraphStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/StringStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/MathStimulus"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "graph": "#/components/schemas/GraphStimulus",
+                  "math": "#/components/schemas/MathStimulus",
+                  "string": "#/components/schemas/StringStimulus",
+                  "table": "#/components/schemas/TableStimulus",
+                  "text": "#/components/schemas/TextStimulus"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Stimuli"
+          },
+          "shared_stimuli": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TextStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/TableStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/GraphStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/StringStimulus"
+                },
+                {
+                  "$ref": "#/components/schemas/MathStimulus"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "graph": "#/components/schemas/GraphStimulus",
+                  "math": "#/components/schemas/MathStimulus",
+                  "string": "#/components/schemas/StringStimulus",
+                  "table": "#/components/schemas/TableStimulus",
+                  "text": "#/components/schemas/TextStimulus"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Shared Stimuli"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartPublic"
+            },
+            "type": "array",
+            "title": "Parts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "position",
+          "template_question_id",
+          "prompt",
+          "topic",
+          "choose_k",
+          "choice_mode",
+          "shared_stimulus_from_id",
+          "shared_stimulus_from_position",
+          "points",
+          "stimuli",
+          "shared_stimuli",
+          "parts"
+        ],
+        "title": "MockExamQuestionPublic",
+        "description": "A question as shown while taking the exam: no key, explanation, solution or rubric.\n\n``stimuli`` are the question's own; ``shared_stimuli`` are those of the earlier question it\nbuilds on (empty when it builds on none)."
+      },
+      "MockExamRubricBody": {
+        "properties": {
+          "question_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Question Id"
+          },
+          "rubric": {
+            "items": {
+              "$ref": "#/components/schemas/RubricAnswer"
+            },
+            "type": "array",
+            "maxItems": 96,
+            "minItems": 1,
+            "title": "Rubric"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_id",
+          "rubric"
+        ],
+        "title": "MockExamRubricBody",
+        "description": "PATCH /mock-exam-attempts/{id}/rubric body: one question's ticked rubric items."
+      },
+      "MockExamSaved": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "mock_exam_saved",
+            "title": "Type",
+            "default": "mock_exam_saved"
+          },
+          "mock_exam_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Mock Exam Id"
+          },
+          "questions_saved": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Questions Saved"
+          },
+          "questions_total": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Questions Total"
+          },
+          "warnings": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Warnings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mock_exam_id",
+          "questions_saved",
+          "questions_total",
+          "warnings"
+        ],
+        "title": "MockExamSaved",
+        "description": "The mock exam was saved with ``questions_saved`` of the template's questions."
+      },
+      "MockExamSubmitBody": {
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "items": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ChoiceAnswer"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FinalAnswer"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "answer_type",
+                  "mapping": {
+                    "choice": "#/components/schemas/ChoiceAnswer",
+                    "final": "#/components/schemas/FinalAnswer"
+                  }
+                }
+              },
+              "type": "array",
+              "maxItems": 96
+            },
+            "type": "object",
+            "maxProperties": 12,
+            "title": "Answers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MockExamSubmitBody",
+        "description": "POST /mock-exam-attempts/{id}/submit body: choice and final answers per question id.\n\nA question or part left out scores 0. Rubric parts are ticked after the result is shown."
+      },
+      "MockExamSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "integer",
+            "title": "Course Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "title": "Duration Minutes"
+          },
+          "total_points": {
+            "type": "number",
+            "title": "Total Points"
+          },
+          "cap_points": {
+            "type": "number",
+            "title": "Cap Points"
+          },
+          "question_count": {
+            "type": "integer",
+            "title": "Question Count"
+          },
+          "warning_count": {
+            "type": "integer",
+            "title": "Warning Count"
+          },
+          "attempt_count": {
+            "type": "integer",
+            "title": "Attempt Count"
+          },
+          "best_capped_points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Capped Points"
+          },
+          "active_attempt_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Attempt Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "title",
+          "duration_minutes",
+          "total_points",
+          "cap_points",
+          "question_count",
+          "warning_count",
+          "attempt_count",
+          "best_capped_points",
+          "active_attempt_id",
+          "created_at"
+        ],
+        "title": "MockExamSummary",
+        "description": "A mock exam in its course's list, with its attempt history in numbers."
+      },
       "NumberFinalKey": {
         "properties": {
           "format": {
@@ -4547,6 +5970,7 @@
               "$ref": "#/components/schemas/PartPublic"
             },
             "type": "array",
+            "maxItems": 8,
             "title": "Sub Parts"
           }
         },
@@ -5349,6 +6773,92 @@
         "title": "QuestionDetail",
         "description": "Question with its keys, for review and editing. ``stimuli`` are its own only."
       },
+      "QuestionDropped": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Index"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Total"
+          },
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "type": {
+            "type": "string",
+            "const": "question_dropped",
+            "title": "Type",
+            "default": "question_dropped"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "index",
+          "total",
+          "question_id",
+          "reason"
+        ],
+        "title": "QuestionDropped",
+        "description": "A question is left out of the mock exam."
+      },
+      "QuestionGradeResult": {
+        "properties": {
+          "question_id": {
+            "type": "integer",
+            "title": "Question Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "correct": {
+            "type": "boolean",
+            "title": "Correct"
+          },
+          "earned_points": {
+            "type": "number",
+            "title": "Earned Points"
+          },
+          "max_points": {
+            "type": "number",
+            "title": "Max Points"
+          },
+          "part_results": {
+            "items": {
+              "$ref": "#/components/schemas/PartResult"
+            },
+            "type": "array",
+            "title": "Part Results"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_id",
+          "position",
+          "topic",
+          "correct",
+          "earned_points",
+          "max_points",
+          "part_results"
+        ],
+        "title": "QuestionGradeResult",
+        "description": "How one question of a submitted attempt was graded, revealing every part's key."
+      },
       "QuestionPublic": {
         "properties": {
           "prompt": {
@@ -5477,6 +6987,139 @@
         ],
         "title": "QuestionPublic",
         "description": "Question as shown while practising.\n\nChoice and final keys and explanations are left out of every part: the server grades the\nattempt and reveals them in the result. ``stimuli`` already includes any shared stimuli."
+      },
+      "QuestionRetried": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Index"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Total"
+          },
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "type": {
+            "type": "string",
+            "const": "question_retried",
+            "title": "Type",
+            "default": "question_retried"
+          },
+          "retry": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Retry"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "index",
+          "total",
+          "question_id",
+          "retry",
+          "reason"
+        ],
+        "title": "QuestionRetried",
+        "description": "A generated question failed a check and is written again with the reason as feedback."
+      },
+      "QuestionStarted": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Index"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Total"
+          },
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "type": {
+            "type": "string",
+            "const": "question_started",
+            "title": "Type",
+            "default": "question_started"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "index",
+          "total",
+          "question_id",
+          "topic"
+        ],
+        "title": "QuestionStarted",
+        "description": "The generator started writing one template question."
+      },
+      "QuestionVerified": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Index"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Total"
+          },
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "type": {
+            "type": "string",
+            "const": "question_verified",
+            "title": "Type",
+            "default": "question_verified"
+          },
+          "solver_parts": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Solver Parts"
+          },
+          "double_solved_parts": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Double Solved Parts"
+          },
+          "citations": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Citations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "index",
+          "total",
+          "question_id",
+          "solver_parts",
+          "double_solved_parts",
+          "citations"
+        ],
+        "title": "QuestionVerified",
+        "description": "A generated question passed every check: solver parts, double-solved parts, citations."
       },
       "Queued": {
         "properties": {
@@ -6426,6 +8069,31 @@
         ],
         "title": "TextStimulus",
         "description": "A scenario in prose, such as the story a knapsack question hides in."
+      },
+      "TopicScore": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "earned_points": {
+            "type": "number",
+            "title": "Earned Points"
+          },
+          "max_points": {
+            "type": "number",
+            "title": "Max Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "topic",
+          "earned_points",
+          "max_points"
+        ],
+        "title": "TopicScore",
+        "description": "Points earned and possible on one topic, over the questions that teach it."
       },
       "ValidationError": {
         "properties": {

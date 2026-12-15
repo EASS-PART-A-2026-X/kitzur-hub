@@ -14,9 +14,9 @@ import {
   moveItem,
   newQuestion,
   repairSharedRefs,
-  templateTotalPoints,
   toNumber,
 } from "../../lib/templateEditor";
+import { templateTotalPoints } from "../../lib/templatePoints";
 import type { TemplateIssue } from "../../lib/templateValidation";
 import { TemplateIssueList } from "./TemplateIssueList";
 import { TemplateQuestionCard } from "./TemplateQuestionCard";

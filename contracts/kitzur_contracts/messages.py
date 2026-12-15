@@ -3,6 +3,9 @@
 Sentence case, no trailing period. Templates take named fields through ``str.format``.
 """
 
+# Joins the ids a message lists.
+LIST_SEPARATOR = ", "
+
 DUPLICATE_IDS = "{what} ids must be unique: {ids}"
 UNKNOWN_EDGE_NODE = "Edge {source}-{target} names a node that is not in the graph"
 SELF_LOOP = "Edge {node}-{node} is a self-loop, which the drawing cannot show"
@@ -21,3 +24,11 @@ FINAL_FORMAT_ONLY_FINAL = "A final part needs a final_format, and only a final p
 SOLVER_NEEDS = "Solver {solver} needs a final part with final_format {final_format}"
 SHARED_STIMULUS_ORDER = "Question {question_id} shares stimuli with {ref}, which is not earlier"
 CAP_ABOVE_TOTAL = "cap_points {cap} is above the template's total points {total}"
+STIMULUS_ID_CLASH = "Ids {ids} are used by both stimuli and solver_bundles"
+TOO_MANY_STIMULI = "A question has at most {limit} stimuli and solver bundles, got {count}"
+PART_SOLVER_NOT_LEAF = "part_solvers names {ids}, which are not answerable parts"
+PART_SOLVER_UNKNOWN_BUNDLE = "part_solvers points at {ids}, which are not in solver_bundles"
+SOLVED_ANSWER_SHAPE = "A choice answer has only chosen_index, a final answer only final_key"
+TARGET_PARTS_UNKNOWN = "target_part_ids names {ids}, which are not parts of the question"
+TARGET_PARTS_NOT_SOLVABLE = "target_part_ids names {ids}, which are not choice or final leaf parts"
+TOO_MANY_GRAPH_EDGES = "A graph has at most {limit} edges, got {count}"

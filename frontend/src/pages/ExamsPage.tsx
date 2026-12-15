@@ -2,7 +2,7 @@
  * Exams page: the course's exam template, extracted from past exams or built by hand.
  */
 import { Text } from "@mantine/core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/errors";
 import { JOB_STATUS } from "../api/generated";
@@ -49,6 +49,14 @@ export function ExamsPage() {
   const extracting = extraction.progress !== null;
   const { start } = extraction;
   const conflict = start.error instanceof ApiError && start.error.kind === API_ERROR_KIND.CONFLICT;
+  const resetStart = start.reset;
+  const wasExtracting = useRef(extracting);
+
+  // A 409 means another extraction was running; once it finishes, the notice is stale.
+  useEffect(() => {
+    if (wasExtracting.current && !extracting) resetStart();
+    wasExtracting.current = extracting;
+  }, [extracting, resetStart]);
 
   /** Start an extraction; a running one (409) is explained inline, other errors as a toast. */
   const extract = () =>
@@ -87,7 +95,7 @@ export function ExamsPage() {
               pastExamCount={past_exam_count}
               extracting={extracting || start.isPending}
               onReextract={extract}
-              onCancelNew={() => setManual(false)}
+              onLeaveNew={() => setManual(false)}
             />
           )
         }

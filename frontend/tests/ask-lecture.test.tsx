@@ -7,7 +7,7 @@ import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JobEventTypeValues } from "../src/api/generated";
 import type { AskJob, AskLectureResult } from "../src/api/types";
-import { PROGRESS_EVENTS, TERMINAL_EVENTS } from "../src/hooks/useAskLecture";
+import { PROGRESS_EVENTS, TERMINAL_EVENTS } from "../src/hooks/useJobEvents";
 import { FakeEventSource } from "./fakeEventSource";
 import { LECTURE } from "./fixtures";
 import { serveFrame } from "./msw/frame";

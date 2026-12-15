@@ -565,6 +565,194 @@ export interface paths {
         patch: operations["tick_rubric_attempts__attempt_id__rubric_patch"];
         trace?: never;
     };
+    "/courses/{course_id}/mock-exams/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate Mock Exam
+         * @description Enqueue a job that writes a mock exam from the course's confirmed template.
+         *
+         *     Raises:
+         *         HTTPException: 404 unknown course, 422 no template or an unconfirmed one.
+         *         JobActive: A mock exam for this course is already being generated (409).
+         *         AIServiceUnavailable: The AI service is down (503).
+         *         QueueFull: The queue is full (429).
+         */
+        post: operations["generate_mock_exam_courses__course_id__mock_exams_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/{course_id}/mock-exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Mock Exams
+         * @description List a course's mock exams newest first, with their attempt history in numbers.
+         */
+        get: operations["list_mock_exams_courses__course_id__mock_exams_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mock-exams/{exam_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Mock Exam
+         * @description Return a mock exam as shown while taking it: no key, solution or rubric.
+         */
+        get: operations["read_mock_exam_mock_exams__exam_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Mock Exam
+         * @description Delete a mock exam with its questions and attempts.
+         */
+        delete: operations["delete_mock_exam_mock_exams__exam_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mock-exams/{exam_id}/questions/{question_id}/parts/{part_id}/save-to-practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Part To Practice
+         * @description Copy one top-level part of a mock exam question into the course's practice questions.
+         *
+         *     Raises:
+         *         HTTPException: 404 unknown exam, a question of another exam, or an unknown part.
+         *         QuestionInvalid: 422 when a grounding names a lecture outside the course.
+         */
+        post: operations["save_part_to_practice_mock_exams__exam_id__questions__question_id__parts__part_id__save_to_practice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mock-exams/{exam_id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Attempts
+         * @description List a mock exam's attempts newest first.
+         */
+        get: operations["list_attempts_mock_exams__exam_id__attempts_get"];
+        put?: never;
+        /**
+         * Start Attempt
+         * @description Start an attempt: the server records when it began, and the exam comes back without keys.
+         */
+        post: operations["start_attempt_mock_exams__exam_id__attempts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mock-exam-attempts/{attempt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Attempt
+         * @description Return an attempt; its results, with every key, only once it is submitted.
+         */
+        get: operations["read_attempt_mock_exam_attempts__attempt_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mock-exam-attempts/{attempt_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Attempt
+         * @description Grade every question, cap the total, and reveal every key.
+         *
+         *     Rubric parts earn 0 until their ticks are saved with ``PATCH .../rubric``.
+         *
+         *     Raises:
+         *         HTTPException: 404 unknown attempt, 409 already submitted, 422 unknown question.
+         *         GradingError: 422 when an answer names an unknown part or does not fit its part.
+         */
+        post: operations["submit_attempt_mock_exam_attempts__attempt_id__submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mock-exam-attempts/{attempt_id}/rubric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Tick Rubric
+         * @description Save one question's ticked rubric items, regrade it and recompute the scores.
+         *
+         *     Raises:
+         *         HTTPException: 404 unknown attempt, 409 not yet submitted, 422 unknown question.
+         *         GradingError: 422 when a part is unknown or not a rubric part, or an item is unknown.
+         */
+        patch: operations["tick_rubric_mock_exam_attempts__attempt_id__rubric_patch"];
+        trace?: never;
+    };
     "/jobs": {
         parameters: {
             query?: never;
@@ -751,10 +939,13 @@ export interface components {
         };
         /**
          * AnswerMode
-         * @description Which AI endpoint a request went to: lecture excerpts, general knowledge or a template.
+         * @description Which AI endpoint a request went to.
+         *
+         *     Lecture excerpts, general knowledge, template extraction, writing one mock exam question,
+         *     or solving a mock exam question's parts independently.
          * @enum {string}
          */
-        AnswerMode: "lecture" | "general" | "template";
+        AnswerMode: "lecture" | "general" | "template" | "exam_question" | "exam_solve";
         /**
          * AnswerSaved
          * @description The job's answer was saved. The ask pipeline also records its citation counts.
@@ -1069,6 +1260,27 @@ export interface components {
             ignore_whitespace: boolean;
         };
         /**
+         * ExamAttemptStatus
+         * @description An attempt is taken, then submitted once; only a submitted attempt has a score.
+         * @enum {string}
+         */
+        ExamAttemptStatus: "in_progress" | "submitted";
+        /**
+         * ExamPlanBuilt
+         * @description The mock exam generator ordered the template's ``total_questions`` questions.
+         */
+        ExamPlanBuilt: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "exam_plan_built";
+            /** Total Questions */
+            total_questions: number;
+            /** Template Id */
+            template_id: number;
+        };
+        /**
          * ExamTemplatePublic
          * @description An exam template as returned by the API, with its total points before the cap.
          */
@@ -1147,6 +1359,25 @@ export interface components {
          * @enum {string}
          */
         ExamTerm: "sem_a_moed_a" | "sem_a_moed_b" | "sem_a_moed_c" | "sem_b_moed_a" | "sem_b_moed_b" | "sem_b_moed_c" | "summer_moed_a" | "summer_moed_b";
+        /**
+         * ExamWarning
+         * @description One change the generator made to the template, shown with the exam.
+         */
+        ExamWarning: {
+            code: components["schemas"]["ExamWarningCode"];
+            /** Question Id */
+            question_id: string;
+            /** Part Id */
+            part_id?: string | null;
+            /** Detail */
+            detail: string;
+        };
+        /**
+         * ExamWarningCode
+         * @description Why a mock exam differs from its template.
+         * @enum {string}
+         */
+        ExamWarningCode: "part_dropped_double_solve" | "question_dropped_verification" | "question_skipped_parent_failed" | "cap_adjusted";
         /**
          * ExtractTemplateInput
          * @description What an extract-template job was asked. The course is the job's own ``course_id``.
@@ -1270,6 +1501,51 @@ export interface components {
             answer: string;
         };
         /**
+         * GenerateMockExamInput
+         * @description What a mock exam job was asked: an optional title (numbered by default).
+         */
+        GenerateMockExamInput: {
+            /** Title */
+            title?: string | null;
+        };
+        /**
+         * GenerateMockExamJobPublic
+         * @description A mock exam generation job.
+         */
+        GenerateMockExamJobPublic: {
+            /** Id */
+            id: number;
+            status: components["schemas"]["JobStatus"];
+            /** Course Id */
+            course_id: number | null;
+            /** Attempt */
+            attempt: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "generate_mock_exam";
+            input: components["schemas"]["GenerateMockExamInput"];
+            result: components["schemas"]["GenerateMockExamResult"] | null;
+        };
+        /**
+         * GenerateMockExamResult
+         * @description The mock exam a generation saved.
+         */
+        GenerateMockExamResult: {
+            /** Mock Exam Id */
+            mock_exam_id: number;
+        };
+        /**
          * GradingErrorCode
          * @description What is wrong with one part's answer.
          * @enum {string}
@@ -1361,7 +1637,7 @@ export interface components {
              */
             at: string;
             /** Data */
-            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["MaterialsLoaded"] | components["schemas"]["TemplateSaved"] | components["schemas"]["JobFailed"];
+            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["MaterialsLoaded"] | components["schemas"]["TemplateSaved"] | components["schemas"]["ExamPlanBuilt"] | components["schemas"]["QuestionStarted"] | components["schemas"]["QuestionRetried"] | components["schemas"]["QuestionVerified"] | components["schemas"]["QuestionDropped"] | components["schemas"]["MockExamSaved"] | components["schemas"]["JobFailed"];
         };
         /**
          * JobFailed
@@ -1380,7 +1656,7 @@ export interface components {
          * @description What a job runs.
          * @enum {string}
          */
-        JobKind: "general_answer" | "ask_lecture" | "extract_template";
+        JobKind: "general_answer" | "ask_lecture" | "extract_template" | "generate_mock_exam";
         /**
          * JobStatus
          * @description Lifecycle of a job: queued, then running, then done or failed.
@@ -1584,6 +1860,210 @@ export interface components {
              * @default true
              */
             display: boolean;
+        };
+        /**
+         * MockExamAttemptDetail
+         * @description An attempt with its exam; answers, results and topic scores appear once submitted.
+         */
+        MockExamAttemptDetail: {
+            /** Id */
+            id: number;
+            /** Mock Exam Id */
+            mock_exam_id: number;
+            status: components["schemas"]["ExamAttemptStatus"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Submitted At */
+            submitted_at: string | null;
+            /** Earned Points */
+            earned_points: number | null;
+            /** Capped Points */
+            capped_points: number | null;
+            /** Max Points */
+            max_points: number;
+            exam: components["schemas"]["MockExamPublic"];
+            /** Answers */
+            answers: {
+                [key: string]: (components["schemas"]["ChoiceAnswer"] | components["schemas"]["FinalAnswer"] | components["schemas"]["RubricAnswer"])[];
+            };
+            /** Question Results */
+            question_results: components["schemas"]["QuestionGradeResult"][];
+            /** Topic Scores */
+            topic_scores: components["schemas"]["TopicScore"][];
+        };
+        /**
+         * MockExamAttemptSummary
+         * @description An attempt in its exam's list.
+         */
+        MockExamAttemptSummary: {
+            /** Id */
+            id: number;
+            /** Mock Exam Id */
+            mock_exam_id: number;
+            status: components["schemas"]["ExamAttemptStatus"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Submitted At */
+            submitted_at: string | null;
+            /** Earned Points */
+            earned_points: number | null;
+            /** Capped Points */
+            capped_points: number | null;
+            /** Max Points */
+            max_points: number;
+        };
+        /**
+         * MockExamGenerate
+         * @description POST /courses/{id}/mock-exams/generate body: an optional custom title.
+         */
+        MockExamGenerate: {
+            /** Title */
+            title?: string | null;
+        };
+        /**
+         * MockExamPublic
+         * @description A whole mock exam as shown while taking it, keys stripped.
+         */
+        MockExamPublic: {
+            /** Id */
+            id: number;
+            /** Course Id */
+            course_id: number;
+            /** Template Id */
+            template_id: number | null;
+            /** Title */
+            title: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Total Points */
+            total_points: number;
+            /** Cap Points */
+            cap_points: number;
+            /** Rules */
+            rules: string[];
+            /** Warnings */
+            warnings: components["schemas"]["ExamWarning"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Questions */
+            questions: components["schemas"]["MockExamQuestionPublic"][];
+        };
+        /**
+         * MockExamQuestionPublic
+         * @description A question as shown while taking the exam: no key, explanation, solution or rubric.
+         *
+         *     ``stimuli`` are the question's own; ``shared_stimuli`` are those of the earlier question it
+         *     builds on (empty when it builds on none).
+         */
+        MockExamQuestionPublic: {
+            /** Id */
+            id: number;
+            /** Position */
+            position: number;
+            /** Template Question Id */
+            template_question_id: string;
+            /** Prompt */
+            prompt: string;
+            /** Topic */
+            topic: string;
+            /** Choose K */
+            choose_k: number | null;
+            choice_mode: components["schemas"]["ChoiceMode"];
+            /** Shared Stimulus From Id */
+            shared_stimulus_from_id: number | null;
+            /** Shared Stimulus From Position */
+            shared_stimulus_from_position: number | null;
+            /** Points */
+            points: number;
+            /** Stimuli */
+            stimuli: (components["schemas"]["TextStimulus"] | components["schemas"]["TableStimulus"] | components["schemas"]["GraphStimulus"] | components["schemas"]["StringStimulus"] | components["schemas"]["MathStimulus"])[];
+            /** Shared Stimuli */
+            shared_stimuli: (components["schemas"]["TextStimulus"] | components["schemas"]["TableStimulus"] | components["schemas"]["GraphStimulus"] | components["schemas"]["StringStimulus"] | components["schemas"]["MathStimulus"])[];
+            /** Parts */
+            parts: components["schemas"]["PartPublic"][];
+        };
+        /**
+         * MockExamRubricBody
+         * @description PATCH /mock-exam-attempts/{id}/rubric body: one question's ticked rubric items.
+         */
+        MockExamRubricBody: {
+            /** Question Id */
+            question_id: number;
+            /** Rubric */
+            rubric: components["schemas"]["RubricAnswer"][];
+        };
+        /**
+         * MockExamSaved
+         * @description The mock exam was saved with ``questions_saved`` of the template's questions.
+         */
+        MockExamSaved: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "mock_exam_saved";
+            /** Mock Exam Id */
+            mock_exam_id: number;
+            /** Questions Saved */
+            questions_saved: number;
+            /** Questions Total */
+            questions_total: number;
+            /** Warnings */
+            warnings: number;
+        };
+        /**
+         * MockExamSubmitBody
+         * @description POST /mock-exam-attempts/{id}/submit body: choice and final answers per question id.
+         *
+         *     A question or part left out scores 0. Rubric parts are ticked after the result is shown.
+         */
+        MockExamSubmitBody: {
+            /** Answers */
+            answers?: {
+                [key: string]: (components["schemas"]["ChoiceAnswer"] | components["schemas"]["FinalAnswer"])[];
+            };
+        };
+        /**
+         * MockExamSummary
+         * @description A mock exam in its course's list, with its attempt history in numbers.
+         */
+        MockExamSummary: {
+            /** Id */
+            id: number;
+            /** Course Id */
+            course_id: number;
+            /** Title */
+            title: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Total Points */
+            total_points: number;
+            /** Cap Points */
+            cap_points: number;
+            /** Question Count */
+            question_count: number;
+            /** Warning Count */
+            warning_count: number;
+            /** Attempt Count */
+            attempt_count: number;
+            /** Best Capped Points */
+            best_capped_points: number | null;
+            /** Active Attempt Id */
+            active_attempt_id: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * NumberFinalKey
@@ -1823,6 +2303,45 @@ export interface components {
             source_quote: string | null;
         };
         /**
+         * QuestionDropped
+         * @description A question is left out of the mock exam.
+         */
+        QuestionDropped: {
+            /** Index */
+            index: number;
+            /** Total */
+            total: number;
+            /** Question Id */
+            question_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "question_dropped";
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * QuestionGradeResult
+         * @description How one question of a submitted attempt was graded, revealing every part's key.
+         */
+        QuestionGradeResult: {
+            /** Question Id */
+            question_id: number;
+            /** Position */
+            position: number;
+            /** Topic */
+            topic: string;
+            /** Correct */
+            correct: boolean;
+            /** Earned Points */
+            earned_points: number;
+            /** Max Points */
+            max_points: number;
+            /** Part Results */
+            part_results: components["schemas"]["PartResult"][];
+        };
+        /**
          * QuestionPublic
          * @description Question as shown while practising.
          *
@@ -1856,6 +2375,69 @@ export interface components {
             stimuli: (components["schemas"]["TextStimulus"] | components["schemas"]["TableStimulus"] | components["schemas"]["GraphStimulus"] | components["schemas"]["StringStimulus"] | components["schemas"]["MathStimulus"])[];
             /** Parts */
             parts: components["schemas"]["PartPublic"][];
+        };
+        /**
+         * QuestionRetried
+         * @description A generated question failed a check and is written again with the reason as feedback.
+         */
+        QuestionRetried: {
+            /** Index */
+            index: number;
+            /** Total */
+            total: number;
+            /** Question Id */
+            question_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "question_retried";
+            /** Retry */
+            retry: number;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * QuestionStarted
+         * @description The generator started writing one template question.
+         */
+        QuestionStarted: {
+            /** Index */
+            index: number;
+            /** Total */
+            total: number;
+            /** Question Id */
+            question_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "question_started";
+            /** Topic */
+            topic: string;
+        };
+        /**
+         * QuestionVerified
+         * @description A generated question passed every check: solver parts, double-solved parts, citations.
+         */
+        QuestionVerified: {
+            /** Index */
+            index: number;
+            /** Total */
+            total: number;
+            /** Question Id */
+            question_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "question_verified";
+            /** Solver Parts */
+            solver_parts: number;
+            /** Double Solved Parts */
+            double_solved_parts: number;
+            /** Citations */
+            citations: number;
         };
         /**
          * Queued
@@ -1892,8 +2474,8 @@ export interface components {
          */
         RubricAnswer: {
             /**
-             * Answer Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             answer_type: "rubric";
             /** Part Id */
@@ -2216,6 +2798,18 @@ export interface components {
             kind: "text";
             /** Body */
             body: string;
+        };
+        /**
+         * TopicScore
+         * @description Points earned and possible on one topic, over the questions that teach it.
+         */
+        TopicScore: {
+            /** Topic */
+            topic: string;
+            /** Earned Points */
+            earned_points: number;
+            /** Max Points */
+            max_points: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -3170,7 +3764,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"];
                 };
             };
             /** @description Not Found */
@@ -3477,6 +4071,422 @@ export interface operations {
             };
         };
     };
+    generate_mock_exam_courses__course_id__mock_exams_generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MockExamGenerate"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_mock_exams_courses__course_id__mock_exams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockExamSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_mock_exam_mock_exams__exam_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockExamPublic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_mock_exam_mock_exams__exam_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_part_to_practice_mock_exams__exam_id__questions__question_id__parts__part_id__save_to_practice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+                question_id: number;
+                part_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionPublic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_attempts_mock_exams__exam_id__attempts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockExamAttemptSummary"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_attempt_mock_exams__exam_id__attempts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockExamAttemptDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_attempt_mock_exam_attempts__attempt_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockExamAttemptDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_attempt_mock_exam_attempts__attempt_id__submit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MockExamSubmitBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockExamAttemptDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradingProblemBody"];
+                };
+            };
+        };
+    };
+    tick_rubric_mock_exam_attempts__attempt_id__rubric_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MockExamRubricBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockExamAttemptDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradingProblemBody"];
+                };
+            };
+        };
+    };
     list_jobs_jobs_get: {
         parameters: {
             query?: {
@@ -3498,7 +4508,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"])[];
+                    "application/json": (components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"])[];
                 };
             };
             /** @description Validation Error */
@@ -3531,7 +4541,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"];
                 };
             };
             /** @description Validation Error */
@@ -3576,7 +4586,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"];
                 };
             };
             /** @description Validation Error */
@@ -3644,7 +4654,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"];
                 };
             };
             /** @description Not Found */

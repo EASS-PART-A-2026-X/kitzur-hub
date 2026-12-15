@@ -1,6 +1,5 @@
 """POST /answer/lecture: the NDJSON contract and citation grounding, run with fake models."""
 
-import json
 from collections.abc import AsyncIterator
 
 import pytest
@@ -10,12 +9,13 @@ from kitzur_contracts.limits import MAX_SEGMENTS
 from pydantic import TypeAdapter
 from pydantic_ai.exceptions import ContentFilterError
 from pydantic_ai.messages import ModelMessage
-from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
+from pydantic_ai.models.function import AgentInfo, DeltaToolCalls, FunctionModel
 
 from app import messages
 from app.agents.lecture import lecture_agent
 from app.prompts import OFFLINE_UNSUPPORTED_MARKER, lecture_prompt
 from app.settings import build_model_settings, resolve_model_name
+from tests.helpers import failing_model, kinds, scripted, stream_events
 
 EVENTS = TypeAdapter(LectureStreamEvent)
 SEGMENTS = [
@@ -35,46 +35,9 @@ SUPPORTED = {
 HALLUCINATED = {**SUPPORTED, "citations": [{"segment_ref": "S99", "quote": "לא נאמר"}]}
 
 
-def scripted(*outputs: dict) -> FunctionModel:
-    """Build a streaming fake model that returns the given outputs, one per request.
-
-    Args:
-        *outputs: The output tool arguments for each successive model request.
-
-    Returns:
-        A ``FunctionModel`` that streams each output as several JSON chunks.
-    """
-    queue = list(outputs)
-
-    async def stream(
-        _messages: list[ModelMessage], info: AgentInfo
-    ) -> AsyncIterator[DeltaToolCalls]:
-        """Stream the next scripted output as output tool call deltas."""
-        args = json.dumps(queue.pop(0), ensure_ascii=False)
-        yield {0: DeltaToolCall(name=info.output_tools[0].name)}
-        for start in range(0, len(args), 10):
-            yield {0: DeltaToolCall(json_args=args[start : start + 10])}
-
-    return FunctionModel(stream_function=stream)
-
-
 def events(client: TestClient, body: dict) -> list[dict]:
-    """Post a lecture question and return every stream event, validated against the contract.
-
-    Args:
-        client: Test client for the AI service.
-        body: The request body.
-
-    Returns:
-        The decoded events in stream order.
-    """
-    response = client.post("/answer/lecture", json=body)
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("application/x-ndjson")
-    lines = response.text.splitlines()
-    for raw in lines:
-        EVENTS.validate_json(raw)
-    return [json.loads(raw) for raw in lines]
+    """Post a lecture question and return its decoded events."""
+    return stream_events(client, "/answer/lecture", body, EVENTS)
 
 
 def ask(question: str = "מה דוקר עושה?") -> dict:
@@ -172,6 +135,18 @@ def test_retry_event_is_kept_when_the_retry_call_fails(client: TestClient) -> No
     assert stream_events[-1] == {"type": "error", "detail": messages.RUN_FAILED, "code": "provider"}
 
 
+def test_schema_rejection_is_a_validator_retry(client: TestClient) -> None:
+    """An answer the contract model rejects is reported as a retry with the validation error."""
+    with lecture_agent.override(model=scripted({"answer": "חסר"}, SUPPORTED)):
+        stream = events(client, ask())
+
+    assert kinds(stream) == ["started", "validator_retry", "result"]
+    retry = next(e for e in stream if e["type"] == "validator_retry")
+    assert retry["retry"] == 1
+    assert retry["reason"].startswith("supported: ")
+    assert stream[-1]["citations"] == SUPPORTED["citations"]
+
+
 def test_invented_quote_triggers_one_validator_retry(client: TestClient) -> None:
     """A quote the excerpt does not contain is retried once, and the second answer wins."""
     invented = {
@@ -226,15 +201,7 @@ def test_long_quotes_and_extra_citations_are_trimmed_not_retried(client: TestCli
 
 def test_filtered_or_garbled_response_is_a_provider_error(client: TestClient) -> None:
     """A model fault that is not a spent retry is reported as provider, so the job may retry."""
-
-    async def stream(
-        _messages: list[ModelMessage], _info: AgentInfo
-    ) -> AsyncIterator[DeltaToolCalls]:
-        """Fail like a provider that filtered the response."""
-        raise ContentFilterError("content filtered")
-        yield {}
-
-    with lecture_agent.override(model=FunctionModel(stream_function=stream)):
+    with lecture_agent.override(model=failing_model(ContentFilterError("content filtered"))):
         stream_events = events(client, ask())
 
     assert stream_events[-1] == {

@@ -162,8 +162,8 @@ describe("Materials page", () => {
     expect(screen.getByText(/זוהו 3 איורים ב-PDF/)).toBeInTheDocument();
   });
 
-  it("shows no date tag or image notice on a plain syllabus", async () => {
-    serveMaterials([{ ...MATERIAL, image_count: 0 }]);
+  it("shows no date tag or image notice on a syllabus, even one with images", async () => {
+    serveMaterials([{ ...MATERIAL, image_count: 3 }]);
     renderRoute("/courses/1/materials");
     await screen.findByText("syllabus.pdf");
     expect(screen.queryByText(/איורים/)).toBeNull();
@@ -188,5 +188,36 @@ describe("Materials page", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "שמירה" }));
     await waitFor(() => expect(patched).toEqual({ exam_year: 2025, exam_term: null }));
     expect(await screen.findByText("מועד המבחן נשמר.")).toBeInTheDocument();
+  });
+
+  it("shows a rejected exam year under its input", async () => {
+    serveMaterials([{ ...MATERIAL, kind: "past_exam", filename: "exam.pdf" }]);
+    server.use(
+      http.patch(apiUrl("/materials/3"), () =>
+        HttpResponse.json(
+          {
+            detail: [
+              {
+                type: "less_than_equal",
+                loc: ["body", "exam_year"],
+                msg: "Input should be less than or equal to 2100",
+                ctx: { le: 2100 },
+              },
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderRoute("/courses/1/materials");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "עריכת מועד המבחן: exam.pdf" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    const year = within(dialog).getByLabelText("שנת המבחן");
+    await userEvent.type(year, "2025");
+    await userEvent.click(within(dialog).getByRole("button", { name: "שמירה" }));
+    await waitFor(() => expect(year).toHaveAttribute("aria-invalid", "true"));
+    expect(dialog).toBeInTheDocument();
   });
 });

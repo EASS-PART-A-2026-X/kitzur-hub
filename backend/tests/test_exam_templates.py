@@ -6,13 +6,14 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import Response
+from kitzur_contracts.enums import ExamTerm
 from sqlalchemy import Engine
 from sqlmodel import Session, select
 
 from app.events import JobEventType
 from app.models.exam_template import ExamTemplate
 from app.models.job import JobEvent
-from app.models.material import ExamTerm, Material, MaterialKind, order_past_exams
+from app.models.material import Material, MaterialKind, order_past_exams
 from tests.ask_helpers import FakeAI
 from tests.conftest import COURSE
 from tests.fake_ai import refused, use_ai
@@ -142,6 +143,16 @@ def test_order_past_exams_newest_first() -> None:
         material(7, None, None, day=2),
     ]
     assert [m.id for m in order_past_exams(rows)] == [3, 5, 1, 6, 4, 2, 7]
+
+
+def test_undated_exam_term_does_not_order_it() -> None:
+    """Without a year a term says nothing about age: undated exams order by upload time."""
+    rows = [
+        material(1, None, ExamTerm.SUMMER_MOED_B, day=1),
+        material(2, None, ExamTerm.SEM_A_MOED_A, day=5),
+        material(3, None, None, day=3),
+    ]
+    assert [m.id for m in order_past_exams(rows)] == [2, 3, 1]
 
 
 def test_template_crud(client: TestClient, course_id: int) -> None:

@@ -2,30 +2,20 @@
 
 from kitzur_contracts.templates import ExamTemplateSpec
 from pydantic_ai import Agent
-from pydantic_ai.models import Model
-from pydantic_ai.models.function import FunctionModel
 
 from app import prompts
-from app.offline import offline_template_respond, offline_template_stream
-from app.settings import OFFLINE_MODEL, TEMPLATE_MAX_TOKENS, build_model_settings, get_settings
+from app.offline import offline_model, offline_template_args
+from app.settings import TEMPLATE_MAX_TOKENS, build_model_settings, get_settings
 
 # Developer note: the output type is the contract model itself, so every template invariant
 # (point sums, solver formats, shared stimulus order, the cap) is checked by Pydantic AI and a
-# broken template is sent back to the model once, with the validation errors.
-_template_model: Model | str = (
-    FunctionModel(
-        offline_template_respond,
-        stream_function=offline_template_stream,
-        model_name=OFFLINE_MODEL,
-    )
-    if get_settings().ai_model == OFFLINE_MODEL
-    else get_settings().ai_model
-)
-
-TEMPLATE_RETRIES = 1
+# broken template is sent back to the model, with the validation errors, up to TEMPLATE_RETRIES
+# times.
+# Two retries: a long exam often breaks one point sum, and fixing it can break another.
+TEMPLATE_RETRIES = 2
 
 template_agent = Agent(
-    _template_model,
+    offline_model(offline_template_args),
     output_type=ExamTemplateSpec,
     instructions=prompts.TEMPLATE_INSTRUCTIONS,
     retries=TEMPLATE_RETRIES,

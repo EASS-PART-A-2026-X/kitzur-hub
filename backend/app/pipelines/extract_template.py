@@ -1,7 +1,7 @@
 """The extract-template pipeline: read a course's past exams, newest first, and save a template."""
 
-from kitzur_contracts.ai_stream import Progress, Started, ValidatorRetry
 from kitzur_contracts.enums import AnswerMode
+from kitzur_contracts.limits import TEMPLATE_EXAM_TEXT_MAX, TEMPLATE_EXTRACT_MAX_EXAMS
 from kitzur_contracts.template_stream import (
     TemplateExtractExam,
     TemplateExtractRequest,
@@ -12,27 +12,18 @@ from sqlmodel import Session, select
 
 from app import messages
 from app.ai_client import AIServiceBadOutput, AIServiceUnavailable
-from app.events import (
-    AIRequestSent,
-    CharsReceived,
-    FailureReason,
-    MaterialsLoaded,
-    TemplateSaved,
-    ValidatorRetried,
-)
+from app.events import FailureReason, MaterialsLoaded, TemplateSaved
 from app.job_payloads import ExtractTemplateResult
 from app.models.common import saved_id
 from app.models.course import Course
 from app.models.exam_template import ExamTemplate
-from app.models.material import Material, MaterialKind, order_past_exams
+from app.models.material import Material, list_past_exams
+from app.pipelines.ai_stream import relay_ai_stream
 from app.pipelines.registry import Context, JobError, PipelineResult
-from app.queue.transitions import OnCommit
+from app.queue.transitions import OnCommit, SavedCompletion
 
 # The newest exam defines the structure; older ones only inform topics and patterns.
-MAX_EXAMS_FOR_TEMPLATE = 3
 EXAM_WEIGHTS = (1.0, 0.5, 0.25)
-# Long enough that an 18-page exam with worked solutions is read to the end.
-NEWEST_EXAM_MAX_CHARS = 60_000
 # Older exams only add topic and pattern hints, so a condensed excerpt is enough.
 OLDER_EXAM_MAX_CHARS = 12_000
 
@@ -42,7 +33,7 @@ def _request(course_name: str, exams: list[Material]) -> TemplateExtractRequest:
 
     Args:
         course_name: The course's display name.
-        exams: Past exams, newest first, at most ``MAX_EXAMS_FOR_TEMPLATE``.
+        exams: Past exams, newest first, at most ``TEMPLATE_EXTRACT_MAX_EXAMS``.
 
     Returns:
         The request body for ``/templates/extract``.
@@ -56,7 +47,7 @@ def _request(course_name: str, exams: list[Material]) -> TemplateExtractRequest:
                 exam_year=exam.exam_year,
                 exam_term=exam.exam_term,
                 weight=weight,
-                text=exam.text[: NEWEST_EXAM_MAX_CHARS if index == 0 else OLDER_EXAM_MAX_CHARS],
+                text=exam.text[: TEMPLATE_EXAM_TEXT_MAX if index == 0 else OLDER_EXAM_MAX_CHARS],
             )
             for index, (exam, weight) in enumerate(zip(exams, EXAM_WEIGHTS, strict=False))
         ],
@@ -71,7 +62,7 @@ def _load(ctx: Context, course_id: int) -> tuple[str, list[Material]]:
         course_id: The job's course.
 
     Returns:
-        The course name and up to ``MAX_EXAMS_FOR_TEMPLATE`` past exams, newest first.
+        The course name and up to ``TEMPLATE_EXTRACT_MAX_EXAMS`` past exams, newest first.
 
     Raises:
         JobError: The course is gone or has no past exam (not retryable).
@@ -80,15 +71,7 @@ def _load(ctx: Context, course_id: int) -> tuple[str, list[Material]]:
         course = session.get(Course, course_id)
         if course is None:
             raise JobError(FailureReason.CRASH, messages.TEMPLATE_JOB_NO_COURSE, retryable=False)
-        exams = order_past_exams(
-            session.exec(
-                select(Material).where(
-                    Material.course_id == course_id,
-                    Material.kind == MaterialKind.PAST_EXAM,
-                )
-            ).all()
-        )
-        return course.name, exams[:MAX_EXAMS_FOR_TEMPLATE]
+        return course.name, list_past_exams(session, course_id)[:TEMPLATE_EXTRACT_MAX_EXAMS]
 
 
 def _extract(ctx: Context, body: TemplateExtractRequest) -> ExamTemplateSpec:
@@ -106,16 +89,8 @@ def _extract(ctx: Context, body: TemplateExtractRequest) -> ExamTemplateSpec:
     """
     ai = ctx.make_ai()
     try:
-        for item in ai.stream_template_extract(body):
-            match item:
-                case Started():
-                    ctx.event(AIRequestSent(model=item.model, mode=AnswerMode.TEMPLATE))
-                case Progress():
-                    ctx.event(CharsReceived(chars=item.chars))
-                case ValidatorRetry():
-                    ctx.event(ValidatorRetried(retry=item.retry, reason=item.reason))
-                case TemplateResult():
-                    return item.template
+        stream = ai.stream_template_extract(body)
+        return relay_ai_stream(ctx, stream, AnswerMode.TEMPLATE, TemplateResult).template
     except AIServiceUnavailable as exc:
         raise JobError(
             FailureReason.AI_UNAVAILABLE, messages.AI_UNAVAILABLE, retryable=True
@@ -126,8 +101,6 @@ def _extract(ctx: Context, body: TemplateExtractRequest) -> ExamTemplateSpec:
         ) from exc
     finally:
         ai.close()
-    # The AI client already raises on a stream without a result; this keeps the type honest.
-    raise JobError(FailureReason.AI_BAD_OUTPUT, messages.AI_NO_RESULT, retryable=False)
 
 
 def _save_template(
@@ -142,10 +115,15 @@ def _save_template(
         ids: The past exams read, newest first.
 
     Returns:
-        An ``on_commit`` writer that saves the template unconfirmed and returns its id.
+        An ``on_commit`` writer that saves the template unconfirmed and returns its id with
+        the ``template_saved`` event.
     """
+    leaves = [leaf for question in spec.questions for leaf in template_leaf_parts(question.parts)]
+    final = TemplateSaved(
+        questions=len(spec.questions), parts=len(leaves), total_points=template_total_points(spec)
+    )
 
-    def save(session: Session) -> ExtractTemplateResult:
+    def save(session: Session) -> SavedCompletion:
         """Insert or overwrite the template, always unconfirmed, inside the completing commit."""
         row = session.exec(select(ExamTemplate).where(ExamTemplate.course_id == course_id)).first()
         if row is None:
@@ -157,7 +135,8 @@ def _save_template(
         row.updated_at = ctx.clock()
         session.add(row)
         session.flush()
-        return ExtractTemplateResult(template_id=saved_id(row.id, "exam template"))
+        result = ExtractTemplateResult(template_id=saved_id(row.id, "exam template"))
+        return SavedCompletion(result=result, final=final)
 
     return save
 
@@ -167,13 +146,13 @@ def extract_template(ctx: Context) -> PipelineResult:
 
     Developer note: the template is written by ``on_commit``, inside the transaction that
     marks the job done, so a worker that lost its lease never overwrites the template. Its
-    id exists only after that write, so ``on_commit`` returns the job result.
+    id exists only after that write, so ``on_commit`` returns the job result and final event.
 
     Args:
         ctx: Pipeline execution context; the course is the job's ``course_id``.
 
     Returns:
-        The ``template_saved`` event and the writer that saves the template.
+        The writer that saves the template and names it.
 
     Raises:
         JobError: The job has no course or past exam, or the AI call failed.
@@ -187,13 +166,6 @@ def extract_template(ctx: Context) -> PipelineResult:
     ids = [saved_id(exam.id, "material") for exam in exams]
     ctx.event(MaterialsLoaded(exams=len(exams), newest_material_id=ids[0]))
     spec = _extract(ctx, _request(course_name, exams))
-    leaves = [leaf for question in spec.questions for leaf in template_leaf_parts(question.parts)]
     return PipelineResult(
-        result=None,
-        final=TemplateSaved(
-            questions=len(spec.questions),
-            parts=len(leaves),
-            total_points=template_total_points(spec),
-        ),
-        on_commit=_save_template(ctx, course_id, spec, ids),
+        result=None, final=None, on_commit=_save_template(ctx, course_id, spec, ids)
     )

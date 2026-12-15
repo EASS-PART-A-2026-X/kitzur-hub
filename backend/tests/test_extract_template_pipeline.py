@@ -5,6 +5,8 @@ from collections.abc import Callable
 
 import httpx
 import pytest
+from kitzur_contracts.enums import ExamTerm
+from kitzur_contracts.limits import TEMPLATE_EXAM_TEXT_MAX
 from kitzur_contracts.templates import ExamTemplateSpec
 from sqlalchemy import Engine
 from sqlmodel import Session, select
@@ -14,10 +16,9 @@ from app.job_payloads import ExtractTemplateInput
 from app.models.course import Course
 from app.models.exam_template import ExamTemplate
 from app.models.job import Job, JobKind, JobStatus
-from app.models.material import ExamTerm, Material, MaterialKind
+from app.models.material import Material, MaterialKind
 from app.pipelines.extract_template import (
     EXAM_WEIGHTS,
-    NEWEST_EXAM_MAX_CHARS,
     OLDER_EXAM_MAX_CHARS,
     extract_template,
 )
@@ -46,7 +47,7 @@ LEASE_SECONDS = 60
 TIMEOUT_SECONDS = 120
 COURSE_NAME = "אלגוריתמים 1"
 # Longer than both caps, so the test sees where each exam is cut.
-LONG_TEXT_CHARS = NEWEST_EXAM_MAX_CHARS + 1000
+LONG_TEXT_CHARS = TEMPLATE_EXAM_TEXT_MAX + 1000
 
 
 def _course(engine: Engine) -> int:
@@ -167,7 +168,7 @@ def test_exams_go_newest_first_with_weights_and_caps(engine: Engine) -> None:
     assert [e["material_id"] for e in exams] == [newest, middle, oldest]
     assert tuple(e["weight"] for e in exams) == EXAM_WEIGHTS
     assert [len(e["text"]) for e in exams] == [
-        NEWEST_EXAM_MAX_CHARS,
+        TEMPLATE_EXAM_TEXT_MAX,
         OLDER_EXAM_MAX_CHARS,
         OLDER_EXAM_MAX_CHARS,
     ]

@@ -1,10 +1,10 @@
 /**
- * Live progress of an "ask the lecture" job, built only from measured job events.
+ * Live progress of any background job, built only from measured job events.
  */
 import { Group, Loader, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { ANSWER_MODE, JOB_EVENT_TYPE } from "../api/generated";
-import type { JobProgress, JobStep } from "../hooks/useAskLecture";
+import { JOB_EVENT_TYPE } from "../api/generated";
+import type { JobProgress, JobStep } from "../hooks/useJobEvents";
 
 /** Translation function. */
 type Translate = ReturnType<typeof useTranslation>["t"];
@@ -22,37 +22,43 @@ export type DescribeStep = (step: JobStep, t: Translate) => string;
 export function stepText(step: JobStep, t: Translate): string {
   switch (step.type) {
     case JOB_EVENT_TYPE.QUEUED:
-      return t("ask.progress.queued", { position: step.position });
+      return t("jobs.progress.queued", { position: step.position });
     case JOB_EVENT_TYPE.ATTEMPT_STARTED:
-      return t("ask.progress.attempt_started");
+      return t("jobs.progress.attemptStarted");
     case JOB_EVENT_TYPE.SEGMENTS_RETRIEVED:
       return step.segments === 0
-        ? t("ask.progress.noSegments")
-        : t("ask.progress.segments", { segments: step.segments, lectures: step.lectures });
+        ? t("jobs.progress.noSegments")
+        : t("jobs.progress.segments", { segments: step.segments, lectures: step.lectures });
     case JOB_EVENT_TYPE.AI_REQUEST_SENT:
-      return t(
-        step.mode === ANSWER_MODE.GENERAL
-          ? "ask.progress.requestGeneral"
-          : "ask.progress.requestLecture",
-      );
+      return t(`jobs.progress.request.${step.mode}`);
     case JOB_EVENT_TYPE.CHARS_RECEIVED:
-      return t("ask.progress.chars", { count: step.chars });
+      return t("jobs.progress.chars", { count: step.chars });
     case JOB_EVENT_TYPE.VALIDATOR_RETRY:
-      return t("ask.progress.validatorRetry", { retry: step.retry });
+      return t("jobs.progress.validatorRetry", { retry: step.retry });
     case JOB_EVENT_TYPE.RETRY_SCHEDULED:
-      return t("ask.progress.retryScheduled");
+      return t("jobs.progress.retryScheduled");
     case JOB_EVENT_TYPE.LEASE_EXPIRED:
-      return t("ask.progress.leaseExpired");
+      return t("jobs.progress.leaseExpired");
     case JOB_EVENT_TYPE.MATERIALS_LOADED:
-      return t("ask.progress.materialsLoaded", { count: step.exams });
+      return t("jobs.progress.materialsLoaded", { count: step.exams });
+    case JOB_EVENT_TYPE.EXAM_PLAN_BUILT:
+      return t("jobs.progress.examPlanBuilt", { count: step.total_questions });
+    case JOB_EVENT_TYPE.QUESTION_STARTED:
+      return t("jobs.progress.questionStarted", { index: step.index, total: step.total });
+    case JOB_EVENT_TYPE.QUESTION_RETRIED:
+      return t("jobs.progress.questionRetried", { index: step.index });
+    case JOB_EVENT_TYPE.QUESTION_VERIFIED:
+      return t("jobs.progress.questionVerified", { index: step.index, total: step.total });
+    case JOB_EVENT_TYPE.QUESTION_DROPPED:
+      return t("jobs.progress.questionDropped", { index: step.index });
   }
 }
 
 interface JobProgressCardProps {
   progress: JobProgress;
-  /** The card's heading; the ask page's when not given. */
-  title?: string;
-  /** How a step reads; the ask page's wording when not given. */
+  /** The card's heading, naming what the job produces. */
+  title: string;
+  /** How a step reads; the shared wording when not given. */
   wordStep?: DescribeStep;
 }
 
@@ -60,7 +66,7 @@ interface JobProgressCardProps {
  * Card listing the steps of the job's current attempt. No percentages: the
  * duration of a model call is unknown, so only facts that happened are shown.
  *
- * @param props The job's live progress, and optionally its heading and step wording.
+ * @param props The job's live progress, its heading and optionally its step wording.
  * @returns The card.
  */
 export function JobProgressCard({ progress, title, wordStep = stepText }: JobProgressCardProps) {
@@ -70,16 +76,16 @@ export function JobProgressCard({ progress, title, wordStep = stepText }: JobPro
       <Stack gap="xs">
         <Group gap="xs">
           <Loader size="xs" />
-          <Text fw={500}>{title ?? t("ask.progress.title")}</Text>
+          <Text fw={500}>{title}</Text>
           {progress.attempt > 1 && (
             <Text size="sm" className="kh-muted">
-              {t("ask.progress.attempt", { attempt: progress.attempt })}
+              {t("jobs.progress.attempt", { attempt: progress.attempt })}
             </Text>
           )}
         </Group>
         {progress.attempt > 1 && (
           <Text size="sm" className="kh-error">
-            {t("ask.progress.retryNote")}
+            {t("jobs.progress.retryNote")}
           </Text>
         )}
         <Stack gap={4} component="ol" m={0} ps="md">
