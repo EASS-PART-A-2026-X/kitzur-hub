@@ -13,6 +13,8 @@ interface ExamPartActionsProps {
   /** The part was copied into the practice questions. */
   saved: boolean;
   saving: boolean;
+  /** Another part in the same question is currently being saved. */
+  saveDisabled: boolean;
   onSave: () => void;
 }
 
@@ -47,7 +49,14 @@ function rewatchTargets(part: PracticePart): Rewatch[] {
  * @param props The course, the part and the save state.
  * @returns The action row.
  */
-export function ExamPartActions({ courseId, part, saved, saving, onSave }: ExamPartActionsProps) {
+export function ExamPartActions({
+  courseId,
+  part,
+  saved,
+  saving,
+  saveDisabled,
+  onSave,
+}: ExamPartActionsProps) {
   const { t } = useTranslation();
   return (
     <Group gap="md" className="kh-part-actions">
@@ -55,6 +64,7 @@ export function ExamPartActions({ courseId, part, saved, saving, onSave }: ExamP
         <Link
           key={`${target.lectureId}-${target.segmentIndex}`}
           className="kh-text-action kh-figures"
+          dir="ltr"
           to={ROUTES.lectureSegment(courseId, target.lectureId, target.segmentIndex)}
           aria-label={t("exams.mock.results.rewatchLabel", { time: target.timestamp })}
         >
@@ -69,7 +79,13 @@ export function ExamPartActions({ courseId, part, saved, saving, onSave }: ExamP
           </Link>
         </>
       ) : (
-        <Button variant="default" size="xs" loading={saving} onClick={onSave}>
+        <Button
+          variant="default"
+          size="xs"
+          loading={saving}
+          disabled={saveDisabled}
+          onClick={onSave}
+        >
           {t("exams.mock.results.saveToPractice")}
         </Button>
       )}

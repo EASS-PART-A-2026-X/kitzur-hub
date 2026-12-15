@@ -27,6 +27,7 @@ export interface MockHubCalls {
   starts: number[];
   deletes: number[];
   examReads: number;
+  attemptReads: number[];
 }
 
 /**
@@ -42,7 +43,13 @@ export function serveMockExamHub(
   jobs: GenerateMockExamJob[] = [],
   attemptsByExam: Record<number, MockExamAttemptSummary[]> = {},
 ): MockHubCalls {
-  const calls: MockHubCalls = { generates: 0, starts: [], deletes: [], examReads: 0 };
+  const calls: MockHubCalls = {
+    generates: 0,
+    starts: [],
+    deletes: [],
+    examReads: 0,
+    attemptReads: [],
+  };
   serveExams({ template: TEMPLATE, past_exam_count: 1 }, jobs, exams);
   server.use(
     http.get(apiUrl("/courses/1/mock-exams"), () => {
@@ -64,6 +71,7 @@ export function serveMockExamHub(
     }),
     http.get(apiUrl("/mock-exams/:examId/attempts"), ({ params }) => {
       const examId = Number(params.examId);
+      calls.attemptReads.push(examId);
       return HttpResponse.json(attemptsByExam[examId] ?? []);
     }),
     http.delete(apiUrl("/mock-exams/:examId"), ({ params }) => {
@@ -94,7 +102,7 @@ export interface AttemptCalls {
  */
 export function serveMockExamAttempt(
   current: MockExamAttemptDetail,
-  onSubmit?: (body: MockExamSubmitBody) => Response,
+  onSubmit?: (body: MockExamSubmitBody) => Response | Promise<Response>,
   onRubric?: (body: MockExamRubricBody, prev: MockExamAttemptDetail) => MockExamAttemptDetail,
 ): AttemptCalls {
   const calls: AttemptCalls = { submits: [], rubrics: [], savedParts: [] };

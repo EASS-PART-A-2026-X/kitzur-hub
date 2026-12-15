@@ -4,13 +4,18 @@
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { HttpResponse, http } from "msw";
+import { afterEach, describe, expect, it } from "vitest";
 import type { MockExamAttemptDetail, MockExamRubricBody } from "../src/api/types";
+import { examDraftKey } from "../src/lib/examDraft";
 import { submittedAttempt } from "./mockExamFixtures";
 import { serveMockExamAttempt } from "./msw/mockExams";
+import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 
 const ATTEMPT_ROUTE = "/courses/1/exams/50/attempts/90";
+
+afterEach(() => window.localStorage.clear());
 
 /**
  * Recompute rubric points for question 102 in tests when ticks change.
@@ -106,13 +111,24 @@ describe("Mock exam results", () => {
     expect(await screen.findByText("צברתם 110 נק׳, מעל התקרה")).toBeInTheDocument();
   });
 
-  it("renders rewatch links and flips save-to-practice to a saved badge with practice link", async () => {
+  it("renders rewatch links with dir=ltr, shared stimulus label, h1 landmark, and clears leftover drafts", async () => {
+    window.localStorage.setItem(
+      examDraftKey(90),
+      '{"101":{"p1":{"chosen":null,"value":"15","ticked":[]}}}',
+    );
     const calls = serveMockExamAttempt(submittedAttempt());
     renderRoute(ATTEMPT_ROUTE);
 
-    const q1 = await screen.findByRole("region", { name: "שאלה 1" });
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "מבחן לדוגמה #1" }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(window.localStorage.getItem(examDraftKey(90))).toBeNull());
+    expect(screen.getByText("משותף משאלה 1")).toBeInTheDocument();
+
+    const q1 = screen.getByRole("region", { name: "שאלה 1" });
     const rewatch = within(q1).getByRole("link", { name: "צפייה בהרצאה ב-04:15" });
     expect(rewatch).toHaveTextContent("▶ 04:15");
+    expect(rewatch).toHaveAttribute("dir", "ltr");
     expect(rewatch).toHaveAttribute("href", "/courses/1/lectures/10?seg=7");
 
     const saveButtons = within(q1).getAllByRole("button", { name: "שמור לתרגול" });
@@ -126,5 +142,59 @@ describe("Mock exam results", () => {
       "href",
       "/courses/1/practice",
     );
+  });
+
+  it("applies optimistic rubric tick #2 and uncheck while in flight, and rolls back on error", async () => {
+    let state = submittedAttempt();
+    const patchGate: { release: (res: Response) => void } = { release: () => undefined };
+    serveMockExamAttempt(state);
+    server.use(
+      http.get(apiUrl("/mock-exam-attempts/90"), () => HttpResponse.json(state)),
+      http.patch(apiUrl("/mock-exam-attempts/90/rubric"), async ({ request }) => {
+        const body = (await request.json()) as MockExamRubricBody;
+        return new Promise<Response>((resolve) => {
+          patchGate.release = (res) => {
+            if (res.ok) state = applyRubricTick(body, state);
+            resolve(res);
+          };
+        });
+      }),
+    );
+    renderRoute(ATTEMPT_ROUTE);
+
+    const firstBox = await screen.findByRole("checkbox", { name: /הגדרת תת-בעיה מדויקת/ });
+    const secondBox = screen.getByRole("checkbox", { name: /הוכחת צעד האינדוקציה/ });
+
+    // Tick #1: resolves so result.answered becomes true.
+    await userEvent.click(firstBox);
+    expect(firstBox).toBeChecked();
+    const afterTick1 = applyRubricTick(
+      { question_id: 102, rubric: [{ answer_type: "rubric", part_id: "q2c", ticked: ["r1"] }] },
+      state,
+    );
+    patchGate.release(HttpResponse.json(afterTick1));
+    await waitFor(() => expect(firstBox).toBeEnabled());
+
+    // Tick #2: optimistically checked while PATCH is still in flight.
+    await userEvent.click(secondBox);
+    expect(secondBox).toBeChecked();
+    expect(secondBox).toBeDisabled();
+    const afterTick2 = applyRubricTick(
+      {
+        question_id: 102,
+        rubric: [{ answer_type: "rubric", part_id: "q2c", ticked: ["r1", "r2"] }],
+      },
+      afterTick1,
+    );
+    patchGate.release(HttpResponse.json(afterTick2));
+    await waitFor(() => expect(secondBox).toBeEnabled());
+    expect(secondBox).toBeChecked();
+
+    // Uncheck #2: optimistically unchecked while in flight, then rolled back on 500.
+    await userEvent.click(secondBox);
+    expect(secondBox).not.toBeChecked();
+    patchGate.release(HttpResponse.json({ detail: "save failed" }, { status: 500 }));
+    await waitFor(() => expect(secondBox).toBeChecked());
+    expect(secondBox).toBeEnabled();
   });
 });

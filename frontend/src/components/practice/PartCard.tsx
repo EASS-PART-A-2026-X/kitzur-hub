@@ -71,8 +71,10 @@ function PartInput({
         />
       ) : null;
     case ANSWER_TYPE.RUBRIC: {
-      // Once saved, the ticks shown (and toggled against) are the ones the server graded.
-      const currentTicked = result?.answered ? (result.ticked ?? []) : draft.ticked;
+      // Read the caller's draft when supplied (supports optimistic mock-exam toggles); fall back
+      // to server ticks when reviewing a saved practice attempt with no local draft.
+      const hasDraft = part.id in drafts;
+      const currentTicked = result?.answered && !hasDraft ? (result.ticked ?? []) : draft.ticked;
       return (
         <RubricCheck
           result={result}

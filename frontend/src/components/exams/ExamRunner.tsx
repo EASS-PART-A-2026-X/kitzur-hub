@@ -2,9 +2,9 @@
  * A mock exam being taken: the sticky bar, one question at a time, a draft kept in
  * localStorage, and a confirmed submit whose grading errors land on their part.
  */
-import { Button, Group, Text } from "@mantine/core";
+import { Button, Group, Text, Title } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { gradingProblemOf } from "../../api/errors";
 import type { MockExamAttemptDetail } from "../../api/types";
@@ -42,9 +42,11 @@ export function ExamRunner({ attempt, courseId }: ExamRunnerProps) {
   const notify = useNotify();
   const { exam } = attempt;
   const [drafts, setDrafts] = useState<ExamDrafts>(() => readExamDraft(attempt.id));
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
   const [active, setActive] = useState(0);
   const [confirming, confirm] = useDisclosure(false);
-  const submit = useSubmitMockExam(attempt.id, courseId);
+  const submit = useSubmitMockExam(attempt.id, attempt.mock_exam_id, courseId);
   const left = useExamClock(attempt.started_at, exam.duration_minutes);
   const problem = gradingProblemOf(submit.error);
   const problemQuestion = problem ? questionOfProblem(exam.questions, problem, drafts) : null;
@@ -53,21 +55,22 @@ export function ExamRunner({ attempt, courseId }: ExamRunnerProps) {
   );
   const question = exam.questions[active];
 
-  useEffect(() => writeExamDraft(attempt.id, drafts), [attempt.id, drafts]);
-
   /**
-   * Merge a change into one part's draft, clearing a stale grading error.
+   * Merge a change into one part's draft, persist it and clear any stale grading error.
    *
    * @param partId The leaf part of the question on screen.
    * @param change The fields that changed.
    */
   const updateDraft = (partId: string, change: Partial<PartDraft>) => {
+    if (submit.isPending || !question) return;
     if (submit.error) submit.reset();
-    setDrafts((all) => {
-      const own = all[question.id] ?? {};
-      const part = { ...(own[partId] ?? EMPTY_DRAFT), ...change };
-      return { ...all, [question.id]: { ...own, [partId]: part } };
-    });
+    const all = draftsRef.current;
+    const own = all[question.id] ?? {};
+    const part = { ...(own[partId] ?? EMPTY_DRAFT), ...change };
+    const next = { ...all, [question.id]: { ...own, [partId]: part } };
+    draftsRef.current = next;
+    setDrafts(next);
+    writeExamDraft(attempt.id, next);
   };
 
   /** Send the answers; a grading error closes the dialog and opens its question. */
@@ -88,14 +91,16 @@ export function ExamRunner({ attempt, courseId }: ExamRunnerProps) {
 
   return (
     <div className="kh-runner">
-      <Text fw={600} size="xl" dir={dirOf(exam.title)}>
+      <Title order={1} size="h2" dir={dirOf(exam.title)}>
         {exam.title}
-      </Text>
+      </Title>
       <ExamRunnerHeader
         exam={exam}
         secondsLeft={left}
         active={active}
-        complete={progress.map(isComplete)}
+        complete={progress.map(
+          (item) => item.answerable > 0 && item.answered > 0 && isComplete(item),
+        )}
         onJump={setActive}
         onSubmit={confirm.open}
       />

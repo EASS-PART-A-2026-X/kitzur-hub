@@ -43,6 +43,12 @@ function summarize(steps: JobStep[]): GenerationFacts {
   return facts;
 }
 
+/** Step events that always surface, even after question generation has started. */
+const RETRY_EVENT_TYPES: readonly JobStep["type"][] = [
+  JOB_EVENT_TYPE.RETRY_SCHEDULED,
+  JOB_EVENT_TYPE.LEASE_EXPIRED,
+];
+
 interface MockExamGenerateProgressProps {
   /** Live progress of the running generation, or null when none runs. */
   progress: JobProgress | null;
@@ -67,22 +73,32 @@ export function MockExamGenerateProgress({ progress, failed }: MockExamGenerateP
     ) : null;
   }
   const { current, verified, retried, dropped, last } = summarize(progress.steps);
+  const showLastStep = last !== null && (!current || RETRY_EVENT_TYPES.includes(last.type));
   return (
     <section className="kh-answer kh-generate" aria-live="polite" data-testid="mock-progress">
       <Group gap="xs">
         <Loader size="xs" />
         <Text fw={500}>{t("exams.mock.progress.title")}</Text>
+        {progress.attempt > 1 && (
+          <Text size="sm" className="kh-muted">
+            {t("jobs.progress.attempt", { attempt: progress.attempt })}
+          </Text>
+        )}
       </Group>
-      {current ? (
+      {progress.attempt > 1 && (
+        <Text size="sm" className="kh-error">
+          {t("jobs.progress.retryNote")}
+        </Text>
+      )}
+      {current && (
         <>
           <Text className="kh-generate-count kh-figures">
             {t("exams.mock.progress.question", { index: current.index, total: current.total })}
           </Text>
           <Text dir={dirOf(current.topic)}>{current.topic}</Text>
         </>
-      ) : (
-        last && <Text className="kh-muted">{stepText(last, t)}</Text>
       )}
+      {showLastStep && <Text className="kh-muted">{stepText(last, t)}</Text>}
       <p className="kh-facts kh-muted">
         <span>{t("exams.mock.progress.verified", { count: verified })}</span>
         {retried > 0 && <span>{t("exams.mock.progress.retried", { count: retried })}</span>}

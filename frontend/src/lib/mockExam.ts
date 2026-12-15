@@ -2,7 +2,7 @@
  * Pure mock exam helpers: how far a question is answered (respecting choose-k), the answers
  * sent on submit, the question a grading error belongs to, and the exam clock.
  */
-import { ANSWER_TYPE } from "../api/generated";
+import { ANSWER_TYPE, FINAL_FORMAT, GRADING_ERROR_CODE } from "../api/generated";
 import type {
   GradingProblem,
   MockExamQuestion,
@@ -52,7 +52,11 @@ export function questionProgress(
   const answered = parts.filter((part) =>
     answerableLeaves(part).every((leaf) => toAnswer(leaf, drafts[leaf.id] ?? EMPTY_DRAFT)),
   ).length;
-  const required = Math.min(question.choose_k ?? parts.length, parts.length);
+  const rubricOnly = question.parts.length - parts.length;
+  const required = Math.max(
+    0,
+    Math.min((question.choose_k ?? question.parts.length) - rubricOnly, parts.length),
+  );
   return { answered, required, answerable: parts.length };
 }
 
@@ -86,10 +90,36 @@ export function collectExamAnswers(
 }
 
 /**
+ * Whether a leaf part's answer type and format can produce a given grading error code.
+ *
+ * @param leaf A leaf part.
+ * @param code The server's grading error code.
+ * @returns True when the error code is compatible with the leaf part.
+ */
+function problemMatchesLeaf(leaf: PracticePart, code: GradingProblem["code"]): boolean {
+  switch (code) {
+    case GRADING_ERROR_CODE.NUMBER_INVALID:
+      return leaf.answer_type === ANSWER_TYPE.FINAL && leaf.final_format === FINAL_FORMAT.NUMBER;
+    case GRADING_ERROR_CODE.EDGE_INVALID:
+      return leaf.answer_type === ANSWER_TYPE.FINAL && leaf.final_format === FINAL_FORMAT.EDGE_LIST;
+    case GRADING_ERROR_CODE.SEQUENCE_EMPTY:
+      return leaf.answer_type === ANSWER_TYPE.FINAL && leaf.final_format === FINAL_FORMAT.SEQUENCE;
+    case GRADING_ERROR_CODE.CHOICE_OUT_OF_RANGE:
+      return leaf.answer_type === ANSWER_TYPE.CHOICE;
+    case GRADING_ERROR_CODE.UNKNOWN_RUBRIC_ITEMS:
+    case GRADING_ERROR_CODE.DUPLICATE_TICKS:
+      return leaf.answer_type === ANSWER_TYPE.RUBRIC;
+    default:
+      return true;
+  }
+}
+
+/**
  * Find the question a grading error belongs to.
  *
  * Developer note: the error names only a part id, and part ids may repeat across questions,
- * so the question that both has the part and sent an answer to it is preferred.
+ * so a question whose matching leaf is compatible with the error code and actually sent a
+ * non-empty answer is preferred over cleared drafts or incompatible part types.
  *
  * @param questions The exam's questions.
  * @param problem The grading error.
@@ -101,11 +131,16 @@ export function questionOfProblem(
   problem: GradingProblem,
   drafts: ExamDrafts,
 ): number | null {
-  const owners = questions.filter((question) =>
-    leafParts(question.parts).some((leaf) => leaf.id === problem.part_id),
-  );
-  const answered = owners.find((question) => drafts[question.id]?.[problem.part_id]);
-  return (answered ?? owners[0])?.id ?? null;
+  const candidates = questions.flatMap((question) => {
+    const leaf = leafParts(question.parts).find((part) => part.id === problem.part_id);
+    return leaf ? [{ question, leaf }] : [];
+  });
+  const compatible = candidates.filter(({ leaf }) => problemMatchesLeaf(leaf, problem.code));
+  const hasAnswer = ({ question, leaf }: { question: MockExamQuestion; leaf: PracticePart }) =>
+    toAnswer(leaf, drafts[question.id]?.[leaf.id] ?? EMPTY_DRAFT) !== null;
+  const pick =
+    compatible.find(hasAnswer) ?? compatible[0] ?? candidates.find(hasAnswer) ?? candidates[0];
+  return pick?.question.id ?? null;
 }
 
 /**

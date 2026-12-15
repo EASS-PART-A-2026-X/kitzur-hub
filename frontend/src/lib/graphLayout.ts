@@ -11,13 +11,13 @@ const MIDPOINT_DIVISOR = 2;
 const INSET = GRAPH_LAYOUT.NODE_RADIUS + GRAPH_LAYOUT.NODE_MARGIN;
 
 /** A point in the 100 x 100 drawing box. */
-export interface Point {
+interface Point {
   x: number;
   y: number;
 }
 
 /** An edge's drawn line, trimmed to the node circles, and its weight label's place. */
-export interface EdgeLine {
+interface EdgeLine {
   from: Point;
   to: Point;
   label: Point;

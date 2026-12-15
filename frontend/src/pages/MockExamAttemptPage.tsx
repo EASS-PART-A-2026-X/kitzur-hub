@@ -3,6 +3,7 @@
  */
 import { useParams } from "react-router";
 import { EXAM_ATTEMPT_STATUS } from "../api/generated";
+import type { MockExamAttemptDetail } from "../api/types";
 import { ExamResults } from "../components/exams/ExamResults";
 import { ExamRunner } from "../components/exams/ExamRunner";
 import { QueryState } from "../components/QueryState";
@@ -33,20 +34,30 @@ export function MockExamAttemptPage() {
 function LoadedAttempt({ examId, attemptId }: { examId: number; attemptId: number }) {
   const course = useCurrentCourse();
   const attempt = useMockExamAttempt(attemptId);
+
+  /** Render the loaded attempt, or not found if it belongs to another exam or course. */
+  const renderAttempt = (data: MockExamAttemptDetail) => {
+    if (data.mock_exam_id !== examId || data.exam.course_id !== course.id) {
+      return <NotFoundPage />;
+    }
+    return data.status === EXAM_ATTEMPT_STATUS.IN_PROGRESS ? (
+      <ExamRunner key={data.id} attempt={data} courseId={course.id} />
+    ) : (
+      <ExamResults attempt={data} courseId={course.id} />
+    );
+  };
+
+  // Once the attempt has loaded, a failed background refetch keeps the view mounted so an
+  // active exam runner never unmounts and drops the student's current question or open dialog.
   return (
     <div className="kh-page">
-      <QueryState query={attempt} skeletonRows={SKELETON_ROWS.DOCUMENT}>
-        {(data) => {
-          if (data.mock_exam_id !== examId || data.exam.course_id !== course.id) {
-            return <NotFoundPage />;
-          }
-          return data.status === EXAM_ATTEMPT_STATUS.IN_PROGRESS ? (
-            <ExamRunner attempt={data} courseId={course.id} />
-          ) : (
-            <ExamResults attempt={data} courseId={course.id} />
-          );
-        }}
-      </QueryState>
+      {attempt.data ? (
+        renderAttempt(attempt.data)
+      ) : (
+        <QueryState query={attempt} skeletonRows={SKELETON_ROWS.DOCUMENT}>
+          {renderAttempt}
+        </QueryState>
+      )}
     </div>
   );
 }

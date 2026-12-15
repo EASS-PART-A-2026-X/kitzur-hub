@@ -75,14 +75,17 @@ describe("Template extraction", () => {
   });
 
   it("explains that an extraction is already running", async () => {
-    serveExams({ template: null, past_exam_count: 1 });
+    const jobs: ExtractTemplateJob[] = [];
+    serveExams({ template: null, past_exam_count: 1 }, jobs);
     server.use(
       http.post(apiUrl("/courses/1/exam-template/extract"), () =>
         HttpResponse.json({ detail: "already running" }, { status: 409 }),
       ),
     );
     renderRoute("/courses/1/exams");
-    await userEvent.click(await screen.findByRole("button", { name: "חלץ תבנית ממבחני עבר" }));
+    const button = await screen.findByRole("button", { name: "חלץ תבנית ממבחני עבר" });
+    jobs.push(extractJob({ status: "running" }));
+    await userEvent.click(button);
     expect(await screen.findByText(/חילוץ קודם עדיין בעבודה/)).toBeInTheDocument();
   });
 

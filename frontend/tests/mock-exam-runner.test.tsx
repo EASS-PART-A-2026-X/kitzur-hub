@@ -5,11 +5,12 @@
  */
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HttpResponse } from "msw";
+import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { examDraftKey } from "../src/lib/examDraft";
 import { EXAM_Q1, EXAM_Q2, inProgressAttempt, MOCK_EXAM_PUBLIC } from "./mockExamFixtures";
 import { serveMockExamAttempt } from "./msw/mockExams";
+import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 
 const ATTEMPT_ROUTE = "/courses/1/exams/50/attempts/90";
@@ -43,6 +44,8 @@ describe("Mock exam runner", () => {
     expect(screen.getByRole("status")).toHaveTextContent("הזמן הסתיים - ניתן להמשיך ולהגיש");
     expect(screen.getByRole("textbox", { name: "התשובה שלך" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "הגש מבחן" })).toBeEnabled();
+    // Once time reaches 0, the countdown interval stops instead of ticking forever.
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("jumps between questions, shows rules, warnings, shared stimuli, choose-k and rubric note", async () => {
@@ -100,7 +103,7 @@ describe("Mock exam runner", () => {
     expect(items[0]).toHaveAttribute("data-complete", "false");
     expect(items[0]).toHaveTextContent("שאלה 1: נענו 0 מתוך 2");
     expect(items[1]).toHaveAttribute("data-complete", "true");
-    expect(items[1]).toHaveTextContent("שאלה 2: נענו 2 מתוך 2");
+    expect(items[1]).toHaveTextContent("שאלה 2: נענו 2 מתוך 1");
   });
 
   it("persists draft answers in localStorage across reload and clears them on submit", async () => {
@@ -108,6 +111,8 @@ describe("Mock exam runner", () => {
     const first = renderRoute(ATTEMPT_ROUTE);
 
     const input = await screen.findByRole("textbox", { name: "התשובה שלך" });
+    // Opening an untouched exam writes nothing to localStorage.
+    expect(window.localStorage.getItem(examDraftKey(90))).toBeNull();
     await userEvent.type(input, "15");
     await userEvent.click(screen.getByRole("button", { name: "O(nW)" }));
     await waitFor(() =>
@@ -181,7 +186,108 @@ describe("Mock exam runner", () => {
     first.unmount();
     serveMockExamAttempt(inProgressAttempt());
     renderRoute(ATTEMPT_ROUTE);
-    expect(await screen.findByText("מבחן לדוגמה #1")).toHaveAttribute("dir", "rtl");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "מבחן לדוגמה #1" }),
+    ).toHaveAttribute("dir", "rtl");
     expect(screen.getByText("תכנון דינמי")).toHaveAttribute("dir", "rtl");
+  });
+
+  it("shows full choose_k badge on rubric-heavy questions, leaves paper-only pills undone, and uses question.position", async () => {
+    const rubricHeavy = {
+      ...EXAM_Q2,
+      id: 201,
+      position: 3,
+      choose_k: 2,
+      parts: [
+        EXAM_Q2.parts[0],
+        { id: "r1", label: "ב", prompt: "הוכחה 1", points: 25, answer_type: "rubric" as const },
+        { id: "r2", label: "ג", prompt: "הוכחה 2", points: 25, answer_type: "rubric" as const },
+      ],
+    };
+    const paperOnly = {
+      ...EXAM_Q1,
+      id: 202,
+      position: 5,
+      parts: [
+        { id: "r3", label: "א", prompt: "הוכחה", points: 50, answer_type: "rubric" as const },
+      ],
+    };
+    serveMockExamAttempt(
+      inProgressAttempt({
+        exam: { ...MOCK_EXAM_PUBLIC, questions: [rubricHeavy, paperOnly] },
+      }),
+    );
+    renderRoute(ATTEMPT_ROUTE);
+
+    expect(await screen.findByText("ענה על 2 מתוך 3 סעיפים · נענו 0")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "שאלות המבחן" });
+    expect(within(nav).getByRole("button", { name: "שאלה 3" })).toHaveTextContent("ש3");
+    const paperPill = within(nav).getByRole("button", { name: "שאלה 5" });
+    expect(paperPill).toHaveTextContent("ש5");
+    expect(paperPill).not.toHaveAttribute("data-done");
+  });
+
+  it("renders duplicate exam rules without React duplicate-key warnings", async () => {
+    const errors = vi.spyOn(console, "error");
+    try {
+      serveMockExamAttempt(
+        inProgressAttempt({
+          exam: { ...MOCK_EXAM_PUBLIC, rules: ["חומר פתוח", "חומר פתוח"] },
+        }),
+      );
+      renderRoute(ATTEMPT_ROUTE);
+      await userEvent.click(await screen.findByRole("button", { name: "הנחיות" }));
+      expect(await screen.findAllByText("חומר פתוח")).toHaveLength(2);
+      const keyWarnings = errors.mock.calls.filter((call) => String(call[0]).includes("key"));
+      expect(keyWarnings).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it("disables Cancel while submitting and clears localStorage on 409 cross-tab conflict", async () => {
+    const submitGate: { resolve: (res: Response) => void } = { resolve: () => undefined };
+    serveMockExamAttempt(
+      inProgressAttempt(),
+      () =>
+        new Promise<Response>((resolve) => {
+          submitGate.resolve = resolve;
+        }),
+    );
+    renderRoute(ATTEMPT_ROUTE);
+
+    const input = await screen.findByRole("textbox", { name: "התשובה שלך" });
+    await userEvent.type(input, "15");
+    expect(window.localStorage.getItem(examDraftKey(90))).not.toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "הגש מבחן" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "הגשה" }));
+
+    const cancel = within(dialog).getByRole("button", { name: "ביטול" });
+    await waitFor(() => expect(cancel).toBeDisabled());
+
+    submitGate.resolve(HttpResponse.json({ detail: "already submitted" }, { status: 409 }));
+    await waitFor(() => expect(window.localStorage.getItem(examDraftKey(90))).toBeNull());
+  });
+
+  it("keeps ExamRunner mounted when a background refetch of the attempt fails", async () => {
+    serveMockExamAttempt(inProgressAttempt());
+    renderRoute(ATTEMPT_ROUTE);
+
+    await userEvent.click(await screen.findByRole("button", { name: "שאלה 2" }));
+    expect(screen.getByText("משותף משאלה 1")).toBeInTheDocument();
+
+    server.use(
+      http.get(apiUrl("/mock-exam-attempts/90"), () =>
+        HttpResponse.json({ detail: "boom" }, { status: 500 }),
+      ),
+    );
+    // Simulate returning to the tab after a transient backend outage.
+    window.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+
+    expect(screen.getByText("משותף משאלה 1")).toBeInTheDocument();
+    expect(screen.getByRole("timer", { name: "זמן שנותר" })).toBeInTheDocument();
   });
 });

@@ -112,7 +112,7 @@ export const QUERY_STALE_MS = 30_000;
 export const SUPPORTED_LANGUAGES = ["he"] as const;
 
 /** A language code the UI supports. */
-export type Language = (typeof SUPPORTED_LANGUAGES)[number];
+type Language = (typeof SUPPORTED_LANGUAGES)[number];
 
 /** Language used on first load. */
 export const DEFAULT_LANGUAGE: Language = "he";
@@ -171,8 +171,6 @@ export const FAILED_JOB_STATUS: JobStatus = JOB_STATUS.FAILED;
 export const ASK_JOB_KIND: JobKind = JOB_KIND.ASK_LECTURE;
 /** The job kind the exams page lists and creates. */
 export const EXTRACT_TEMPLATE_JOB_KIND: JobKind = JOB_KIND.EXTRACT_TEMPLATE;
-/** The job kind that writes a mock exam from the confirmed template. */
-export const GENERATE_MOCK_EXAM_JOB_KIND: JobKind = JOB_KIND.GENERATE_MOCK_EXAM;
 /** The default voice of a transcript; its rows carry no speaker label. */
 export const DEFAULT_SPEAKER: SpeakerRole = SPEAKER_ROLE.LECTURER;
 

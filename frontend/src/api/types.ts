@@ -41,7 +41,6 @@ export type PracticeQuestion = Schemas["QuestionPublic"];
 export type PracticePart = Schemas["PartPublic"];
 export type AnswerType = Schemas["AnswerType"];
 export type FinalFormat = Schemas["FinalFormat"];
-export type RubricItem = Schemas["RubricItem"];
 /** One stimulus of a question, tagged by its `kind`. */
 export type Stimulus = PracticeQuestion["stimuli"][number];
 export type TableStimulus = Schemas["TableStimulus"];
@@ -78,7 +77,6 @@ export type MockExamRubricBody = Schemas["MockExamRubricBody"];
 export type QuestionGradeResult = MockExamAttemptDetail["question_results"][number];
 export type TopicScore = Schemas["TopicScore"];
 export type ExamWarning = Schemas["ExamWarning"];
-export type ExamAttemptStatus = Schemas["ExamAttemptStatus"];
 
 export type AskJob = Schemas["AskLectureJobPublic"];
 export type ExtractTemplateJob = Schemas["ExtractTemplateJobPublic"];

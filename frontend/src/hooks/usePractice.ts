@@ -79,7 +79,7 @@ export function usePracticeSession(
 }
 
 /** Variables for useAnswerQuestion. */
-export interface AnswerVars {
+interface AnswerVars {
   questionId: number;
   answer: AttemptCreate;
 }
@@ -106,7 +106,7 @@ export function useAnswerQuestion(courseId: number) {
 }
 
 /** Variables for useSaveRubric. */
-export interface RubricVars {
+interface RubricVars {
   attemptId: number;
   update: AttemptRubricUpdate;
 }

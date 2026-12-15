@@ -7,7 +7,7 @@ import { TOAST_MS } from "../config/constants";
 import { useErrorMessage } from "./useErrorMessage";
 
 /** Functions for showing success and error toasts. */
-export interface Notify {
+interface Notify {
   /** Show an already translated success message. */
   success: (message: string) => void;
   /** Show the translated summary of any error. */

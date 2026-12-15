@@ -4,6 +4,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, request } from "../api/client";
+import { isConflict } from "../api/errors";
 import { queryKeys } from "../api/keys";
 import type {
   MockExamAttemptDetail,
@@ -36,10 +37,11 @@ export function useMockExamAttempt(attemptId: number) {
  * Keep a graded attempt the server returned, and refetch what it changes when a write settles.
  *
  * @param attemptId Attempt id.
+ * @param examId Mock exam whose attempt history changes.
  * @param courseId Course whose exam list shows the attempt's score.
  * @returns The success and settled handlers.
  */
-function useAttemptWriteHandlers(attemptId: number, courseId: number) {
+function useAttemptWriteHandlers(attemptId: number, examId: number, courseId: number) {
   const client = useQueryClient();
   return {
     onSuccess: (attempt: MockExamAttemptDetail) =>
@@ -47,6 +49,7 @@ function useAttemptWriteHandlers(attemptId: number, courseId: number) {
     onSettled: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: queryKeys.mockExams.attempt(attemptId) }),
+        client.invalidateQueries({ queryKey: queryKeys.mockExams.attempts(examId) }),
         client.invalidateQueries({ queryKey: queryKeys.mockExams.byCourse(courseId) }),
       ]),
   };
@@ -57,11 +60,12 @@ function useAttemptWriteHandlers(attemptId: number, courseId: number) {
  * A 422 names the part that could not be graded (`gradingProblemOf`).
  *
  * @param attemptId Attempt id.
+ * @param examId Mock exam whose attempt history changes.
  * @param courseId Course whose exam list changes.
  * @returns The mutation; call `mutate(body)`.
  */
-export function useSubmitMockExam(attemptId: number, courseId: number) {
-  const handlers = useAttemptWriteHandlers(attemptId, courseId);
+export function useSubmitMockExam(attemptId: number, examId: number, courseId: number) {
+  const handlers = useAttemptWriteHandlers(attemptId, examId, courseId);
   return useMutation({
     mutationFn: (body: MockExamSubmitBody): Promise<MockExamAttemptDetail> =>
       request(HTTP_METHOD.POST, () =>
@@ -75,6 +79,10 @@ export function useSubmitMockExam(attemptId: number, courseId: number) {
       clearExamDraft(attemptId);
       handlers.onSuccess(attempt);
     },
+    onError: (error) => {
+      // Cross-tab submit returns 409; drop any stale local draft so it does not linger.
+      if (isConflict(error)) clearExamDraft(attemptId);
+    },
   });
 }
 
@@ -82,11 +90,12 @@ export function useSubmitMockExam(attemptId: number, courseId: number) {
  * Save one question's rubric ticks, and get the regraded attempt with its new scores.
  *
  * @param attemptId Attempt id.
+ * @param examId Mock exam whose attempt history changes.
  * @param courseId Course whose exam list changes.
  * @returns The mutation; call `mutate(body)`.
  */
-export function useGradeMockExamRubric(attemptId: number, courseId: number) {
-  const handlers = useAttemptWriteHandlers(attemptId, courseId);
+export function useGradeMockExamRubric(attemptId: number, examId: number, courseId: number) {
+  const handlers = useAttemptWriteHandlers(attemptId, examId, courseId);
   return useMutation({
     mutationFn: (body: MockExamRubricBody): Promise<MockExamAttemptDetail> =>
       request(HTTP_METHOD.PATCH, () =>
@@ -96,15 +105,11 @@ export function useGradeMockExamRubric(attemptId: number, courseId: number) {
         }),
       ),
     ...handlers,
-    onSuccess: (attempt) => {
-      clearExamDraft(attemptId);
-      handlers.onSuccess(attempt);
-    },
   });
 }
 
 /** Variables for useSaveExamPartToPractice. */
-export interface SavePartVars {
+interface SavePartVars {
   examId: number;
   questionId: number;
   partId: string;

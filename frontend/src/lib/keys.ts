@@ -3,7 +3,7 @@
  */
 
 /** One list item with the key React renders it under. */
-export interface Keyed<T> {
+interface Keyed<T> {
   key: string;
   value: T;
 }

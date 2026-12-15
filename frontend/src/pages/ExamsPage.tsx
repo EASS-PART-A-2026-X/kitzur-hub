@@ -49,7 +49,11 @@ export function ExamsPage() {
   const [manual, setManual] = useState(false);
   const extracting = extraction.progress !== null;
   const { start } = extraction;
-  const { busy: conflict, run: extract } = useBusyStart(start, extracting);
+  const { busy: conflict, run: extract } = useBusyStart(
+    start,
+    extracting,
+    extraction.conflictSettled,
+  );
 
   return (
     <div className="kh-page">
@@ -59,7 +63,7 @@ export function ExamsPage() {
         failed={!extracting && failedSinceSave(extraction.latest, state.data?.template ?? null)}
       />
       {conflict && <Text className="kh-muted">{t("exams.busy")}</Text>}
-      <QueryState query={state} isEmpty={() => false} skeletonRows={SKELETON_ROWS.DETAIL}>
+      <QueryState query={state} skeletonRows={SKELETON_ROWS.DETAIL}>
         {({ template, past_exam_count }) => {
           if (template === null && !manual) {
             return (

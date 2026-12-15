@@ -8,21 +8,72 @@
 .kh-exam-question,
 .kh-score-hero,
 .kh-topic-scores,
-.kh-result-part {
+.kh-result-part,
+.kh-topic-scores li {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
 }
 
-.kh-generate {
-  gap: var(--kh-space-8);
-  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
+.kh-mock-card,
+.kh-topic-scores,
+.kh-exam-question,
+.kh-runner-timer,
+.kh-runner-pill {
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-runner-bar,
+.kh-score-hero {
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-runner-timeup,
+.kh-exam-warnings {
+  background: var(--kh-raised);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-mock-card-head,
+.kh-runner-bar,
+.kh-runner-pills,
+.kh-runner-actions,
+.kh-exam-question-head,
+.kh-score-line,
+.kh-topic-score-line {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.kh-runner-rules ul,
+.kh-exam-warnings ul,
+.kh-submit-summary,
+.kh-topic-scores ul {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.kh-submit-summary,
+.kh-topic-scores ul {
+  list-style: none;
+  padding: 0;
 }
 
 .kh-generate p,
 .kh-mock-card p,
 .kh-score-hero p {
   margin: 0;
+}
+
+.kh-generate {
+  gap: var(--kh-space-8);
+  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
 }
 
 .kh-generate-count {
@@ -38,14 +89,9 @@
 .kh-topic-scores {
   gap: var(--kh-space-12);
   padding: var(--kh-space-16);
-  background: var(--kh-surface);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
 }
 
 .kh-mock-card-head {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--kh-space-8) var(--kh-space-16);
@@ -58,24 +104,14 @@
 .kh-runner-bar {
   position: sticky;
   inset-block-start: 0;
-  z-index: 10;
-  display: flex;
-  flex-wrap: wrap;
+  z-index: var(--kh-z-sticky);
   align-items: center;
   gap: var(--kh-space-12) var(--kh-space-16);
-  padding-block: var(--kh-space-12);
-  padding-inline: var(--kh-space-16);
-  background: var(--kh-ground);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
+  padding: var(--kh-space-12) var(--kh-space-16);
 }
 
 .kh-runner-timer {
-  padding-block: var(--kh-space-4);
-  padding-inline: var(--kh-space-10);
-  background: var(--kh-surface);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
+  padding: var(--kh-space-4) var(--kh-space-10);
 }
 
 .kh-runner-timer .kh-figures {
@@ -91,8 +127,6 @@
 }
 
 .kh-runner-pills {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--kh-space-6);
   flex: 1;
@@ -101,11 +135,7 @@
 
 .kh-runner-pill {
   min-inline-size: var(--kh-pill-min);
-  padding-block: var(--kh-space-6);
-  padding-inline: var(--kh-space-10);
-  background: var(--kh-surface);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
+  padding: var(--kh-space-6) var(--kh-space-10);
   color: var(--kh-muted);
   font-family: var(--kh-font-mono);
   font-size: var(--kh-font-13);
@@ -131,8 +161,6 @@
 }
 
 .kh-runner-actions {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--kh-space-8);
   margin-inline-start: auto;
@@ -146,42 +174,28 @@
 
 .kh-runner-rules ul,
 .kh-exam-warnings ul {
-  margin: 0;
   padding-inline-start: var(--kh-space-18);
-  display: flex;
-  flex-direction: column;
   gap: var(--kh-space-6);
 }
 
 .kh-runner-timeup {
-  padding-block: var(--kh-space-12);
-  padding-inline: var(--kh-space-16);
-  background: var(--kh-raised);
-  border: var(--kh-border-1) solid var(--kh-accent);
-  border-radius: var(--kh-radius);
+  padding: var(--kh-space-12) var(--kh-space-16);
+  border-color: var(--kh-accent);
   color: var(--kh-accent);
 }
 
 .kh-exam-warnings {
   gap: var(--kh-space-8);
   padding: var(--kh-space-16);
-  background: var(--kh-raised);
-  border: var(--kh-border-1) solid var(--kh-line);
   border-inline-start: var(--kh-border-2) solid var(--kh-accent);
-  border-radius: var(--kh-radius);
 }
 
 .kh-exam-question {
   gap: var(--kh-space-16);
   padding: var(--kh-space-20);
-  background: var(--kh-surface);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
 }
 
 .kh-exam-question-head {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--kh-space-8) var(--kh-space-14);
 }
@@ -192,18 +206,12 @@
 }
 
 .kh-submit-summary {
-  list-style: none;
-  margin-block: var(--kh-space-12) 0;
-  margin-inline: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
+  margin-block-start: var(--kh-space-12);
   gap: var(--kh-space-8);
 }
 
 .kh-submit-summary li {
-  padding-block: var(--kh-space-6);
-  padding-inline: var(--kh-space-10);
+  padding: var(--kh-space-6) var(--kh-space-10);
   background: var(--kh-surface);
   border: var(--kh-border-1) solid var(--kh-raised);
   border-radius: var(--kh-radius);
@@ -218,14 +226,9 @@
 .kh-score-hero {
   gap: var(--kh-space-10);
   padding: var(--kh-space-24);
-  background: var(--kh-ground);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
 }
 
 .kh-score-line {
-  display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--kh-space-12);
 }
@@ -237,28 +240,15 @@
   color: var(--kh-accent);
 }
 
-.kh-accent {
-  color: var(--kh-accent);
-}
-
 .kh-topic-scores ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
   gap: var(--kh-space-12);
 }
 
 .kh-topic-scores li {
-  display: flex;
-  flex-direction: column;
   gap: var(--kh-space-6);
 }
 
 .kh-topic-score-line {
-  display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: var(--kh-space-8);
@@ -274,9 +264,17 @@
 
 @media (max-width: 37.5em) {
   .kh-runner-bar {
-    padding-block: var(--kh-space-10);
-    padding-inline: var(--kh-space-12);
+    padding: var(--kh-space-10) var(--kh-space-12);
     gap: var(--kh-space-8);
+  }
+
+  .kh-runner-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .kh-runner-pill {
+    flex-shrink: 0;
   }
 
   .kh-runner-actions {
