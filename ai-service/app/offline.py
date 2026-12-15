@@ -56,7 +56,7 @@ def _offline_output(prompt: str) -> LectureAnswerOutput:
     )
 
 
-def _first_user_prompt(messages: list[ModelMessage]) -> str:
+def first_user_prompt(messages: list[ModelMessage]) -> str:
     """Return the text of the first user prompt in the history.
 
     Args:
@@ -82,7 +82,7 @@ def _offline_args(messages: list[ModelMessage]) -> str:
     Returns:
         The answer as a JSON object string.
     """
-    return _offline_output(_first_user_prompt(messages)).model_dump_json()
+    return _offline_output(first_user_prompt(messages)).model_dump_json()
 
 
 def offline_respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
@@ -98,7 +98,7 @@ def offline_respond(messages: list[ModelMessage], info: AgentInfo) -> ModelRespo
     return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, _offline_args(messages))])
 
 
-async def _chunked_call(args: str, info: AgentInfo) -> AsyncIterator[DeltaToolCalls]:
+async def chunked_call(args: str, info: AgentInfo) -> AsyncIterator[DeltaToolCalls]:
     """Stream one output tool call in small chunks, so progress events are real.
 
     Args:
@@ -125,7 +125,7 @@ async def offline_stream(
     Yields:
         Tool call deltas of the answer.
     """
-    async for delta in _chunked_call(_offline_args(messages), info):
+    async for delta in chunked_call(_offline_args(messages), info):
         yield delta
 
 
@@ -154,5 +154,5 @@ async def offline_template_stream(
     Yields:
         Tool call deltas of the template.
     """
-    async for delta in _chunked_call(OFFLINE_TEMPLATE_ARGS, info):
+    async for delta in chunked_call(OFFLINE_TEMPLATE_ARGS, info):
         yield delta

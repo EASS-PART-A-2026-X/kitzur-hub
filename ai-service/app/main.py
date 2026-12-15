@@ -6,8 +6,10 @@ from kitzur_contracts.ai_stream import (
     GeneralAnswerRequest,
     LectureAnswerRequest,
 )
+from kitzur_contracts.exam_stream import GenerateQuestionRequest, SolvePartsRequest
 from kitzur_contracts.template_stream import TemplateExtractRequest
 
+from app.exam_streams import generate_question_events, solve_parts_events
 from app.settings import APP_VERSION
 from app.streams import (
     NDJSON,
@@ -66,3 +68,30 @@ async def extract_template(body: TemplateExtractRequest) -> StreamingResponse:
         An NDJSON stream of ``kitzur_contracts.template_stream.TemplateStreamEvent`` lines.
     """
     return StreamingResponse(template_extract_events(body), media_type=NDJSON)
+
+
+@app.post("/exams/generate-question", tags=["agents"])
+async def generate_question(body: GenerateQuestionRequest) -> StreamingResponse:
+    """Stream one mock exam question written from its template question.
+
+    Args:
+        body: The template question, a shared parent's context, lecture excerpts, a past exam
+            style example and the previous attempt's feedback.
+
+    Returns:
+        An NDJSON stream of ``kitzur_contracts.exam_stream.GenerateQuestionStreamEvent`` lines.
+    """
+    return StreamingResponse(generate_question_events(body), media_type=NDJSON)
+
+
+@app.post("/exams/solve-parts", tags=["agents"])
+async def solve_parts(body: SolvePartsRequest) -> StreamingResponse:
+    """Stream an independent solution of a question's choice and final parts, without keys.
+
+    Args:
+        body: The question stem, stimuli, public parts and the parts to answer.
+
+    Returns:
+        An NDJSON stream of ``kitzur_contracts.exam_stream.SolvePartsStreamEvent`` lines.
+    """
+    return StreamingResponse(solve_parts_events(body), media_type=NDJSON)
