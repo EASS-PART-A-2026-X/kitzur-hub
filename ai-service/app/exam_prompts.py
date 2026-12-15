@@ -13,6 +13,7 @@ from kitzur_contracts.limits import (
     EXAM_RUBRIC_ITEMS_MIN,
     GROUNDING_QUOTE_MAX,
 )
+from kitzur_contracts.messages import LIST_SEPARATOR
 from kitzur_contracts.questions import PartPublic
 from kitzur_contracts.stimuli import Stimulus
 from pydantic import TypeAdapter
@@ -42,7 +43,6 @@ PART_TYPE = " | {answer_type}"
 PART_FORMAT = " ({final_format})"
 PART_REFS = " | גירויים: {refs}"
 OPTION_LINE = "{index}. {option}"
-LIST_SEPARATOR = ", "
 STIMULI = TypeAdapter(list[Stimulus])
 
 GENERATE_INSTRUCTIONS = (
