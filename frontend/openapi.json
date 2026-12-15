@@ -5700,10 +5700,11 @@
                   }
                 }
               },
-              "type": "array"
+              "type": "array",
+              "maxItems": 96
             },
             "type": "object",
-            "maxProperties": 96,
+            "maxProperties": 12,
             "title": "Answers"
           }
         },
@@ -5969,6 +5970,7 @@
               "$ref": "#/components/schemas/PartPublic"
             },
             "type": "array",
+            "maxItems": 8,
             "title": "Sub Parts"
           }
         },
