@@ -2,12 +2,13 @@
 
 import json
 from collections.abc import Callable
+from dataclasses import dataclass, field
 
 import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.ai_client import AIClient, get_ai_factory
+from app.ai_client import EMBEDDINGS_PATH, RERANK_PATH, AIClient, get_ai_factory
 
 Handler = Callable[[httpx.Request], httpx.Response]
 
@@ -77,3 +78,51 @@ GOOD = ndjson(
     {"type": "progress", "chars": 9},
     {"type": "result", "answer": "תשובה כללית"},
 )
+
+
+@dataclass
+class SearchAI:
+    """Configurable fake AI service for ``/embeddings`` and ``/rerank`` tests."""
+
+    embed: Callable[[list[str]], list[list[float]]] | None = None
+    embed_model: str = "baai/bge-m3"
+    embed_error: Callable[[httpx.Request], httpx.Response] | None = None
+    rerank: Callable[[str, list[str]], list[float]] | None = None
+    rerank_model: str = "typesafe/jev-1.14"
+    rerank_error: Callable[[httpx.Request], httpx.Response] | None = None
+    embed_calls: list[list[str]] = field(default_factory=list)
+    rerank_calls: list[tuple[str, list[str]]] = field(default_factory=list)
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        """Handle ``/embeddings`` and ``/rerank`` requests."""
+        body = json.loads(request.content)
+        if request.url.path == EMBEDDINGS_PATH:
+            texts: list[str] = body["texts"]
+            self.embed_calls.append(texts)
+            if self.embed_error is not None:
+                return self.embed_error(request)
+            if self.embed is None:
+                return httpx.Response(200, json={"enabled": False, "model": "test", "vectors": []})
+            return httpx.Response(
+                200,
+                json={"enabled": True, "model": self.embed_model, "vectors": self.embed(texts)},
+            )
+        if request.url.path == RERANK_PATH:
+            query: str = body["query"]
+            docs: list[str] = body["documents"]
+            self.rerank_calls.append((query, docs))
+            if self.rerank_error is not None:
+                return self.rerank_error(request)
+            if self.rerank is None:
+                return httpx.Response(
+                    200, json={"enabled": False, "model": self.rerank_model, "scores": []}
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "enabled": True,
+                    "model": self.rerank_model,
+                    "scores": self.rerank(query, docs),
+                },
+            )
+        raise AssertionError(f"unexpected path: {request.url.path}")

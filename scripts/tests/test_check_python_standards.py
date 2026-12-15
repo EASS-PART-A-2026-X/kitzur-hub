@@ -130,3 +130,46 @@ def test_main_exit_code(tmp_path: Path) -> None:
     assert checker.main([str(tmp_path)]) == 1
     (tmp_path / "bad.py").write_text("def f():\n    return 1\n")
     assert checker.main([str(tmp_path)]) == 0
+
+
+def test_unbounded_float_on_basemodel_fails(tmp_path: Path) -> None:
+    """Bare float, Optional float, list[float], and unguarded Annotated aliases all fail."""
+    source = """
+    from typing import Annotated
+    from pydantic import BaseModel, Field
+
+    BadScore = Annotated[float, Field(ge=0.0, le=1.0)]
+
+    class Reply(BaseModel):
+        noul: float
+        maybe: float | None = None
+        vec: list[float]
+        clamped_only: float = Field(ge=0.0, le=1.0)
+        bad_list_field: list[float] = Field(allow_inf_nan=False)
+    """
+    assert run_on(tmp_path, source) == ["unbounded-float"] * 6
+
+
+def test_bounded_float_forms_pass(tmp_path: Path) -> None:
+    """Fields and aliases using allow_inf_nan=False or FiniteFloat pass; non-BaseModel skipped."""
+    source = """
+    from dataclasses import dataclass
+    from typing import Annotated
+    from pydantic import BaseModel, Field, FiniteFloat
+
+    Score = Annotated[float, Field(ge=0.0, le=1.0, allow_inf_nan=False)]
+    Vector = Annotated[list[Annotated[float, Field(allow_inf_nan=False)]], Field(min_length=1)]
+
+    class Reply(BaseModel):
+        noul: Annotated[float, Field(allow_inf_nan=False)]
+        direct: float = Field(ge=0.0, allow_inf_nan=False)
+        maybe: float | None = Field(default=None, allow_inf_nan=False)
+        finite: FiniteFloat
+        scores: list[Score]
+        vec: list[Annotated[float, Field(allow_inf_nan=False)]]
+
+    @dataclass
+    class InternalMetric:
+        value: float
+    """
+    assert run_on(tmp_path, source) == []

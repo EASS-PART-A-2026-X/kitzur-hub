@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-87%25%20%2833%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 17/22 · next: 3.8c Search v2: chunked hybrid FTS5 + bge-m3 embeddings + bilingual boost + optional Jev reranker
+[![progress](https://img.shields.io/badge/progress-89%25%20%2834%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 18/22 · next: 3.9 Evals: synthetic sets, offline replay and live mode, dated results
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -181,6 +181,7 @@ Each guard below was removed once to confirm that a test fails without it.
 | One entry point: CI runs only `scripts/check_all.sh`, every tool comes from a lock file | `test_tool_config.py` (`test_ci_runs_only_check_all`, `test_ci_has_no_unpinned_tools`) |
 | Bare string comparisons, `case` labels and HTTP method strings in `src/` (Biome plugins in `biome-plugins/`) | `npm run lint` (`s === "done"` and `"POST"` in a new `lib` file were flagged) |
 | No inline `style`/`styles` props and no raw `px` outside `tokens.css` (Biome `noInlineStyles` and plugins) | `npm run lint` (`style={{ color: "red" }}` and `margin: 3px` were flagged) |
+| No physical CSS directions, no bare `z-index` outside `tokens.css`, and no unused frontend exports or Hebrew locale keys (`biome-plugins/no-physical-css.grit`, `biome-plugins/no-raw-z-index.grit`, `tests/hygiene.test.ts`) | `npm run lint` and `hygiene.test.ts` (all four violations were tried and flagged) |
 | No unsafe `as` casts or `!` in `src/` (Biome `noUnsafeTypeAssertion`, `noNonNullAssertion`; tests exempt) | `npm run lint` (`v as string` was flagged) |
 | Huffman sums frequencies exactly, so `0.1 + 0.2` ties with `0.3` (`app/solvers/huffman.py`) | `test_solvers_huffman.py` (`test_decimal_frequencies_tie_as_on_paper`) |
 | Solvers report when a tie rule chose the answer (`tie_broken` in `knapsack.py`, `mst.py`, `huffman.py`) | `test_solvers_knapsack_kmp.py` (brute-force count of optimal sets), `test_solvers_mst.py` (`test_prim_follows_tie_rule_step_by_step`), `test_solvers_huffman.py` (`test_unique_weights_are_not_a_tie`) |
@@ -189,6 +190,7 @@ Each guard below was removed once to confirm that a test fails without it.
 | Solver results agree with brute force: knapsack subsets, KMP by definition, MST enumeration, Huffman optimality, BFS shortest paths, DFS parenthesis theorem | `test_solvers_*.py` (the tests named "Break-it check") |
 | Ruff bans `typing.Any` (`TID251`) and counts bare strings as magic values (`PLR2004`), in all four configs | `ruff check` (`X: Any` and `s == "done"` were flagged) |
 | Every exception text comes from a messages module, also through a variable or helper; no `dict[str, object]` on a boundary (`scripts/check_python_standards.py`) | `test_check_python_standards.py`; `raise ValueError("bad")` in `backend/app` exits 1 |
+| Every `float` field on a `BaseModel` schema or `Annotated` alias rejects NaN and Inf (`scripts/check_python_standards.py` `unbounded_floats`; dropping `allow_inf_nan=False` from `_Answer` was tried) | `test_check_python_standards.py` (`test_unbounded_float_on_basemodel_fails`, `test_bounded_float_forms_pass`) |
 | Every suppression names its rule and a reason, within a budget of 10 (`scripts/check_suppressions.py`) | `test_check_suppressions.py`; a `biome-ignore` with a one-word reason exits 1 |
 | A name in backticks in the docs exists in the code (`scripts/check_doc_refs.py`) | `test_check_doc_refs.py`; a missing name added to `docs/plan.md` exits 1 |
 | A task status keeps its colour while its change is saving (real CSS) | `e2e/ui-states.spec.ts` (fails when the `[data-disabled]` colour rule is removed) |
@@ -207,6 +209,9 @@ Each guard below was removed once to confirm that a test fails without it.
 | A mock exam score is capped at the exam's cap on submit and after rubric ticks (`app/mock_exams/grading.py` `apply_results`; removing `min(earned, cap)` was tried) | `test_mock_exam_routes.py` (`test_submit_grades_caps_and_reveals`, `test_rubric_ticks_regrade_after_submit`) |
 | Mock exam drafts restore from `localStorage` across reloads and clear on submit (`components/exams/ExamRunner.tsx`, `lib/examDraft.ts`; skipping `readExamDraft` on init was tried) | `mock-exam-runner.test.tsx`, `e2e/mock-exams.spec.ts` |
 | Mock exam titles and topics set explicit text direction via `dirOf` (`components/exams/ExamRunner.tsx`, `components/exams/ExamQuestionView.tsx`; removing `dirOf` was tried) | `mock-exam-runner.test.tsx` |
+| Bilingual query expansion links Hebrew and English course terms (`app/search/bilingual.py` `expand`; disabling expansion was tried) | `test_search_v2.py` (`test_bilingual_hebrew_and_english_cross_retrieval`, `test_bilingual_window_centers_long_english_segment`) |
+| Hybrid retrieval fuses dense chunk embeddings into lexical search via RRF (`app/search/hybrid.py` `refine`; disabling the dense leg was tried) | `test_search_v2.py` (`test_dense_paraphrase_and_rrf_fusion`, `test_lazy_embedding_backfill_persists_and_reuses_vectors`) |
+| Reranker outage falls back cleanly to RRF order without failing search (`app/search/hybrid.py` `_rerank`; letting `AIServiceUnavailable` propagate was tried) | `test_search_v2.py` (`test_fault_tolerance_offline_and_ai_outages`, `test_reranker_reorders_candidates_and_gates_noise`) |
 | No StrEnum, and no constant with the same name and value, is defined in two services: one side imports it (Code standard 3; the ai-service copy of `LIST_SEPARATOR` was tried) | `scripts/tests/test_single_source.py` |
 | Claude Code hooks: wrong check commands are blocked, a gate or standard edit asks the owner, the edited file is linted, and a turn cannot end on failing fast checks (`.claude/hooks/`) | `test_guard_tool_use.py`; the pre-commit hook exits 1 on a failing fast check |
 

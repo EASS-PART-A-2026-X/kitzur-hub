@@ -42,8 +42,8 @@ class CitationPublic(BaseModel):
     lecture_id: int
     lecture_title: str
     seg_index: int = Field(ge=0)
-    start_sec: float = Field(ge=0)
-    end_sec: float = Field(ge=0)
+    start_sec: float = Field(ge=0, allow_inf_nan=False)
+    end_sec: float = Field(ge=0, allow_inf_nan=False)
     speaker: SpeakerRole
     quote: str
 

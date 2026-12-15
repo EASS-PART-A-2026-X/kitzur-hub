@@ -12,7 +12,7 @@ from kitzur_contracts.limits import QUESTION_PROMPT_MAX, SHORT_ID_MAX, TOPIC_MAX
 from kitzur_contracts.mock_exams import ExamWarning
 from kitzur_contracts.questions import PartSpec
 from kitzur_contracts.stimuli import FORBID, Stimulus
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel, FiniteFloat, TypeAdapter
 from sqlalchemy import Column, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
@@ -37,8 +37,8 @@ class TopicScore(BaseModel):
     model_config = FORBID
 
     topic: str
-    earned_points: float
-    max_points: float
+    earned_points: FiniteFloat
+    max_points: FiniteFloat
 
 
 class QuestionGradeResult(BaseModel):
@@ -50,8 +50,8 @@ class QuestionGradeResult(BaseModel):
     position: int
     topic: str
     correct: bool
-    earned_points: float
-    max_points: float
+    earned_points: FiniteFloat
+    max_points: FiniteFloat
     part_results: list[PartResult]
 
 

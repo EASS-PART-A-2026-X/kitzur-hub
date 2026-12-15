@@ -32,3 +32,7 @@ SOLVED_ANSWER_SHAPE = "A choice answer has only chosen_index, a final answer onl
 TARGET_PARTS_UNKNOWN = "target_part_ids names {ids}, which are not parts of the question"
 TARGET_PARTS_NOT_SOLVABLE = "target_part_ids names {ids}, which are not choice or final leaf parts"
 TOO_MANY_GRAPH_EDGES = "A graph has at most {limit} edges, got {count}"
+EMBED_DISABLED_HAS_VECTORS = "A disabled embedding response carries no vectors"
+EMBED_ENABLED_NEEDS_VECTORS = "An enabled embedding response needs non-empty vectors of one size"
+RERANK_DISABLED_HAS_SCORES = "A disabled rerank response carries no scores"
+RERANK_ENABLED_NEEDS_SCORES = "An enabled rerank response needs at least one score"

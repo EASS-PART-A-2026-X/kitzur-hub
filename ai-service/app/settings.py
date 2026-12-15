@@ -4,7 +4,7 @@ import tomllib
 from functools import cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
 from pydantic_ai.settings import ModelSettings
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -76,9 +76,10 @@ def build_model_settings(model: str, max_tokens: int) -> ModelSettings:
     return ModelSettings(max_tokens=max_tokens)
 
 
-# OpenRouterProvider reads OPENROUTER_API_KEY itself; the service never touches the key, so it is
-# not a field here. The settings test still checks that Compose passes it under this name.
-LIBRARY_ENV = ("OPENROUTER_API_KEY",)
+# Search v2 (stage 3.8c): the embedding model and the reranker the owner chose (decisions log,
+# 2026-12-14). Both are OpenRouter model ids.
+DEFAULT_EMBEDDING_MODEL = "baai/bge-m3"
+DEFAULT_RERANK_MODEL = "typesafe/jev-1.14"
 
 
 # The service version lives once, in pyproject.toml; the package is not installed, so it is read
@@ -94,11 +95,20 @@ class Settings(BaseSettings):
         ai_model: Normalized model identifier (``AI_MODEL``). "test" = the built-in TestModel:
             no network, no key, no cost. A real run uses an OpenRouter slug, bare or
             "openrouter:" prefixed, with ``OPENROUTER_API_KEY`` set.
+        openrouter_api_key: OpenRouter key (``OPENROUTER_API_KEY``). The agents' provider reads
+            it from the environment itself; the embedding and rerank calls send it.
+        embedding_model: OpenRouter embedding model (``EMBEDDING_MODEL``).
+        rerank_enabled: Score search candidates with the reranker (``RERANK_ENABLED``).
+        rerank_model: OpenRouter reranker model (``RERANK_MODEL``).
     """
 
     model_config = SettingsConfigDict(frozen=True)
 
     ai_model: str = OFFLINE_MODEL
+    openrouter_api_key: SecretStr = SecretStr("")
+    embedding_model: str = DEFAULT_EMBEDDING_MODEL
+    rerank_enabled: bool = True
+    rerank_model: str = DEFAULT_RERANK_MODEL
 
     @field_validator("ai_model", mode="before")
     @classmethod

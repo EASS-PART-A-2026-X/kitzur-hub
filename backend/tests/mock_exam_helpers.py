@@ -12,6 +12,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.ai_client import EMBEDDINGS_PATH, RERANK_PATH
 from tests.exam_bundles import KNAPSACK
 from tests.fake_ai import ndjson, use_ai
 from tests.test_search import add_lecture, engine_of
@@ -234,6 +235,10 @@ class ExamAI:
         """Route by path like the real service."""
         if request.url.path == "/health":
             return httpx.Response(200, json={"status": "ok"})
+        if request.url.path == EMBEDDINGS_PATH:
+            return httpx.Response(200, json={"enabled": False, "model": "test", "vectors": []})
+        if request.url.path == RERANK_PATH:
+            return httpx.Response(200, json={"enabled": False, "model": "test", "scores": []})
         self.calls.append((request.url.path, json.loads(request.content)))
         return httpx.Response(200, content=self.queues[request.url.path].pop(0))
 

@@ -2,15 +2,19 @@
 
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlmodel import SQLModel
 
+import app.ai_client as ai_client_module
 from app.db import make_engine
 from app.main import create_app
+from tests.fake_ai import refused
 
 COURSE = {"name": "EASS", "code": "EASS-X", "semester": "2027A"}
 
@@ -30,6 +34,13 @@ class FakeClock:
         """Advance the clock by ``seconds`` and return the new instant."""
         self.now = self.now + timedelta(seconds=seconds)
         return self.now
+
+
+@pytest.fixture(autouse=True)
+def block_real_ai_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Block any unpatched AI factory call from touching localhost or the network (hard rule 6)."""
+    offline = partial(ai_client_module.AIClient, transport=httpx.MockTransport(refused))
+    monkeypatch.setattr(ai_client_module, "AIClient", offline)
 
 
 @pytest.fixture

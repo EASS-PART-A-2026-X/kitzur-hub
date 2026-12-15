@@ -14,7 +14,7 @@ from kitzur_contracts.limits import (
 from kitzur_contracts.messages import LIST_SEPARATOR
 from kitzur_contracts.questions import AnswerType, RubricItem
 from kitzur_contracts.stimuli import FORBID, ShortId, duplicates
-from pydantic import BaseModel, TypeAdapter, model_validator
+from pydantic import BaseModel, FiniteFloat, TypeAdapter, model_validator
 from sqlalchemy import Column
 from sqlmodel import Field, SQLModel
 
@@ -73,8 +73,8 @@ class PartResult(BaseModel):
     answered: bool
     counted: bool
     correct: bool
-    earned: float
-    points: float
+    earned: FiniteFloat
+    points: FiniteFloat
     correct_index: int | None = None
     final_key: FinalKey | None = None
     explanation: str | None = None

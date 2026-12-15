@@ -5,8 +5,11 @@ from dataclasses import dataclass
 from kitzur_contracts.enums import SpeakerRole
 from sqlmodel import Session, select
 
+from app.ai_client import AIClient
 from app.models.lecture import Lecture
+from app.search.bilingual import expand
 from app.search.excerpt import ELLIPSIS, cut, window
+from app.search.hybrid import Key, SearchContext, fuse, refine
 from app.search.rank import (
     FALLBACK_MIN,
     TRIGRAM_MIN,
@@ -42,12 +45,20 @@ WINDOW_THRESHOLD = 900
 CANDIDATE_FACTOR = 3
 # A cut excerpt needs room for an ellipsis on each side and at least one character.
 MIN_CUT_ROOM = 2 * len(ELLIPSIS) + 1
+# Bilingual translations center an excerpt when the original word is absent, while staying
+# below exact matches of the student's own words.
+BILINGUAL_WINDOW_WEIGHT = 0.5
 
 Hit = tuple[int, int, float]
 
 
 def search_segments(
-    session: Session, course_id: int, query: str, *, lecture_id: int | None = None
+    session: Session,
+    course_id: int,
+    query: str,
+    *,
+    lecture_id: int | None = None,
+    ai_client: AIClient | None = None,
 ) -> list[RetrievedSegment]:
     """Find the transcript segments most relevant to a question, sized for a prompt.
 
@@ -56,6 +67,7 @@ def search_segments(
         course_id: Course to search in.
         query: The student question.
         lecture_id: Optional single lecture scope.
+        ai_client: Optional AI client for dense chunk retrieval and candidate reranking.
 
     Returns:
         Up to ``RESULT_LIMIT`` segments, strongest first, within ``MAX_TOTAL_CHARS``.
@@ -63,9 +75,25 @@ def search_segments(
     tokens = tokenize(query)
     if not tokens:
         return []
+    extras = expand(query, tokens)
     hits, lectures = _candidates(session, course_id, tokens, lecture_id)
+    ranked: list[Key] = [(lec, idx) for lec, idx, _ in hits]
+    if extras:
+        extra_hits, extra_lectures = _candidates(session, course_id, extras, lecture_id)
+        lectures.update(extra_lectures)
+        ranked = fuse([ranked, [(lec, idx) for lec, idx, _ in extra_hits]])
+    all_tokens = [*tokens, *extras]
+    if ai_client is not None:
+        ctx = SearchContext(session, ai_client, course_id, lecture_id, query, tuple(all_tokens))
+        ranked = refine(ctx, ranked)
+    if not ranked:
+        return []
     weights = token_weights(session, course_id, tokens, lecture_id)
-    return _excerpts(session, hits[:RESULT_LIMIT], tokens, weights, lectures)
+    if extras:
+        extra_weights = token_weights(session, course_id, extras, lecture_id)
+        for word in extras:
+            weights.setdefault(word, extra_weights.get(word, 1.0) * BILINGUAL_WINDOW_WEIGHT)
+    return _excerpts(session, ranked[:RESULT_LIMIT], all_tokens, weights, lectures)
 
 
 def _candidates(
@@ -98,16 +126,16 @@ def _candidates(
 
 def _excerpts(
     session: Session,
-    hits: list[Hit],
+    keys: list[Key],
     tokens: list[str],
     weights: dict[str, float],
     lectures: dict[int, Lecture],
 ) -> list[RetrievedSegment]:
-    """Turn hits into excerpts until the character budget runs out.
+    """Turn ranked ``(lecture_id, seg_index)`` keys into excerpts until the character budget ends.
 
     Args:
         session: Open session.
-        hits: Ranked hits to use, strongest first.
+        keys: Ranked ``(lecture_id, seg_index)`` pairs to use, strongest first.
         tokens: Query words, for windowing long segments.
         weights: Word weights, for choosing the window.
         lectures: Lectures already loaded, by id.
@@ -117,7 +145,7 @@ def _excerpts(
     """
     found: list[RetrievedSegment] = []
     used = 0
-    for lec_id, idx, _score in hits:
+    for lec_id, idx in keys:
         lecture = lectures.get(lec_id) or session.get(Lecture, lec_id)
         if lecture is None or idx >= len(lecture.segments):
             continue

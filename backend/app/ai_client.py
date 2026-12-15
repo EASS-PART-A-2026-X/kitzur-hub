@@ -1,6 +1,7 @@
 """Backend to AI service client: explicit timeouts, typed errors, validated NDJSON events."""
 
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
 import httpx
@@ -27,12 +28,13 @@ from kitzur_contracts.exam_stream import (
     SolvePartsResult,
     SolvePartsStreamEvent,
 )
+from kitzur_contracts.search import EmbedRequest, EmbedResponse, RerankRequest, RerankResponse
 from kitzur_contracts.template_stream import (
     TemplateExtractRequest,
     TemplateResult,
     TemplateStreamEvent,
 )
-from pydantic import TypeAdapter, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from app import messages
 from app.models.common import JsonObject
@@ -41,6 +43,8 @@ from app.settings import get_settings
 # Connect fast, let the model think. "read" limits the gap between stream lines, not the total.
 TIMEOUT = httpx.Timeout(connect=2.0, read=60.0, write=5.0, pool=2.0)
 HEALTH_TIMEOUT = httpx.Timeout(2.0)
+# Search calls sit in front of every answer: a slow one is skipped, not waited for.
+RETRIEVAL_TIMEOUT = httpx.Timeout(15.0, connect=2.0)
 
 # AI service endpoints, and the method every streaming one takes.
 HEALTH_PATH = "/health"
@@ -49,6 +53,8 @@ LECTURE_ANSWER_PATH = "/answer/lecture"
 TEMPLATE_EXTRACT_PATH = "/templates/extract"
 EXAM_GENERATE_PATH = "/exams/generate-question"
 EXAM_SOLVE_PATH = "/exams/solve-parts"
+EMBEDDINGS_PATH = "/embeddings"
+RERANK_PATH = "/rerank"
 HTTP_POST = "POST"
 
 
@@ -191,11 +197,41 @@ class AIClient:
         """
         yield from self._stream(EXAM_SOLVE_PATH, body.model_dump(mode="json"), SOLVE_EVENTS)
 
+    def embed_texts(self, texts: list[str]) -> EmbedResponse:
+        """Embed texts for search, one vector per text; ``enabled=False`` when offline.
+
+        Raises:
+            AIServiceUnavailable: Unreachable, timed out or 5xx.
+            AIServiceBadOutput: 4xx, a reply outside the contract, or not one vector per text.
+        """
+        reply = self._call(EMBEDDINGS_PATH, EmbedRequest(texts=texts), EmbedResponse)
+        if reply.enabled and len(reply.vectors) != len(texts):
+            raise AIServiceBadOutput(messages.AI_REPLY_COUNT)
+        return reply
+
+    def rerank_documents(self, query: str, documents: list[str]) -> RerankResponse:
+        """Score candidate excerpts for a question, one score per excerpt; may be disabled.
+
+        Raises:
+            AIServiceUnavailable: Unreachable, timed out or 5xx.
+            AIServiceBadOutput: 4xx, a reply outside the contract, or not one score per excerpt.
+        """
+        body = RerankRequest(query=query, documents=documents)
+        reply = self._call(RERANK_PATH, body, RerankResponse)
+        if reply.enabled and len(reply.scores) != len(documents):
+            raise AIServiceBadOutput(messages.AI_REPLY_COUNT)
+        return reply
+
+    def _call[R: BaseModel](self, path: str, body: BaseModel, reply: type[R]) -> R:
+        """POST a JSON request and validate the JSON reply, with the search timeout."""
+        with _mapped_errors():
+            payload = body.model_dump(mode="json")
+            response = self._http.post(path, json=payload, timeout=RETRIEVAL_TIMEOUT)
+            response.raise_for_status()
+            return reply.model_validate_json(response.content)
+
     def _stream[E](self, path: str, payload: JsonObject, events: TypeAdapter[E]) -> Iterator[E]:
         """POST to a streaming endpoint and yield validated events until the result.
-
-        Developer note: ``HTTPStatusError`` is a subclass of ``HTTPError``, so it must be
-        caught first; otherwise every 4xx would turn into a 503 instead of a 502.
 
         Args:
             path: Endpoint path.
@@ -205,34 +241,43 @@ class AIClient:
         Yields:
             Validated events, ending with the ``result``.
         """
-        try:
-            with self._http.stream(HTTP_POST, path, json=payload) as response:
-                response.raise_for_status()
-                for line in response.iter_lines():
-                    if not line:
-                        continue
-                    event = events.validate_json(line)
-                    if isinstance(event, Failed):
-                        if event.code is FailureCode.VALIDATION:
-                            raise AIServiceBadOutput(
-                                messages.AI_VALIDATION_FAILED.format(detail=event.detail)
-                            )
-                        raise AIServiceUnavailable(
-                            messages.AI_RUN_FAILED.format(detail=event.detail)
+        with _mapped_errors(), self._http.stream(HTTP_POST, path, json=payload) as response:
+            response.raise_for_status()
+            for line in response.iter_lines():
+                if not line:
+                    continue
+                event = events.validate_json(line)
+                if isinstance(event, Failed):
+                    if event.code is FailureCode.VALIDATION:
+                        raise AIServiceBadOutput(
+                            messages.AI_VALIDATION_FAILED.format(detail=event.detail)
                         )
-                    yield event
-                    if isinstance(event, RESULT_EVENTS):
-                        return
-        except httpx.HTTPStatusError as exc:
-            code = exc.response.status_code
-            if not httpx.codes.is_server_error(code):
-                raise AIServiceBadOutput(messages.AI_RETURNED_STATUS.format(code=code)) from exc
-            raise AIServiceUnavailable(messages.AI_RETURNED_STATUS.format(code=code)) from exc
-        except httpx.HTTPError as exc:
-            raise AIServiceUnavailable(messages.AI_UNREACHABLE.format(error=exc)) from exc
-        except ValidationError as exc:
-            raise AIServiceBadOutput(messages.AI_EVENT_BROKE_CONTRACT) from exc
+                    raise AIServiceUnavailable(messages.AI_RUN_FAILED.format(detail=event.detail))
+                yield event
+                if isinstance(event, RESULT_EVENTS):
+                    return
         raise AIServiceBadOutput(messages.AI_STREAM_WITHOUT_RESULT)
+
+
+@contextmanager
+def _mapped_errors() -> Iterator[None]:
+    """Turn transport, status and contract failures into the two AI service errors.
+
+    Developer note: ``HTTPStatusError`` is a subclass of ``HTTPError``, so it must be
+    caught first; otherwise every 4xx would turn into a 503 instead of a 502.
+    """
+    try:
+        yield
+    except httpx.HTTPStatusError as exc:
+        code = exc.response.status_code
+        text = messages.AI_RETURNED_STATUS.format(code=code)
+        if httpx.codes.is_server_error(code):
+            raise AIServiceUnavailable(text) from exc
+        raise AIServiceBadOutput(text) from exc
+    except httpx.HTTPError as exc:
+        raise AIServiceUnavailable(messages.AI_UNREACHABLE.format(error=exc)) from exc
+    except ValidationError as exc:
+        raise AIServiceBadOutput(messages.AI_EVENT_BROKE_CONTRACT) from exc
 
 
 def get_ai_factory() -> Callable[[], AIClient]:

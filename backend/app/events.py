@@ -139,7 +139,7 @@ class TemplateSaved(_EventData):
     type: Literal[JobEventType.TEMPLATE_SAVED] = JobEventType.TEMPLATE_SAVED
     questions: int = Field(ge=1)
     parts: int = Field(ge=1)
-    total_points: float = Field(gt=0)
+    total_points: float = Field(gt=0, allow_inf_nan=False)
 
 
 class ExamPlanBuilt(_EventData):

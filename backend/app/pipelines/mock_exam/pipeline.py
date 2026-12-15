@@ -14,7 +14,7 @@ from kitzur_contracts.templates import ExamTemplateSpec, TemplateQuestion
 from sqlmodel import Session, select
 
 from app import messages
-from app.ai_client import AIServiceUnavailable
+from app.ai_client import AIClient, AIServiceUnavailable
 from app.events import (
     ExamPlanBuilt,
     FailureReason,
@@ -83,12 +83,14 @@ def _load(ctx: Context, course_id: int) -> ExamSources:
         )
 
 
-def _excerpts(ctx: Context, course_id: int, question: TemplateQuestion) -> list[ExamExcerpt]:
+def _excerpts(
+    ctx: Context, ai: AIClient, course_id: int, question: TemplateQuestion
+) -> list[ExamExcerpt]:
     """Retrieve the lecture excerpts that teach a template question's topic and patterns."""
     patterns = [item.pattern for part in question.parts for item in (part, *part.sub_parts)]
     query = QUERY_SEPARATOR.join([question.topic, *patterns])
     with Session(ctx.engine) as session:
-        hits = search_segments(session, course_id, query)
+        hits = search_segments(session, course_id, query, ai_client=ai)
     ctx.event(SegmentsRetrieved(segments=len(hits), lectures=len({h.lecture_id for h in hits})))
     return [
         ExamExcerpt(
@@ -149,7 +151,7 @@ def _write_all(
                 template=question,
                 course_name=sources.course_name,
                 parent=None if parent_id is None else verified[parent_id],
-                excerpts=_excerpts(ctx, course_id, question),
+                excerpts=_excerpts(ctx, ai, course_id, question),
                 past_exam_excerpt=sources.past_exam_excerpt,
                 past_exams=sources.past_exams,
             )

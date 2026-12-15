@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from app.settings import LIBRARY_ENV, Settings
+from app.settings import Settings
 
 COMPOSE = Path(__file__).resolve().parents[2] / "compose.yaml"
 
@@ -27,9 +27,9 @@ def compose_env(service: str) -> set[str]:
 
 
 def test_env_names_unchanged() -> None:
-    """Every AI service variable in compose.yaml maps to a field or a library variable."""
+    """Every AI service variable in compose.yaml maps to a settings field, and back."""
     fields = {name.upper() for name in Settings.model_fields}
-    assert compose_env("ai-service") == fields | set(LIBRARY_ENV)
+    assert compose_env("ai-service") == fields
 
 
 @pytest.mark.parametrize(
