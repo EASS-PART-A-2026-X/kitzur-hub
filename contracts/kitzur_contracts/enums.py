@@ -23,7 +23,8 @@ class FailureCode(StrEnum):
 
 
 class AnswerMode(StrEnum):
-    """Which endpoint an answer came from: grounded in lecture excerpts or general knowledge."""
+    """Which AI endpoint a request went to: lecture excerpts, general knowledge or a template."""
 
     LECTURE = "lecture"
     GENERAL = "general"
+    TEMPLATE = "template"

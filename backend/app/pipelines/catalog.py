@@ -2,6 +2,7 @@
 
 from app.models.job import JobKind
 from app.pipelines.ask_lecture import ask_lecture
+from app.pipelines.extract_template import extract_template
 from app.pipelines.general_answer import general_answer
 from app.pipelines.registry import Pipeline
 
@@ -15,5 +16,8 @@ PIPELINES: dict[JobKind, Pipeline] = {
     ),
     JobKind.ASK_LECTURE: Pipeline(
         run=ask_lecture, retry_safe=True, timeout_seconds=PIPELINE_TIMEOUT_SECONDS
+    ),
+    JobKind.EXTRACT_TEMPLATE: Pipeline(
+        run=extract_template, retry_safe=True, timeout_seconds=PIPELINE_TIMEOUT_SECONDS
     ),
 }

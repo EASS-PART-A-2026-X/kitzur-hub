@@ -1,9 +1,11 @@
 /**
- * The Desk's next-step rule: urgent task, then newest unopened lecture, then a mock exam.
+ * The Desk's next-step rule: urgent task, then newest unopened lecture, then exam readiness,
+ * then practice.
  */
 import { describe, expect, it } from "vitest";
 import type { Lecture, Task } from "../src/api/types";
 import { pickNextStep } from "../src/lib/nextStep";
+import { TEMPLATE } from "./examFixtures";
 import { LECTURE, TASK } from "./fixtures";
 
 // 2026-12-10 12:00 in Israel (UTC+2 in December).
@@ -74,12 +76,12 @@ describe("pickNextStep", () => {
 
   it("ignores a done task due tomorrow", () => {
     const step = pickNextStep([task(1, "2026-12-11T09:00:00", "done")], [], NONE, NOW);
-    expect(step.kind).toBe("mockExam");
+    expect(step.kind).toBe("practice");
   });
 
   it("ignores a task without a due date", () => {
     const step = pickNextStep([task(1, null)], [], NONE, NOW);
-    expect(step.kind).toBe("mockExam");
+    expect(step.kind).toBe("practice");
   });
 
   it("chooses the newest unopened lecture when no task is due within three days", () => {
@@ -94,12 +96,38 @@ describe("pickNextStep", () => {
     expect(step).toMatchObject({ kind: "lecture", lecture: { id: 7 } });
   });
 
-  it("suggests a mock exam when every lecture was opened and no task qualifies", () => {
+  it("suggests practice when every lecture was opened and no task qualifies", () => {
     const step = pickNextStep([], [lecture(5, "2026-12-01")], new Set([5]), NOW);
-    expect(step).toEqual({ kind: "mockExam" });
+    expect(step).toEqual({ kind: "practice" });
   });
 
-  it("suggests a mock exam when there are no lectures and no tasks", () => {
-    expect(pickNextStep([], [], NONE, NOW)).toEqual({ kind: "mockExam" });
+  it("suggests practice when there are no lectures and no tasks", () => {
+    expect(pickNextStep([], [], NONE, NOW)).toEqual({ kind: "practice" });
+  });
+
+  it("suggests practice when the course has no past exam and no template", () => {
+    const state = { template: null, past_exam_count: 0 };
+    expect(pickNextStep([], [], NONE, NOW, state)).toEqual({ kind: "practice" });
+  });
+
+  it("suggests confirming a template when the course has a past exam", () => {
+    const state = { template: null, past_exam_count: 2 };
+    expect(pickNextStep([], [], NONE, NOW, state)).toEqual({ kind: "confirmTemplate" });
+  });
+
+  it("suggests confirming a draft template", () => {
+    const state = { template: { ...TEMPLATE, confirmed: false }, past_exam_count: 0 };
+    expect(pickNextStep([], [], NONE, NOW, state)).toEqual({ kind: "confirmTemplate" });
+  });
+
+  it("suggests mock exams once the template is confirmed", () => {
+    const state = { template: TEMPLATE, past_exam_count: 1 };
+    expect(pickNextStep([], [], NONE, NOW, state)).toEqual({ kind: "mockExam" });
+  });
+
+  it("keeps an urgent task ahead of a confirmed template", () => {
+    const state = { template: TEMPLATE, past_exam_count: 1 };
+    const step = pickNextStep([task(1, "2026-12-11T09:00:00")], [], NONE, NOW, state);
+    expect(step.kind).toBe("task");
   });
 });

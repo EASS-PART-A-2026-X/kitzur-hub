@@ -14,6 +14,7 @@ from app.events import (
 )
 from app.job_payloads import (
     AskLectureResult,
+    ExtractTemplateResult,
     GeneralAnswerResult,
 )
 from app.queue.lease import Lease
@@ -44,10 +45,11 @@ class PipelineResult(Completion):
     """Result returned by a pipeline for fenced completion in ``app.queue``.
 
     Attributes:
-        result: The pipeline's own result model, narrowed from ``Completion.result``.
+        result: The pipeline's own result model, narrowed from ``Completion.result``; None
+            when ``on_commit`` returns it.
     """
 
-    result: GeneralAnswerResult | AskLectureResult
+    result: GeneralAnswerResult | AskLectureResult | ExtractTemplateResult | None
 
 
 @dataclass(frozen=True)

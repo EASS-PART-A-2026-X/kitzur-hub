@@ -2,6 +2,7 @@
  * Hebrew strings. This file is the source of truth for translation keys:
  * every other locale must provide the same keys (enforced by the Locale type).
  */
+import exams from "./he.exams";
 import practice from "./he.practice";
 
 const he = {
@@ -46,6 +47,7 @@ const he = {
       tasks: "משימות",
       materials: "חומרי קורס",
       practice: "תרגול",
+      exams: "מבחנים לדוגמה",
     },
   },
   desk: {
@@ -65,6 +67,12 @@ const he = {
     practice: "לתרגול",
     practiceTitle: "זמן לבדוק את עצמכם",
     practiceFacts: "אין הגשה קרובה ואין הרצאה שעוד לא נפתחה. תרגול קצר ישמור על הקצב.",
+    examsTitle: "תבנית המבחן מוכנה",
+    examsFacts: "התבנית אושרה. מכאן ממשיכים למבחנים לדוגמה.",
+    exams: "המשך למבחנים לדוגמה",
+    templateTitle: "מבנה המבחן מחכה לכם",
+    templateFacts: "יש מבחני עבר או טיוטת תבנית. אשרו את התבנית כדי ליצור מבחנים לדוגמה.",
+    template: "חלץ או אשר תבנית מבחן",
     schedule: "לוח הזמנים",
     allTasks: "כל המשימות",
     scheduleEmpty: "אין משימות פתוחות. הוסיפו את ההגשה הקרובה בעמוד המשימות.",
@@ -104,6 +112,7 @@ const he = {
     deleteConfirm: 'למחוק את "{{name}}"?',
   },
   practice,
+  exams,
   ask: {
     question: "השאלה שלך",
     placeholder: "למשל: מה ההבדל בין PATCH ל-PUT?",
@@ -135,6 +144,7 @@ const he = {
       validatorRetry: "אימות ציטוטים נכשל, מנסה שוב (ניסיון {{retry}})...",
       retryScheduled: "תקלה זמנית, מתזמן ניסיון נוסף...",
       leaseExpired: "העיבוד נתקע, מחזירים את השאלה לתור...",
+      materialsLoaded: "נקראו {{count}} מבחני עבר, מהחדש לישן...",
     },
   },
   upload: {

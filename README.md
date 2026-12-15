@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-79%25%20%2830%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 14/22 · next: 3.7 Exam templates: from past exams, newest first, owner-confirmed, plus seeded Algorithms 1 demo course
+[![progress](https://img.shields.io/badge/progress-82%25%20%2831%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 15/22 · next: 3.8a Mock exam backend: per-question AI generation, solver-verified keys, exam and attempt API
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -62,7 +62,7 @@ cd backend && uv sync && uv run fastapi dev    # API on http://localhost:8000, d
 cd frontend && npm ci && npm run dev           # app on http://localhost:5173 (proxies /api to :8000)
 ```
 
-The database is created at `backend/data/app.db` and seeded on first start with the EASS course itself: its first two real lectures (anonymized), 15 practice questions (12 on the lectures and 3 course-level showcase questions that use every stimulus kind and answer type) and its four deadlines.
+The database is created at `backend/data/app.db` and seeded on first start with the EASS course itself: its first two real lectures (anonymized), 15 practice questions (12 on the lectures and 3 course-level showcase questions that use every stimulus kind and answer type) and its four deadlines. It also gets a fully synthetic "אלגוריתמים 1 (דמו)" course (`backend/app/seed_data/algorithms1/`): three short Hebrew lectures (dynamic programming and knapsack, graphs and MST, Huffman and KMP), one synthetic past exam (2026, semester B, moed A) and its confirmed exam template, so the template page works without uploading anything. No real exam text is used.
 
 ### Backend container alone
 
@@ -192,6 +192,11 @@ Each guard below was removed once to confirm that a test fails without it.
 | Every suppression names its rule and a reason, within a budget of 10 (`scripts/check_suppressions.py`) | `test_check_suppressions.py`; a `biome-ignore` with a one-word reason exits 1 |
 | A name in backticks in the docs exists in the code (`scripts/check_doc_refs.py`) | `test_check_doc_refs.py`; a missing name added to `docs/plan.md` exits 1 |
 | A task status keeps its colour while its change is saving (real CSS) | `e2e/ui-states.spec.ts` (fails when the `[data-disabled]` colour rule is removed) |
+| An extracted template is saved only by `on_commit`, under the lease fence (`pipelines/extract_template.py`; saving it directly was tried) | `test_extract_template_pipeline.py` (`test_lost_lease_saves_no_template`, `test_full_run_saves_an_unconfirmed_template`) |
+| Past exams go to the AI newest first by year and term, weighted 1.0, 0.5, 0.25, the newest cut at 60,000 characters and older ones at 12,000 (`order_past_exams`, `pipelines/extract_template.py`) | `test_extract_template_pipeline.py` (`test_exams_go_newest_first_with_weights_and_caps`), `test_exam_templates.py` (`test_order_past_exams_newest_first`) |
+| Re-extracting resets a confirmed template to unconfirmed (`pipelines/extract_template.py`) | `test_extract_template_pipeline.py` (`test_re_extract_overwrites_a_confirmed_template`) |
+| A second active extraction is a 409 that names template extraction, not a question (`app/errors.py` `JOB_ACTIVE_BY_KIND`) | `test_exam_templates.py` (`test_extract_guards`) |
+| A template the contract rejects is retried once and reported as `validator_retry` (`ai-service/app/streams.py` `template_extract_events`) | `test_template_agent.py` (`test_broken_template_triggers_one_validator_retry`, `test_exhausted_retries_end_with_a_validation_error`) |
 | Claude Code hooks: wrong check commands are blocked, a gate or standard edit asks the owner, the edited file is linted, and a turn cannot end on failing fast checks (`.claude/hooks/`) | `test_guard_tool_use.py`; the pre-commit hook exits 1 on a failing fast check |
 
 ## API
@@ -213,6 +218,9 @@ Each guard below was removed once to confirm that a test fails without it.
 | GET, PATCH, DELETE | `/lectures/{id}`                                   | 200, 200, 204 | 404, 422                |
 | GET, POST          | `/courses/{id}/tasks` (`?status=`)                 | 200, 201      | 404, 422                |
 | GET, PATCH, DELETE | `/tasks/{id}`                                      | 200, 200, 204 | 404, 422                |
+| GET, PUT, DELETE   | `/courses/{id}/exam-template`                      | 200, 200, 204 | 404, 422                |
+| POST               | `/courses/{id}/exam-template/confirm`              | 200           | 404                     |
+| POST               | `/courses/{id}/exam-template/extract`              | 202           | 404, 409, 422, 429, 503 |
 
 Lists accept `limit` (1-100, default 50) and `offset`. Request bodies reject unknown fields. PATCH changes only the fields sent; `null` clears optional fields and is rejected for required ones.
 
@@ -270,6 +278,8 @@ Syllabus and past exams (`kind`: `syllabus` or `past_exam`) are stored as extrac
 
 - **Hebrew PDFs:** right-to-left PDFs often extract with mirrored parentheses (`)טקסט(`); complete mirrored pairs are swapped back. Pages that come out one word per line are joined into paragraphs, and other pages keep their line breaks.
 - **Duplicates:** the same text uploaded twice to one course returns 409 with the existing `material_id`.
+- **Past exam date:** a past exam may carry `exam_year` (2000 to 2100) and `exam_term` (for example `sem_b_moed_a`); a syllabus with either returns 422, and switching a past exam to a syllabus clears them. Past exams order newest first by these, not by upload time. PDFs also report `image_count`, the number of embedded images, whose content is not read.
+- **Exam template:** one per course (`GET /courses/{id}/exam-template` returns `{"template": null | {...}, "past_exam_count": n}`). `PUT` with `{"spec": {...}, "confirm": false}` saves it unconfirmed unless `confirm` is true, and `POST .../confirm` confirms it. `POST .../extract` queues one `extract_template` job per course (422 without a past exam, 409 while one is active); in this first part of stage 3.7 the job reads the past exams and then fails, the AI extraction follows.
 - **Checking a real file:** `uv run python -m scripts.extract_material <file>` prints what would be stored.
 
 ### Manual checks

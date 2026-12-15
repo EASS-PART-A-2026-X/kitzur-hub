@@ -4,6 +4,7 @@ Supported: .pdf (text layer only), .txt, .md. The extracted text is what the AI
 service reads in EX3, so it is normalized here once instead of in every consumer.
 """
 
+import hashlib
 import re
 from dataclasses import dataclass
 from io import BytesIO
@@ -33,10 +34,11 @@ class UnsupportedMaterialError(MaterialError):
 
 @dataclass
 class ExtractedText:
-    """Extraction result: normalized text plus the page count for PDFs."""
+    """Extraction result: normalized text plus the page and embedded image counts for PDFs."""
 
     text: str
     page_count: int | None
+    image_count: int | None = None
 
 
 def fix_mirrored_brackets(text: str) -> str:
@@ -89,7 +91,8 @@ def extract_pdf(data: bytes) -> ExtractedText:
         data: PDF bytes.
 
     Returns:
-        Pages joined by blank lines, plus the page count.
+        Pages joined by blank lines, plus the page count and the number of embedded images,
+        so the UI can warn that diagrams were not read.
 
     Raises:
         MaterialError: For unreadable, encrypted or image-only (scanned) PDFs.
@@ -99,12 +102,13 @@ def extract_pdf(data: bytes) -> ExtractedText:
         if reader.is_encrypted:
             raise MaterialError(messages.PDF_PASSWORD)
         pages = [normalize_page(page.extract_text() or "") for page in reader.pages]
+        image_count = sum(len(page.images) for page in reader.pages)
     except PdfReadError as exc:
         raise MaterialError(messages.PDF_UNREADABLE.format(reason=exc)) from None
     text = "\n\n".join(page for page in pages if page)
     if len(text.replace(" ", "")) < MIN_TEXT_CHARS_PER_PAGE * max(len(pages), 1):
         raise MaterialError(messages.PDF_NO_TEXT)
-    return ExtractedText(text=text, page_count=len(pages))
+    return ExtractedText(text=text, page_count=len(pages), image_count=image_count)
 
 
 def extract_plain(data: bytes) -> ExtractedText:
@@ -129,6 +133,18 @@ def extract_plain(data: bytes) -> ExtractedText:
 
 
 EXTRACTORS = {".pdf": extract_pdf, ".txt": extract_plain, ".md": extract_plain}
+
+
+def text_sha256(text: str) -> str:
+    """Hash extracted text the way duplicate detection compares materials.
+
+    Args:
+        text: The extracted, normalized text.
+
+    Returns:
+        The SHA-256 hex digest of the UTF-8 text.
+    """
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def extract_material(filename: str, data: bytes) -> ExtractedText:

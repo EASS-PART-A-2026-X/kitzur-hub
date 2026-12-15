@@ -283,13 +283,16 @@ export interface paths {
          * Upload Material
          * @description Upload a syllabus or past exam and store its extracted text.
          *
+         *     A past exam may carry its year and term, which order past exams newest first.
+         *
          *     Developer note: PDF parsing is CPU-bound and synchronous, so it runs in the
          *     thread pool; calling it directly would block every other request while a
          *     large PDF is parsed.
          *
          *     Raises:
          *         HTTPException: 404 unknown course, 409 same text already in this course,
-         *             413 file too large, 415 unsupported format, 422 no usable text.
+         *             413 file too large, 415 unsupported format, 422 no usable text or an exam
+         *             year or term on a syllabus.
          */
         post: operations["upload_material_courses__course_id__materials_post"];
         delete?: never;
@@ -321,9 +324,103 @@ export interface paths {
         head?: never;
         /**
          * Update Material
-         * @description Change the kind or display name. The extracted text cannot be edited.
+         * @description Change the kind, display name or exam date. The extracted text cannot be edited.
+         *
+         *     Turning a past exam into a syllabus clears its exam year and term.
+         *
+         *     Raises:
+         *         HTTPException: 404 unknown material, 422 an exam year or term on a syllabus.
          */
         patch: operations["update_material_materials__material_id__patch"];
+        trace?: never;
+    };
+    "/courses/{course_id}/exam-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Template
+         * @description Return the course's template (or null) and its past exam count, in one 200 answer.
+         */
+        get: operations["read_template_courses__course_id__exam_template_get"];
+        /**
+         * Save Template
+         * @description Create or replace the course's template.
+         *
+         *     An edit leaves the template unconfirmed unless ``confirm`` is true. Replacing keeps the
+         *     ids of the past exams an earlier extraction read.
+         */
+        put: operations["save_template_courses__course_id__exam_template_put"];
+        post?: never;
+        /**
+         * Delete Template
+         * @description Delete the course's template.
+         */
+        delete: operations["delete_template_courses__course_id__exam_template_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/{course_id}/exam-template/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Template
+         * @description Mark the course's template as reviewed, so mock exams can be generated from it.
+         */
+        post: operations["confirm_template_courses__course_id__exam_template_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/{course_id}/exam-template/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extract Template
+         * @description Enqueue a job that extracts the template from the course's past exams.
+         *
+         *     Args:
+         *         course_id: Course to extract for.
+         *         session: Open session.
+         *         require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
+         *         engine: The app's database engine.
+         *         queue_settings: The app's queue settings.
+         *         clock: The app's clock.
+         *         workers: The app's worker pool, woken after the enqueue.
+         *
+         *     Returns:
+         *         The queued job; follow it at ``/jobs/{id}/events``.
+         *
+         *     Raises:
+         *         HTTPException: 404 unknown course, 422 no past exam to read.
+         *         JobActive: An extraction for this course is already queued or running (409).
+         *         AIServiceUnavailable: The AI service is down (503).
+         *         QueueFull: The queue is full (429).
+         */
+        post: operations["extract_template_courses__course_id__exam_template_extract_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/courses/{course_id}/questions": {
@@ -654,10 +751,10 @@ export interface components {
         };
         /**
          * AnswerMode
-         * @description Which endpoint an answer came from: grounded in lecture excerpts or general knowledge.
+         * @description Which AI endpoint a request went to: lecture excerpts, general knowledge or a template.
          * @enum {string}
          */
-        AnswerMode: "lecture" | "general";
+        AnswerMode: "lecture" | "general" | "template";
         /**
          * AnswerSaved
          * @description The job's answer was saved. The ask pipeline also records its citation counts.
@@ -809,6 +906,9 @@ export interface components {
             /** File */
             file: string;
             kind: components["schemas"]["MaterialKind"];
+            /** Exam Year */
+            exam_year?: number | null;
+            exam_term?: components["schemas"]["ExamTerm"] | null;
         };
         /**
          * CharsReceived
@@ -967,6 +1067,127 @@ export interface components {
              * @default true
              */
             ignore_whitespace: boolean;
+        };
+        /**
+         * ExamTemplatePublic
+         * @description An exam template as returned by the API, with its total points before the cap.
+         */
+        ExamTemplatePublic: {
+            /** Id */
+            id: number;
+            /** Course Id */
+            course_id: number;
+            spec: components["schemas"]["ExamTemplateSpec-Output"];
+            /** Total Points */
+            total_points: number;
+            /** Source Material Ids */
+            source_material_ids: number[];
+            /** Confirmed */
+            confirmed: boolean;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * ExamTemplatePut
+         * @description PUT /courses/{id}/exam-template body: the whole template, optionally confirmed at once.
+         */
+        ExamTemplatePut: {
+            spec: components["schemas"]["ExamTemplateSpec-Input"];
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+        };
+        /**
+         * ExamTemplateSpec
+         * @description A whole exam's structure: duration, score cap, rules and questions.
+         */
+        "ExamTemplateSpec-Input": {
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Cap Points */
+            cap_points: number;
+            /** Rules */
+            rules?: string[];
+            /** Questions */
+            questions: components["schemas"]["TemplateQuestion-Input"][];
+        };
+        /**
+         * ExamTemplateSpec
+         * @description A whole exam's structure: duration, score cap, rules and questions.
+         */
+        "ExamTemplateSpec-Output": {
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Cap Points */
+            cap_points: number;
+            /** Rules */
+            rules?: string[];
+            /** Questions */
+            questions: components["schemas"]["TemplateQuestion-Output"][];
+        };
+        /**
+         * ExamTemplateState
+         * @description GET /courses/{id}/exam-template: the template, if any, and how many past exams exist.
+         */
+        ExamTemplateState: {
+            template: components["schemas"]["ExamTemplatePublic"] | null;
+            /** Past Exam Count */
+            past_exam_count: number;
+        };
+        /**
+         * ExamTerm
+         * @description When a past exam was held: semester and sitting (moed).
+         * @enum {string}
+         */
+        ExamTerm: "sem_a_moed_a" | "sem_a_moed_b" | "sem_a_moed_c" | "sem_b_moed_a" | "sem_b_moed_b" | "sem_b_moed_c" | "summer_moed_a" | "summer_moed_b";
+        /**
+         * ExtractTemplateInput
+         * @description What an extract-template job was asked. The course is the job's own ``course_id``.
+         */
+        ExtractTemplateInput: Record<string, never>;
+        /**
+         * ExtractTemplateJobPublic
+         * @description An extract-template job.
+         */
+        ExtractTemplateJobPublic: {
+            /** Id */
+            id: number;
+            status: components["schemas"]["JobStatus"];
+            /** Course Id */
+            course_id: number | null;
+            /** Attempt */
+            attempt: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "extract_template";
+            input: components["schemas"]["ExtractTemplateInput"];
+            result: components["schemas"]["ExtractTemplateResult"] | null;
+        };
+        /**
+         * ExtractTemplateResult
+         * @description The exam template an extraction saved.
+         */
+        ExtractTemplateResult: {
+            /** Template Id */
+            template_id: number;
         };
         /**
          * FailureReason
@@ -1140,7 +1361,7 @@ export interface components {
              */
             at: string;
             /** Data */
-            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["JobFailed"];
+            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["MaterialsLoaded"] | components["schemas"]["TemplateSaved"] | components["schemas"]["JobFailed"];
         };
         /**
          * JobFailed
@@ -1159,7 +1380,7 @@ export interface components {
          * @description What a job runs.
          * @enum {string}
          */
-        JobKind: "general_answer" | "ask_lecture";
+        JobKind: "general_answer" | "ask_lecture" | "extract_template";
         /**
          * JobStatus
          * @description Lifecycle of a job: queued, then running, then done or failed.
@@ -1261,12 +1482,17 @@ export interface components {
             kind: components["schemas"]["MaterialKind"];
             /** Filename */
             filename: string;
+            /** Exam Year */
+            exam_year?: number | null;
+            exam_term?: components["schemas"]["ExamTerm"] | null;
             /** Id */
             id: number;
             /** Course Id */
             course_id: number;
             /** Page Count */
             page_count: number | null;
+            /** Image Count */
+            image_count: number | null;
             /** Char Count */
             char_count: number;
             /**
@@ -1291,12 +1517,17 @@ export interface components {
             kind: components["schemas"]["MaterialKind"];
             /** Filename */
             filename: string;
+            /** Exam Year */
+            exam_year?: number | null;
+            exam_term?: components["schemas"]["ExamTerm"] | null;
             /** Id */
             id: number;
             /** Course Id */
             course_id: number;
             /** Page Count */
             page_count: number | null;
+            /** Image Count */
+            image_count: number | null;
             /** Char Count */
             char_count: number;
             /**
@@ -1307,12 +1538,30 @@ export interface components {
         };
         /**
          * MaterialUpdate
-         * @description PATCH /materials/{id} body: fix the kind or the display name.
+         * @description PATCH /materials/{id} body: fix the kind, the display name or a past exam's date.
          */
         MaterialUpdate: {
             kind?: components["schemas"]["MaterialKind"] | null;
             /** Filename */
             filename?: string | null;
+            /** Exam Year */
+            exam_year?: number | null;
+            exam_term?: components["schemas"]["ExamTerm"] | null;
+        };
+        /**
+         * MaterialsLoaded
+         * @description The pipeline read ``exams`` past exams; ``newest_material_id`` weighs most.
+         */
+        MaterialsLoaded: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "materials_loaded";
+            /** Exams */
+            exams: number;
+            /** Newest Material Id */
+            newest_material_id: number;
         };
         /**
          * MathStimulus
@@ -1719,6 +1968,12 @@ export interface components {
             case_sensitive: boolean;
         };
         /**
+         * SolverKind
+         * @description Which backend solver computes a part's answer key, or none when the AI solves it.
+         * @enum {string}
+         */
+        SolverKind: "none" | "knapsack_01_value" | "knapsack_01_items" | "kmp_prefix" | "prim_order" | "mst_edge_threshold" | "huffman_avg_bits" | "bfs_order" | "dfs_order";
+        /**
          * SourceFormat
          * @description File format a lecture transcript was imported from.
          * @enum {string}
@@ -1730,6 +1985,12 @@ export interface components {
          * @enum {string}
          */
         SpeakerRole: "lecturer" | "student" | "unknown";
+        /**
+         * StimulusKind
+         * @description What a stimulus holds, and so how the frontend draws it.
+         * @enum {string}
+         */
+        StimulusKind: "text" | "table" | "graph" | "string" | "math";
         /**
          * StringStimulus
          * @description A string shown letter by letter, with indices when ``indexed`` (KMP, edit distance).
@@ -1843,6 +2104,101 @@ export interface components {
             /** Weight Pct */
             weight_pct?: number | null;
             status?: components["schemas"]["TaskStatus"] | null;
+        };
+        /**
+         * TemplatePart
+         * @description One part of a template question: what it tests and how it is answered.
+         *
+         *     Like ``PartSpec``, a part either has sub-parts (one level deep) or an answer type.
+         */
+        "TemplatePart-Input": {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Points */
+            points: number;
+            /** Pattern */
+            pattern: string;
+            stimulus_kind?: components["schemas"]["StimulusKind"] | null;
+            answer_type?: components["schemas"]["AnswerType"] | null;
+            final_format?: components["schemas"]["FinalFormat"] | null;
+            /** @default none */
+            solver_kind: components["schemas"]["SolverKind"];
+            /** Sub Parts */
+            sub_parts?: components["schemas"]["TemplatePart-Input"][];
+        };
+        /**
+         * TemplatePart
+         * @description One part of a template question: what it tests and how it is answered.
+         *
+         *     Like ``PartSpec``, a part either has sub-parts (one level deep) or an answer type.
+         */
+        "TemplatePart-Output": {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Points */
+            points: number;
+            /** Pattern */
+            pattern: string;
+            stimulus_kind?: components["schemas"]["StimulusKind"] | null;
+            answer_type?: components["schemas"]["AnswerType"] | null;
+            final_format?: components["schemas"]["FinalFormat"] | null;
+            /** @default none */
+            solver_kind: components["schemas"]["SolverKind"];
+            /** Sub Parts */
+            sub_parts?: components["schemas"]["TemplatePart-Output"][];
+        };
+        /**
+         * TemplateQuestion
+         * @description One template question: its topic, parts and counting rule.
+         */
+        "TemplateQuestion-Input": {
+            /** Id */
+            id: string;
+            /** Topic */
+            topic: string;
+            /** Choose K */
+            choose_k?: number | null;
+            /** Shares Stimulus With */
+            shares_stimulus_with?: string | null;
+            /** Parts */
+            parts: components["schemas"]["TemplatePart-Input"][];
+        };
+        /**
+         * TemplateQuestion
+         * @description One template question: its topic, parts and counting rule.
+         */
+        "TemplateQuestion-Output": {
+            /** Id */
+            id: string;
+            /** Topic */
+            topic: string;
+            /** Choose K */
+            choose_k?: number | null;
+            /** Shares Stimulus With */
+            shares_stimulus_with?: string | null;
+            /** Parts */
+            parts: components["schemas"]["TemplatePart-Output"][];
+        };
+        /**
+         * TemplateSaved
+         * @description The extracted exam template was saved, unconfirmed.
+         */
+        TemplateSaved: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "template_saved";
+            /** Questions */
+            questions: number;
+            /** Parts */
+            parts: number;
+            /** Total Points */
+            total_points: number;
         };
         /**
          * TextStimulus
@@ -2643,6 +2999,35 @@ export interface operations {
                     "application/json": components["schemas"]["MaterialPublic"];
                 };
             };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    read_template_courses__course_id__exam_template_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamTemplateState"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2651,6 +3036,177 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    save_template_courses__course_id__exam_template_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamTemplatePut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamTemplatePublic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_template_courses__course_id__exam_template_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_template_courses__course_id__exam_template_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamTemplatePublic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extract_template_courses__course_id__exam_template_extract_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2942,7 +3498,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"])[];
+                    "application/json": (components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"])[];
                 };
             };
             /** @description Validation Error */
@@ -2975,7 +3531,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"];
                 };
             };
             /** @description Validation Error */
@@ -3020,7 +3576,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"];
                 };
             };
             /** @description Validation Error */
@@ -3088,7 +3644,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"];
                 };
             };
             /** @description Not Found */

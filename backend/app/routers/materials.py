@@ -1,6 +1,5 @@
 """Course materials: upload (with text extraction), list, read, rename, delete."""
 
-import hashlib
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -12,10 +11,18 @@ from sqlmodel import col, select
 from app import messages
 from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
 from app.errors import DuplicateMaterial
-from app.materials import MaterialError, UnsupportedMaterialError, extract_material
+from app.materials import (
+    MaterialError,
+    UnsupportedMaterialError,
+    extract_material,
+    text_sha256,
+)
 from app.models.course import Course
 from app.models.material import (
+    EXAM_YEAR_MAX,
+    EXAM_YEAR_MIN,
     FILENAME_MAX,
+    ExamTerm,
     Material,
     MaterialDetail,
     MaterialKind,
@@ -28,6 +35,23 @@ from app.routers.lectures import MAX_UPLOAD_BYTES, MAX_UPLOAD_MEGABYTES
 DEFAULT_FILENAME = "material"
 
 router = APIRouter(tags=["materials"])
+
+
+def check_exam_meta(kind: MaterialKind, exam_year: int | None, exam_term: ExamTerm | None) -> None:
+    """Reject an exam year or term on a material that is not a past exam.
+
+    Args:
+        kind: The material's kind after the request.
+        exam_year: Year the request sets, if any.
+        exam_term: Term the request sets, if any.
+
+    Raises:
+        HTTPException: 422 when a non-exam gets a year or term.
+    """
+    if kind != MaterialKind.PAST_EXAM and (exam_year is not None or exam_term is not None):
+        raise HTTPException(
+            http_status.HTTP_422_UNPROCESSABLE_CONTENT, messages.EXAM_META_ONLY_FOR_PAST_EXAM
+        )
 
 
 def to_public(material: Material) -> MaterialPublic:
@@ -53,8 +77,12 @@ async def upload_material(
     file: UploadFile,
     kind: Annotated[MaterialKind, Form()],
     session: SessionDep,
+    exam_year: Annotated[int | None, Form(ge=EXAM_YEAR_MIN, le=EXAM_YEAR_MAX)] = None,
+    exam_term: Annotated[ExamTerm | None, Form()] = None,
 ) -> MaterialPublic:
     """Upload a syllabus or past exam and store its extracted text.
+
+    A past exam may carry its year and term, which order past exams newest first.
 
     Developer note: PDF parsing is CPU-bound and synchronous, so it runs in the
     thread pool; calling it directly would block every other request while a
@@ -62,9 +90,11 @@ async def upload_material(
 
     Raises:
         HTTPException: 404 unknown course, 409 same text already in this course,
-            413 file too large, 415 unsupported format, 422 no usable text.
+            413 file too large, 415 unsupported format, 422 no usable text or an exam
+            year or term on a syllabus.
     """
     get_or_404(session, Course, course_id)
+    check_exam_meta(kind, exam_year, exam_term)
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(
@@ -79,7 +109,7 @@ async def upload_material(
     except MaterialError as exc:
         raise HTTPException(http_status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
-    sha256 = hashlib.sha256(extracted.text.encode("utf-8")).hexdigest()
+    sha256 = text_sha256(extracted.text)
     duplicate = session.exec(
         select(Material.id).where(Material.course_id == course_id, Material.sha256 == sha256)
     ).first()
@@ -94,6 +124,9 @@ async def upload_material(
         filename=filename,
         text=extracted.text,
         page_count=extracted.page_count,
+        image_count=extracted.image_count,
+        exam_year=exam_year,
+        exam_term=exam_term,
         sha256=sha256,
         created_at=datetime.now(UTC),
     )
@@ -127,11 +160,22 @@ def read_material(material_id: int, session: SessionDep) -> MaterialDetail:
     return MaterialDetail.model_validate(material, update={"char_count": len(material.text)})
 
 
-@router.patch("/materials/{material_id}", response_model=MaterialPublic)
+@router.patch("/materials/{material_id}", response_model=MaterialPublic, responses={422: {}})
 def update_material(material_id: int, body: MaterialUpdate, session: SessionDep) -> MaterialPublic:
-    """Change the kind or display name. The extracted text cannot be edited."""
+    """Change the kind, display name or exam date. The extracted text cannot be edited.
+
+    Turning a past exam into a syllabus clears its exam year and term.
+
+    Raises:
+        HTTPException: 404 unknown material, 422 an exam year or term on a syllabus.
+    """
     material = get_or_404(session, Material, material_id)
+    kind = body.kind or material.kind
+    check_exam_meta(kind, body.exam_year, body.exam_term)
     material.sqlmodel_update(body.model_dump(exclude_unset=True))
+    if kind != MaterialKind.PAST_EXAM:
+        material.exam_year = None
+        material.exam_term = None
     session.commit()
     session.refresh(material)
     return to_public(material)

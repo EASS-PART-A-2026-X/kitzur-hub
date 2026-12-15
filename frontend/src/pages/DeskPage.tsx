@@ -14,6 +14,7 @@ import { Schedule } from "../components/Schedule";
 import { ROUTES, SKELETON_ROWS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useDeleteCourse } from "../hooks/useCourses";
+import { useExamTemplate } from "../hooks/useExamTemplate";
 import { useLectures } from "../hooks/useLectures";
 import { useLastCourse } from "../hooks/useLocalMemory";
 import { useNotify } from "../hooks/useNotify";
@@ -35,6 +36,8 @@ export function DeskPage() {
   const remove = useDeleteCourse(course.id);
   const tasks = useTasks(course.id, null);
   const lectures = useLectures(course.id);
+  // Only refines the next step, so it never holds back or replaces the Desk while it loads.
+  const examState = useExamTemplate(course.id);
   const [editing, edit] = useDisclosure(false);
   const [confirming, confirm] = useDisclosure(false);
 
@@ -83,7 +86,12 @@ export function DeskPage() {
           <>
             <QueryState query={lectures} skeletonRows={SKELETON_ROWS.SINGLE}>
               {(lectureList) => (
-                <NextStepRow course={course} tasks={taskList} lectures={lectureList} />
+                <NextStepRow
+                  course={course}
+                  tasks={taskList}
+                  lectures={lectureList}
+                  examState={examState.data}
+                />
               )}
             </QueryState>
             <Schedule

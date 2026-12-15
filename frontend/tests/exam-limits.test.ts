@@ -1,0 +1,58 @@
+/**
+ * The exam constants hand-copied from the contracts package fail here when they drift:
+ * limits against openapi.json, the solver formats against the contract's own mapping.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  EXAM_YEAR_MAX,
+  EXAM_YEAR_MIN,
+  MAX_PARTS,
+  MAX_SUB_PARTS,
+  PART_LABEL_MAX,
+  PART_POINTS_MAX,
+  SOLVER_FINAL_FORMAT,
+  TEMPLATE_DURATION_MAX,
+  TEMPLATE_DURATION_MIN,
+  TEMPLATE_PATTERN_MAX,
+  TEMPLATE_QUESTIONS_MAX,
+  TEMPLATE_RULE_MAX,
+  TEMPLATE_RULES_MAX,
+  TOPIC_MAX,
+} from "../src/config/exams";
+
+const schemas = JSON.parse(readFileSync("openapi.json", "utf8")).components.schemas;
+const spec = schemas["ExamTemplateSpec-Input"].properties;
+const question = schemas["TemplateQuestion-Input"].properties;
+const part = schemas["TemplatePart-Input"].properties;
+const year = schemas.MaterialUpdate.properties.exam_year.anyOf[0];
+
+describe("exam constants", () => {
+  it("match the template limits in openapi.json", () => {
+    expect(spec.duration_minutes.minimum).toBe(TEMPLATE_DURATION_MIN);
+    expect(spec.duration_minutes.maximum).toBe(TEMPLATE_DURATION_MAX);
+    expect(spec.rules.maxItems).toBe(TEMPLATE_RULES_MAX);
+    expect(spec.rules.items.maxLength).toBe(TEMPLATE_RULE_MAX);
+    expect(spec.questions.maxItems).toBe(TEMPLATE_QUESTIONS_MAX);
+    expect(question.topic.maxLength).toBe(TOPIC_MAX);
+    expect(question.parts.maxItems).toBe(MAX_PARTS);
+    expect(part.label.maxLength).toBe(PART_LABEL_MAX);
+    expect(part.points.maximum).toBe(PART_POINTS_MAX);
+    expect(part.pattern.maxLength).toBe(TEMPLATE_PATTERN_MAX);
+    expect(part.sub_parts.maxItems).toBe(MAX_SUB_PARTS);
+  });
+
+  it("match the past exam year bounds in openapi.json", () => {
+    expect(year.minimum).toBe(EXAM_YEAR_MIN);
+    expect(year.maximum).toBe(EXAM_YEAR_MAX);
+  });
+
+  it("match the contract's solver formats", () => {
+    const source = readFileSync("../contracts/kitzur_contracts/templates.py", "utf8");
+    const block = source.split("SOLVER_FINAL_FORMAT")[1].split("}")[0];
+    const pairs = [...block.matchAll(/SolverKind\.(\w+): FinalFormat\.(\w+)/g)].map(
+      ([, solver, format]) => [solver.toLowerCase(), format.toLowerCase()],
+    );
+    expect(Object.fromEntries(pairs)).toEqual(SOLVER_FINAL_FORMAT);
+  });
+});

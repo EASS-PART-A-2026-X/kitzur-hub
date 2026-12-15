@@ -4,11 +4,24 @@
  */
 import {
   AnswerTypeValues,
+  ExamTermValues,
+  FinalFormatValues,
   GradingErrorCodeValues,
   MaterialKindValues,
+  SolverKindValues,
+  StimulusKindValues,
   TaskStatusValues,
 } from "../api/generated";
-import type { AnswerType, GradingProblem, MaterialKind, TaskStatus } from "../api/types";
+import type {
+  AnswerType,
+  ExamTerm,
+  FinalFormat,
+  GradingProblem,
+  MaterialKind,
+  SolverKind,
+  StimulusKind,
+  TaskStatus,
+} from "../api/types";
 
 /**
  * Check that a value is one of a fixed list.
@@ -43,6 +56,38 @@ export function isMaterialKind(value: unknown): value is MaterialKind {
  */
 export function isAnswerType(value: unknown): value is AnswerType {
   return isOneOf(AnswerTypeValues, value);
+}
+
+/**
+ * @param value A value from the UI.
+ * @returns True when it is a past exam's term.
+ */
+export function isExamTerm(value: unknown): value is ExamTerm {
+  return isOneOf(ExamTermValues, value);
+}
+
+/**
+ * @param value A value from the UI.
+ * @returns True when it is a final answer format.
+ */
+export function isFinalFormat(value: unknown): value is FinalFormat {
+  return isOneOf(FinalFormatValues, value);
+}
+
+/**
+ * @param value A value from the UI.
+ * @returns True when it is a solver kind.
+ */
+export function isSolverKind(value: unknown): value is SolverKind {
+  return isOneOf(SolverKindValues, value);
+}
+
+/**
+ * @param value A value from the UI.
+ * @returns True when it is a stimulus kind.
+ */
+export function isStimulusKind(value: unknown): value is StimulusKind {
+  return isOneOf(StimulusKindValues, value);
 }
 
 /**

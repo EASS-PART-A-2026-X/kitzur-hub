@@ -26,6 +26,16 @@ export type Material = Schemas["MaterialPublic"];
 export type MaterialDetail = Schemas["MaterialDetail"];
 export type MaterialKind = Schemas["MaterialKind"];
 export type MaterialUpdate = Schemas["MaterialUpdate"];
+export type ExamTerm = Schemas["ExamTerm"];
+
+export type ExamTemplateState = Schemas["ExamTemplateState"];
+export type ExamTemplatePublic = Schemas["ExamTemplatePublic"];
+export type ExamTemplateSpec = Schemas["ExamTemplateSpec-Input"];
+export type ExamTemplatePut = Schemas["ExamTemplatePut"];
+export type TemplateQuestion = Schemas["TemplateQuestion-Input"];
+export type TemplatePart = Schemas["TemplatePart-Input"];
+export type SolverKind = Schemas["SolverKind"];
+export type StimulusKind = Schemas["StimulusKind"];
 
 export type PracticeQuestion = Schemas["QuestionPublic"];
 export type PracticePart = Schemas["PartPublic"];
@@ -58,7 +68,8 @@ export type FinalKey = NonNullable<PartResult["final_key"]>;
 export type PracticeSummary = Schemas["PracticeSummary"];
 
 export type AskJob = Schemas["AskLectureJobPublic"];
-export type Job = Schemas["GeneralAnswerJobPublic"] | AskJob;
+export type ExtractTemplateJob = Schemas["ExtractTemplateJobPublic"];
+export type Job = Schemas["GeneralAnswerJobPublic"] | AskJob | ExtractTemplateJob;
 export type JobStatus = Schemas["JobStatus"];
 export type JobKind = Schemas["JobKind"];
 export type AskLectureCreate = Schemas["AskLectureCreate"];

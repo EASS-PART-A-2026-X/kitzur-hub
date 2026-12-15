@@ -70,6 +70,16 @@ class AskLectureResult(BaseModel):
         return self
 
 
+class ExtractTemplateInput(BaseModel):
+    """What an extract-template job was asked. The course is the job's own ``course_id``."""
+
+
+class ExtractTemplateResult(BaseModel):
+    """The exam template an extraction saved."""
+
+    template_id: int = Field(ge=1)
+
+
 class _JobPublicBase(BaseModel):
     """Fields every job shows, whatever its kind."""
 
@@ -98,7 +108,18 @@ class AskLectureJobPublic(_JobPublicBase):
     result: AskLectureResult | None
 
 
-JobPublic = Annotated[GeneralAnswerJobPublic | AskLectureJobPublic, Field(discriminator="kind")]
+class ExtractTemplateJobPublic(_JobPublicBase):
+    """An extract-template job."""
+
+    kind: Literal[JobKind.EXTRACT_TEMPLATE]
+    input: ExtractTemplateInput
+    result: ExtractTemplateResult | None
+
+
+JobPublic = Annotated[
+    GeneralAnswerJobPublic | AskLectureJobPublic | ExtractTemplateJobPublic,
+    Field(discriminator="kind"),
+]
 
 _JOB_PUBLIC: TypeAdapter[JobPublic] = TypeAdapter(JobPublic)
 

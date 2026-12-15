@@ -59,3 +59,14 @@ EDGE_LIST_MAX = 100
 EXACT_STRING_MAX = 200
 # A typed final answer: room for an edge list of 100 short pairs.
 FINAL_ANSWER_MAX = 1000
+
+# Exam templates (stage 3.7). A real exam has 4 questions; 12 leaves room for long exams.
+TEMPLATE_PATTERN_MAX = 300
+# Shortest quiz and longest exam session the template editor accepts, in minutes.
+TEMPLATE_DURATION_MIN = 15
+TEMPLATE_DURATION_MAX = 360
+TEMPLATE_RULES_MAX = 12
+TEMPLATE_RULE_MAX = 300
+TEMPLATE_QUESTIONS_MAX = 12
+# The newest past exam plus two older ones (weights 1.0, 0.5, 0.25).
+TEMPLATE_EXTRACT_MAX_EXAMS = 3

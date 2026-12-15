@@ -7,7 +7,7 @@ from typing import TypedDict
 
 from pydantic import BaseModel
 from sqlalchemy import Engine, func, update
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app import messages
 from app.events import (
@@ -16,6 +16,7 @@ from app.events import (
     JobEventData,
     JobFailed,
     RetryScheduled,
+    TemplateSaved,
     stored_facts,
 )
 from app.models.job import Job, JobEvent, JobStatus
@@ -26,8 +27,12 @@ from app.queue.settings import Clock, QueueSettings
 # Retry n waits BACKOFF_BASE ** n seconds: 2 then 4 with the default three attempts.
 BACKOFF_BASE = 2
 
-OnCommit = Callable[[Session], None]
-"""Writes a pipeline's domain rows inside the job's completing transaction."""
+OnCommit = Callable[[Session], BaseModel | None]
+"""Writes a pipeline's domain rows inside the job's completing transaction.
+
+Returns the job result when it names a row the write inserts (its id exists only after a
+flush), or None to keep ``Completion.result``.
+"""
 
 
 def append_events(
@@ -51,13 +56,13 @@ class Completion:
     """What a finished attempt stores when it completes its job.
 
     Attributes:
-        result: The pipeline result; stored as JSON.
+        result: The pipeline result; stored as JSON. None when ``on_commit`` returns it.
         final: The final event and its measured facts.
         on_commit: Optional writer for domain rows, run atomically with completion.
     """
 
-    result: BaseModel
-    final: AnswerSaved
+    result: BaseModel | None
+    final: AnswerSaved | TemplateSaved
     on_commit: OnCommit | None = None
 
 
@@ -159,7 +164,8 @@ def complete(engine: Engine, lease: Lease, done: Completion, clock: Clock) -> No
 
     Developer note: ``done.on_commit`` runs only after the fenced update matched this
     lease, and in the same transaction, so a stale worker never writes domain rows and a
-    failing write leaves the job running with nothing saved.
+    failing write leaves the job running with nothing saved. A result it returns replaces
+    ``done.result`` in that same transaction.
 
     Args:
         engine: Database engine.
@@ -177,7 +183,7 @@ def complete(engine: Engine, lease: Lease, done: Completion, clock: Clock) -> No
             .where(*lease_fence(lease))
             .values(
                 status=JobStatus.DONE,
-                result=done.result.model_dump(mode="json"),
+                result=None if done.result is None else done.result.model_dump(mode="json"),
                 error=None,
                 worker=None,
                 lease_until=None,
@@ -188,8 +194,13 @@ def complete(engine: Engine, lease: Lease, done: Completion, clock: Clock) -> No
             session.rollback()
             raise LeaseLost(messages.LEASE_LOST.format(job_id=lease.job_id))
         try:
-            if done.on_commit is not None:
-                done.on_commit(session)
+            saved = None if done.on_commit is None else done.on_commit(session)
+            if saved is not None:
+                session.exec(
+                    update(Job)
+                    .where(col(Job.id) == lease.job_id)
+                    .values(result=saved.model_dump(mode="json"))
+                )
             append_events(session, lease.job_id, now, done.final)
             session.commit()
         except Exception:

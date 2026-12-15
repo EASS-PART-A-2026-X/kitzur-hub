@@ -13,7 +13,17 @@ from app.migrate import upgrade_database
 from app.models.job import JobsHealth
 from app.queue.settings import Clock, QueueSettings, utcnow
 from app.queue.stats import stats as queue_stats
-from app.routers import ask, attempts, courses, jobs, lectures, materials, questions, tasks
+from app.routers import (
+    ask,
+    attempts,
+    courses,
+    exam_templates,
+    jobs,
+    lectures,
+    materials,
+    questions,
+    tasks,
+)
 from app.search.index import ensure_search_index
 from app.seed import seed
 from app.settings import APP_VERSION, get_settings
@@ -126,6 +136,7 @@ def create_app(
     app.include_router(lectures.router)
     app.include_router(tasks.router)
     app.include_router(materials.router)
+    app.include_router(exam_templates.router)
     app.include_router(questions.router)
     app.include_router(attempts.router)
     app.include_router(jobs.router)

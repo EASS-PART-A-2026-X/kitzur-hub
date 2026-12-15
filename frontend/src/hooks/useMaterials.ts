@@ -4,7 +4,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, postMultipart, request } from "../api/client";
 import { queryKeys } from "../api/keys";
-import type { Material, MaterialDetail, MaterialKind, MaterialUpdate } from "../api/types";
+import type {
+  ExamTerm,
+  Material,
+  MaterialDetail,
+  MaterialKind,
+  MaterialUpdate,
+} from "../api/types";
 import { HTTP_METHOD, LIST_PAGE_SIZE } from "../config/constants";
 
 /**
@@ -45,27 +51,45 @@ export function useMaterial(materialId: number | null) {
 }
 
 /**
- * Refetch material queries after a write.
+ * Refetch material queries after a write, and the course's exam template state, whose past
+ * exam count follows the materials.
  *
+ * @param courseId The course the materials belong to.
  * @returns The invalidation function.
  */
-function useInvalidateMaterials() {
+function useInvalidateMaterials(courseId: number) {
   const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey: queryKeys.materials.all });
+  return () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: queryKeys.materials.all }),
+      client.invalidateQueries({ queryKey: queryKeys.examTemplate(courseId) }),
+    ]);
+}
+
+/** What the uploaded files are: a kind, and for a past exam an optional year and term. */
+export interface UploadFields {
+  kind: MaterialKind;
+  examYear: number | null;
+  examTerm: ExamTerm | null;
 }
 
 /**
  * Upload one file as a syllabus or past exam.
  *
  * @param courseId Target course.
- * @param kind What the uploaded files are.
+ * @param fields What the uploaded files are; the year and term are sent only when set.
  * @returns The mutation; call `mutateAsync(file)`.
  */
-export function useUploadMaterial(courseId: number, kind: MaterialKind) {
-  const invalidate = useInvalidateMaterials();
+export function useUploadMaterial(courseId: number, { kind, examYear, examTerm }: UploadFields) {
+  const invalidate = useInvalidateMaterials(courseId);
   return useMutation({
     mutationFn: (file: File): Promise<Material> =>
-      postMultipart<Material>(`/courses/${courseId}/materials`, { file, kind }),
+      postMultipart<Material>(`/courses/${courseId}/materials`, {
+        file,
+        kind,
+        ...(examYear !== null && { exam_year: String(examYear) }),
+        ...(examTerm !== null && { exam_term: examTerm }),
+      }),
     onSettled: invalidate,
   });
 }
@@ -77,12 +101,13 @@ export interface MaterialUpdateVars {
 }
 
 /**
- * Change a material's kind or display name.
+ * Change a material's kind, display name or past exam year and term.
  *
+ * @param courseId The course the material belongs to.
  * @returns The mutation; call `mutate({ materialId, changes })`.
  */
-export function useUpdateMaterial() {
-  const invalidate = useInvalidateMaterials();
+export function useUpdateMaterial(courseId: number) {
+  const invalidate = useInvalidateMaterials(courseId);
   return useMutation({
     mutationFn: ({ materialId, changes }: MaterialUpdateVars): Promise<Material> =>
       request(HTTP_METHOD.PATCH, () =>
@@ -98,10 +123,11 @@ export function useUpdateMaterial() {
 /**
  * Delete a material.
  *
+ * @param courseId The course the material belongs to.
  * @returns The mutation; call `mutate(materialId)`.
  */
-export function useDeleteMaterial() {
-  const invalidate = useInvalidateMaterials();
+export function useDeleteMaterial(courseId: number) {
+  const invalidate = useInvalidateMaterials(courseId);
   return useMutation({
     mutationFn: (materialId: number): Promise<void> =>
       request(HTTP_METHOD.DELETE, () =>

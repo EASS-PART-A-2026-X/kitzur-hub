@@ -23,6 +23,9 @@ GENERAL_MAX_TOKENS = 1000
 
 
 LECTURE_MAX_TOKENS = 2000
+# A 4-question template with sub-parts and Hebrew patterns runs to about 2,500 tokens of JSON;
+# the rest is headroom for low-effort reasoning, so the output never truncates.
+TEMPLATE_MAX_TOKENS = 4000
 
 
 def resolve_model_name(raw: str | None) -> str:

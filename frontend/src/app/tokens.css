@@ -56,6 +56,10 @@
   --kh-index-column: 28px;
   --kh-time-column: 70px;
 
+  /* Exam template editor: short number and label inputs, and the narrowest wide field. */
+  --kh-field-short: 120px;
+  --kh-field-min: 180px;
+
   /* Practice stimuli. Graph sizes are in the SVG's 100-unit box (1px = one unit there). */
   --kh-graph-max: 360px;
   --kh-graph-line: 0.6px;

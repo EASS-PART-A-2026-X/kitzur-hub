@@ -832,7 +832,7 @@
           "materials"
         ],
         "summary": "Upload Material",
-        "description": "Upload a syllabus or past exam and store its extracted text.\n\nDeveloper note: PDF parsing is CPU-bound and synchronous, so it runs in the\nthread pool; calling it directly would block every other request while a\nlarge PDF is parsed.\n\nRaises:\n    HTTPException: 404 unknown course, 409 same text already in this course,\n        413 file too large, 415 unsupported format, 422 no usable text.",
+        "description": "Upload a syllabus or past exam and store its extracted text.\n\nA past exam may carry its year and term, which order past exams newest first.\n\nDeveloper note: PDF parsing is CPU-bound and synchronous, so it runs in the\nthread pool; calling it directly would block every other request while a\nlarge PDF is parsed.\n\nRaises:\n    HTTPException: 404 unknown course, 409 same text already in this course,\n        413 file too large, 415 unsupported format, 422 no usable text or an exam\n        year or term on a syllabus.",
         "operationId": "upload_material_courses__course_id__materials_post",
         "parameters": [
           {
@@ -1012,7 +1012,7 @@
           "materials"
         ],
         "summary": "Update Material",
-        "description": "Change the kind or display name. The extracted text cannot be edited.",
+        "description": "Change the kind, display name or exam date. The extracted text cannot be edited.\n\nTurning a past exam into a syllabus clears its exam year and term.\n\nRaises:\n    HTTPException: 404 unknown material, 422 an exam year or term on a syllabus.",
         "operationId": "update_material_materials__material_id__patch",
         "parameters": [
           {
@@ -1047,14 +1047,7 @@
             }
           },
           "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+            "description": "Unprocessable Content"
           }
         }
       },
@@ -1089,6 +1082,246 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/courses/{course_id}/exam-template": {
+      "get": {
+        "tags": [
+          "exam templates"
+        ],
+        "summary": "Read Template",
+        "description": "Return the course's template (or null) and its past exam count, in one 200 answer.",
+        "operationId": "read_template_courses__course_id__exam_template_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamTemplateState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "exam templates"
+        ],
+        "summary": "Save Template",
+        "description": "Create or replace the course's template.\n\nAn edit leaves the template unconfirmed unless ``confirm`` is true. Replacing keeps the\nids of the past exams an earlier extraction read.",
+        "operationId": "save_template_courses__course_id__exam_template_put",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamTemplatePut"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamTemplatePublic"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "exam templates"
+        ],
+        "summary": "Delete Template",
+        "description": "Delete the course's template.",
+        "operationId": "delete_template_courses__course_id__exam_template_delete",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courses/{course_id}/exam-template/confirm": {
+      "post": {
+        "tags": [
+          "exam templates"
+        ],
+        "summary": "Confirm Template",
+        "description": "Mark the course's template as reviewed, so mock exams can be generated from it.",
+        "operationId": "confirm_template_courses__course_id__exam_template_confirm_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamTemplatePublic"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courses/{course_id}/exam-template/extract": {
+      "post": {
+        "tags": [
+          "exam templates"
+        ],
+        "summary": "Extract Template",
+        "description": "Enqueue a job that extracts the template from the course's past exams.\n\nArgs:\n    course_id: Course to extract for.\n    session: Open session.\n    require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.\n    engine: The app's database engine.\n    queue_settings: The app's queue settings.\n    clock: The app's clock.\n    workers: The app's worker pool, woken after the enqueue.\n\nReturns:\n    The queued job; follow it at ``/jobs/{id}/events``.\n\nRaises:\n    HTTPException: 404 unknown course, 422 no past exam to read.\n    JobActive: An extraction for this course is already queued or running (409).\n    AIServiceUnavailable: The AI service is down (503).\n    QueueFull: The queue is full (429).",
+        "operationId": "extract_template_courses__course_id__exam_template_extract_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/GeneralAnswerJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AskLectureJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ExtractTemplateJobPublic"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
+                      "ask_lecture": "#/components/schemas/AskLectureJobPublic",
+                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic"
+                    }
+                  },
+                  "title": "Response Extract Template Courses  Course Id  Exam Template Extract Post"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable"
           }
         }
       }
@@ -1658,13 +1891,17 @@
                       },
                       {
                         "$ref": "#/components/schemas/AskLectureJobPublic"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ExtractTemplateJobPublic"
                       }
                     ],
                     "discriminator": {
                       "propertyName": "kind",
                       "mapping": {
                         "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
-                        "ask_lecture": "#/components/schemas/AskLectureJobPublic"
+                        "ask_lecture": "#/components/schemas/AskLectureJobPublic",
+                        "extract_template": "#/components/schemas/ExtractTemplateJobPublic"
                       }
                     }
                   },
@@ -1716,6 +1953,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/AskLectureJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ExtractTemplateJobPublic"
                     }
                   ],
                   "title": "Response Create General Answer Jobs General Answer Post",
@@ -1723,7 +1963,8 @@
                     "propertyName": "kind",
                     "mapping": {
                       "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
-                      "ask_lecture": "#/components/schemas/AskLectureJobPublic"
+                      "ask_lecture": "#/components/schemas/AskLectureJobPublic",
+                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic"
                     }
                   }
                 }
@@ -1780,13 +2021,17 @@
                     },
                     {
                       "$ref": "#/components/schemas/AskLectureJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ExtractTemplateJobPublic"
                     }
                   ],
                   "discriminator": {
                     "propertyName": "kind",
                     "mapping": {
                       "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
-                      "ask_lecture": "#/components/schemas/AskLectureJobPublic"
+                      "ask_lecture": "#/components/schemas/AskLectureJobPublic",
+                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic"
                     }
                   },
                   "title": "Response Read Job Jobs  Job Id  Get"
@@ -1903,13 +2148,17 @@
                     },
                     {
                       "$ref": "#/components/schemas/AskLectureJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ExtractTemplateJobPublic"
                     }
                   ],
                   "discriminator": {
                     "propertyName": "kind",
                     "mapping": {
                       "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
-                      "ask_lecture": "#/components/schemas/AskLectureJobPublic"
+                      "ask_lecture": "#/components/schemas/AskLectureJobPublic",
+                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic"
                     }
                   },
                   "title": "Response Ask Course Courses  Course Id  Ask Post"
@@ -1974,10 +2223,11 @@
         "type": "string",
         "enum": [
           "lecture",
-          "general"
+          "general",
+          "template"
         ],
         "title": "AnswerMode",
-        "description": "Which endpoint an answer came from: grounded in lecture excerpts or general knowledge."
+        "description": "Which AI endpoint a request went to: lecture excerpts, general knowledge or a template."
       },
       "AnswerSaved": {
         "properties": {
@@ -2374,6 +2624,29 @@
           },
           "kind": {
             "$ref": "#/components/schemas/MaterialKind"
+          },
+          "exam_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 2000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Year"
+          },
+          "exam_term": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamTerm"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2745,6 +3018,319 @@
         ],
         "title": "ExactStringFinalKey",
         "description": "A short exact text, such as a Huffman code or a complexity like ``O(n log n)``."
+      },
+      "ExamTemplatePublic": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "integer",
+            "title": "Course Id"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/ExamTemplateSpec-Output"
+          },
+          "total_points": {
+            "type": "number",
+            "title": "Total Points"
+          },
+          "source_material_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Source Material Ids"
+          },
+          "confirmed": {
+            "type": "boolean",
+            "title": "Confirmed"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "spec",
+          "total_points",
+          "source_material_ids",
+          "confirmed",
+          "confirmed_at",
+          "updated_at"
+        ],
+        "title": "ExamTemplatePublic",
+        "description": "An exam template as returned by the API, with its total points before the cap."
+      },
+      "ExamTemplatePut": {
+        "properties": {
+          "spec": {
+            "$ref": "#/components/schemas/ExamTemplateSpec-Input"
+          },
+          "confirm": {
+            "type": "boolean",
+            "title": "Confirm",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "spec"
+        ],
+        "title": "ExamTemplatePut",
+        "description": "PUT /courses/{id}/exam-template body: the whole template, optionally confirmed at once."
+      },
+      "ExamTemplateSpec-Input": {
+        "properties": {
+          "duration_minutes": {
+            "type": "integer",
+            "maximum": 360.0,
+            "minimum": 15.0,
+            "title": "Duration Minutes"
+          },
+          "cap_points": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Cap Points"
+          },
+          "rules": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Rules"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateQuestion-Input"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Questions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "duration_minutes",
+          "cap_points",
+          "questions"
+        ],
+        "title": "ExamTemplateSpec",
+        "description": "A whole exam's structure: duration, score cap, rules and questions."
+      },
+      "ExamTemplateSpec-Output": {
+        "properties": {
+          "duration_minutes": {
+            "type": "integer",
+            "maximum": 360.0,
+            "minimum": 15.0,
+            "title": "Duration Minutes"
+          },
+          "cap_points": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Cap Points"
+          },
+          "rules": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Rules"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateQuestion-Output"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Questions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "duration_minutes",
+          "cap_points",
+          "questions"
+        ],
+        "title": "ExamTemplateSpec",
+        "description": "A whole exam's structure: duration, score cap, rules and questions."
+      },
+      "ExamTemplateState": {
+        "properties": {
+          "template": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamTemplatePublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "past_exam_count": {
+            "type": "integer",
+            "title": "Past Exam Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "template",
+          "past_exam_count"
+        ],
+        "title": "ExamTemplateState",
+        "description": "GET /courses/{id}/exam-template: the template, if any, and how many past exams exist."
+      },
+      "ExamTerm": {
+        "type": "string",
+        "enum": [
+          "sem_a_moed_a",
+          "sem_a_moed_b",
+          "sem_a_moed_c",
+          "sem_b_moed_a",
+          "sem_b_moed_b",
+          "sem_b_moed_c",
+          "summer_moed_a",
+          "summer_moed_b"
+        ],
+        "title": "ExamTerm",
+        "description": "When a past exam was held: semester and sitting (moed)."
+      },
+      "ExtractTemplateInput": {
+        "properties": {},
+        "type": "object",
+        "title": "ExtractTemplateInput",
+        "description": "What an extract-template job was asked. The course is the job's own ``course_id``."
+      },
+      "ExtractTemplateJobPublic": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "kind": {
+            "type": "string",
+            "const": "extract_template",
+            "title": "Kind"
+          },
+          "input": {
+            "$ref": "#/components/schemas/ExtractTemplateInput"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtractTemplateResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "course_id",
+          "attempt",
+          "error",
+          "created_at",
+          "finished_at",
+          "kind",
+          "input",
+          "result"
+        ],
+        "title": "ExtractTemplateJobPublic",
+        "description": "An extract-template job."
+      },
+      "ExtractTemplateResult": {
+        "properties": {
+          "template_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Template Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "template_id"
+        ],
+        "title": "ExtractTemplateResult",
+        "description": "The exam template an extraction saved."
       },
       "FailureReason": {
         "type": "string",
@@ -3180,6 +3766,12 @@
                 "$ref": "#/components/schemas/AnswerSaved"
               },
               {
+                "$ref": "#/components/schemas/MaterialsLoaded"
+              },
+              {
+                "$ref": "#/components/schemas/TemplateSaved"
+              },
+              {
                 "$ref": "#/components/schemas/JobFailed"
               }
             ],
@@ -3193,9 +3785,11 @@
                 "chars_received": "#/components/schemas/CharsReceived",
                 "failed": "#/components/schemas/JobFailed",
                 "lease_expired": "#/components/schemas/LeaseExpired",
+                "materials_loaded": "#/components/schemas/MaterialsLoaded",
                 "queued": "#/components/schemas/Queued",
                 "retry_scheduled": "#/components/schemas/RetryScheduled",
                 "segments_retrieved": "#/components/schemas/SegmentsRetrieved",
+                "template_saved": "#/components/schemas/TemplateSaved",
                 "validator_retry": "#/components/schemas/ValidatorRetried"
               }
             }
@@ -3234,7 +3828,8 @@
         "type": "string",
         "enum": [
           "general_answer",
-          "ask_lecture"
+          "ask_lecture",
+          "extract_template"
         ],
         "title": "JobKind",
         "description": "What a job runs."
@@ -3476,6 +4071,29 @@
             "minLength": 1,
             "title": "Filename"
           },
+          "exam_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 2000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Year"
+          },
+          "exam_term": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamTerm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -3494,6 +4112,17 @@
               }
             ],
             "title": "Page Count"
+          },
+          "image_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Count"
           },
           "char_count": {
             "type": "integer",
@@ -3516,6 +4145,7 @@
           "id",
           "course_id",
           "page_count",
+          "image_count",
           "char_count",
           "created_at",
           "text"
@@ -3543,6 +4173,29 @@
             "minLength": 1,
             "title": "Filename"
           },
+          "exam_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 2000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Year"
+          },
+          "exam_term": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamTerm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -3562,6 +4215,17 @@
             ],
             "title": "Page Count"
           },
+          "image_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Count"
+          },
           "char_count": {
             "type": "integer",
             "title": "Char Count"
@@ -3579,6 +4243,7 @@
           "id",
           "course_id",
           "page_count",
+          "image_count",
           "char_count",
           "created_at"
         ],
@@ -3609,12 +4274,63 @@
               }
             ],
             "title": "Filename"
+          },
+          "exam_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 2000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Year"
+          },
+          "exam_term": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamTerm"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "MaterialUpdate",
-        "description": "PATCH /materials/{id} body: fix the kind or the display name."
+        "description": "PATCH /materials/{id} body: fix the kind, the display name or a past exam's date."
+      },
+      "MaterialsLoaded": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "materials_loaded",
+            "title": "Type",
+            "default": "materials_loaded"
+          },
+          "exams": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Exams"
+          },
+          "newest_material_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Newest Material Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "exams",
+          "newest_material_id"
+        ],
+        "title": "MaterialsLoaded",
+        "description": "The pipeline read ``exams`` past exams; ``newest_material_id`` weighs most."
       },
       "MathStimulus": {
         "properties": {
@@ -4980,6 +5696,22 @@
         "title": "SequenceFinalKey",
         "description": "A sequence of tokens, such as a Prim order or a prefix function."
       },
+      "SolverKind": {
+        "type": "string",
+        "enum": [
+          "none",
+          "knapsack_01_value",
+          "knapsack_01_items",
+          "kmp_prefix",
+          "prim_order",
+          "mst_edge_threshold",
+          "huffman_avg_bits",
+          "bfs_order",
+          "dfs_order"
+        ],
+        "title": "SolverKind",
+        "description": "Which backend solver computes a part's answer key, or none when the AI solves it."
+      },
       "SourceFormat": {
         "type": "string",
         "enum": [
@@ -5000,6 +5732,18 @@
         ],
         "title": "SpeakerRole",
         "description": "Anonymized role of whoever spoke a transcript segment. Real names are never stored."
+      },
+      "StimulusKind": {
+        "type": "string",
+        "enum": [
+          "text",
+          "table",
+          "graph",
+          "string",
+          "math"
+        ],
+        "title": "StimulusKind",
+        "description": "What a stimulus holds, and so how the frontend draws it."
       },
       "StringStimulus": {
         "properties": {
@@ -5333,6 +6077,318 @@
         "type": "object",
         "title": "TaskUpdate",
         "description": "PATCH /tasks/{id} body."
+      },
+      "TemplatePart-Input": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "points": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Points"
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Pattern"
+          },
+          "stimulus_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StimulusKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answer_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "final_format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FinalFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "solver_kind": {
+            "$ref": "#/components/schemas/SolverKind",
+            "default": "none"
+          },
+          "sub_parts": {
+            "items": {
+              "$ref": "#/components/schemas/TemplatePart-Input"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Sub Parts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "points",
+          "pattern"
+        ],
+        "title": "TemplatePart",
+        "description": "One part of a template question: what it tests and how it is answered.\n\nLike ``PartSpec``, a part either has sub-parts (one level deep) or an answer type."
+      },
+      "TemplatePart-Output": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "points": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Points"
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Pattern"
+          },
+          "stimulus_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StimulusKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answer_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "final_format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FinalFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "solver_kind": {
+            "$ref": "#/components/schemas/SolverKind",
+            "default": "none"
+          },
+          "sub_parts": {
+            "items": {
+              "$ref": "#/components/schemas/TemplatePart-Output"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Sub Parts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "points",
+          "pattern"
+        ],
+        "title": "TemplatePart",
+        "description": "One part of a template question: what it tests and how it is answered.\n\nLike ``PartSpec``, a part either has sub-parts (one level deep) or an answer type."
+      },
+      "TemplateQuestion-Input": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Topic"
+          },
+          "choose_k": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choose K"
+          },
+          "shares_stimulus_with": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares Stimulus With"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/TemplatePart-Input"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Parts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "topic",
+          "parts"
+        ],
+        "title": "TemplateQuestion",
+        "description": "One template question: its topic, parts and counting rule."
+      },
+      "TemplateQuestion-Output": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Topic"
+          },
+          "choose_k": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choose K"
+          },
+          "shares_stimulus_with": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares Stimulus With"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/TemplatePart-Output"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Parts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "topic",
+          "parts"
+        ],
+        "title": "TemplateQuestion",
+        "description": "One template question: its topic, parts and counting rule."
+      },
+      "TemplateSaved": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "template_saved",
+            "title": "Type",
+            "default": "template_saved"
+          },
+          "questions": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Questions"
+          },
+          "parts": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Parts"
+          },
+          "total_points": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Total Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "questions",
+          "parts",
+          "total_points"
+        ],
+        "title": "TemplateSaved",
+        "description": "The extracted exam template was saved, unconfirmed."
       },
       "TextStimulus": {
         "properties": {

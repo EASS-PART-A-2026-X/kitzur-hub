@@ -8,6 +8,7 @@ import { COURSE_SECTIONS, type CourseSection, ROUTE_PATTERNS } from "../config/c
 import { AskPage } from "../pages/AskPage";
 import { CourseLayout } from "../pages/CourseLayout";
 import { DeskPage } from "../pages/DeskPage";
+import { ExamsPage } from "../pages/ExamsPage";
 import { HomeRedirect } from "../pages/HomeRedirect";
 import { LecturePage } from "../pages/LecturePage";
 import { MaterialsPage } from "../pages/MaterialsPage";
@@ -22,6 +23,7 @@ const SECTION_PAGES: Record<CourseSection, ReactElement> = {
   tasks: <TasksPage />,
   materials: <MaterialsPage />,
   practice: <PracticePage />,
+  exams: <ExamsPage />,
 };
 
 export const routes: RouteObject[] = [

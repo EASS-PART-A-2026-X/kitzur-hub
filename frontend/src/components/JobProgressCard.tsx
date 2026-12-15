@@ -6,6 +6,12 @@ import { useTranslation } from "react-i18next";
 import { ANSWER_MODE, JOB_EVENT_TYPE } from "../api/generated";
 import type { JobProgress, JobStep } from "../hooks/useAskLecture";
 
+/** Translation function. */
+type Translate = ReturnType<typeof useTranslation>["t"];
+
+/** Turns one measured step into a line of text. */
+export type DescribeStep = (step: JobStep, t: Translate) => string;
+
 /**
  * One line of text per step, in the current language.
  *
@@ -13,7 +19,7 @@ import type { JobProgress, JobStep } from "../hooks/useAskLecture";
  * @param t Translation function.
  * @returns The step's text.
  */
-function stepText(step: JobStep, t: ReturnType<typeof useTranslation>["t"]): string {
+export function stepText(step: JobStep, t: Translate): string {
   switch (step.type) {
     case JOB_EVENT_TYPE.QUEUED:
       return t("ask.progress.queued", { position: step.position });
@@ -37,24 +43,34 @@ function stepText(step: JobStep, t: ReturnType<typeof useTranslation>["t"]): str
       return t("ask.progress.retryScheduled");
     case JOB_EVENT_TYPE.LEASE_EXPIRED:
       return t("ask.progress.leaseExpired");
+    case JOB_EVENT_TYPE.MATERIALS_LOADED:
+      return t("ask.progress.materialsLoaded", { count: step.exams });
   }
+}
+
+interface JobProgressCardProps {
+  progress: JobProgress;
+  /** The card's heading; the ask page's when not given. */
+  title?: string;
+  /** How a step reads; the ask page's wording when not given. */
+  wordStep?: DescribeStep;
 }
 
 /**
  * Card listing the steps of the job's current attempt. No percentages: the
  * duration of a model call is unknown, so only facts that happened are shown.
  *
- * @param props The job's live progress.
+ * @param props The job's live progress, and optionally its heading and step wording.
  * @returns The card.
  */
-export function JobProgressCard({ progress }: { progress: JobProgress }) {
+export function JobProgressCard({ progress, title, wordStep = stepText }: JobProgressCardProps) {
   const { t } = useTranslation();
   return (
     <section className="kh-answer" aria-live="polite" data-testid="job-progress">
       <Stack gap="xs">
         <Group gap="xs">
           <Loader size="xs" />
-          <Text fw={500}>{t("ask.progress.title")}</Text>
+          <Text fw={500}>{title ?? t("ask.progress.title")}</Text>
           {progress.attempt > 1 && (
             <Text size="sm" className="kh-muted">
               {t("ask.progress.attempt", { attempt: progress.attempt })}
@@ -70,7 +86,7 @@ export function JobProgressCard({ progress }: { progress: JobProgress }) {
           {progress.steps.map((step, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: steps only grow within an attempt, so a position never changes meaning
             <Text key={`${step.type}-${index}`} component="li" size="sm" c="dimmed">
-              {stepText(step, t)}
+              {wordStep(step, t)}
             </Text>
           ))}
         </Stack>

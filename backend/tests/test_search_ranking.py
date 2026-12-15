@@ -15,6 +15,7 @@ from sqlmodel import Session, select
 from app.main import create_app
 from app.models.lecture import Lecture
 from app.search.retrieve import search_segments
+from app.seed import ALG_COURSE
 
 QUERIES = (
     "מה המרצה אמר על דוקר?",
@@ -28,8 +29,16 @@ QUERIES = (
 
 @pytest.fixture
 def seeded(db_url: str) -> Iterator[TestClient]:
-    """Yield a client whose database holds the seeded demo course and lectures."""
+    """Yield a client whose database holds the seeded EASS course and lectures only.
+
+    Developer note: FTS5 ranks with corpus-wide statistics, so the Algorithms 1 demo lectures
+    (added after these values were recorded) would shift the scores. Deleting that course
+    restores the corpus the expected values describe.
+    """
     with TestClient(create_app(db_url, seed_demo=True, start_workers=False)) as test_client:
+        courses = test_client.get("/courses").json()
+        demo = next(c["id"] for c in courses if c["code"] == ALG_COURSE.code)
+        assert test_client.delete(f"/courses/{demo}").status_code == 204
         yield test_client
 
 
