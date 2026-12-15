@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "alg_untaught_bellman_ford",
+  "folder": "ask",
+  "name": "alg_untaught_bellman_ford",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:58.621521Z",
+  "recorded_at": "2026-12-15T22:04:26.506115Z",
   "calls": [
     {
       "method": "POST",

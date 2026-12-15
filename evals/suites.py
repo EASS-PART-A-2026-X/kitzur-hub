@@ -11,7 +11,8 @@ from evals.ask_eval import run_ask
 from evals.harness import EvalEnv
 from evals.mock_exam_eval import run_mock_exam
 from evals.scoring import AskMetric
-from evals.scoring_exam import MockExamMetric, TemplateMetric
+from evals.scoring_exam import MockExamMetric
+from evals.scoring_template import TemplateMetric
 from evals.template_eval import run_template
 from evals.types import CaseResult, CourseSpec, SuiteName
 

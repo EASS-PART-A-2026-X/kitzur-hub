@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "alg_untaught_red_black",
+  "folder": "ask",
+  "name": "alg_untaught_red_black",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:58.578743Z",
+  "recorded_at": "2026-12-15T22:04:26.484698Z",
   "calls": [
     {
       "method": "POST",

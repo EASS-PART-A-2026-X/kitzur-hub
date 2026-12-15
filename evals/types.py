@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from kitzur_contracts.enums import ExamTerm
+from kitzur_contracts.enums import ExamTerm, SpeakerRole
 from kitzur_contracts.limits import EXAM_YEAR_MAX, EXAM_YEAR_MIN
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -19,6 +19,8 @@ TEXT_MAX = 2000
 # The HTTP status range an AI service reply may carry.
 STATUS_MIN = 100
 STATUS_MAX = 599
+UTF8 = "utf-8"
+JSON_INDENT = 2
 
 
 class SuiteName(StrEnum):
@@ -57,7 +59,6 @@ class CourseSpec(BaseModel):
     semester: str = Field(min_length=1, max_length=ID_MAX)
     lectures: list[str] = Field(min_length=1)
     past_exams: list[PastExamRef] = Field(default_factory=list)
-    template: str | None = Field(default=None, min_length=1, max_length=TEXT_MAX)
 
 
 class AskCase(BaseModel):
@@ -105,18 +106,31 @@ class RecordedCall(BaseModel):
 
 
 class Recording(BaseModel):
-    """Every AI service call one case made, replayed in the same order offline."""
+    """Every AI service call one case (or one course's embedding) made, replayed in order."""
 
     model_config = FORBID
 
-    suite: SuiteName
-    case_id: str = Field(min_length=1, max_length=ID_MAX)
+    folder: str = Field(min_length=1, max_length=ID_MAX)
+    name: str = Field(min_length=1, max_length=ID_MAX)
     model: str = Field(min_length=1, max_length=TEXT_MAX)
     recorded_at: datetime
     calls: list[RecordedCall]
 
 
 Scores = dict[str, float]
+
+
+@dataclass(frozen=True)
+class StoredSegment:
+    """A lecture segment as stored: its start time as shown to the model, speaker and text."""
+
+    time: str
+    speaker: SpeakerRole
+    text: str
+
+
+# Every stored segment of a case's database, by ``(lecture_id, segment_index)``.
+Segments = dict[tuple[int, int], StoredSegment]
 
 
 @dataclass(frozen=True)

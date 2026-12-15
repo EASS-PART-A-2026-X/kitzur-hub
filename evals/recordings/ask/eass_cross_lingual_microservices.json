@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "eass_cross_lingual_microservices",
+  "folder": "ask",
+  "name": "eass_cross_lingual_microservices",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:59.138101Z",
+  "recorded_at": "2026-12-15T22:04:26.754913Z",
   "calls": [
     {
       "method": "POST",

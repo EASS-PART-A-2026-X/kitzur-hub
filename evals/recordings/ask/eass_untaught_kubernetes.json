@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "eass_untaught_kubernetes",
+  "folder": "ask",
+  "name": "eass_untaught_kubernetes",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:59.394268Z",
+  "recorded_at": "2026-12-15T22:04:26.818060Z",
   "calls": [
     {
       "method": "POST",

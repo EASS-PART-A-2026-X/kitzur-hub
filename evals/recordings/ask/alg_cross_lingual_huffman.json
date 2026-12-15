@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "alg_cross_lingual_huffman",
+  "folder": "ask",
+  "name": "alg_cross_lingual_huffman",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:58.490568Z",
+  "recorded_at": "2026-12-15T22:04:26.441850Z",
   "calls": [
     {
       "method": "POST",

@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "alg_bfs_vs_dfs",
+  "folder": "ask",
+  "name": "alg_bfs_vs_dfs",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:58.296815Z",
+  "recorded_at": "2026-12-15T22:04:26.348003Z",
   "calls": [
     {
       "method": "POST",

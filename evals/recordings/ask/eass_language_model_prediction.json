@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "eass_language_model_prediction",
+  "folder": "ask",
+  "name": "eass_language_model_prediction",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:59.015451Z",
+  "recorded_at": "2026-12-15T22:04:26.720236Z",
   "calls": [
     {
       "method": "POST",

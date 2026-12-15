@@ -6,16 +6,18 @@ the AI service at ``--ai-url``; ``--record`` also overwrites the recordings with
 
 import argparse
 import sys
+from collections.abc import Callable
 
 from app.ai_client import AIClient, AIServiceUnavailable
 
 from evals import messages
 from evals.datasets import RECORDINGS, UnknownCourse, load_courses
-from evals.harness import EvalEnv
+from evals.harness import open_env
+from evals.recording_files import RecordingKey
 from evals.report import to_json, to_markdown
 from evals.runner import run_all
 from evals.suites import SUITES
-from evals.transport import CaseKey, CaseTransport, RecordingTransport, ReplayTransport
+from evals.transport import CaseTransport, RecordingTransport, ReplayTransport
 from evals.types import RunMode, SuiteName
 
 DEFAULT_AI_URL = "http://127.0.0.1:8001"
@@ -42,23 +44,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return args
 
 
-def make_env(args: argparse.Namespace) -> EvalEnv:
-    """Build the transport factory for the mode: replay from disk, or forward and record."""
+def transports(args: argparse.Namespace) -> Callable[[RecordingKey], CaseTransport]:
+    """Return the transport factory for the mode: replay from disk, or forward and record."""
     if args.mode is RunMode.OFFLINE:
 
-        def replay(key: CaseKey) -> CaseTransport:
-            """Replay the case's recording."""
+        def replay(key: RecordingKey) -> CaseTransport:
+            """Replay the recording."""
             return ReplayTransport.load(key, RECORDINGS)
 
-        return EvalEnv(replay, args.ai_url)
+        return replay
     target = RECORDINGS if args.record else None
     label = args.model or UNLABELLED_MODEL
 
-    def record(key: CaseKey) -> CaseTransport:
-        """Forward the case's calls to the AI service, keeping a copy."""
+    def record(key: RecordingKey) -> CaseTransport:
+        """Forward the calls to the AI service, keeping a copy."""
         return RecordingTransport(key, label, target)
 
-    return EvalEnv(record, args.ai_url)
+    return record
 
 
 def check_ai(url: str) -> str | None:
@@ -91,9 +93,8 @@ def main(argv: list[str] | None = None) -> int:
             print(problem, file=sys.stderr)
             return EXIT_USAGE
     names = list(SuiteName) if args.suite == ALL_SUITES else [SuiteName(args.suite)]
-    report = run_all(
-        [SUITES[name] for name in names], make_env(args), courses, args.mode, args.model
-    )
+    with open_env(transports(args), args.ai_url) as env:
+        report = run_all([SUITES[name] for name in names], env, courses, args.mode, args.model)
     print(to_json(report) if args.json else to_markdown(report))
     return 0 if report.passed or args.no_fail else EXIT_FAILED
 

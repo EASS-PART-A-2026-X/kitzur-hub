@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "alg_off_topic_cake",
+  "folder": "ask",
+  "name": "alg_off_topic_cake",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:58.534529Z",
+  "recorded_at": "2026-12-15T22:04:26.461004Z",
   "calls": [
     {
       "method": "POST",

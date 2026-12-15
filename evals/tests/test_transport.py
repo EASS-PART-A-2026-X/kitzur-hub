@@ -1,5 +1,6 @@
 """Replay and record transports, driven by the backend's real ``AIClient``."""
 
+import gzip
 import hashlib
 import json
 from collections.abc import Iterator
@@ -11,13 +12,19 @@ from app.ai_client import AIClient
 from kitzur_contracts.ai_stream import LectureResult, LectureSegmentInput
 from kitzur_contracts.enums import SpeakerRole
 
-from evals.transport import CaseKey, RecordingTransport, ReplayError, ReplayTransport
-from evals.types import Recording, SuiteName
+from evals.recording_files import EM_DASH, RecordingKey, RecordingMissing, read_recording
+from evals.transport import (
+    RecordingNotSaved,
+    RecordingTransport,
+    ReplayError,
+    ReplayTransport,
+)
+from evals.types import UTF8, Recording, SuiteName
 
 BASE_URL = "http://ai.test"
-KEY = CaseKey(SuiteName.ASK, "case_one")
+KEY = RecordingKey(SuiteName.ASK, "case_one")
 SEGMENTS = [LectureSegmentInput(ref="S1", time="00:10", speaker=SpeakerRole.LECTURER, text="BFS")]
-ANSWER = "BFS סורק לפי שכבות."
+ANSWER = f"BFS סורק לפי שכבות {EM_DASH} רמה אחר רמה."
 STREAM = [
     {"type": "started", "model": "test"},
     {"type": "progress", "chars": 20},
@@ -70,14 +77,15 @@ def _record(root: Path) -> Recording:
     recorder = RecordingTransport(KEY, "test-model", root, httpx.MockTransport(_service))
     _exercise(recorder)
     recorder.finish(completed=True)
-    return Recording.model_validate_json(KEY.path(root).read_text("utf-8"))
+    return read_recording(KEY, root)
 
 
 def test_recording_captures_json_and_streamed_replies(tmp_path: Path) -> None:
     """Every call is kept in order with status, type and the whole body, health excluded."""
     recording = _record(tmp_path)
 
-    assert recording.model == "test-model" and recording.case_id == "case_one"
+    assert recording.model == "test-model"
+    assert (recording.folder, recording.name) == (SuiteName.ASK, "case_one")
     assert [(c.method, c.path) for c in recording.calls] == [
         ("POST", "/embeddings"),
         ("POST", "/rerank"),
@@ -126,7 +134,9 @@ def test_replay_fails_loudly_on_a_different_call(tmp_path: Path) -> None:
 
 def test_missing_recording_fails_loudly(tmp_path: Path) -> None:
     """A case without a recording names the file and how to make it."""
-    with pytest.raises(ReplayError, match=r"No recording for ask/case_one.*--mode live --record"):
+    with pytest.raises(
+        RecordingMissing, match=r"No recording for ask/case_one.*--mode live --record"
+    ):
         ReplayTransport.load(KEY, tmp_path)
 
 
@@ -150,3 +160,95 @@ def test_replay_fails_when_recorded_calls_are_left_over(tmp_path: Path) -> None:
     replay.finish(completed=False)
     with pytest.raises(ReplayError, match="2 unused calls"):
         replay.finish(completed=True)
+
+
+def test_em_dash_is_stored_escaped_and_replayed_exactly(tmp_path: Path) -> None:
+    """The file holds no raw em dash, and the replayed answer has the exact character back."""
+    _record(tmp_path)
+
+    assert EM_DASH not in KEY.path(tmp_path).read_text(UTF8)
+    replayed = _exercise(ReplayTransport.load(KEY, tmp_path))
+    assert replayed[2].answer == ANSWER
+
+
+def test_compressed_recording_round_trips(tmp_path: Path) -> None:
+    """A gzipped key writes a gzip file that replays like the plain one."""
+    key = RecordingKey("embeddings", "course", compressed=True)
+    recorder = RecordingTransport(key, "m", tmp_path, httpx.MockTransport(_service))
+    _exercise(recorder)
+    recorder.finish(completed=True)
+
+    path = key.path(tmp_path)
+    assert path.name == "course.json.gz"
+    assert Recording.model_validate_json(gzip.decompress(path.read_bytes())).name == "course"
+    assert _exercise(ReplayTransport.load(key, tmp_path))[2].answer == ANSWER
+
+
+class _Inner(httpx.MockTransport):
+    """A fake AI service transport that remembers whether it was closed."""
+
+    closed = False
+
+    def close(self) -> None:
+        """Remember the close."""
+        self.closed = True
+
+
+def _timeout(request: httpx.Request) -> httpx.Response:
+    """A call that times out in transit."""
+    raise httpx.ReadTimeout("slow", request=request)
+
+
+def test_failed_call_keeps_the_committed_recording(tmp_path: Path) -> None:
+    """A call that breaks in transit never overwrites the file, and the pool is still closed."""
+    path = KEY.path(tmp_path)
+    path.parent.mkdir(parents=True)
+    path.write_text("committed", UTF8)
+    inner = _Inner(_timeout)
+    recorder = RecordingTransport(KEY, "m", tmp_path, inner)
+
+    with pytest.raises(httpx.ReadTimeout):
+        httpx.Client(transport=recorder).post(f"{BASE_URL}/embeddings", json={})
+    with pytest.raises(RecordingNotSaved, match="ask/case_one was not saved"):
+        recorder.finish(completed=False)
+
+    assert path.read_text(UTF8) == "committed"
+    assert inner.closed
+
+
+class _BrokenStream(httpx.SyncByteStream):
+    """A reply that drops after its first chunk and remembers being closed or read again."""
+
+    def __init__(self) -> None:
+        """Start unread and open."""
+        self.reads = 0
+        self.closed = False
+
+    def __iter__(self) -> Iterator[bytes]:
+        """Yield one chunk, then fail like a dropped connection."""
+        self.reads += 1
+        yield b'{"type": "started"}\n'
+        raise httpx.RemoteProtocolError("dropped")
+
+    def close(self) -> None:
+        """Remember the close."""
+        self.closed = True
+
+
+def test_broken_stream_is_closed_not_drained_and_not_saved(tmp_path: Path) -> None:
+    """A reply that drops mid-stream closes its connection and leaves no recording behind."""
+    stream = _BrokenStream()
+    inner = httpx.MockTransport(lambda _: httpx.Response(200, stream=stream))
+    recorder = RecordingTransport(KEY, "m", tmp_path, inner)
+
+    with (
+        httpx.Client(transport=recorder) as client,
+        pytest.raises(httpx.RemoteProtocolError),
+        client.stream("POST", f"{BASE_URL}/answer/lecture", json={}) as response,
+    ):
+        response.read()
+    with pytest.raises(RecordingNotSaved):
+        recorder.finish(completed=True)
+
+    assert stream.closed and stream.reads == 1
+    assert not KEY.path(tmp_path).exists()

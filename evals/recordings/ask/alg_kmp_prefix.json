@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "alg_kmp_prefix",
+  "folder": "ask",
+  "name": "alg_kmp_prefix",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:58.397033Z",
+  "recorded_at": "2026-12-15T22:04:26.396445Z",
   "calls": [
     {
       "method": "POST",

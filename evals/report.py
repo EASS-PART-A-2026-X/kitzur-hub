@@ -2,7 +2,7 @@
 
 from pydantic import TypeAdapter
 
-from evals.types import RunReport
+from evals.types import JSON_INDENT, RunReport
 
 REPORT = TypeAdapter(RunReport)
 HEADER = (
@@ -18,7 +18,6 @@ NOT_APPLICABLE = "n/a"
 NO_MODEL = "not labelled"
 PASSED = "pass"
 FAILED = "FAIL"
-JSON_INDENT = 2
 
 
 def _verdict(passed: bool) -> str:

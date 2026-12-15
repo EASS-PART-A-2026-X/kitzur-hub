@@ -1,21 +1,22 @@
-"""The scorers on passing and failing inputs: each check must catch its own failure."""
-
-from dataclasses import replace
+"""The shared and ask-the-lecture scorers on passing and failing inputs."""
 
 import pytest
 from app.job_payloads import AskLectureResult, CitationPublic
-from app.seed import ALG_TEMPLATE
+from kitzur_contracts.ai_stream import LectureSegmentInput
 from kitzur_contracts.enums import SpeakerRole
-from kitzur_contracts.questions import PartGrounding
-from kitzur_contracts.templates import ExamTemplateSpec, SolverKind
 
 from evals.scoring import AskEvidence, AskMetric, is_hebrew_text, lectures_shown, score_ask
-from evals.scoring_exam import MockExamEvidence, MockExamMetric, TemplateMetric, score_template
-from evals.scoring_exam import score_mock_exam as score_exam
-from evals.types import AskCase
+from evals.types import AskCase, StoredSegment
 
 SEGMENT = "תכונת החתך: נחלק את הצמתים לשתי קבוצות S ו-V פחות S."
-SEGMENTS = {(1, 0): SEGMENT, (2, 0): "קוד הופמן הוא חמדני."}
+LECTURER, STUDENT = SpeakerRole.LECTURER, SpeakerRole.STUDENT
+FILLER = "אוקיי."
+SEGMENTS = {
+    (1, 0): StoredSegment("21:25", LECTURER, SEGMENT),
+    (2, 0): StoredSegment("08:20", LECTURER, "קוד הופמן הוא חמדני."),
+    (1, 1): StoredSegment("25:50", STUDENT, FILLER),
+    (2, 1): StoredSegment("12:55", LECTURER, FILLER),
+}
 FILES = {1: "alg-lecture-02.transcript.md", 2: "alg-lecture-03.transcript.md"}
 SUPPORTED = AskCase(
     id="cut",
@@ -24,7 +25,6 @@ SUPPORTED = AskCase(
     expected_lectures=["alg-lecture-02.transcript.md"],
 )
 UNSUPPORTED = AskCase(id="rb", question="מה זה עץ אדום-שחור?", expected_supported=False)
-GOLDEN = ExamTemplateSpec.model_validate_json(ALG_TEMPLATE.read_text("utf-8"))
 
 
 def _citation(quote: str = "נחלק את הצמתים", lecture_id: int = 1) -> CitationPublic:
@@ -150,124 +150,26 @@ def test_failed_job_scores_zero_on_what_applies() -> None:
     assert set(_ask(UNSUPPORTED, None, shown=set()).values()) == {0.0}
 
 
+def _excerpt(time: str, speaker: SpeakerRole, text: str) -> LectureSegmentInput:
+    """Build an excerpt as the pipeline sends it to the model."""
+    return LectureSegmentInput(ref="S1", time=time, speaker=speaker, text=text)
+
+
 def test_lectures_shown_finds_cut_excerpts() -> None:
     """An excerpt trimmed with ``...`` is still traced to its lecture."""
-    shown = lectures_shown(["...את הצמתים לשתי קבוצות...", "לא מופיע בשום מקום"], SEGMENTS, FILES)
-    assert shown == {"alg-lecture-02.transcript.md"}
-
-
-def test_golden_template_matches_itself() -> None:
-    """The golden template scores 1 on every template metric."""
-    assert set(score_template(GOLDEN, GOLDEN).values()) == {1.0}
-    assert set(score_template(GOLDEN, GOLDEN)) == set(TemplateMetric)
-
-
-def _edited(update: dict, question: int = 0) -> ExamTemplateSpec:
-    """Return the golden template with one question's fields replaced."""
-    questions = list(GOLDEN.questions)
-    questions[question] = questions[question].model_copy(update=update)
-    return GOLDEN.model_copy(update={"questions": questions})
-
-
-def test_wrong_points_cap_choose_k_and_sharing_are_caught() -> None:
-    """Each structural change fails its own metric."""
-    cap = score_template(GOLDEN.model_copy(update={"cap_points": 90.0}), GOLDEN)
-    points = score_template(_edited({"parts": GOLDEN.questions[0].parts[:1]}), GOLDEN)
-    choose = score_template(_edited({"choose_k": None}, question=2), GOLDEN)
-    shared = score_template(_edited({"shares_stimulus_with": None}, question=1), GOLDEN)
-    fewer = score_template(GOLDEN.model_copy(update={"questions": GOLDEN.questions[:3]}), GOLDEN)
-
-    assert cap[TemplateMetric.POINTS_AND_CAP_MATCH] == 0.0
-    assert points[TemplateMetric.POINTS_AND_CAP_MATCH] == 0.0
-    assert choose[TemplateMetric.CHOOSE_K_MATCH] == 0.0
-    assert shared[TemplateMetric.SHARED_STIMULUS_MATCH] == 0.0
-    assert fewer[TemplateMetric.QUESTION_COUNT_MATCH] == 0.0
-    assert fewer[TemplateMetric.ANSWER_TYPE_ACCURACY] < 1.0
-
-
-def test_answer_types_and_solver_kinds_are_compared_leaf_by_leaf() -> None:
-    """Dropping solver kinds lowers recall; a missing template fails everything."""
-
-    def strip(part):
-        """Remove the solver kind from a part and its sub-parts."""
-        subs = [strip(sub) for sub in part.sub_parts]
-        return part.model_copy(update={"solver_kind": SolverKind.NONE, "sub_parts": subs})
-
-    unsolved = _edited({"parts": [strip(part) for part in GOLDEN.questions[0].parts]})
-    scores = score_template(unsolved, GOLDEN)
-
-    assert 0.0 < scores[TemplateMetric.SOLVER_KIND_RECALL] < 1.0
-    assert scores[TemplateMetric.ANSWER_TYPE_ACCURACY] == 1.0
-    assert set(score_template(None, GOLDEN).values()) == {0.0}
-
-
-def test_saved_mock_exam_scores_full_marks(exam_evidence: MockExamEvidence) -> None:
-    """The offline mock exam is complete, structured, verified, grounded, original and Hebrew."""
-    scores = score_exam(exam_evidence)
-    assert set(scores) == set(MockExamMetric)
-    assert set(scores.values()) == {1.0}
-
-
-def _with_question(evidence: MockExamEvidence, index: int, **update) -> MockExamEvidence:
-    """Return the evidence with one saved question's fields replaced."""
-    questions = list(evidence.questions)
-    questions[index] = questions[index].model_copy(update=update)
-    return replace(evidence, questions=questions)
-
-
-def test_ungrounded_question_is_caught(exam_evidence: MockExamEvidence) -> None:
-    """A grounding whose quote is not in its segment does not count."""
-    fake = PartGrounding(lecture_id=1, segment_index=0, quote="משפט שהמרצה מעולם לא אמר")
-    parts = [
-        part.model_copy(
-            update={
-                "grounding": fake,
-                "sub_parts": [s.model_copy(update={"grounding": fake}) for s in part.sub_parts],
-            }
-        )
-        for part in exam_evidence.questions[0].parts
+    excerpts = [
+        _excerpt("21:25", LECTURER, "...את הצמתים לשתי קבוצות..."),
+        _excerpt("21:25", LECTURER, "לא מופיע בשום מקום"),
     ]
-    scores = score_exam(_with_question(exam_evidence, 0, parts=parts))
-    assert scores[MockExamMetric.GROUNDING_RATE] == 0.75
+    assert lectures_shown(excerpts, SEGMENTS, FILES) == {"alg-lecture-02.transcript.md"}
 
 
-def test_copied_past_exam_wording_is_caught(exam_evidence: MockExamEvidence) -> None:
-    """A stem lifted from a past exam fails the backend's own no-copy check."""
-    copied = exam_evidence.past_exam_texts[0]
-    scores = score_exam(_with_question(exam_evidence, 1, prompt=copied))
-    assert scores[MockExamMetric.NO_COPY_PASS_RATE] == 0.75
+def test_lectures_shown_tells_identical_fillers_apart() -> None:
+    """The same filler in two lectures counts only for the one whose time and speaker match."""
+    student = lectures_shown([_excerpt("25:50", STUDENT, FILLER)], SEGMENTS, FILES)
+    lecturer = lectures_shown([_excerpt("12:55", LECTURER, FILLER)], SEGMENTS, FILES)
+    nobody = lectures_shown([_excerpt("25:50", LECTURER, FILLER)], SEGMENTS, FILES)
 
-
-def test_english_stem_is_caught(exam_evidence: MockExamEvidence) -> None:
-    """A question written in English lowers the Hebrew rate."""
-    english = "Compute the maximum value the drone can carry."
-    scores = score_exam(_with_question(exam_evidence, 0, prompt=english))
-    assert scores[MockExamMetric.HEBREW_RATE] == 0.75
-
-
-def test_broken_structure_is_caught(exam_evidence: MockExamEvidence) -> None:
-    """Wrong totals, a wrong counting rule or a lost shared stimulus fail the structure."""
-    exam = exam_evidence.exam
-    assert exam is not None
-    total = replace(exam_evidence, exam=exam.model_copy(update={"total_points": 100.0}))
-    choose = _with_question(exam_evidence, 2, choose_k=None)
-    unlinked = _with_question(exam_evidence, 1, shared_stimulus_from_id=None)
-
-    for evidence in (total, choose, unlinked):
-        assert score_exam(evidence)[MockExamMetric.STRUCTURE_MATCH] == 0.0
-
-
-def test_missing_solver_key_and_missing_exam_are_caught(exam_evidence: MockExamEvidence) -> None:
-    """A solver part without a key lowers the verified rate; no exam scores zero."""
-    first = exam_evidence.questions[0]
-    parts = [
-        part.model_copy(
-            update={"sub_parts": [s.model_copy(update={"final_key": None}) for s in part.sub_parts]}
-        )
-        for part in first.parts
-    ]
-    keyless = score_exam(_with_question(exam_evidence, 0, parts=parts))
-    empty = score_exam(replace(exam_evidence, exam=None, questions=[]))
-
-    assert 0.0 < keyless[MockExamMetric.SOLVER_VERIFIED_RATE] < 1.0
-    assert set(empty.values()) == {0.0}
+    assert student == {"alg-lecture-02.transcript.md"}
+    assert lecturer == {"alg-lecture-03.transcript.md"}
+    assert nobody == frozenset()

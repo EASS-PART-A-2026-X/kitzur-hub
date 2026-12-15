@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "eass_open_source_prs",
+  "folder": "ask",
+  "name": "eass_open_source_prs",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:58.883722Z",
+  "recorded_at": "2026-12-15T22:04:26.683138Z",
   "calls": [
     {
       "method": "POST",

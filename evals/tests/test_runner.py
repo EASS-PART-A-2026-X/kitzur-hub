@@ -11,6 +11,7 @@ from evals.datasets import RECORDINGS
 from evals.types import SuiteName
 
 LEAKY_CASE = "alg_untaught_p_np"
+SUPPORTED_CASE = "alg_knapsack_recurrence"
 LEAKY_RESULT = {
     "type": "result",
     "supported": True,
@@ -121,3 +122,18 @@ def test_live_mode_refuses_an_unreachable_ai_service(capsys: pytest.CaptureFixtu
     """Live mode checks the AI service first; the test guard keeps it off the network."""
     assert cli.main(["--mode", "live", "--ai-url", "http://127.0.0.1:9"]) == cli.EXIT_USAGE
     assert "did not answer its health check" in capsys.readouterr().err
+
+
+def test_one_errored_case_fails_the_run_even_when_averages_pass(
+    recordings: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Break it on purpose: one deleted ask recording fails the run on its own."""
+    (recordings / SuiteName.ASK / f"{SUPPORTED_CASE}.json").unlink()
+
+    code, report = _report(capsys, "--suite", "ask")
+
+    [suite] = report["suites"]
+    assert code == 1 and report["passed"] is False and suite["passed"] is False
+    assert all(metric["passed"] for metric in suite["metrics"])
+    [failed] = [case for case in suite["cases"] if case["error"]]
+    assert failed["case_id"] == SUPPORTED_CASE and "No recording" in failed["error"]

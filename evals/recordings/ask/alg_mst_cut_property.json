@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "alg_mst_cut_property",
+  "folder": "ask",
+  "name": "alg_mst_cut_property",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:58.344314Z",
+  "recorded_at": "2026-12-15T22:04:26.372936Z",
   "calls": [
     {
       "method": "POST",

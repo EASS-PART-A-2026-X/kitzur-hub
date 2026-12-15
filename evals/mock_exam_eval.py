@@ -7,20 +7,21 @@ from kitzur_contracts.templates import ExamTemplateSpec
 from sqlmodel import Session, col, select
 
 from evals import ROOT, messages
-from evals.datasets import UTF8, load_cases
+from evals.datasets import load_cases
 from evals.harness import (
     CaseFailed,
+    CaseSetup,
     CourseDb,
     EvalEnv,
     attempt,
     case_transport,
     course_db,
-    past_exam_texts,
     run_job,
 )
+from evals.recording_files import RecordingKey
 from evals.scoring_exam import MockExamEvidence, score_mock_exam
-from evals.transport import CaseKey
-from evals.types import CaseResult, CourseSpec, MockExamCase, SuiteName
+from evals.seeding import past_exam_texts
+from evals.types import UTF8, CaseResult, CourseSpec, MockExamCase, SuiteName
 
 CASES_FILE = "mock_exam_cases.json"
 
@@ -33,8 +34,8 @@ def generate_exam(
     Raises:
         CaseFailed: The job failed or saved no exam.
     """
-    with case_transport(env, CaseKey(SuiteName.MOCK_EXAM, case.id)) as transport:
-        run_job(db, JobKind.GENERATE_MOCK_EXAM, GenerateMockExamInput(), transport, env.ai_url)
+    with case_transport(env, RecordingKey(SuiteName.MOCK_EXAM, case.id)) as transport:
+        run_job(env, db, JobKind.GENERATE_MOCK_EXAM, GenerateMockExamInput(), transport)
     with Session(db.engine) as session:
         exam = session.exec(select(MockExam)).first()
         if exam is None:
@@ -45,6 +46,23 @@ def generate_exam(
             .order_by(col(MockExamQuestion.position))
         )
         return exam, list(questions)
+
+
+def mock_exam_evidence(
+    env: EvalEnv, course: CourseSpec, case: MockExamCase
+) -> tuple[MockExamEvidence, str | None]:
+    """Generate one case's exam on a copy of the course; return the evidence and any error."""
+    template = ExamTemplateSpec.model_validate_json((ROOT / case.template).read_text(UTF8))
+    past = past_exam_texts(course)
+
+    def generate() -> MockExamEvidence:
+        """Run the case and collect what the scorer reads."""
+        with course_db(env, course, CaseSetup(case.id, case.past_exams, case.template)) as db:
+            exam, questions = generate_exam(env, db, case)
+            return MockExamEvidence(template, exam, questions, db.segments(), past)
+
+    evidence, error = attempt(generate)
+    return evidence or MockExamEvidence(template, None, [], {}, past), error
 
 
 def run_mock_exam(env: EvalEnv, course: CourseSpec) -> list[CaseResult]:
@@ -58,12 +76,7 @@ def run_mock_exam(env: EvalEnv, course: CourseSpec) -> list[CaseResult]:
         One result per case.
     """
     results: list[CaseResult] = []
-    past = past_exam_texts(course)
     for case in load_cases(course, CASES_FILE, MockExamCase):
-        template = ExamTemplateSpec.model_validate_json((ROOT / case.template).read_text(UTF8))
-        with course_db(course, case.id, case.past_exams, case.template) as db:
-            outcome, error = attempt(lambda db=db, case=case: generate_exam(env, db, case))
-            exam, questions = outcome or (None, [])
-            evidence = MockExamEvidence(template, exam, questions, db.segment_texts(), past)
+        evidence, error = mock_exam_evidence(env, course, case)
         results.append(CaseResult(case.id, course.slug, score_mock_exam(evidence), error))
     return results

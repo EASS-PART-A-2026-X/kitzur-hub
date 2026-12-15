@@ -19,6 +19,5 @@
       "year": 2024,
       "term": "sem_a_moed_a"
     }
-  ],
-  "template": "backend/app/seed_data/algorithms1/alg-template.json"
+  ]
 }

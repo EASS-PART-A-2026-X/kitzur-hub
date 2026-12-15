@@ -10,19 +10,19 @@ from enum import StrEnum
 
 from app.job_payloads import AskLectureResult
 from app.search.excerpt import ELLIPSIS
+from kitzur_contracts.ai_stream import LectureSegmentInput
 from kitzur_contracts.quotes import grounded_quote
 
-from evals.types import AskCase, Scores
+from evals.types import AskCase, Scores, Segments
 
 # The Hebrew block of Unicode (letters, points and marks).
-HEBREW_FIRST = "֐"
-HEBREW_LAST = "׿"
+HEBREW_FIRST = "\u0590"
+HEBREW_LAST = "\u05ff"
 # Hebrew answers in CS courses keep English terms (BFS, MST, O(n log n)); 40% Hebrew letters
 # still reads as Hebrew, while an English answer with one Hebrew word does not.
 HEBREW_SHARE_MIN = 0.40
 PASS = 1.0
 FAIL = 0.0
-SegmentTexts = dict[tuple[int, int], str]
 
 
 class AskMetric(StrEnum):
@@ -62,26 +62,28 @@ def is_hebrew_text(text: str) -> bool:
 
 
 def quote_in_segment(
-    segments: SegmentTexts, lecture_id: int | None, index: int | None, quote: str | None
+    segments: Segments, lecture_id: int | None, index: int | None, quote: str | None
 ) -> bool:
     """Return True when a stored segment really contains the quote, word for word."""
     if lecture_id is None or index is None or not quote:
         return False
-    text = segments.get((lecture_id, index))
-    return text is not None and grounded_quote(quote, text) is not None
+    segment = segments.get((lecture_id, index))
+    return segment is not None and grounded_quote(quote, segment.text) is not None
 
 
 def lectures_shown(
-    excerpts: Iterable[str], segments: SegmentTexts, lecture_files: dict[int, str]
+    excerpts: Iterable[LectureSegmentInput], segments: Segments, lecture_files: dict[int, str]
 ) -> frozenset[str]:
-    """Name the lecture files the model was shown, by finding each excerpt in its segment.
+    """Name the lecture files the model was shown, by finding each excerpt's stored segment.
 
-    Developer note: the request sent to the model carries excerpts with opaque refs only, so
-    each excerpt (minus the ``...`` that marks a cut) is matched back to the segment holding it.
+    Developer note: the request sent to the model carries excerpts with opaque refs only. Text
+    alone is ambiguous (transcripts repeat fillers such as "okay" across lectures), so an excerpt
+    matches a segment only when its start time and speaker agree too, and its text (minus the
+    ``...`` that marks a cut) is inside the segment's.
 
     Args:
-        excerpts: Excerpt texts sent to the model.
-        segments: Every segment's text by ``(lecture_id, segment_index)``.
+        excerpts: Excerpts sent to the model.
+        segments: Every stored segment by ``(lecture_id, segment_index)``.
         lecture_files: Lecture file name by lecture id.
 
     Returns:
@@ -89,11 +91,14 @@ def lectures_shown(
     """
     found: set[str] = set()
     for excerpt in excerpts:
-        core = excerpt.strip().removeprefix(ELLIPSIS).removesuffix(ELLIPSIS).strip()
+        core = excerpt.text.strip().removeprefix(ELLIPSIS).removesuffix(ELLIPSIS).strip()
         found.update(
             lecture_files[lecture_id]
-            for (lecture_id, _), text in segments.items()
-            if core and grounded_quote(core, text) is not None
+            for (lecture_id, _), stored in segments.items()
+            if core
+            and stored.time == excerpt.time
+            and stored.speaker == excerpt.speaker
+            and grounded_quote(core, stored.text) is not None
         )
     return frozenset(found)
 
@@ -105,15 +110,15 @@ class AskEvidence:
     Attributes:
         result: The saved answer, or None when the job failed.
         shown_lectures: File names of the lectures the model was shown.
-        segments: Every segment's text by ``(lecture_id, segment_index)``.
+        segments: Every stored segment by ``(lecture_id, segment_index)``.
     """
 
     result: AskLectureResult | None
     shown_lectures: frozenset[str]
-    segments: SegmentTexts
+    segments: Segments
 
 
-def _citations_valid(result: AskLectureResult, segments: SegmentTexts) -> bool:
+def _citations_valid(result: AskLectureResult, segments: Segments) -> bool:
     """True when the answer cites at least once and every quote is in its stored segment."""
     return bool(result.citations) and all(
         quote_in_segment(segments, c.lecture_id, c.seg_index, c.quote) for c in result.citations

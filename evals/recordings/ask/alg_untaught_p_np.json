@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "alg_untaught_p_np",
+  "folder": "ask",
+  "name": "alg_untaught_p_np",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:58.665974Z",
+  "recorded_at": "2026-12-15T22:04:26.525913Z",
   "calls": [
     {
       "method": "POST",

@@ -1,8 +1,8 @@
 {
-  "suite": "mock_exam",
-  "case_id": "alg_full_exam",
+  "folder": "mock_exam",
+  "name": "alg_full_exam",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:59.680566Z",
+  "recorded_at": "2026-12-15T22:04:27.038403Z",
   "calls": [
     {
       "method": "POST",

@@ -1,8 +1,8 @@
 {
-  "suite": "template",
-  "case_id": "alg_2026_over_2024",
+  "folder": "template",
+  "name": "alg_2026_over_2024",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:59.525622Z",
+  "recorded_at": "2026-12-15T22:04:26.909550Z",
   "calls": [
     {
       "method": "POST",

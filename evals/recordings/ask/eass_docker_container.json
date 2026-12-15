@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "eass_docker_container",
+  "folder": "ask",
+  "name": "eass_docker_container",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:58.758088Z",
+  "recorded_at": "2026-12-15T22:04:26.640338Z",
   "calls": [
     {
       "method": "POST",

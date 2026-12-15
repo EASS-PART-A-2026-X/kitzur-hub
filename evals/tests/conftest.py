@@ -1,13 +1,13 @@
-"""Shared fixtures: a real mock exam, generated offline from the committed recording."""
+"""Shared fixtures: no network, and a real mock exam generated offline from its recording."""
+
+from collections.abc import Iterator
 
 import httpx
 import pytest
-from kitzur_contracts.templates import ExamTemplateSpec
 
-from evals import ROOT
 from evals.datasets import RECORDINGS, load_cases, load_courses
-from evals.harness import EvalEnv, course_db, past_exam_texts
-from evals.mock_exam_eval import CASES_FILE, generate_exam
+from evals.harness import EvalEnv, open_env
+from evals.mock_exam_eval import CASES_FILE, mock_exam_evidence
 from evals.scoring_exam import MockExamEvidence
 from evals.transport import ReplayTransport
 from evals.types import MockExamCase
@@ -28,13 +28,17 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(scope="session")
-def exam_evidence() -> MockExamEvidence:
+def offline_env() -> Iterator[EvalEnv]:
+    """An offline run environment replaying the committed recordings."""
+    with open_env(lambda key: ReplayTransport.load(key, RECORDINGS), OFFLINE_URL) as env:
+        yield env
+
+
+@pytest.fixture(scope="session")
+def exam_evidence(offline_env: EvalEnv) -> MockExamEvidence:
     """Replay the committed Algorithms 1 mock exam case and return what it saved."""
     [course] = load_courses(COURSE)
     [case] = load_cases(course, CASES_FILE, MockExamCase)
-    env = EvalEnv(lambda key: ReplayTransport.load(key, RECORDINGS), OFFLINE_URL)
-    template = ExamTemplateSpec.model_validate_json((ROOT / case.template).read_text("utf-8"))
-    with course_db(course, case.id, case.past_exams, case.template) as db:
-        exam, questions = generate_exam(env, db, case)
-        segments = db.segment_texts()
-    return MockExamEvidence(template, exam, questions, segments, past_exam_texts(course))
+    evidence, error = mock_exam_evidence(offline_env, course, case)
+    assert error is None, error
+    return evidence

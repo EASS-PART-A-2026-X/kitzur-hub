@@ -7,25 +7,37 @@ from kitzur_contracts.templates import ExamTemplateSpec
 from sqlmodel import Session, select
 
 from evals import ROOT, messages
-from evals.datasets import UTF8, load_cases
-from evals.harness import CaseFailed, CourseDb, EvalEnv, attempt, case_transport, course_db, run_job
-from evals.scoring_exam import score_template
-from evals.transport import CaseKey
-from evals.types import CaseResult, CourseSpec, SuiteName, TemplateCase
+from evals.datasets import load_cases
+from evals.harness import (
+    CaseFailed,
+    CaseSetup,
+    EvalEnv,
+    attempt,
+    case_transport,
+    course_db,
+    run_job,
+)
+from evals.recording_files import RecordingKey
+from evals.scoring_template import score_template
+from evals.types import UTF8, CaseResult, CourseSpec, SuiteName, TemplateCase
 
 CASES_FILE = "template_cases.json"
 
 
-def _extract(env: EvalEnv, db: CourseDb, case: TemplateCase) -> ExamTemplateSpec:
-    """Run the extraction job and read back the template it saved.
+def _extract(env: EvalEnv, course: CourseSpec, case: TemplateCase) -> ExamTemplateSpec:
+    """Run the extraction job on a copy of the course and read back the template it saved.
+
+    Developer note: extraction does not search, so the course template is not embedded.
 
     Raises:
         CaseFailed: The job failed or saved no template.
     """
-    with case_transport(env, CaseKey(SuiteName.TEMPLATE, case.id)) as transport:
-        run_job(db, JobKind.EXTRACT_TEMPLATE, ExtractTemplateInput(), transport, env.ai_url)
-    with Session(db.engine) as session:
-        row = session.exec(select(ExamTemplate)).first()
+    setup = CaseSetup(case.id, case.past_exams, embedded=False)
+    with course_db(env, course, setup) as db:
+        with case_transport(env, RecordingKey(SuiteName.TEMPLATE, case.id)) as transport:
+            run_job(env, db, JobKind.EXTRACT_TEMPLATE, ExtractTemplateInput(), transport)
+        with Session(db.engine) as session:
+            row = session.exec(select(ExamTemplate)).first()
     if row is None:
         raise CaseFailed(messages.NO_TEMPLATE_SAVED)
     return row.spec
@@ -46,7 +58,6 @@ def run_template(env: EvalEnv, course: CourseSpec) -> list[CaseResult]:
         expected = ExamTemplateSpec.model_validate_json(
             (ROOT / case.expected_template).read_text(UTF8)
         )
-        with course_db(course, case.id, case.past_exams) as db:
-            actual, error = attempt(lambda db=db, case=case: _extract(env, db, case))
+        actual, error = attempt(lambda case=case: _extract(env, course, case))
         results.append(CaseResult(case.id, course.slug, score_template(actual, expected), error))
     return results

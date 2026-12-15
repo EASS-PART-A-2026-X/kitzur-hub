@@ -34,7 +34,8 @@ def run_suite(suite: Suite, env: EvalEnv, courses: list[CourseSpec]) -> SuiteSum
     metrics = [
         summarize_metric(name, threshold, results) for name, threshold in suite.thresholds.items()
     ]
-    passed = all(metric.passed for metric in metrics)
+    # A case that errored fails its suite even when the other cases lift the averages.
+    passed = all(metric.passed for metric in metrics) and all(r.error is None for r in results)
     return SuiteSummary(suite.name, metrics, results, elapsed, passed)
 
 

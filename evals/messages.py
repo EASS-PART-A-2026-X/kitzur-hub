@@ -1,19 +1,21 @@
 """Every text the evals print or raise, in one place."""
 
-RECORDING_MISSING = (
-    "No recording for {suite}/{case_id} at {path}: record it with --mode live --record"
-)
+RECORDING_MISSING = "No recording for {key} at {path}: record it with --mode live --record"
 REPLAY_MISMATCH = (
-    "Recording {suite}/{case_id} call {index}: expected {expected}, the pipeline sent {actual}."
+    "Recording {key} call {index}: expected {expected}, the pipeline sent {actual}."
     " The backend changed; record again with --mode live --record"
 )
 REPLAY_EXHAUSTED = (
-    "Recording {suite}/{case_id} has {count} calls; the pipeline made another ({actual})."
+    "Recording {key} has {count} calls; the pipeline made another ({actual})."
     " Record again with --mode live --record"
 )
 REPLAY_UNUSED = (
-    "Recording {suite}/{case_id} has {unused} unused calls; the pipeline stopped early."
+    "Recording {key} has {unused} unused calls; the pipeline stopped early."
     " Record again with --mode live --record"
+)
+RECORDING_NOT_SAVED = (
+    "Recording {key} was not saved: the AI service call failed ({error!r}),"
+    " so the committed recording is kept"
 )
 RECORD_NEEDS_LIVE = "--record needs --mode live"
 AI_NOT_READY = "The AI service at {url} did not answer its health check: {error}"

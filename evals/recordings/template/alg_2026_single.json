@@ -1,8 +1,8 @@
 {
-  "suite": "template",
-  "case_id": "alg_2026_single",
+  "folder": "template",
+  "name": "alg_2026_single",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:59.474444Z",
+  "recorded_at": "2026-12-15T22:04:26.881106Z",
   "calls": [
     {
       "method": "POST",

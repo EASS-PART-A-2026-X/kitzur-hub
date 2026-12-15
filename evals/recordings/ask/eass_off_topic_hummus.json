@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "eass_off_topic_hummus",
+  "folder": "ask",
+  "name": "eass_off_topic_hummus",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:59.293562Z",
+  "recorded_at": "2026-12-15T22:04:26.785123Z",
   "calls": [
     {
       "method": "POST",

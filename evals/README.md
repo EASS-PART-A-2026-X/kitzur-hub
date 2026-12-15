@@ -25,7 +25,14 @@ holds every AI service call of a case in order (`/embeddings`, `/rerank`, `/answ
 `/templates/extract`, `/exams/*`): method, path, request hash, status, content type and body. A
 call the pipeline makes that the recording does not expect fails the case loudly; record again.
 
-The run exits 1 when a suite metric is below its threshold (`evals/suites.py`), unless `--no-fail`.
+Each course is seeded once per run into a template database, and the ask and mock exam suites
+embed its lecture chunks once, through `evals/recordings/embeddings/<course>.json.gz` (gzipped:
+the vectors are large). Every case runs on its own copy of that template, so a case recording
+holds only its own calls. Em dashes in recorded replies are stored as the `\u2014` JSON escape.
+
+The run exits 1 when a suite metric is below its threshold (`evals/suites.py`) or any case
+errored (a missing or stale recording), unless `--no-fail`. A live recording whose call broke in
+transit is not saved, so the committed one is kept.
 
 ## Live mode and recording
 

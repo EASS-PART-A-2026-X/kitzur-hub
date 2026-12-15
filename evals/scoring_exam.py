@@ -1,4 +1,4 @@
-"""Pure scorers for template extraction (against a golden template) and saved mock exams."""
+"""Pure scorer for a saved mock exam: its template, the lectures and the past exams."""
 
 import math
 from dataclasses import dataclass
@@ -7,28 +7,20 @@ from enum import StrEnum
 from app.models.mock_exam import MockExam, MockExamQuestion
 from app.pipelines.mock_exam.checks import QuestionRejected, check_no_copy, phrases
 from kitzur_contracts.mock_exams import GeneratedQuestionDraft
-from kitzur_contracts.questions import leaf_parts
+from kitzur_contracts.questions import POINTS_TOLERANCE, AnswerType, PartGrounding, PartSpec
 from kitzur_contracts.templates import (
+    SOLVER_FINAL_FORMAT,
     ExamTemplateSpec,
     SolverKind,
-    TemplatePart,
+    TemplateQuestion,
     template_leaf_parts,
-    template_total_points,
+    template_question_points,
 )
 
-from evals.scoring import FAIL, SegmentTexts, is_hebrew_text, quote_in_segment, score, share
-from evals.types import Scores
+from evals.scoring import FAIL, is_hebrew_text, quote_in_segment, score, share
+from evals.types import Scores, Segments
 
-
-class TemplateMetric(StrEnum):
-    """What the template extraction suite measures."""
-
-    QUESTION_COUNT_MATCH = "question_count_match"
-    POINTS_AND_CAP_MATCH = "points_and_cap_match"
-    CHOOSE_K_MATCH = "choose_k_match"
-    SHARED_STIMULUS_MATCH = "shared_stimulus_match"
-    ANSWER_TYPE_ACCURACY = "answer_type_accuracy"
-    SOLVER_KIND_RECALL = "solver_kind_recall"
+WORD_SEPARATOR = " "
 
 
 class MockExamMetric(StrEnum):
@@ -42,68 +34,6 @@ class MockExamMetric(StrEnum):
     HEBREW_RATE = "hebrew_rate"
 
 
-def _leaf_pairs(
-    actual: ExamTemplateSpec | None, expected: ExamTemplateSpec
-) -> list[tuple[TemplatePart, TemplatePart | None]]:
-    """Pair every golden leaf part with the extracted leaf at the same question and position."""
-    pairs: list[tuple[TemplatePart, TemplatePart | None]] = []
-    found = [] if actual is None else actual.questions
-    for index, question in enumerate(expected.questions):
-        theirs = template_leaf_parts(found[index].parts) if index < len(found) else []
-        for position, leaf in enumerate(template_leaf_parts(question.parts)):
-            pairs.append((leaf, theirs[position] if position < len(theirs) else None))
-    return pairs
-
-
-def score_template(actual: ExamTemplateSpec | None, expected: ExamTemplateSpec) -> Scores:
-    """Score an extracted template against the golden one.
-
-    Args:
-        actual: The template the pipeline saved, or None when it saved none.
-        expected: The golden template.
-
-    Returns:
-        A score per metric; solver recall only when the golden template has solver parts.
-    """
-    pairs = _leaf_pairs(actual, expected)
-    solved = [(gold, got) for gold, got in pairs if gold.solver_kind != SolverKind.NONE]
-    scores: Scores = {
-        TemplateMetric.ANSWER_TYPE_ACCURACY: share(
-            got is not None and got.answer_type == gold.answer_type for gold, got in pairs
-        )
-    }
-    if solved:
-        scores[TemplateMetric.SOLVER_KIND_RECALL] = share(
-            got is not None and got.solver_kind == gold.solver_kind for gold, got in solved
-        )
-    if actual is None:
-        return scores | dict.fromkeys(
-            (
-                TemplateMetric.QUESTION_COUNT_MATCH,
-                TemplateMetric.POINTS_AND_CAP_MATCH,
-                TemplateMetric.CHOOSE_K_MATCH,
-                TemplateMetric.SHARED_STIMULUS_MATCH,
-            ),
-            FAIL,
-        )
-    scores[TemplateMetric.QUESTION_COUNT_MATCH] = score(
-        len(actual.questions) == len(expected.questions)
-    )
-    scores[TemplateMetric.POINTS_AND_CAP_MATCH] = score(
-        actual.duration_minutes == expected.duration_minutes
-        and math.isclose(actual.cap_points, expected.cap_points)
-        and math.isclose(template_total_points(actual), template_total_points(expected))
-    )
-    scores[TemplateMetric.CHOOSE_K_MATCH] = score(
-        [q.choose_k for q in actual.questions] == [q.choose_k for q in expected.questions]
-    )
-    scores[TemplateMetric.SHARED_STIMULUS_MATCH] = score(
-        [q.shares_stimulus_with for q in actual.questions]
-        == [q.shares_stimulus_with for q in expected.questions]
-    )
-    return scores
-
-
 @dataclass(frozen=True)
 class MockExamEvidence:
     """A saved mock exam and what it is checked against.
@@ -112,65 +42,106 @@ class MockExamEvidence:
         template: The confirmed template the exam was written from.
         exam: The saved exam, or None when the job saved none.
         questions: The saved questions in position order.
-        segments: Every segment's text by ``(lecture_id, segment_index)``.
+        segments: Every stored segment by ``(lecture_id, segment_index)``.
         past_exam_texts: Every past exam of the course.
     """
 
     template: ExamTemplateSpec
     exam: MockExam | None
     questions: list[MockExamQuestion]
-    segments: SegmentTexts
+    segments: Segments
     past_exam_texts: list[str]
 
 
+def _matched(evidence: MockExamEvidence) -> dict[str, TemplateQuestion]:
+    """Return the template questions the exam wrote at least once, by id."""
+    written = {q.template_question_id for q in evidence.questions}
+    return {q.id: q for q in evidence.template.questions if q.id in written}
+
+
+def _close(a: float, b: float) -> bool:
+    """True when two point values are equal within the contract's tolerance."""
+    return math.isclose(a, b, abs_tol=POINTS_TOLERANCE)
+
+
 def _structure_matches(evidence: MockExamEvidence) -> bool:
-    """True when points, cap, counting rules and shared-stimulus links follow the template."""
-    exam, template = evidence.exam, evidence.template
-    if exam is None:
+    """True when the exam keeps the template's frame for the questions that survived.
+
+    Developer note: the pipeline may save an exam with only some questions and then lowers the
+    total and the cap to match (``app.pipelines.mock_exam.assembly``), so the expected points
+    are recomputed from the surviving template questions, not the full template.
+    """
+    exam, template, questions = evidence.exam, evidence.template, evidence.questions
+    ids = [q.template_question_id for q in questions]
+    matched = _matched(evidence)
+    if exam is None or not questions or len(set(ids)) != len(ids) or len(matched) != len(ids):
         return False
-    by_id = {q.id: q.template_question_id for q in evidence.questions}
-    wanted = {q.id: q for q in template.questions}
+    total = sum(template_question_points(q) for q in matched.values())
+    by_id = {q.id: q.template_question_id for q in questions}
     return (
-        math.isclose(exam.total_points, template_total_points(template))
-        and math.isclose(exam.cap_points, template.cap_points)
+        exam.duration_minutes == template.duration_minutes
+        and _close(exam.total_points, total)
+        and _close(exam.cap_points, min(template.cap_points, total))
         and all(
-            q.template_question_id in wanted
-            and q.choose_k == wanted[q.template_question_id].choose_k
+            q.choose_k == matched[q.template_question_id].choose_k
             and by_id.get(q.shared_stimulus_from_id)
-            == wanted[q.template_question_id].shares_stimulus_with
-            for q in evidence.questions
+            == matched[q.template_question_id].shares_stimulus_with
+            for q in questions
         )
     )
+
+
+def _solver_leaf_ok(question: MockExamQuestion, leaf_id: str, kind: SolverKind) -> bool:
+    """True when a solver leaf is a final part in its solver's format, keyed, with its stimulus.
+
+    Developer note: the backend draws the solver's stimulus and computes the key; a part that
+    refers to no stimulus of the question was never built from a solver instance.
+    """
+    shown = {stimulus.id for stimulus in question.stimuli}
+    for part in question.parts:
+        for leaf in part.sub_parts or [part]:
+            if leaf.id == leaf_id:
+                refs = {*part.stimulus_refs, *leaf.stimulus_refs}
+                return (
+                    leaf.answer_type == AnswerType.FINAL
+                    and leaf.final_format == SOLVER_FINAL_FORMAT[kind]
+                    and leaf.final_key is not None
+                    and bool(refs & shown)
+                )
+    return False
 
 
 def _solver_keys(evidence: MockExamEvidence) -> list[bool]:
-    """For each solver-backed template leaf: did it reach the exam with a verified key?"""
+    """For each solver-backed template leaf: did it reach the exam built and verified?"""
     saved = {q.template_question_id: q for q in evidence.questions}
-    checks: list[bool] = []
-    for question in evidence.template.questions:
-        written = saved.get(question.id)
-        keys = {} if written is None else {p.id: p.final_key for p in leaf_parts(written.parts)}
-        checks.extend(
-            keys.get(leaf.id) is not None
-            for leaf in template_leaf_parts(question.parts)
-            if leaf.solver_kind != SolverKind.NONE
-        )
-    return checks
+    return [
+        question.id in saved and _solver_leaf_ok(saved[question.id], leaf.id, leaf.solver_kind)
+        for question in evidence.template.questions
+        for leaf in template_leaf_parts(question.parts)
+        if leaf.solver_kind != SolverKind.NONE
+    ]
 
 
-def _grounded(question: MockExamQuestion, segments: SegmentTexts) -> bool:
-    """True when at least one part points at a stored segment that holds its quote."""
-    return any(
-        item.grounding is not None
-        and quote_in_segment(
-            segments,
-            item.grounding.lecture_id,
-            item.grounding.segment_index,
-            item.grounding.quote,
-        )
-        for part in question.parts
-        for item in (part, *part.sub_parts)
+def _items(question: MockExamQuestion) -> list[PartSpec]:
+    """Return every part and sub-part of a question."""
+    return [item for part in question.parts for item in (part, *part.sub_parts)]
+
+
+def _grounded(question: MockExamQuestion, segments: Segments) -> bool:
+    """True when the question has groundings and every one quotes its stored segment."""
+    groundings: list[PartGrounding] = [
+        item.grounding for item in _items(question) if item.grounding is not None
+    ]
+    return bool(groundings) and all(
+        quote_in_segment(segments, g.lecture_id, g.segment_index, g.quote) for g in groundings
     )
+
+
+def _shown_text(question: MockExamQuestion) -> str:
+    """Return the stem and every leaf part's prompt, as the student reads them."""
+    leaves = [leaf for part in question.parts for leaf in (part.sub_parts or [part])]
+    prompts = [leaf.prompt for leaf in leaves if leaf.prompt]
+    return WORD_SEPARATOR.join([question.prompt, *prompts])
 
 
 def is_original(question: MockExamQuestion, past_exam_texts: list[str]) -> bool:
@@ -198,15 +169,17 @@ def score_mock_exam(evidence: MockExamEvidence) -> Scores:
     Returns:
         A score per metric; solver verification only when the template has solver parts.
     """
-    questions = evidence.questions
+    questions = [] if evidence.exam is None else evidence.questions
     scores: Scores = {
-        MockExamMetric.COMPLETION_RATE: len(questions) / len(evidence.template.questions),
+        MockExamMetric.COMPLETION_RATE: len(_matched(evidence)) / len(evidence.template.questions)
+        if questions
+        else FAIL,
         MockExamMetric.STRUCTURE_MATCH: score(_structure_matches(evidence)),
         MockExamMetric.GROUNDING_RATE: share(_grounded(q, evidence.segments) for q in questions),
         MockExamMetric.NO_COPY_PASS_RATE: share(
             is_original(q, evidence.past_exam_texts) for q in questions
         ),
-        MockExamMetric.HEBREW_RATE: share(is_hebrew_text(q.prompt) for q in questions),
+        MockExamMetric.HEBREW_RATE: share(is_hebrew_text(_shown_text(q)) for q in questions),
     }
     solver = _solver_keys(evidence)
     if solver:

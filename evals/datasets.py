@@ -5,12 +5,11 @@ from pathlib import Path
 from pydantic import BaseModel, TypeAdapter
 
 from evals import ROOT, messages
-from evals.types import CourseSpec
+from evals.types import UTF8, CourseSpec
 
 DATASETS = ROOT / "evals" / "datasets"
 RECORDINGS = ROOT / "evals" / "recordings"
 COURSE_FILE = "course.json"
-UTF8 = "utf-8"
 
 
 class UnknownCourse(ValueError):

@@ -1,8 +1,8 @@
 {
-  "suite": "ask",
-  "case_id": "alg_knapsack_recurrence",
+  "folder": "ask",
+  "name": "alg_knapsack_recurrence",
   "model": "test",
-  "recorded_at": "2026-12-15T21:14:58.251390Z",
+  "recorded_at": "2026-12-15T22:04:26.323359Z",
   "calls": [
     {
       "method": "POST",
