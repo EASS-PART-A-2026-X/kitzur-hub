@@ -5,31 +5,46 @@ runs the stage 3.6 solver on it, so the picture the student sees and the key can
 """
 
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from kitzur_contracts import messages
+from kitzur_contracts.final_keys import EDGE_NODE_PATTERN, SEQUENCE_ITEM_PATTERN
 from kitzur_contracts.limits import (
     EDGE_WEIGHT_MAX,
     GRAPH_EDGES_MAX,
     GRAPH_NODES_MAX,
     HUFFMAN_SYMBOLS_MIN,
+    SHORT_ID_MAX,
     SOLVER_CAPACITY_MAX,
+    SOLVER_FREQUENCY_MAX,
+    SOLVER_FREQUENCY_MIN,
     SOLVER_ITEM_NUMBER_MAX,
+    SOLVER_KMP_PATTERN_MAX,
+    SOLVER_MST_FIXED_EDGES_MAX,
+    SOLVER_WEIGHT_MAX,
     STIMULUS_TITLE_MAX,
     STRING_LABEL_MAX,
-    STRING_VALUE_MAX,
     TABLE_CELL_MAX,
     TABLE_ROWS_MAX,
 )
-from kitzur_contracts.stimuli import FORBID, ShortId
+from kitzur_contracts.stimuli import FORBID
 from kitzur_contracts.templates import SolverKind
 
+# Solver keys name graph nodes in edge lists and sequences, and items and symbols in sequences,
+# so an id holding a separator the key parser splits on could never be matched.
+SolverNodeId = Annotated[
+    str, Field(min_length=1, max_length=SHORT_ID_MAX, pattern=EDGE_NODE_PATTERN)
+]
+SolverItemId = Annotated[
+    str, Field(min_length=1, max_length=SHORT_ID_MAX, pattern=SEQUENCE_ITEM_PATTERN)
+]
 Title = Annotated[str, Field(min_length=1, max_length=STIMULUS_TITLE_MAX)]
 Column = Annotated[str, Field(min_length=1, max_length=TABLE_CELL_MAX)]
-Nodes = Annotated[list[ShortId], Field(min_length=1, max_length=GRAPH_NODES_MAX)]
+Nodes = Annotated[list[SolverNodeId], Field(min_length=1, max_length=GRAPH_NODES_MAX)]
 Adjacency = Annotated[
-    dict[ShortId, Annotated[list[ShortId], Field(max_length=GRAPH_NODES_MAX)]],
+    dict[SolverNodeId, Annotated[list[SolverNodeId], Field(max_length=GRAPH_NODES_MAX)]],
     Field(max_length=GRAPH_NODES_MAX),
 ]
 ItemNumber = Annotated[int, Field(le=SOLVER_ITEM_NUMBER_MAX)]
@@ -50,10 +65,7 @@ class SolverInputKind(StrEnum):
 
 
 class HuffmanTieRule(StrEnum):
-    """Which of two equal-weight subtrees leaves the queue first.
-
-    Mirrors ``HuffmanTieRule`` in ``backend/app/solvers/huffman.py``; a backend test fails on drift.
-    """
+    """Which of two equal-weight subtrees leaves the queue first."""
 
     LEXICOGRAPHIC = "lexicographic"
     OLDEST_FIRST = "oldest_first"
@@ -64,7 +76,7 @@ class KnapsackItemSpec(BaseModel):
 
     model_config = FORBID
 
-    id: ShortId
+    id: SolverItemId
     weight: ItemNumber = Field(ge=1)
     value: ItemNumber = Field(ge=0)
 
@@ -89,7 +101,7 @@ class KmpSolverInput(BaseModel):
     model_config = FORBID
 
     kind: Literal[SolverInputKind.KMP_PREFIX]
-    pattern: str = Field(min_length=1, max_length=STRING_VALUE_MAX)
+    pattern: str = Field(min_length=1, max_length=SOLVER_KMP_PATTERN_MAX)
     title: Title
     label: str | None = Field(default=None, min_length=1, max_length=STRING_LABEL_MAX)
 
@@ -99,9 +111,9 @@ class WeightedEdgeSpec(BaseModel):
 
     model_config = FORBID
 
-    u: ShortId
-    v: ShortId
-    weight: float = Field(allow_inf_nan=False)
+    u: SolverNodeId
+    v: SolverNodeId
+    weight: float = Field(ge=-SOLVER_WEIGHT_MAX, le=SOLVER_WEIGHT_MAX, allow_inf_nan=False)
 
 
 class PrimSolverInput(BaseModel):
@@ -112,7 +124,7 @@ class PrimSolverInput(BaseModel):
     kind: Literal[SolverInputKind.PRIM]
     nodes: Nodes
     edges: list[WeightedEdgeSpec] = Field(min_length=1, max_length=GRAPH_EDGES_MAX)
-    start: ShortId
+    start: SolverNodeId
     title: Title
 
 
@@ -123,9 +135,9 @@ class MstThresholdSolverInput(BaseModel):
 
     kind: Literal[SolverInputKind.MST_THRESHOLD]
     nodes: Nodes
-    edges: list[WeightedEdgeSpec] = Field(max_length=GRAPH_EDGES_MAX)
-    variable_u: ShortId
-    variable_v: ShortId
+    edges: list[WeightedEdgeSpec] = Field(max_length=SOLVER_MST_FIXED_EDGES_MAX)
+    variable_u: SolverNodeId
+    variable_v: SolverNodeId
     variable_label: str = Field(
         default=DEFAULT_VARIABLE_LABEL, min_length=1, max_length=EDGE_WEIGHT_MAX
     )
@@ -137,8 +149,8 @@ class HuffmanSymbolSpec(BaseModel):
 
     model_config = FORBID
 
-    symbol: ShortId
-    frequency: float = Field(gt=0, allow_inf_nan=False)
+    symbol: SolverItemId
+    frequency: float = Field(ge=SOLVER_FREQUENCY_MIN, le=SOLVER_FREQUENCY_MAX, allow_inf_nan=False)
 
 
 class HuffmanSolverInput(BaseModel):
@@ -156,6 +168,30 @@ class HuffmanSolverInput(BaseModel):
     freq_col: Column
 
 
+def check_edge_count(adjacency: dict[str, list[str]], directed: bool) -> None:
+    """Check that neighbour lists hold no more edges than a graph stimulus can draw.
+
+    Developer note: an undirected edge appears in both neighbour lists but is drawn once, so it
+    is counted as the unordered pair; a directed edge is its ordered pair.
+
+    Args:
+        adjacency: Ordered neighbour lists by node.
+        directed: Whether the edges are directed.
+
+    Raises:
+        ValueError: The graph has more than ``GRAPH_EDGES_MAX`` edges.
+    """
+    edges = {
+        (u, v) if directed else frozenset((u, v))
+        for u, neighbours in adjacency.items()
+        for v in neighbours
+    }
+    if len(edges) > GRAPH_EDGES_MAX:
+        raise ValueError(
+            messages.TOO_MANY_GRAPH_EDGES.format(limit=GRAPH_EDGES_MAX, count=len(edges))
+        )
+
+
 class BfsSolverInput(BaseModel):
     """A graph as ordered neighbour lists and the vertex BFS starts from."""
 
@@ -165,8 +201,14 @@ class BfsSolverInput(BaseModel):
     nodes: Nodes
     adjacency: Adjacency
     directed: bool = False
-    start: ShortId
+    start: SolverNodeId
     title: Title
+
+    @model_validator(mode="after")
+    def edges_fit_drawing(self) -> Self:
+        """The graph has at most ``GRAPH_EDGES_MAX`` edges (``ValueError`` otherwise)."""
+        check_edge_count(self.adjacency, self.directed)
+        return self
 
 
 class DfsSolverInput(BaseModel):
@@ -178,9 +220,15 @@ class DfsSolverInput(BaseModel):
     nodes: Nodes
     adjacency: Adjacency
     directed: bool = False
-    start: ShortId
+    start: SolverNodeId
     visit_all: bool = False
     title: Title
+
+    @model_validator(mode="after")
+    def edges_fit_drawing(self) -> Self:
+        """The graph has at most ``GRAPH_EDGES_MAX`` edges (``ValueError`` otherwise)."""
+        check_edge_count(self.adjacency, self.directed)
+        return self
 
 
 SolverInput = Annotated[

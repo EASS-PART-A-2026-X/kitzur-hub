@@ -145,7 +145,7 @@ class PartSpec(PartFields):
         if foreign:
             raise ValueError(
                 messages.FIELDS_NOT_FOR_TYPE.format(
-                    fields=", ".join(foreign), answer_type=self.answer_type
+                    fields=messages.LIST_SEPARATOR.join(foreign), answer_type=self.answer_type
                 )
             )
         CHECKS[self.answer_type](self)
@@ -208,7 +208,7 @@ class PartPublic(PartFields):
     the attempt's result, and the ticks follow in a second request.
     """
 
-    sub_parts: list[PartPublic] = Field(default_factory=list)
+    sub_parts: list[PartPublic] = Field(default_factory=list, max_length=MAX_SUB_PARTS)
 
 
 def public_part(part: PartSpec) -> PartPublic:
@@ -295,4 +295,5 @@ def check_refs(parts: list[PartSpec], known: set[str]) -> None:
     """
     unknown = sorted(stimulus_refs(parts) - known)
     if unknown:
-        raise ValueError(messages.UNKNOWN_STIMULUS_REFS.format(refs=", ".join(unknown)))
+        refs = messages.LIST_SEPARATOR.join(unknown)
+        raise ValueError(messages.UNKNOWN_STIMULUS_REFS.format(refs=refs))

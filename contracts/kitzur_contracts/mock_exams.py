@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, model_validator
 from kitzur_contracts import messages
 from kitzur_contracts.final_keys import FinalKey
 from kitzur_contracts.limits import (
+    CHOICE_OPTIONS_MAX,
     EXAM_WARNING_DETAIL_MAX,
     MAX_ANSWERS,
     MAX_PARTS,
@@ -19,11 +20,10 @@ from kitzur_contracts.limits import (
     QUESTION_PROMPT_MAX,
     TOPIC_MAX,
 )
+from kitzur_contracts.messages import LIST_SEPARATOR
 from kitzur_contracts.questions import AnswerType, PartSpec, check_structure, leaf_parts
 from kitzur_contracts.solver_inputs import SolverInput
 from kitzur_contracts.stimuli import FORBID, ShortId, Stimulus, require_unique
-
-LIST_SEPARATOR = ", "
 
 
 class ExamWarningCode(StrEnum):
@@ -103,7 +103,7 @@ class SolvedPartAnswer(BaseModel):
 
     part_id: ShortId
     answer_type: Literal[AnswerType.CHOICE, AnswerType.FINAL]
-    chosen_index: int | None = Field(default=None, ge=0)
+    chosen_index: int | None = Field(default=None, ge=0, lt=CHOICE_OPTIONS_MAX)
     final_key: FinalKey | None = None
 
     @model_validator(mode="after")
