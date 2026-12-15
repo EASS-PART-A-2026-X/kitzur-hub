@@ -11,9 +11,11 @@ from pydantic_ai import (
     Agent,
     AgentRunResultEvent,
     AgentStreamEvent,
+    ModelResponseRejectedEvent,
     OutputToolResultEvent,
     PartDeltaEvent,
     PartStartEvent,
+    RetryFeedbackPart,
     UnexpectedModelBehavior,
 )
 from pydantic_ai.messages import TextPart, TextPartDelta, ToolCallPart, ToolCallPartDelta
@@ -144,10 +146,12 @@ def failure_event(exc: Exception) -> Failed:
 def rejected_output_reason(event: AgentStreamEvent | AgentRunResultEvent) -> str | None:
     """Return why the output schema rejected the model's output, or None for any other event.
 
-    Developer note: the contract model rejects a broken output while parsing the output tool
-    call, and Pydantic AI then returns the validation errors to the model as the output tool's
-    result. That result is a list of error details, where an accepted output (or a validator's
-    ``ModelRetry``) returns plain text.
+    Developer note: the contract model rejects a broken output while parsing it, and Pydantic AI
+    returns the validation errors to the model as a list of error details (invalid JSON is one
+    of them). A ``ToolOutput`` agent reports them as the output tool's result, a
+    ``PromptedOutput`` agent as the retry feedback of a ``ModelResponseRejectedEvent``. A
+    validator's ``ModelRetry`` arrives in the same places as plain text and is skipped here,
+    because the validator already reported it through ``on_retry``.
 
     Args:
         event: One event from ``Agent.run_stream_events``.
@@ -155,9 +159,17 @@ def rejected_output_reason(event: AgentStreamEvent | AgentRunResultEvent) -> str
     Returns:
         The validation errors joined into one reason, or None.
     """
-    if not isinstance(event, OutputToolResultEvent) or not isinstance(event.part.content, list):
+    if isinstance(event, OutputToolResultEvent):
+        content = event.part.content
+    elif isinstance(event, ModelResponseRejectedEvent) and isinstance(
+        event.reason, RetryFeedbackPart
+    ):
+        content = event.reason.content
+    else:
         return None
-    errors = [_error_text(error) for error in event.part.content if isinstance(error, Mapping)]
+    if not isinstance(content, list):
+        return None
+    errors = [_error_text(error) for error in content if isinstance(error, Mapping)]
     return OUTPUT_ERROR_SEPARATOR.join(errors) if errors else None
 
 
@@ -181,8 +193,8 @@ class RetryLog:
     """Rejected outputs of one run, numbered against the agent's retry budget.
 
     Developer note: an output is rejected in two ways that share one budget: the contract model
-    fails to parse it (seen as an output tool result holding the errors) or the agent's validator
-    raises ``ModelRetry`` (reported through ``add``). Only the first ``max_retries`` become
+    fails to parse it (seen in ``rejected_output_reason``) or the agent's validator raises
+    ``ModelRetry`` (reported through ``add``). Only the first ``max_retries`` become
     ``validator_retry`` events, because the rejection after them ends the run with a
     ``validation`` error instead of a retry.
     """

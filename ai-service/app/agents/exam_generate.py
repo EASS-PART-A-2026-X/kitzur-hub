@@ -13,7 +13,7 @@ from kitzur_contracts.templates import (
     TemplateQuestion,
     template_leaf_parts,
 )
-from pydantic_ai import Agent, ModelRetry, RunContext
+from pydantic_ai import Agent, ModelRetry, PromptedOutput, RunContext
 
 from app import exam_prompts
 from app.exam_shapes import part_shape, shapes_match
@@ -38,10 +38,14 @@ class GenerateAgentDeps:
     on_retry: Callable[[str], None]
 
 
+# Developer note: PromptedOutput (JSON in plain text) instead of the default output tool. On
+# OpenRouter GLM models the nested dict of discriminated unions (solver_bundles) made the model
+# double-encode it as a JSON string inside the tool arguments and burn the whole token budget
+# reasoning; as prompted text the same draft came back in one try.
 generate_agent = Agent(
     offline_model(offline_generate_args),
     deps_type=GenerateAgentDeps,
-    output_type=GeneratedQuestionDraft,
+    output_type=PromptedOutput(GeneratedQuestionDraft),
     instructions=exam_prompts.GENERATE_INSTRUCTIONS,
     retries=GENERATE_RETRIES,
     defer_model_check=True,

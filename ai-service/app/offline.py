@@ -10,6 +10,7 @@ from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
+    TextPart,
     ToolCallPart,
     UserPromptPart,
 )
@@ -99,45 +100,59 @@ def offline_template_args(_messages: list[ModelMessage]) -> str:
     return OFFLINE_TEMPLATE_ARGS
 
 
-async def chunked_call(args: str, info: AgentInfo) -> AsyncIterator[DeltaToolCalls]:
-    """Stream one output tool call in small chunks, so progress events are real.
+async def chunked_call(args: str, info: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
+    """Stream one output in small chunks, so progress events are real.
+
+    Developer note: a ``ToolOutput`` agent exposes an output tool and gets a streamed tool call;
+    a ``PromptedOutput`` agent has none and reads the JSON from plain text.
 
     Args:
-        args: The output tool arguments as a JSON object string.
-        info: The agent's tools, including the output tool.
+        args: The output as a JSON object string.
+        info: The agent's tools, including the output tool when there is one.
 
     Yields:
-        Tool call deltas: the tool name first, then the JSON arguments in pieces.
+        Tool call deltas (the tool name first, then the JSON in pieces), or text pieces.
     """
+    chunks = (
+        args[start : start + OFFLINE_CHUNK_CHARS]
+        for start in range(0, len(args), OFFLINE_CHUNK_CHARS)
+    )
+    if not info.output_tools:
+        for chunk in chunks:
+            yield chunk
+        return
     yield {0: DeltaToolCall(name=info.output_tools[0].name)}
-    for start in range(0, len(args), OFFLINE_CHUNK_CHARS):
-        yield {0: DeltaToolCall(json_args=args[start : start + OFFLINE_CHUNK_CHARS])}
+    for chunk in chunks:
+        yield {0: DeltaToolCall(json_args=chunk)}
 
 
 def offline_model(build_args: Callable[[list[ModelMessage]], str]) -> Model | str:
     """Return the configured model, or a keyless function model when ``AI_MODEL`` is offline.
 
     Developer note: ``TestModel`` fills every string with "a", which no validator here accepts,
-    so the keyless demo calls the output tool with real arguments instead.
+    so the keyless demo returns real arguments instead, as an output tool call or as text.
 
     Args:
         build_args: Builds the output tool arguments, as a JSON object string, from the messages.
 
     Returns:
-        A ``FunctionModel`` that calls the output tool once (streamed in chunks), or the
+        A ``FunctionModel`` that returns the output once (streamed in chunks), or the
         configured model name.
     """
     if get_settings().ai_model != OFFLINE_MODEL:
         return get_settings().ai_model
 
     def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-        """Answer a non-streamed request with a single output tool call."""
-        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, build_args(messages))])
+        """Answer a non-streamed request with a single output tool call or text part."""
+        args = build_args(messages)
+        if not info.output_tools:
+            return ModelResponse(parts=[TextPart(args)])
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, args)])
 
     async def stream(
         messages: list[ModelMessage], info: AgentInfo
-    ) -> AsyncIterator[DeltaToolCalls]:
-        """Stream the output tool call in chunks."""
+    ) -> AsyncIterator[str | DeltaToolCalls]:
+        """Stream the output in chunks."""
         async for delta in chunked_call(build_args(messages), info):
             yield delta
 

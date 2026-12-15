@@ -27,8 +27,8 @@ LECTURE_MAX_TOKENS = 2000
 # the rest is headroom for low-effort reasoning, so the output never truncates.
 TEMPLATE_MAX_TOKENS = 4000
 # A 4-part question with rubrics, model solutions and solver bundles runs to about 4,000 tokens of
-# JSON; the rest is headroom for low-effort reasoning.
-EXAM_GENERATE_MAX_TOKENS = 8000
+# JSON; the rest is headroom for low-effort reasoning on long Hebrew questions.
+EXAM_GENERATE_MAX_TOKENS = 12000
 # Answers to a few choice and final parts are short; the rest is room for working them out.
 EXAM_SOLVE_MAX_TOKENS = 3000
 
