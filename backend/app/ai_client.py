@@ -19,6 +19,14 @@ from kitzur_contracts.ai_stream import (
     ValidatorRetry,
 )
 from kitzur_contracts.enums import FailureCode
+from kitzur_contracts.exam_stream import (
+    GenerateQuestionRequest,
+    GenerateQuestionResult,
+    GenerateQuestionStreamEvent,
+    SolvePartsRequest,
+    SolvePartsResult,
+    SolvePartsStreamEvent,
+)
 from kitzur_contracts.template_stream import (
     TemplateExtractRequest,
     TemplateResult,
@@ -37,6 +45,9 @@ HEALTH_TIMEOUT = httpx.Timeout(2.0)
 EVENTS: TypeAdapter[StreamEvent] = TypeAdapter(StreamEvent)
 LECTURE_EVENTS: TypeAdapter[LectureStreamEvent] = TypeAdapter(LectureStreamEvent)
 TEMPLATE_EVENTS: TypeAdapter[TemplateStreamEvent] = TypeAdapter(TemplateStreamEvent)
+QUESTION_EVENTS: TypeAdapter[GenerateQuestionStreamEvent] = TypeAdapter(GenerateQuestionStreamEvent)
+SOLVE_EVENTS: TypeAdapter[SolvePartsStreamEvent] = TypeAdapter(SolvePartsStreamEvent)
+RESULT_EVENTS = (Result, LectureResult, TemplateResult, GenerateQuestionResult, SolvePartsResult)
 
 
 class AIServiceUnavailable(Exception):
@@ -132,6 +143,43 @@ class AIClient:
         """
         yield from self._stream("/templates/extract", body.model_dump(mode="json"), TEMPLATE_EVENTS)
 
+    def stream_generate_question(
+        self, body: GenerateQuestionRequest
+    ) -> Iterator[Started | Progress | ValidatorRetry | GenerateQuestionResult]:
+        """Ask for one mock exam question written from its template question.
+
+        Args:
+            body: The template question, any shared parent, excerpts and retry feedback.
+
+        Yields:
+            ``started``, ``progress`` and ``validator_retry`` events, then exactly one ``result``.
+
+        Raises:
+            AIServiceUnavailable: Unreachable, timed out, 5xx, or a final ``error`` event.
+            AIServiceBadOutput: 4xx, a line that breaks the contract, a stream without a
+                result, or an ``error`` event with ``code="validation"``.
+        """
+        payload = body.model_dump(mode="json")
+        yield from self._stream("/exams/generate-question", payload, QUESTION_EVENTS)
+
+    def stream_solve_parts(
+        self, body: SolvePartsRequest
+    ) -> Iterator[Started | Progress | ValidatorRetry | SolvePartsResult]:
+        """Ask an independent solver to answer a question's choice and final parts.
+
+        Args:
+            body: The question without its keys, and the parts to answer.
+
+        Yields:
+            ``started``, ``progress`` and ``validator_retry`` events, then exactly one ``result``.
+
+        Raises:
+            AIServiceUnavailable: Unreachable, timed out, 5xx, or a final ``error`` event.
+            AIServiceBadOutput: 4xx, a line that breaks the contract, a stream without a
+                result, or an ``error`` event with ``code="validation"``.
+        """
+        yield from self._stream("/exams/solve-parts", body.model_dump(mode="json"), SOLVE_EVENTS)
+
     def _stream[E](self, path: str, payload: dict, events: TypeAdapter[E]) -> Iterator[E]:
         """POST to a streaming endpoint and yield validated events until the result.
 
@@ -162,7 +210,7 @@ class AIClient:
                             messages.AI_RUN_FAILED.format(detail=event.detail)
                         )
                     yield event
-                    if isinstance(event, Result | LectureResult | TemplateResult):
+                    if isinstance(event, RESULT_EVENTS):
                         return
         except httpx.HTTPStatusError as exc:
             code = exc.response.status_code

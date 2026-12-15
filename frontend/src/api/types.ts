@@ -69,7 +69,11 @@ export type PracticeSummary = Schemas["PracticeSummary"];
 
 export type AskJob = Schemas["AskLectureJobPublic"];
 export type ExtractTemplateJob = Schemas["ExtractTemplateJobPublic"];
-export type Job = Schemas["GeneralAnswerJobPublic"] | AskJob | ExtractTemplateJob;
+export type Job =
+  | Schemas["GeneralAnswerJobPublic"]
+  | AskJob
+  | ExtractTemplateJob
+  | Schemas["GenerateMockExamJobPublic"];
 export type JobStatus = Schemas["JobStatus"];
 export type JobKind = Schemas["JobKind"];
 export type AskLectureCreate = Schemas["AskLectureCreate"];

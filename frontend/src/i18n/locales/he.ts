@@ -145,6 +145,11 @@ const he = {
       retryScheduled: "תקלה זמנית, מתזמן ניסיון נוסף...",
       leaseExpired: "העיבוד נתקע, מחזירים את השאלה לתור...",
       materialsLoaded: "נקראו {{count}} מבחני עבר, מהחדש לישן...",
+      examPlanBuilt: "תוכנן מבחן של {{total}} שאלות",
+      questionStarted: "כותב שאלה {{index}} מתוך {{total}}...",
+      questionRetried: "שאלה {{index}} לא עברה בדיקה, כותב אותה מחדש...",
+      questionVerified: "שאלה {{index}} מתוך {{total}} נבדקה ואושרה",
+      questionDropped: "שאלה {{index}} הושמטה מהמבחן",
     },
   },
   upload: {

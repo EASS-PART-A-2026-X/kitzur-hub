@@ -21,6 +21,7 @@ import { isRecord } from "../lib/guards";
 export const TERMINAL_EVENTS = [
   JOB_EVENT_TYPE.ANSWER_SAVED,
   JOB_EVENT_TYPE.TEMPLATE_SAVED,
+  JOB_EVENT_TYPE.MOCK_EXAM_SAVED,
   JOB_EVENT_TYPE.FAILED,
 ] as const satisfies JobEventType[];
 
@@ -35,6 +36,11 @@ export const PROGRESS_EVENTS = [
   JOB_EVENT_TYPE.RETRY_SCHEDULED,
   JOB_EVENT_TYPE.LEASE_EXPIRED,
   JOB_EVENT_TYPE.MATERIALS_LOADED,
+  JOB_EVENT_TYPE.EXAM_PLAN_BUILT,
+  JOB_EVENT_TYPE.QUESTION_STARTED,
+  JOB_EVENT_TYPE.QUESTION_RETRIED,
+  JOB_EVENT_TYPE.QUESTION_VERIFIED,
+  JOB_EVENT_TYPE.QUESTION_DROPPED,
 ] as const satisfies JobEventType[];
 
 /** One measured step of the current attempt: a stored progress event's data. */

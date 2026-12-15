@@ -1,0 +1,216 @@
+"""The checks a generated mock exam question must pass before it joins an exam (stage 3.8a).
+
+Each check raises ``QuestionRejected`` with feedback the generator can act on; the pipeline sends
+that text back to the AI when it retries the question.
+"""
+
+import math
+import re
+from collections.abc import Iterable
+
+from kitzur_contracts.exam_stream import ExamExcerpt
+from kitzur_contracts.mock_exams import GeneratedQuestionDraft
+from kitzur_contracts.questions import (
+    POINTS_TOLERANCE,
+    AnswerType,
+    PartGrounding,
+    PartSpec,
+    leaf_parts,
+)
+from kitzur_contracts.quotes import grounded_quote
+from kitzur_contracts.templates import (
+    TemplatePart,
+    TemplateQuestion,
+    template_leaf_parts,
+)
+
+from app import messages
+
+# A rubric short enough to tick in a minute, long enough to give partial credit.
+EXAM_RUBRIC_ITEMS_MIN = 3
+EXAM_RUBRIC_ITEMS_MAX = 5
+# Five-word phrases: long enough that shared course vocabulary rarely repeats by chance.
+NGRAM_WORDS = 5
+# Above this share of a draft's phrases found in one past exam, the draft is a copy.
+NO_COPY_OVERLAP_MAX = 0.45
+WORD = re.compile(r"\w+")
+LIST_SEPARATOR = ", "
+
+type Phrases = set[tuple[str, ...]]
+
+
+class QuestionRejected(ValueError):
+    """A generated question failed a check.
+
+    Attributes:
+        reason: What is wrong, worded as feedback the generator can act on.
+    """
+
+    def __init__(self, reason: str) -> None:
+        """Keep the reason.
+
+        Args:
+            reason: What is wrong.
+        """
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _outline(parts: Iterable[PartSpec] | Iterable[TemplatePart]) -> str:
+    """Write part ids with their sub-part ids in brackets, for a structure mismatch message."""
+    return LIST_SEPARATOR.join(
+        f"{part.id}[{' '.join(sub.id for sub in part.sub_parts)}]" for part in parts
+    )
+
+
+def check_structure(
+    template: TemplateQuestion, draft: GeneratedQuestionDraft, parent_ids: set[str]
+) -> None:
+    """Check that a draft has the template question's exact shape.
+
+    Args:
+        template: The template question.
+        draft: The generated question.
+        parent_ids: Stimulus ids the shared parent question already uses.
+
+    Raises:
+        QuestionRejected: ``choose_k``, part ids, answer types, points or rubric sizes differ,
+            or an own stimulus id clashes with a parent one.
+    """
+    if draft.choose_k != template.choose_k:
+        raise QuestionRejected(
+            messages.QUESTION_CHOOSE_K_MISMATCH.format(
+                expected=template.choose_k, got=draft.choose_k
+            )
+        )
+    expected = [(p.id, [s.id for s in p.sub_parts]) for p in template.parts]
+    if [(p.id, [s.id for s in p.sub_parts]) for p in draft.parts] != expected:
+        raise QuestionRejected(
+            messages.QUESTION_PARTS_MISMATCH.format(
+                expected=_outline(template.parts), got=_outline(draft.parts)
+            )
+        )
+    wanted = {leaf.id: leaf for leaf in template_leaf_parts(template.parts)}
+    for leaf in leaf_parts(draft.parts):
+        spec = wanted[leaf.id]
+        if (leaf.answer_type, leaf.final_format) != (spec.answer_type, spec.final_format):
+            raise QuestionRejected(
+                messages.QUESTION_PART_TYPE_MISMATCH.format(
+                    part_id=leaf.id, answer_type=spec.answer_type, final_format=spec.final_format
+                )
+            )
+        if not math.isclose(leaf.points, spec.points, abs_tol=POINTS_TOLERANCE):
+            raise QuestionRejected(
+                messages.QUESTION_PART_POINTS_MISMATCH.format(
+                    part_id=leaf.id, expected=spec.points, got=leaf.points
+                )
+            )
+        size = len(leaf.rubric)
+        if leaf.answer_type == AnswerType.RUBRIC and not (
+            EXAM_RUBRIC_ITEMS_MIN <= size <= EXAM_RUBRIC_ITEMS_MAX
+        ):
+            raise QuestionRejected(
+                messages.QUESTION_RUBRIC_SIZE.format(
+                    part_id=leaf.id,
+                    low=EXAM_RUBRIC_ITEMS_MIN,
+                    high=EXAM_RUBRIC_ITEMS_MAX,
+                    count=size,
+                )
+            )
+    clash = sorted(({s.id for s in draft.stimuli} | draft.solver_bundles.keys()) & parent_ids)
+    if clash:
+        raise QuestionRejected(
+            messages.QUESTION_STIMULUS_CLASH_PARENT.format(ids=LIST_SEPARATOR.join(clash))
+        )
+
+
+def _grounding(
+    grounding: PartGrounding | None, excerpts: dict[tuple[int, int], ExamExcerpt]
+) -> PartGrounding | None:
+    """Return a grounding resolved against its excerpt, or None when its quote is not there."""
+    if grounding is None or grounding.quote is None:
+        return None
+    if grounding.lecture_id is None or grounding.segment_index is None:
+        return None
+    excerpt = excerpts.get((grounding.lecture_id, grounding.segment_index))
+    quote = None if excerpt is None else grounded_quote(grounding.quote, excerpt.text)
+    if excerpt is None or quote is None:
+        return None
+    return PartGrounding(
+        lecture_id=excerpt.lecture_id,
+        segment_index=excerpt.segment_index,
+        timestamp=excerpt.timestamp,
+        quote=quote,
+    )
+
+
+def ground_parts(parts: list[PartSpec], excerpts: list[ExamExcerpt]) -> tuple[list[PartSpec], int]:
+    """Keep only the groundings whose quote appears word for word in their excerpt.
+
+    Developer note: a grounding becomes a "rewatch 34:10" link, so an invented quote or a
+    segment the generator was never shown is cleared rather than trusted. The timestamp is
+    taken from the excerpt, never from the model.
+
+    Args:
+        parts: The draft's parts.
+        excerpts: The lecture excerpts the generator was given.
+
+    Returns:
+        The parts with checked groundings, and how many groundings survived.
+
+    Raises:
+        QuestionRejected: Excerpts were given but no grounding survived.
+    """
+    by_key = {(e.lecture_id, e.segment_index): e for e in excerpts}
+
+    def checked(part: PartSpec) -> PartSpec:
+        """Return the part and its sub-parts with checked groundings."""
+        return part.model_copy(
+            update={
+                "grounding": _grounding(part.grounding, by_key),
+                "sub_parts": [checked(sub) for sub in part.sub_parts],
+            }
+        )
+
+    grounded = [checked(part) for part in parts]
+    citations = sum(
+        item.grounding is not None for part in grounded for item in (part, *part.sub_parts)
+    )
+    if excerpts and not citations:
+        raise QuestionRejected(messages.QUESTION_NOT_GROUNDED)
+    return grounded, citations
+
+
+def phrases(text: str) -> Phrases:
+    """Return a text's normalized five-word phrases.
+
+    Args:
+        text: Any text.
+
+    Returns:
+        Every run of ``NGRAM_WORDS`` lowercased words.
+    """
+    words = WORD.findall(text.lower())
+    return {tuple(words[i : i + NGRAM_WORDS]) for i in range(len(words) - NGRAM_WORDS + 1)}
+
+
+def check_no_copy(draft: GeneratedQuestionDraft, past_exams: list[Phrases]) -> None:
+    """Reject a draft whose wording is mostly taken from one past exam.
+
+    Developer note: containment (the share of the draft's phrases found in the exam), not
+    Jaccard, because a short question copied from a long exam must still count as a copy.
+
+    Args:
+        draft: The generated question.
+        past_exams: Each past exam's phrases.
+
+    Raises:
+        QuestionRejected: The overlap with a past exam is above ``NO_COPY_OVERLAP_MAX``.
+    """
+    prompts = [item.prompt for part in draft.parts for item in (part, *part.sub_parts)]
+    own = phrases(" ".join([draft.prompt, *(p for p in prompts if p)]))
+    if not own:
+        return
+    overlap = max((len(own & exam) / len(own) for exam in past_exams), default=0.0)
+    if overlap > NO_COPY_OVERLAP_MAX:
+        raise QuestionRejected(messages.QUESTION_COPIED.format(overlap=overlap))

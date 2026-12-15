@@ -24,6 +24,7 @@ RETRY_AFTER = "Retry-After"
 JOB_ACTIVE_BY_KIND: dict[JobKind, str] = {
     JobKind.ASK_LECTURE: messages.JOB_ACTIVE_QUESTION,
     JobKind.EXTRACT_TEMPLATE: messages.JOB_ACTIVE_TEMPLATE,
+    JobKind.GENERATE_MOCK_EXAM: messages.JOB_ACTIVE_MOCK_EXAM,
 }
 
 

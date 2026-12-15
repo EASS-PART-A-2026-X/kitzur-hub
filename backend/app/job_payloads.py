@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
 from app import messages
 from app.models.job import Job, JobKind, JobStatus
+from app.models.mock_exam import MOCK_EXAM_TITLE_MAX
 
 
 class GeneralAnswerInput(BaseModel):
@@ -80,6 +81,18 @@ class ExtractTemplateResult(BaseModel):
     template_id: int = Field(ge=1)
 
 
+class GenerateMockExamInput(BaseModel):
+    """What a mock exam job was asked: an optional title (numbered by default)."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=MOCK_EXAM_TITLE_MAX)
+
+
+class GenerateMockExamResult(BaseModel):
+    """The mock exam a generation saved."""
+
+    mock_exam_id: int = Field(ge=1)
+
+
 class _JobPublicBase(BaseModel):
     """Fields every job shows, whatever its kind."""
 
@@ -116,8 +129,19 @@ class ExtractTemplateJobPublic(_JobPublicBase):
     result: ExtractTemplateResult | None
 
 
+class GenerateMockExamJobPublic(_JobPublicBase):
+    """A mock exam generation job."""
+
+    kind: Literal[JobKind.GENERATE_MOCK_EXAM]
+    input: GenerateMockExamInput
+    result: GenerateMockExamResult | None
+
+
 JobPublic = Annotated[
-    GeneralAnswerJobPublic | AskLectureJobPublic | ExtractTemplateJobPublic,
+    GeneralAnswerJobPublic
+    | AskLectureJobPublic
+    | ExtractTemplateJobPublic
+    | GenerateMockExamJobPublic,
     Field(discriminator="kind"),
 ]
 

@@ -1,0 +1,201 @@
+"""Mock exams: generate, list, read without keys, delete, and save one part to practice."""
+
+from fastapi import APIRouter, HTTPException, Response
+from fastapi import status as http_status
+from sqlalchemy import func
+from sqlmodel import Session, col, select
+
+from app import messages
+from app.deps import RequireAI, SessionDep, get_or_404
+from app.job_payloads import GenerateMockExamInput, JobPublic, job_public
+from app.mock_exam_practice import practice_copy
+from app.models.common import saved_id
+from app.models.course import Course
+from app.models.job import JobKind
+from app.models.mock_exam import ExamAttemptStatus, MockExam, MockExamAttempt, MockExamQuestion
+from app.models.mock_exam_schemas import (
+    MockExamGenerate,
+    MockExamPublic,
+    MockExamSummary,
+    exam_public,
+)
+from app.models.question import QuestionPublic, to_public
+from app.question_build import build_question
+from app.queue.enqueue import JobRequest, enqueue
+from app.routers.exam_templates import find_template
+from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
+
+router = APIRouter(tags=["mock exams"])
+
+
+def exam_questions(session: Session, exam_id: int) -> list[MockExamQuestion]:
+    """Return a mock exam's questions in position order.
+
+    Args:
+        session: Open session.
+        exam_id: The exam.
+
+    Returns:
+        Its questions.
+    """
+    query = (
+        select(MockExamQuestion)
+        .where(MockExamQuestion.mock_exam_id == exam_id)
+        .order_by(col(MockExamQuestion.position))
+    )
+    return list(session.exec(query).all())
+
+
+def read_exam(session: Session, exam_id: int) -> tuple[MockExam, MockExamPublic]:
+    """Load a mock exam and build its public view.
+
+    Raises:
+        HTTPException: 404 unknown exam.
+    """
+    exam = get_or_404(session, MockExam, exam_id)
+    return exam, exam_public(exam, exam_questions(session, exam_id))
+
+
+@router.post(
+    "/courses/{course_id}/mock-exams/generate",
+    status_code=http_status.HTTP_202_ACCEPTED,
+    response_model=JobPublic,
+    responses={404: {}, 409: {}, 422: {}, 429: {}, 503: {}},
+)
+def generate_mock_exam(
+    course_id: int,
+    session: SessionDep,
+    require_ai: RequireAI,
+    engine: EngineDep,
+    queue_settings: QueueSettingsDep,
+    clock: ClockDep,
+    workers: WorkersDep,
+    body: MockExamGenerate | None = None,
+) -> JobPublic:
+    """Enqueue a job that writes a mock exam from the course's confirmed template.
+
+    Raises:
+        HTTPException: 404 unknown course, 422 no template or an unconfirmed one.
+        JobActive: A mock exam for this course is already being generated (409).
+        AIServiceUnavailable: The AI service is down (503).
+        QueueFull: The queue is full (429).
+    """
+    get_or_404(session, Course, course_id)
+    template = find_template(session, course_id)
+    if template is None or not template.confirmed:
+        raise HTTPException(
+            http_status.HTTP_422_UNPROCESSABLE_CONTENT, messages.MOCK_EXAM_NEEDS_TEMPLATE
+        )
+    require_ai()
+    job = enqueue(
+        engine,
+        JobRequest(
+            JobKind.GENERATE_MOCK_EXAM,
+            GenerateMockExamInput(title=None if body is None else body.title),
+            course_id=course_id,
+            one_per_course=True,
+        ),
+        queue_settings,
+        clock,
+    )
+    workers.wake()
+    return job_public(job)
+
+
+@router.get("/courses/{course_id}/mock-exams", response_model=list[MockExamSummary])
+def list_mock_exams(course_id: int, session: SessionDep) -> list[MockExamSummary]:
+    """List a course's mock exams newest first, with their attempt history in numbers."""
+    get_or_404(session, Course, course_id)
+    exams = session.exec(
+        select(MockExam)
+        .where(MockExam.course_id == course_id)
+        .order_by(col(MockExam.created_at).desc(), col(MockExam.id).desc())
+    ).all()
+    ids = [saved_id(exam.id, "mock exam") for exam in exams]
+    counts = dict(
+        session.exec(
+            select(MockExamQuestion.mock_exam_id, func.count())
+            .where(col(MockExamQuestion.mock_exam_id).in_(ids))
+            .group_by(col(MockExamQuestion.mock_exam_id))
+        ).all()
+    )
+    attempts = session.exec(
+        select(MockExamAttempt)
+        .where(col(MockExamAttempt.mock_exam_id).in_(ids))
+        .order_by(col(MockExamAttempt.id))
+    ).all()
+    summaries = []
+    for exam, exam_id in zip(exams, ids, strict=True):
+        own = [attempt for attempt in attempts if attempt.mock_exam_id == exam_id]
+        scores = [a.capped_points for a in own if a.capped_points is not None]
+        active = [a.id for a in own if a.status == ExamAttemptStatus.IN_PROGRESS]
+        summaries.append(
+            MockExamSummary(
+                id=exam_id,
+                course_id=exam.course_id,
+                title=exam.title,
+                duration_minutes=exam.duration_minutes,
+                total_points=exam.total_points,
+                cap_points=exam.cap_points,
+                question_count=counts.get(exam_id, 0),
+                warning_count=len(exam.warnings),
+                attempt_count=len(own),
+                best_capped_points=max(scores, default=None),
+                active_attempt_id=active[-1] if active else None,
+                created_at=exam.created_at,
+            )
+        )
+    return summaries
+
+
+@router.get("/mock-exams/{exam_id}", response_model=MockExamPublic, responses={404: {}})
+def read_mock_exam(exam_id: int, session: SessionDep) -> MockExamPublic:
+    """Return a mock exam as shown while taking it: no key, solution or rubric."""
+    return read_exam(session, exam_id)[1]
+
+
+@router.delete(
+    "/mock-exams/{exam_id}", status_code=http_status.HTTP_204_NO_CONTENT, responses={404: {}}
+)
+def delete_mock_exam(exam_id: int, session: SessionDep) -> Response:
+    """Delete a mock exam with its questions and attempts."""
+    session.delete(get_or_404(session, MockExam, exam_id))
+    session.commit()
+    return Response(status_code=http_status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/mock-exams/{exam_id}/questions/{question_id}/parts/{part_id}/save-to-practice",
+    status_code=http_status.HTTP_201_CREATED,
+    response_model=QuestionPublic,
+    responses={404: {}, 422: {}},
+)
+def save_part_to_practice(
+    exam_id: int, question_id: int, part_id: str, session: SessionDep
+) -> QuestionPublic:
+    """Copy one top-level part of a mock exam question into the course's practice questions.
+
+    Raises:
+        HTTPException: 404 unknown exam, a question of another exam, or an unknown part.
+        QuestionInvalid: 422 when a grounding names a lecture outside the course.
+    """
+    exam = get_or_404(session, MockExam, exam_id)
+    question = session.get(MockExamQuestion, question_id)
+    if question is None or question.mock_exam_id != exam_id:
+        raise HTTPException(
+            http_status.HTTP_404_NOT_FOUND,
+            messages.MOCK_EXAM_UNKNOWN_QUESTION.format(exam_id=exam_id, question_id=question_id),
+        )
+    part = next((p for p in question.parts if p.id == part_id), None)
+    if part is None:
+        raise HTTPException(
+            http_status.HTTP_404_NOT_FOUND,
+            messages.MOCK_EXAM_UNKNOWN_PART.format(question_id=question_id, part_id=part_id),
+        )
+    source = question.shared_stimulus_from_id
+    parent = None if source is None else session.get(MockExamQuestion, source)
+    row = build_question(session, exam.course_id, practice_copy(question, parent, part))
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return to_public(row, 0, [])

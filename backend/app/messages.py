@@ -13,6 +13,7 @@ QUEUE_FULL = "Job queue is full, try again soon"
 JOB_ACTIVE = "A job of this kind is already in progress for this course"
 JOB_ACTIVE_QUESTION = "A question in this course is still in progress"
 JOB_ACTIVE_TEMPLATE = "Template extraction for this course is already in progress"
+JOB_ACTIVE_MOCK_EXAM = "A mock exam for this course is already being generated"
 AI_UNAVAILABLE = "AI service unavailable"
 
 # AI service client
@@ -142,3 +143,42 @@ SOLVER_PART_FAILED = "Part {part_id!r}: {reason}"
 SOLVER_KEY_MISMATCH = (
     "Part {part_id!r}: the final_key does not match the {solver} answer for bundle {bundle!r}"
 )
+
+# Mock exam generation (stage 3.8a). Question texts are sent back to the AI as retry feedback.
+MOCK_EXAM_JOB_NO_COURSE = "Mock exam job has no course"
+MOCK_EXAM_NEEDS_TEMPLATE = "Confirm this course's exam template before generating a mock exam"
+MOCK_EXAM_TOO_FEW_QUESTIONS = (
+    "Only {saved} of {total} questions passed verification; at least {required} are needed"
+)
+MOCK_EXAM_TITLE = "מבחן לדוגמה #{number}"
+QUESTION_CHOOSE_K_MISMATCH = "choose_k must be {expected}, got {got}"
+QUESTION_PARTS_MISMATCH = "Parts must be exactly {expected} (sub-parts in brackets), got {got}"
+QUESTION_PART_TYPE_MISMATCH = (
+    "Part {part_id!r} must be answered as {answer_type} with final format {final_format}"
+)
+QUESTION_PART_POINTS_MISMATCH = "Part {part_id!r} must be worth {expected} points, got {got}"
+QUESTION_RUBRIC_SIZE = "Rubric part {part_id!r} needs {low} to {high} rubric items, got {count}"
+QUESTION_STIMULUS_CLASH_PARENT = "Stimulus ids {ids} are already used by the shared parent question"
+QUESTION_NOT_GROUNDED = "No part cites a quote that appears word for word in its lecture excerpt"
+QUESTION_COPIED = (
+    "The question repeats a past exam too closely ({overlap:.0%} of its 5-word phrases);"
+    " write a new variant"
+)
+QUESTION_DOUBLE_SOLVE_MISMATCH = (
+    "An independent solver disagreed with the keys of parts {ids}; fix those keys or parts"
+)
+QUESTION_NO_PARTS_LEFT = "Every part of the question failed the independent solve"
+QUESTION_SKIPPED_PARENT = (
+    "Question {question_id!r} shares stimuli with {parent!r}, which was dropped"
+)
+QUESTION_DROPPED_DETAIL = "Dropped after {attempts} attempts: {reason}"
+PART_DROPPED_DETAIL = "Part {part_id!r} was dropped: an independent solver disagreed with its key"
+CAP_ADJUSTED_DETAIL = (
+    "The cap was lowered from {old} to {new} points because questions were dropped"
+)
+
+# Mock exams and their attempts (shown as 404/409/422 details)
+MOCK_EXAM_ATTEMPT_SUBMITTED = "This attempt is already submitted"
+MOCK_EXAM_ATTEMPT_IN_PROGRESS = "Submit the attempt before ticking rubric items"
+MOCK_EXAM_UNKNOWN_QUESTION = "Mock exam {exam_id} has no question {question_id}"
+MOCK_EXAM_UNKNOWN_PART = "Question {question_id} has no top-level part {part_id!r}"

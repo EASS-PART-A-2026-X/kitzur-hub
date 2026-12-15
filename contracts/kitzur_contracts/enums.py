@@ -23,8 +23,14 @@ class FailureCode(StrEnum):
 
 
 class AnswerMode(StrEnum):
-    """Which AI endpoint a request went to: lecture excerpts, general knowledge or a template."""
+    """Which AI endpoint a request went to.
+
+    Lecture excerpts, general knowledge, template extraction, writing one mock exam question,
+    or solving a mock exam question's parts independently.
+    """
 
     LECTURE = "lecture"
     GENERAL = "general"
     TEMPLATE = "template"
+    EXAM_QUESTION = "exam_question"
+    EXAM_SOLVE = "exam_solve"

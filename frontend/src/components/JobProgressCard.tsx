@@ -45,6 +45,16 @@ export function stepText(step: JobStep, t: Translate): string {
       return t("ask.progress.leaseExpired");
     case JOB_EVENT_TYPE.MATERIALS_LOADED:
       return t("ask.progress.materialsLoaded", { count: step.exams });
+    case JOB_EVENT_TYPE.EXAM_PLAN_BUILT:
+      return t("ask.progress.examPlanBuilt", { total: step.total_questions });
+    case JOB_EVENT_TYPE.QUESTION_STARTED:
+      return t("ask.progress.questionStarted", { index: step.index, total: step.total });
+    case JOB_EVENT_TYPE.QUESTION_RETRIED:
+      return t("ask.progress.questionRetried", { index: step.index });
+    case JOB_EVENT_TYPE.QUESTION_VERIFIED:
+      return t("ask.progress.questionVerified", { index: step.index, total: step.total });
+    case JOB_EVENT_TYPE.QUESTION_DROPPED:
+      return t("ask.progress.questionDropped", { index: step.index });
   }
 }
 

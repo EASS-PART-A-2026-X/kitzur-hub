@@ -21,6 +21,7 @@ class JobKind(StrEnum):
     GENERAL_ANSWER = "general_answer"
     ASK_LECTURE = "ask_lecture"
     EXTRACT_TEMPLATE = "extract_template"
+    GENERATE_MOCK_EXAM = "generate_mock_exam"
 
 
 class JobStatus(StrEnum):

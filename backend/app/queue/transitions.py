@@ -15,6 +15,7 @@ from app.events import (
     FailureReason,
     JobEventData,
     JobFailed,
+    MockExamSaved,
     RetryScheduled,
     TemplateSaved,
     stored_facts,
@@ -51,18 +52,24 @@ def append_events(
         )
 
 
+FinalEvent = AnswerSaved | TemplateSaved | MockExamSaved
+FinalFromSaved = Callable[[BaseModel | None], FinalEvent]
+"""Builds the final event from what ``on_commit`` returned, for facts known only after the write."""
+
+
 @dataclass(frozen=True)
 class Completion:
     """What a finished attempt stores when it completes its job.
 
     Attributes:
         result: The pipeline result; stored as JSON. None when ``on_commit`` returns it.
-        final: The final event and its measured facts.
+        final: The final event and its measured facts, or a builder that names a row
+            ``on_commit`` inserted (such as the saved mock exam's id).
         on_commit: Optional writer for domain rows, run atomically with completion.
     """
 
     result: BaseModel | None
-    final: AnswerSaved | TemplateSaved
+    final: FinalEvent | FinalFromSaved
     on_commit: OnCommit | None = None
 
 
@@ -201,7 +208,8 @@ def complete(engine: Engine, lease: Lease, done: Completion, clock: Clock) -> No
                     .where(col(Job.id) == lease.job_id)
                     .values(result=saved.model_dump(mode="json"))
                 )
-            append_events(session, lease.job_id, now, done.final)
+            final = done.final(saved) if callable(done.final) else done.final
+            append_events(session, lease.job_id, now, final)
             session.commit()
         except Exception:
             session.rollback()
