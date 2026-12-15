@@ -36,18 +36,15 @@ Revised with the owner on 2026-12-04. Stages on separate folders can run in para
 | 3.6 | Solver library (backend): computes answer keys for computational parts | Pure functions with tests for 0/1 knapsack (value, table, chosen set), KMP prefix function, Prim order from a start vertex, "edge in every MST" threshold, Huffman codes with a tie rule, BFS/DFS trees with a neighbour order |
 | 3.7 | Exam templates: past exams in, a course template out; adds the seeded synthetic "Algorithms 1 (demo)" course (synthetic lecture segments and past exam) for graders | AI proposes the template from the newest exam (older ones weigh less); runs in `PIPELINES` (`ctx.engine`; domain rows save in the job's completing transaction); the owner reviews and edits it; stored per course |
 | 3.8 | Mock exam: pattern variants of the lecturer's questions; take it timed, grade it, see results (verified on the seeded "Algorithms 1 (demo)" course) | See "Mock exam" rules 4 to 8; generation runs in `PIPELINES` (`ctx.engine`; domain rows save in the job's completing transaction) |
+| 3.8b | Search v2 for Ask the lecture: chunked hybrid retrieval (FTS5 + `baai/bge-m3` embeddings + bilingual term boost + optional Jev reranker/gate behind a flag) | Recalls Hebrew ASR and cross-lingual technical queries on real transcripts; degrades cleanly to FTS5 offline (`AI_MODEL=test`) and to RRF order when the reranker flag is off or unavailable |
 | 3.9 | Evals | See "Evals" below; dated results in the README |
 | 3.10 | Lecture pipeline: summary, practice cards and the "זה יהיה במבחן" radar, every item with a timestamp | Runs in `PIPELINES` (`ctx.engine`; domain rows save in the job's completing transaction); radar = regex pre-filter + AI classification; items quote the transcript; radar hits feed mock exam topic weights |
-| 3.11 | Readiness, Daily 10 (spaced repetition) with a streak heatmap, topic map | Deterministic score and schedule (no AI); untaught or unpractised topics shown red |
-| 3.12 | Cmd+K search (Mantine Spotlight) over lectures, tasks and materials | Reuses the 3.4 index; keyboard only works end to end |
 | 3.13 | Failure drills and runbook | AI down, backend down, backend kill + job recovery, queue full (`429`) and `/health/jobs` drills documented and tested; runbook in the repo |
 | 3.14 | Release | `scripts/clean-checkout.sh`, `v1.0.0-rc.1`, rehearsal, README AI-use note, English video linked, `v1.0.0` |
 
-Never cut: 3.1 to 3.9 (including 3.3b), R1 to R5, 3.13, 3.14. Cut order (first cut first): 3.12, 3.11 topic map, 3.11 heatmap,
-3.11 Daily 10, 3.10 summary (keep the radar if possible).
+Never cut: 3.1 to 3.9 (including 3.3b and 3.8b), R1 to R5, 3.13, 3.14. Cut order (first cut first): 3.10 summary (keep the radar if possible), then 3.10 as a whole.
 
-Rough calendar: 3.1 to 3.3b by 11 Dec, 3.4 to 3.6 by 18 Dec (3.5 and 3.6 can run in parallel worktrees), 3.7 and 3.8 by 25 Dec (integration clinic
-28 Dec), 3.9 and 3.10 by 31 Dec, 3.11 and 3.12 if time allows, 3.13 and 3.14 by 8 Jan (video included).
+Rough calendar: 3.1 to 3.3b by 11 Dec, 3.4 to 3.6 and R1 to R5 by 18 Dec (3.5 and 3.6 run in parallel worktrees), 3.7 and 3.8 by 25 Dec (integration clinic 28 Dec), 3.8b, 3.9 and 3.10 by 31 Dec, 3.13 and 3.14 by 8 Jan (video included).
 
 ### Real progress, not a fake bar (stage 3.3 rules)
 1. Events are written only where the work happens: a pipeline step starts or ends, the AI service reports a real stream event (request sent, characters received, validator retry), rows are saved.
@@ -83,12 +80,12 @@ in the same structure as each real course exam, plus synthetic lecture segments.
 5. **One command, no API key:** offline mode replays recorded model outputs and prints the scores; live mode runs the real model when a key is set. Each course the owner adds brings a template, a synthetic exam and its cases.
 
 ## Backlog (not in EX3)
-Zoom deep links (the 3.0 spike could not open HIT's player at a time), Send to Hub from the Kitzur
+Readiness score, Daily 10 with streak heatmap and topic map (formerly 3.11), Cmd+K search (Mantine Spotlight, formerly 3.12), Zoom deep links (the 3.0 spike could not open HIT's player at a time), Send to Hub from the Kitzur
 extension, fresh-question mock exam mode, solvers for more course domains, route code splitting
 (bundle over 500 KB), calendar export, English locale, light mode (EX3 is dark only), task board drag and drop.
 
 ## Open questions
-- For the lecturer: submission channel; React frontend accepted; real anonymized lecture text in the repo; building on Kitzur.
+- For the lecturer: real anonymized lecture text in the repo. (Resolved: submission channel confirmed, React frontend approved, Kitzur extension integration left out of EX3.)
 
 ## Owner inputs
 - Algorithms 1: one real exam (2026, מועד א) and 12 real lecture transcripts, kept in

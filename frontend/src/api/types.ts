@@ -2,6 +2,7 @@
  * Friendly names for the generated schema types. Components import from here,
  * never from schema.d.ts directly.
  */
+import type { Readable } from "openapi-typescript-helpers";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -27,9 +28,33 @@ export type MaterialKind = Schemas["MaterialKind"];
 export type MaterialUpdate = Schemas["MaterialUpdate"];
 
 export type PracticeQuestion = Schemas["QuestionPublic"];
-export type QuestionType = Schemas["QuestionType"];
+export type PracticePart = Schemas["PartPublic"];
+export type AnswerType = Schemas["AnswerType"];
+export type FinalFormat = Schemas["FinalFormat"];
+export type RubricItem = Schemas["RubricItem"];
+/** One stimulus of a question, tagged by its `kind`. */
+export type Stimulus = PracticeQuestion["stimuli"][number];
+export type TableStimulus = Schemas["TableStimulus"];
+export type GraphStimulus = Schemas["GraphStimulus"];
+export type GraphNode = Schemas["GraphNode"];
+export type StringStimulus = Schemas["StringStimulus"];
+export type MathStimulus = Schemas["MathStimulus"];
 export type AttemptCreate = Schemas["AttemptCreate"];
-export type AttemptResult = Schemas["AttemptResult"];
+/** One choice or final part's answer, tagged by its `answer_type`, sent when submitting. */
+export type PartAnswer = NonNullable<AttemptCreate["answers"]>[number];
+export type AttemptRubricUpdate = Schemas["AttemptRubricUpdate"];
+/** One rubric part's ticks, sent after the result has shown its model solution. */
+export type RubricAnswer = Schemas["RubricAnswer"];
+/** Why the server could not grade one part's answer (the `detail` of a grading 422). */
+export type GradingProblem = Schemas["GradingProblem"];
+/**
+ * A graded attempt as openapi-fetch returns it: its `Readable` mapping turns the edge tuples of
+ * a final key into plain arrays, so the type is derived the same way.
+ */
+export type AttemptResult = Readable<Schemas["AttemptResult"]>;
+export type PartResult = AttemptResult["part_results"][number];
+/** A final part's key, revealed after grading, tagged by its `format`. */
+export type FinalKey = NonNullable<PartResult["final_key"]>;
 export type PracticeSummary = Schemas["PracticeSummary"];
 
 export type AskJob = Schemas["AskLectureJobPublic"];

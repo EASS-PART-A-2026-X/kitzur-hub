@@ -2,6 +2,8 @@
  * Hebrew strings. This file is the source of truth for translation keys:
  * every other locale must provide the same keys (enforced by the Locale type).
  */
+import practice from "./he.practice";
+
 const he = {
   app: {
     name: "Kitzur Hub",
@@ -101,38 +103,7 @@ const he = {
     deleteTitle: "מחיקת חומר קורס",
     deleteConfirm: 'למחוק את "{{name}}"?',
   },
-  practice: {
-    summary: "תרגלתם {{attempted}} מתוך {{total}} שאלות, {{accuracy}}% מהתשובות נכונות.",
-    summaryFresh_zero: "עוד אין שאלות תרגול בקורס.",
-    summaryFresh_one: "שאלה אחת בקורס, עוד לא תרגלתם אותה.",
-    summaryFresh_two: "שתי שאלות בקורס, עוד לא תרגלתם אותן.",
-    summaryFresh_other: "{{count}} שאלות בקורס, עוד לא תרגלתם אותן.",
-    lecture: "הרצאה",
-    allLectures: "כל ההרצאות",
-    type: "סוג שאלות",
-    types: {
-      all: "הכל",
-      mcq: "אמריקאיות",
-      flashcard: "כרטיסיות",
-    },
-    count: "מספר שאלות",
-    start: "התחלת תרגול",
-    progress: "שאלה {{current}} מתוך {{total}}",
-    stop: "סיום מוקדם",
-    next: "לשאלה הבאה",
-    finish: "לסיכום",
-    options: "אפשרויות תשובה",
-    reveal: "הצגת התשובה",
-    knew: "ידעתי",
-    didNotKnow: "לא ידעתי",
-    markedKnown: "סומן כידוע.",
-    markedUnknown: "סומן לחזרה.",
-    done: "סיימתם את התרגול",
-    score: "עניתם נכון על {{correct}} מתוך {{total}}.",
-    again: "תרגול נוסף",
-    back: "חזרה לאפשרויות",
-    noQuestions: "אין עדיין שאלות שמתאימות לבחירה. נסו הרצאה או סוג אחר.",
-  },
+  practice,
   ask: {
     question: "השאלה שלך",
     placeholder: "למשל: מה ההבדל בין PATCH ל-PUT?",
@@ -173,6 +144,7 @@ const he = {
     clear: "ניקוי הרשימה",
   },
   lectures: {
+    practiceThis: "תרגל הרצאה זו",
     dropTitle: "גררו לכאן תמלולי הרצאות",
     dropHint: "קבצים נתמכים: {{formats}} (כולל ההורדה מ-Kitzur)",
     imported_one: 'יובא: "{{title}}" (קטע אחד)',

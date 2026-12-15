@@ -6,10 +6,11 @@ FastAPI + SQLModel + SQLite. This is the only service allowed to touch the datab
 
 - `app/main.py`: app factory (`create_app`), lifespan startup/shutdown, `/health`, `/health/ai`, `/health/jobs`.
 - `app/state.py`: the services each app owns (engine, queue settings, clock, workers) and the typed dependencies routes use to get them.
-- `app/errors.py`: one exception handler each for a full queue (429), an active course question (409) and a down AI service (503).
+- `app/errors.py`: one exception handler each for a full queue (429), an active course question (409), a down AI service (503), an answer that does not fit its part (422 with `part_id` and a `GradingErrorCode`) and a question that points outside its course (422).
 - `app/db.py`: SQLite engine setup (WAL mode, `busy_timeout=5000`, `foreign_keys=ON`, `synchronous=NORMAL`).
 - `app/models/`: tables and request/response schemas, one module per resource (`Base` -> table / `Create` / `Update` / `Public`).
-- `app/routers/`: HTTP endpoints (courses, lectures, tasks, materials, questions, jobs, ask).
+- `app/routers/`: HTTP endpoints (courses, lectures, tasks, materials, questions, attempts, jobs, ask).
+- Practice (question model v2): `app/question_build.py` checks a new question against its course (lecture, shared stimuli, grounding) for the API and the seed, and copies shared stimuli into dependents before a delete. `app/grading.py` grades an attempt per part and applies `choose_k`; `app/final_answers.py` reads typed final answers (numbers, sequences, edge lists, exact strings). Attempts come in two steps: `POST /questions/{id}/attempts` grades choice and final parts and reveals every key and rubric, then `PATCH /attempts/{id}/rubric` saves the student's rubric ticks and regrades. The part shapes live in `contracts/kitzur_contracts/questions.py`.
 - `app/search/`: lecture search over the `segment_fts` table: tokenizing, index sync, ranking, excerpts (details below).
 - `app/importers/` and `app/materials.py`: transcript parsers (`.md`, `.json`, `.vtt`, `.txt`) and material extraction (`.pdf`, `.txt`, `.md`). Slow PDF parsing runs in a thread pool so it never blocks the event loop.
 - `app/ai_client.py`: talks to `ai-service` over NDJSON and maps outages/timeouts/5xx to 503 and broken output to 502.

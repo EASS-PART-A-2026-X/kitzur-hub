@@ -10,7 +10,8 @@ import {
   HTTP_STATUS,
   type HttpMethod,
 } from "../config/constants";
-import { isRecord } from "../lib/guards";
+import { isGradingProblem, isRecord } from "../lib/guards";
+import type { GradingProblem } from "./types";
 
 /** What went wrong, from the user's point of view. */
 export type { ApiErrorKind };
@@ -147,4 +148,14 @@ export function fromNetworkFailure(method: string, cause: unknown): ApiError {
   const kind: ApiErrorKind =
     method === HTTP_METHOD.GET ? API_ERROR_KIND.UNREACHABLE : API_ERROR_KIND.UNKNOWN_OUTCOME;
   return new ApiError(kind, null, cause instanceof Error ? cause.message : null);
+}
+
+/**
+ * Read the part and reason of an answer the server could not grade.
+ *
+ * @param error Any error from a mutation.
+ * @returns The grading problem of a 422, or null for every other error.
+ */
+export function gradingProblemOf(error: unknown): GradingProblem | null {
+  return error instanceof ApiError && isGradingProblem(error.detail) ? error.detail : null;
 }

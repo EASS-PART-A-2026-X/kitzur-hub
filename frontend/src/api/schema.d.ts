@@ -335,7 +335,7 @@ export interface paths {
         };
         /**
          * List Questions
-         * @description List a course's questions with their answers, for review.
+         * @description List a course's questions with their keys, for review.
          */
         get: operations["list_questions_courses__course_id__questions_get"];
         put?: never;
@@ -359,7 +359,7 @@ export interface paths {
         };
         /**
          * Practice Session
-         * @description Pick questions for a practice session, least practiced first.
+         * @description Pick questions for a practice session, least practiced first, keys stripped.
          *
          *     Developer note: ordering by attempt count and then random() means a new
          *     session covers unseen questions before repeating any, while ties are
@@ -403,14 +403,14 @@ export interface paths {
         };
         /**
          * Read Question
-         * @description Return one question with its answer.
+         * @description Return one question with its keys.
          */
         get: operations["read_question_questions__question_id__get"];
         put?: never;
         post?: never;
         /**
          * Delete Question
-         * @description Delete a question and its attempts.
+         * @description Delete a question and its attempts; questions sharing its stimuli get copies of them.
          */
         delete: operations["delete_question_questions__question_id__delete"];
         options?: never;
@@ -429,20 +429,43 @@ export interface paths {
         put?: never;
         /**
          * Answer Question
-         * @description Grade and store one answer, then reveal the solution.
+         * @description Grade and store the choice and final answers, then reveal every part's key.
          *
-         *     Multiple choice is graded by the server against ``correct_index``; a
-         *     flashcard is self-graded with ``knew``.
+         *     Rubric parts earn 0 until their ticks are saved with ``PATCH /attempts/{id}/rubric``.
          *
          *     Raises:
-         *         HTTPException: 404 unknown question, 422 if the body does not match
-         *             the question type.
+         *         HTTPException: 404 unknown question.
+         *         GradingError: 422 when an answer names an unknown part or does not fit its part.
          */
         post: operations["answer_question_questions__question_id__attempts_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/attempts/{attempt_id}/rubric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Tick Rubric
+         * @description Save the rubric items the student ticked after reading the solution, and regrade.
+         *
+         *     Raises:
+         *         HTTPException: 404 unknown attempt.
+         *         GradingError: 422 when a part is unknown or not a rubric part, or an item is unknown.
+         */
+        patch: operations["tick_rubric_attempts__attempt_id__rubric_patch"];
         trace?: never;
     };
     "/jobs": {
@@ -655,6 +678,12 @@ export interface components {
             quotes_dropped?: number | null;
         };
         /**
+         * AnswerType
+         * @description How a part is answered and graded. No answer type is graded by AI.
+         * @enum {string}
+         */
+        AnswerType: "choice" | "final" | "rubric";
+        /**
          * AskLectureCreate
          * @description POST /courses/{id}/ask body: a question, optionally scoped to one lecture.
          */
@@ -719,20 +748,19 @@ export interface components {
         };
         /**
          * AttemptCreate
-         * @description POST /questions/{id}/attempts body.
+         * @description POST /questions/{id}/attempts body: one answer per choice or final part answered.
          *
-         *     Send ``chosen_index`` for multiple choice, or ``knew`` (self-graded) for a
-         *     flashcard. The endpoint checks that the right one was sent.
+         *     A part left out scores 0; under ``choose_k`` the student answers only the parts they chose.
+         *     Rubric parts are not answered here: their ticks follow with ``AttemptRubricUpdate`` once the
+         *     result has shown the model solution, so a question of rubric parts only sends no answers.
          */
         AttemptCreate: {
-            /** Chosen Index */
-            chosen_index?: number | null;
-            /** Knew */
-            knew?: boolean | null;
+            /** Answers */
+            answers?: (components["schemas"]["ChoiceAnswer"] | components["schemas"]["FinalAnswer"])[];
         };
         /**
          * AttemptResult
-         * @description Graded attempt, revealing the solution.
+         * @description Graded attempt: the score, and every part's result with its key revealed.
          */
         AttemptResult: {
             /** Id */
@@ -741,12 +769,22 @@ export interface components {
             question_id: number;
             /** Correct */
             correct: boolean;
-            /** Correct Index */
-            correct_index: number | null;
-            /** Explanation */
-            explanation: string | null;
-            /** Answer */
-            answer: string | null;
+            /** Earned Points */
+            earned_points: number;
+            /** Max Points */
+            max_points: number;
+            /** Part Results */
+            part_results: components["schemas"]["PartResult"][];
+        };
+        /**
+         * AttemptRubricUpdate
+         * @description PATCH /attempts/{id}/rubric body: the items ticked per rubric part, after reading.
+         *
+         *     Each listed part's ticks replace any saved before; parts not listed keep theirs.
+         */
+        AttemptRubricUpdate: {
+            /** Rubric */
+            rubric: components["schemas"]["RubricAnswer"][];
         };
         /**
          * AttemptStarted
@@ -785,6 +823,27 @@ export interface components {
             /** Chars */
             chars: number;
         };
+        /**
+         * ChoiceAnswer
+         * @description The option the student picked.
+         */
+        ChoiceAnswer: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            answer_type: "choice";
+            /** Part Id */
+            part_id: string;
+            /** Chosen Index */
+            chosen_index: number;
+        };
+        /**
+         * ChoiceMode
+         * @description Whether every part of a question counts, or only the best k (the exam's "choose 2 of 3").
+         * @enum {string}
+         */
+        ChoiceMode: "mandatory" | "choose_k";
         /**
          * CitationPublic
          * @description A citation resolved to a stored transcript segment.
@@ -861,11 +920,81 @@ export interface components {
             exam_date?: string | null;
         };
         /**
+         * EdgeListFinalKey
+         * @description A list of edges, such as the order Prim adds them or an MST's edge set.
+         */
+        EdgeListFinalKey: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            format: "edge_list";
+            /** Edges */
+            edges: [
+                string,
+                string
+            ][];
+            /**
+             * Ordered
+             * @default true
+             */
+            ordered: boolean;
+            /**
+             * Directed
+             * @default false
+             */
+            directed: boolean;
+        };
+        /**
+         * ExactStringFinalKey
+         * @description A short exact text, such as a Huffman code or a complexity like ``O(n log n)``.
+         */
+        ExactStringFinalKey: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            format: "exact_string";
+            /** Value */
+            value: string;
+            /**
+             * Case Sensitive
+             * @default false
+             */
+            case_sensitive: boolean;
+            /**
+             * Ignore Whitespace
+             * @default true
+             */
+            ignore_whitespace: boolean;
+        };
+        /**
          * FailureReason
          * @description Why a job attempt failed, recorded on ``retry_scheduled`` and ``failed`` events.
          * @enum {string}
          */
         FailureReason: "timeout" | "ai_unavailable" | "ai_bad_output" | "invalid_citation" | "crash" | "lease_expired" | "max_attempts";
+        /**
+         * FinalAnswer
+         * @description The result the student typed, parsed by the part's final format when graded.
+         */
+        FinalAnswer: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            answer_type: "final";
+            /** Part Id */
+            part_id: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * FinalFormat
+         * @description The shape of a final answer the student solved on paper.
+         * @enum {string}
+         */
+        FinalFormat: "number" | "sequence" | "edge_list" | "exact_string";
         /**
          * GeneralAnswerCreate
          * @description POST /jobs/general-answer body.
@@ -918,6 +1047,80 @@ export interface components {
         GeneralAnswerResult: {
             /** Answer */
             answer: string;
+        };
+        /**
+         * GradingErrorCode
+         * @description What is wrong with one part's answer.
+         * @enum {string}
+         */
+        GradingErrorCode: "unknown_part" | "wrong_answer_type" | "choice_out_of_range" | "number_invalid" | "sequence_empty" | "edge_invalid" | "unknown_rubric_items" | "duplicate_ticks";
+        /**
+         * GradingProblem
+         * @description The ``detail`` of a 422 for an answer that does not fit its part.
+         */
+        GradingProblem: {
+            code: components["schemas"]["GradingErrorCode"];
+            /** Part Id */
+            part_id: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * GradingProblemBody
+         * @description A 422 body for an answer that does not fit its part, shaped like ``HTTPException``.
+         */
+        GradingProblemBody: {
+            detail: components["schemas"]["GradingProblem"];
+        };
+        /**
+         * GraphEdge
+         * @description An edge; the weight is text so a variable weight such as ``X`` needs no special case.
+         */
+        GraphEdge: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Weight */
+            weight?: string | null;
+        };
+        /**
+         * GraphNode
+         * @description A vertex; without coordinates the frontend places it on a circle.
+         */
+        GraphNode: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** X */
+            x?: number | null;
+            /** Y */
+            y?: number | null;
+        };
+        /**
+         * GraphStimulus
+         * @description A directed or undirected graph, optionally weighted.
+         */
+        GraphStimulus: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "graph";
+            /**
+             * Directed
+             * @default false
+             */
+            directed: boolean;
+            /** Nodes */
+            nodes: components["schemas"]["GraphNode"][];
+            /** Edges */
+            edges?: components["schemas"]["GraphEdge"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1112,6 +1315,190 @@ export interface components {
             filename?: string | null;
         };
         /**
+         * MathStimulus
+         * @description A formula in LaTeX, drawn with KaTeX as a block (``display``) or inline.
+         */
+        MathStimulus: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "math";
+            /** Latex */
+            latex: string;
+            /**
+             * Display
+             * @default true
+             */
+            display: boolean;
+        };
+        /**
+         * NumberFinalKey
+         * @description An integer or decimal answer, right when within ``tolerance``.
+         */
+        NumberFinalKey: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            format: "number";
+            /** Value */
+            value: number;
+            /**
+             * Tolerance
+             * @default 0
+             */
+            tolerance: number;
+        };
+        /**
+         * PartGrounding
+         * @description Where in the lectures a part is taught, for "rewatch 34:10" links.
+         */
+        PartGrounding: {
+            /** Lecture Id */
+            lecture_id?: number | null;
+            /** Segment Index */
+            segment_index?: number | null;
+            /** Timestamp */
+            timestamp?: string | null;
+            /** Quote */
+            quote?: string | null;
+        };
+        /**
+         * PartPublic
+         * @description A part as shown while practising: no key, explanation, model solution or rubric.
+         *
+         *     Mock exam rule 3: the student answers first; a rubric part's solution and rubric come in
+         *     the attempt's result, and the ticks follow in a second request.
+         */
+        PartPublic: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Prompt */
+            prompt?: string | null;
+            /** Points */
+            points: number;
+            answer_type?: components["schemas"]["AnswerType"] | null;
+            /** Stimulus Refs */
+            stimulus_refs?: string[];
+            grounding?: components["schemas"]["PartGrounding"] | null;
+            /** Options */
+            options?: string[];
+            final_format?: components["schemas"]["FinalFormat"] | null;
+            /** Sub Parts */
+            sub_parts?: components["schemas"]["PartPublic"][];
+        };
+        /**
+         * PartResult
+         * @description How one leaf part was graded, revealing its key.
+         *
+         *     ``counted`` is False for a part left out by the question's ``choose_k`` rule. A rubric part
+         *     reveals its model solution and rubric here, so the student reads them only after submitting.
+         */
+        PartResult: {
+            /** Part Id */
+            part_id: string;
+            answer_type: components["schemas"]["AnswerType"];
+            /** Answered */
+            answered: boolean;
+            /** Counted */
+            counted: boolean;
+            /** Correct */
+            correct: boolean;
+            /** Earned */
+            earned: number;
+            /** Points */
+            points: number;
+            /** Correct Index */
+            correct_index?: number | null;
+            /** Final Key */
+            final_key?: (components["schemas"]["NumberFinalKey"] | components["schemas"]["SequenceFinalKey"] | components["schemas"]["EdgeListFinalKey"] | components["schemas"]["ExactStringFinalKey"]) | null;
+            /** Explanation */
+            explanation?: string | null;
+            /** Model Solution */
+            model_solution?: string | null;
+            /** Rubric */
+            rubric?: components["schemas"]["RubricItem"][];
+            /** Ticked */
+            ticked?: string[];
+        };
+        /**
+         * PartSpec
+         * @description A part with its answer key. ``answer_type`` is None only on a part that has sub-parts.
+         *
+         *     A rubric part's model solution and rubric are part of its key: the result reveals them.
+         */
+        "PartSpec-Input": {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Prompt */
+            prompt?: string | null;
+            /** Points */
+            points: number;
+            answer_type?: components["schemas"]["AnswerType"] | null;
+            /** Stimulus Refs */
+            stimulus_refs?: string[];
+            grounding?: components["schemas"]["PartGrounding"] | null;
+            /** Options */
+            options?: string[];
+            final_format?: components["schemas"]["FinalFormat"] | null;
+            /** Model Solution */
+            model_solution?: string | null;
+            /** Rubric */
+            rubric?: components["schemas"]["RubricItem"][];
+            /** Correct Index */
+            correct_index?: number | null;
+            /** Final Key */
+            final_key?: (components["schemas"]["NumberFinalKey"] | components["schemas"]["SequenceFinalKey"] | components["schemas"]["EdgeListFinalKey"] | components["schemas"]["ExactStringFinalKey"]) | null;
+            /** Explanation */
+            explanation?: string | null;
+            /** Sub Parts */
+            sub_parts?: components["schemas"]["PartSpec-Input"][];
+        };
+        /**
+         * PartSpec
+         * @description A part with its answer key. ``answer_type`` is None only on a part that has sub-parts.
+         *
+         *     A rubric part's model solution and rubric are part of its key: the result reveals them.
+         */
+        "PartSpec-Output": {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Prompt */
+            prompt?: string | null;
+            /** Points */
+            points: number;
+            answer_type?: components["schemas"]["AnswerType"] | null;
+            /** Stimulus Refs */
+            stimulus_refs?: string[];
+            grounding?: components["schemas"]["PartGrounding"] | null;
+            /** Options */
+            options?: string[];
+            final_format?: components["schemas"]["FinalFormat"] | null;
+            /** Model Solution */
+            model_solution?: string | null;
+            /** Rubric */
+            rubric?: components["schemas"]["RubricItem"][];
+            /** Correct Index */
+            correct_index?: number | null;
+            /** Final Key */
+            final_key?: (components["schemas"]["NumberFinalKey"] | components["schemas"]["SequenceFinalKey"] | components["schemas"]["EdgeListFinalKey"] | components["schemas"]["ExactStringFinalKey"]) | null;
+            /** Explanation */
+            explanation?: string | null;
+            /** Sub Parts */
+            sub_parts?: components["schemas"]["PartSpec-Output"][];
+        };
+        /**
          * PracticeSummary
          * @description Practice totals for a course.
          */
@@ -1131,53 +1518,58 @@ export interface components {
          * QuestionCreate
          * @description POST /courses/{id}/questions body.
          *
-         *     Multiple choice needs exactly 4 distinct options and ``correct_index``;
-         *     a flashcard needs ``answer`` and no options.
+         *     Parts carry their keys; the server checks the shape of every part and that stimulus
+         *     references resolve (shared stimuli are checked by the route, which can read the database).
          */
         QuestionCreate: {
-            type: components["schemas"]["QuestionType"];
             /** Prompt */
             prompt: string;
             /** Lecture Id */
             lecture_id?: number | null;
-            /** Options */
-            options?: string[];
-            /** Correct Index */
-            correct_index?: number | null;
-            /** Answer */
-            answer?: string | null;
-            /** Explanation */
-            explanation?: string | null;
+            /** Topic */
+            topic?: string | null;
+            /** Choose K */
+            choose_k?: number | null;
+            /** Shared Stimulus From Id */
+            shared_stimulus_from_id?: number | null;
+            /** Stimuli */
+            stimuli?: (components["schemas"]["TextStimulus"] | components["schemas"]["TableStimulus"] | components["schemas"]["GraphStimulus"] | components["schemas"]["StringStimulus"] | components["schemas"]["MathStimulus"])[];
+            /** Parts */
+            parts: components["schemas"]["PartSpec-Input"][];
             /** Source Quote */
             source_quote?: string | null;
         };
         /**
          * QuestionDetail
-         * @description Question with everything, for review and editing.
+         * @description Question with its keys, for review and editing. ``stimuli`` are its own only.
          */
         QuestionDetail: {
-            type: components["schemas"]["QuestionType"];
             /** Prompt */
             prompt: string;
             /** Lecture Id */
             lecture_id?: number | null;
+            /** Topic */
+            topic?: string | null;
+            /** Choose K */
+            choose_k?: number | null;
+            /** Shared Stimulus From Id */
+            shared_stimulus_from_id?: number | null;
             /** Id */
             id: number;
             /** Course Id */
             course_id: number;
-            /** Options */
-            options: string[];
-            /** Answer */
-            answer: string | null;
+            /** Points */
+            points: number;
+            choice_mode: components["schemas"]["ChoiceMode"];
             /**
              * Attempt Count
              * @default 0
              */
             attempt_count: number;
-            /** Correct Index */
-            correct_index: number | null;
-            /** Explanation */
-            explanation: string | null;
+            /** Stimuli */
+            stimuli: (components["schemas"]["TextStimulus"] | components["schemas"]["TableStimulus"] | components["schemas"]["GraphStimulus"] | components["schemas"]["StringStimulus"] | components["schemas"]["MathStimulus"])[];
+            /** Parts */
+            parts: components["schemas"]["PartSpec-Output"][];
             /** Source Quote */
             source_quote: string | null;
         };
@@ -1185,37 +1577,37 @@ export interface components {
          * QuestionPublic
          * @description Question as shown while practising.
          *
-         *     The correct option and explanation of a multiple choice question are left
-         *     out: the server grades the attempt and reveals them in the result. A
-         *     flashcard's answer is included because the student flips the card and
-         *     grades themselves.
+         *     Choice and final keys and explanations are left out of every part: the server grades the
+         *     attempt and reveals them in the result. ``stimuli`` already includes any shared stimuli.
          */
         QuestionPublic: {
-            type: components["schemas"]["QuestionType"];
             /** Prompt */
             prompt: string;
             /** Lecture Id */
             lecture_id?: number | null;
+            /** Topic */
+            topic?: string | null;
+            /** Choose K */
+            choose_k?: number | null;
+            /** Shared Stimulus From Id */
+            shared_stimulus_from_id?: number | null;
             /** Id */
             id: number;
             /** Course Id */
             course_id: number;
-            /** Options */
-            options: string[];
-            /** Answer */
-            answer: string | null;
+            /** Points */
+            points: number;
+            choice_mode: components["schemas"]["ChoiceMode"];
             /**
              * Attempt Count
              * @default 0
              */
             attempt_count: number;
+            /** Stimuli */
+            stimuli: (components["schemas"]["TextStimulus"] | components["schemas"]["TableStimulus"] | components["schemas"]["GraphStimulus"] | components["schemas"]["StringStimulus"] | components["schemas"]["MathStimulus"])[];
+            /** Parts */
+            parts: components["schemas"]["PartPublic"][];
         };
-        /**
-         * QuestionType
-         * @description Practice question format.
-         * @enum {string}
-         */
-        QuestionType: "mcq" | "flashcard";
         /**
          * Queued
          * @description The job entered the queue at ``position`` (1 = next).
@@ -1244,6 +1636,33 @@ export interface components {
             /** Delay Seconds */
             delay_seconds: number;
             reason: components["schemas"]["FailureReason"];
+        };
+        /**
+         * RubricAnswer
+         * @description The rubric items the student ticked after reading the model solution.
+         */
+        RubricAnswer: {
+            /**
+             * Answer Type
+             * @constant
+             */
+            answer_type: "rubric";
+            /** Part Id */
+            part_id: string;
+            /** Ticked */
+            ticked?: string[];
+        };
+        /**
+         * RubricItem
+         * @description One point of a model solution the student ticks when their answer reached it.
+         */
+        RubricItem: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            /** Points */
+            points: number;
         };
         /**
          * Segment
@@ -1277,6 +1696,29 @@ export interface components {
             lectures: number;
         };
         /**
+         * SequenceFinalKey
+         * @description A sequence of tokens, such as a Prim order or a prefix function.
+         */
+        SequenceFinalKey: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            format: "sequence";
+            /** Items */
+            items: string[];
+            /**
+             * Ordered
+             * @default true
+             */
+            ordered: boolean;
+            /**
+             * Case Sensitive
+             * @default false
+             */
+            case_sensitive: boolean;
+        };
+        /**
          * SourceFormat
          * @description File format a lecture transcript was imported from.
          * @enum {string}
@@ -1288,6 +1730,51 @@ export interface components {
          * @enum {string}
          */
         SpeakerRole: "lecturer" | "student" | "unknown";
+        /**
+         * StringStimulus
+         * @description A string shown letter by letter, with indices when ``indexed`` (KMP, edit distance).
+         */
+        StringStimulus: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "string";
+            /** Value */
+            value: string;
+            /** Label */
+            label?: string | null;
+            /**
+             * Indexed
+             * @default true
+             */
+            indexed: boolean;
+        };
+        /**
+         * TableStimulus
+         * @description A table of short cells, such as item weights and values.
+         */
+        TableStimulus: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "table";
+            /** Headers */
+            headers: string[];
+            /** Rows */
+            rows: string[][];
+            /** Caption */
+            caption?: string | null;
+        };
         /**
          * TaskCreate
          * @description POST /courses/{id}/tasks body. Origin is set by the server, not the client.
@@ -1356,6 +1843,23 @@ export interface components {
             /** Weight Pct */
             weight_pct?: number | null;
             status?: components["schemas"]["TaskStatus"] | null;
+        };
+        /**
+         * TextStimulus
+         * @description A scenario in prose, such as the story a knapsack question hides in.
+         */
+        TextStimulus: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "text";
+            /** Body */
+            body: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -2154,7 +2658,7 @@ export interface operations {
         parameters: {
             query?: {
                 lecture_id?: number | null;
-                type?: components["schemas"]["QuestionType"] | null;
+                answer_type?: components["schemas"]["AnswerType"] | null;
                 limit?: number;
                 offset?: number;
             };
@@ -2226,7 +2730,7 @@ export interface operations {
             query?: {
                 count?: number;
                 lecture_id?: number | null;
-                type?: components["schemas"]["QuestionType"] | null;
+                answer_type?: components["schemas"]["AnswerType"] | null;
             };
             header?: never;
             path: {
@@ -2371,13 +2875,48 @@ export interface operations {
                     "application/json": components["schemas"]["AttemptResult"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["GradingProblemBody"];
+                };
+            };
+        };
+    };
+    tick_rubric_attempts__attempt_id__rubric_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttemptRubricUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptResult"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradingProblemBody"];
                 };
             };
         };

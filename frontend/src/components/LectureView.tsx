@@ -115,6 +115,13 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
           >
             {t("ask.askAbout")}
           </Button>
+          <Button
+            component={Link}
+            to={ROUTES.practiceLecture(lecture.course_id, lecture.id)}
+            variant="default"
+          >
+            {t("lectures.practiceThis")}
+          </Button>
           <Button variant="default" onClick={edit.open}>
             {t("common.edit")}
           </Button>

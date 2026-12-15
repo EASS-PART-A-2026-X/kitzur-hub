@@ -2,8 +2,13 @@
  * Type guards for values the UI gets back as plain strings (Select, SegmentedControl, URL
  * params), built on the generated value lists so a new enum value is accepted automatically.
  */
-import { MaterialKindValues, QuestionTypeValues, TaskStatusValues } from "../api/generated";
-import type { MaterialKind, QuestionType, TaskStatus } from "../api/types";
+import {
+  AnswerTypeValues,
+  GradingErrorCodeValues,
+  MaterialKindValues,
+  TaskStatusValues,
+} from "../api/generated";
+import type { AnswerType, GradingProblem, MaterialKind, TaskStatus } from "../api/types";
 
 /**
  * Check that a value is one of a fixed list.
@@ -34,10 +39,10 @@ export function isMaterialKind(value: unknown): value is MaterialKind {
 
 /**
  * @param value A value from the UI.
- * @returns True when it is a practice question type.
+ * @returns True when it is a practice answer type.
  */
-export function isQuestionType(value: unknown): value is QuestionType {
-  return isOneOf(QuestionTypeValues, value);
+export function isAnswerType(value: unknown): value is AnswerType {
+  return isOneOf(AnswerTypeValues, value);
 }
 
 /**
@@ -46,4 +51,17 @@ export function isQuestionType(value: unknown): value is QuestionType {
  */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * @param value The `detail` of an error response.
+ * @returns True when it names the part an answer failed on and a known grading error code.
+ */
+export function isGradingProblem(value: unknown): value is GradingProblem {
+  return (
+    isRecord(value) &&
+    isOneOf(GradingErrorCodeValues, value.code) &&
+    typeof value.part_id === "string" &&
+    typeof value.message === "string"
+  );
 }

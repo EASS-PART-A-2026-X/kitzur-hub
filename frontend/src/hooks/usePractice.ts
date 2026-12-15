@@ -5,11 +5,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, request } from "../api/client";
 import { queryKeys } from "../api/keys";
 import type {
+  AnswerType,
   AttemptCreate,
   AttemptResult,
+  AttemptRubricUpdate,
   PracticeQuestion,
   PracticeSummary,
-  QuestionType,
 } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
 
@@ -17,7 +18,7 @@ import { HTTP_METHOD } from "../config/constants";
 export interface PracticeOptions {
   count: number;
   lectureId: number | null;
-  type: QuestionType | null;
+  answerType: AnswerType | null;
 }
 
 /**
@@ -69,7 +70,7 @@ export function usePracticeSession(
             query: {
               count: options.count,
               ...(options.lectureId ? { lecture_id: options.lectureId } : {}),
-              ...(options.type ? { type: options.type } : {}),
+              ...(options.answerType ? { answer_type: options.answerType } : {}),
             },
           },
         }),
@@ -84,7 +85,8 @@ export interface AnswerVars {
 }
 
 /**
- * Send one answer and get it graded.
+ * Send one question's choice and final answers; the result grades them and reveals every key,
+ * including the model solution and rubric of rubric parts.
  *
  * @param courseId Course whose totals change.
  * @returns The mutation; call `mutate({ questionId, answer })`.
@@ -97,6 +99,32 @@ export function useAnswerQuestion(courseId: number) {
         api.POST("/questions/{question_id}/attempts", {
           params: { path: { question_id: questionId } },
           body: answer,
+        }),
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.practice.summary(courseId) }),
+  });
+}
+
+/** Variables for useSaveRubric. */
+export interface RubricVars {
+  attemptId: number;
+  update: AttemptRubricUpdate;
+}
+
+/**
+ * Save the rubric items the student ticked after reading the solution, and get the regrade.
+ *
+ * @param courseId Course whose totals change.
+ * @returns The mutation; call `mutate({ attemptId, update })`.
+ */
+export function useSaveRubric(courseId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ attemptId, update }: RubricVars): Promise<AttemptResult> =>
+      request(HTTP_METHOD.PATCH, () =>
+        api.PATCH("/attempts/{attempt_id}/rubric", {
+          params: { path: { attempt_id: attemptId } },
+          body: update,
         }),
       ),
     onSettled: () => client.invalidateQueries({ queryKey: queryKeys.practice.summary(courseId) }),
