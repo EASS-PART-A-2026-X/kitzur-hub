@@ -27,7 +27,7 @@ Each folder has one job so UI components stay clean and easy to test:
 ## Ask the lecture
 
 - **Ask tab (`pages/AskPage.tsx`):** Sits next to "הרצאות". The student asks across all lectures or one (`?lectureId=` prefills it). Submit stays disabled while a course question is queued or running, so impatient clicks never start a second paid AI job.
-- **Live progress (`useJobEvents` in `hooks/useAskLecture.ts`):** Opens an `EventSource` on `/api/jobs/{id}/events`. The backend sends named events, so each type has its own listener (`onmessage` would see nothing). Only measured facts are shown (segments found, characters received), never a fake percentage. A new `attempt_started` clears the failed attempt's steps, and `chars_received` updates in place.
+- **Live progress (`useJobEvents` in `hooks/useJobEvents.ts`):** Opens an `EventSource` on `/api/jobs/{id}/events`. The backend sends named events, so each type has its own listener (`onmessage` would see nothing). Only measured facts are shown (segments found, characters received), never a fake percentage. A new `attempt_started` clears the failed attempt's steps, and contiguous `chars_received` events update in place.
 - **Reload reconnect:** The running job is read from `GET /jobs`, not kept in local state, so a reload or a second tab reconnects and the stream replays every stored event. If the browser gives up on the stream (nginx `502` during a restart), the hook refetches and reopens it after a short wait.
 - **Transcript deep links:** Citation chips (`▶ MM:SS`) open `/lectures/:id?seg=<index>`; `?t=<seconds>` picks the block at that time. `LecturePage` renders enough blocks to reach the target (even past the first 200), clears the search, scrolls to it and highlights it (`data-highlighted="true"`).
 
@@ -37,6 +37,10 @@ Each folder has one job so UI components stay clean and easy to test:
 - **Grading errors on the part:** a 422 from grading names the part and a code (`gradingProblemOf` in `api/errors.ts`); `PartCard.tsx` shows its Hebrew text under that part, and any edit clears it.
 - **Stimuli:** graphs are SVG from `lib/graphLayout.ts` (stored 0 to 100 coordinates are inset so no node is clipped), formulas are KaTeX with Hebrew allowed and the error colour read from the `--kh-error` token, strings are a ribbon of indexed cells.
 - **Deep link:** "תרגל הרצאה זו" opens `?lectureId=`; the page starts a session only when the lecture belongs to the course, then drops the param, so a reload returns to the setup.
+
+## Exams
+
+- **Exam templates (`pages/ExamsPage.tsx`, `components/exams/README.md`):** Extracts a course template from past exams over live SSE (`useExamTemplate.ts`), lets the student review/edit questions, parts, sub-parts, `choose_k`, shared stimuli, and solver tags (`lib/templateEditor.ts`, `lib/templatePoints.ts`, `lib/templateValidation.ts`), and confirms it before mock exam generation.
 
 ## Local commands
 
