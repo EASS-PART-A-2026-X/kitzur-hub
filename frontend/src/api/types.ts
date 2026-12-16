@@ -85,7 +85,8 @@ export type Job =
   | Schemas["GeneralAnswerJobPublic"]
   | AskJob
   | ExtractTemplateJob
-  | GenerateMockExamJob;
+  | GenerateMockExamJob
+  | Schemas["AnalyzeLectureJobPublic"];
 export type JobStatus = Schemas["JobStatus"];
 export type JobKind = Schemas["JobKind"];
 export type AskLectureCreate = Schemas["AskLectureCreate"];

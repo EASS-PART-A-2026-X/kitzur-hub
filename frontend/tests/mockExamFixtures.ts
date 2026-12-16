@@ -317,6 +317,7 @@ export const SAVED_PRACTICE_QUESTION: PracticeQuestion = {
   id: 700,
   course_id: 1,
   lecture_id: 10,
+  source: "mock_exam",
   prompt: EXAM_Q1.prompt,
   choice_mode: "mandatory",
   choose_k: null,

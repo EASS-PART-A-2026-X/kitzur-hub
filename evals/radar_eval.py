@@ -1,6 +1,8 @@
 """The exam-hint radar suite: each lecture through the real ``analyze_lecture`` pipeline."""
 
+from app.job_payloads import AnalyzeLectureInput
 from app.models.job import JobKind
+from app.models.lecture_analysis import RadarHit
 from sqlmodel import Session, col, select
 
 from evals.datasets import load_radar_cases
@@ -37,9 +39,6 @@ def radar_evidence(env: EvalEnv, course: CourseSpec, case: RadarCase) -> RadarEv
     Raises:
         CaseFailed: The analysis job failed.
     """
-    from app.job_payloads import AnalyzeLectureInput
-    from app.models.lecture_analysis import RadarHit
-
     with course_db(env, course, CaseSetup(case.id, exams=[], embedded=False)) as db:
         lecture_id = case_lecture_id(db, case)
         body = AnalyzeLectureInput(lecture_id=lecture_id)

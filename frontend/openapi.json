@@ -561,6 +561,173 @@
         }
       }
     },
+    "/lectures/{lecture_id}/analyze": {
+      "post": {
+        "tags": [
+          "lecture analysis"
+        ],
+        "summary": "Analyze Lecture",
+        "description": "Enqueue a job that writes the lecture's summary, exam-hint radar and practice cards.\n\nRaises:\n    HTTPException: 404 unknown lecture, 422 a lecture without transcript segments.\n    JobActive: The lecture is already being analyzed (409).\n    AIServiceUnavailable: The AI service is down (503).\n    QueueFull: The queue is full (429).",
+        "operationId": "analyze_lecture_lectures__lecture_id__analyze_post",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Lecture Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/GeneralAnswerJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AskLectureJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ExtractTemplateJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GenerateMockExamJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
+                      "ask_lecture": "#/components/schemas/AskLectureJobPublic",
+                      "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
+                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
+                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
+                    }
+                  },
+                  "title": "Response Analyze Lecture Lectures  Lecture Id  Analyze Post"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/lectures/{lecture_id}/analysis": {
+      "get": {
+        "tags": [
+          "lecture analysis"
+        ],
+        "summary": "Read Analysis",
+        "description": "Return the lecture's saved analysis (``summary`` is null before the first run).",
+        "operationId": "read_analysis_lectures__lecture_id__analysis_get",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Lecture Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LectureAnalysisPublic"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courses/{course_id}/radar": {
+      "get": {
+        "tags": [
+          "lecture analysis"
+        ],
+        "summary": "Course Radar",
+        "description": "Return every radar hit of the course in lecture order, and its topic weights.",
+        "operationId": "course_radar_courses__course_id__radar_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseRadarPublic"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/courses/{course_id}/tasks": {
       "get": {
         "tags": [
@@ -1296,6 +1463,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/GenerateMockExamJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
                     }
                   ],
                   "discriminator": {
@@ -1304,7 +1474,8 @@
                       "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
                       "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
-                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic"
+                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
+                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
                     }
                   },
                   "title": "Response Extract Template Courses  Course Id  Exam Template Extract Post"
@@ -1854,6 +2025,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/GenerateMockExamJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
                     }
                   ],
                   "discriminator": {
@@ -1862,7 +2036,8 @@
                       "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
                       "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
-                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic"
+                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
+                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
                     }
                   },
                   "title": "Response Generate Mock Exam Courses  Course Id  Mock Exams Generate Post"
@@ -2434,6 +2609,9 @@
                       },
                       {
                         "$ref": "#/components/schemas/GenerateMockExamJobPublic"
+                      },
+                      {
+                        "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
                       }
                     ],
                     "discriminator": {
@@ -2442,7 +2620,8 @@
                         "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
                         "ask_lecture": "#/components/schemas/AskLectureJobPublic",
                         "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
-                        "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic"
+                        "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
+                        "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
                       }
                     }
                   },
@@ -2500,6 +2679,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/GenerateMockExamJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
                     }
                   ],
                   "title": "Response Create General Answer Jobs General Answer Post",
@@ -2509,7 +2691,8 @@
                       "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
                       "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
-                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic"
+                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
+                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
                     }
                   }
                 }
@@ -2572,6 +2755,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/GenerateMockExamJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
                     }
                   ],
                   "discriminator": {
@@ -2580,7 +2766,8 @@
                       "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
                       "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
-                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic"
+                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
+                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
                     }
                   },
                   "title": "Response Read Job Jobs  Job Id  Get"
@@ -2703,6 +2890,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/GenerateMockExamJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
                     }
                   ],
                   "discriminator": {
@@ -2711,7 +2901,8 @@
                       "general_answer": "#/components/schemas/GeneralAnswerJobPublic",
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
                       "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
-                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic"
+                      "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
+                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
                     }
                   },
                   "title": "Response Ask Course Courses  Course Id  Ask Post"
@@ -2772,6 +2963,141 @@
         "title": "AIRequestSent",
         "description": "The AI service started the model request."
       },
+      "AnalyzeLectureInput": {
+        "properties": {
+          "lecture_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Lecture Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lecture_id"
+        ],
+        "title": "AnalyzeLectureInput",
+        "description": "What a lecture analysis job was asked: the lecture to summarize, scan and quiz."
+      },
+      "AnalyzeLectureJobPublic": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "kind": {
+            "type": "string",
+            "const": "analyze_lecture",
+            "title": "Kind"
+          },
+          "input": {
+            "$ref": "#/components/schemas/AnalyzeLectureInput"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalyzeLectureResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "course_id",
+          "attempt",
+          "error",
+          "created_at",
+          "finished_at",
+          "kind",
+          "input",
+          "result"
+        ],
+        "title": "AnalyzeLectureJobPublic",
+        "description": "A lecture analysis job."
+      },
+      "AnalyzeLectureResult": {
+        "properties": {
+          "lecture_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Lecture Id"
+          },
+          "sections": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Sections"
+          },
+          "radar_hits": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Radar Hits"
+          },
+          "cards_saved": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Cards Saved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lecture_id",
+          "sections",
+          "radar_hits",
+          "cards_saved"
+        ],
+        "title": "AnalyzeLectureResult",
+        "description": "What a lecture analysis saved."
+      },
       "AnswerMode": {
         "type": "string",
         "enum": [
@@ -2779,10 +3105,13 @@
           "general",
           "template",
           "exam_question",
-          "exam_solve"
+          "exam_solve",
+          "lecture_radar",
+          "lecture_summary",
+          "lecture_cards"
         ],
         "title": "AnswerMode",
-        "description": "Which AI endpoint a request went to.\n\nLecture excerpts, general knowledge, template extraction, writing one mock exam question,\nor solving a mock exam question's parts independently."
+        "description": "Which AI endpoint a request went to.\n\nLecture excerpts, general knowledge, template extraction, writing one mock exam question,\nsolving a mock exam question's parts independently, or one stage of the lecture analysis\npipeline (exam-hint radar, summary, practice cards)."
       },
       "AnswerSaved": {
         "properties": {
@@ -3272,6 +3601,34 @@
         "title": "ChoiceMode",
         "description": "Whether every part of a question counts, or only the best k (the exam's \"choose 2 of 3\")."
       },
+      "ChunkSummarized": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "chunk_summarized",
+            "title": "Type",
+            "default": "chunk_summarized"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Index"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "index",
+          "total"
+        ],
+        "title": "ChunkSummarized",
+        "description": "One chunk of a long lecture was summarized (``index`` counts from 1)."
+      },
       "CitationPublic": {
         "properties": {
           "lecture_id": {
@@ -3429,6 +3786,94 @@
         ],
         "title": "CoursePublic",
         "description": "Course as returned by the API, with counts for course cards."
+      },
+      "CourseRadarHitPublic": {
+        "properties": {
+          "lecture_id": {
+            "type": "integer",
+            "title": "Lecture Id"
+          },
+          "segment_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Segment Index"
+          },
+          "start_sec": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Start Sec"
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Quote"
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Topic"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Reason"
+          },
+          "signal_kind": {
+            "$ref": "#/components/schemas/RadarSignalKind"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          },
+          "lecture_title": {
+            "type": "string",
+            "title": "Lecture Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lecture_id",
+          "segment_index",
+          "start_sec",
+          "quote",
+          "topic",
+          "reason",
+          "signal_kind",
+          "id",
+          "timestamp",
+          "lecture_title"
+        ],
+        "title": "CourseRadarHitPublic",
+        "description": "A radar hit in the course-wide rollup, named by its lecture."
+      },
+      "CourseRadarPublic": {
+        "properties": {
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/CourseRadarHitPublic"
+            },
+            "type": "array",
+            "title": "Hits"
+          },
+          "topic_weights": {
+            "items": {
+              "$ref": "#/components/schemas/RadarTopicHint"
+            },
+            "type": "array",
+            "title": "Topic Weights"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hits",
+          "topic_weights"
+        ],
+        "title": "CourseRadarPublic",
+        "description": "GET /courses/{id}/radar: every radar hit of the course and its topic weights."
       },
       "CourseUpdate": {
         "properties": {
@@ -4556,6 +5001,18 @@
                 "$ref": "#/components/schemas/MockExamSaved"
               },
               {
+                "$ref": "#/components/schemas/RadarScanned"
+              },
+              {
+                "$ref": "#/components/schemas/RadarClassified"
+              },
+              {
+                "$ref": "#/components/schemas/ChunkSummarized"
+              },
+              {
+                "$ref": "#/components/schemas/LectureAnalyzed"
+              },
+              {
                 "$ref": "#/components/schemas/JobFailed"
               }
             ],
@@ -4567,9 +5024,11 @@
                 "answer_saved": "#/components/schemas/AnswerSaved",
                 "attempt_started": "#/components/schemas/AttemptStarted",
                 "chars_received": "#/components/schemas/CharsReceived",
+                "chunk_summarized": "#/components/schemas/ChunkSummarized",
                 "exam_plan_built": "#/components/schemas/ExamPlanBuilt",
                 "failed": "#/components/schemas/JobFailed",
                 "lease_expired": "#/components/schemas/LeaseExpired",
+                "lecture_analyzed": "#/components/schemas/LectureAnalyzed",
                 "materials_loaded": "#/components/schemas/MaterialsLoaded",
                 "mock_exam_saved": "#/components/schemas/MockExamSaved",
                 "question_dropped": "#/components/schemas/QuestionDropped",
@@ -4577,6 +5036,8 @@
                 "question_started": "#/components/schemas/QuestionStarted",
                 "question_verified": "#/components/schemas/QuestionVerified",
                 "queued": "#/components/schemas/Queued",
+                "radar_classified": "#/components/schemas/RadarClassified",
+                "radar_scanned": "#/components/schemas/RadarScanned",
                 "retry_scheduled": "#/components/schemas/RetryScheduled",
                 "segments_retrieved": "#/components/schemas/SegmentsRetrieved",
                 "template_saved": "#/components/schemas/TemplateSaved",
@@ -4620,7 +5081,8 @@
           "general_answer",
           "ask_lecture",
           "extract_template",
-          "generate_mock_exam"
+          "generate_mock_exam",
+          "analyze_lecture"
         ],
         "title": "JobKind",
         "description": "What a job runs."
@@ -4693,6 +5155,96 @@
         ],
         "title": "LeaseExpired",
         "description": "The worker running ``attempt`` stopped renewing its lease."
+      },
+      "LectureAnalysisPublic": {
+        "properties": {
+          "lecture_id": {
+            "type": "integer",
+            "title": "Lecture Id"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LectureSummaryPublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "radar_hits": {
+            "items": {
+              "$ref": "#/components/schemas/RadarHitPublic"
+            },
+            "type": "array",
+            "title": "Radar Hits"
+          },
+          "card_count": {
+            "type": "integer",
+            "title": "Card Count"
+          },
+          "active_job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lecture_id",
+          "summary",
+          "radar_hits",
+          "card_count",
+          "active_job_id"
+        ],
+        "title": "LectureAnalysisPublic",
+        "description": "GET /lectures/{id}/analysis: what the last analysis saved and whether one is running."
+      },
+      "LectureAnalyzed": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "lecture_analyzed",
+            "title": "Type",
+            "default": "lecture_analyzed"
+          },
+          "lecture_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Lecture Id"
+          },
+          "sections": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Sections"
+          },
+          "radar_hits": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Radar Hits"
+          },
+          "cards_saved": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Cards Saved"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lecture_id",
+          "sections",
+          "radar_hits",
+          "cards_saved"
+        ],
+        "title": "LectureAnalyzed",
+        "description": "The lecture's summary, radar hits and practice cards were saved."
       },
       "LectureDetail": {
         "properties": {
@@ -4817,6 +5369,34 @@
         ],
         "title": "LecturePublic",
         "description": "Lecture in list responses: metadata only, no transcript."
+      },
+      "LectureSummaryPublic": {
+        "properties": {
+          "overview": {
+            "type": "string",
+            "title": "Overview"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SummarySection"
+            },
+            "type": "array",
+            "title": "Sections"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "overview",
+          "sections",
+          "updated_at"
+        ],
+        "title": "LectureSummaryPublic",
+        "description": "A lecture summary as returned by the API."
       },
       "LectureUpdate": {
         "properties": {
@@ -6702,6 +7282,9 @@
           "choice_mode": {
             "$ref": "#/components/schemas/ChoiceMode"
           },
+          "source": {
+            "$ref": "#/components/schemas/QuestionSource"
+          },
           "attempt_count": {
             "type": "integer",
             "title": "Attempt Count",
@@ -6766,6 +7349,7 @@
           "course_id",
           "points",
           "choice_mode",
+          "source",
           "stimuli",
           "parts",
           "source_quote"
@@ -6929,6 +7513,9 @@
           "choice_mode": {
             "$ref": "#/components/schemas/ChoiceMode"
           },
+          "source": {
+            "$ref": "#/components/schemas/QuestionSource"
+          },
           "attempt_count": {
             "type": "integer",
             "title": "Attempt Count",
@@ -6982,6 +7569,7 @@
           "course_id",
           "points",
           "choice_mode",
+          "source",
           "stimuli",
           "parts"
         ],
@@ -7031,6 +7619,16 @@
         ],
         "title": "QuestionRetried",
         "description": "A generated question failed a check and is written again with the reason as feedback."
+      },
+      "QuestionSource": {
+        "type": "string",
+        "enum": [
+          "manual",
+          "lecture_pipeline",
+          "mock_exam"
+        ],
+        "title": "QuestionSource",
+        "description": "Where a practice question came from, so lecture re-runs never delete manual or exam cards."
       },
       "QuestionStarted": {
         "properties": {
@@ -7142,6 +7740,171 @@
         ],
         "title": "Queued",
         "description": "The job entered the queue at ``position`` (1 = next)."
+      },
+      "RadarClassified": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "radar_classified",
+            "title": "Type",
+            "default": "radar_classified"
+          },
+          "candidates": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Candidates"
+          },
+          "hits": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Hits"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "candidates",
+          "hits"
+        ],
+        "title": "RadarClassified",
+        "description": "The AI confirmed ``hits`` grounded exam hints among ``candidates`` windows."
+      },
+      "RadarHitPublic": {
+        "properties": {
+          "lecture_id": {
+            "type": "integer",
+            "title": "Lecture Id"
+          },
+          "segment_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Segment Index"
+          },
+          "start_sec": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Start Sec"
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Quote"
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Topic"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Reason"
+          },
+          "signal_kind": {
+            "$ref": "#/components/schemas/RadarSignalKind"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lecture_id",
+          "segment_index",
+          "start_sec",
+          "quote",
+          "topic",
+          "reason",
+          "signal_kind",
+          "id",
+          "timestamp"
+        ],
+        "title": "RadarHitPublic",
+        "description": "A radar hit of one lecture, with its display timestamp."
+      },
+      "RadarScanned": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "radar_scanned",
+            "title": "Type",
+            "default": "radar_scanned"
+          },
+          "segments": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Segments"
+          },
+          "candidates": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Candidates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "segments",
+          "candidates"
+        ],
+        "title": "RadarScanned",
+        "description": "The regex pre-filter read ``segments`` segments and kept ``candidates`` windows."
+      },
+      "RadarSignalKind": {
+        "type": "string",
+        "enum": [
+          "explicit_exam",
+          "emphasis",
+          "common_trap",
+          "student_qa"
+        ],
+        "title": "RadarSignalKind",
+        "description": "What kind of exam hint the lecturer gave at a radar moment."
+      },
+      "RadarTopicHint": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Topic"
+          },
+          "hit_count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Hit Count"
+          },
+          "weight": {
+            "type": "number",
+            "maximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Weight"
+          },
+          "quotes": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Quotes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "topic",
+          "hit_count",
+          "weight"
+        ],
+        "title": "RadarTopicHint",
+        "description": "Course-level exam emphasis aggregated from radar hits, fed into mock exam generation."
       },
       "RetryScheduled": {
         "properties": {
@@ -7442,6 +8205,54 @@
         ],
         "title": "StringStimulus",
         "description": "A string shown letter by letter, with indices when ``indexed`` (KMP, edit distance)."
+      },
+      "SummarySection": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "bullets": {
+            "items": {
+              "type": "string",
+              "maxLength": 400,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Bullets"
+          },
+          "segment_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Segment Index"
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Quote"
+          },
+          "start_sec": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Start Sec"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "bullets",
+          "segment_index",
+          "quote",
+          "start_sec"
+        ],
+        "title": "SummarySection",
+        "description": "A persisted summary section with the segment's resolved timestamp in seconds."
       },
       "TableStimulus": {
         "properties": {

@@ -214,6 +214,72 @@ export interface paths {
         patch: operations["update_lecture_lectures__lecture_id__patch"];
         trace?: never;
     };
+    "/lectures/{lecture_id}/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyze Lecture
+         * @description Enqueue a job that writes the lecture's summary, exam-hint radar and practice cards.
+         *
+         *     Raises:
+         *         HTTPException: 404 unknown lecture, 422 a lecture without transcript segments.
+         *         JobActive: The lecture is already being analyzed (409).
+         *         AIServiceUnavailable: The AI service is down (503).
+         *         QueueFull: The queue is full (429).
+         */
+        post: operations["analyze_lecture_lectures__lecture_id__analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lectures/{lecture_id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Analysis
+         * @description Return the lecture's saved analysis (``summary`` is null before the first run).
+         */
+        get: operations["read_analysis_lectures__lecture_id__analysis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/{course_id}/radar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Course Radar
+         * @description Return every radar hit of the course in lecture order, and its topic weights.
+         */
+        get: operations["course_radar_courses__course_id__radar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/courses/{course_id}/tasks": {
         parameters: {
             query?: never;
@@ -938,14 +1004,66 @@ export interface components {
             mode: components["schemas"]["AnswerMode"];
         };
         /**
+         * AnalyzeLectureInput
+         * @description What a lecture analysis job was asked: the lecture to summarize, scan and quiz.
+         */
+        AnalyzeLectureInput: {
+            /** Lecture Id */
+            lecture_id: number;
+        };
+        /**
+         * AnalyzeLectureJobPublic
+         * @description A lecture analysis job.
+         */
+        AnalyzeLectureJobPublic: {
+            /** Id */
+            id: number;
+            status: components["schemas"]["JobStatus"];
+            /** Course Id */
+            course_id: number | null;
+            /** Attempt */
+            attempt: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "analyze_lecture";
+            input: components["schemas"]["AnalyzeLectureInput"];
+            result: components["schemas"]["AnalyzeLectureResult"] | null;
+        };
+        /**
+         * AnalyzeLectureResult
+         * @description What a lecture analysis saved.
+         */
+        AnalyzeLectureResult: {
+            /** Lecture Id */
+            lecture_id: number;
+            /** Sections */
+            sections: number;
+            /** Radar Hits */
+            radar_hits: number;
+            /** Cards Saved */
+            cards_saved: number;
+        };
+        /**
          * AnswerMode
          * @description Which AI endpoint a request went to.
          *
          *     Lecture excerpts, general knowledge, template extraction, writing one mock exam question,
-         *     or solving a mock exam question's parts independently.
+         *     solving a mock exam question's parts independently, or one stage of the lecture analysis
+         *     pipeline (exam-hint radar, summary, practice cards).
          * @enum {string}
          */
-        AnswerMode: "lecture" | "general" | "template" | "exam_question" | "exam_solve";
+        AnswerMode: "lecture" | "general" | "template" | "exam_question" | "exam_solve" | "lecture_radar" | "lecture_summary" | "lecture_cards";
         /**
          * AnswerSaved
          * @description The job's answer was saved. The ask pipeline also records its citation counts.
@@ -1136,6 +1254,21 @@ export interface components {
          */
         ChoiceMode: "mandatory" | "choose_k";
         /**
+         * ChunkSummarized
+         * @description One chunk of a long lecture was summarized (``index`` counts from 1).
+         */
+        ChunkSummarized: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "chunk_summarized";
+            /** Index */
+            index: number;
+            /** Total */
+            total: number;
+        };
+        /**
          * CitationPublic
          * @description A citation resolved to a stored transcript segment.
          */
@@ -1195,6 +1328,41 @@ export interface components {
             open_task_count: number;
             /** Next Due At */
             next_due_at?: string | null;
+        };
+        /**
+         * CourseRadarHitPublic
+         * @description A radar hit in the course-wide rollup, named by its lecture.
+         */
+        CourseRadarHitPublic: {
+            /** Lecture Id */
+            lecture_id: number;
+            /** Segment Index */
+            segment_index: number;
+            /** Start Sec */
+            start_sec: number;
+            /** Quote */
+            quote: string;
+            /** Topic */
+            topic: string;
+            /** Reason */
+            reason: string;
+            signal_kind: components["schemas"]["RadarSignalKind"];
+            /** Id */
+            id: number;
+            /** Timestamp */
+            timestamp: string;
+            /** Lecture Title */
+            lecture_title: string;
+        };
+        /**
+         * CourseRadarPublic
+         * @description GET /courses/{id}/radar: every radar hit of the course and its topic weights.
+         */
+        CourseRadarPublic: {
+            /** Hits */
+            hits: components["schemas"]["CourseRadarHitPublic"][];
+            /** Topic Weights */
+            topic_weights: components["schemas"]["RadarTopicHint"][];
         };
         /**
          * CourseUpdate
@@ -1637,7 +1805,7 @@ export interface components {
              */
             at: string;
             /** Data */
-            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["MaterialsLoaded"] | components["schemas"]["TemplateSaved"] | components["schemas"]["ExamPlanBuilt"] | components["schemas"]["QuestionStarted"] | components["schemas"]["QuestionRetried"] | components["schemas"]["QuestionVerified"] | components["schemas"]["QuestionDropped"] | components["schemas"]["MockExamSaved"] | components["schemas"]["JobFailed"];
+            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["MaterialsLoaded"] | components["schemas"]["TemplateSaved"] | components["schemas"]["ExamPlanBuilt"] | components["schemas"]["QuestionStarted"] | components["schemas"]["QuestionRetried"] | components["schemas"]["QuestionVerified"] | components["schemas"]["QuestionDropped"] | components["schemas"]["MockExamSaved"] | components["schemas"]["RadarScanned"] | components["schemas"]["RadarClassified"] | components["schemas"]["ChunkSummarized"] | components["schemas"]["LectureAnalyzed"] | components["schemas"]["JobFailed"];
         };
         /**
          * JobFailed
@@ -1656,7 +1824,7 @@ export interface components {
          * @description What a job runs.
          * @enum {string}
          */
-        JobKind: "general_answer" | "ask_lecture" | "extract_template" | "generate_mock_exam";
+        JobKind: "general_answer" | "ask_lecture" | "extract_template" | "generate_mock_exam" | "analyze_lecture";
         /**
          * JobStatus
          * @description Lifecycle of a job: queued, then running, then done or failed.
@@ -1689,6 +1857,40 @@ export interface components {
             type: "lease_expired";
             /** Attempt */
             attempt: number;
+        };
+        /**
+         * LectureAnalysisPublic
+         * @description GET /lectures/{id}/analysis: what the last analysis saved and whether one is running.
+         */
+        LectureAnalysisPublic: {
+            /** Lecture Id */
+            lecture_id: number;
+            summary: components["schemas"]["LectureSummaryPublic"] | null;
+            /** Radar Hits */
+            radar_hits: components["schemas"]["RadarHitPublic"][];
+            /** Card Count */
+            card_count: number;
+            /** Active Job Id */
+            active_job_id: number | null;
+        };
+        /**
+         * LectureAnalyzed
+         * @description The lecture's summary, radar hits and practice cards were saved.
+         */
+        LectureAnalyzed: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "lecture_analyzed";
+            /** Lecture Id */
+            lecture_id: number;
+            /** Sections */
+            sections: number;
+            /** Radar Hits */
+            radar_hits: number;
+            /** Cards Saved */
+            cards_saved: number;
         };
         /**
          * LectureDetail
@@ -1739,6 +1941,21 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * LectureSummaryPublic
+         * @description A lecture summary as returned by the API.
+         */
+        LectureSummaryPublic: {
+            /** Overview */
+            overview: string;
+            /** Sections */
+            sections: components["schemas"]["SummarySection"][];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /**
          * LectureUpdate
@@ -2290,6 +2507,7 @@ export interface components {
             /** Points */
             points: number;
             choice_mode: components["schemas"]["ChoiceMode"];
+            source: components["schemas"]["QuestionSource"];
             /**
              * Attempt Count
              * @default 0
@@ -2366,6 +2584,7 @@ export interface components {
             /** Points */
             points: number;
             choice_mode: components["schemas"]["ChoiceMode"];
+            source: components["schemas"]["QuestionSource"];
             /**
              * Attempt Count
              * @default 0
@@ -2397,6 +2616,12 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * QuestionSource
+         * @description Where a practice question came from, so lecture re-runs never delete manual or exam cards.
+         * @enum {string}
+         */
+        QuestionSource: "manual" | "lecture_pipeline" | "mock_exam";
         /**
          * QuestionStarted
          * @description The generator started writing one template question.
@@ -2451,6 +2676,79 @@ export interface components {
             type: "queued";
             /** Position */
             position: number;
+        };
+        /**
+         * RadarClassified
+         * @description The AI confirmed ``hits`` grounded exam hints among ``candidates`` windows.
+         */
+        RadarClassified: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "radar_classified";
+            /** Candidates */
+            candidates: number;
+            /** Hits */
+            hits: number;
+        };
+        /**
+         * RadarHitPublic
+         * @description A radar hit of one lecture, with its display timestamp.
+         */
+        RadarHitPublic: {
+            /** Lecture Id */
+            lecture_id: number;
+            /** Segment Index */
+            segment_index: number;
+            /** Start Sec */
+            start_sec: number;
+            /** Quote */
+            quote: string;
+            /** Topic */
+            topic: string;
+            /** Reason */
+            reason: string;
+            signal_kind: components["schemas"]["RadarSignalKind"];
+            /** Id */
+            id: number;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /**
+         * RadarScanned
+         * @description The regex pre-filter read ``segments`` segments and kept ``candidates`` windows.
+         */
+        RadarScanned: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "radar_scanned";
+            /** Segments */
+            segments: number;
+            /** Candidates */
+            candidates: number;
+        };
+        /**
+         * RadarSignalKind
+         * @description What kind of exam hint the lecturer gave at a radar moment.
+         * @enum {string}
+         */
+        RadarSignalKind: "explicit_exam" | "emphasis" | "common_trap" | "student_qa";
+        /**
+         * RadarTopicHint
+         * @description Course-level exam emphasis aggregated from radar hits, fed into mock exam generation.
+         */
+        RadarTopicHint: {
+            /** Topic */
+            topic: string;
+            /** Hit Count */
+            hit_count: number;
+            /** Weight */
+            weight: number;
+            /** Quotes */
+            quotes?: string[];
         };
         /**
          * RetryScheduled
@@ -2596,6 +2894,22 @@ export interface components {
              * @default true
              */
             indexed: boolean;
+        };
+        /**
+         * SummarySection
+         * @description A persisted summary section with the segment's resolved timestamp in seconds.
+         */
+        SummarySection: {
+            /** Title */
+            title: string;
+            /** Bullets */
+            bullets: string[];
+            /** Segment Index */
+            segment_index: number;
+            /** Quote */
+            quote: string;
+            /** Start Sec */
+            start_sec: number;
         };
         /**
          * TableStimulus
@@ -3255,6 +3569,139 @@ export interface operations {
             };
         };
     };
+    analyze_lecture_lectures__lecture_id__analyze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lecture_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    read_analysis_lectures__lecture_id__analysis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lecture_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LectureAnalysisPublic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    course_radar_courses__course_id__radar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseRadarPublic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tasks_courses__course_id__tasks_get: {
         parameters: {
             query?: {
@@ -3764,7 +4211,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"];
                 };
             };
             /** @description Not Found */
@@ -4092,7 +4539,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"];
                 };
             };
             /** @description Not Found */
@@ -4508,7 +4955,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"])[];
+                    "application/json": (components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"])[];
                 };
             };
             /** @description Validation Error */
@@ -4541,7 +4988,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"];
                 };
             };
             /** @description Validation Error */
@@ -4586,7 +5033,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"];
                 };
             };
             /** @description Validation Error */
@@ -4654,7 +5101,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"];
                 };
             };
             /** @description Not Found */

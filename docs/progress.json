@@ -285,9 +285,9 @@
    "id": "3.10a",
    "phase": "EX3",
    "title": "Lecture pipeline backend, AI and radar evals: summary, practice cards, \"זה יהיה במבחן\" radar",
-   "status": "in_progress",
+   "status": "done",
    "agent": "claude",
-   "note": ""
+   "note": "Contracts, migration 0007, analyze_lecture pipeline (regex + AI radar, chunked summary, grounded mixed cards, atomic on_commit), routes, mock-exam radar integration, Alg Lecture 1 seed, AI endpoints + offline stubs, radar eval suite recorded on meta/muse-ember-1.1 (1.00 recall, 0.95 precision)"
   },
   {
    "id": "3.10b",
