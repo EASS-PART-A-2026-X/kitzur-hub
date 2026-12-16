@@ -18,6 +18,19 @@ from evals.types import AskCase, Scores, Segments
 # The Hebrew block of Unicode (letters, points and marks).
 HEBREW_FIRST = "\u0590"
 HEBREW_LAST = "\u05ff"
+# Scripts that must never leak into Hebrew answers (observed in Qwen4-35B-A3B and MiMo-V2.6-Flash
+# during the 2026-12-16 model benchmark, even while Hebrew share stayed well above 40%).
+FOREIGN_SCRIPT_RANGES: tuple[tuple[str, str], ...] = (
+    ("\u0400", "\u04ff"),  # Cyrillic
+    ("\u0600", "\u06ff"),  # Arabic
+    ("\u0750", "\u077f"),  # Arabic Supplement
+    ("\u3040", "\u30ff"),  # Hiragana and Katakana
+    ("\u3400", "\u4dbf"),  # CJK Unified Ideographs Extension A
+    ("\u4e00", "\u9fff"),  # CJK Unified Ideographs
+    ("\uac00", "\ud7af"),  # Hangul Syllables
+    ("\ufb50", "\ufdff"),  # Arabic Presentation Forms-A
+    ("\ufe70", "\ufeff"),  # Arabic Presentation Forms-B
+)
 # Hebrew answers in CS courses keep English terms (BFS, MST, O(n log n)); 40% Hebrew letters
 # still reads as Hebrew, while an English answer with one Hebrew word does not.
 HEBREW_SHARE_MIN = 0.40
@@ -46,16 +59,32 @@ def share(passed: Iterable[bool]) -> float:
     return sum(checks) / len(checks) if checks else FAIL
 
 
+def has_foreign_script(text: str) -> bool:
+    """Return True when ``text`` contains an Arabic, CJK or Cyrillic character.
+
+    Leaves Hebrew, Latin (English CS terms), Greek math symbols and math operators untouched.
+
+    Args:
+        text: Displayed text to inspect.
+
+    Returns:
+        True when any character falls inside ``FOREIGN_SCRIPT_RANGES``.
+    """
+    return any(first <= char <= last for char in text for first, last in FOREIGN_SCRIPT_RANGES)
+
+
 def is_hebrew_text(text: str) -> bool:
-    """Return True when Hebrew letters make up enough of a text's letters.
+    """Return True when Hebrew letters make up enough of a text's letters without foreign leaks.
 
     Args:
         text: Displayed text, possibly mixed with English terms and formulas.
 
     Returns:
-        True when the text has Hebrew letters and they are at least ``HEBREW_SHARE_MIN`` of
-        all its letters.
+        True when the text has Hebrew letters, contains no Arabic/CJK/Cyrillic leak, and
+        Hebrew letters are at least ``HEBREW_SHARE_MIN`` of all its letters.
     """
+    if has_foreign_script(text):
+        return False
     letters = [char for char in text if char.isalpha()]
     hebrew = sum(HEBREW_FIRST <= char <= HEBREW_LAST for char in letters)
     return hebrew > 0 and hebrew / len(letters) >= HEBREW_SHARE_MIN

@@ -34,7 +34,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--suite", choices=[ALL_SUITES, *SuiteName], default=ALL_SUITES)
     parser.add_argument("--course", default=None, help="one course slug, e.g. algorithms-1")
     parser.add_argument("--ai-url", default=DEFAULT_AI_URL, help="AI service URL (live mode)")
-    parser.add_argument("--model", default=None, help="model label, e.g. z-ai/glm-5.3-flash")
+    parser.add_argument("--model", default=None, help="model label, e.g. meta/muse-ember-1.1")
     parser.add_argument("--record", action="store_true", help="overwrite evals/recordings")
     parser.add_argument("--json", action="store_true", help="print the report as JSON")
     parser.add_argument("--no-fail", action="store_true", help="exit 0 even below a threshold")

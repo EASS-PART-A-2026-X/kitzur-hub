@@ -39,17 +39,19 @@ transit is not saved, so the committed one is kept.
 Start the AI service with the model to test, then point the evals at it:
 
 ```bash
-cd ai-service && AI_MODEL=z-ai/glm-5.3-flash uv run fastapi dev --port 8001   # needs OPENROUTER_API_KEY
-scripts/run_evals.sh --mode live --model z-ai/glm-5.3-flash               # score only
-scripts/run_evals.sh --mode live --model z-ai/glm-5.3-flash --record      # also overwrite recordings
+cd ai-service && AI_MODEL=meta/muse-ember-1.1 uv run fastapi dev --port 8001   # needs OPENROUTER_API_KEY
+scripts/run_evals.sh --mode live --model meta/muse-ember-1.1               # score only
+scripts/run_evals.sh --mode live --model meta/muse-ember-1.1 --record      # also overwrite recordings
 ```
 
 Live mode calls a paid model: run it only on purpose. `--record` works only with `--mode live`.
 
-The committed recordings come from live OpenRouter runs on 2026-12-16 (`z-ai/glm-5.3-flash` for
-`ask` and `template`, `deepseek/deepseek-v4.1-flash-1214` for `mock_exam`, with `baai/bge-m3`
-embeddings and `typesafe/jev-1.14` reranker) over the synthetic and anonymized datasets. Offline
-replay reproduces those exact scores with no API key and no network calls.
+The committed recordings come from live OpenRouter runs on 2026-12-16 (`meta/muse-ember-1.1` across
+`ask`, `template` and `mock_exam`, with `baai/bge-m3` embeddings and `typesafe/jev-1.14` reranker)
+over the synthetic and anonymized datasets. See
+[docs/benchmarks/2026-12-16-openrouter-model-eval.md](../docs/benchmarks/2026-12-16-openrouter-model-eval.md)
+for the 7-model comparison that led to this choice. Offline replay reproduces those exact scores
+with no API key and no network calls.
 
 ## Add a course
 

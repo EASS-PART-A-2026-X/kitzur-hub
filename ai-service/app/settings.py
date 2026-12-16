@@ -38,7 +38,7 @@ def resolve_model_name(raw: str | None) -> str:
     """Normalize ``AI_MODEL`` into a Pydantic AI model identifier.
 
     Developer note: OpenRouter model slugs are written ``vendor/model`` (for example
-    ``z-ai/glm-5.3-flash``), whereas Pydantic AI requires a ``provider:`` prefix. Accepting
+    ``meta/muse-ember-1.1``), whereas Pydantic AI requires a ``provider:`` prefix. Accepting
     a bare ``vendor/model`` slug avoids silent ``UserError`` failures when ``.env`` omits it.
 
     Args:
@@ -58,7 +58,7 @@ def resolve_model_name(raw: str | None) -> str:
 def build_model_settings(model: str, max_tokens: int) -> ModelSettings:
     """Build per-agent model settings, capping reasoning effort on OpenRouter.
 
-    Developer note: reasoning models such as ``z-ai/glm-5.3-flash`` and
+    Developer note: reasoning models such as ``meta/muse-ember-1.1``, ``z-ai/glm-5.3-flash`` and
     ``deepseek/deepseek-v4.1-flash-1214`` require reasoning and bill reasoning tokens inside
     ``max_tokens``. Capping effort to ``low`` with an ample token budget prevents
     ``OutputTokenLimitExceeded`` and mid-word Hebrew truncation.
@@ -78,8 +78,9 @@ def build_model_settings(model: str, max_tokens: int) -> ModelSettings:
     return ModelSettings(max_tokens=max_tokens)
 
 
-# Search v2 (stage 3.8c) and mock exam model (stage 3.9): OpenRouter model ids chosen by owner.
-DEFAULT_EXAM_MODEL = "deepseek/deepseek-v4.1-flash-1214"
+# Search v2 (stage 3.8c) and optional mock exam override (stage 3.9): blank EXAM_AI_MODEL reuses
+# AI_MODEL (meta/muse-ember-1.1 passes all three eval suites on its own).
+DEFAULT_EXAM_MODEL = ""
 DEFAULT_EMBEDDING_MODEL = "baai/bge-m3"
 DEFAULT_RERANK_MODEL = "typesafe/jev-1.14"
 

@@ -81,7 +81,7 @@ docker run -d --name backend -p 127.0.0.1:8000:8000 -v backend-data:/app/data ki
 | `FRONTEND_PORT` | `8501` | Host port of the app in Compose |
 | `BACKEND_URL` | `http://localhost:8000` | Where the Vite dev server proxies `/api` (local development only) |
 | `AI_SERVICE_URL` | `http://localhost:8001` (Compose: `http://ai-service:8001`) | Where the backend reaches the AI service |
-| `AI_MODEL` | `test` | Model of the AI service. `test` = TestModel (no key, no network); a real run uses e.g. `openrouter:z-ai/glm-5.3-flash` |
+| `AI_MODEL` | `test` | Model of the AI service. `test` = TestModel (no key, no network); a real run uses e.g. `openrouter:meta/muse-ember-1.1` |
 | `OPENROUTER_API_KEY` | empty | Only for a real OpenRouter model; keep it in the git-ignored `.env` |
 | `JOB_WORKERS` | `2` | Number of background job worker threads in the backend |
 | `JOB_QUEUE_MAX` | `20` | Maximum queued jobs before `POST` returns `429` |
@@ -215,6 +215,7 @@ Each guard below was removed once to confirm that a test fails without it.
 | Streamed AI progress events are throttled by character and time thresholds and count reasoning deltas so long thinking chains never hit read timeouts (`ai-service/app/run_events.py` `ProgressThrottle`, `received_chars`; emitting every delta and dropping `ThinkingPart` were tried) | `test_progress_throttle.py` (`test_throttle_emits_first_chunk_then_by_char_threshold_and_flush`, `test_long_offline_template_stream_bounds_progress_events`, `test_received_chars_counts_thinking_parts_and_deltas`) |
 | Mock exam generation uses prompted JSON output, counts every schema and validator retry once, and maps `OutputTokenLimitExceeded` to `validation` so one oversized question drops cleanly instead of aborting the exam (`ai-service/app/agents/exam_generate.py`, `ai-service/app/run_events.py`) | `test_exam_generate_prompted.py` (`test_non_json_output_is_one_retry`, `test_validator_retry_is_counted_once`, `test_output_token_limit_is_validation_failure`) |
 | Offline evals fail on below-threshold metrics, errored or stale recordings, extra leaves, ungrounded questions, and mismatched lecture citations (`evals/runner.py`, `evals/scoring_exam.py`, `evals/transport.py`; removing each guard was tried) | `evals/tests/` (`test_runner.py`, `test_scoring_exam.py`, `test_transport.py`) and `scripts/run_evals.sh` in `scripts/check_all.sh` |
+| Hebrew eval scoring rejects Arabic, CJK and Cyrillic script leaks even when Hebrew letter share is over 40% (`evals/scoring.py` `has_foreign_script`; bypassing it in `is_hebrew_text` was tried) | `evals/tests/test_scoring.py` (`test_hebrew_text`, `test_has_foreign_script_flags_arabic_cjk_and_cyrillic_only`) |
 | No StrEnum, and no constant with the same name and value, is defined in two services: one side imports it (Code standard 3; the ai-service copy of `LIST_SEPARATOR` was tried) | `scripts/tests/test_single_source.py` |
 | Claude Code hooks: wrong check commands are blocked, a gate or standard edit asks the owner, the edited file is linted, and a turn cannot end on failing fast checks (`.claude/hooks/`) | `test_guard_tool_use.py`; the pre-commit hook exits 1 on a failing fast check |
 
@@ -341,33 +342,33 @@ Browser (http://localhost:8501), with what the user sees:
 The evaluation suite runs the real backend pipelines (`ask_lecture`, `extract_template`, `generate_mock_exam`) on fresh migrated SQLite databases over the committed synthetic and anonymized datasets (`algorithms-1` and `eass`, 19 cases total). Offline mode replays committed live recordings with no API key and no network calls, and runs in CI through `scripts/check_all.sh`.
 
 ```bash
-scripts/run_evals.sh                                      # offline replay (CI runs this)
-scripts/run_evals.sh --mode live --model z-ai/glm-5.3-flash  # score a live AI service
+scripts/run_evals.sh                                       # offline replay (CI runs this)
+scripts/run_evals.sh --mode live --model meta/muse-ember-1.1  # score a live AI service
 ```
 
 ### Recorded results (2026-12-16)
 
-Retrieval used `baai/bge-m3` embeddings and `typesafe/jev-1.14` reranking. `ask` and `template` were recorded on `z-ai/glm-5.3-flash`; `mock_exam` was recorded on `deepseek/deepseek-v4.1-flash-1214` (on the same exam, `z-ai/glm-5.3-flash` passed Q1-Q3 for `completion_rate` 0.75 and dropped Q4's 4-solver bundle; `deepseek/deepseek-v4.1-flash-1214` passed 4/4 questions and 6/6 solvers with zero course-specific prompt hints). Offline replay reproduces every score below in about 1 s.
+Retrieval used `baai/bge-m3` embeddings and `typesafe/jev-1.14` reranking. All three suites (`ask`, `template` and `mock_exam`) were recorded live on a single model, `meta/muse-ember-1.1`, chosen after the 7-model OpenRouter benchmark in [docs/benchmarks/2026-12-16-openrouter-model-eval.md](docs/benchmarks/2026-12-16-openrouter-model-eval.md) (replacing the earlier `z-ai/glm-5.3-flash` + `deepseek/deepseek-v4.1-flash-1214` split: faster across every suite, lower cost and zero foreign-script leaks). Offline replay reproduces every score below in about 1 s.
 
 | Suite | Model | Cases | Metric | Score | Threshold | Result | Live elapsed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ask` | `z-ai/glm-5.3-flash` | 16 | `support_accuracy` | 0.94 | 0.80 | pass | 92.8 s |
-| `ask` | `z-ai/glm-5.3-flash` | 10 | `citation_validity` | 0.90 | 0.90 | pass | 92.8 s |
-| `ask` | `z-ai/glm-5.3-flash` | 6 | `refusal_cleanliness` | 1.00 | 1.00 | pass | 92.8 s |
-| `ask` | `z-ai/glm-5.3-flash` | 10 | `retrieval_hit_rate` | 1.00 | 0.80 | pass | 92.8 s |
-| `ask` | `z-ai/glm-5.3-flash` | 16 | `hebrew_rate` | 1.00 | 0.90 | pass | 92.8 s |
-| `template` | `z-ai/glm-5.3-flash` | 2 | `question_count_match` | 1.00 | 1.00 | pass | 25.5 s |
-| `template` | `z-ai/glm-5.3-flash` | 2 | `points_and_cap_match` | 1.00 | 1.00 | pass | 25.5 s |
-| `template` | `z-ai/glm-5.3-flash` | 2 | `choose_k_match` | 1.00 | 1.00 | pass | 25.5 s |
-| `template` | `z-ai/glm-5.3-flash` | 2 | `shared_stimulus_match` | 1.00 | 1.00 | pass | 25.5 s |
-| `template` | `z-ai/glm-5.3-flash` | 2 | `answer_type_accuracy` | 1.00 | 0.90 | pass | 25.5 s |
-| `template` | `z-ai/glm-5.3-flash` | 2 | `solver_kind_recall` | 1.00 | 0.80 | pass | 25.5 s |
-| `mock_exam` | `deepseek/deepseek-v4.1-flash-1214` | 1 | `completion_rate` | 1.00 | 0.75 | pass | 213.5 s |
-| `mock_exam` | `deepseek/deepseek-v4.1-flash-1214` | 1 | `structure_match` | 1.00 | 1.00 | pass | 213.5 s |
-| `mock_exam` | `deepseek/deepseek-v4.1-flash-1214` | 1 | `solver_verified_rate` | 1.00 | 0.80 | pass | 213.5 s |
-| `mock_exam` | `deepseek/deepseek-v4.1-flash-1214` | 1 | `grounding_rate` | 1.00 | 0.90 | pass | 213.5 s |
-| `mock_exam` | `deepseek/deepseek-v4.1-flash-1214` | 1 | `no_copy_pass_rate` | 1.00 | 1.00 | pass | 213.5 s |
-| `mock_exam` | `deepseek/deepseek-v4.1-flash-1214` | 1 | `hebrew_rate` | 1.00 | 0.90 | pass | 213.5 s |
+| `ask` | `meta/muse-ember-1.1` | 16 | `support_accuracy` | 1.00 | 0.80 | pass | 69.6 s |
+| `ask` | `meta/muse-ember-1.1` | 10 | `citation_validity` | 1.00 | 0.90 | pass | 69.6 s |
+| `ask` | `meta/muse-ember-1.1` | 6 | `refusal_cleanliness` | 1.00 | 1.00 | pass | 69.6 s |
+| `ask` | `meta/muse-ember-1.1` | 10 | `retrieval_hit_rate` | 1.00 | 0.80 | pass | 69.6 s |
+| `ask` | `meta/muse-ember-1.1` | 16 | `hebrew_rate` | 1.00 | 0.90 | pass | 69.6 s |
+| `template` | `meta/muse-ember-1.1` | 2 | `question_count_match` | 1.00 | 1.00 | pass | 9.9 s |
+| `template` | `meta/muse-ember-1.1` | 2 | `points_and_cap_match` | 1.00 | 1.00 | pass | 9.9 s |
+| `template` | `meta/muse-ember-1.1` | 2 | `choose_k_match` | 1.00 | 1.00 | pass | 9.9 s |
+| `template` | `meta/muse-ember-1.1` | 2 | `shared_stimulus_match` | 1.00 | 1.00 | pass | 9.9 s |
+| `template` | `meta/muse-ember-1.1` | 2 | `answer_type_accuracy` | 1.00 | 0.90 | pass | 9.9 s |
+| `template` | `meta/muse-ember-1.1` | 2 | `solver_kind_recall` | 1.00 | 0.80 | pass | 9.9 s |
+| `mock_exam` | `meta/muse-ember-1.1` | 1 | `completion_rate` | 1.00 | 0.75 | pass | 55.5 s |
+| `mock_exam` | `meta/muse-ember-1.1` | 1 | `structure_match` | 1.00 | 1.00 | pass | 55.5 s |
+| `mock_exam` | `meta/muse-ember-1.1` | 1 | `solver_verified_rate` | 1.00 | 0.80 | pass | 55.5 s |
+| `mock_exam` | `meta/muse-ember-1.1` | 1 | `grounding_rate` | 1.00 | 0.90 | pass | 55.5 s |
+| `mock_exam` | `meta/muse-ember-1.1` | 1 | `no_copy_pass_rate` | 1.00 | 1.00 | pass | 55.5 s |
+| `mock_exam` | `meta/muse-ember-1.1` | 1 | `hebrew_rate` | 1.00 | 0.90 | pass | 55.5 s |
 
 ## Repository layout
 
