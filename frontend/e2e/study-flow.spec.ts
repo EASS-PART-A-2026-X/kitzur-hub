@@ -86,7 +86,7 @@ test("the seeded course can be practised and an answer is graded", async ({ page
 
   await page.getByRole("group", { name: "אפשרויות תשובה" }).getByRole("button").first().click();
   await page.getByRole("button", { name: "בדיקה", exact: true }).click();
-  await expect(page.getByText(/תשובה נכונה!|לא מדויק/)).toBeVisible();
+  await expect(page.getByText(/תשובה נכונה!|לא מדויק|קיבלתם \d+ מתוך \d+ נקודות/)).toBeVisible();
   await expect(page.getByRole("button", { name: /לשאלה הבאה|לסיכום/ })).toBeVisible();
 });
 
