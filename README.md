@@ -169,7 +169,7 @@ Each guard below was removed once to confirm that a test fails without it.
 | Only spent output retries are `validation`; other model faults are `provider` (`ai-service/app/main.py`) | `test_lecture_answer.py` (`test_filtered_or_garbled_response_is_a_provider_error`) |
 | Short Hebrew words match whole words only, and the window centres on the rarest words (`search.py`) | `test_search.py` |
 | SSE reopen waits double after each failure (`useAskLecture.ts`); a 409 shows "still in progress" (`AskPage.tsx`) | `ask-lecture.test.tsx` |
-| Compose and the settings classes use the same environment names (`app/settings.py` in both services) | `test_settings.py` (backend and AI service) |
+| Compose and the settings classes use the same environment names, and `EXAM_AI_MODEL` stays offline whenever `AI_MODEL=test` (`app/settings.py` in both services; removing the offline guard was tried) | `test_settings.py` (backend and AI service, including `test_resolved_exam_model_respects_offline_and_override`) |
 | The search refactor keeps the same hits in the same order (`app/search/`) | `test_search_ranking.py` (digest of each golden query) |
 | Prompt texts are unchanged byte for byte (`ai-service/app/prompts.py`) | `test_prompts.py` |
 | A `Select` value that is not a known enum value is ignored (`lib/guards.ts`) | `guards.test.ts` |

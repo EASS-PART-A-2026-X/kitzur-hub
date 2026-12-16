@@ -31,14 +31,15 @@ class SolveAgentDeps:
     on_retry: Callable[[str], None]
 
 
+_EXAM_MODEL = get_settings().resolved_exam_model()
 solve_agent = Agent(
-    offline_model(offline_solve_args),
+    offline_model(offline_solve_args, _EXAM_MODEL),
     deps_type=SolveAgentDeps,
     output_type=SolvePartsDraft,
     instructions=exam_prompts.SOLVE_INSTRUCTIONS,
     retries=SOLVE_RETRIES,
     defer_model_check=True,
-    model_settings=build_model_settings(get_settings().ai_model, EXAM_SOLVE_MAX_TOKENS),
+    model_settings=build_model_settings(_EXAM_MODEL, EXAM_SOLVE_MAX_TOKENS),
 )
 
 

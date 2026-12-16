@@ -262,7 +262,8 @@ async def checked_run_events[D, O](
         NDJSON lines: ``started``, ``progress`` and ``validator_retry`` events, then ``result``
         or ``error`` (``code="validation"`` once the retries are used up).
     """
-    yield line(Started(model=get_settings().ai_model))
+    model_name = agent.model if isinstance(agent.model, str) else get_settings().ai_model
+    yield line(Started(model=model_name))
     progress = ProgressThrottle()
     output: O | None = None
     try:

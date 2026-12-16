@@ -42,14 +42,15 @@ class GenerateAgentDeps:
 # OpenRouter GLM models the nested dict of discriminated unions (solver_bundles) made the model
 # double-encode it as a JSON string inside the tool arguments and burn the whole token budget
 # reasoning; as prompted text the same draft came back in one try.
+_EXAM_MODEL = get_settings().resolved_exam_model()
 generate_agent = Agent(
-    offline_model(offline_generate_args),
+    offline_model(offline_generate_args, _EXAM_MODEL),
     deps_type=GenerateAgentDeps,
     output_type=PromptedOutput(GeneratedQuestionDraft),
     instructions=exam_prompts.GENERATE_INSTRUCTIONS,
     retries=GENERATE_RETRIES,
     defer_model_check=True,
-    model_settings=build_model_settings(get_settings().ai_model, EXAM_GENERATE_MAX_TOKENS),
+    model_settings=build_model_settings(_EXAM_MODEL, EXAM_GENERATE_MAX_TOKENS),
 )
 
 

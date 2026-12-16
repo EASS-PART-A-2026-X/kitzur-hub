@@ -40,6 +40,7 @@ services:
       dockerfile: ai-service/Dockerfile
     environment:
       AI_MODEL: ${AI_MODEL:-test}
+      EXAM_AI_MODEL: ${EXAM_AI_MODEL:-deepseek/deepseek-v4.1-flash-1214}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-baai/bge-m3}
       RERANK_ENABLED: ${RERANK_ENABLED:-true}

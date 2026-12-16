@@ -126,21 +126,25 @@ async def chunked_call(args: str, info: AgentInfo) -> AsyncIterator[str | DeltaT
         yield {0: DeltaToolCall(json_args=chunk)}
 
 
-def offline_model(build_args: Callable[[list[ModelMessage]], str]) -> Model | str:
-    """Return the configured model, or a keyless function model when ``AI_MODEL`` is offline.
+def offline_model(
+    build_args: Callable[[list[ModelMessage]], str], model: str | None = None
+) -> Model | str:
+    """Return the configured model, or a keyless function model when offline.
 
     Developer note: ``TestModel`` fills every string with "a", which no validator here accepts,
     so the keyless demo returns real arguments instead, as an output tool call or as text.
 
     Args:
         build_args: Builds the output tool arguments, as a JSON object string, from the messages.
+        model: Optional model override (defaults to ``get_settings().ai_model``).
 
     Returns:
         A ``FunctionModel`` that returns the output once (streamed in chunks), or the
         configured model name.
     """
-    if get_settings().ai_model != OFFLINE_MODEL:
-        return get_settings().ai_model
+    chosen = get_settings().ai_model if model is None else model
+    if chosen != OFFLINE_MODEL:
+        return chosen
 
     def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         """Answer a non-streamed request with a single output tool call or text part."""
