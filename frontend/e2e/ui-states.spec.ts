@@ -319,3 +319,10 @@ test("an AI outage on a question shows the AI unavailable message", async ({ pag
   await page.getByRole("button", { name: "שאלו" }).click();
   await expect(page.getByText("שירות ה-AI לא זמין כרגע. נסו שוב מאוחר יותר.")).toBeVisible();
 });
+
+test("a typed question takes its direction from its own text", async ({ page }) => {
+  await page.goto("/courses/1/ask");
+  const question = page.getByLabel(/השאלה שלך/);
+  await question.fill("מה ההבדל בין BFS ל-DFS?");
+  await expect(question).toHaveCSS("unicode-bidi", "plaintext");
+});
