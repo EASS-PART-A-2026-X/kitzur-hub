@@ -3,7 +3,8 @@
 Exit code 2 sends stderr back to Claude as a tool error, so a breach is fixed while the file is
 still in context instead of being found in review. Runs only the fast, per-file checks:
 Ruff and the Python standards script for ``.py``, Biome (rules and GritQL plugins) for frontend
-files, the docs reference check for docs, and the em dash rule for every text file.
+files, the docs reference check for docs, the agent config check for agent instruction files, and
+the em dash rule for every text file.
 """
 
 import json
@@ -32,6 +33,8 @@ DOCS = (
     "docs/plan.md",
 )
 PY = ".py"
+AGENT_FILES = ("AGENTS.md", "CLAUDE.md")
+AGENT_DIRS = (".claude/commands/", ".claude/skills/", ".claude/agents/")
 
 
 def run(cwd: Path, *command: str) -> str:
@@ -73,6 +76,8 @@ def checks_for(rel: str) -> list[str]:
         failures.append(run(ROOT / FRONTEND, str(biome), "check", str(path)))
     if rel in DOCS:
         failures.append(run(ROOT, "python3", "scripts/check_doc_refs.py", rel))
+    if rel.endswith(AGENT_FILES) or rel.startswith(AGENT_DIRS):
+        failures.append(run(ROOT, "python3", "scripts/check_agent_config.py"))
     text = path.read_text(encoding="utf-8", errors="ignore") if path.is_file() else ""
     lines = text.splitlines()
     dashes = [f"{rel}:{n}: em dash" for n, line in enumerate(lines, 1) if EM_DASH in line]

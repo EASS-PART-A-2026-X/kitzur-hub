@@ -17,13 +17,21 @@
       "Bash(python3 scripts/progress.py:*)",
       "Bash(python3 scripts/check_no_em_dash.py:*)",
       "Bash(scripts/check_all.sh:*)",
+      "Bash(python3 scripts/check_agent_config.py:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)"
     ],
     "deny": [
       "Read(./private/**)",
-      "Read(./.env)"
+      "Read(./.env)",
+      "Read(./docs/progress.json)",
+      "Read(./docs/progress.html)",
+      "Read(./frontend/openapi.json)",
+      "Read(./frontend/package-lock.json)",
+      "Read(./backend/uv.lock)",
+      "Read(./ai-service/uv.lock)",
+      "Read(./contracts/uv.lock)"
     ]
   },
   "hooks": {
