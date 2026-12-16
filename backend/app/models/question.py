@@ -2,6 +2,7 @@
 
 from typing import Self
 
+from kitzur_contracts.enums import QuestionSource
 from kitzur_contracts.limits import (
     MAX_PARTS,
     MAX_STIMULI,
@@ -21,13 +22,15 @@ from kitzur_contracts.questions import (
 from kitzur_contracts.stimuli import Stimulus
 from pydantic import TypeAdapter, model_validator
 from sqlalchemy import Column
-from sqlmodel import Field, Relationship, SQLModel
+from sqlmodel import AutoString, Field, Relationship, SQLModel
 
 from app.models.attempt import Attempt
 from app.models.common import STRICT, TypedJson
 
 STIMULI = TypeAdapter(list[Stimulus])
 PARTS = TypeAdapter(list[PartSpec])
+# Longest QuestionSource value plus room to grow without a migration.
+QUESTION_SOURCE_LENGTH = 40
 
 
 class QuestionBase(SQLModel):
@@ -64,6 +67,10 @@ class Question(QuestionBase, table=True):
     stimuli: list[Stimulus] = Field(sa_column=Column(TypedJson(STIMULI), nullable=False))
     parts: list[PartSpec] = Field(sa_column=Column(TypedJson(PARTS), nullable=False))
     source_quote: str | None = Field(default=None, max_length=SOURCE_QUOTE_MAX)
+    # Set by the server only: a lecture re-run replaces its own cards and nothing else.
+    source: QuestionSource = Field(
+        default=QuestionSource.MANUAL, sa_type=AutoString(length=QUESTION_SOURCE_LENGTH)
+    )
     attempts: list[Attempt] = Relationship(cascade_delete=True)
 
 
@@ -103,6 +110,7 @@ class QuestionOut(QuestionBase):
     course_id: int
     points: float
     choice_mode: ChoiceMode
+    source: QuestionSource
     attempt_count: int = 0
 
 
@@ -137,6 +145,7 @@ def _common(question: Question, attempt_count: int) -> dict[str, object]:
         "shared_stimulus_from_id": question.shared_stimulus_from_id,
         "points": question.points,
         "choice_mode": choice_mode(question.choose_k),
+        "source": question.source,
         "attempt_count": attempt_count,
     }
 

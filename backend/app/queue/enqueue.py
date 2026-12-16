@@ -20,6 +20,9 @@ from app.queue.settings import Clock, QueueSettings
 from app.queue.transitions import append_events
 from app.settings import SQLITE_DIALECT
 
+# The job input key that names a lecture, for one active job per lecture.
+LECTURE_KEY = "lecture_id"
+
 
 @dataclass(frozen=True)
 class JobRequest:
@@ -31,12 +34,15 @@ class JobRequest:
         course_id: Optional owning course id.
         one_per_course: Refuse when the course already has a queued or running job of
             this kind, checked under the same write lock as the insert.
+        one_per_lecture: Refuse when a queued or running job of this kind already has the
+            same ``lecture_id`` in its input, checked under the same write lock.
     """
 
     kind: JobKind
     input: BaseModel
     course_id: int | None = None
     one_per_course: bool = False
+    one_per_lecture: int | None = None
 
 
 def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock: Clock) -> Job:
@@ -57,7 +63,7 @@ def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock:
     Raises:
         QueueFull: If ``QUEUED`` jobs already meet or exceed ``settings.queue_max``.
         JobActive: If ``request.one_per_course`` and the course already has an active job
-            of that kind.
+            of that kind, or ``request.one_per_lecture`` and that lecture has one.
     """
     kind, course_id = request.kind, request.course_id
     now = clock()
@@ -86,6 +92,13 @@ def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock:
                     messages.COURSE_JOB_ACTIVE.format(course_id=course_id, kind=kind), kind
                 )
 
+        lecture_id = request.one_per_lecture
+        if lecture_id is not None and active_lecture_job(session, kind, lecture_id) is not None:
+            session.rollback()
+            raise JobActive(
+                messages.LECTURE_JOB_ACTIVE.format(lecture_id=lecture_id, kind=kind), kind
+            )
+
         job = Job(
             kind=kind,
             course_id=course_id,
@@ -99,6 +112,28 @@ def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock:
         session.commit()
         session.refresh(job)
         return job
+
+
+def active_lecture_job(session: Session, kind: JobKind, lecture_id: int) -> int | None:
+    """Return the id of a queued or running job of ``kind`` whose input names the lecture.
+
+    Args:
+        session: Open session.
+        kind: The job kind.
+        lecture_id: The lecture named by the job input.
+
+    Returns:
+        The oldest such job's id, or None.
+    """
+    return session.exec(
+        select(Job.id)
+        .where(
+            Job.kind == kind,
+            col(Job.status).in_([JobStatus.QUEUED, JobStatus.RUNNING]),
+            col(Job.input)[LECTURE_KEY].as_integer() == lecture_id,
+        )
+        .order_by(col(Job.id))
+    ).first()
 
 
 def claim(engine: Engine, worker: str, settings: QueueSettings, clock: Clock) -> Lease | None:

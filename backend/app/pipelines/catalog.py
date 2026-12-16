@@ -4,6 +4,7 @@ from app.models.job import JobKind
 from app.pipelines.ask_lecture import ask_lecture
 from app.pipelines.extract_template import extract_template
 from app.pipelines.general_answer import general_answer
+from app.pipelines.lecture_analysis.pipeline import analyze_lecture
 from app.pipelines.mock_exam.pipeline import generate_mock_exam
 from app.pipelines.registry import Pipeline
 
@@ -12,6 +13,8 @@ from app.pipelines.registry import Pipeline
 PIPELINE_TIMEOUT_SECONDS = 120
 # A mock exam writes several questions, each up to three generations and a second solve.
 MOCK_EXAM_PIPELINE_TIMEOUT_SECONDS = 300
+# Radar, up to a dozen chunk summaries plus a merge, and the cards: one stream each.
+LECTURE_ANALYSIS_TIMEOUT_SECONDS = 600
 
 PIPELINES: dict[JobKind, Pipeline] = {
     JobKind.GENERAL_ANSWER: Pipeline(
@@ -25,5 +28,8 @@ PIPELINES: dict[JobKind, Pipeline] = {
     ),
     JobKind.GENERATE_MOCK_EXAM: Pipeline(
         run=generate_mock_exam, retry_safe=True, timeout_seconds=MOCK_EXAM_PIPELINE_TIMEOUT_SECONDS
+    ),
+    JobKind.ANALYZE_LECTURE: Pipeline(
+        run=analyze_lecture, retry_safe=True, timeout_seconds=LECTURE_ANALYSIS_TIMEOUT_SECONDS
     ),
 }

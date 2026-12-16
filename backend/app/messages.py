@@ -14,6 +14,7 @@ JOB_ACTIVE = "A job of this kind is already in progress for this course"
 JOB_ACTIVE_QUESTION = "A question in this course is still in progress"
 JOB_ACTIVE_TEMPLATE = "Template extraction for this course is already in progress"
 JOB_ACTIVE_MOCK_EXAM = "A mock exam for this course is already being generated"
+JOB_ACTIVE_LECTURE_ANALYSIS = "This lecture is already being analyzed"
 AI_UNAVAILABLE = "AI service unavailable"
 
 # AI service client
@@ -62,6 +63,7 @@ TEMPLATE_NEEDS_PAST_EXAM = "Upload a past exam to this course before extracting 
 # Job queue internals (logged, not shown to users)
 QUEUE_FULL_INTERNAL = "Job queue is full"
 COURSE_JOB_ACTIVE = "Course {course_id} already has an active {kind} job"
+LECTURE_JOB_ACTIVE = "Lecture {lecture_id} already has an active {kind} job"
 CLAIMED_ROW_UNSAVED = "Claimed job row has no id or start time"
 LEASE_LOST = "Lost lease on job {job_id}"
 COMPLETION_WITHOUT_FINAL = "Job {job_id} completed without a final event"
@@ -197,3 +199,13 @@ PRACTICE_TOO_MANY_STIMULI = (
     "This part shows {count} stimuli; a practice question holds at most {limit}"
 )
 MOCK_EXAM_UNKNOWN_PART = "Question {question_id} has no top-level part {part_id!r}"
+
+# Lecture analysis (stage 3.10a): shown as 422 details or stored as the failed job's error
+LECTURE_NO_SEGMENTS = "Lecture {lecture_id} has no transcript to analyze"
+LECTURE_JOB_NO_LECTURE = "Lecture {lecture_id} no longer exists"
+LECTURE_TOO_LONG = "The lecture needs {chunks} summary chunks; at most {limit} are supported"
+SUMMARY_NOT_GROUNDED = "No summary section quotes its transcript segment word for word"
+CARDS_NOT_GROUNDED = "No practice card is valid and quotes its transcript segment word for word"
+SEED_ANALYSIS_UNGROUNDED = (
+    "Seed analysis of {lecture!r} has an item that does not quote its segment"
+)

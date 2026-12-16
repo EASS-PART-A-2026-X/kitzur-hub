@@ -5,18 +5,29 @@ from datetime import date, datetime
 from pathlib import Path
 
 from kitzur_contracts.enums import ExamTerm
+from kitzur_contracts.lecture_analysis import (
+    LectureSummaryDraft,
+    PracticeCardDraft,
+    RadarHitDraft,
+)
 from kitzur_contracts.templates import ExamTemplateSpec
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Engine
 from sqlmodel import Session, select
 
+from app import messages
 from app.importers import build_lecture
 from app.materials import extract_plain, text_sha256
 from app.models.common import saved_id
 from app.models.course import Course, CourseCreate
 from app.models.exam_template import ExamTemplate
+from app.models.lecture import Lecture
 from app.models.material import Material, MaterialKind
 from app.models.question import QuestionCreate
 from app.models.task import Task, TaskCreate, TaskKind
+from app.pipelines.lecture_analysis.grounding import grounded_cards, grounded_draft, grounded_hits
+from app.pipelines.lecture_analysis.save import LectureAnalysis, write_analysis
+from app.pipelines.lecture_analysis.sources import LectureSnapshot
 from app.question_build import build_question
 from app.queue.settings import utcnow
 
@@ -73,6 +84,23 @@ ALG_EXAM = "alg-2026-sem-b-moed-a.txt"
 ALG_EXAM_YEAR = 2026
 ALG_EXAM_TERM = ExamTerm.SEM_B_MOED_A
 ALG_TEMPLATE = ALG_DIR / "alg-template.json"
+# A ready analysis of Lecture 1 only, so the radar shows at once and Lectures 2 and 3 stay
+# for a live "Analyze" click.
+ALG_ANALYSIS = ALG_DIR / "alg-lecture-01.analysis.json"
+
+
+class SeedDataInvalid(RuntimeError):
+    """A seed file breaks a rule the app enforces on AI output."""
+
+
+class SeedAnalysis(BaseModel):
+    """A pre-made lecture analysis in the AI service's draft shapes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    summary: LectureSummaryDraft
+    radar_hits: list[RadarHitDraft]
+    cards: list[PracticeCardDraft]
 
 
 def _seed_eass(session: Session) -> None:
@@ -98,8 +126,38 @@ def _seed_eass(session: Session) -> None:
         session.add(Task.model_validate(task, update={"course_id": course.id}))
 
 
+def _seed_analysis(session: Session, course: Course, lecture: Lecture) -> None:
+    """Save the ready analysis of one lecture through the pipeline's own checks and writer.
+
+    Raises:
+        SeedDataInvalid: An item does not quote its transcript segment word for word.
+    """
+    data = SeedAnalysis.model_validate_json(ALG_ANALYSIS.read_text(encoding="utf-8"))
+    snapshot = LectureSnapshot(
+        lecture_id=saved_id(lecture.id, "lecture"),
+        course_id=lecture.course_id,
+        course_name=course.name,
+        title=lecture.title,
+        segments=lecture.segments,
+    )
+    segments = snapshot.segments
+    summary = grounded_draft(segments, data.summary)
+    hits = grounded_hits(segments, data.radar_hits, set(range(len(segments))))
+    cards = grounded_cards(snapshot.lecture_id, segments, data.cards)
+    if (
+        summary is None
+        or len(summary.sections) != len(data.summary.sections)
+        or len(hits) != len(data.radar_hits)
+        or len(cards) != len(data.cards)
+    ):
+        raise SeedDataInvalid(messages.SEED_ANALYSIS_UNGROUNDED.format(lecture=lecture.title))
+    write_analysis(
+        session, snapshot, LectureAnalysis(summary=summary, hits=hits, cards=cards), utcnow()
+    )
+
+
 def _seed_algorithms(session: Session) -> None:
-    """Add the synthetic Algorithms 1 course, its past exam and its confirmed exam template.
+    """Add the synthetic Algorithms 1 course, its past exam, template and Lecture 1 analysis.
 
     Args:
         session: Open session; the caller commits.
@@ -108,9 +166,12 @@ def _seed_algorithms(session: Session) -> None:
     session.add(course)
     session.flush()  # assigns course.id for the rows below
     course_id = saved_id(course.id, "course")
-    session.add_all(
+    lectures = [
         build_lecture(course_id, name, (ALG_DIR / name).read_bytes()) for name in ALG_LECTURES
-    )
+    ]
+    session.add_all(lectures)
+    session.flush()  # assigns lecture ids for the analysis below
+    _seed_analysis(session, course, lectures[0])
     now = utcnow()
     text = extract_plain((ALG_DIR / ALG_EXAM).read_bytes()).text
     exam = Material(
