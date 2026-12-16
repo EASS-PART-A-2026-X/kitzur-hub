@@ -5,11 +5,12 @@ from pathlib import Path
 from pydantic import BaseModel, TypeAdapter
 
 from evals import ROOT, messages
-from evals.types import UTF8, CourseSpec
+from evals.types import UTF8, CourseSpec, RadarCase
 
 DATASETS = ROOT / "evals" / "datasets"
 RECORDINGS = ROOT / "evals" / "recordings"
 COURSE_FILE = "course.json"
+RADAR_CASES_FILE = "radar_cases.json"
 
 
 class UnknownCourse(ValueError):
@@ -56,3 +57,8 @@ def load_cases[M: BaseModel](course: CourseSpec, file: str, model: type[M]) -> l
     if not path.is_file():
         return []
     return TypeAdapter(list[model]).validate_json(path.read_text(UTF8))
+
+
+def load_radar_cases(course: CourseSpec) -> list[RadarCase]:
+    """Read a course's radar cases; a course without the file has none."""
+    return load_cases(course, RADAR_CASES_FILE, RadarCase)
