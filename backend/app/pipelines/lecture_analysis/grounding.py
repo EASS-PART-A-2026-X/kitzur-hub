@@ -7,6 +7,7 @@ dropped; the kept quote is the normalized one, never the model's paraphrase.
 
 from kitzur_contracts.lecture_analysis import (
     LectureSummaryDraft,
+    LectureTaskDraft,
     PracticeCardDraft,
     RadarHitDraft,
     SummarySection,
@@ -143,3 +144,31 @@ def grounded_cards(
             continue
         bodies.append(body)
     return bodies
+
+
+def grounded_tasks(
+    segments: list[Segment], tasks: list[LectureTaskDraft], sent: set[int]
+) -> list[LectureTaskDraft]:
+    """Keep extracted tasks quoting a sent segment word for word, deduplicated by title.
+
+    Args:
+        segments: The lecture's transcript.
+        tasks: The AI's extracted tasks.
+        sent: Indices of the candidate segments sent to the task extractor.
+
+    Returns:
+        Grounded tasks in order, with normalized quotes and unique case-folded titles.
+    """
+    kept: list[LectureTaskDraft] = []
+    seen_titles: set[str] = set()
+    for task in tasks:
+        quote = (
+            quote_at(segments, task.segment_index, task.quote)
+            if task.segment_index in sent
+            else None
+        )
+        key = " ".join(task.title.casefold().split())
+        if quote is not None and key not in seen_titles:
+            seen_titles.add(key)
+            kept.append(task.model_copy(update={"quote": quote}))
+    return kept

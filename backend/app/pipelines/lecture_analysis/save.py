@@ -1,10 +1,10 @@
 """Save a lecture analysis inside the job's completing transaction (also used by the seed)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from kitzur_contracts.enums import QuestionSource
-from kitzur_contracts.lecture_analysis import LectureSummaryDraft, RadarHitDraft
+from kitzur_contracts.lecture_analysis import LectureSummaryDraft, LectureTaskDraft, RadarHitDraft
 from sqlalchemy import delete, exists
 from sqlmodel import Session, col, select
 
@@ -13,6 +13,7 @@ from app.job_payloads import AnalyzeLectureResult
 from app.models.attempt import Attempt
 from app.models.lecture_analysis import LectureSummary, RadarHit
 from app.models.question import Question, QuestionCreate
+from app.models.task import Task, TaskOrigin, TaskStatus
 from app.pipelines.lecture_analysis.grounding import grounded_sections
 from app.pipelines.lecture_analysis.sources import LectureSnapshot
 from app.pipelines.registry import Context
@@ -28,11 +29,13 @@ class LectureAnalysis:
         summary: The grounded summary.
         hits: The grounded radar hits.
         cards: The grounded practice question bodies.
+        tasks: The grounded student tasks extracted from the lecture.
     """
 
     summary: LectureSummaryDraft
     hits: list[RadarHitDraft]
     cards: list[QuestionCreate]
+    tasks: list[LectureTaskDraft] = field(default_factory=list)
 
 
 def _replace_cards(session: Session, lecture: LectureSnapshot, cards: list[QuestionCreate]) -> None:
@@ -56,6 +59,49 @@ def _replace_cards(session: Session, lecture: LectureSnapshot, cards: list[Quest
         row = build_question(session, lecture.course_id, body)
         row.source = QuestionSource.LECTURE_PIPELINE
         session.add(row)
+
+
+def _replace_tasks(
+    session: Session, lecture: LectureSnapshot, tasks: list[LectureTaskDraft]
+) -> int:
+    """Replace untouched auto-extracted tasks for this lecture, keeping started/done ones.
+
+    Developer note: tasks already moved to ``doing`` or ``done`` (and all manual/syllabus tasks)
+    are preserved across re-runs; duplicates matching a preserved task's title are skipped.
+    """
+    existing = session.exec(
+        select(Task).where(
+            Task.lecture_id == lecture.lecture_id,
+            Task.origin == TaskOrigin.LECTURE,
+        )
+    ).all()
+    preserved_titles: set[str] = set()
+    for row in existing:
+        if row.status == TaskStatus.TODO:
+            session.delete(row)
+        else:
+            preserved_titles.add(" ".join(row.title.casefold().split()))
+    added = 0
+    for draft in tasks:
+        if " ".join(draft.title.casefold().split()) in preserved_titles:
+            continue
+        session.add(
+            Task(
+                course_id=lecture.course_id,
+                title=draft.title,
+                kind=draft.kind,
+                due_at=draft.due_at,
+                weight_pct=draft.weight_pct,
+                status=TaskStatus.TODO,
+                origin=TaskOrigin.LECTURE,
+                lecture_id=lecture.lecture_id,
+                segment_index=draft.segment_index,
+                start_sec=lecture.segments[draft.segment_index].start_sec,
+                quote=draft.quote,
+            )
+        )
+        added += 1
+    return added
 
 
 def write_analysis(
@@ -104,12 +150,14 @@ def write_analysis(
         for hit in hits
     )
     _replace_cards(session, lecture, cards)
+    tasks_saved = _replace_tasks(session, lecture, analysis.tasks)
     session.flush()
     return AnalyzeLectureResult(
         lecture_id=lecture.lecture_id,
         sections=len(sections),
         radar_hits=len(hits),
         cards_saved=len(cards),
+        tasks_saved=tasks_saved,
     )
 
 

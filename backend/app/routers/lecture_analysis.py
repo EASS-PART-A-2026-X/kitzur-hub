@@ -22,6 +22,7 @@ from app.models.lecture_analysis import (
     RadarHitPublic,
 )
 from app.models.question import Question
+from app.models.task import Task, TaskPublic
 from app.queue.enqueue import JobRequest, active_lecture_job, enqueue
 from app.radar_weights import course_radar_weights
 from app.search.excerpt import format_time
@@ -110,11 +111,17 @@ def read_analysis(lecture_id: int, session: SessionDep) -> LectureAnalysisPublic
             Question.source == QuestionSource.LECTURE_PIPELINE,
         )
     ).one()
+    lecture_tasks = session.exec(
+        select(Task)
+        .where(Task.lecture_id == lecture_id)
+        .order_by(col(Task.segment_index).is_(None), col(Task.segment_index), col(Task.id))
+    ).all()
     return LectureAnalysisPublic(
         lecture_id=lecture_id,
         summary=None if summary is None else LectureSummaryPublic.model_validate(summary),
         radar_hits=[_hit_public(hit) for hit in hits],
         card_count=cards,
+        tasks=[TaskPublic.model_validate(task) for task in lecture_tasks],
         active_job_id=active_lecture_job(session, JobKind.ANALYZE_LECTURE, lecture_id),
     )
 

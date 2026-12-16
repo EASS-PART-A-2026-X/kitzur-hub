@@ -194,3 +194,7 @@ SUMMARY_CHUNK_MAX = 12
 # Practice cards generated per lecture: concise review without overwhelming Practice.
 LECTURE_CARDS_MIN = 3
 LECTURE_CARDS_MAX = 5
+# Course tasks extracted from one lecture: matches backend Task limits.
+TASK_TITLE_MAX = 200
+TASK_WEIGHT_PCT_MAX = 100
+LECTURE_TASKS_MAX = 10

@@ -106,6 +106,7 @@ class AnalyzeLectureResult(BaseModel):
     sections: int = Field(ge=1)
     radar_hits: int = Field(ge=0)
     cards_saved: int = Field(ge=1)
+    tasks_saved: int = Field(default=0, ge=0)
 
 
 class _JobPublicBase(BaseModel):

@@ -1053,6 +1053,11 @@ export interface components {
             radar_hits: number;
             /** Cards Saved */
             cards_saved: number;
+            /**
+             * Tasks Saved
+             * @default 0
+             */
+            tasks_saved: number;
         };
         /**
          * AnswerMode
@@ -1063,7 +1068,7 @@ export interface components {
          *     pipeline (exam-hint radar, summary, practice cards).
          * @enum {string}
          */
-        AnswerMode: "lecture" | "general" | "template" | "exam_question" | "exam_solve" | "lecture_radar" | "lecture_summary" | "lecture_cards";
+        AnswerMode: "lecture" | "general" | "template" | "exam_question" | "exam_solve" | "lecture_radar" | "lecture_summary" | "lecture_cards" | "lecture_tasks";
         /**
          * AnswerSaved
          * @description The job's answer was saved. The ask pipeline also records its citation counts.
@@ -1255,7 +1260,7 @@ export interface components {
         ChoiceMode: "mandatory" | "choose_k";
         /**
          * ChunkSummarized
-         * @description One chunk of a long lecture was summarized (``index`` counts from 1).
+         * @description One chunk of a lecture was summarized (``index`` counts from 1).
          */
         ChunkSummarized: {
             /**
@@ -1805,7 +1810,7 @@ export interface components {
              */
             at: string;
             /** Data */
-            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["MaterialsLoaded"] | components["schemas"]["TemplateSaved"] | components["schemas"]["ExamPlanBuilt"] | components["schemas"]["QuestionStarted"] | components["schemas"]["QuestionRetried"] | components["schemas"]["QuestionVerified"] | components["schemas"]["QuestionDropped"] | components["schemas"]["MockExamSaved"] | components["schemas"]["RadarScanned"] | components["schemas"]["RadarClassified"] | components["schemas"]["ChunkSummarized"] | components["schemas"]["LectureAnalyzed"] | components["schemas"]["JobFailed"];
+            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["MaterialsLoaded"] | components["schemas"]["TemplateSaved"] | components["schemas"]["ExamPlanBuilt"] | components["schemas"]["QuestionStarted"] | components["schemas"]["QuestionRetried"] | components["schemas"]["QuestionVerified"] | components["schemas"]["QuestionDropped"] | components["schemas"]["MockExamSaved"] | components["schemas"]["RadarScanned"] | components["schemas"]["RadarClassified"] | components["schemas"]["SummaryPlanBuilt"] | components["schemas"]["ChunkSummarized"] | components["schemas"]["TasksExtracted"] | components["schemas"]["LectureAnalyzed"] | components["schemas"]["JobFailed"];
         };
         /**
          * JobFailed
@@ -1870,12 +1875,14 @@ export interface components {
             radar_hits: components["schemas"]["RadarHitPublic"][];
             /** Card Count */
             card_count: number;
+            /** Tasks */
+            tasks?: components["schemas"]["TaskPublic"][];
             /** Active Job Id */
             active_job_id: number | null;
         };
         /**
          * LectureAnalyzed
-         * @description The lecture's summary, radar hits and practice cards were saved.
+         * @description The lecture's summary, radar hits, flashcards and tasks were saved.
          */
         LectureAnalyzed: {
             /**
@@ -1891,6 +1898,11 @@ export interface components {
             radar_hits: number;
             /** Cards Saved */
             cards_saved: number;
+            /**
+             * Tasks Saved
+             * @default 0
+             */
+            tasks_saved: number;
         };
         /**
          * LectureDetail
@@ -2896,6 +2908,21 @@ export interface components {
             indexed: boolean;
         };
         /**
+         * SummaryPlanBuilt
+         * @description The summary pipeline split ``segments`` segments into ``total_chunks`` chunks.
+         */
+        SummaryPlanBuilt: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "summary_plan_built";
+            /** Total Chunks */
+            total_chunks: number;
+            /** Segments */
+            segments: number;
+        };
+        /**
          * SummarySection
          * @description A persisted summary section with the segment's resolved timestamp in seconds.
          */
@@ -2950,7 +2977,7 @@ export interface components {
         };
         /**
          * TaskKind
-         * @description What kind of work a task represents.
+         * @description What kind of work a course task represents.
          * @enum {string}
          */
         TaskKind: "hw" | "exam" | "project" | "quiz" | "other";
@@ -2980,6 +3007,14 @@ export interface components {
             /** Course Id */
             course_id: number;
             origin: components["schemas"]["TaskOrigin"];
+            /** Lecture Id */
+            lecture_id?: number | null;
+            /** Segment Index */
+            segment_index?: number | null;
+            /** Start Sec */
+            start_sec?: number | null;
+            /** Quote */
+            quote?: string | null;
         };
         /**
          * TaskStatus
@@ -3000,6 +3035,21 @@ export interface components {
             /** Weight Pct */
             weight_pct?: number | null;
             status?: components["schemas"]["TaskStatus"] | null;
+        };
+        /**
+         * TasksExtracted
+         * @description The task extraction step scanned ``candidates`` windows and grounded ``tasks`` tasks.
+         */
+        TasksExtracted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "tasks_extracted";
+            /** Candidates */
+            candidates: number;
+            /** Tasks */
+            tasks: number;
         };
         /**
          * TemplatePart

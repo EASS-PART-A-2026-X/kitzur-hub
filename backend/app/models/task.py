@@ -3,25 +3,12 @@
 from enum import StrEnum
 from typing import ClassVar
 
+from kitzur_contracts.enums import TaskKind
+from kitzur_contracts.limits import GROUNDING_QUOTE_MAX, TASK_TITLE_MAX, TASK_WEIGHT_PCT_MAX
 from pydantic import NaiveDatetime
 from sqlmodel import Field, SQLModel
 
 from app.models.common import STRICT, UpdateSchema
-
-# Title limit, shared by Base and Update.
-TITLE_MAX = 200
-# A grade weight is a percentage of the final grade.
-WEIGHT_PCT_MAX = 100
-
-
-class TaskKind(StrEnum):
-    """What kind of work a task represents."""
-
-    HOMEWORK = "hw"
-    EXAM = "exam"
-    PROJECT = "project"
-    QUIZ = "quiz"
-    OTHER = "other"
 
 
 class TaskStatus(StrEnum):
@@ -48,10 +35,10 @@ class TaskBase(SQLModel):
     ("23:59 Israel time"). Input with a UTC offset is rejected rather than guessed.
     """
 
-    title: str = Field(min_length=1, max_length=TITLE_MAX)
+    title: str = Field(min_length=1, max_length=TASK_TITLE_MAX)
     kind: TaskKind = TaskKind.OTHER
     due_at: NaiveDatetime | None = None
-    weight_pct: int | None = Field(default=None, ge=0, le=WEIGHT_PCT_MAX)
+    weight_pct: int | None = Field(default=None, ge=0, le=TASK_WEIGHT_PCT_MAX)
     status: TaskStatus = TaskStatus.TODO
 
 
@@ -61,6 +48,12 @@ class Task(TaskBase, table=True):
     id: int | None = Field(default=None, primary_key=True)
     course_id: int = Field(foreign_key="course.id", index=True, ondelete="CASCADE")
     origin: TaskOrigin = TaskOrigin.MANUAL
+    lecture_id: int | None = Field(
+        default=None, foreign_key="lecture.id", index=True, ondelete="SET NULL"
+    )
+    segment_index: int | None = Field(default=None, ge=0)
+    start_sec: float | None = Field(default=None, ge=0)
+    quote: str | None = Field(default=None, max_length=GROUNDING_QUOTE_MAX)
 
 
 class TaskCreate(TaskBase):
@@ -74,10 +67,10 @@ class TaskUpdate(UpdateSchema):
 
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"title", "kind", "status"})
 
-    title: str | None = Field(default=None, min_length=1, max_length=TITLE_MAX)
+    title: str | None = Field(default=None, min_length=1, max_length=TASK_TITLE_MAX)
     kind: TaskKind | None = None
     due_at: NaiveDatetime | None = None
-    weight_pct: int | None = Field(default=None, ge=0, le=WEIGHT_PCT_MAX)
+    weight_pct: int | None = Field(default=None, ge=0, le=TASK_WEIGHT_PCT_MAX)
     status: TaskStatus | None = None
 
 
@@ -87,3 +80,7 @@ class TaskPublic(TaskBase):
     id: int
     course_id: int
     origin: TaskOrigin
+    lecture_id: int | None = None
+    segment_index: int | None = None
+    start_sec: float | None = None
+    quote: str | None = None

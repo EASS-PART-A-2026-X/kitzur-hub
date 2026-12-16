@@ -1,0 +1,83 @@
+"""POST /lecture/tasks: offline cue extraction, verbatim quote grounding, and request checks."""
+
+from fastapi.testclient import TestClient
+from kitzur_contracts.lecture_stream import LectureTasksRequest, LectureTasksStreamEvent
+from pydantic import TypeAdapter
+
+from app import lecture_prompts
+from app.agents.lecture_tasks import tasks_agent
+from app.lecture_prompts import tasks_prompt
+from tests.helpers import kinds, retry_reasons, scripted, stream_events
+from tests.lecture_data import COURSE, SEGMENTS, TITLE
+
+EVENTS = TypeAdapter(LectureTasksStreamEvent)
+TASK_SEGMENT = {
+    "segment_index": 20,
+    "timestamp": "12:00",
+    "speaker": "lecturer",
+    "text": "תרגיל בית 3 להגשה עד יום ראשון בערב.",
+}
+VALID_TASK = {
+    "title": "תרגיל בית 3",
+    "kind": "hw",
+    "due_at": "2026-11-15T23:59:00",
+    "weight_pct": None,
+    "segment_index": 20,
+    "quote": "תרגיל בית 3 להגשה עד יום ראשון בערב",
+}
+
+
+def body(segments: list[dict] | None = None, held_on: str | None = None) -> dict:
+    """Build a lecture tasks request body."""
+    return {
+        "course_name": COURSE,
+        "lecture_title": TITLE,
+        "held_on": held_on,
+        "segments": segments if segments is not None else [*SEGMENTS, TASK_SEGMENT],
+    }
+
+
+def extract_tasks(client: TestClient, request: dict) -> list[dict]:
+    """Post a tasks request and return its decoded events."""
+    return stream_events(client, "/lecture/tasks", request, EVENTS)
+
+
+def test_offline_tasks_extract_known_cues(client: TestClient) -> None:
+    """Offline mode creates one grounded task for segments carrying a task cue."""
+    result = extract_tasks(client, body())[-1]["tasks"]["tasks"]
+
+    assert len(result) == 1
+    assert result[0]["kind"] == "hw"
+    assert result[0]["segment_index"] == 20
+    assert result[0]["quote"] in TASK_SEGMENT["text"]
+
+
+def test_offline_tasks_empty_without_cues(client: TestClient) -> None:
+    """Offline mode returns an empty list when no segment mentions a task cue."""
+    result = extract_tasks(client, body(SEGMENTS))[-1]["tasks"]["tasks"]
+    assert result == []
+
+
+def test_invented_task_quote_triggers_retry(client: TestClient) -> None:
+    """A task whose quote is not verbatim from its segment is retried once."""
+    invented = {**VALID_TASK, "quote": "הגשת פרויקט סיום"}
+    with tasks_agent.override(model=scripted({"tasks": [invented]}, {"tasks": [VALID_TASK]})):
+        events = extract_tasks(client, body())
+
+    assert kinds(events) == ["started", "validator_retry", "result"]
+    assert retry_reasons(events) == [lecture_prompts.RETRY_NOT_VERBATIM.format(indices="20")]
+    assert events[-1]["tasks"]["tasks"][0]["title"] == VALID_TASK["title"]
+
+
+def test_tasks_prompt_includes_held_on_only_when_given() -> None:
+    """The lecture date line appears when held_on is set and is omitted otherwise."""
+    with_date = tasks_prompt(LectureTasksRequest.model_validate(body(held_on="2026-11-10")))
+    without_date = tasks_prompt(LectureTasksRequest.model_validate(body()))
+
+    assert "2026-11-10" in with_date
+    assert lecture_prompts.LECTURE_DATE_HEADER not in without_date
+
+
+def test_tasks_request_rejects_empty_segments(client: TestClient) -> None:
+    """A tasks request without segments returns 422."""
+    assert client.post("/lecture/tasks", json=body([])).status_code == 422

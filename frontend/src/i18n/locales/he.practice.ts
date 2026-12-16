@@ -71,6 +71,8 @@ const practice = {
   },
   rewatch: "▶ {{time}}",
   rewatchLabel: "צפייה בהרצאה ב-{{time}}",
+  flashcardRight: "תשובה נכונה!",
+  flashcardWrong: "לא מדויק",
 } as const;
 
 export default practice;

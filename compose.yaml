@@ -45,6 +45,7 @@ services:
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-baai/bge-m3}
       RERANK_ENABLED: ${RERANK_ENABLED:-true}
       RERANK_MODEL: ${RERANK_MODEL:-typesafe/jev-1.14}
+      OFFLINE_STREAM_DELAY_MS: ${OFFLINE_STREAM_DELAY_MS:-0}
     restart: unless-stopped
 
 volumes:

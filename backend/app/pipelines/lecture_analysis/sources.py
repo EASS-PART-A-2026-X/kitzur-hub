@@ -1,6 +1,7 @@
 """What a lecture analysis reads once, before any AI call: the lecture and its course name."""
 
 from dataclasses import dataclass
+from datetime import date
 
 from kitzur_contracts.limits import COURSE_NAME_MAX, LECTURE_TITLE_MAX
 from sqlmodel import Session
@@ -22,6 +23,7 @@ class LectureSnapshot:
         course_name: The course's display name.
         title: The lecture's title.
         segments: Its transcript; a segment's index is its position.
+        held_on: Optional calendar date when the lecture took place.
     """
 
     lecture_id: int
@@ -29,6 +31,7 @@ class LectureSnapshot:
     course_name: str
     title: str
     segments: list[Segment]
+    held_on: date | None = None
 
 
 def load_lecture(ctx: Context, lecture_id: int) -> LectureSnapshot:
@@ -59,4 +62,5 @@ def load_lecture(ctx: Context, lecture_id: int) -> LectureSnapshot:
             course_name=course.name[:COURSE_NAME_MAX],
             title=lecture.title[:LECTURE_TITLE_MAX],
             segments=list(lecture.segments),
+            held_on=lecture.held_on,
         )

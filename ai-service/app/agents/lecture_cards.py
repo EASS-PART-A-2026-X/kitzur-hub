@@ -1,8 +1,7 @@
-"""The practice cards agent: writes 3 to 5 grounded single-part cards from a lecture."""
+"""The practice cards agent: writes 3 to 5 grounded multiple-choice flashcards from a lecture."""
 
 from kitzur_contracts.lecture_analysis import PracticeCardsDraft
 from kitzur_contracts.limits import LECTURE_CARDS_MAX, LECTURE_CARDS_MIN
-from kitzur_contracts.questions import AnswerType
 from pydantic_ai import Agent, PromptedOutput, RunContext
 
 from app import lecture_prompts
@@ -28,7 +27,7 @@ cards_agent = Agent(
 
 
 def cards_issues(output: PracticeCardsDraft) -> list[str]:
-    """List why a card set breaks the count or the answer type mix.
+    """List why a card set breaks the expected card count.
 
     Args:
         output: The validated cards.
@@ -44,8 +43,6 @@ def cards_issues(output: PracticeCardsDraft) -> list[str]:
                 low=LECTURE_CARDS_MIN, high=LECTURE_CARDS_MAX, count=count
             )
         )
-    if {card.part.answer_type for card in output.cards} != {AnswerType.CHOICE, AnswerType.RUBRIC}:
-        issues.append(lecture_prompts.RETRY_CARDS_MIX)
     return issues
 
 
@@ -53,7 +50,7 @@ def cards_issues(output: PracticeCardsDraft) -> list[str]:
 def cards_grounded(
     ctx: RunContext[GroundingDeps], output: PracticeCardsDraft
 ) -> PracticeCardsDraft:
-    """Accept 3 to 5 mixed cards, each quoting a provided segment word for word.
+    """Accept 3 to 5 choice cards, each quoting a provided segment word for word.
 
     Developer note: a card is grounded by its own ``segment_index`` and quote; the model never
     sees the lecture id, so any grounding it wrote inside the part is dropped.
@@ -66,8 +63,7 @@ def cards_grounded(
         The cards with normalized quotes and no part grounding.
 
     Raises:
-        ModelRetry: Too few or too many cards, one answer type only, an unknown segment or an
-            invented quote.
+        ModelRetry: Too few or too many cards, an unknown segment or an invented quote.
     """
     issues = cards_issues(output)
     if issues:

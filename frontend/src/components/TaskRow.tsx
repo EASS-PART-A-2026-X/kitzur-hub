@@ -1,11 +1,14 @@
 /**
  * One task row in the task table, with inline status change, edit and delete.
  */
-import { Button, Select } from "@mantine/core";
+import { Button, Select, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { TASK_STATUS, TaskStatusValues } from "../api/generated";
+import { Link } from "react-router";
+import { TASK_ORIGIN, TASK_STATUS, TaskStatusValues } from "../api/generated";
 import type { Task, TaskStatus } from "../api/types";
+import { ROUTES } from "../config/constants";
 import { formatLocal } from "../lib/dates";
+import { formatClock } from "../lib/format";
 import { isTaskStatus } from "../lib/guards";
 import { dirOf } from "../lib/text";
 import { DaysLeftBadge } from "./DaysLeftBadge";
@@ -38,11 +41,19 @@ interface TaskRowProps {
 export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }: TaskRowProps) {
   const { t, i18n } = useTranslation();
   const done = task.status === TASK_STATUS.DONE;
+  const fromLecture = task.origin === TASK_ORIGIN.LECTURE;
+  const lectureTime =
+    task.lecture_id != null && task.segment_index != null && task.start_sec != null
+      ? formatClock(task.start_sec)
+      : null;
   return (
     <li className={done ? "kh-row-done" : undefined}>
       <div>
-        <div className="kh-row-title" dir={dirOf(task.title)}>
-          {task.title}
+        <div className="kh-row-title-line">
+          <div className="kh-row-title" dir={dirOf(task.title)}>
+            {task.title}
+          </div>
+          {fromLecture && <span className="kh-tag">{t("tasks.fromLecture")}</span>}
         </div>
         <div className="kh-row-meta">
           <span>{t(`tasks.kinds.${task.kind}`)}</span>
@@ -53,7 +64,22 @@ export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }
           {task.weight_pct != null && (
             <span className="kh-figures">{t("tasks.weight", { weight: task.weight_pct })}</span>
           )}
+          {lectureTime && task.lecture_id != null && task.segment_index != null && (
+            <Link
+              className="kh-cite-time kh-figures"
+              dir="ltr"
+              aria-label={t("tasks.jumpLabel", { time: lectureTime })}
+              to={ROUTES.lectureSegment(task.course_id, task.lecture_id, task.segment_index)}
+            >
+              {t("tasks.jump", { time: lectureTime })}
+            </Link>
+          )}
         </div>
+        {fromLecture && task.quote && (
+          <Text size="xs" className="kh-la-quote" dir={dirOf(task.quote)}>
+            {task.quote}
+          </Text>
+        )}
       </div>
       <div className="kh-row-actions">
         <Select

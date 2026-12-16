@@ -10,6 +10,7 @@ from sqlalchemy import Column, Text
 from sqlmodel import AutoString, Field, SQLModel
 
 from app.models.common import TypedJson, UTCDateTime
+from app.models.task import TaskPublic
 
 SUMMARY_SECTIONS = TypeAdapter(list[SummarySection])
 # Longest RadarSignalKind value plus room to grow without a migration.
@@ -75,6 +76,7 @@ class LectureAnalysisPublic(SQLModel):
     summary: LectureSummaryPublic | None
     radar_hits: list[RadarHitPublic]
     card_count: int
+    tasks: list[TaskPublic] = Field(default_factory=list)
     active_job_id: int | None
 
 

@@ -14,6 +14,7 @@ from app.models.attempt import Attempt
 from app.models.job import JobKind
 from app.models.lecture_analysis import LectureSummary, RadarHit
 from app.models.question import Question
+from app.models.task import Task, TaskOrigin, TaskStatus
 from app.pipelines.lecture_analysis.pipeline import analyze_lecture
 from app.pipelines.registry import Context
 from app.queue.enqueue import JobRequest, claim, enqueue
@@ -26,6 +27,7 @@ from tests.fake_ai import fake
 from tests.lecture_analysis_helpers import (
     CARDS,
     HITS,
+    LECTURER,
     QUIET,
     SECTIONS,
     TRANSCRIPT,
@@ -37,9 +39,10 @@ from tests.lecture_analysis_helpers import (
     happy_ai,
     hit,
     radar,
-    rubric_card,
     section,
     summary,
+    task_draft,
+    tasks,
 )
 from tests.queue_helpers import job_events
 from tests.test_search import engine_of
@@ -81,7 +84,13 @@ def test_full_analysis_saves_grounded_rows_with_exact_events(
     job = analyze(client, lecture_id, ai)
 
     assert job["status"] == "done", job["error"]
-    counts = {"lecture_id": lecture_id, "sections": 2, "radar_hits": 2, "cards_saved": 2}
+    counts = {
+        "lecture_id": lecture_id,
+        "sections": 2,
+        "radar_hits": 2,
+        "cards_saved": 2,
+        "tasks_saved": 0,
+    }
     assert job["result"] == counts
     assert [(kind, data) for _, kind, data in job_events(engine, job["id"])] == [
         ("queued", {"position": 1}),
@@ -89,8 +98,11 @@ def test_full_analysis_saves_grounded_rows_with_exact_events(
         ("radar_scanned", {"segments": 5, "candidates": 1}),
         ("ai_request_sent", {"model": "test", "mode": "lecture_radar"}),
         ("radar_classified", {"candidates": 1, "hits": 2}),
+        ("summary_plan_built", {"total_chunks": 1, "segments": 5}),
         ("ai_request_sent", {"model": "test", "mode": "lecture_summary"}),
+        ("chunk_summarized", {"index": 1, "total": 1}),
         ("ai_request_sent", {"model": "test", "mode": "lecture_cards"}),
+        ("tasks_extracted", {"candidates": 0, "tasks": 0}),
         ("lecture_analyzed", counts),
     ]
     [request] = ai.bodies(LECTURE_RADAR_PATH)
@@ -108,17 +120,17 @@ def test_full_analysis_saves_grounded_rows_with_exact_events(
         (1, 60.0, "student_qa"),
         (2, 120.0, "explicit_exam"),
     ]
-    choice, rubric = _questions(engine)
-    assert {choice.source, rubric.source} == {QuestionSource.LECTURE_PIPELINE}
-    assert (choice.lecture_id, choice.points, rubric.points) == (lecture_id, 1, 2)
-    grounding = choice.parts[0].grounding
+    first_card, second_card = _questions(engine)
+    assert {first_card.source, second_card.source} == {QuestionSource.LECTURE_PIPELINE}
+    assert (first_card.lecture_id, first_card.points, second_card.points) == (lecture_id, 1, 1)
+    grounding = first_card.parts[0].grounding
     assert grounding is not None
     assert (grounding.lecture_id, grounding.segment_index, grounding.timestamp) == (
         lecture_id,
         3,
         "03:00",
     )
-    assert grounding.quote == choice.source_quote == "זמן הריצה הוא O(nW)"
+    assert grounding.quote == first_card.source_quote == "זמן הריצה הוא O(nW)"
 
 
 def test_a_lecture_without_cues_skips_the_radar_call(client: TestClient, course_id: int) -> None:
@@ -151,7 +163,7 @@ def test_ungrounded_items_are_dropped(client: TestClient, course_id: int) -> Non
         hit(10, "להתראות בשבוע הבא"),
     ]
     bad_sections = [*SECTIONS, section(4, "משפט שלא נאמר"), section(50, "בשבוע")]
-    bad_cards = [*CARDS, choice_card(3, "ציטוט מומצא"), rubric_card(70, "נוסחת הנסיגה")]
+    bad_cards = [*CARDS, choice_card(3, "ציטוט מומצא"), choice_card(70, "נוסחת הנסיגה")]
     ai = LectureAI([radar(bad_hits)], [summary(bad_sections)], [cards(bad_cards)])
 
     job = analyze(client, lecture_id, ai)
@@ -162,6 +174,7 @@ def test_ungrounded_items_are_dropped(client: TestClient, course_id: int) -> Non
         "sections": 2,
         "radar_hits": 2,
         "cards_saved": 2,
+        "tasks_saved": 0,
     }
     assert [h.segment_index for h in _hits(engine)] == [1, 2]
     assert len(_questions(engine)) == len(CARDS)
@@ -316,3 +329,48 @@ def test_ai_down_schedules_a_retry(client: TestClient, course_id: int) -> None:
     assert job["status"] == "queued"
     assert job_events(engine, job["id"])[-1][1] == "retry_scheduled"
     assert _hits(engine) == [] and _summary_row(engine, lecture_id) is None
+
+
+def test_extracted_tasks_save_with_grounding_and_preserve_progress_on_rerun(
+    client: TestClient, course_id: int
+) -> None:
+    """Grounded lecture tasks auto-add to course tasks and keep doing/done items on re-run."""
+    engine = engine_of(client)
+    rows = [*TRANSCRIPT, (LECTURER, "תרגיל בית 3 להגשה עד יום ראשון בערב.")]
+    lecture_id = add_transcript(engine, course_id, rows)
+    extracted = [
+        task_draft(5, "תרגיל בית 3 להגשה עד יום ראשון בערב", title="תרגיל בית 3"),
+        task_draft(5, "ציטוט מומצא שלא נאמר", title="משימה מומצאת"),
+    ]
+    ai = LectureAI([radar(HITS)], [summary(SECTIONS)], [cards(CARDS)], [tasks(extracted)])
+
+    job = analyze(client, lecture_id, ai)
+
+    assert job["status"] == "done", job["error"]
+    assert job["result"]["tasks_saved"] == 1
+    course_tasks = client.get(f"/courses/{course_id}/tasks").json()
+    assert len(course_tasks) == 1
+    saved = course_tasks[0]
+    assert (saved["origin"], saved["lecture_id"], saved["segment_index"]) == (
+        TaskOrigin.LECTURE,
+        lecture_id,
+        5,
+    )
+    assert saved["quote"] == "תרגיל בית 3 להגשה עד יום ראשון בערב"
+    assert client.get(f"/lectures/{lecture_id}/analysis").json()["tasks"] == [saved]
+
+    # Mark task as doing; re-run must keep it and skip inserting a duplicate with the same title.
+    assert (
+        client.patch(f"/tasks/{saved['id']}", json={"status": TaskStatus.DOING}).status_code == 200
+    )
+    rerun = LectureAI(
+        [radar(HITS)],
+        [summary(SECTIONS)],
+        [cards(CARDS)],
+        [tasks([task_draft(5, "תרגיל בית 3 להגשה עד יום ראשון בערב", title="תרגיל בית 3")])],
+    )
+    job2 = analyze(client, lecture_id, rerun)
+    assert job2["status"] == "done" and job2["result"]["tasks_saved"] == 0
+    with Session(engine) as session:
+        all_tasks = list(session.exec(select(Task).where(Task.course_id == course_id)))
+    assert [(t.id, t.status) for t in all_tasks] == [(saved["id"], TaskStatus.DOING)]

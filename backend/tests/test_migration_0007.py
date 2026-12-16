@@ -88,9 +88,9 @@ def test_0007_from_an_ex1_database_backfills_manual_and_downgrades_cleanly(tmp_p
 
 
 def test_0007_is_a_no_op_on_tables_create_all_already_made(db_url: str) -> None:
-    """A database made by ``create_all`` keeps its tables and column and reaches the head."""
+    """A database made by ``create_all`` keeps its tables and column and reaches 0007."""
     with engine_for(db_url) as engine:
         SQLModel.metadata.create_all(engine)
         migrate_to(engine, "0007")
-        assert current_revision(engine) == head_revision()
+        assert current_revision(engine) == "0007"
         assert set(inspect(engine).get_table_names()) >= NEW_TABLES

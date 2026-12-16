@@ -11,6 +11,7 @@ import { QueryState } from "../QueryState";
 import { AnalyzeCta } from "./AnalyzeCta";
 import { LectureRadarList } from "./LectureRadarList";
 import { LectureSummaryView } from "./LectureSummaryView";
+import { LectureTasksList } from "./LectureTasksList";
 
 interface LectureAnalysisPanelProps {
   courseId: number;
@@ -21,7 +22,10 @@ interface LectureAnalysisPanelProps {
   running: boolean;
   /** The start request is on its way. */
   starting: boolean;
+  /** Task id currently being dismissed, or null. */
+  dismissingTaskId: number | null;
   onAnalyze: () => void;
+  onDismissTask: (taskId: number) => void;
   /** Open the transcript at a block. */
   onJump: (segmentIndex: number) => void;
 }
@@ -38,13 +42,15 @@ export function LectureAnalysisPanel({
   analysis,
   running,
   starting,
+  dismissingTaskId,
   onAnalyze,
+  onDismissTask,
   onJump,
 }: LectureAnalysisPanelProps) {
   const { t } = useTranslation();
   return (
     <QueryState query={analysis} skeletonRows={SKELETON_ROWS.DETAIL}>
-      {({ summary, radar_hits, card_count }) => {
+      {({ summary, radar_hits, card_count, tasks }) => {
         if (summary === null) {
           return running ? null : <AnalyzeCta onAnalyze={onAnalyze} starting={starting} />;
         }
@@ -58,6 +64,13 @@ export function LectureAnalysisPanel({
                 </Link>
               </section>
             )}
+            <LectureTasksList
+              courseId={courseId}
+              tasks={tasks ?? []}
+              dismissingId={dismissingTaskId}
+              onDismiss={onDismissTask}
+              onJump={onJump}
+            />
             <LectureSummaryView summary={summary} onJump={onJump} />
             <LectureRadarList hits={radar_hits} onJump={onJump} />
           </Stack>

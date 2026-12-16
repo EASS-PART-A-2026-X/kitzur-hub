@@ -17,7 +17,7 @@ from kitzur_contracts.limits import LECTURE_CHUNK_SEGMENTS_MAX, SUMMARY_CHUNK_MA
 
 from app import messages
 from app.ai_client import AIClient
-from app.events import ChunkSummarized, FailureReason
+from app.events import ChunkSummarized, FailureReason, SummaryPlanBuilt
 from app.pipelines.ai_stream import relay_ai_stream
 from app.pipelines.lecture_analysis.grounding import grounded_draft
 from app.pipelines.lecture_analysis.segments import AI_TEXT_BUDGET, segment_input, text_size
@@ -74,9 +74,11 @@ def summarize(ctx: Context, ai: AIClient, lecture: LectureSnapshot) -> LectureSu
     if len(chunks) > SUMMARY_CHUNK_MAX:
         error = messages.LECTURE_TOO_LONG.format(chunks=len(chunks), limit=SUMMARY_CHUNK_MAX)
         raise JobError(FailureReason.CRASH, error, retryable=False)
+    ctx.event(SummaryPlanBuilt(total_chunks=len(chunks), segments=len(items)))
     base = {"course_name": lecture.course_name, "lecture_title": lecture.title}
     if len(chunks) == 1:
         draft = _summary(ctx, ai, LectureSummaryRequest(**base, segments=items))
+        ctx.event(ChunkSummarized(index=1, total=1))
     else:
         partial: list[LectureSummaryDraft] = []
         for index, chunk in enumerate(chunks, start=1):

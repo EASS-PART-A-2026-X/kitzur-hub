@@ -11,6 +11,8 @@ from contextvars import ContextVar
 from kitzur_contracts.enums import RadarSignalKind, SpeakerRole
 from kitzur_contracts.lecture_analysis import (
     LectureSummaryDraft,
+    LectureTaskDraft,
+    LectureTasksDraft,
     PracticeCardDraft,
     PracticeCardsDraft,
     RadarClassifyDraft,
@@ -19,17 +21,20 @@ from kitzur_contracts.lecture_analysis import (
 )
 from kitzur_contracts.lecture_stream import (
     LectureSummaryRequest,
+    LectureTasksRequest,
     PracticeCardsRequest,
     RadarClassifyRequest,
     TranscriptSegmentInput,
 )
 from kitzur_contracts.limits import (
+    LECTURE_CARDS_MIN,
+    LECTURE_TASKS_MAX,
     RADAR_HITS_MAX,
     SUMMARY_BULLETS_MAX,
     SUMMARY_SECTIONS_MAX,
     TOPIC_MAX,
 )
-from kitzur_contracts.questions import AnswerType, PartSpec, RubricItem
+from kitzur_contracts.questions import AnswerType, PartSpec
 from kitzur_contracts.quotes import clip_quote
 from pydantic_ai.messages import ModelMessage
 
@@ -41,15 +46,11 @@ SUMMARY_REQUEST: ContextVar[LectureSummaryRequest | None] = ContextVar(
     "summary_request", default=None
 )
 CARDS_REQUEST: ContextVar[PracticeCardsRequest | None] = ContextVar("cards_request", default=None)
+TASKS_REQUEST: ContextVar[LectureTasksRequest | None] = ContextVar("tasks_request", default=None)
 
 # A short demo timeline: a few sections of a few bullets each.
 OFFLINE_SUMMARY_SECTIONS = 4
 OFFLINE_SECTION_BULLETS = 3
-# Two choice cards and one rubric card: the smallest set that mixes both answer types.
-OFFLINE_CARD_TYPES = (AnswerType.CHOICE, AnswerType.CHOICE, AnswerType.RUBRIC)
-# Rubric item points; they add up to the card's points, as the contract requires.
-OFFLINE_RUBRIC_POINTS = (4.0, 3.0, 3.0)
-RUBRIC_ID_FORMAT = "r{number}"
 
 
 def _quote(segment: TranscriptSegmentInput) -> str:
@@ -154,65 +155,72 @@ def _card_sources(request: PracticeCardsRequest) -> list[TranscriptSegmentInput]
         *by_index,
     ]
     unique = [by_index[i] for i in dict.fromkeys(preferred) if i in by_index]
-    return [unique[n % len(unique)] for n in range(len(OFFLINE_CARD_TYPES))]
+    return [unique[n % len(unique)] for n in range(LECTURE_CARDS_MIN)]
 
 
-def _card_part(answer_type: AnswerType) -> PartSpec:
-    """Build the single part of a demo card of the given answer type."""
-    if answer_type == AnswerType.CHOICE:
-        return PartSpec(
-            id=lecture_prompts.CARD_PART_ID,
-            label=lecture_prompts.CARD_PART_LABEL,
-            points=lecture_prompts.CARD_POINTS,
-            answer_type=answer_type,
-            options=list(exam_prompts.OFFLINE_CHOICE_OPTIONS),
-            correct_index=CORRECT_OPTION,
-            explanation=exam_prompts.OFFLINE_EXPLANATION,
-        )
-    rubric = [
-        RubricItem(id=RUBRIC_ID_FORMAT.format(number=number), text=text, points=points)
-        for number, (text, points) in enumerate(
-            zip(exam_prompts.OFFLINE_RUBRIC_TEXTS, OFFLINE_RUBRIC_POINTS, strict=True), start=1
-        )
-    ]
+def _choice_part() -> PartSpec:
+    """Build the single multiple-choice part of a demo flashcard."""
     return PartSpec(
         id=lecture_prompts.CARD_PART_ID,
         label=lecture_prompts.CARD_PART_LABEL,
         points=lecture_prompts.CARD_POINTS,
-        answer_type=answer_type,
-        model_solution=exam_prompts.OFFLINE_MODEL_SOLUTION,
-        rubric=rubric,
+        answer_type=AnswerType.CHOICE,
+        options=list(exam_prompts.OFFLINE_CHOICE_OPTIONS),
+        correct_index=CORRECT_OPTION,
+        explanation=exam_prompts.OFFLINE_EXPLANATION,
     )
 
 
 def offline_cards(request: PracticeCardsRequest) -> PracticeCardsDraft:
-    """Write two choice cards and one rubric card on the most exam-flagged segments.
+    """Write three multiple-choice flashcards on the most exam-flagged segments.
 
     Args:
         request: The cards request.
 
     Returns:
-        Grounded cards on real segments of the request.
+        Grounded choice cards on real segments of the request.
     """
     hit_topics = {hit.segment_index: hit.topic for hit in request.radar_hits}
     cards = []
-    for segment, answer_type in zip(_card_sources(request), OFFLINE_CARD_TYPES, strict=True):
+    for segment in _card_sources(request):
         quote = _quote(segment)
-        prompt = (
-            lecture_prompts.OFFLINE_CHOICE_PROMPT
-            if answer_type == AnswerType.CHOICE
-            else lecture_prompts.OFFLINE_RUBRIC_PROMPT
-        )
         cards.append(
             PracticeCardDraft(
-                prompt=prompt.format(quote=quote),
+                prompt=lecture_prompts.OFFLINE_CHOICE_PROMPT.format(quote=quote),
                 topic=hit_topics.get(segment.segment_index, _topic(request.lecture_title)),
                 segment_index=segment.segment_index,
                 quote=quote,
-                part=_card_part(answer_type),
+                part=_choice_part(),
             )
         )
     return PracticeCardsDraft(cards=cards)
+
+
+def offline_tasks(request: LectureTasksRequest) -> LectureTasksDraft:
+    """Extract one demo task per segment that mentions a known task cue.
+
+    Args:
+        request: The lecture tasks request.
+
+    Returns:
+        Grounded demo tasks, empty when no cue appears.
+    """
+    tasks: list[LectureTaskDraft] = []
+    for segment in request.segments:
+        cue = next((c for c in lecture_prompts.OFFLINE_TASK_CUES if c in segment.text), None)
+        if cue is None:
+            continue
+        tasks.append(
+            LectureTaskDraft(
+                title=lecture_prompts.OFFLINE_TASK_TITLE.format(cue=cue),
+                kind=lecture_prompts.OFFLINE_TASK_CUES[cue],
+                segment_index=segment.segment_index,
+                quote=_quote(segment),
+            )
+        )
+        if len(tasks) >= LECTURE_TASKS_MAX:
+            break
+    return LectureTasksDraft(tasks=tasks)
 
 
 def _running[R](var: ContextVar[R | None]) -> R:
@@ -240,3 +248,8 @@ def offline_summary_args(_messages: list[ModelMessage]) -> str:
 def offline_cards_args(_messages: list[ModelMessage]) -> str:
     """Serialize the offline practice cards of the running request as JSON text."""
     return offline_cards(_running(CARDS_REQUEST)).model_dump_json()
+
+
+def offline_tasks_args(_messages: list[ModelMessage]) -> str:
+    """Serialize the offline extracted tasks of the running request as JSON text."""
+    return offline_tasks(_running(TASKS_REQUEST)).model_dump_json()

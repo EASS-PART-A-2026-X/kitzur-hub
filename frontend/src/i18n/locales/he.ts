@@ -5,6 +5,7 @@
 import exams from "./he.exams";
 import lectureAnalysis from "./he.lectureAnalysis";
 import practice from "./he.practice";
+import tasks from "./he.tasks";
 
 const he = {
   app: {
@@ -154,6 +155,7 @@ const he = {
         lecture_radar: "שולח מועמדי רדאר מבחנים למודל...",
         lecture_summary: "שולח את תמלול ההרצאה לסיכום...",
         lecture_cards: "שולח את ההרצאה ליצירת כרטיסיות תרגול...",
+        lecture_tasks: "שולח מקטעים לחילוץ משימות והגשות...",
       },
       chars: "התקבלו {{count}} תווים...",
       validatorRetry: "התשובה שהתקבלה לא עברה בדיקה, מנסה שוב (ניסיון {{retry}})...",
@@ -171,7 +173,9 @@ const he = {
       questionDropped: "שאלה {{index}} הושמטה מהמבחן",
       radarScanned: "נסרקו {{segments}} קטעים ונמצאו {{candidates}} מועמדים לרדאר",
       radarClassified: "סווגו {{candidates}} מועמדים ונמצאו {{hits}} רמזי מבחן",
+      summaryPlanBuilt: "ההרצאה פוצלה ל-{{chunks}} חלקים לסיכום ({{segments}} מקטעים)",
       chunkSummarized: "סוכם חלק {{index}} מתוך {{total}}...",
+      tasksExtracted: "נמצאו {{tasks}} משימות מתוך {{candidates}} מקטעים רלוונטיים",
     },
   },
   upload: {
@@ -214,41 +218,7 @@ const he = {
       unknown: "לא ידוע",
     },
   },
-  tasks: {
-    new: "משימה חדשה",
-    edit: "עריכת משימה",
-    empty: "אין משימות כאן. הוסיפו את ההגשה הקרובה כדי לא לפספס אותה.",
-    emptyAction: "הוספת משימה",
-    listLabel: "רשימת המשימות",
-    created: "המשימה נוספה.",
-    saved: "המשימה נשמרה.",
-    deleted: "המשימה נמחקה.",
-    deleteTitle: "מחיקת משימה",
-    deleteConfirm: 'למחוק את "{{title}}"?',
-    filterLabel: "סינון לפי סטטוס",
-    filterAll: "הכל",
-    noDueDate: "ללא מועד",
-    weight: "{{weight}}% מהציון",
-    fields: {
-      title: "כותרת",
-      kind: "סוג",
-      dueAt: "מועד הגשה",
-      weight: "משקל בציון (%)",
-      status: "סטטוס",
-    },
-    kinds: {
-      hw: "תרגיל",
-      project: "פרויקט",
-      exam: "מבחן",
-      quiz: "בוחן",
-      other: "אחר",
-    },
-    statuses: {
-      todo: "לביצוע",
-      doing: "בעבודה",
-      done: "הושלם",
-    },
-  },
+  tasks,
   deadline: {
     today: "היום",
     tomorrow: "מחר",

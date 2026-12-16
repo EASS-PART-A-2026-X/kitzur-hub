@@ -5,11 +5,19 @@ import math
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from kitzur_contracts.enums import AnswerMode, QuestionSource, RadarSignalKind, SpeakerRole
+from kitzur_contracts.enums import (
+    AnswerMode,
+    QuestionSource,
+    RadarSignalKind,
+    SpeakerRole,
+    TaskKind,
+)
 from kitzur_contracts.exam_stream import GenerateQuestionRequest
 from kitzur_contracts.final_keys import FinalFormat, NumberFinalKey
 from kitzur_contracts.lecture_analysis import (
     LectureSummaryDraft,
+    LectureTaskDraft,
+    LectureTasksDraft,
     PracticeCardDraft,
     PracticeCardsDraft,
     RadarClassifyDraft,
@@ -22,6 +30,9 @@ from kitzur_contracts.lecture_stream import (
     LectureSummaryRequest,
     LectureSummaryResult,
     LectureSummaryStreamEvent,
+    LectureTasksRequest,
+    LectureTasksResult,
+    LectureTasksStreamEvent,
     PracticeCardsRequest,
     PracticeCardsResult,
     PracticeCardsStreamEvent,
@@ -92,11 +103,14 @@ def test_new_enums_cover_lecture_pipeline() -> None:
     assert AnswerMode.LECTURE_RADAR == "lecture_radar"
     assert AnswerMode.LECTURE_SUMMARY == "lecture_summary"
     assert AnswerMode.LECTURE_CARDS == "lecture_cards"
+    assert AnswerMode.LECTURE_TASKS == "lecture_tasks"
     assert QuestionSource.MANUAL == "manual"
     assert QuestionSource.LECTURE_PIPELINE == "lecture_pipeline"
     assert QuestionSource.MOCK_EXAM == "mock_exam"
     assert RadarSignalKind.EXPLICIT_EXAM == "explicit_exam"
     assert RadarSignalKind.STUDENT_QA == "student_qa"
+    assert TaskKind.HOMEWORK == "hw"
+    assert TaskKind.PROJECT == "project"
 
 
 def test_summary_section_rejects_non_finite_timestamp() -> None:
@@ -111,8 +125,8 @@ def test_summary_section_rejects_non_finite_timestamp() -> None:
         )
 
 
-def test_practice_card_allows_choice_and_rubric_only() -> None:
-    """PracticeCardDraft accepts leaf choice/rubric parts and rejects final or container parts."""
+def test_practice_card_allows_choice_only() -> None:
+    """PracticeCardDraft accepts leaf choice parts and rejects rubric, final or container parts."""
     choice_card = PracticeCardDraft(
         prompt="מה הסיבוכיות של תרמיל 0/1?",
         topic="תכנות דינמי",
@@ -120,16 +134,16 @@ def test_practice_card_allows_choice_and_rubric_only() -> None:
         quote="מקרי הבסיס",
         part=_choice_part(),
     )
-    rubric_card = PracticeCardDraft(
-        prompt="הסבירו את מקרי הבסיס של OPT.",
-        topic="תכנות דינמי",
-        segment_index=0,
-        quote="מקרי הבסיס",
-        part=_rubric_part(),
-    )
-    assert PracticeCardsDraft(cards=[choice_card, rubric_card]).cards[0].part.answer_type == (
-        AnswerType.CHOICE
-    )
+    assert PracticeCardsDraft(cards=[choice_card]).cards[0].part.answer_type == AnswerType.CHOICE
+
+    with pytest.raises(ValidationError, match="leaf choice part"):
+        PracticeCardDraft(
+            prompt="הסבירו את מקרי הבסיס של OPT.",
+            topic="תכנות דינמי",
+            segment_index=0,
+            quote="מקרי הבסיס",
+            part=_rubric_part(),
+        )
 
     final_part = PartSpec(
         id="p1",
@@ -139,7 +153,7 @@ def test_practice_card_allows_choice_and_rubric_only() -> None:
         final_format=FinalFormat.NUMBER,
         final_key=NumberFinalKey(format=FinalFormat.NUMBER, value=0.0),
     )
-    with pytest.raises(ValidationError, match="choice or rubric"):
+    with pytest.raises(ValidationError, match="leaf choice part"):
         PracticeCardDraft(
             prompt="שאלה עם מפתח חישובי",
             topic="תכנות דינמי",
@@ -154,7 +168,7 @@ def test_practice_card_allows_choice_and_rubric_only() -> None:
         points=1.0,
         sub_parts=[_choice_part()],
     )
-    with pytest.raises(ValidationError, match="choice or rubric"):
+    with pytest.raises(ValidationError, match="leaf choice part"):
         PracticeCardDraft(
             prompt="שאלה מקוננת",
             topic="תכנות דינמי",
@@ -238,6 +252,23 @@ def test_stream_event_unions_round_trip() -> None:
         PracticeCardsResult(cards=PracticeCardsDraft(cards=[card])).model_dump()
     )
     assert isinstance(cards_event, PracticeCardsResult)
+
+    tasks_req = LectureTasksRequest(
+        course_name="אלגוריתמים 1",
+        lecture_title="הרצאה 1",
+        segments=[_segment()],
+    )
+    assert len(tasks_req.segments) == 1
+    task = LectureTaskDraft(
+        title="תרגיל בית 1",
+        kind=TaskKind.HOMEWORK,
+        segment_index=0,
+        quote="מקרי הבסיס",
+    )
+    tasks_event = TypeAdapter(LectureTasksStreamEvent).validate_python(
+        LectureTasksResult(tasks=LectureTasksDraft(tasks=[task])).model_dump()
+    )
+    assert isinstance(tasks_event, LectureTasksResult)
 
 
 def test_generate_question_request_accepts_optional_radar_hints() -> None:

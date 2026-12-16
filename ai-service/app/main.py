@@ -9,21 +9,25 @@ from kitzur_contracts.ai_stream import (
 from kitzur_contracts.exam_stream import GenerateQuestionRequest, SolvePartsRequest
 from kitzur_contracts.lecture_stream import (
     LectureSummaryRequest,
+    LectureTasksRequest,
     PracticeCardsRequest,
     RadarClassifyRequest,
 )
 from kitzur_contracts.template_stream import TemplateExtractRequest
 
 from app import retrieval
+from app.lecture_streams import (
+    lecture_summary_events,
+    lecture_tasks_events,
+    practice_cards_events,
+    radar_classify_events,
+)
 from app.settings import APP_VERSION
 from app.streams import (
     NDJSON,
     general_answer_events,
     generate_question_events,
     lecture_answer_events,
-    lecture_summary_events,
-    practice_cards_events,
-    radar_classify_events,
     solve_parts_events,
     template_extract_events,
 )
@@ -136,7 +140,7 @@ async def lecture_summary(body: LectureSummaryRequest) -> StreamingResponse:
 
 @app.post("/lecture/cards", tags=["agents"])
 async def lecture_cards(body: PracticeCardsRequest) -> StreamingResponse:
-    """Stream 3 to 5 grounded practice cards written from a lecture.
+    """Stream 3 to 5 grounded multiple-choice flashcards written from a lecture.
 
     Args:
         body: The course, the lecture title, its summary, segments and radar hits.
@@ -145,3 +149,16 @@ async def lecture_cards(body: PracticeCardsRequest) -> StreamingResponse:
         An NDJSON stream of ``kitzur_contracts.lecture_stream.PracticeCardsStreamEvent`` lines.
     """
     return StreamingResponse(practice_cards_events(body), media_type=NDJSON)
+
+
+@app.post("/lecture/tasks", tags=["agents"])
+async def lecture_tasks(body: LectureTasksRequest) -> StreamingResponse:
+    """Stream grounded student assignments and deadlines extracted from a lecture.
+
+    Args:
+        body: The course, the lecture title, optional held-on date and candidate segments.
+
+    Returns:
+        An NDJSON stream of ``kitzur_contracts.lecture_stream.LectureTasksStreamEvent`` lines.
+    """
+    return StreamingResponse(lecture_tasks_events(body), media_type=NDJSON)

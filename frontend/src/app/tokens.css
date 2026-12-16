@@ -71,6 +71,32 @@
   --kh-graph-node-font: 5px;
   --kh-graph-weight-font: 4.5px;
   --kh-string-cell: 28px;
+
+  /* Lecture analysis liquid-wave loader (Night Studio warm gold/amber wave tokens). */
+  --kh-wave-front: rgba(242, 217, 78, 0.88);
+  --kh-wave-back: rgba(217, 166, 46, 0.42);
+  --kh-wave-done: rgba(242, 217, 78, 0.22);
+  --kh-wave-glow: rgba(242, 217, 78, 0.18);
+  --kh-vessel-size: 108px;
+  --kh-vessel-size-sm: 88px;
+  --kh-vessel-radius: 22px;
+  --kh-step-dot: 10px;
+  --kh-loader-radius: 10px;
+  --kh-ll-sheen: rgba(255, 244, 196, 0.16);
+  --kh-ll-glow-strong: rgba(242, 217, 78, 0.38);
+  --kh-ll-badge: 44px;
+  --kh-ll-badge-icon: 22px;
+  --kh-ll-deck-inline: 52px;
+  --kh-ll-deck-block: 68px;
+
+  /* Flashcard practice UI: elevated card surface and option letter badge. */
+  --kh-flashcard-radius: 12px;
+  --kh-flashcard-option-radius: 8px;
+  --kh-flashcard-max: 720px;
+  --kh-letter-badge: 28px;
+  --kh-border-3: 3px;
+  --kh-accent-soft: rgba(242, 217, 78, 0.1);
+  --kh-error-soft: rgba(255, 122, 107, 0.1);
 }
 
 body {

@@ -1,5 +1,6 @@
 """The backend to AI service HTTP contract of the lecture analysis pipeline (stage 3.10a)."""
 
+from datetime import date
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
@@ -9,6 +10,7 @@ from kitzur_contracts.ai_stream import Failed, Progress, Started, ValidatorRetry
 from kitzur_contracts.enums import SpeakerRole
 from kitzur_contracts.lecture_analysis import (
     LectureSummaryDraft,
+    LectureTasksDraft,
     PracticeCardsDraft,
     RadarClassifyDraft,
     RadarHitDraft,
@@ -145,5 +147,33 @@ class PracticeCardsResult(BaseModel):
 
 PracticeCardsStreamEvent = Annotated[
     Started | Progress | ValidatorRetry | PracticeCardsResult | Failed,
+    Field(discriminator="type"),
+]
+
+
+class LectureTasksRequest(BaseModel):
+    """Candidate transcript windows from one lecture for extracting student tasks and deadlines."""
+
+    model_config = FORBID
+
+    course_name: str = Field(min_length=1, max_length=COURSE_NAME_MAX)
+    lecture_title: str = Field(min_length=1, max_length=LECTURE_TITLE_MAX)
+    held_on: date | None = None
+    segments: list[TranscriptSegmentInput] = Field(
+        min_length=1, max_length=LECTURE_CHUNK_SEGMENTS_MAX
+    )
+
+
+class LectureTasksResult(BaseModel):
+    """The extracted lecture tasks draft. Always the last event of a successful stream."""
+
+    model_config = FORBID
+
+    type: Literal["result"] = "result"
+    tasks: LectureTasksDraft
+
+
+LectureTasksStreamEvent = Annotated[
+    Started | Progress | ValidatorRetry | LectureTasksResult | Failed,
     Field(discriminator="type"),
 ]

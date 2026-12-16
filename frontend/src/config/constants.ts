@@ -189,6 +189,53 @@ export const LECTURE_TAB = { ANALYSIS: "analysis", TRANSCRIPT: "transcript" } as
 /** One lecture page view. */
 export type LectureTab = (typeof LECTURE_TAB)[keyof typeof LECTURE_TAB];
 
+/** Stages shown in the lecture analysis liquid-wave loader, in pipeline order. */
+export const LOADER_STAGE = {
+  RADAR: "radar",
+  SUMMARY: "summary",
+  CARDS: "cards",
+  TASKS: "tasks",
+} as const;
+
+/** One stage of the lecture analysis loader. */
+export type LoaderStage = (typeof LOADER_STAGE)[keyof typeof LOADER_STAGE];
+
+/** Display order of stages in the lecture analysis step rail. */
+export const LOADER_STAGES: readonly LoaderStage[] = [
+  LOADER_STAGE.RADAR,
+  LOADER_STAGE.SUMMARY,
+  LOADER_STAGE.CARDS,
+  LOADER_STAGE.TASKS,
+];
+
+/** Visual status of a loader stage or chunk box. */
+export const LOADER_STATUS = {
+  PENDING: "pending",
+  ACTIVE: "active",
+  DONE: "done",
+} as const;
+
+/** One visual status in the lecture loader. */
+export type LoaderStatus = (typeof LOADER_STATUS)[keyof typeof LOADER_STATUS];
+
+/**
+ * Geometry and fill curve for the SVG liquid-wave chunk vessels.
+ * The fill curve maps real streamed `chars_received` monotonically from MIN_ACTIVE_FILL toward
+ * MAX_STREAMING_FILL (never time-based), snapping to 1.0 when the backend records completion.
+ */
+export const LIQUID_LOADER = {
+  VIEW: 100,
+  CORNER_RADIUS: 22,
+  MIN_ACTIVE_FILL: 0.16,
+  MAX_STREAMING_FILL: 0.88,
+  CHARS_HALF_FILL: 1600,
+  WAVE_Y_EXTRA: 12,
+  WAVE_BACK_OFFSET: 4,
+} as const;
+
+/** Hebrew option badges inside flashcard multiple-choice options. */
+export const FLASHCARD_LETTERS = ["א", "ב", "ג", "ד", "ה", "ו"] as const;
+
 /** Delay before a typed search filters the transcript. */
 export const SEARCH_DEBOUNCE_MS = 200;
 

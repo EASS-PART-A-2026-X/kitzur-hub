@@ -173,12 +173,15 @@ describe("Lecture analysis job", () => {
     stream.emit("attempt_started", { attempt: 1 });
     stream.emit("radar_scanned", { segments: 40, candidates: 6 });
     stream.emit("radar_classified", { candidates: 6, hits: 3 });
+    stream.emit("summary_plan_built", { total_chunks: 2, segments: 40 });
+    stream.emit("ai_request_sent", { model: "test", mode: "lecture_summary" });
+    stream.emit("chars_received", { chars: 420 });
     stream.emit("chunk_summarized", { index: 1, total: 2 });
     const progress = await screen.findByTestId("job-progress");
     expect(within(progress).getByText("מנתחים את ההרצאה")).toBeInTheDocument();
-    expect(within(progress).getByText("נסרקו 40 קטעים ונמצאו 6 מועמדים לרדאר")).toBeInTheDocument();
-    expect(within(progress).getByText("סווגו 6 מועמדים ונמצאו 3 רמזי מבחן")).toBeInTheDocument();
-    expect(within(progress).getByText("סוכם חלק 1 מתוך 2...")).toBeInTheDocument();
+    expect(within(progress).getByText("3 רמזים למבחן")).toBeInTheDocument();
+    expect(within(progress).getByText("התקדמות חלקי ההרצאה (1 מתוך 2)")).toBeInTheDocument();
+    expect(within(progress).getByRole("img", { name: "חלק 1 - הושלם" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "ההרצאה עוד לא נותחה" })).toBeNull();
 
     state.analysis = ANALYSIS;
@@ -198,7 +201,7 @@ describe("Lecture analysis job", () => {
     renderRoute(PAGE);
     const stream = await openStream();
     stream.emit("chunk_summarized", { index: 2, total: 3 });
-    expect(await screen.findByText("סוכם חלק 2 מתוך 3...")).toBeInTheDocument();
+    expect(await screen.findByText("התקדמות חלקי ההרצאה (2 מתוך 3)")).toBeInTheDocument();
     await expectOpen("סיכום ורדאר");
     expect(screen.getByRole("button", { name: "נתח הרצאה" })).toBeDisabled();
   });
@@ -270,7 +273,7 @@ describe("Lecture analysis job", () => {
     renderRoute(PAGE);
     await userEvent.click(await screen.findByRole("button", { name: "ניתוח מחדש" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/כרטיסיות שכתבתם בעצמכם/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/פריטים שכבר עבדתם עליהם/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "ביטול" }));
     expect(calls.analyses).toBe(0);
 
@@ -278,5 +281,41 @@ describe("Lecture analysis job", () => {
     const again = await screen.findByRole("dialog");
     await userEvent.click(within(again).getByRole("button", { name: "ניתוח מחדש" }));
     await waitFor(() => expect(calls.analyses).toBe(1));
+  });
+
+  it("shows extracted lecture tasks on the summary tab and lets the student dismiss one", async () => {
+    const task = {
+      id: 77,
+      course_id: 1,
+      title: "תרגיל בית 3",
+      kind: "hw" as const,
+      due_at: null,
+      weight_pct: null,
+      status: "todo" as const,
+      origin: "lecture" as const,
+      lecture_id: 5,
+      segment_index: 2,
+      start_sec: 71,
+      quote: "תרגיל בית 3 להגשה",
+    };
+    const state = { analysis: { ...ANALYSIS, tasks: [task] } };
+    let deletedId: number | null = null;
+    serveLecture(state);
+    server.use(
+      http.delete(apiUrl("/tasks/77"), () => {
+        deletedId = 77;
+        state.analysis = { ...ANALYSIS, tasks: [] };
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderRoute(PAGE);
+    const region = await screen.findByRole("region", { name: "משימות שזוהו בהרצאה" });
+    expect(within(region).getByText("תרגיל בית 3")).toBeInTheDocument();
+    expect(within(region).getByText("תרגיל בית 3 להגשה")).toBeInTheDocument();
+    await userEvent.click(within(region).getByRole("button", { name: "הסרת המשימה תרגיל בית 3" }));
+    await waitFor(() => expect(deletedId).toBe(77));
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "משימות שזוהו בהרצאה" })).toBeNull(),
+    );
   });
 });

@@ -8,36 +8,50 @@ from enum import StrEnum
 from typing import Annotated, Literal
 
 from kitzur_contracts.enums import AnswerMode
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from app.events_lecture import (
+    ChunkSummarized,
+    EventDataBase,
+    JobEventType,
+    LectureAnalyzed,
+    RadarClassified,
+    RadarScanned,
+    SummaryPlanBuilt,
+    TasksExtracted,
+)
 from app.models.common import JsonObject
 
-
-class JobEventType(StrEnum):
-    """What a stored job event records. Also the SSE ``event:`` name."""
-
-    QUEUED = "queued"
-    ATTEMPT_STARTED = "attempt_started"
-    SEGMENTS_RETRIEVED = "segments_retrieved"
-    AI_REQUEST_SENT = "ai_request_sent"
-    CHARS_RECEIVED = "chars_received"
-    VALIDATOR_RETRY = "validator_retry"
-    RETRY_SCHEDULED = "retry_scheduled"
-    LEASE_EXPIRED = "lease_expired"
-    ANSWER_SAVED = "answer_saved"
-    MATERIALS_LOADED = "materials_loaded"
-    TEMPLATE_SAVED = "template_saved"
-    EXAM_PLAN_BUILT = "exam_plan_built"
-    QUESTION_STARTED = "question_started"
-    QUESTION_RETRIED = "question_retried"
-    QUESTION_VERIFIED = "question_verified"
-    QUESTION_DROPPED = "question_dropped"
-    MOCK_EXAM_SAVED = "mock_exam_saved"
-    RADAR_SCANNED = "radar_scanned"
-    RADAR_CLASSIFIED = "radar_classified"
-    CHUNK_SUMMARIZED = "chunk_summarized"
-    LECTURE_ANALYZED = "lecture_analyzed"
-    FAILED = "failed"
+__all__ = [
+    "AIRequestSent",
+    "AnswerSaved",
+    "AttemptStarted",
+    "CharsReceived",
+    "ChunkSummarized",
+    "ExamPlanBuilt",
+    "FailureReason",
+    "JobEventData",
+    "JobEventType",
+    "JobFailed",
+    "LeaseExpired",
+    "LectureAnalyzed",
+    "MaterialsLoaded",
+    "MockExamSaved",
+    "QuestionDropped",
+    "QuestionRetried",
+    "QuestionStarted",
+    "QuestionVerified",
+    "Queued",
+    "RadarClassified",
+    "RadarScanned",
+    "RetryScheduled",
+    "SegmentsRetrieved",
+    "SummaryPlanBuilt",
+    "TasksExtracted",
+    "TemplateSaved",
+    "ValidatorRetried",
+    "stored_facts",
+]
 
 
 class FailureReason(StrEnum):
@@ -52,27 +66,21 @@ class FailureReason(StrEnum):
     MAX_ATTEMPTS = "max_attempts"
 
 
-class _EventData(BaseModel):
-    """Base of every event's data: unknown facts are rejected."""
-
-    model_config = ConfigDict(extra="forbid")
-
-
-class Queued(_EventData):
+class Queued(EventDataBase):
     """The job entered the queue at ``position`` (1 = next)."""
 
     type: Literal[JobEventType.QUEUED] = JobEventType.QUEUED
     position: int = Field(ge=1)
 
 
-class AttemptStarted(_EventData):
+class AttemptStarted(EventDataBase):
     """A worker claimed the job; earlier attempts' steps no longer apply."""
 
     type: Literal[JobEventType.ATTEMPT_STARTED] = JobEventType.ATTEMPT_STARTED
     attempt: int = Field(ge=1)
 
 
-class SegmentsRetrieved(_EventData):
+class SegmentsRetrieved(EventDataBase):
     """Search found ``segments`` excerpts in ``lectures`` lectures."""
 
     type: Literal[JobEventType.SEGMENTS_RETRIEVED] = JobEventType.SEGMENTS_RETRIEVED
@@ -80,7 +88,7 @@ class SegmentsRetrieved(_EventData):
     lectures: int = Field(ge=0)
 
 
-class AIRequestSent(_EventData):
+class AIRequestSent(EventDataBase):
     """The AI service started the model request."""
 
     type: Literal[JobEventType.AI_REQUEST_SENT] = JobEventType.AI_REQUEST_SENT
@@ -88,14 +96,14 @@ class AIRequestSent(_EventData):
     mode: AnswerMode
 
 
-class CharsReceived(_EventData):
+class CharsReceived(EventDataBase):
     """Characters of model output received so far (a measured count)."""
 
     type: Literal[JobEventType.CHARS_RECEIVED] = JobEventType.CHARS_RECEIVED
     chars: int = Field(ge=0)
 
 
-class ValidatorRetried(_EventData):
+class ValidatorRetried(EventDataBase):
     """The AI service rejected an answer and asked the model again."""
 
     type: Literal[JobEventType.VALIDATOR_RETRY] = JobEventType.VALIDATOR_RETRY
@@ -103,7 +111,7 @@ class ValidatorRetried(_EventData):
     reason: str
 
 
-class RetryScheduled(_EventData):
+class RetryScheduled(EventDataBase):
     """The attempt failed and the job waits ``delay_seconds`` before the next one."""
 
     type: Literal[JobEventType.RETRY_SCHEDULED] = JobEventType.RETRY_SCHEDULED
@@ -112,14 +120,14 @@ class RetryScheduled(_EventData):
     reason: FailureReason
 
 
-class LeaseExpired(_EventData):
+class LeaseExpired(EventDataBase):
     """The worker running ``attempt`` stopped renewing its lease."""
 
     type: Literal[JobEventType.LEASE_EXPIRED] = JobEventType.LEASE_EXPIRED
     attempt: int = Field(ge=1)
 
 
-class AnswerSaved(_EventData):
+class AnswerSaved(EventDataBase):
     """The job's answer was saved. The ask pipeline also records its citation counts."""
 
     type: Literal[JobEventType.ANSWER_SAVED] = JobEventType.ANSWER_SAVED
@@ -129,7 +137,7 @@ class AnswerSaved(_EventData):
     quotes_dropped: int | None = Field(default=None, ge=0)
 
 
-class MaterialsLoaded(_EventData):
+class MaterialsLoaded(EventDataBase):
     """The pipeline read ``exams`` past exams; ``newest_material_id`` weighs most."""
 
     type: Literal[JobEventType.MATERIALS_LOADED] = JobEventType.MATERIALS_LOADED
@@ -137,7 +145,7 @@ class MaterialsLoaded(_EventData):
     newest_material_id: int = Field(ge=1)
 
 
-class TemplateSaved(_EventData):
+class TemplateSaved(EventDataBase):
     """The extracted exam template was saved, unconfirmed."""
 
     type: Literal[JobEventType.TEMPLATE_SAVED] = JobEventType.TEMPLATE_SAVED
@@ -146,7 +154,7 @@ class TemplateSaved(_EventData):
     total_points: float = Field(gt=0, allow_inf_nan=False)
 
 
-class ExamPlanBuilt(_EventData):
+class ExamPlanBuilt(EventDataBase):
     """The mock exam generator ordered the template's ``total_questions`` questions."""
 
     type: Literal[JobEventType.EXAM_PLAN_BUILT] = JobEventType.EXAM_PLAN_BUILT
@@ -154,7 +162,7 @@ class ExamPlanBuilt(_EventData):
     template_id: int = Field(ge=1)
 
 
-class _QuestionStep(_EventData):
+class _QuestionStep(EventDataBase):
     """Which question of the plan a mock exam step is about (``index`` counts from 1)."""
 
     index: int = Field(ge=1)
@@ -193,7 +201,7 @@ class QuestionDropped(_QuestionStep):
     reason: str
 
 
-class MockExamSaved(_EventData):
+class MockExamSaved(EventDataBase):
     """The mock exam was saved with ``questions_saved`` of the template's questions."""
 
     type: Literal[JobEventType.MOCK_EXAM_SAVED] = JobEventType.MOCK_EXAM_SAVED
@@ -203,41 +211,7 @@ class MockExamSaved(_EventData):
     warnings: int = Field(ge=0)
 
 
-class RadarScanned(_EventData):
-    """The regex pre-filter read ``segments`` segments and kept ``candidates`` windows."""
-
-    type: Literal[JobEventType.RADAR_SCANNED] = JobEventType.RADAR_SCANNED
-    segments: int = Field(ge=0)
-    candidates: int = Field(ge=0)
-
-
-class RadarClassified(_EventData):
-    """The AI confirmed ``hits`` grounded exam hints among ``candidates`` windows."""
-
-    type: Literal[JobEventType.RADAR_CLASSIFIED] = JobEventType.RADAR_CLASSIFIED
-    candidates: int = Field(ge=0)
-    hits: int = Field(ge=0)
-
-
-class ChunkSummarized(_EventData):
-    """One chunk of a long lecture was summarized (``index`` counts from 1)."""
-
-    type: Literal[JobEventType.CHUNK_SUMMARIZED] = JobEventType.CHUNK_SUMMARIZED
-    index: int = Field(ge=1)
-    total: int = Field(ge=1)
-
-
-class LectureAnalyzed(_EventData):
-    """The lecture's summary, radar hits and practice cards were saved."""
-
-    type: Literal[JobEventType.LECTURE_ANALYZED] = JobEventType.LECTURE_ANALYZED
-    lecture_id: int = Field(ge=1)
-    sections: int = Field(ge=1)
-    radar_hits: int = Field(ge=0)
-    cards_saved: int = Field(ge=1)
-
-
-class JobFailed(_EventData):
+class JobFailed(EventDataBase):
     """The job failed for good."""
 
     type: Literal[JobEventType.FAILED] = JobEventType.FAILED
@@ -264,14 +238,16 @@ JobEventData = Annotated[
     | MockExamSaved
     | RadarScanned
     | RadarClassified
+    | SummaryPlanBuilt
     | ChunkSummarized
+    | TasksExtracted
     | LectureAnalyzed
     | JobFailed,
     Field(discriminator="type"),
 ]
 
 
-def stored_facts(data: _EventData) -> JsonObject:
+def stored_facts(data: EventDataBase) -> JsonObject:
     """Return the facts stored in ``JobEvent.data``: the event without its type.
 
     Args:

@@ -75,7 +75,12 @@ export function useLectureAnalysis(courseId: number, lectureId: number) {
         }),
       ),
     doneKey: queryKeys.lectures.analysis(lectureId),
-    alsoDoneKeys: [queryKeys.practice.all, queryKeys.courses.radar(courseId)],
+    alsoDoneKeys: [
+      queryKeys.practice.all,
+      queryKeys.courses.radar(courseId),
+      queryKeys.tasks.byCourse(courseId),
+      queryKeys.courses.all,
+    ],
     limit: LIST_PAGE_SIZE,
   });
 
