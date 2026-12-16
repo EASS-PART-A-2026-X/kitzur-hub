@@ -10,8 +10,8 @@ import { apiUrl, server } from "./server";
 
 /**
  * Serve the course list, each course, each course's lectures and tasks, an empty exam
- * template state (the Desk reads it for its next step), and for every lecture an empty
- * analysis with no analyze jobs (the lecture page reads both).
+ * template state (the Desk reads it for its next step), an empty exam radar, and for every
+ * lecture an empty analysis with no analyze jobs (the lecture page reads both).
  *
  * Tests that need a mutable list register their own handler afterwards,
  * which takes precedence over this one.
@@ -35,6 +35,9 @@ export function serveFrame({
       http.get(apiUrl(`/courses/${course.id}/tasks`), () => HttpResponse.json(tasks)),
       http.get(apiUrl(`/courses/${course.id}/exam-template`), () =>
         HttpResponse.json({ template: null, past_exam_count: 0 }),
+      ),
+      http.get(apiUrl(`/courses/${course.id}/radar`), () =>
+        HttpResponse.json({ hits: [], topic_weights: [] }),
       ),
     ]),
     http.get(apiUrl("/lectures/:lectureId/analysis"), ({ params }) =>

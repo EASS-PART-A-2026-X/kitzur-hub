@@ -1,12 +1,13 @@
 /**
  * Exams page: the course's exam template, extracted from past exams or built by hand, and
- * once it is confirmed, the mock exams written from it.
+ * once it is confirmed, the mock exams written from it. The course-wide exam radar sits below.
  */
 import { Text } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { JOB_STATUS } from "../api/generated";
 import type { ExamTemplatePublic, ExtractTemplateJob } from "../api/types";
+import { CourseRadarSection } from "../components/exams/CourseRadarSection";
 import { ExamsEmptyState } from "../components/exams/ExamsEmptyState";
 import { MockExamHub } from "../components/exams/MockExamHub";
 import { TemplateExtractProgress } from "../components/exams/TemplateExtractProgress";
@@ -15,6 +16,7 @@ import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { SKELETON_ROWS } from "../config/constants";
 import { useBusyStart } from "../hooks/useBusyStart";
+import { useCourseRadar } from "../hooks/useCourseRadar";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useExamTemplate, useTemplateExtraction } from "../hooks/useExamTemplate";
 import { newTemplate } from "../lib/templateEditor";
@@ -37,7 +39,8 @@ function failedSinceSave(
 
 /**
  * Show the template's empty state or workspace, with live extraction progress above it; a
- * confirmed template shows its summary and the mock exams instead, the editor on request.
+ * confirmed template shows its summary and the mock exams instead, the editor on request. The
+ * radar shows in every state, since its topic weights also shape the mock exams.
  *
  * @returns The page content.
  */
@@ -46,6 +49,7 @@ export function ExamsPage() {
   const course = useCurrentCourse();
   const state = useExamTemplate(course.id);
   const extraction = useTemplateExtraction(course.id);
+  const radar = useCourseRadar(course.id);
   const [manual, setManual] = useState(false);
   const extracting = extraction.progress !== null;
   const { start } = extraction;
@@ -99,6 +103,7 @@ export function ExamsPage() {
           );
         }}
       </QueryState>
+      <CourseRadarSection courseId={course.id} radar={radar} />
     </div>
   );
 }

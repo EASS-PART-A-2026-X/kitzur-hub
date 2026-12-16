@@ -5,7 +5,7 @@
 import { Button, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CHOICE_MODE } from "../../api/generated";
+import { CHOICE_MODE, QUESTION_SOURCE } from "../../api/generated";
 import type {
   AttemptResult,
   GradingProblem,
@@ -82,11 +82,17 @@ export function QuestionCard({
   return (
     <Stack mt="md" gap="lg">
       <div>
-        {question.topic && (
-          <Text size="sm" className="kh-muted" dir={dirOf(question.topic)}>
-            {question.topic}
-          </Text>
-        )}
+        <div className="kh-question-meta">
+          {question.topic && (
+            <Text size="sm" className="kh-muted" dir={dirOf(question.topic)}>
+              {question.topic}
+            </Text>
+          )}
+          {/* A hand-written question needs no origin note; generated ones say where they came from. */}
+          {question.source !== QUESTION_SOURCE.MANUAL && (
+            <span className="kh-tag">{t(`practice.sources.${question.source}`)}</span>
+          )}
+        </div>
         <Text fw={600} size="xl" dir={dirOf(question.prompt)}>
           {question.prompt}
         </Text>
@@ -116,6 +122,7 @@ export function QuestionCard({
           disabled={result !== null || sending}
           ticksLocked={ticksSaved || savingTicks}
           onDraft={updateDraft}
+          rewatchCourseId={question.course_id}
         />
       ))}
       {result && !ticksSaved && (

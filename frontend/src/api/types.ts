@@ -68,6 +68,11 @@ export type PartResult = AttemptResult["part_results"][number];
 /** A final part's key, revealed after grading, tagged by its `format`. */
 export type FinalKey = NonNullable<PartResult["final_key"]>;
 export type PracticeSummary = Schemas["PracticeSummary"];
+export type PartGrounding = Schemas["PartGrounding"];
+
+export type CourseRadar = Schemas["CourseRadarPublic"];
+export type CourseRadarHit = Schemas["CourseRadarHitPublic"];
+export type RadarTopicHint = Schemas["RadarTopicHint"];
 
 export type MockExamSummary = Schemas["MockExamSummary"];
 export type MockExamPublic = Schemas["MockExamPublic"];

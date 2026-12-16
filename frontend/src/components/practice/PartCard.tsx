@@ -11,6 +11,7 @@ import { EMPTY_DRAFT, type PartDraft } from "../../lib/practice";
 import { dirOf } from "../../lib/text";
 import { ChoiceInput } from "./ChoiceInput";
 import { FinalInput } from "./FinalInput";
+import { PartRewatch } from "./PartRewatch";
 import { RubricCheck } from "./RubricCheck";
 
 interface PartCardProps {
@@ -27,6 +28,8 @@ interface PartCardProps {
   onDraft: (partId: string, change: Partial<PartDraft>) => void;
   /** What a rubric part says before its result; the practice reminder when not given. */
   rubricNote?: string;
+  /** When given, a checked part links to where it is taught (mock exams link per part instead). */
+  rewatchCourseId?: number;
 }
 
 /**
@@ -141,7 +144,7 @@ function PartOutcome({ result }: { result: PartResult }) {
  */
 export function PartCard(props: PartCardProps) {
   const { t } = useTranslation();
-  const { part, results, problem } = props;
+  const { part, results, problem, rewatchCourseId } = props;
   const result = results?.[part.id];
   const error = problem?.part_id === part.id ? t(`practice.gradingError.${problem.code}`) : null;
   return (
@@ -172,6 +175,10 @@ export function PartCard(props: PartCardProps) {
             </Text>
           )}
           {result && <PartOutcome result={result} />}
+          {/* Only after checking, so the lecture moment never hints at the answer. */}
+          {result && rewatchCourseId !== undefined && (
+            <PartRewatch courseId={rewatchCourseId} grounding={part.grounding} />
+          )}
         </>
       )}
     </section>
