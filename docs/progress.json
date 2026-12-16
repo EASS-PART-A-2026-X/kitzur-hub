@@ -282,9 +282,17 @@
    "note": "19-case offline-replay + live evals (ask/template on z-ai/glm-5.3-flash, mock_exam 1.00 on deepseek/deepseek-v4.1-flash-1214), CI-gated in check_all.sh, plus PromptedOutput + thinking progress + OutputTokenLimitExceeded fixes"
   },
   {
-   "id": "3.10",
+   "id": "3.10a",
    "phase": "EX3",
-   "title": "Lecture pipeline: summary, practice cards, \"זה יהיה במבחן\" radar with timestamps",
+   "title": "Lecture pipeline backend, AI and radar evals: summary, practice cards, \"זה יהיה במבחן\" radar",
+   "status": "in_progress",
+   "agent": "claude",
+   "note": ""
+  },
+  {
+   "id": "3.10b",
+   "phase": "EX3",
+   "title": "Lecture pipeline frontend: summary & radar tabs, live progress, course-wide radar on Exams",
    "status": "todo",
    "agent": "",
    "note": ""

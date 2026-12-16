@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-92%25%20%2835%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 19/22 · next: 3.10 Lecture pipeline: summary, practice cards, "זה יהיה במבחן" radar with timestamps
+[![progress](https://img.shields.io/badge/progress-90%25%20%2835%2F39%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 19/23 · now: 3.10a Lecture pipeline backend, AI and radar evals: summary, practice cards, "זה יהיה במבחן" radar
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.

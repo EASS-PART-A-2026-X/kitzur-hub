@@ -26,7 +26,8 @@ class AnswerMode(StrEnum):
     """Which AI endpoint a request went to.
 
     Lecture excerpts, general knowledge, template extraction, writing one mock exam question,
-    or solving a mock exam question's parts independently.
+    solving a mock exam question's parts independently, or one stage of the lecture analysis
+    pipeline (exam-hint radar, summary, practice cards).
     """
 
     LECTURE = "lecture"
@@ -34,6 +35,26 @@ class AnswerMode(StrEnum):
     TEMPLATE = "template"
     EXAM_QUESTION = "exam_question"
     EXAM_SOLVE = "exam_solve"
+    LECTURE_RADAR = "lecture_radar"
+    LECTURE_SUMMARY = "lecture_summary"
+    LECTURE_CARDS = "lecture_cards"
+
+
+class QuestionSource(StrEnum):
+    """Where a practice question came from, so lecture re-runs never delete manual or exam cards."""
+
+    MANUAL = "manual"
+    LECTURE_PIPELINE = "lecture_pipeline"
+    MOCK_EXAM = "mock_exam"
+
+
+class RadarSignalKind(StrEnum):
+    """What kind of exam hint the lecturer gave at a radar moment."""
+
+    EXPLICIT_EXAM = "explicit_exam"
+    EMPHASIS = "emphasis"
+    COMMON_TRAP = "common_trap"
+    STUDENT_QA = "student_qa"
 
 
 class ExamTerm(StrEnum):

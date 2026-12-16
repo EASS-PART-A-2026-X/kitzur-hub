@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from kitzur_contracts import messages
 from kitzur_contracts.ai_stream import Failed, Progress, Started, ValidatorRetry
+from kitzur_contracts.lecture_analysis import RadarTopicHint
 from kitzur_contracts.limits import (
     COURSE_NAME_MAX,
     LECTURE_TITLE_MAX,
@@ -15,6 +16,7 @@ from kitzur_contracts.limits import (
     MAX_STIMULI,
     PAST_EXAM_EXCERPT_MAX,
     QUESTION_PROMPT_MAX,
+    RADAR_TOPIC_HINTS_MAX,
     RETRY_FEEDBACK_MAX,
     SEGMENT_TEXT_MAX,
     SEGMENT_TIME_MAX,
@@ -62,6 +64,9 @@ class GenerateQuestionRequest(BaseModel):
     excerpts: list[ExamExcerpt] = Field(default_factory=list, max_length=MAX_SEGMENTS)
     past_exam_excerpt: str | None = Field(
         default=None, min_length=1, max_length=PAST_EXAM_EXCERPT_MAX
+    )
+    radar_hints: list[RadarTopicHint] = Field(
+        default_factory=list, max_length=RADAR_TOPIC_HINTS_MAX
     )
     retry_feedback: str | None = Field(default=None, min_length=1, max_length=RETRY_FEEDBACK_MAX)
 
