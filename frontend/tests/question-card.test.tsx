@@ -4,8 +4,9 @@
  */
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import { STIMULUS_KIND } from "../src/api/generated";
+import { QUESTION_SOURCE, STIMULUS_KIND } from "../src/api/generated";
 import type { AttemptResult, GradingProblem, PracticeQuestion } from "../src/api/types";
 import { QuestionCard } from "../src/components/practice/QuestionCard";
 import { RICH_Q, RICH_RESULT, RICH_SUBMITTED } from "./practiceFixtures";
@@ -29,17 +30,20 @@ function renderRich(
 ) {
   const onSubmit = vi.fn();
   const onSaveTicks = vi.fn();
+  // A router, because a checked part with a grounding links to its lecture.
   const view = renderWithProviders(
-    <QuestionCard
-      question={question}
-      result={result}
-      sending={false}
-      savingTicks={false}
-      problem={problem}
-      onSubmit={onSubmit}
-      onSaveTicks={onSaveTicks}
-      onEdit={vi.fn()}
-    />,
+    <MemoryRouter>
+      <QuestionCard
+        question={question}
+        result={result}
+        sending={false}
+        savingTicks={false}
+        problem={problem}
+        onSubmit={onSubmit}
+        onSaveTicks={onSaveTicks}
+        onEdit={vi.fn()}
+      />
+    </MemoryRouter>,
   );
   return { onSubmit, onSaveTicks, ...view };
 }
@@ -151,5 +155,57 @@ describe("QuestionCard parts", () => {
     expect(within(choice).getByText("נכון", { selector: "span" })).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /הצלע הקלה ביותר/ })).toBeChecked();
     expect(screen.queryByRole("button", { name: "שמירת הסימון" })).not.toBeInTheDocument();
+  });
+});
+
+/** The rich question from the lecture pipeline, its choice part grounded in lecture 5. */
+const GROUNDED_Q: PracticeQuestion = {
+  ...RICH_Q,
+  source: QUESTION_SOURCE.LECTURE_PIPELINE,
+  parts: RICH_Q.parts.map((part) =>
+    part.id === "a"
+      ? {
+          ...part,
+          grounding: {
+            lecture_id: 5,
+            segment_index: 10,
+            timestamp: "12:34",
+            quote: "ולכן זמן הריצה הוא O(nW)",
+          },
+        }
+      : part,
+  ),
+};
+
+describe("QuestionCard origin and rewatch", () => {
+  it.each([
+    [QUESTION_SOURCE.LECTURE_PIPELINE, "מההרצאה"],
+    [QUESTION_SOURCE.MOCK_EXAM, "ממבחן דמה"],
+  ])("labels a %s question", (source, label) => {
+    renderRich(null, null, { ...RICH_Q, source });
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
+  it("keeps a hand-written question free of an origin label", () => {
+    renderRich();
+    expect(screen.queryByText("מההרצאה")).toBeNull();
+    expect(screen.queryByText("ממבחן דמה")).toBeNull();
+  });
+
+  it("hides the rewatch link until the answer is checked", () => {
+    renderRich(null, null, GROUNDED_Q);
+    expect(screen.queryByRole("link", { name: "צפייה בהרצאה ב-12:34" })).toBeNull();
+    expect(screen.queryByText("ולכן זמן הריצה הוא O(nW)")).toBeNull();
+  });
+
+  it("links a checked part to its lecture moment, with the lecturer's words", () => {
+    renderRich(RICH_RESULT, null, GROUNDED_Q);
+    const part = screen.getByRole("region", { name: "סעיף א" });
+    const link = within(part).getByRole("link", { name: "צפייה בהרצאה ב-12:34" });
+    expect(link).toHaveAttribute("href", "/courses/1/lectures/5?seg=10");
+    expect(link).toHaveAttribute("dir", "ltr");
+    expect(link).toHaveTextContent("▶ 12:34");
+    expect(within(part).getByText("ולכן זמן הריצה הוא O(nW)")).toHaveClass("kh-quote");
+    expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 });

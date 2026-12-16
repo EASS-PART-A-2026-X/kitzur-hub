@@ -65,6 +65,12 @@ const practice = {
   again: "תרגול נוסף",
   back: "חזרה לאפשרויות",
   noQuestions: "אין עדיין שאלות שמתאימות לבחירה. נסו הרצאה או סוג אחר.",
+  sources: {
+    lecture_pipeline: "מההרצאה",
+    mock_exam: "ממבחן דמה",
+  },
+  rewatch: "▶ {{time}}",
+  rewatchLabel: "צפייה בהרצאה ב-{{time}}",
 } as const;
 
 export default practice;

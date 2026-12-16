@@ -7,6 +7,7 @@ export const queryKeys = {
     all: ["courses"] as const,
     list: () => [...queryKeys.courses.all, "list"] as const,
     detail: (courseId: number) => [...queryKeys.courses.all, "detail", courseId] as const,
+    radar: (courseId: number) => [...queryKeys.courses.all, courseId, "radar"] as const,
   },
   examTemplate: (courseId: number) =>
     [...queryKeys.courses.all, courseId, "exam-template"] as const,

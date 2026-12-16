@@ -192,3 +192,18 @@
 .kh-model-solution[open] summary {
   color: var(--kh-text);
 }
+
+/* Above the stem: the topic and, for generated questions, where they came from. */
+.kh-question-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--kh-space-8);
+}
+
+/* After checking: the lecture moment where the part is taught. */
+.kh-rewatch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-4);
+}
