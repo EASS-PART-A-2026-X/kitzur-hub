@@ -292,7 +292,15 @@
   {
    "id": "3.10b",
    "phase": "EX3",
-   "title": "Lecture pipeline frontend: summary & radar tabs, live progress, course-wide radar on Exams",
+   "title": "Lecture pipeline frontend (LecturePage): summary & radar tabs, live SSE, timestamp jumps",
+   "status": "in_progress",
+   "agent": "claude",
+   "note": ""
+  },
+  {
+   "id": "3.10c",
+   "phase": "EX3",
+   "title": "Course-wide Radar on ExamsPage, Practice source badges & rewatch links, browser/Compose polish",
    "status": "todo",
    "agent": "",
    "note": ""
