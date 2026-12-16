@@ -65,3 +65,31 @@ with no API key and no network calls.
    case (kept out of `course.json` so the other suites' recordings do not change). Check that
    each supported question really retrieves its expected lecture.
 4. Record the cases with `--mode live --record` and commit the recordings.
+
+## Recorded results (2026-12-16)
+
+Retrieval used `baai/bge-m3` embeddings and `typesafe/jev-1.14` reranking. All four suites (`ask`, `template`, `mock_exam` and `radar`) were recorded live on a single model, `meta/muse-ember-1.1`, chosen after the 7-model OpenRouter benchmark in [docs/benchmarks/2026-12-16-openrouter-model-eval.md](../docs/benchmarks/2026-12-16-openrouter-model-eval.md) (replacing the earlier `z-ai/glm-5.3-flash` + `deepseek/deepseek-v4.1-flash-1214` split: faster across every suite, lower cost and zero foreign-script leaks). Offline replay reproduces every score below in about 1 s.
+
+| Suite | Model | Cases | Metric | Score | Threshold | Result | Live elapsed |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ask` | `meta/muse-ember-1.1` | 16 | `support_accuracy` | 1.00 | 0.80 | pass | 69.6 s |
+| `ask` | `meta/muse-ember-1.1` | 10 | `citation_validity` | 1.00 | 0.90 | pass | 69.6 s |
+| `ask` | `meta/muse-ember-1.1` | 6 | `refusal_cleanliness` | 1.00 | 1.00 | pass | 69.6 s |
+| `ask` | `meta/muse-ember-1.1` | 10 | `retrieval_hit_rate` | 1.00 | 0.80 | pass | 69.6 s |
+| `ask` | `meta/muse-ember-1.1` | 16 | `hebrew_rate` | 1.00 | 0.90 | pass | 69.6 s |
+| `template` | `meta/muse-ember-1.1` | 2 | `question_count_match` | 1.00 | 1.00 | pass | 9.9 s |
+| `template` | `meta/muse-ember-1.1` | 2 | `points_and_cap_match` | 1.00 | 1.00 | pass | 9.9 s |
+| `template` | `meta/muse-ember-1.1` | 2 | `choose_k_match` | 1.00 | 1.00 | pass | 9.9 s |
+| `template` | `meta/muse-ember-1.1` | 2 | `shared_stimulus_match` | 1.00 | 1.00 | pass | 9.9 s |
+| `template` | `meta/muse-ember-1.1` | 2 | `answer_type_accuracy` | 1.00 | 0.90 | pass | 9.9 s |
+| `template` | `meta/muse-ember-1.1` | 2 | `solver_kind_recall` | 1.00 | 0.80 | pass | 9.9 s |
+| `mock_exam` | `meta/muse-ember-1.1` | 1 | `completion_rate` | 1.00 | 0.75 | pass | 55.5 s |
+| `mock_exam` | `meta/muse-ember-1.1` | 1 | `structure_match` | 1.00 | 1.00 | pass | 55.5 s |
+| `mock_exam` | `meta/muse-ember-1.1` | 1 | `solver_verified_rate` | 1.00 | 0.80 | pass | 55.5 s |
+| `mock_exam` | `meta/muse-ember-1.1` | 1 | `grounding_rate` | 1.00 | 0.90 | pass | 55.5 s |
+| `mock_exam` | `meta/muse-ember-1.1` | 1 | `no_copy_pass_rate` | 1.00 | 1.00 | pass | 55.5 s |
+| `mock_exam` | `meta/muse-ember-1.1` | 1 | `hebrew_rate` | 1.00 | 0.90 | pass | 55.5 s |
+| `radar` | `meta/muse-ember-1.1` | 4 | `hint_recall` | 1.00 | 0.80 | pass | 58.5 s |
+| `radar` | `meta/muse-ember-1.1` | 4 | `hint_precision` | 0.95 | 0.80 | pass | 58.5 s |
+| `radar` | `meta/muse-ember-1.1` | 4 | `quote_validity` | 1.00 | 1.00 | pass | 58.5 s |
+| `radar` | `meta/muse-ember-1.1` | 4 | `hebrew_rate` | 1.00 | 0.90 | pass | 58.5 s |

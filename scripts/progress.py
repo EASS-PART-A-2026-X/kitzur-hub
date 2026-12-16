@@ -8,7 +8,7 @@ Usage:
     python scripts/progress.py 3.2 done --note "Summary agent, 14 tests"
 
 Every save also refreshes the views of the tracker: the data block in docs/progress.html
-(and in the local docs/guide.html when present) and the progress line in README.md.
+(and in the local docs/guide.html when present).
 """
 
 import argparse
@@ -22,12 +22,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 TRACKER = DOCS / "progress.json"
-README = ROOT / "README.md"
 PAGES = (DOCS / "progress.html", DOCS / "guide.html")
 DATA_BLOCK = re.compile(
     r'(<script type="application/json" id="progress">\n)(.*?)(\n</script>)', re.DOTALL
 )
-README_BLOCK = re.compile(r"(<!-- progress:start -->\n)(.*?)(\n<!-- progress:end -->)", re.DOTALL)
 
 
 class Status(StrEnum):
@@ -60,32 +58,6 @@ def replace_block(path: Path, block: re.Pattern, body: str) -> None:
         )
 
 
-def summary(stages: list[dict]) -> str:
-    """Build the README progress line: a percent badge, stages done per phase, the next stage.
-
-    Args:
-        stages: Stage entries.
-
-    Returns:
-        One Markdown line.
-    """
-    done = sum(s["status"] == Status.DONE for s in stages)
-    pct = round(100 * done / len(stages)) if stages else 0
-    badge = f"![progress](https://img.shields.io/badge/progress-{pct}%25%20%28{done}%2F{len(stages)}%29-2f9e44)"
-    phases = dict.fromkeys(s["phase"] for s in stages)
-    per_phase = " · ".join(
-        f"{p} {sum(s['status'] == Status.DONE for s in stages if s['phase'] == p)}"
-        f"/{sum(s['phase'] == p for s in stages)}"
-        for p in phases
-    )
-    current = next((s for s in stages if s["status"] == Status.IN_PROGRESS), None) or next(
-        (s for s in stages if s["status"] != Status.DONE), None
-    )
-    now = f" · {'now' if current and current['status'] == Status.IN_PROGRESS else 'next'}: "
-    now += f"{current['id']} {current['title']}" if current else "all done"
-    return f"[{badge}](docs/progress.html) {per_phase}{now}"
-
-
 def save(data: dict) -> None:
     """Write the tracker and refresh every view of it.
 
@@ -96,7 +68,6 @@ def save(data: dict) -> None:
     TRACKER.write_text(body + "\n", encoding="utf-8")
     for page in PAGES:
         replace_block(page, DATA_BLOCK, body)
-    replace_block(README, README_BLOCK, summary(data["stages"]))
 
 
 def line(stage: dict) -> str:
