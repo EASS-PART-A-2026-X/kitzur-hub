@@ -1,6 +1,7 @@
 """Filling an eval database: a course, its indexed lectures, past exams and confirmed template."""
 
 from dataclasses import dataclass
+from pathlib import PurePath
 
 from app.importers import build_lecture
 from app.materials import extract_plain, text_sha256
@@ -49,14 +50,28 @@ def seed_course(engine: Engine, course: CourseSpec) -> SeededCourse:
         course_id = saved_id(row.id, "course")
         files: dict[int, str] = {}
         for relative in course.lectures:
-            path = ROOT / relative
-            lecture = build_lecture(course_id, path.name, path.read_bytes())
-            session.add(lecture)
-            session.flush()
-            index_lecture(session, lecture)
-            files[saved_id(lecture.id, "lecture")] = path.name
+            files[add_lecture(session, course_id, relative)] = PurePath(relative).name
         session.commit()
         return SeededCourse(course_id, files)
+
+
+def add_lecture(session: Session, course_id: int, relative: str) -> int:
+    """Import a transcript file into the course, indexed for search, without committing.
+
+    Args:
+        session: An open session on the case or template database.
+        course_id: The course the lecture belongs to.
+        relative: The transcript path, relative to the repository root.
+
+    Returns:
+        The new lecture's id.
+    """
+    path = ROOT / relative
+    lecture = build_lecture(course_id, path.name, path.read_bytes())
+    session.add(lecture)
+    session.flush()
+    index_lecture(session, lecture)
+    return saved_id(lecture.id, "lecture")
 
 
 def _past_exam(course_id: int, course: CourseSpec, name: str, case_id: str) -> Material:
