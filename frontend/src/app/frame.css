@@ -204,3 +204,9 @@
     padding-inline: var(--kh-space-16);
   }
 }
+
+/* Mantine puts `dir` on the input wrapper, not the field, and a wrapper with no text resolves `auto`
+   to LTR. plaintext picks each line's direction from what the user typed, so Hebrew starts at the right. */
+[dir="auto"] > .mantine-Input-input {
+  unicode-bidi: plaintext;
+}
