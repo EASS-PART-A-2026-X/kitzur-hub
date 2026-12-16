@@ -24,6 +24,10 @@ services:
 
   frontend:
     build: ./frontend
+    environment:
+      # Only for the startup banner (frontend/welcome.sh), which prints the host URLs.
+      FRONTEND_PORT: ${FRONTEND_PORT:-8501}
+      BACKEND_PORT: ${BACKEND_PORT:-8000}
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-8501}:8080"
     depends_on:
