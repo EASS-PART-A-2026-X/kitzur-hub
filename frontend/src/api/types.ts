@@ -21,6 +21,9 @@ export type Lecture = Schemas["LecturePublic"];
 export type LectureDetail = Schemas["LectureDetail"];
 export type LectureUpdate = Schemas["LectureUpdate"];
 export type Segment = Schemas["Segment"];
+export type LectureAnalysis = Schemas["LectureAnalysisPublic"];
+export type LectureSummary = Schemas["LectureSummaryPublic"];
+export type RadarHit = Schemas["RadarHitPublic"];
 
 export type Material = Schemas["MaterialPublic"];
 export type MaterialDetail = Schemas["MaterialDetail"];
@@ -81,12 +84,13 @@ export type ExamWarning = Schemas["ExamWarning"];
 export type AskJob = Schemas["AskLectureJobPublic"];
 export type ExtractTemplateJob = Schemas["ExtractTemplateJobPublic"];
 export type GenerateMockExamJob = Schemas["GenerateMockExamJobPublic"];
+export type AnalyzeLectureJob = Schemas["AnalyzeLectureJobPublic"];
 export type Job =
   | Schemas["GeneralAnswerJobPublic"]
   | AskJob
   | ExtractTemplateJob
   | GenerateMockExamJob
-  | Schemas["AnalyzeLectureJobPublic"];
+  | AnalyzeLectureJob;
 export type JobStatus = Schemas["JobStatus"];
 export type JobKind = Schemas["JobKind"];
 export type AskLectureCreate = Schemas["AskLectureCreate"];

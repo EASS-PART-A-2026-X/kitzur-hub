@@ -19,6 +19,7 @@ import "./app/screens.css";
 import "./app/practice.css";
 import "./app/exams.css";
 import "./app/mock-exams.css";
+import "./app/lecture-analysis.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";

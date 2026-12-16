@@ -1,85 +1,74 @@
 /**
- * Transcript viewer body: lecture details, search with highlighting, edit and delete.
+ * Lecture viewer body: header with actions, the analysis status, and the Summary & Radar and
+ * Transcript tabs.
  */
-import { Button, Group, Text, TextInput } from "@mantine/core";
-import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
-import { IconSearch } from "@tabler/icons-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Tabs } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import type { LectureDetail } from "../api/types";
-import {
-  DEEP_LINK_MARGIN,
-  ICON_SIZE,
-  ROUTES,
-  SEARCH_DEBOUNCE_MS,
-  TRANSCRIPT_PAGE_SIZE,
-} from "../config/constants";
+import { LECTURE_TAB, type LectureTab, ROUTES, SEARCH_PARAMS } from "../config/constants";
+import { useLectureAnalysis } from "../hooks/useLectureAnalysis";
 import { useDeleteLecture } from "../hooks/useLectures";
 import { useNotify } from "../hooks/useNotify";
-import { formatLocal } from "../lib/dates";
 import { linkedSegment } from "../lib/deepLink";
-import { formatClock } from "../lib/format";
-import { dirOf } from "../lib/text";
+import { isLectureTab } from "../lib/guards";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { LectureFormModal } from "./LectureFormModal";
-import { SegmentRow } from "./SegmentRow";
+import { AnalyzeCta } from "./lecture/AnalyzeCta";
+import { LectureAnalysisPanel } from "./lecture/LectureAnalysisPanel";
+import { LectureAnalysisStatus } from "./lecture/LectureAnalysisStatus";
+import { LectureHeader } from "./lecture/LectureHeader";
+import { LectureTranscript } from "./lecture/LectureTranscript";
 
 /**
- * Header, actions, search box and the (filtered) transcript.
+ * Header, analysis status, tabs, and the edit, delete and re-run dialogs.
+ *
+ * Developer note: which tab opens is derived, not stored, until the user picks one. A deep link
+ * (`?seg=` or `?t=`) always opens the transcript; otherwise an analyzed lecture, or one being
+ * analyzed, opens on its summary and radar, and an idle unanalyzed one on its transcript with an
+ * invitation to analyze. A new deep link (a timestamp clicked in the summary or radar, or another
+ * citation of this lecture) drops the user's pick, so the transcript shows the linked block.
  *
  * @param props The loaded lecture.
  * @returns The viewer.
  */
 export function LectureView({ lecture }: { lecture: LectureDetail }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const notify = useNotify();
   const remove = useDeleteLecture(lecture.id);
+  const lab = useLectureAnalysis(lecture.course_id, lecture.id);
   const [editing, edit] = useDisclosure(false);
   const [confirming, confirm] = useDisclosure(false);
-  const [query, setQuery] = useState("");
-  const [debounced] = useDebouncedValue(query.trim(), SEARCH_DEBOUNCE_MS);
-  const [params] = useSearchParams();
+  const [rerunning, rerun] = useDisclosure(false);
+  const [params, setParams] = useSearchParams();
   const target = useMemo(() => linkedSegment(lecture.segments, params), [lecture.segments, params]);
-  // A deep link past the first page renders up to the target plus a margin, so it can be shown.
-  const firstPage =
-    target === null
-      ? TRANSCRIPT_PAGE_SIZE
-      : Math.max(TRANSCRIPT_PAGE_SIZE, target + DEEP_LINK_MARGIN);
-  const [shown, setShown] = useState(firstPage);
-  const targetRef = useRef<HTMLLIElement>(null);
+  // The user's pick holds only for the deep link it was made under.
+  const [pick, setPick] = useState<{ tab: LectureTab; target: number | null } | null>(null);
+  const chosen = pick !== null && pick.target === target ? pick.tab : null;
 
-  // Filtering 1000+ segments is cheap; rendering them all is not, so the list
-  // is shown in pages and the search is debounced.
-  // A transcript never changes, so a block's position in it is a stable identity.
-  const numbered = useMemo(
-    () => lecture.segments.map((segment, position) => ({ segment, position })),
-    [lecture.segments],
-  );
-  const visible = useMemo(() => {
-    const needle = debounced.toLocaleLowerCase();
-    return needle
-      ? numbered.filter(({ segment }) => segment.text.toLocaleLowerCase().includes(needle))
-      : numbered;
-  }, [numbered, debounced]);
+  const data = lab.analysis.data;
+  const running = lab.progress !== null;
+  const analyzed = data !== undefined && data.summary !== null;
+  let opening: LectureTab | null = LECTURE_TAB.TRANSCRIPT;
+  if (target === null && lab.analysis.isPending) opening = null;
+  else if (target === null && (analyzed || running)) opening = LECTURE_TAB.ANALYSIS;
+  const tab = chosen ?? opening;
+  const starting = lab.start.isPending;
 
-  // A new search starts again from the first page of results.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the term changes
-  useEffect(() => setShown(debounced ? TRANSCRIPT_PAGE_SIZE : firstPage), [debounced]);
+  /** Start an analysis and watch it on the Summary & Radar tab. */
+  const analyze = () => {
+    setPick({ tab: LECTURE_TAB.ANALYSIS, target });
+    lab.run();
+  };
 
-  // A new deep link (another citation on the same lecture) clears the search and
-  // shows enough blocks; the scroll waits for the block to be rendered.
-  useEffect(() => {
-    if (target === null) return;
-    setQuery("");
-    setShown((n) => Math.max(n, target + DEEP_LINK_MARGIN));
-  }, [target]);
-  useEffect(() => {
-    if (target !== null && !debounced) {
-      targetRef.current?.scrollIntoView({ behavior: "instant", block: "center" });
-    }
-  }, [target, debounced]);
+  /** Open the transcript at a block, as a deep link would. */
+  const jump = (segmentIndex: number) => {
+    setPick({ tab: LECTURE_TAB.TRANSCRIPT, target: segmentIndex });
+    setParams({ [SEARCH_PARAMS.segment]: String(segmentIndex) });
+  };
 
   /** Delete the lecture and return to the course. */
   const deleteLecture = () =>
@@ -96,77 +85,49 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
 
   return (
     <div className="kh-page">
-      <header className="kh-title-block">
-        <div>
-          <p className="kh-meta kh-figures">
-            {lecture.held_on ? formatLocal(lecture.held_on, i18n.language) : t("lectures.noDate")}
-            {" · "}
-            <span className="kh-ts">{formatClock(lecture.duration_sec)}</span>
-            {" · "}
-            {t("lectures.segments", { count: lecture.segment_count })}
-          </p>
-          <h1 dir={dirOf(lecture.title)}>{lecture.title}</h1>
-        </div>
-        <Group gap="xs">
-          <Button
-            component={Link}
-            to={ROUTES.askLecture(lecture.course_id, lecture.id)}
-            variant="default"
-          >
-            {t("ask.askAbout")}
-          </Button>
-          <Button
-            component={Link}
-            to={ROUTES.practiceLecture(lecture.course_id, lecture.id)}
-            variant="default"
-          >
-            {t("lectures.practiceThis")}
-          </Button>
-          <Button variant="default" onClick={edit.open}>
-            {t("common.edit")}
-          </Button>
-          <Button variant="default" onClick={confirm.open}>
-            {t("common.delete")}
-          </Button>
-        </Group>
-      </header>
+      <LectureHeader
+        lecture={lecture}
+        analyze={
+          data === undefined
+            ? null
+            : {
+                analyzed,
+                working: running || starting,
+                onClick: analyzed ? rerun.open : analyze,
+              }
+        }
+        onEdit={edit.open}
+        onDelete={confirm.open}
+      />
+      <LectureAnalysisStatus progress={lab.progress} busy={lab.busy} failed={lab.failed} />
 
-      <div>
-        <TextInput
-          leftSection={<IconSearch size={ICON_SIZE.TEXT} />}
-          placeholder={t("lectures.searchPlaceholder")}
-          aria-label={t("lectures.searchPlaceholder")}
-          value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-          dir="auto"
-        />
-        {debounced && (
-          <Text size="sm" c="dimmed" mt="xs" aria-live="polite">
-            {t("lectures.matches", { count: visible.length })}
-          </Text>
-        )}
-      </div>
-
-      <ol className="kh-transcript" aria-label={t("lectures.transcript")}>
-        {visible.slice(0, shown).map(({ segment, position }) => (
-          <SegmentRow
-            key={position}
-            segment={segment}
-            highlight={debounced}
-            ref={position === target ? targetRef : undefined}
-            linked={position === target}
+      <Tabs
+        value={tab}
+        onChange={(value) => isLectureTab(value) && setPick({ tab: value, target })}
+        keepMounted={false}
+      >
+        <Tabs.List aria-label={t("lectureAnalysis.tabsLabel")} mb="lg">
+          <Tabs.Tab value={LECTURE_TAB.ANALYSIS}>{t("lectureAnalysis.tabs.analysis")}</Tabs.Tab>
+          <Tabs.Tab value={LECTURE_TAB.TRANSCRIPT}>{t("lectureAnalysis.tabs.transcript")}</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value={LECTURE_TAB.ANALYSIS}>
+          <LectureAnalysisPanel
+            courseId={lecture.course_id}
+            lectureId={lecture.id}
+            analysis={lab.analysis}
+            running={running}
+            starting={starting}
+            onAnalyze={analyze}
+            onJump={jump}
           />
-        ))}
-      </ol>
-      {visible.length > shown && (
-        <Button
-          variant="default"
-          className="kh-self-start"
-          onClick={() => setShown((n) => n + TRANSCRIPT_PAGE_SIZE)}
-        >
-          {t("lectures.showMore", { count: visible.length - shown })}
-        </Button>
-      )}
+        </Tabs.Panel>
+        <Tabs.Panel value={LECTURE_TAB.TRANSCRIPT} className="kh-la-transcript">
+          {data?.summary === null && !running && (
+            <AnalyzeCta onAnalyze={analyze} starting={starting} />
+          )}
+          <LectureTranscript segments={lecture.segments} target={target} />
+        </Tabs.Panel>
+      </Tabs>
 
       <LectureFormModal lecture={lecture} opened={editing} onClose={edit.close} />
       <ConfirmDialog
@@ -176,6 +137,17 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
         loading={remove.isPending}
         onConfirm={deleteLecture}
         onClose={confirm.close}
+      />
+      <ConfirmDialog
+        opened={rerunning}
+        title={t("lectureAnalysis.rerunTitle")}
+        message={t("lectureAnalysis.rerunConfirm")}
+        confirmLabel={t("lectureAnalysis.reanalyze")}
+        onConfirm={() => {
+          rerun.close();
+          analyze();
+        }}
+        onClose={rerun.close}
       />
     </div>
   );

@@ -41,6 +41,8 @@ const DYNAMIC_LOCALE_PREFIXES: readonly string[] = [
   "materials.dropTitle.",
   // Transcript speaker roles: `lectures.speakers.${role}`
   "lectures.speakers.",
+  // Lecture radar signal kinds: `lectureAnalysis.signals.${hit.signal_kind}`
+  "lectureAnalysis.signals.",
   // Job progress request modes: `jobs.progress.request.${step.mode}`
   "jobs.progress.request.",
   // Practice grading errors, answer types and final input hints

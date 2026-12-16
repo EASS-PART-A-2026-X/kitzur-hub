@@ -3,6 +3,7 @@
  * every other locale must provide the same keys (enforced by the Locale type).
  */
 import exams from "./he.exams";
+import lectureAnalysis from "./he.lectureAnalysis";
 import practice from "./he.practice";
 
 const he = {
@@ -113,6 +114,7 @@ const he = {
   },
   practice,
   exams,
+  lectureAnalysis,
   ask: {
     question: "השאלה שלך",
     placeholder: "למשל: מה ההבדל בין PATCH ל-PUT?",

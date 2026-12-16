@@ -1,0 +1,89 @@
+/* Lecture page analysis: the Summary & Radar tab, the Analyze invitation and the practice cards
+   strip. Logical properties only. */
+
+.kh-la-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-16);
+}
+
+.kh-la-cta,
+.kh-la-cards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kh-space-12) var(--kh-space-20);
+  padding: var(--kh-space-16);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-la-cta {
+  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
+}
+
+.kh-la-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+}
+
+.kh-la-heading {
+  margin: 0;
+  font-size: var(--kh-font-20);
+  font-weight: 600;
+}
+
+.kh-la-subheading {
+  margin: 0;
+  color: var(--kh-muted);
+  font-size: var(--kh-font-14);
+  font-weight: 500;
+}
+
+.kh-la-overview {
+  font-size: var(--kh-font-17);
+  line-height: 1.6;
+}
+
+.kh-la-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kh-la-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-6);
+  padding-block: var(--kh-space-16);
+  border-block-end: var(--kh-border-1) solid var(--kh-raised);
+}
+
+.kh-la-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--kh-space-6) var(--kh-space-12);
+}
+
+.kh-la-item-title {
+  margin: 0;
+  font-size: var(--kh-font-17);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.kh-la-bullets {
+  margin: 0;
+  padding-inline-start: var(--kh-space-20);
+  line-height: 1.55;
+}
+
+.kh-la-quote {
+  margin: 0;
+  padding-inline-start: var(--kh-space-12);
+  border-inline-start: var(--kh-border-2) solid var(--kh-line);
+  color: var(--kh-muted);
+}

@@ -29,6 +29,13 @@ interface CourseJobOptions<TJob extends Job> {
   startJob: () => Promise<Job>;
   /** Cache key to invalidate once a tracked job reaches `done`. */
   doneKey: readonly unknown[];
+  /** More cache keys the finished job wrote to, invalidated together with `doneKey`. */
+  alsoDoneKeys?: readonly (readonly unknown[])[];
+  /**
+   * How many of the course's newest jobs of this kind to read; 1 unless `isKind` keeps only
+   * some of them (for example one lecture's jobs), so the newest kept one is still in the page.
+   */
+  limit?: number;
 }
 
 /** The course's newest job of one kind, its live progress, its start mutation and conflict tick. */
@@ -56,14 +63,23 @@ interface CourseJob<TJob extends Job> {
  * @returns The newest job, its live progress, the start mutation and the conflict settle counter.
  */
 export function useCourseJob<TJob extends Job>(options: CourseJobOptions<TJob>): CourseJob<TJob> {
-  const { courseId, kind, jobsKey, isKind, startJob, doneKey } = options;
+  const {
+    courseId,
+    kind,
+    jobsKey,
+    isKind,
+    startJob,
+    doneKey,
+    alsoDoneKeys = [],
+    limit = 1,
+  } = options;
   const client = useQueryClient();
   const jobs = useQuery({
     queryKey: jobsKey,
     queryFn: async (): Promise<TJob[]> => {
       const list = await request(HTTP_METHOD.GET, () =>
         api.GET("/jobs", {
-          params: { query: { course_id: courseId, kind, limit: 1 } },
+          params: { query: { course_id: courseId, kind, limit } },
         }),
       );
       return list.filter(isKind);
@@ -73,8 +89,8 @@ export function useCourseJob<TJob extends Job>(options: CourseJobOptions<TJob>):
   const latest = jobs.data?.[0] ?? null;
   const latestRef = useRef(latest);
   latestRef.current = latest;
-  const doneKeyRef = useRef(doneKey);
-  doneKeyRef.current = doneKey;
+  const doneKeysRef = useRef([doneKey, ...alsoDoneKeys]);
+  doneKeysRef.current = [doneKey, ...alsoDoneKeys];
 
   const [conflictSettled, setConflictSettled] = useState(0);
   const hadConflict = useRef(false);
@@ -124,7 +140,7 @@ export function useCourseJob<TJob extends Job>(options: CourseJobOptions<TJob>):
     if (latest.status !== JOB_STATUS.DONE || refreshed.current === latest.id) return;
     if (latest.id !== followed.current && latest.id !== started && !afterConflict) return;
     refreshed.current = latest.id;
-    void client.invalidateQueries({ queryKey: doneKeyRef.current });
+    for (const queryKey of doneKeysRef.current) void client.invalidateQueries({ queryKey });
   }, [latest, active, started, conflictSettled, client]);
 
   return { latest, progress, start, conflictSettled };
