@@ -20,7 +20,17 @@ SCRIPTS = "scripts"
 APP_DIRS = ("backend/app/", "ai-service/app/", "contracts/kitzur_contracts/")
 FRONTEND = "frontend"
 BIOME_SUFFIXES = (".ts", ".tsx", ".js", ".mjs", ".css", ".json")
-DOCS = ("README.md", "AGENTS.md", "backend/README.md", "frontend/README.md", "docs/plan.md")
+DOCS = (
+    "README.md",
+    "AGENTS.md",
+    "backend/AGENTS.md",
+    "frontend/AGENTS.md",
+    "ai-service/AGENTS.md",
+    "backend/README.md",
+    "frontend/README.md",
+    "ai-service/README.md",
+    "docs/plan.md",
+)
 PY = ".py"
 
 

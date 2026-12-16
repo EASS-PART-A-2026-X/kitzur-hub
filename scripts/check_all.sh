@@ -3,23 +3,72 @@
 # the same script, so "done" always means "the CI commands passed", never a hand-picked subset.
 #
 #   scripts/check_all.sh              every section (what /finish-stage requires)
-#   scripts/check_all.sh fast         lint, types and repo scripts only (the Stop hook)
+#   scripts/check_all.sh fast         scoped lint, types and repo scripts (Stop and pre-commit hooks)
 #   scripts/check_all.sh backend      one section: backend | ai-service | contracts | frontend | repo | e2e
 #
+# Local runs stay quiet on pass (one line per step) and print full output on failure.
+# Set VERBOSE=1 (or CI=true) to stream every step's output.
 # Exit code is non-zero when any step fails; every step still runs so one run shows all failures.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FAILED=()
+CHANGED_FILES=""
 
 step() {
   # Run one named command from a folder and record a failure without stopping.
   local dir="$1" name="$2"
   shift 2
-  printf '\n== %s: %s\n' "$dir" "$name"
-  if ! (cd "$ROOT/$dir" && "$@"); then
+  if [[ -n "${CI:-}" || -n "${VERBOSE:-}" ]]; then
+    printf '\n== %s: %s\n' "$dir" "$name"
+    if ! (cd "$ROOT/$dir" && "$@"); then
+      FAILED+=("$dir: $name")
+    fi
+    return
+  fi
+  local log started elapsed
+  log="$(mktemp)"
+  started=$SECONDS
+  if (cd "$ROOT/$dir" && "$@") >"$log" 2>&1; then
+    elapsed=$((SECONDS - started))
+    printf 'PASS  %s: %s (%ds)\n' "$dir" "$name" "$elapsed"
+  else
+    elapsed=$((SECONDS - started))
+    printf 'FAIL  %s: %s (%ds)\n' "$dir" "$name" "$elapsed"
+    cat "$log"
+    printf '\n'
     FAILED+=("$dir: $name")
   fi
+  rm -f "$log"
+}
+
+needs_uv_sync() {
+  # In fast mode, skip redundant uv sync when the venv exists and dependency files did not change.
+  local svc="$1"
+  [[ -n "${CI:-}" || "$MODE" != fast ]] && return 0
+  [[ ! -d "$ROOT/$svc/.venv" && -z "${UV_PROJECT_ENVIRONMENT:-}" ]] && return 0
+  git -C "$ROOT" status --porcelain -- "$svc/pyproject.toml" "$svc/uv.lock" contracts/pyproject.toml 2>/dev/null | grep -q .
+}
+
+has_service_change() {
+  # Return 0 if CHANGED_FILES has a checkable change under the given service folder.
+  # Biome formats frontend Markdown too, so only Python services skip doc-only files.
+  local svc="$1" path base
+  while IFS= read -r path; do
+    [[ -z "$path" ]] && continue
+    case "$path" in
+      "$svc"/*)
+        if [[ "$svc" != frontend ]]; then
+          base="${path##*/}"
+          case "$base" in
+            AGENTS.md | CLAUDE.md | README.md) continue ;;
+          esac
+        fi
+        return 0
+        ;;
+    esac
+  done <<< "$CHANGED_FILES"
+  return 1
 }
 
 python_lint() {
@@ -29,8 +78,10 @@ python_lint() {
 }
 
 python_service() {
-  # A Python project: locked install, tests, lint.
-  step "$1" "uv sync" uv sync --locked
+  # A Python project: locked install (skipped in fast mode when already synced), tests, lint.
+  if needs_uv_sync "$1"; then
+    step "$1" "uv sync" uv sync --locked
+  fi
   [[ "$MODE" == fast ]] || step "$1" "pytest" uv run pytest
   python_lint "$1"
 }
@@ -77,10 +128,38 @@ e2e() {
   step frontend "e2e (playwright)" env AI_MODEL=test npm run e2e
 }
 
+fast() {
+  # Scope fast checks to services with uncommitted changes (plus repo always); clean tree checks all.
+  CHANGED_FILES="$(git -C "$ROOT" status --porcelain --untracked-files=all 2>/dev/null | sed 's/^...//; s/.* -> //')"
+  if [[ -z "$CHANGED_FILES" ]]; then
+    python_service backend
+    python_service ai-service
+    python_service contracts
+    frontend
+    repo
+    return
+  fi
+  local contracts_changed=0
+  has_service_change contracts && contracts_changed=1
+  if ((contracts_changed)) || has_service_change backend; then
+    python_service backend
+  fi
+  if ((contracts_changed)) || has_service_change ai-service; then
+    python_service ai-service
+  fi
+  if ((contracts_changed)); then
+    python_service contracts
+  fi
+  if has_service_change frontend; then
+    frontend
+  fi
+  repo
+}
+
 MODE="${1:-all}"
 case "$MODE" in
   all) backend; python_service ai-service; python_service contracts; frontend; repo ;;
-  fast) python_service backend; python_service ai-service; python_service contracts; frontend; repo ;;
+  fast) fast ;;
   backend) backend ;;
   ai-service | contracts) python_service "$MODE" ;;
   frontend) frontend ;;

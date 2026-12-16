@@ -22,6 +22,9 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = (
     "README.md",
     "AGENTS.md",
+    "backend/AGENTS.md",
+    "frontend/AGENTS.md",
+    "ai-service/AGENTS.md",
     "backend/README.md",
     "frontend/README.md",
     "ai-service/README.md",
