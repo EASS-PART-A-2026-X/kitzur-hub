@@ -255,6 +255,7 @@ def test_save_part_copies_it_with_shared_stimulus_and_grounding(
     assert [sub["id"] for sub in part["sub_parts"]] == ["d1", "d2"]
     assert part["sub_parts"][0]["grounding"]["quote"] == "q"
     assert body["lecture_id"] is not None and body["choose_k"] is None
+    assert body["source"] == "mock_exam"
     stored = client.get(f"/questions/{body['id']}").json()
     assert stored["parts"][0]["sub_parts"][0]["final_key"]["value"] == 7
     assert client.post(url.replace("/parts/d/", "/parts/d1/")).status_code == 404

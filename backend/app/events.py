@@ -33,6 +33,10 @@ class JobEventType(StrEnum):
     QUESTION_VERIFIED = "question_verified"
     QUESTION_DROPPED = "question_dropped"
     MOCK_EXAM_SAVED = "mock_exam_saved"
+    RADAR_SCANNED = "radar_scanned"
+    RADAR_CLASSIFIED = "radar_classified"
+    CHUNK_SUMMARIZED = "chunk_summarized"
+    LECTURE_ANALYZED = "lecture_analyzed"
     FAILED = "failed"
 
 
@@ -199,6 +203,40 @@ class MockExamSaved(_EventData):
     warnings: int = Field(ge=0)
 
 
+class RadarScanned(_EventData):
+    """The regex pre-filter read ``segments`` segments and kept ``candidates`` windows."""
+
+    type: Literal[JobEventType.RADAR_SCANNED] = JobEventType.RADAR_SCANNED
+    segments: int = Field(ge=0)
+    candidates: int = Field(ge=0)
+
+
+class RadarClassified(_EventData):
+    """The AI confirmed ``hits`` grounded exam hints among ``candidates`` windows."""
+
+    type: Literal[JobEventType.RADAR_CLASSIFIED] = JobEventType.RADAR_CLASSIFIED
+    candidates: int = Field(ge=0)
+    hits: int = Field(ge=0)
+
+
+class ChunkSummarized(_EventData):
+    """One chunk of a long lecture was summarized (``index`` counts from 1)."""
+
+    type: Literal[JobEventType.CHUNK_SUMMARIZED] = JobEventType.CHUNK_SUMMARIZED
+    index: int = Field(ge=1)
+    total: int = Field(ge=1)
+
+
+class LectureAnalyzed(_EventData):
+    """The lecture's summary, radar hits and practice cards were saved."""
+
+    type: Literal[JobEventType.LECTURE_ANALYZED] = JobEventType.LECTURE_ANALYZED
+    lecture_id: int = Field(ge=1)
+    sections: int = Field(ge=1)
+    radar_hits: int = Field(ge=0)
+    cards_saved: int = Field(ge=1)
+
+
 class JobFailed(_EventData):
     """The job failed for good."""
 
@@ -224,6 +262,10 @@ JobEventData = Annotated[
     | QuestionVerified
     | QuestionDropped
     | MockExamSaved
+    | RadarScanned
+    | RadarClassified
+    | ChunkSummarized
+    | LectureAnalyzed
     | JobFailed,
     Field(discriminator="type"),
 ]

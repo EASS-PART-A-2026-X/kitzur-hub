@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, HTTPException, Response
 from fastapi import status as http_status
+from kitzur_contracts.enums import QuestionSource
 from sqlalchemy import func
 from sqlmodel import Session, col, select
 
@@ -218,6 +219,7 @@ def save_part_to_practice(
     source = question.shared_stimulus_from_id
     parent = None if source is None else session.get(MockExamQuestion, source)
     row = build_question(session, exam.course_id, practice_copy(session, question, parent, part))
+    row.source = QuestionSource.MOCK_EXAM
     session.add(row)
     session.commit()
     session.refresh(row)
