@@ -3,6 +3,7 @@
  * every other locale must provide the same keys (enforced by the Locale type).
  */
 import exams from "./he.exams";
+import lectureAnalysis from "./he.lectureAnalysis";
 import practice from "./he.practice";
 
 const he = {
@@ -113,6 +114,7 @@ const he = {
   },
   practice,
   exams,
+  lectureAnalysis,
   ask: {
     question: "השאלה שלך",
     placeholder: "למשל: מה ההבדל בין PATCH ל-PUT?",
@@ -149,6 +151,9 @@ const he = {
         template: "שולח את מבחני העבר למודל...",
         exam_question: "שולח למודל בקשה לכתוב שאלה...",
         exam_solve: "שולח למודל את השאלה לפתרון...",
+        lecture_radar: "שולח מועמדי רדאר מבחנים למודל...",
+        lecture_summary: "שולח את תמלול ההרצאה לסיכום...",
+        lecture_cards: "שולח את ההרצאה ליצירת כרטיסיות תרגול...",
       },
       chars: "התקבלו {{count}} תווים...",
       validatorRetry: "התשובה שהתקבלה לא עברה בדיקה, מנסה שוב (ניסיון {{retry}})...",
@@ -164,6 +169,9 @@ const he = {
       questionRetried: "שאלה {{index}} לא עברה בדיקה, כותב אותה מחדש...",
       questionVerified: "שאלה {{index}} מתוך {{total}} נבדקה ואושרה",
       questionDropped: "שאלה {{index}} הושמטה מהמבחן",
+      radarScanned: "נסרקו {{segments}} קטעים ונמצאו {{candidates}} מועמדים לרדאר",
+      radarClassified: "סווגו {{candidates}} מועמדים ונמצאו {{hits}} רמזי מבחן",
+      chunkSummarized: "סוכם חלק {{index}} מתוך {{total}}...",
     },
   },
   upload: {

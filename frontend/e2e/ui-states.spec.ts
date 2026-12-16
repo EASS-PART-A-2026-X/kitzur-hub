@@ -180,3 +180,46 @@ test("a hand-built exam template saves, confirms and fits a phone screen", async
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("a summary timestamp opens the transcript on an accent-marked block", async ({ page }) => {
+  await page.goto("/");
+  const side = page.getByRole("navigation", { name: "הקורס" });
+  await side.getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
+  await side.getByRole("link", { name: /שיעור 1: תכנות דינמי/ }).click();
+  const summary = page.getByRole("region", { name: "סיכום ההרצאה" });
+  const quote = summary.locator("blockquote").first();
+  await expect(quote).toHaveCSS("font-family", /Frank Ruhl Libre/);
+  await summary
+    .getByRole("button", { name: /מעבר לתמלול/ })
+    .first()
+    .click();
+  const linked = page.locator("[data-highlighted]");
+  await expect(linked).toBeVisible();
+  const accent = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue("--kh-accent").trim(),
+  );
+  const border = await linked.evaluate((el) => getComputedStyle(el).borderInlineStartColor);
+  const probe = await page.evaluate((color) => {
+    const el = document.createElement("div");
+    el.style.color = color;
+    document.body.append(el);
+    const value = getComputedStyle(el).color;
+    el.remove();
+    return value;
+  }, accent);
+  expect(border).toBe(probe);
+});
+
+test("the course radar renders Frank Ruhl quotes and LTR timestamps", async ({ page }) => {
+  await page.goto("/");
+  const side = page.getByRole("navigation", { name: "הקורס" });
+  await side.getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
+  await side.getByRole("link", { name: "מבחנים לדוגמה" }).click();
+  const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
+  const quote = radar.locator(".kh-quote").first();
+  await expect(quote).toHaveCSS("font-family", /Frank Ruhl Libre/);
+  const ts = radar.getByRole("link", { name: /^צפייה ב/ }).first();
+  await expect(ts).toHaveAttribute("dir", "ltr");
+});

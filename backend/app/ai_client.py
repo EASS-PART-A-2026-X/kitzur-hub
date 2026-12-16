@@ -37,6 +37,7 @@ from kitzur_contracts.template_stream import (
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from app import messages
+from app.ai_lecture import LECTURE_RESULT_EVENTS, LectureAnalysisCalls
 from app.models.common import JsonObject
 from app.settings import get_settings
 
@@ -74,7 +75,7 @@ class AIServiceBadOutput(Exception):
     """AI service answered, but not with something the contract allows."""
 
 
-class AIClient:
+class AIClient(LectureAnalysisCalls):
     """Calls the AI service. One instance per request."""
 
     def __init__(
@@ -254,7 +255,7 @@ class AIClient:
                         )
                     raise AIServiceUnavailable(messages.AI_RUN_FAILED.format(detail=event.detail))
                 yield event
-                if isinstance(event, RESULT_EVENTS):
+                if isinstance(event, (*RESULT_EVENTS, *LECTURE_RESULT_EVENTS)):
                     return
         raise AIServiceBadOutput(messages.AI_STREAM_WITHOUT_RESULT)
 

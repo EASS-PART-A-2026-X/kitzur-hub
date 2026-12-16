@@ -93,6 +93,21 @@ class GenerateMockExamResult(BaseModel):
     mock_exam_id: int = Field(ge=1)
 
 
+class AnalyzeLectureInput(BaseModel):
+    """What a lecture analysis job was asked: the lecture to summarize, scan and quiz."""
+
+    lecture_id: int = Field(ge=1)
+
+
+class AnalyzeLectureResult(BaseModel):
+    """What a lecture analysis saved."""
+
+    lecture_id: int = Field(ge=1)
+    sections: int = Field(ge=1)
+    radar_hits: int = Field(ge=0)
+    cards_saved: int = Field(ge=1)
+
+
 class _JobPublicBase(BaseModel):
     """Fields every job shows, whatever its kind."""
 
@@ -137,11 +152,20 @@ class GenerateMockExamJobPublic(_JobPublicBase):
     result: GenerateMockExamResult | None
 
 
+class AnalyzeLectureJobPublic(_JobPublicBase):
+    """A lecture analysis job."""
+
+    kind: Literal[JobKind.ANALYZE_LECTURE]
+    input: AnalyzeLectureInput
+    result: AnalyzeLectureResult | None
+
+
 JobPublic = Annotated[
     GeneralAnswerJobPublic
     | AskLectureJobPublic
     | ExtractTemplateJobPublic
-    | GenerateMockExamJobPublic,
+    | GenerateMockExamJobPublic
+    | AnalyzeLectureJobPublic,
     Field(discriminator="kind"),
 ]
 

@@ -6,6 +6,9 @@ export const AnswerModeValues = [
   "template",
   "exam_question",
   "exam_solve",
+  "lecture_radar",
+  "lecture_summary",
+  "lecture_cards",
 ] as const;
 export const ANSWER_MODE = {
   LECTURE: "lecture",
@@ -13,6 +16,9 @@ export const ANSWER_MODE = {
   TEMPLATE: "template",
   EXAM_QUESTION: "exam_question",
   EXAM_SOLVE: "exam_solve",
+  LECTURE_RADAR: "lecture_radar",
+  LECTURE_SUMMARY: "lecture_summary",
+  LECTURE_CARDS: "lecture_cards",
 } as const;
 export const AnswerTypeValues = ["choice", "final", "rubric"] as const;
 export const ANSWER_TYPE = { CHOICE: "choice", FINAL: "final", RUBRIC: "rubric" } as const;
@@ -102,12 +108,14 @@ export const JobKindValues = [
   "ask_lecture",
   "extract_template",
   "generate_mock_exam",
+  "analyze_lecture",
 ] as const;
 export const JOB_KIND = {
   GENERAL_ANSWER: "general_answer",
   ASK_LECTURE: "ask_lecture",
   EXTRACT_TEMPLATE: "extract_template",
   GENERATE_MOCK_EXAM: "generate_mock_exam",
+  ANALYZE_LECTURE: "analyze_lecture",
 } as const;
 export const JobStatusValues = ["queued", "running", "done", "failed"] as const;
 export const JOB_STATUS = {
@@ -118,6 +126,24 @@ export const JOB_STATUS = {
 } as const;
 export const MaterialKindValues = ["syllabus", "past_exam"] as const;
 export const MATERIAL_KIND = { SYLLABUS: "syllabus", PAST_EXAM: "past_exam" } as const;
+export const QuestionSourceValues = ["manual", "lecture_pipeline", "mock_exam"] as const;
+export const QUESTION_SOURCE = {
+  MANUAL: "manual",
+  LECTURE_PIPELINE: "lecture_pipeline",
+  MOCK_EXAM: "mock_exam",
+} as const;
+export const RadarSignalKindValues = [
+  "explicit_exam",
+  "emphasis",
+  "common_trap",
+  "student_qa",
+] as const;
+export const RADAR_SIGNAL_KIND = {
+  EXPLICIT_EXAM: "explicit_exam",
+  EMPHASIS: "emphasis",
+  COMMON_TRAP: "common_trap",
+  STUDENT_QA: "student_qa",
+} as const;
 export const SolverKindValues = [
   "none",
   "knapsack_01_value",
@@ -186,6 +212,10 @@ export const JobEventTypeValues = [
   "question_verified",
   "question_dropped",
   "mock_exam_saved",
+  "radar_scanned",
+  "radar_classified",
+  "chunk_summarized",
+  "lecture_analyzed",
   "failed",
 ] as const;
 export const JOB_EVENT_TYPE = {
@@ -206,6 +236,10 @@ export const JOB_EVENT_TYPE = {
   QUESTION_VERIFIED: "question_verified",
   QUESTION_DROPPED: "question_dropped",
   MOCK_EXAM_SAVED: "mock_exam_saved",
+  RADAR_SCANNED: "radar_scanned",
+  RADAR_CLASSIFIED: "radar_classified",
+  CHUNK_SUMMARIZED: "chunk_summarized",
+  LECTURE_ANALYZED: "lecture_analyzed",
   FAILED: "failed",
 } as const;
 

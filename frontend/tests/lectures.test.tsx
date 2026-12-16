@@ -72,7 +72,8 @@ describe("Lecture page", () => {
     const nav = await screen.findByRole("navigation", { name: "הקורס" });
     await userEvent.click(within(nav).getByRole("link", { name: /שיעור 2/ }));
     await screen.findByRole("heading", { level: 1, name: LECTURE.title });
-    await userEvent.type(screen.getByRole("textbox", { name: "חיפוש בתמלול" }), "xyz");
+    // The tab opens once the lecture's analysis is known, so the search box can come later.
+    await userEvent.type(await screen.findByRole("textbox", { name: "חיפוש בתמלול" }), "xyz");
     expect(await screen.findByText("לא נמצאו קטעים תואמים")).toBeInTheDocument();
 
     await userEvent.click(within(nav).getByRole("link", { name: /הרצאה שנייה/ }));

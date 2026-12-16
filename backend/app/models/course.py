@@ -37,7 +37,9 @@ class Course(CourseBase, table=True):
     lectures: list["Lecture"] = Relationship(cascade_delete=True)
     tasks: list["Task"] = Relationship(cascade_delete=True)
     materials: list["Material"] = Relationship(cascade_delete=True)
-    questions: list["Question"] = Relationship(cascade_delete=True)
+    # The database deletes them: a lecture's ON DELETE CASCADE may remove a lecture-linked
+    # question first, and an ORM delete of that row would then match nothing and fail.
+    questions: list["Question"] = Relationship(cascade_delete=True, passive_deletes=True)
 
 
 class CourseCreate(CourseBase):

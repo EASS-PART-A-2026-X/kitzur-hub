@@ -37,12 +37,17 @@ def _report(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, dict]:
 
 
 def test_offline_run_passes_every_suite(capsys: pytest.CaptureFixture[str]) -> None:
-    """All 19 committed cases replay through the real pipelines and meet every threshold."""
+    """All 23 committed cases replay through the real pipelines and meet every threshold."""
     code, report = _report(capsys)
 
     assert code == 0 and report["passed"] is True
     cases = {suite["suite"]: len(suite["cases"]) for suite in report["suites"]}
-    assert cases == {SuiteName.ASK: 16, SuiteName.TEMPLATE: 2, SuiteName.MOCK_EXAM: 1}
+    assert cases == {
+        SuiteName.ASK: 16,
+        SuiteName.TEMPLATE: 2,
+        SuiteName.MOCK_EXAM: 1,
+        SuiteName.RADAR: 4,
+    }
     assert all(case["error"] is None for s in report["suites"] for case in s["cases"])
 
 

@@ -13,6 +13,7 @@ from kitzur_contracts.exam_stream import (
     ParentQuestionContext,
     SolvePartsRequest,
 )
+from kitzur_contracts.lecture_analysis import RadarTopicHint
 from kitzur_contracts.limits import EXAM_WARNING_DETAIL_MAX, RETRY_FEEDBACK_MAX
 from kitzur_contracts.messages import LIST_SEPARATOR
 from kitzur_contracts.mock_exams import ExamWarning, ExamWarningCode
@@ -83,6 +84,7 @@ class QuestionTask:
         excerpts: Lecture excerpts retrieved for its topic.
         past_exam_excerpt: The newest past exam's opening, as a style example.
         past_exams: Each past exam's phrases, for the no-copy check.
+        radar_hints: The course's radar topic weights, as emphasis for the generator.
     """
 
     index: int
@@ -93,6 +95,7 @@ class QuestionTask:
     excerpts: list[ExamExcerpt]
     past_exam_excerpt: str | None
     past_exams: list[Phrases]
+    radar_hints: list[RadarTopicHint]
 
 
 def _request(task: QuestionTask, feedback: str | None) -> GenerateQuestionRequest:
@@ -108,6 +111,7 @@ def _request(task: QuestionTask, feedback: str | None) -> GenerateQuestionReques
         ),
         excerpts=task.excerpts,
         past_exam_excerpt=task.past_exam_excerpt,
+        radar_hints=task.radar_hints,
         retry_feedback=feedback,
     )
 

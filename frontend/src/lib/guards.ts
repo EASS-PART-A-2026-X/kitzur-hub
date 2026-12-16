@@ -22,6 +22,7 @@ import type {
   StimulusKind,
   TaskStatus,
 } from "../api/types";
+import { LECTURE_TAB, type LectureTab } from "../config/constants";
 
 /**
  * Check that a value is one of a fixed list.
@@ -88,6 +89,14 @@ export function isSolverKind(value: unknown): value is SolverKind {
  */
 export function isStimulusKind(value: unknown): value is StimulusKind {
   return isOneOf(StimulusKindValues, value);
+}
+
+/**
+ * @param value A value from the UI.
+ * @returns True when it is a lecture page tab.
+ */
+export function isLectureTab(value: unknown): value is LectureTab {
+  return isOneOf(Object.values(LECTURE_TAB), value);
 }
 
 /**

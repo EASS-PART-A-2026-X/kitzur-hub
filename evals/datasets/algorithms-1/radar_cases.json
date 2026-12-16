@@ -1,0 +1,25 @@
+[
+  {
+    "id": "alg_radar_lecture_01",
+    "lecture": "alg-lecture-01.transcript.md",
+    "expected_hit_segments": [8, 20, 22, 24]
+  },
+  {
+    "id": "alg_radar_lecture_02",
+    "lecture": "alg-lecture-02.transcript.md",
+    "expected_hit_segments": [6, 12, 14, 18, 20, 22],
+    "decoy_segments": [2]
+  },
+  {
+    "id": "alg_radar_lecture_03",
+    "lecture": "alg-lecture-03.transcript.md",
+    "expected_hit_segments": [8, 10, 20],
+    "decoy_segments": [1]
+  },
+  {
+    "id": "alg_radar_decoys",
+    "lecture": "evals/datasets/algorithms-1/alg-radar-decoys.transcript.md",
+    "expected_hit_segments": [6, 14, 22, 26],
+    "decoy_segments": [2, 10, 16, 19, 20, 24]
+  }
+]

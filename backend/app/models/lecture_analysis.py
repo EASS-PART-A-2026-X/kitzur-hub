@@ -1,0 +1,91 @@
+"""Lecture analysis tables and schemas: a lecture's summary and its exam-hint radar (3.10a)."""
+
+from datetime import datetime
+
+from kitzur_contracts.enums import RadarSignalKind
+from kitzur_contracts.lecture_analysis import RadarTopicHint, SummarySection
+from kitzur_contracts.limits import GROUNDING_QUOTE_MAX, RADAR_REASON_MAX, TOPIC_MAX
+from pydantic import TypeAdapter
+from sqlalchemy import Column, Text
+from sqlmodel import AutoString, Field, SQLModel
+
+from app.models.common import TypedJson, UTCDateTime
+
+SUMMARY_SECTIONS = TypeAdapter(list[SummarySection])
+# Longest RadarSignalKind value plus room to grow without a migration.
+SIGNAL_KIND_LENGTH = 40
+
+
+class LectureSummary(SQLModel, table=True):
+    """The latest summary of one lecture: an overview and timestamped, quoted sections."""
+
+    __tablename__ = "lecture_summary"
+
+    id: int | None = Field(default=None, primary_key=True)
+    lecture_id: int = Field(foreign_key="lecture.id", unique=True, index=True, ondelete="CASCADE")
+    overview: str = Field(sa_column=Column(Text, nullable=False))
+    sections: list[SummarySection] = Field(
+        sa_column=Column(TypedJson(SUMMARY_SECTIONS), nullable=False)
+    )
+    updated_at: datetime = Field(sa_type=UTCDateTime)
+
+
+class RadarHitBase(SQLModel):
+    """Fields of one exam-hint moment that both the table and its API views share."""
+
+    lecture_id: int
+    segment_index: int = Field(ge=0)
+    start_sec: float = Field(ge=0)
+    quote: str = Field(max_length=GROUNDING_QUOTE_MAX)
+    topic: str = Field(max_length=TOPIC_MAX)
+    reason: str = Field(max_length=RADAR_REASON_MAX)
+    signal_kind: RadarSignalKind = Field(sa_type=AutoString(length=SIGNAL_KIND_LENGTH))
+
+
+class RadarHit(RadarHitBase, table=True):
+    """One confirmed "this will be on the exam" moment, quoted from its transcript segment."""
+
+    __tablename__ = "radar_hit"
+
+    id: int | None = Field(default=None, primary_key=True)
+    course_id: int = Field(foreign_key="course.id", index=True, ondelete="CASCADE")
+    lecture_id: int = Field(foreign_key="lecture.id", index=True, ondelete="CASCADE")
+    created_at: datetime = Field(sa_type=UTCDateTime)
+
+
+class LectureSummaryPublic(SQLModel):
+    """A lecture summary as returned by the API."""
+
+    overview: str
+    sections: list[SummarySection]
+    updated_at: datetime
+
+
+class RadarHitPublic(RadarHitBase):
+    """A radar hit of one lecture, with its display timestamp."""
+
+    id: int
+    timestamp: str
+
+
+class LectureAnalysisPublic(SQLModel):
+    """GET /lectures/{id}/analysis: what the last analysis saved and whether one is running."""
+
+    lecture_id: int
+    summary: LectureSummaryPublic | None
+    radar_hits: list[RadarHitPublic]
+    card_count: int
+    active_job_id: int | None
+
+
+class CourseRadarHitPublic(RadarHitPublic):
+    """A radar hit in the course-wide rollup, named by its lecture."""
+
+    lecture_title: str
+
+
+class CourseRadarPublic(SQLModel):
+    """GET /courses/{id}/radar: every radar hit of the course and its topic weights."""
+
+    hits: list[CourseRadarHitPublic]
+    topic_weights: list[RadarTopicHint]

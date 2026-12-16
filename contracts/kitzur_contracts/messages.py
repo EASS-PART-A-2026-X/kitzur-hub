@@ -36,3 +36,9 @@ EMBED_DISABLED_HAS_VECTORS = "A disabled embedding response carries no vectors"
 EMBED_ENABLED_NEEDS_VECTORS = "An enabled embedding response needs non-empty vectors of one size"
 RERANK_DISABLED_HAS_SCORES = "A disabled rerank response carries no scores"
 RERANK_ENABLED_NEEDS_SCORES = "An enabled rerank response needs at least one score"
+LECTURE_CARD_PART_SHAPE = (
+    "A generated practice card must have one leaf choice or rubric part without sub_parts"
+)
+SUMMARY_REQUEST_MODE = (
+    "A lecture summary request needs either segments or chunk_summaries, not both or neither"
+)

@@ -13,6 +13,7 @@ from app.events import (
     JobEventData,
 )
 from app.job_payloads import (
+    AnalyzeLectureResult,
     AskLectureResult,
     ExtractTemplateResult,
     GeneralAnswerResult,
@@ -55,6 +56,7 @@ class PipelineResult(Completion):
         | AskLectureResult
         | ExtractTemplateResult
         | GenerateMockExamResult
+        | AnalyzeLectureResult
         | None
     )
 

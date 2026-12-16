@@ -163,3 +163,34 @@ RERANK_DOCS_MAX = 30
 RERANK_DOC_MAX = 2000
 # The model name echoed back, such as "baai/bge-m3" or "typesafe/jev-1.14".
 RETRIEVAL_MODEL_MAX = 100
+
+# Lecture pipeline (stage 3.10a): summary, exam-hint radar, and generated practice cards.
+# A short paragraph overview of the lecture's main ideas.
+SUMMARY_OVERVIEW_MAX = 1500
+# A 3-hour lecture splits into at most a dozen topical sections.
+SUMMARY_SECTIONS_MAX = 12
+# One section heading in the lecture timeline.
+SUMMARY_SECTION_TITLE_MAX = 160
+# Key points inside one section; more than eight is a transcript dump.
+SUMMARY_BULLETS_MAX = 8
+# One summary bullet point.
+SUMMARY_BULLET_MAX = 400
+# Max regex-filtered candidate windows sent to the radar classifier per lecture.
+RADAR_CANDIDATES_MAX = 40
+# Segments in one merged candidate window (prev + matched + next).
+RADAR_WINDOW_SEGMENTS_MAX = 5
+# Max confirmed exam-hint radar hits per lecture.
+RADAR_HITS_MAX = 30
+# Short Hebrew explanation of why the lecturer flagged a radar moment.
+RADAR_REASON_MAX = 300
+# Top radar topics passed to mock exam generation as emphasis weights.
+RADAR_TOPIC_HINTS_MAX = 10
+# Sample lecturer quotes per radar topic hint.
+RADAR_TOPIC_QUOTES_MAX = 3
+# Segments sent to one lecture summary or practice-card AI call (long lectures chunk first).
+LECTURE_CHUNK_SEGMENTS_MAX = 250
+# Chunk summaries merged into one lecture summary for multi-hour transcripts.
+SUMMARY_CHUNK_MAX = 12
+# Practice cards generated per lecture: concise review without overwhelming Practice.
+LECTURE_CARDS_MIN = 3
+LECTURE_CARDS_MAX = 5

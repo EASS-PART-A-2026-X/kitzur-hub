@@ -10,7 +10,7 @@ from enum import StrEnum
 
 from kitzur_contracts.enums import ExamTerm, SpeakerRole
 from kitzur_contracts.limits import EXAM_YEAR_MAX, EXAM_YEAR_MIN
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt
 
 FORBID = ConfigDict(extra="forbid", frozen=True)
 # Long enough for any case or course id, short enough to be a file name.
@@ -24,11 +24,12 @@ JSON_INDENT = 2
 
 
 class SuiteName(StrEnum):
-    """An eval suite. Stage 3.10 adds ``RADAR`` and one registry entry, nothing else."""
+    """An eval suite."""
 
     ASK = "ask"
     TEMPLATE = "template"
     MOCK_EXAM = "mock_exam"
+    RADAR = "radar"
 
 
 class RunMode(StrEnum):
@@ -90,6 +91,25 @@ class MockExamCase(BaseModel):
     id: str = Field(min_length=1, max_length=ID_MAX)
     template: str = Field(min_length=1, max_length=TEXT_MAX)
     past_exams: list[str] = Field(default_factory=list)
+
+
+class RadarCase(BaseModel):
+    """A lecture and the segments where the radar should, and should not, find exam hints.
+
+    Attributes:
+        id: The case id (also the recording name).
+        lecture: A course lecture's file name, or a repository-relative path of an extra
+            transcript seeded only for this case.
+        expected_hit_segments: Segment indices of the planted exam hints.
+        decoy_segments: Segment indices with exam-like words that are not exam hints.
+    """
+
+    model_config = FORBID
+
+    id: str = Field(min_length=1, max_length=ID_MAX)
+    lecture: str = Field(min_length=1, max_length=TEXT_MAX)
+    expected_hit_segments: list[NonNegativeInt]
+    decoy_segments: list[NonNegativeInt] = Field(default_factory=list)
 
 
 class RecordedCall(BaseModel):

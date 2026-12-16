@@ -282,12 +282,28 @@
    "note": "19-case offline-replay + live evals (ask/template on z-ai/glm-5.3-flash, mock_exam 1.00 on deepseek/deepseek-v4.1-flash-1214), CI-gated in check_all.sh, plus PromptedOutput + thinking progress + OutputTokenLimitExceeded fixes"
   },
   {
-   "id": "3.10",
+   "id": "3.10a",
    "phase": "EX3",
-   "title": "Lecture pipeline: summary, practice cards, \"זה יהיה במבחן\" radar with timestamps",
-   "status": "todo",
+   "title": "Lecture pipeline backend, AI and radar evals: summary, practice cards, \"זה יהיה במבחן\" radar",
+   "status": "done",
+   "agent": "claude",
+   "note": "Contracts, migration 0007, analyze_lecture pipeline (regex + AI radar, chunked summary, grounded mixed cards, atomic on_commit), routes, mock-exam radar integration, Alg Lecture 1 seed, AI endpoints + offline stubs, radar eval suite recorded on meta/muse-ember-1.1 (1.00 recall, 0.95 precision)"
+  },
+  {
+   "id": "3.10b",
+   "phase": "EX3",
+   "title": "Lecture pipeline frontend (LecturePage): summary & radar tabs, live SSE, timestamp jumps",
+   "status": "done",
+   "agent": "claude",
+   "note": "LecturePage Summary & Radar vs Transcript tabs with locked defaults, per-lecture useLectureAnalysis + SSE progress/reconnect, ConfirmDialog on re-run, timestamp jumps, Vitest (561) + Playwright e2e"
+  },
+  {
+   "id": "3.10c",
+   "phase": "EX3",
+   "title": "Course-wide Radar on ExamsPage, Practice source badges & rewatch links, browser/Compose polish",
+   "status": "done",
    "agent": "",
-   "note": ""
+   "note": "Course-wide Radar & topic-weights section on ExamsPage (visible in every template state, topic filter, deep-link timestamps), Practice source badges and post-check PartRewatch links, Vitest + Playwright e2e + Docker Compose verification"
   },
   {
    "id": "3.13",

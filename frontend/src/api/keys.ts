@@ -7,6 +7,7 @@ export const queryKeys = {
     all: ["courses"] as const,
     list: () => [...queryKeys.courses.all, "list"] as const,
     detail: (courseId: number) => [...queryKeys.courses.all, "detail", courseId] as const,
+    radar: (courseId: number) => [...queryKeys.courses.all, courseId, "radar"] as const,
   },
   examTemplate: (courseId: number) =>
     [...queryKeys.courses.all, courseId, "exam-template"] as const,
@@ -17,6 +18,8 @@ export const queryKeys = {
       [...queryKeys.jobs.all, "extract-template", courseId] as const,
     generateMockExam: (courseId: number) =>
       [...queryKeys.jobs.all, "generate-mock-exam", courseId] as const,
+    analyzeLecture: (courseId: number, lectureId: number) =>
+      [...queryKeys.jobs.all, "analyze-lecture", courseId, lectureId] as const,
   },
   mockExams: {
     all: ["mock-exams"] as const,
@@ -28,6 +31,7 @@ export const queryKeys = {
     all: ["lectures"] as const,
     byCourse: (courseId: number) => [...queryKeys.lectures.all, "course", courseId] as const,
     detail: (lectureId: number) => [...queryKeys.lectures.all, "detail", lectureId] as const,
+    analysis: (lectureId: number) => [...queryKeys.lectures.all, "analysis", lectureId] as const,
   },
   materials: {
     all: ["materials"] as const,

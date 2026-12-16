@@ -41,6 +41,8 @@ const DYNAMIC_LOCALE_PREFIXES: readonly string[] = [
   "materials.dropTitle.",
   // Transcript speaker roles: `lectures.speakers.${role}`
   "lectures.speakers.",
+  // Lecture radar signal kinds: `lectureAnalysis.signals.${hit.signal_kind}`
+  "lectureAnalysis.signals.",
   // Job progress request modes: `jobs.progress.request.${step.mode}`
   "jobs.progress.request.",
   // Practice grading errors, answer types and final input hints
@@ -55,6 +57,9 @@ const DYNAMIC_LOCALE_PREFIXES: readonly string[] = [
   "exams.finalFormats.",
   "exams.solvers.",
   "exams.mock.runner.warnings.",
+  // Radar signal kinds and practice question sources: `exams.radar.signals.${k}`, `practice.sources.${s}`
+  "exams.radar.signals.",
+  "practice.sources.",
 ];
 
 /**

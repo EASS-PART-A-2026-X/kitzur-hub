@@ -7,6 +7,7 @@ import type { AttemptResult, PracticeQuestion } from "../src/api/types";
 const BASE: Omit<PracticeQuestion, "id" | "prompt" | "points" | "parts"> = {
   course_id: 1,
   lecture_id: 5,
+  source: "manual",
   topic: null,
   choose_k: null,
   choice_mode: "mandatory",

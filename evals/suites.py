@@ -1,7 +1,7 @@
 """The suite registry: each suite's runner and metric thresholds.
 
-Stage 3.10 adds the radar suite as one more ``SuiteName`` member and one more entry here; the
-runner, report and command line read the registry and need no change.
+A new suite is one more ``SuiteName`` member and one more entry here; the runner, report and
+command line read the registry and need no change.
 """
 
 from collections.abc import Callable
@@ -10,8 +10,10 @@ from dataclasses import dataclass
 from evals.ask_eval import run_ask
 from evals.harness import EvalEnv
 from evals.mock_exam_eval import run_mock_exam
+from evals.radar_eval import run_radar
 from evals.scoring import AskMetric
 from evals.scoring_exam import MockExamMetric
+from evals.scoring_radar import RadarMetric
 from evals.scoring_template import TemplateMetric
 from evals.template_eval import run_template
 from evals.types import CaseResult, CourseSpec, SuiteName
@@ -68,6 +70,16 @@ SUITES: dict[SuiteName, Suite] = {
             MockExamMetric.GROUNDING_RATE: HIGH,
             MockExamMetric.NO_COPY_PASS_RATE: STRICT,
             MockExamMetric.HEBREW_RATE: HIGH,
+        },
+    ),
+    SuiteName.RADAR: Suite(
+        SuiteName.RADAR,
+        run_radar,
+        {
+            RadarMetric.HINT_RECALL: GOOD,
+            RadarMetric.HINT_PRECISION: GOOD,
+            RadarMetric.QUOTE_VALIDITY: STRICT,
+            RadarMetric.HEBREW_RATE: HIGH,
         },
     ),
 }

@@ -8,7 +8,8 @@ and every change from the template recorded as a warning.
 from dataclasses import dataclass
 
 from kitzur_contracts.exam_stream import ExamExcerpt
-from kitzur_contracts.limits import PAST_EXAM_EXCERPT_MAX, SEGMENT_TEXT_MAX
+from kitzur_contracts.lecture_analysis import RadarTopicHint
+from kitzur_contracts.limits import MAX_SEGMENTS, PAST_EXAM_EXCERPT_MAX, SEGMENT_TEXT_MAX
 from kitzur_contracts.mock_exams import ExamWarning, ExamWarningCode
 from kitzur_contracts.templates import ExamTemplateSpec, TemplateQuestion
 from sqlmodel import Session, select
@@ -31,11 +32,14 @@ from app.pipelines.mock_exam.assembly import assemble, save_exam
 from app.pipelines.mock_exam.checks import Phrases, phrases
 from app.pipelines.mock_exam.question import QuestionTask, VerifiedExamQuestion, write_question
 from app.pipelines.registry import Context, JobError, PipelineResult
+from app.radar_weights import course_radar_weights, radar_moments
 from app.search.excerpt import format_time
 from app.search.retrieve import search_segments
 
 # A template question's retrieval query: its topic and every part's pattern.
 QUERY_SEPARATOR = " "
+# Radar moments lead the excerpts but leave room for what search finds on the topic.
+RADAR_EXCERPTS_MAX = MAX_SEGMENTS // 2
 
 
 @dataclass(frozen=True)
@@ -48,6 +52,7 @@ class ExamSources:
         spec: The confirmed template.
         past_exam_excerpt: The newest past exam's opening, as a style example.
         past_exams: Each past exam's phrases, for the no-copy check.
+        radar_hints: The course's radar topic weights (empty when no lecture was analyzed).
     """
 
     course_name: str
@@ -55,6 +60,7 @@ class ExamSources:
     spec: ExamTemplateSpec
     past_exam_excerpt: str | None
     past_exams: list[Phrases]
+    radar_hints: list[RadarTopicHint]
 
 
 def _load(ctx: Context, course_id: int) -> ExamSources:
@@ -80,28 +86,48 @@ def _load(ctx: Context, course_id: int) -> ExamSources:
             spec=template.spec,
             past_exam_excerpt=newest or None,
             past_exams=[phrases(exam.text) for exam in exams],
+            radar_hints=course_radar_weights(session, course_id),
         )
+
+
+def _excerpt(lecture_id: int, title: str, index: int, start_sec: float, text: str) -> ExamExcerpt:
+    """Build one excerpt sent to the generator, its text cut to the contract's limit."""
+    return ExamExcerpt(
+        lecture_id=lecture_id,
+        lecture_title=title,
+        segment_index=index,
+        timestamp=format_time(start_sec),
+        text=text[:SEGMENT_TEXT_MAX],
+    )
 
 
 def _excerpts(
     ctx: Context, ai: AIClient, course_id: int, question: TemplateQuestion
 ) -> list[ExamExcerpt]:
-    """Retrieve the lecture excerpts that teach a template question's topic and patterns."""
+    """Retrieve the lecture excerpts that teach a template question's topic and patterns.
+
+    Developer note: radar moments on the question's topic (where the lecturer hinted at the
+    exam) come first, then search hits; a segment appears once whichever way it was found.
+    """
     patterns = [item.pattern for part in question.parts for item in (part, *part.sub_parts)]
     query = QUERY_SEPARATOR.join([question.topic, *patterns])
     with Session(ctx.engine) as session:
+        moments = radar_moments(session, course_id, [question.topic, *patterns])
         hits = search_segments(session, course_id, query, ai_client=ai)
-    ctx.event(SegmentsRetrieved(segments=len(hits), lectures=len({h.lecture_id for h in hits})))
-    return [
-        ExamExcerpt(
-            lecture_id=hit.lecture_id,
-            lecture_title=hit.lecture_title,
-            segment_index=hit.seg_index,
-            timestamp=format_time(hit.start_sec),
-            text=hit.excerpt[:SEGMENT_TEXT_MAX],
-        )
-        for hit in hits
+    radar = [
+        _excerpt(m.lecture_id, m.lecture_title, m.segment_index, m.start_sec, m.text)
+        for m in moments[:RADAR_EXCERPTS_MAX]
     ]
+    searched = [
+        _excerpt(h.lecture_id, h.lecture_title, h.seg_index, h.start_sec, h.excerpt) for h in hits
+    ]
+    unique: dict[tuple[int, int], ExamExcerpt] = {}
+    for excerpt in [*radar, *searched]:
+        unique.setdefault((excerpt.lecture_id, excerpt.segment_index), excerpt)
+    excerpts = list(unique.values())[:MAX_SEGMENTS]
+    lectures = len({excerpt.lecture_id for excerpt in excerpts})
+    ctx.event(SegmentsRetrieved(segments=len(excerpts), lectures=lectures))
+    return excerpts
 
 
 def _write_all(
@@ -154,6 +180,7 @@ def _write_all(
                 excerpts=_excerpts(ctx, ai, course_id, question),
                 past_exam_excerpt=sources.past_exam_excerpt,
                 past_exams=sources.past_exams,
+                radar_hints=sources.radar_hints,
             )
             written = write_question(ctx, ai, task, warnings)
             if written is not None:

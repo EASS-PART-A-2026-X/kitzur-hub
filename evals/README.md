@@ -1,14 +1,15 @@
 # Evals (`evals/`)
 
-Scores the three AI features through the real backend pipelines (`ask_lecture`, `extract_template`,
-`generate_mock_exam`). Each case gets a fresh, migrated SQLite database with the course's committed
-lectures, past exams and template, so a case never depends on another.
+Scores the four AI features through the real backend pipelines (`ask_lecture`, `extract_template`,
+`generate_mock_exam`, `analyze_lecture`). Each case gets a fresh, migrated SQLite database with the
+course's committed lectures, past exams and template, so a case never depends on another.
 
 | Suite | Measures |
 |---|---|
 | `ask` | support accuracy, citation validity (quotes re-checked against the stored segment), clean refusals, retrieval hit rate, Hebrew output |
 | `template` | question count, points and cap, choose k, shared stimuli, answer types, solver kinds, against a golden template |
 | `mock_exam` | completion, structure, solver-verified keys, grounding, no copying of past exams, Hebrew stems |
+| `radar` | planted exam hints found (a hit one segment away counts, for student Q&A), decoys such as idioms and logistics ignored, quotes re-checked against the stored segment, Hebrew topic and reason |
 
 ## Run
 
@@ -22,8 +23,8 @@ scripts/run_evals.sh --json               # the whole report, every case's score
 
 Offline mode replays `evals/recordings/<suite>/<case_id>.json` through the pipelines. A recording
 holds every AI service call of a case in order (`/embeddings`, `/rerank`, `/answer/*`,
-`/templates/extract`, `/exams/*`): method, path, request hash, status, content type and body. A
-call the pipeline makes that the recording does not expect fails the case loudly; record again.
+`/templates/extract`, `/exams/*`, `/lecture/*`): method, path, request hash, status, content type
+and body. A call the pipeline makes that the recording does not expect fails the case loudly; record again.
 
 Each course is seeded once per run into a template database, and the ask and mock exam suites
 embed its lecture chunks once, through `evals/recordings/embeddings/<course>.json.gz` (gzipped:
@@ -59,6 +60,8 @@ with no API key and no network calls.
    exams (path, year, term). Paths are relative to the repository root.
 2. A synthetic exam in the course's real structure, and its golden template (referenced from
    `template_cases.json` and `mock_exam_cases.json`).
-3. `ask_cases.json`, `template_cases.json`, `mock_exam_cases.json` (any may be missing). Check that
+3. `ask_cases.json`, `template_cases.json`, `mock_exam_cases.json`, `radar_cases.json` (any may be
+   missing). A radar case names a course lecture file, or a transcript path seeded only for that
+   case (kept out of `course.json` so the other suites' recordings do not change). Check that
    each supported question really retrieves its expected lecture.
 4. Record the cases with `--mode live --record` and commit the recordings.

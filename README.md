@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-92%25%20%2835%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 19/22 · next: 3.10 Lecture pipeline: summary, practice cards, "זה יהיה במבחן" radar with timestamps
+[![progress](https://img.shields.io/badge/progress-95%25%20%2838%2F40%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 22/24 · next: 3.13 Failure drills and runbook
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -216,6 +216,7 @@ Each guard below was removed once to confirm that a test fails without it.
 | Mock exam generation uses prompted JSON output, counts every schema and validator retry once, and maps `OutputTokenLimitExceeded` to `validation` so one oversized question drops cleanly instead of aborting the exam (`ai-service/app/agents/exam_generate.py`, `ai-service/app/run_events.py`) | `test_exam_generate_prompted.py` (`test_non_json_output_is_one_retry`, `test_validator_retry_is_counted_once`, `test_output_token_limit_is_validation_failure`) |
 | Offline evals fail on below-threshold metrics, errored or stale recordings, extra leaves, ungrounded questions, and mismatched lecture citations (`evals/runner.py`, `evals/scoring_exam.py`, `evals/transport.py`; removing each guard was tried) | `evals/tests/` (`test_runner.py`, `test_scoring_exam.py`, `test_transport.py`) and `scripts/run_evals.sh` in `scripts/check_all.sh` |
 | Hebrew eval scoring rejects Arabic, CJK and Cyrillic script leaks even when Hebrew letter share is over 40% (`evals/scoring.py` `has_foreign_script`; bypassing it in `is_hebrew_text` was tried) | `evals/tests/test_scoring.py` (`test_hebrew_text`, `test_has_foreign_script_flags_arabic_cjk_and_cyrillic_only`) |
+| Lecture analysis verifies every radar, summary and practice-card quote and segment index against the transcript, preserves manual, mock-exam and attempted cards on re-run, blocks duplicate active runs per lecture with 409, and passes radar excerpt boosts and `radar_hints` into mock exams (`pipelines/lecture_analysis/`, `radar_weights.py`, `queue/enqueue.py`; removing each guard was tried) | `test_lecture_analysis_pipeline.py`, `test_lecture_analysis_routes.py`, `test_mock_exam_radar.py`, `evals/tests/test_scoring_radar.py` |
 | No StrEnum, and no constant with the same name and value, is defined in two services: one side imports it (Code standard 3; the ai-service copy of `LIST_SEPARATOR` was tried) | `scripts/tests/test_single_source.py` |
 | Claude Code hooks: wrong check commands are blocked, a gate or standard edit asks the owner, the edited file is linted, and a turn cannot end on failing fast checks (`.claude/hooks/`) | `test_guard_tool_use.py`; the pre-commit hook exits 1 on a failing fast check |
 
@@ -236,6 +237,9 @@ Each guard below was removed once to confirm that a test fails without it.
 | GET                | `/courses/{id}/lectures`                           | 200           | 404                     |
 | POST               | `/courses/{id}/lectures/import` (multipart `file`) | 201           | 404, 409, 413, 415, 422 |
 | GET, PATCH, DELETE | `/lectures/{id}`                                   | 200, 200, 204 | 404, 422                |
+| POST               | `/lectures/{id}/analyze`                           | 202           | 404, 409, 422, 429, 503 |
+| GET                | `/lectures/{id}/analysis`                          | 200           | 404                     |
+| GET                | `/courses/{id}/radar`                              | 200           | 404                     |
 | GET, POST          | `/courses/{id}/tasks` (`?status=`)                 | 200, 201      | 404, 422                |
 | GET, PATCH, DELETE | `/tasks/{id}`                                      | 200, 200, 204 | 404, 422                |
 | GET, PUT, DELETE   | `/courses/{id}/exam-template`                      | 200, 200, 204 | 404, 422                |
@@ -339,7 +343,7 @@ Browser (http://localhost:8501), with what the user sees:
 
 ## AI evaluation (`evals/`)
 
-The evaluation suite runs the real backend pipelines (`ask_lecture`, `extract_template`, `generate_mock_exam`) on fresh migrated SQLite databases over the committed synthetic and anonymized datasets (`algorithms-1` and `eass`, 19 cases total). Offline mode replays committed live recordings with no API key and no network calls, and runs in CI through `scripts/check_all.sh`.
+The evaluation suite runs the real backend pipelines (`ask_lecture`, `extract_template`, `generate_mock_exam`, `analyze_lecture`) on fresh migrated SQLite databases over the committed synthetic and anonymized datasets (`algorithms-1` and `eass`, 23 cases total). Offline mode replays committed live recordings with no API key and no network calls, and runs in CI through `scripts/check_all.sh`.
 
 ```bash
 scripts/run_evals.sh                                       # offline replay (CI runs this)
@@ -348,7 +352,7 @@ scripts/run_evals.sh --mode live --model meta/muse-ember-1.1  # score a live AI 
 
 ### Recorded results (2026-12-16)
 
-Retrieval used `baai/bge-m3` embeddings and `typesafe/jev-1.14` reranking. All three suites (`ask`, `template` and `mock_exam`) were recorded live on a single model, `meta/muse-ember-1.1`, chosen after the 7-model OpenRouter benchmark in [docs/benchmarks/2026-12-16-openrouter-model-eval.md](docs/benchmarks/2026-12-16-openrouter-model-eval.md) (replacing the earlier `z-ai/glm-5.3-flash` + `deepseek/deepseek-v4.1-flash-1214` split: faster across every suite, lower cost and zero foreign-script leaks). Offline replay reproduces every score below in about 1 s.
+Retrieval used `baai/bge-m3` embeddings and `typesafe/jev-1.14` reranking. All four suites (`ask`, `template`, `mock_exam` and `radar`) were recorded live on a single model, `meta/muse-ember-1.1`, chosen after the 7-model OpenRouter benchmark in [docs/benchmarks/2026-12-16-openrouter-model-eval.md](docs/benchmarks/2026-12-16-openrouter-model-eval.md) (replacing the earlier `z-ai/glm-5.3-flash` + `deepseek/deepseek-v4.1-flash-1214` split: faster across every suite, lower cost and zero foreign-script leaks). Offline replay reproduces every score below in about 1 s.
 
 | Suite | Model | Cases | Metric | Score | Threshold | Result | Live elapsed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -369,6 +373,10 @@ Retrieval used `baai/bge-m3` embeddings and `typesafe/jev-1.14` reranking. All t
 | `mock_exam` | `meta/muse-ember-1.1` | 1 | `grounding_rate` | 1.00 | 0.90 | pass | 55.5 s |
 | `mock_exam` | `meta/muse-ember-1.1` | 1 | `no_copy_pass_rate` | 1.00 | 1.00 | pass | 55.5 s |
 | `mock_exam` | `meta/muse-ember-1.1` | 1 | `hebrew_rate` | 1.00 | 0.90 | pass | 55.5 s |
+| `radar` | `meta/muse-ember-1.1` | 4 | `hint_recall` | 1.00 | 0.80 | pass | 58.5 s |
+| `radar` | `meta/muse-ember-1.1` | 4 | `hint_precision` | 0.95 | 0.80 | pass | 58.5 s |
+| `radar` | `meta/muse-ember-1.1` | 4 | `quote_validity` | 1.00 | 1.00 | pass | 58.5 s |
+| `radar` | `meta/muse-ember-1.1` | 4 | `hebrew_rate` | 1.00 | 0.90 | pass | 58.5 s |
 
 ## Repository layout
 

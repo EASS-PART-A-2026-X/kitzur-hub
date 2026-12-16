@@ -51,6 +51,18 @@ export function stepText(step: JobStep, t: Translate): string {
       return t("jobs.progress.questionVerified", { index: step.index, total: step.total });
     case JOB_EVENT_TYPE.QUESTION_DROPPED:
       return t("jobs.progress.questionDropped", { index: step.index });
+    case JOB_EVENT_TYPE.RADAR_SCANNED:
+      return t("jobs.progress.radarScanned", {
+        segments: step.segments,
+        candidates: step.candidates,
+      });
+    case JOB_EVENT_TYPE.RADAR_CLASSIFIED:
+      return t("jobs.progress.radarClassified", {
+        candidates: step.candidates,
+        hits: step.hits,
+      });
+    case JOB_EVENT_TYPE.CHUNK_SUMMARIZED:
+      return t("jobs.progress.chunkSummarized", { index: step.index, total: step.total });
   }
 }
 
