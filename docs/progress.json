@@ -293,9 +293,9 @@
    "id": "3.10b",
    "phase": "EX3",
    "title": "Lecture pipeline frontend (LecturePage): summary & radar tabs, live SSE, timestamp jumps",
-   "status": "in_progress",
+   "status": "done",
    "agent": "claude",
-   "note": ""
+   "note": "LecturePage Summary & Radar vs Transcript tabs with locked defaults, per-lecture useLectureAnalysis + SSE progress/reconnect, ConfirmDialog on re-run, timestamp jumps, Vitest (561) + Playwright e2e"
   },
   {
    "id": "3.10c",
