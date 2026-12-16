@@ -7,6 +7,11 @@ from kitzur_contracts.ai_stream import (
     LectureAnswerRequest,
 )
 from kitzur_contracts.exam_stream import GenerateQuestionRequest, SolvePartsRequest
+from kitzur_contracts.lecture_stream import (
+    LectureSummaryRequest,
+    PracticeCardsRequest,
+    RadarClassifyRequest,
+)
 from kitzur_contracts.template_stream import TemplateExtractRequest
 
 from app import retrieval
@@ -16,6 +21,9 @@ from app.streams import (
     general_answer_events,
     generate_question_events,
     lecture_answer_events,
+    lecture_summary_events,
+    practice_cards_events,
+    radar_classify_events,
     solve_parts_events,
     template_extract_events,
 )
@@ -98,3 +106,42 @@ async def solve_parts(body: SolvePartsRequest) -> StreamingResponse:
         An NDJSON stream of ``kitzur_contracts.exam_stream.SolvePartsStreamEvent`` lines.
     """
     return StreamingResponse(solve_parts_events(body), media_type=NDJSON)
+
+
+@app.post("/lecture/radar", tags=["agents"])
+async def lecture_radar(body: RadarClassifyRequest) -> StreamingResponse:
+    """Stream the exam hints confirmed among a lecture's regex candidate windows.
+
+    Args:
+        body: The course, the lecture title and the candidate windows.
+
+    Returns:
+        An NDJSON stream of ``kitzur_contracts.lecture_stream.RadarStreamEvent`` lines.
+    """
+    return StreamingResponse(radar_classify_events(body), media_type=NDJSON)
+
+
+@app.post("/lecture/summary", tags=["agents"])
+async def lecture_summary(body: LectureSummaryRequest) -> StreamingResponse:
+    """Stream a grounded lecture summary from segments, or merged from chunk summaries.
+
+    Args:
+        body: The course, the lecture title and either segments or chunk summaries.
+
+    Returns:
+        An NDJSON stream of ``kitzur_contracts.lecture_stream.LectureSummaryStreamEvent`` lines.
+    """
+    return StreamingResponse(lecture_summary_events(body), media_type=NDJSON)
+
+
+@app.post("/lecture/cards", tags=["agents"])
+async def lecture_cards(body: PracticeCardsRequest) -> StreamingResponse:
+    """Stream 3 to 5 grounded practice cards written from a lecture.
+
+    Args:
+        body: The course, the lecture title, its summary, segments and radar hits.
+
+    Returns:
+        An NDJSON stream of ``kitzur_contracts.lecture_stream.PracticeCardsStreamEvent`` lines.
+    """
+    return StreamingResponse(practice_cards_events(body), media_type=NDJSON)

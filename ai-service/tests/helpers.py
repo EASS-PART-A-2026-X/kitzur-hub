@@ -157,3 +157,15 @@ def assert_progress_then_result(events: list[dict]) -> dict:
     assert progress == sorted(progress)
     assert events[-1]["type"] == "result"
     return events[-1]
+
+
+def retry_reasons(events: list[dict]) -> list[str]:
+    """Return the reasons of the ``validator_retry`` events of a stream.
+
+    Args:
+        events: Decoded stream events.
+
+    Returns:
+        The retry reasons in order.
+    """
+    return [event["reason"] for event in events if event["type"] == "validator_retry"]
