@@ -105,3 +105,6 @@ export type SpeakerRole = Schemas["SpeakerRole"];
 /** One stored job event's data, tagged by its `type`. */
 export type JobEventData = Schemas["JobEventPublic"]["data"];
 export type JobEventType = JobEventData["type"];
+
+export type ServiceHealth = Schemas["ServiceHealth"];
+export type JobsHealth = Schemas["JobsHealth"];

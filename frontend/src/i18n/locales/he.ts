@@ -5,6 +5,7 @@
 import exams from "./he.exams";
 import lectureAnalysis from "./he.lectureAnalysis";
 import practice from "./he.practice";
+import status from "./he.status";
 import tasks from "./he.tasks";
 
 const he = {
@@ -229,6 +230,7 @@ const he = {
     overdue_two: "באיחור של יומיים",
     overdue_other: "באיחור של {{count}} ימים",
   },
+  status,
   notFound: {
     title: "העמוד לא נמצא",
     back: "חזרה לדף הבית",

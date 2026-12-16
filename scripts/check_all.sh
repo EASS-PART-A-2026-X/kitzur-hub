@@ -5,6 +5,7 @@
 #   scripts/check_all.sh              every section (what /finish-stage requires)
 #   scripts/check_all.sh fast         scoped lint, types and repo scripts (Stop and pre-commit hooks)
 #   scripts/check_all.sh backend      one section: backend | ai-service | contracts | frontend | repo | e2e
+#   scripts/check_all.sh drills       failure drills on a throwaway Compose stack (not part of "all")
 #
 # Local runs stay quiet on pass (one line per step) and print full output on failure.
 # Set VERBOSE=1 (or CI=true) to stream every step's output.
@@ -128,6 +129,11 @@ e2e() {
   step frontend "e2e (playwright)" env AI_MODEL=test npm run e2e
 }
 
+drills() {
+  # Breaks a separate Compose project from outside and checks it heals; needs Docker, takes minutes.
+  step . "failure drills (docker)" uv run --project backend python scripts/run_drills.py
+}
+
 fast() {
   # Scope fast checks to services with uncommitted changes (plus repo always); clean tree checks all.
   CHANGED_FILES="$(git -C "$ROOT" status --porcelain --untracked-files=all 2>/dev/null | sed 's/^...//; s/.* -> //')"
@@ -165,6 +171,7 @@ case "$MODE" in
   frontend) frontend ;;
   repo) repo ;;
   e2e) e2e ;;
+  drills) drills ;;
   *) echo "unknown section: $MODE" >&2; exit 2 ;;
 esac
 

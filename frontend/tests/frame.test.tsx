@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import type { Course, Lecture } from "../src/api/types";
-import { STORAGE_KEYS } from "../src/config/constants";
+import { ROUTES, STORAGE_KEYS } from "../src/config/constants";
 import { COURSE, LECTURE, LECTURE_DETAIL } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
@@ -116,6 +116,16 @@ describe("Home redirect", () => {
 describe("Course side column", () => {
   const SEVEN: Lecture = { ...LECTURE, id: 7, title: "שיעור 7: תכנון דינמי" };
   const EIGHT: Lecture = { ...LECTURE, id: 8, title: "Intro to React Hooks and Effects" };
+
+  it("links to the system status page", async () => {
+    serveFrame();
+    renderRoute("/courses/1");
+    const nav = await sideColumn();
+    expect(within(nav).getByRole("link", { name: "מצב המערכת" })).toHaveAttribute(
+      "href",
+      ROUTES.status,
+    );
+  });
 
   it("lists lectures in the side column and marks the current one", async () => {
     serveFrame({ lectures: [SEVEN, EIGHT] });

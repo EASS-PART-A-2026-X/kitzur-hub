@@ -105,6 +105,8 @@ export const GRADING_ERROR_CODE = {
   UNKNOWN_RUBRIC_ITEMS: "unknown_rubric_items",
   DUPLICATE_TICKS: "duplicate_ticks",
 } as const;
+export const HealthStatusValues = ["ok"] as const;
+export const HEALTH_STATUS = { OK: "ok" } as const;
 export const JobKindValues = [
   "general_answer",
   "ask_lecture",

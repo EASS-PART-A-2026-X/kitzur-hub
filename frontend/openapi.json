@@ -11,7 +11,7 @@
           "health"
         ],
         "summary": "Health",
-        "description": "Report that the process is up and serving requests.\n\nReturns:\n    A fixed status payload used by Docker and Compose health checks.",
+        "description": "Report that the process is up, with this boot's identifier and start time.\n\nDocker and Compose health checks only need the 200; the status page uses the\nboot identifier to tell a restart from a network blip.\n\nArgs:\n    services: The app's runtime services.\n\nReturns:\n    The status, boot identifier and boot start time.",
         "operationId": "health_health_get",
         "responses": {
           "200": {
@@ -19,11 +19,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "type": "object",
-                  "title": "Response Health Health Get"
+                  "$ref": "#/components/schemas/ServiceHealth"
                 }
               }
             }
@@ -63,7 +59,7 @@
           "health"
         ],
         "summary": "Health Jobs",
-        "description": "Report worker pool liveness and queue depth metrics.\n\nArgs:\n    engine: The app's database engine.\n    clock: The app's clock.\n    workers: The app's worker pool.\n\nReturns:\n    Live worker count, queued/running job counts, and oldest queued job age.",
+        "description": "Report worker pool liveness, queue depth and what startup recovered.\n\nArgs:\n    services: The app's runtime services.\n\nReturns:\n    Live workers, queued/running counts, oldest queued age, jobs recovered on\n    startup, and the queue limit.",
         "operationId": "health_jobs_health_jobs_get",
         "responses": {
           "200": {
@@ -4943,6 +4939,14 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HealthStatus": {
+        "type": "string",
+        "enum": [
+          "ok"
+        ],
+        "title": "HealthStatus",
+        "description": "The only status a process that answers can report."
+      },
       "JobEventPublic": {
         "properties": {
           "seq": {
@@ -5137,6 +5141,14 @@
               }
             ],
             "title": "Oldest Queued Seconds"
+          },
+          "recovered_on_startup": {
+            "type": "integer",
+            "title": "Recovered On Startup"
+          },
+          "queue_max": {
+            "type": "integer",
+            "title": "Queue Max"
           }
         },
         "type": "object",
@@ -5144,7 +5156,9 @@
           "workers_alive",
           "queued",
           "running",
-          "oldest_queued_seconds"
+          "oldest_queued_seconds",
+          "recovered_on_startup",
+          "queue_max"
         ],
         "title": "JobsHealth",
         "description": "Queue and worker pool health reported by GET /health/jobs."
@@ -8129,6 +8143,30 @@
         ],
         "title": "SequenceFinalKey",
         "description": "A sequence of tokens, such as a Prim order or a prefix function."
+      },
+      "ServiceHealth": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          },
+          "boot_id": {
+            "type": "string",
+            "title": "Boot Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "boot_id",
+          "started_at"
+        ],
+        "title": "ServiceHealth",
+        "description": "Liveness plus the identity of this process boot.\n\nDeveloper note: the status page compares ``boot_id`` between polls, so a restart\nshorter than one poll interval is still seen as a restart."
       },
       "SolverKind": {
         "type": "string",

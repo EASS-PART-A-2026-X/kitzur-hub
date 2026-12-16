@@ -10,6 +10,7 @@ from app.db import make_engine
 from app.deps import RequireAI
 from app.errors import register_error_handlers
 from app.migrate import upgrade_database
+from app.models.health import HealthStatus, ServiceHealth
 from app.models.job import JobsHealth
 from app.queue.settings import Clock, QueueSettings, utcnow
 from app.queue.stats import stats as queue_stats
@@ -30,7 +31,7 @@ from app.routers import (
 from app.search.index import ensure_search_index
 from app.seed import seed
 from app.settings import APP_VERSION, get_settings
-from app.state import AppState, ClockDep, EngineDep, WorkersDep
+from app.state import AppState, AppStateDep
 from app.worker import WorkerPool
 
 
@@ -81,7 +82,11 @@ def create_app(
             workers.start()
 
         app.state.services = AppState(
-            engine=engine, queue_settings=settings, clock=clock, workers=workers
+            engine=engine,
+            queue_settings=settings,
+            clock=clock,
+            workers=workers,
+            started_at=clock(),
         )
         yield
         workers.stop()
@@ -90,14 +95,24 @@ def create_app(
     app = FastAPI(title="Kitzur Hub API", version=APP_VERSION, lifespan=lifespan)
     register_error_handlers(app)
 
-    @app.get("/health", tags=["health"])
-    def health() -> dict[str, str]:
-        """Report that the process is up and serving requests.
+    @app.get("/health", tags=["health"], response_model=ServiceHealth)
+    def health(services: AppStateDep) -> ServiceHealth:
+        """Report that the process is up, with this boot's identifier and start time.
+
+        Docker and Compose health checks only need the 200; the status page uses the
+        boot identifier to tell a restart from a network blip.
+
+        Args:
+            services: The app's runtime services.
 
         Returns:
-            A fixed status payload used by Docker and Compose health checks.
+            The status, boot identifier and boot start time.
         """
-        return {"status": "ok"}
+        return ServiceHealth(
+            status=HealthStatus.OK,
+            boot_id=services.workers.boot_id,
+            started_at=services.started_at,
+        )
 
     @app.get("/health/ai", tags=["health"])
     def health_ai(require_ai: RequireAI) -> dict[str, str]:
@@ -116,23 +131,24 @@ def create_app(
         return {"status": "ok"}
 
     @app.get("/health/jobs", tags=["health"], response_model=JobsHealth)
-    def health_jobs(engine: EngineDep, clock: ClockDep, workers: WorkersDep) -> JobsHealth:
-        """Report worker pool liveness and queue depth metrics.
+    def health_jobs(services: AppStateDep) -> JobsHealth:
+        """Report worker pool liveness, queue depth and what startup recovered.
 
         Args:
-            engine: The app's database engine.
-            clock: The app's clock.
-            workers: The app's worker pool.
+            services: The app's runtime services.
 
         Returns:
-            Live worker count, queued/running job counts, and oldest queued job age.
+            Live workers, queued/running counts, oldest queued age, jobs recovered on
+            startup, and the queue limit.
         """
-        queued, running, oldest = queue_stats(engine, clock)
+        queued, running, oldest = queue_stats(services.engine, services.clock)
         return JobsHealth(
-            workers_alive=workers.alive(),
+            workers_alive=services.workers.alive(),
             queued=queued,
             running=running,
             oldest_queued_seconds=oldest,
+            recovered_on_startup=services.workers.recovered_on_startup,
+            queue_max=services.queue_settings.queue_max,
         )
 
     app.include_router(courses.router)

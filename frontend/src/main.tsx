@@ -24,6 +24,7 @@ import "./app/lecture-analysis.css";
 import "./app/lecture-loader.css";
 import "./app/liquid-vessel.css";
 import "./app/course-radar.css";
+import "./app/status.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
