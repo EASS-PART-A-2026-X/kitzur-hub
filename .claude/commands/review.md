@@ -1,10 +1,10 @@
 ---
 description: Review the current branch against the project rules
 ---
-Review `git diff main...HEAD` (only the diff, not the whole repo). Check, and list findings with file:line:
+Review `git diff main...HEAD` (only the diff, not the whole repo). Read the folder `AGENTS.md` only for services touched in the diff. Check, and list findings with file:line:
 
 1. Bugs and missed error states (loading, empty, error, lost reply).
-2. Hard rules in `AGENTS.md`: docstrings/JSDoc, no em dashes, no hard-coded UI text, no `any`, no AI attribution.
+2. Hard rules and Code standards in `AGENTS.md` and touched service `AGENTS.md`: docstrings/JSDoc, no em dashes, no hard-coded UI text, no `any`, no AI attribution.
 3. Layering: HTTP only in `frontend/src/api`, data access only in hooks, only the backend touches the database.
 4. Tests: does each new guard have a test that fails without it?
 5. Dead code, unused exports, magic values that belong in `config/constants.ts`.

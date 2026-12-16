@@ -8,8 +8,8 @@ Finish stage $ARGUMENTS. Report only failures in detail.
    line in the summary. If it fails, fix the code; if a rule seems wrong, ask the owner (hard rule 10).
    Never substitute another command.
 2. If the UI changed, look at it in a browser (desktop and phone width).
-3. New decision made? Append one line to `docs/decisions.md`. A new mistake worth a rule? Add a row to "Lessons learned" in `AGENTS.md`.
-4. If the stage changed what is left, update `docs/plan.md`.
+3. New decision made? Append one line to `docs/decisions.md`. A new mistake worth a rule? Add the rule to the right `AGENTS.md` and append the story to `docs/lessons.md`.
+4. If the stage changed what is left, update `docs/plan.md`. Update `README.md` only if behavior or commands changed.
 5. `python3 scripts/progress.py $ARGUMENTS done --agent claude --note "<one line>"`.
 6. Commit (no AI attribution), push the stage branch, and open its PR (one stage = one PR; base = the
    previous stage's branch while it is unmerged, else `main`; title starts with `[MAIN] - `).
