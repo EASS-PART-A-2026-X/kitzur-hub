@@ -210,3 +210,16 @@ test("a summary timestamp opens the transcript on an accent-marked block", async
   }, accent);
   expect(border).toBe(probe);
 });
+
+test("the course radar renders Frank Ruhl quotes and LTR timestamps", async ({ page }) => {
+  await page.goto("/");
+  const side = page.getByRole("navigation", { name: "הקורס" });
+  await side.getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
+  await side.getByRole("link", { name: "מבחנים לדוגמה" }).click();
+  const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
+  const quote = radar.locator(".kh-quote").first();
+  await expect(quote).toHaveCSS("font-family", /Frank Ruhl Libre/);
+  const ts = radar.getByRole("link", { name: /^צפייה ב/ }).first();
+  await expect(ts).toHaveAttribute("dir", "ltr");
+});
