@@ -74,14 +74,14 @@ compute and explain (Huffman, MST with a variable edge and Prim order, KMP prefi
 ### Evals (stage 3.9)
 Real exams and real transcripts stay in `private/`. The committed eval set uses synthetic exams written
 in the same structure as each real course exam, plus synthetic lecture segments.
-1. **Ask the lecture:** citation accuracy; refusal when unsupported, with the general answer labelled and uncited; Hebrew output.
+1. **Ask the lecture:** citation accuracy; refusal when unsupported, with the general answer labelled and uncited; Hebrew output (`is_hebrew_text` also rejects Arabic/CJK/Cyrillic script leaks via `has_foreign_script`).
 2. **Template extraction:** the extracted structure matches the expected template (questions, points, choice rules, answer types).
 3. **Mock exam:** structure matches the template; solver keys agree; every question is grounded; no copying of past questions.
 4. **Radar:** recall on planted "זה יהיה במבחן" hints (after 3.10).
 5. **One command, no API key:** offline mode replays recorded model outputs and prints the scores; live mode runs the real model when a key is set. Each course the owner adds brings a template, a synthetic exam and its cases.
 
 ## Backlog (not in EX3)
-Readiness score, Daily 10 with streak heatmap and topic map (formerly 3.11), Cmd+K search (Mantine Spotlight, formerly 3.12), Zoom deep links (the 3.0 spike could not open HIT's player at a time), Send to Hub from the Kitzur
+Runtime Hebrew foreign-script guard (shared Arabic/CJK/Cyrillic detector in `contracts/`, `ai-service` output validator retry on leak, and structured warning log events ready for Datadog / OpenTelemetry alerting), Readiness score, Daily 10 with streak heatmap and topic map (formerly 3.11), Cmd+K search (Mantine Spotlight, formerly 3.12), Zoom deep links (the 3.0 spike could not open HIT's player at a time), Send to Hub from the Kitzur
 extension, fresh-question mock exam mode, solvers for more course domains, course-agnostic sandboxed code/CAS verifier for math and science courses, route code splitting
 (bundle over 500 KB), calendar export, English locale, light mode (EX3 is dark only), task board drag and drop.
 

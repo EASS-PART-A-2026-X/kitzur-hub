@@ -1,8 +1,8 @@
 {
   "folder": "ask",
   "name": "eass_docker_container",
-  "model": "z-ai/glm-5.3-flash",
-  "recorded_at": "2026-12-15T22:12:07.934191Z",
+  "model": "meta/muse-ember-1.1",
+  "recorded_at": "2026-12-16T13:18:58.513462Z",
   "calls": [
     {
       "method": "POST",
@@ -21,26 +21,20 @@
       "status": 200,
       "content_type": "application/json",
       "body_lines": [
-        "{\"enabled\":true,\"model\":\"typesafe/jev-1.14\",\"scores\":[0.82,0.6,0.7,0.82,0.08,0.09,0.38,0.07,0.09,0.6,0.07,0.44]}"
+        "{\"enabled\":true,\"model\":\"typesafe/jev-1.14\",\"scores\":[0.83,0.58,0.7,0.84,0.07,0.08,0.38,0.07,0.08,0.57,0.06,0.43]}"
       ]
     },
     {
       "method": "POST",
       "path": "/answer/lecture",
-      "request_sha256": "14f4f5908ef11efc11280a53cc5585f168f680a500b3b2dd045fd8bee5d0ab35",
+      "request_sha256": "9eb410c33be8809ef1ceb6e49870bff06868142c08e352a28bcc646bf77acc82",
       "status": 200,
       "content_type": "application/x-ndjson",
       "body_lines": [
-        "{\"type\":\"started\",\"model\":\"openrouter:z-ai/glm-5.3-flash\"}",
-        "{\"type\":\"progress\",\"chars\":14}",
-        "{\"type\":\"progress\",\"chars\":289}",
-        "{\"type\":\"progress\",\"chars\":294}",
-        "{\"type\":\"validator_retry\",\"retry\":1,\"reason\":\"supported=true requires a non-empty answer\"}",
-        "{\"type\":\"progress\",\"chars\":305}",
-        "{\"type\":\"progress\",\"chars\":669}",
-        "{\"type\":\"progress\",\"chars\":944}",
-        "{\"type\":\"progress\",\"chars\":949}",
-        "{\"type\":\"result\",\"supported\":true,\"answer\":\"קונטיינר בדוקר הוא סביבה מבודדת שמריצה קוד על גבי המחשב המארח, כאשר ההוסט מקצה לו תהליכים ומשאבים. דוקר הוא פלטפורמה שמאפשרת להכניס קונטיינרים, לפרסם ולהפיץ אותם ברג'יסטרי, שם שומרים אימג'ים שמישהו יכול להוריד ולהריץ בדיוק את מה שהמקורי הריץ. כברירת מחדל הקונטיינר מנותק מהעולם החוץ, וכדי לתת לו גישה צריך לפתוח פורט (Port Mapping) או לחבר ווליום.\",\"citations\":[{\"segment_ref\":\"S2\",\"quote\":\"דוקר זה איזו פלטפורמה שמאפשרת לנו להכניס קונטיינרים, לפרסם אותם, להפיץ אותם\"},{\"segment_ref\":\"S4\",\"quote\":\"אם אני מריץ קונטיינר. העוס שלו. כי הוא מארח אותו\"}],\"general_answer\":null}",
+        "{\"type\":\"started\",\"model\":\"openrouter:meta/muse-ember-1.1\"}",
+        "{\"type\":\"progress\",\"chars\":334}",
+        "{\"type\":\"progress\",\"chars\":687}",
+        "{\"type\":\"result\",\"supported\":true,\"answer\":\"לפי הקטעים, קונטיינר בדוקר הוא יחידת הרצה שרצה בתוך ה־Linux VM שמנוהל על ידי Docker Desktop. מערכת ההפעלה המארחת מקצה לו משאבים ופרוסס, והוא מתארח בתוך ההוסט. בתוך הקונטיינר מגדירים את התלויות, מתקינים אותן ומריצים למשל שרת. דוקר מאפשר לארוז את זה כאימג', לפרסם ולהפיץ ב־registry, כך שאדם אחר יוכל להריץ בדיוק את מה שהורץ.\",\"citations\":[{\"segment_ref\":\"S1\",\"quote\":\"דוקר זה איזו פלטפורמה שמאפשרת לנו להכניס קונטיינרים, לפרסם אותם, להפיץ אותם\"},{\"segment_ref\":\"S3\",\"quote\":\"יש לנו לינוקס VM, רן ביי דוקר דסק טוב, ואז בפנים יש לנו קונטיינר\"},{\"segment_ref\":\"S4\",\"quote\":\"בוא תשתמש במשאבים שלי, גבר, תריץ קונטיינר. ואז הוא מקצה לו פרוסס\"}],\"general_answer\":null}",
         ""
       ]
     }

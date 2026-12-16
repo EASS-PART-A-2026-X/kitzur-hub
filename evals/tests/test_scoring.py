@@ -5,7 +5,14 @@ from app.job_payloads import AskLectureResult, CitationPublic
 from kitzur_contracts.ai_stream import LectureSegmentInput
 from kitzur_contracts.enums import SpeakerRole
 
-from evals.scoring import AskEvidence, AskMetric, is_hebrew_text, lectures_shown, score_ask
+from evals.scoring import (
+    AskEvidence,
+    AskMetric,
+    has_foreign_script,
+    is_hebrew_text,
+    lectures_shown,
+    score_ask,
+)
 from evals.types import AskCase, StoredSegment
 
 SEGMENT = "תכונת החתך: נחלק את הצמתים לשתי קבוצות S ו-V פחות S."
@@ -75,15 +82,28 @@ def _ask(case: AskCase, result: AskLectureResult | None, shown: set[str] | None 
     [
         ("BFS מבקר בצמתים לפי שכבות, וזמן הריצה הוא O(n log n).", True),
         ("עץ פורש מינימלי, MST, נבנה עם Prim או Kruskal.", True),
+        ("פונקציית הרישא π וזמן הריצה Θ(n) ו-Ω(n) נשמרים.", True),
         ("BFS visits nodes layer by layer using a queue.", False),
         ("The cut property says the lightest edge is in every MST, כן.", False),
+        ("עבור הנתונים של משטח הטעינה هذا הוא בדיוק הפתרון.", False),
+        ("מתוך B השכן הב命 C לא נבקר, ולכן העץ ממשיך.", False),
+        ("ממשיכים עד שנשאר צומת אחד בלבד, وهو השורש של עץ הופמן.", False),
+        ("האלגוריתם מחזיר את המרחק הקצר ביותר от המקור.", False),
         ("O(1) 42", False),
         ("", False),
     ],
 )
 def test_hebrew_text(text: str, hebrew: bool) -> None:
-    """Hebrew with English CS terms passes; English, or no letters at all, does not."""
+    """Hebrew with English/Greek CS terms passes; English, foreign-script leaks or digits fail."""
     assert is_hebrew_text(text) is hebrew
+
+
+def test_has_foreign_script_flags_arabic_cjk_and_cyrillic_only() -> None:
+    """Foreign script detection catches Arabic, CJK and Cyrillic without flagging Hebrew or math."""
+    assert not has_foreign_script("עץ פורש מינימלי MST עם π ו-Θ(n log n)")
+    assert has_foreign_script("צומת אחד בלבד, وهو השורש")
+    assert has_foreign_script("מתוך B השכן הב命 C")
+    assert has_foreign_script("המסלול הקצר ביותר от המקור")
 
 
 def test_supported_answer_scores_full_marks() -> None:
