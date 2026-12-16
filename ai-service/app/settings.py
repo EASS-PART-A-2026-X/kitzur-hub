@@ -32,6 +32,13 @@ TEMPLATE_MAX_TOKENS = 4000
 EXAM_GENERATE_MAX_TOKENS = 16000
 # Answers to a few choice and final parts are short; the rest is room for working them out.
 EXAM_SOLVE_MAX_TOKENS = 6000
+# Radar hits are short JSON (up to 30 hits of a few lines); the rest is room for reasoning over
+# up to 40 candidate windows on a reasoning model.
+LECTURE_RADAR_MAX_TOKENS = 6000
+# A 12-section Hebrew summary with bullets and quotes runs to about 3,000 tokens of JSON.
+LECTURE_SUMMARY_MAX_TOKENS = 8000
+# Five cards with options, model solutions and rubrics run to about 3,000 tokens of JSON.
+LECTURE_CARDS_MAX_TOKENS = 8000
 
 
 def resolve_model_name(raw: str | None) -> str:

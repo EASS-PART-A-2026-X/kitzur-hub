@@ -1,6 +1,7 @@
 """The mock exam user prompts: each request field once, in readable Hebrew sections."""
 
 from kitzur_contracts.exam_stream import GenerateQuestionRequest, SolvePartsRequest
+from kitzur_contracts.lecture_analysis import RadarTopicHint
 
 from app import exam_prompts
 from app.exam_prompts import generate_prompt, solve_prompt
@@ -101,3 +102,33 @@ def test_solve_prompt_lists_parts_readably() -> None:
     assert "  0. BFS\n  1. DFS" in prompt
     assert "- p2 | סעיף ב | 4.5 נקודות | final (sequence) | גירויים: s1" in prompt
     assert prompt.endswith(f"{exam_prompts.TARGETS_SECTION}:\np1, p2")
+
+
+RADAR_HINT = {
+    "topic": "BFS בגרף ממושקל",
+    "hit_count": 3,
+    "weight": 0.75,
+    "quotes": ["טעות נפוצה היא להפעיל BFS"],
+}
+
+
+def test_generate_prompt_lists_radar_hints_before_the_retry() -> None:
+    """Radar hints show topic, count, weight and quotes, ahead of the retry section."""
+    request = GENERATE.model_copy(
+        update={"radar_hints": [RadarTopicHint.model_validate(RADAR_HINT)]}
+    )
+    prompt = generate_prompt(request)
+
+    assert exam_prompts.RADAR_GUIDANCE in prompt
+    assert "- BFS בגרף ממושקל | 3 אזכורים | משקל 0.75" in prompt
+    assert '  "טעות נפוצה היא להפעיל BFS"' in prompt
+    assert prompt.index(exam_prompts.RADAR_SECTION) < prompt.index(exam_prompts.RETRY_SECTION)
+
+
+def test_generate_prompt_without_radar_hints_is_unchanged() -> None:
+    """No radar hints: no radar section, and the prompt equals the pre-radar layout."""
+    prompt = generate_prompt(GENERATE)
+
+    assert exam_prompts.RADAR_SECTION not in prompt
+    assert prompt.endswith(exam_prompts.section(exam_prompts.RETRY_SECTION, FEEDBACK))
+    assert exam_prompts.PAST_EXAM_SECTION in prompt

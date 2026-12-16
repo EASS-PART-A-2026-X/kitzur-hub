@@ -6,6 +6,7 @@ titles are defined once here, so the instructions name exactly the sections the 
 """
 
 from kitzur_contracts.exam_stream import ExamExcerpt, GenerateQuestionRequest, SolvePartsRequest
+from kitzur_contracts.lecture_analysis import RadarTopicHint
 from kitzur_contracts.limits import (
     CHOICE_OPTIONS_MAX,
     CHOICE_OPTIONS_MIN,
@@ -27,6 +28,7 @@ PARENT_SECTION = "שאלת אב משותפת"
 PARENT_STIMULI_SECTION = "גירויי שאלת האב (JSON)"
 EXCERPTS_SECTION = "קטעי הרצאה"
 PAST_EXAM_SECTION = "קטע ממבחן עבר (לסגנון בלבד)"
+RADAR_SECTION = "נושאים שהמרצה סימן למבחן"
 RETRY_SECTION = "תיקון נדרש"
 QUESTION_SECTION = "שאלה"
 STIMULI_SECTION = "גירויים (JSON)"
@@ -43,6 +45,13 @@ PART_TYPE = " | {answer_type}"
 PART_FORMAT = " ({final_format})"
 PART_REFS = " | גירויים: {refs}"
 OPTION_LINE = "{index}. {option}"
+# Developer note: the radar guidance lives inside its own section, not in the instructions, so a
+# request without radar hints sends the exact prompt and instructions recorded before 3.10a.
+RADAR_GUIDANCE = (
+    "הדגישו בשאלה את תתי הנושאים ומקרי הקצה שהמרצה סימן, לפי המשקל, בלי לשנות את מבנה התבנית:"
+)
+RADAR_HINT_LINE = "- {topic} | {hit_count} אזכורים | משקל {weight:.2f}"
+RADAR_QUOTE_LINE = '  "{quote}"'
 STIMULI = TypeAdapter(list[Stimulus])
 
 GENERATE_INSTRUCTIONS = (
@@ -126,7 +135,7 @@ OFFLINE_CHOICE_OPTIONS = (
 )
 
 
-def _section(title: str, body: str) -> str:
+def section(title: str, body: str) -> str:
     """Format one titled prompt section.
 
     Args:
@@ -157,6 +166,19 @@ def _excerpt_line(excerpt: ExamExcerpt) -> str:
     )
 
 
+def _radar_lines(hint: RadarTopicHint) -> list[str]:
+    """Format one radar topic hint and its sample quotes.
+
+    Args:
+        hint: The course-level radar topic.
+
+    Returns:
+        The topic line with its count and weight, then one line per quote.
+    """
+    head = RADAR_HINT_LINE.format(topic=hint.topic, hit_count=hint.hit_count, weight=hint.weight)
+    return [head, *(RADAR_QUOTE_LINE.format(quote=quote) for quote in hint.quotes)]
+
+
 def generate_prompt(body: GenerateQuestionRequest) -> str:
     """Build the user prompt of one question generation.
 
@@ -168,21 +190,24 @@ def generate_prompt(body: GenerateQuestionRequest) -> str:
     """
     blocks = [
         f"{COURSE_HEADER}{body.course_name}",
-        _section(TEMPLATE_SECTION, body.template_question.model_dump_json(exclude_none=True)),
+        section(TEMPLATE_SECTION, body.template_question.model_dump_json(exclude_none=True)),
     ]
     parent = body.parent_context
     if parent is not None:
-        blocks.append(_section(PARENT_SECTION, parent.prompt))
+        blocks.append(section(PARENT_SECTION, parent.prompt))
         if parent.stimuli:
             stimuli = STIMULI.dump_json(parent.stimuli, exclude_none=True).decode()
-            blocks.append(_section(PARENT_STIMULI_SECTION, stimuli))
+            blocks.append(section(PARENT_STIMULI_SECTION, stimuli))
     if body.excerpts:
         lines = "\n".join(_excerpt_line(excerpt) for excerpt in body.excerpts)
-        blocks.append(_section(EXCERPTS_SECTION, lines))
+        blocks.append(section(EXCERPTS_SECTION, lines))
     if body.past_exam_excerpt:
-        blocks.append(_section(PAST_EXAM_SECTION, body.past_exam_excerpt))
+        blocks.append(section(PAST_EXAM_SECTION, body.past_exam_excerpt))
+    if body.radar_hints:
+        lines = [RADAR_GUIDANCE, *(row for hint in body.radar_hints for row in _radar_lines(hint))]
+        blocks.append(section(RADAR_SECTION, "\n".join(lines)))
     if body.retry_feedback:
-        blocks.append(_section(RETRY_SECTION, body.retry_feedback))
+        blocks.append(section(RETRY_SECTION, body.retry_feedback))
     return SECTION_SEPARATOR.join(blocks)
 
 
@@ -226,11 +251,11 @@ def solve_prompt(body: SolvePartsRequest) -> str:
     Returns:
         The course line, the question, its stimuli, its parts and the parts to answer.
     """
-    blocks = [f"{COURSE_HEADER}{body.course_name}", _section(QUESTION_SECTION, body.prompt)]
+    blocks = [f"{COURSE_HEADER}{body.course_name}", section(QUESTION_SECTION, body.prompt)]
     if body.stimuli:
         stimuli = STIMULI.dump_json(body.stimuli, exclude_none=True).decode()
-        blocks.append(_section(STIMULI_SECTION, stimuli))
+        blocks.append(section(STIMULI_SECTION, stimuli))
     parts = [line for part in body.parts for line in _part_lines(part)]
-    blocks.append(_section(PARTS_SECTION, "\n".join(parts)))
-    blocks.append(_section(TARGETS_SECTION, LIST_SEPARATOR.join(body.target_part_ids)))
+    blocks.append(section(PARTS_SECTION, "\n".join(parts)))
+    blocks.append(section(TARGETS_SECTION, LIST_SEPARATOR.join(body.target_part_ids)))
     return SECTION_SEPARATOR.join(blocks)
