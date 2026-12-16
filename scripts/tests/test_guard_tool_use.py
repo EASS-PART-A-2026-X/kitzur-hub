@@ -50,7 +50,14 @@ def test_code_standards_edit_asks_owner() -> None:
     assert decide("Edit", edit) == (0, ASK)
 
 
-def test_lessons_learned_edit_is_free() -> None:
-    """Adding a lessons-learned row needs no prompt (owner decision, R5)."""
-    edit = {"file_path": AGENTS, "old_string": "| What happened | Rule |", "new_string": "x"}
-    assert decide("Edit", edit) == (0, "")
+def test_non_guarded_agents_and_lessons_edits_are_free() -> None:
+    """Editing non-standard AGENTS.md sections or docs/lessons.md needs no prompt (owner, R5)."""
+    agents_edit = {"file_path": AGENTS, "old_string": "## Commands", "new_string": "x"}
+    assert decide("Edit", agents_edit) == (0, "")
+    lessons = (ROOT / "docs" / "lessons.md").as_posix()
+    lessons_edit = {
+        "file_path": lessons,
+        "old_string": "| What happened | Rule |",
+        "new_string": "x",
+    }
+    assert decide("Edit", lessons_edit) == (0, "")

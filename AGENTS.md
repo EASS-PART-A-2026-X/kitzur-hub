@@ -5,23 +5,25 @@ Instructions for any AI agent (Claude, Codex, Cursor, Copilot) working in this r
 ## Project
 Kitzur Hub: an EASS (HIT) course product, grown over three assignments.
 
-| Service | Stack | Since |
+| Service | Stack | Rules |
 |---|---|---|
-| `backend/` | FastAPI, SQLModel, SQLite, pypdf | EX1 |
-| `frontend/` | React 19, TypeScript, Mantine (RTL), TanStack Query, i18next, served by nginx | EX2 |
-| `ai-service/` | Pydantic AI on OpenRouter | EX3 |
+| `backend/` | FastAPI, SQLModel, SQLite, pypdf (EX1) | `backend/AGENTS.md` |
+| `frontend/` | React 19, TypeScript, Mantine (RTL), TanStack Query, i18next, nginx (EX2) | `frontend/AGENTS.md` |
+| `ai-service/` | Pydantic AI on OpenRouter (EX3) | `ai-service/AGENTS.md` |
+| `contracts/` | Shared Python enums, limits and AI stream models | root rules below |
 
-## Project memory (read in this order, only as needed)
-| File | Holds | Update when |
+Read the folder `AGENTS.md` only for services you touch.
+
+## Project memory (lazy-load only what your task needs)
+| Source | Holds | How to use |
 |---|---|---|
-| `AGENTS.md` (this file) | Hard rules, how to work, lessons learned | A rule or lesson changes |
-| `python3 scripts/progress.py` | What is done and what is next (from `docs/progress.json`) | Starting or finishing a stage |
-| `docs/plan.md` | Current status, next stages with "done when", backlog, open questions | Scope or stages change |
-| `docs/decisions.md` | Append-only decision log | A decision is made |
-| `README.md` | How to run and test, API, evidence for graders | Behavior or commands change |
+| `python3 scripts/progress.py` | Stage status (`next` for next stage) | Run the script; never read `docs/progress.json` directly |
+| `docs/plan.md` | Next stages with "done when", backlog, open questions | Read only your stage's row |
+| `docs/decisions.md` | Append-only decision log | Read only when unsure of a design choice; append new decisions |
+| `docs/lessons.md` | Past mistakes behind rules | Append when adding a new rule; do not read at startup |
+| `README.md` | Run/test guide, API, evidence for graders | Update when behavior or commands change; do not read at startup |
 
-Read the plan row of your stage, not whole files or the whole repo. `docs/guide.html` is the
-owner's local course guide (gitignored); it mirrors the tracker but is not needed by agents.
+`docs/guide.html` is the owner's local course guide (gitignored); it mirrors the tracker but is not needed by agents.
 
 ## Hard rules
 1. Clean, minimal code. No filler comments, no speculative abstractions, no unused exports or props.
@@ -83,120 +85,31 @@ Code that breaks one of these is not done, even when tests pass.
     `os.getenv` scattered across modules.
 12. **No inline styles** in React (`style={{...}}`): use a CSS class or Mantine props.
 
-## Backend rules (`backend/`)
-1. One resource, one pattern: `Base` → table / `Create` / `Update` (PATCH, `NOT_NULL` for required
-   columns) / `Public` (always has `id`). Request schemas use `extra="forbid"` and a limit on every field.
-2. Only the backend touches the database. Rules the client could bypass (grading, deduplication,
-   course membership) are enforced on the server.
-3. Slow synchronous work (PDF parsing) runs in the thread pool, never directly in an async endpoint.
-4. After any API change: `uv run python -m scripts.export_openapi`, then `npm run gen:api` in `frontend/`.
-
-## Frontend rules (`frontend/`)
-1. TypeScript strict, no `any`. JSDoc on every function and component.
-2. Layers, each with one job:
-   - `config/constants.ts`: every magic value and route path. Values that mirror the backend say so.
-   - `api/`: the only code that does HTTP (`client.ts`), the error model (`errors.ts`), query keys
-     (`keys.ts`), friendly type names (`types.ts`). `schema.d.ts` is generated: never edit it.
-   - `hooks/`: all data access and shared logic. Components never call `api` directly.
-   - `components/` (and `components/practice/`): reusable UI with no data fetching.
-   - `pages/`: one route each, composed from hooks and components.
-   - `lib/`: pure helpers (`dates.ts` Israel time, `format.ts`, `text.ts` direction).
-   - `app/`: providers, theme, router, query client policy. `i18n/`: setup and locale files.
-3. Every data view renders through `<QueryState>` (loading, error with retry, empty with a next step, content).
-4. Errors become text only through `useErrorMessage`. Writes never retry automatically, and every
-   write refetches its lists when it settles (success or failure).
-5. No hard-coded UI text: every string is a key in `i18n/locales/he.ts`. Keys are type-checked.
-6. RTL: CSS logical properties only. Displayed user text gets `dir={dirOf(text)}` (`lib/text.ts`),
-   not `dir="auto"`, because mixed Hebrew/English strings that start with English render backwards.
-   Inputs keep `dir="auto"`.
-7. User text is rendered as text. `dangerouslySetInnerHTML` is a lint error.
-8. Do not name a variable `describe`: Biome's Playwright rules flag it as a test block.
-
-## Tests
-- Backend: pytest, one temporary SQLite file per test.
-- Frontend: Vitest + Testing Library, backend mocked with MSW (`tests/msw/server.ts`). Render through
-  `tests/render.tsx`, which uses Mantine's test environment (no transitions or portals).
-- End to end: Playwright (`frontend/e2e`) against a fresh real backend.
-- Every new guard gets a "break it on purpose" check: remove it once and confirm a test fails.
-  The README table lists the current ones.
-
-## Git and PRs
-- One stage = one branch = one PR, small enough to review in one sitting.
-- Branch names: `ex<N>/<stage>-<topic>`, for example `ex3/3.2-summary-agent`.
-- When stages are stacked (each branch built on the previous one), merge PRs oldest first with a
-  merge commit (`gh pr merge <branch> --merge --delete-branch`), so the next PR keeps a clean diff.
-- Parallel sessions: one `git worktree` per stage, and claim the stage in the tracker first.
-- Commit and push are done by the owner unless he asks otherwise. Standing request (2026-12-06):
+## Workflow, git and PRs
+- **Context hygiene:** run targeted tests while iterating; run `/review` and `/finish-stage` in a
+  fresh session (or after `/compact`) so verification does not replay the full coding transcript.
+- **Guards:** every new guard gets a "break it on purpose" check (remove it once, confirm the
+  targeted test fails, restore it) and is proven on the old code it should catch.
+- **Git and PRs:** one stage = one branch (`ex<N>/<stage>-<topic>`) = one small PR. One `git worktree`
+  per task; claim the stage in the tracker first and verify `git status` before staging. Merge stacked
+  PRs oldest first with merge commits (`gh pr merge <branch> --merge --delete-branch`); check that a
+  stacked PR's base is still open before merging (retarget to `main` if not), merge `main` down the
+  stack when needed, and never commit with conflict markers.
+- **Commit and push:** done by the owner unless he asks otherwise. Standing request (2026-12-06):
   `/finish-stage` commits, pushes the stage branch and opens its PR.
-
-## Claude Code commands
-`/stage <id>` claims and starts a stage, `/finish-stage <id>` verifies, records and summarizes it,
-`/review` reviews the branch diff against these rules. Other agents: follow the same steps by hand.
+- **Claude Code commands:** `/stage <id>`, `/review`, `/finish-stage <id>`. Other agents follow the same steps.
 
 ## Commands
-Whole stack: `docker compose up --build --wait`, then http://localhost:8501 (API on :8000).
-
-Every check CI runs (from the root): `scripts/check_all.sh` (about 25 s), one section with
-`scripts/check_all.sh backend|ai-service|contracts|frontend|repo|e2e`, or `scripts/check_all.sh fast`
-(lint, types and repo checks only, about 5 s: the Stop hook and the pre-commit hook run it).
-The repo section runs the em dash, file length, Python standards, suppression budget and docs
-reference checks, plus Ruff and pytest on `scripts/` and `.claude/hooks/`.
-
-Frontend (from `frontend/`): `npm ci`, `npm run dev` (http://localhost:5173, proxies `/api` to :8000),
-`npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run e2e`
-(first time: `npx playwright install chromium`).
-
-Backend (from `backend/`):
-```bash
-uv sync                      # install
-uv run fastapi dev           # run on :8000
-uv run pytest                # tests
-uv run ruff check . && uv run ruff format --check .
-```
-
-AI service (from `ai-service/`):
-```bash
-uv sync                      # install
-uv run fastapi dev --port 8001
-uv run pytest                # offline tests only
-uv run ruff check . && uv run ruff format --check .
-```
-Running inside a Linux VM against a macOS checkout? Keep the venv out of the repo
-(`export UV_PROJECT_ENVIRONMENT=$HOME/.venvs/kitzur-hub-backend`) and keep `node_modules` in a
-separate copy: macOS and Linux need different native binaries.
+- Whole stack: `AI_MODEL=test docker compose up --build --wait` (http://localhost:8501, API on :8000).
+- All CI checks (quiet on pass locally; `VERBOSE=1` for full output): `scripts/check_all.sh`
+  (about 25 s), one section with `scripts/check_all.sh backend|ai-service|contracts|frontend|repo|e2e`,
+  or `scripts/check_all.sh fast` (scoped lint, types and repo checks; run by Stop and pre-commit hooks).
+- Service commands live in `backend/AGENTS.md`, `frontend/AGENTS.md` and `ai-service/AGENTS.md`.
 
 ## Before finishing any stage
-1. `scripts/check_all.sh` passes (the same commands CI runs). If `frontend/` changed, also
+1. `scripts/check_all.sh` passes (quote its last line). If `frontend/` changed, also
    `scripts/check_all.sh e2e`, and a visible state change adds a test in `e2e/ui-states.spec.ts`.
 2. UI changes were looked at in a real browser (desktop and phone width), not only in tests.
 3. The stage summary says what was done, how, what to understand, and what was not verified.
-4. `python3 scripts/progress.py <id> done --note "..."`; new decisions appended to `docs/decisions.md`;
-   `docs/plan.md` updated if what is left changed.
-
-## Lessons learned (keep adding)
-Each one cost time once. Turn new ones into a rule here.
-
-| What happened | Rule |
-|---|---|
-| Real PDFs had mirrored brackets; Kitzur wrote English dates the importer could not read | Test parsers on real files (kept in `private/`) before calling them done |
-| A first bracket-fix rule broke the real syllabus | Check a heuristic on every real sample, not only the one that motivated it |
-| Screenshots showed a truncated badge, backwards titles and a misleading 422 message that all tests missed | Look at every UI stage in a browser before marking it done |
-| Behind nginx a stopped backend returns a 502 page, not a network error | Test failure paths through the production path (the proxy), not only the dev server |
-| A README manual check claimed a message the app did not show | Run every documented check before writing it down |
-| New major versions (TypeScript 7, MSW 3, Mantine 9) changed APIs | Read the installed `.d.ts` before using an API; pin tools that need an older compiler (TypeScript 5.9 for openapi-typescript) |
-| jsdom: Mantine modals animate, `scrollIntoView` is missing, uploaded files lose their names | Use `tests/render.tsx` (Mantine test env), the setup polyfills, and let mocks tell files apart by content |
-| The owner's computer went to sleep mid-stage | Commit at the end of every stage and keep work reproducible from a clean clone |
-| Commits carried an AI co-author line against the owner's rule | The `commit-msg` hook blocks it; tool defaults are never trusted for this |
-| Uncommitted work from another task (merged separately) rode along when switching stage branches | One worktree per task; before staging, check `git status` holds only this stage's files |
-| Stacked stage branches missed a PR merged into `main`, and a scripted commit sealed a merge with conflict markers | Merge `main` into the oldest unmerged stage branch, then down the stack; never auto-commit while `git status` shows a conflict |
-| PR #19 (3.4) merged into the 3.3c branch after 3.3c was already in `main`, so 3.4 never reached `main` | Before merging a stacked PR, check its base is still open; if not, retarget it to `main` first |
-| Owner review (2026-12-13) found magic strings, 600-line modules and a contract copied by hand between services, all with green tests | Follow "Code standards" above; run `/review` against them before every PR |
-| The 3.3c redesign and 3.4 both branched from `main` and both rewrote routes and the lecture page; 3.4's citation links would 404 after a naive merge | A stage that changes routes or the app frame merges before other UI stages branch; when one is already open, port it onto the new routes and click every link in a browser |
-| Manual Docker verification of R1 sent two questions to the paid model because the local `.env` sets `OPENROUTER_API_KEY` | Run verification stacks with `AI_MODEL=test` unless the owner asks for the real model |
-| R1's adoption of pre-Alembic databases passed on a full-schema copy but broke an EX1-era `app.db` that lacked later tables | Test a migration against the oldest real database shape, not only the newest |
-| A rename with `sed 's/\bname\b/...'` silently did nothing on macOS (BSD `sed` has no `\b`) | Do word-boundary renames with `perl -pi`, then grep that the old name is gone |
-| An agent called a stage done after `tsc -p .` (CI runs `tsc -b`) and ruled that local unions may stay literals | One entry point (`scripts/check_all.sh`), a Stop hook that runs it, and hard rule 10: relaxing a standard is the owner's call |
-| R3 moved texts by Ruff's EM rules, which miss a text passed through a helper; review still found 11 | A gate is proven on the old code it should have caught (`scripts/check_python_standards.py` found them all) |
-| `max(0.0, float("nan"))` returns `0.0` and float64 `> 3.4e38` overflows float32 to `inf` | Reject `NaN`/`Inf` on Pydantic float fields (`allow_inf_nan=False`, enforced by `scripts/check_python_standards.py`) and check `math.isfinite` after float32 narrowing |
-| Calling `session.commit()` inside a read helper or holding ORM rows across network I/O causes `StaleDataError` and N+1 reloads | Snapshot plain tuples before I/O and write via Core `UPDATE` in a dedicated short-lived session |
-| Stale nested TanStack Query caches (`attempts(examId)`), unmounted active editors on refetch blips, and RTL BiDi flipping timestamps slipped past unit tests | Every write invalidates all affected list keys, active forms keep rendering loaded `query.data`, and timestamps/icons get explicit `dir="ltr"` |
+4. `python3 scripts/progress.py <id> done --note "..."`; append new decisions to `docs/decisions.md`
+   (and new lessons to `docs/lessons.md`), and update `docs/plan.md` if what is left changed.

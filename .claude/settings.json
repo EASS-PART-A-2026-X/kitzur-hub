@@ -16,6 +16,7 @@
       "Bash(npx biome check:*)",
       "Bash(python3 scripts/progress.py:*)",
       "Bash(python3 scripts/check_no_em_dash.py:*)",
+      "Bash(scripts/check_all.sh:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)"
