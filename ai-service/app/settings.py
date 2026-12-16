@@ -16,7 +16,8 @@ OPENROUTER_PREFIX = "openrouter:"
 # "provider:model" names a provider; a bare "vendor/model" is an OpenRouter model id.
 PROVIDER_SEPARATOR = ":"
 VENDOR_SEPARATOR = "/"
-# Reasoning models bill reasoning tokens inside max_tokens; "low" leaves room for the answer.
+# Reasoning models bill reasoning tokens inside max_tokens; "low" leaves room for the answer
+# while keeping long multi-part exam generation fast and within token and job timeouts.
 REASONING_EFFORT = "low"
 
 GENERAL_MAX_TOKENS = 1000
@@ -27,10 +28,10 @@ LECTURE_MAX_TOKENS = 2000
 # the rest is headroom for low-effort reasoning, so the output never truncates.
 TEMPLATE_MAX_TOKENS = 4000
 # A 4-part question with rubrics, model solutions and solver bundles runs to about 4,000 tokens of
-# JSON; the rest is headroom for low-effort reasoning on long Hebrew questions.
-EXAM_GENERATE_MAX_TOKENS = 12000
+# JSON; the rest is headroom for low-effort reasoning on multi-step problems in any course.
+EXAM_GENERATE_MAX_TOKENS = 16000
 # Answers to a few choice and final parts are short; the rest is room for working them out.
-EXAM_SOLVE_MAX_TOKENS = 3000
+EXAM_SOLVE_MAX_TOKENS = 6000
 
 
 def resolve_model_name(raw: str | None) -> str:
@@ -57,9 +58,10 @@ def resolve_model_name(raw: str | None) -> str:
 def build_model_settings(model: str, max_tokens: int) -> ModelSettings:
     """Build per-agent model settings, capping reasoning effort on OpenRouter.
 
-    Developer note: reasoning models such as ``z-ai/glm-5.3-flash`` require reasoning and
-    bill reasoning tokens inside ``max_tokens``. Capping effort to ``low`` with an ample
-    token budget prevents ``OutputTokenLimitExceeded`` and mid-word Hebrew truncation.
+    Developer note: reasoning models such as ``z-ai/glm-5.3-flash`` and
+    ``deepseek/deepseek-v4.1-flash-1214`` require reasoning and bill reasoning tokens inside
+    ``max_tokens``. Capping effort to ``low`` with an ample token budget prevents
+    ``OutputTokenLimitExceeded`` and mid-word Hebrew truncation.
 
     Args:
         model: Normalized model name.

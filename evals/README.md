@@ -46,15 +46,17 @@ scripts/run_evals.sh --mode live --model z-ai/glm-5.3-flash --record      # also
 
 Live mode calls a paid model: run it only on purpose. `--record` works only with `--mode live`.
 
-The committed recordings are bootstrap ones: recorded against the keyless offline AI service
-(`AI_MODEL=test`), with the six unsupported ask replies replaced by hand-written Hebrew refusals
-(the offline model answers from any retrieved excerpt). They prove the plumbing, not model quality.
+The committed recordings come from live OpenRouter runs on 2026-12-16 (`z-ai/glm-5.3-flash` for
+`ask` and `template`, `deepseek/deepseek-v4.1-flash-1214` for `mock_exam`, with `baai/bge-m3`
+embeddings and `typesafe/jev-1.14` reranker) over the synthetic and anonymized datasets. Offline
+replay reproduces those exact scores with no API key and no network calls.
 
 ## Add a course
 
-1. `evals/datasets/<slug>/course.json`: name, code, semester, lecture paths, past exams (path, year,
-   term) and the confirmed template path. Paths are relative to the repository root.
-2. A synthetic exam in the course's real structure, and its golden template.
+1. `evals/datasets/<slug>/course.json`: `slug`, `name`, `code`, `semester`, lecture paths and past
+   exams (path, year, term). Paths are relative to the repository root.
+2. A synthetic exam in the course's real structure, and its golden template (referenced from
+   `template_cases.json` and `mock_exam_cases.json`).
 3. `ask_cases.json`, `template_cases.json`, `mock_exam_cases.json` (any may be missing). Check that
    each supported question really retrieves its expected lecture.
 4. Record the cases with `--mode live --record` and commit the recordings.

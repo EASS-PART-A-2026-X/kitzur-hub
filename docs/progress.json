@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-15",
+ "updated": "2026-12-16",
  "stages": [
   {
    "id": "1.1",
@@ -277,9 +277,9 @@
    "id": "3.9",
    "phase": "EX3",
    "title": "Evals: synthetic sets, offline replay and live mode, dated results",
-   "status": "todo",
+   "status": "done",
    "agent": "",
-   "note": ""
+   "note": "19-case offline-replay + live evals (ask/template on z-ai/glm-5.3-flash, mock_exam 1.00 on deepseek/deepseek-v4.1-flash-1214), CI-gated in check_all.sh, plus PromptedOutput + thinking progress + OutputTokenLimitExceeded fixes"
   },
   {
    "id": "3.10",

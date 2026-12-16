@@ -18,7 +18,15 @@ from pydantic_ai import (
     RetryFeedbackPart,
     UnexpectedModelBehavior,
 )
-from pydantic_ai.messages import TextPart, TextPartDelta, ToolCallPart, ToolCallPartDelta
+from pydantic_ai.exceptions import OutputTokenLimitExceeded
+from pydantic_ai.messages import (
+    TextPart,
+    TextPartDelta,
+    ThinkingPart,
+    ThinkingPartDelta,
+    ToolCallPart,
+    ToolCallPartDelta,
+)
 
 from app import messages
 from app.prompts import OUTPUT_ERROR_FORMAT, OUTPUT_ERROR_SEPARATOR, OUTPUT_LOC_SEPARATOR
@@ -86,44 +94,34 @@ class ProgressThrottle:
 
 
 def line(event: BaseModel) -> str:
-    """Serialize one stream event as an NDJSON line.
-
-    Args:
-        event: A stream event from ``kitzur_contracts``.
-
-    Returns:
-        The event as compact JSON followed by a newline.
-    """
+    """Serialize one ``kitzur_contracts`` stream event as a compact NDJSON line."""
     return event.model_dump_json() + "\n"
 
 
 def received_chars(event: AgentStreamEvent | AgentRunResultEvent) -> int:
-    """Count the output characters a stream event adds.
-
-    Args:
-        event: One event from ``Agent.run_stream_events``.
-
-    Returns:
-        The number of new text or tool argument characters, 0 for other events.
-    """
+    """Count new text, thinking, or tool argument characters added by a stream event."""
     if isinstance(event, PartStartEvent):
         part = event.part
         if isinstance(part, ToolCallPart):
             return len(part.args_as_json_str()) if part.args else 0
-        return len(part.content) if isinstance(part, TextPart) else 0
+        return len(part.content) if isinstance(part, (TextPart, ThinkingPart)) else 0
     if isinstance(event, PartDeltaEvent):
         delta = event.delta
         if isinstance(delta, ToolCallPartDelta) and isinstance(delta.args_delta, str):
             return len(delta.args_delta)
-        return len(delta.content_delta) if isinstance(delta, TextPartDelta) else 0
+        if isinstance(delta, (TextPartDelta, ThinkingPartDelta)) and isinstance(
+            delta.content_delta, str
+        ):
+            return len(delta.content_delta)
     return 0
 
 
 def failure_event(exc: Exception) -> Failed:
     """Log a failed structured-output run and map it to its error event.
 
-    Developer note: only spent output retries mean the model keeps giving rejected answers;
-    retrying the job would pay for that again. Empty, garbled or filtered responses are
+    Developer note: spent output retries and token-limit cutoffs mean this prompt could not
+    produce a valid output (retrying the whole job would pay for the same failure again; a
+    mock exam drops the one question instead of aborting). Other unexpected model errors are
     provider faults that a later attempt can survive. Call it from an ``except`` block, so
     the log keeps the traceback.
 
@@ -136,7 +134,9 @@ def failure_event(exc: Exception) -> Failed:
     if not isinstance(exc, UnexpectedModelBehavior):
         logger.exception("agent run failed")
         return Failed(detail=messages.RUN_FAILED, code=FailureCode.PROVIDER)
-    if exc.message.startswith(OUTPUT_RETRIES_EXHAUSTED):
+    if isinstance(exc, OutputTokenLimitExceeded) or exc.message.startswith(
+        OUTPUT_RETRIES_EXHAUSTED
+    ):
         logger.exception("agent output failed validation")
         return Failed(detail=messages.OUTPUT_VALIDATION_FAILED, code=FailureCode.VALIDATION)
     logger.exception("agent got an unusable model response")

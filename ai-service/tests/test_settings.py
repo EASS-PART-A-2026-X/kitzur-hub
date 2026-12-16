@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from app.settings import Settings
+from app.settings import Settings, build_model_settings
 
 COMPOSE = Path(__file__).resolve().parents[2] / "compose.yaml"
 
@@ -40,3 +40,12 @@ def test_ai_model_is_normalized(monkeypatch: pytest.MonkeyPatch, raw: str, expec
     """``AI_MODEL`` goes through ``resolve_model_name`` when settings load."""
     monkeypatch.setenv("AI_MODEL", raw)
     assert Settings().ai_model == expected
+
+
+def test_build_model_settings_sets_openrouter_reasoning_effort() -> None:
+    """OpenRouter model settings cap reasoning effort to low; offline leaves it unset."""
+    openrouter = build_model_settings("openrouter:z-ai/glm-5.3-flash", 16000)
+    assert openrouter["max_tokens"] == 16000
+    assert openrouter["openrouter_reasoning"] == {"effort": "low"}
+    offline = build_model_settings("test", 16000)
+    assert offline == {"max_tokens": 16000}

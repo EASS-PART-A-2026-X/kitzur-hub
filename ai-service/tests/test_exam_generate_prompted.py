@@ -1,10 +1,13 @@
 """The question agent's prompted JSON output: each rejection is one retry, never zero or two."""
 
 from fastapi.testclient import TestClient
+from kitzur_contracts.enums import FailureCode
 from pydantic_ai import PromptedOutput
+from pydantic_ai.exceptions import OutputTokenLimitExceeded
 
 from app import messages
 from app.agents.exam_generate import generate_agent
+from app.run_events import failure_event
 from tests.helpers import kinds, scripted
 from tests.test_exam_agents import NO_SOLVERS, VALID, body, generate
 
@@ -67,3 +70,10 @@ def test_mixed_rejections_exhaust_the_retries(client: TestClient) -> None:
         "detail": messages.OUTPUT_VALIDATION_FAILED,
         "code": "validation",
     }
+
+
+def test_output_token_limit_is_validation_failure() -> None:
+    """Exceeding max_tokens is a validation error so a mock exam drops one question, not the job."""
+    event = failure_event(OutputTokenLimitExceeded("Model token limit (12000) exceeded"))
+    assert event.code is FailureCode.VALIDATION
+    assert event.detail == messages.OUTPUT_VALIDATION_FAILED
