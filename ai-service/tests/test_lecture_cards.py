@@ -46,18 +46,18 @@ CHOICE = {
         "grounding": {"segment_index": 11, "quote": "קצר ביותר"},
     },
 }
-RUBRIC = {
-    "prompt": "הוכיחו את נכונות BFS.",
+CHOICE_TWO = {
+    "prompt": "מה מייחד את BFS לעומת DFS?",
     "topic": "BFS",
     "segment_index": 14,
     "quote": "את ההוכחה של נכונות BFS צריך לדעת",
     "part": {
         "id": "p1",
         "label": "א",
-        "points": 10,
-        "answer_type": "rubric",
-        "model_solution": "באינדוקציה על השכבות.",
-        "rubric": [{"id": "r1", "text": "אינדוקציה", "points": 10}],
+        "points": 1,
+        "answer_type": "choice",
+        "options": ["סורק שכבה אחר שכבה", "משתמש במחסנית"],
+        "correct_index": 0,
     },
 }
 
@@ -78,11 +78,11 @@ def cards(client: TestClient, request: dict) -> list[dict]:
     return stream_events(client, "/lecture/cards", request, EVENTS)
 
 
-def test_offline_cards_mix_types_on_flagged_segments(client: TestClient) -> None:
-    """Two choice cards and one rubric card, radar hits first, each quoting its segment."""
+def test_offline_cards_are_choice_only_on_flagged_segments(client: TestClient) -> None:
+    """Three choice flashcards, radar hits first, each quoting its segment."""
     result = cards(client, body([RADAR_HIT]))[-1]["cards"]["cards"]
 
-    assert [c["part"]["answer_type"] for c in result] == ["choice", "choice", "rubric"]
+    assert [c["part"]["answer_type"] for c in result] == ["choice", "choice", "choice"]
     assert [c["segment_index"] for c in result] == [12, 16, 10]
     assert result[0]["topic"] == RADAR_HIT["topic"]
     for card in result:
@@ -98,38 +98,35 @@ def test_offline_cards_reuse_segments_of_a_short_lecture(client: TestClient) -> 
 
 
 def test_grounded_cards_drop_part_grounding(client: TestClient) -> None:
-    """A valid mixed set passes once, with the model's part grounding removed."""
-    with cards_agent.override(model=scripted({"cards": [CHOICE, CHOICE, RUBRIC]})):
+    """A valid choice set passes once, with the model's part grounding removed."""
+    with cards_agent.override(model=scripted({"cards": [CHOICE, CHOICE, CHOICE_TWO]})):
         events = cards(client, body())
 
     assert kinds(events) == ["started", "result"]
     assert all(c["part"]["grounding"] is None for c in events[-1]["cards"]["cards"])
 
 
-def test_too_few_or_unmixed_cards_are_retried(client: TestClient) -> None:
-    """Two choice cards break both the count and the mix; the retry fixes both."""
+def test_too_few_cards_are_retried(client: TestClient) -> None:
+    """Two choice cards break the minimum count and trigger a retry."""
     with cards_agent.override(
-        model=scripted({"cards": [CHOICE, CHOICE]}, {"cards": [CHOICE, RUBRIC, CHOICE]})
+        model=scripted({"cards": [CHOICE, CHOICE]}, {"cards": [CHOICE, CHOICE_TWO, CHOICE]})
     ):
         events = cards(client, body())
 
     assert kinds(events) == ["started", "validator_retry", "result"]
-    reason = lecture_prompts.RETRY_REASON_SEPARATOR.join(
-        [
-            lecture_prompts.RETRY_CARDS_COUNT.format(
-                low=LECTURE_CARDS_MIN, high=LECTURE_CARDS_MAX, count=2
-            ),
-            lecture_prompts.RETRY_CARDS_MIX,
-        ]
+    reason = lecture_prompts.RETRY_CARDS_COUNT.format(
+        low=LECTURE_CARDS_MIN, high=LECTURE_CARDS_MAX, count=2
     )
     assert retry_reasons(events) == [reason]
 
 
 def test_invented_card_quote_is_retried(client: TestClient) -> None:
     """A card quoting words its segment does not hold is sent back once."""
-    invented = {**RUBRIC, "quote": "צריך לזכור את כל ההוכחות"}
+    invented = {**CHOICE_TWO, "quote": "צריך לזכור את כל ההוכחות"}
     with cards_agent.override(
-        model=scripted({"cards": [CHOICE, CHOICE, invented]}, {"cards": [CHOICE, CHOICE, RUBRIC]})
+        model=scripted(
+            {"cards": [CHOICE, CHOICE, invented]}, {"cards": [CHOICE, CHOICE, CHOICE_TWO]}
+        )
     ):
         events = cards(client, body())
 

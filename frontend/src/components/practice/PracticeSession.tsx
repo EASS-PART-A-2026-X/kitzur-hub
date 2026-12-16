@@ -10,6 +10,8 @@ import { PERCENT } from "../../config/constants";
 import { useNotify } from "../../hooks/useNotify";
 import { useAnswerQuestion, useSaveRubric } from "../../hooks/usePractice";
 import { formatPoints } from "../../lib/format";
+import { isFlashcardQuestion } from "../../lib/practice";
+import { FlashcardQuestion } from "./FlashcardQuestion";
 import { QuestionCard } from "./QuestionCard";
 
 interface PracticeSessionProps {
@@ -87,35 +89,57 @@ export function PracticeSession({ courseId, questions, onRestart, onExit }: Prac
         </UnstyledButton>
       </Group>
       <Progress value={(position / questions.length) * PERCENT} size="xs" aria-hidden />
-      <QuestionCard
-        // Remount per question so drafts and revealed solutions start empty.
-        key={question.id}
-        question={question}
-        result={result}
-        sending={answer.isPending}
-        savingTicks={saveTicks.isPending}
-        problem={gradingProblemOf(answer.error)}
-        onEdit={answer.reset}
-        onSubmit={(answers) =>
-          answer.mutate(
-            { questionId: question.id, answer: { answers } },
-            {
-              onSuccess: keep,
-              onError: (error) => {
-                // A grading problem is shown on its part; anything else gets the usual toast.
-                if (!gradingProblemOf(error)) notify.error(error);
+      {isFlashcardQuestion(question) ? (
+        <FlashcardQuestion
+          key={question.id}
+          question={question}
+          result={result}
+          sending={answer.isPending}
+          problem={gradingProblemOf(answer.error)}
+          onEdit={answer.reset}
+          onSubmit={(answers) =>
+            answer.mutate(
+              { questionId: question.id, answer: { answers } },
+              {
+                onSuccess: keep,
+                onError: (error) => {
+                  if (!gradingProblemOf(error)) notify.error(error);
+                },
               },
-            },
-          )
-        }
-        onSaveTicks={(rubric) =>
-          result &&
-          saveTicks.mutate(
-            { attemptId: result.id, update: { rubric } },
-            { onSuccess: keep, onError: notify.error },
-          )
-        }
-      />
+            )
+          }
+        />
+      ) : (
+        <QuestionCard
+          // Remount per question so drafts and revealed solutions start empty.
+          key={question.id}
+          question={question}
+          result={result}
+          sending={answer.isPending}
+          savingTicks={saveTicks.isPending}
+          problem={gradingProblemOf(answer.error)}
+          onEdit={answer.reset}
+          onSubmit={(answers) =>
+            answer.mutate(
+              { questionId: question.id, answer: { answers } },
+              {
+                onSuccess: keep,
+                onError: (error) => {
+                  // A grading problem is shown on its part; anything else gets the usual toast.
+                  if (!gradingProblemOf(error)) notify.error(error);
+                },
+              },
+            )
+          }
+          onSaveTicks={(rubric) =>
+            result &&
+            saveTicks.mutate(
+              { attemptId: result.id, update: { rubric } },
+              { onSuccess: keep, onError: notify.error },
+            )
+          }
+        />
+      )}
       {result && (
         <Button onClick={() => setPosition((p) => p + 1)} className="kh-self-end">
           {position + 1 < questions.length ? t("practice.next") : t("practice.finish")}

@@ -4,7 +4,7 @@ import tomllib
 from functools import cache
 from pathlib import Path
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
 from pydantic_ai.settings import ModelSettings
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -37,8 +37,10 @@ EXAM_SOLVE_MAX_TOKENS = 6000
 LECTURE_RADAR_MAX_TOKENS = 6000
 # A 12-section Hebrew summary with bullets and quotes runs to about 3,000 tokens of JSON.
 LECTURE_SUMMARY_MAX_TOKENS = 8000
-# Five cards with options, model solutions and rubrics run to about 3,000 tokens of JSON.
+# Five flashcard choice cards with explanations run to about 2,500 tokens of JSON.
 LECTURE_CARDS_MAX_TOKENS = 8000
+# Up to 10 extracted lecture tasks with quotes run to about 1,500 tokens of JSON.
+LECTURE_TASKS_MAX_TOKENS = 4000
 
 
 def resolve_model_name(raw: str | None) -> str:
@@ -90,6 +92,10 @@ def build_model_settings(model: str, max_tokens: int) -> ModelSettings:
 DEFAULT_EXAM_MODEL = ""
 DEFAULT_EMBEDDING_MODEL = "baai/bge-m3"
 DEFAULT_RERANK_MODEL = "typesafe/jev-1.14"
+# Per-chunk offline stream pacing (ms): 0 keeps tests and CI instant; 5 s caps accidental hangs.
+OFFLINE_STREAM_DELAY_MAX_MS = 5000
+# Milliseconds per second, used to convert millisecond settings for asyncio.sleep.
+MS_PER_SECOND = 1000
 
 
 # The service version lives once, in pyproject.toml; the package is not installed, so it is read
@@ -113,6 +119,9 @@ class Settings(BaseSettings):
         embedding_model: OpenRouter embedding model (``EMBEDDING_MODEL``).
         rerank_enabled: Score search candidates with the reranker (``RERANK_ENABLED``).
         rerank_model: OpenRouter reranker model (``RERANK_MODEL``).
+        offline_stream_delay_ms: Optional per-chunk delay in milliseconds for offline
+            ``AI_MODEL=test`` streams (``OFFLINE_STREAM_DELAY_MS``). Default ``0`` keeps tests
+            and CI instant; a small positive value simulates live streaming cadence locally.
     """
 
     model_config = SettingsConfigDict(frozen=True)
@@ -123,6 +132,7 @@ class Settings(BaseSettings):
     embedding_model: str = DEFAULT_EMBEDDING_MODEL
     rerank_enabled: bool = True
     rerank_model: str = DEFAULT_RERANK_MODEL
+    offline_stream_delay_ms: int = Field(default=0, ge=0, le=OFFLINE_STREAM_DELAY_MAX_MS)
 
     @field_validator("ai_model", mode="before")
     @classmethod

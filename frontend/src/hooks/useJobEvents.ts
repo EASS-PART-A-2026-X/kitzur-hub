@@ -37,7 +37,9 @@ export const PROGRESS_EVENTS = [
   JOB_EVENT_TYPE.QUESTION_DROPPED,
   JOB_EVENT_TYPE.RADAR_SCANNED,
   JOB_EVENT_TYPE.RADAR_CLASSIFIED,
+  JOB_EVENT_TYPE.SUMMARY_PLAN_BUILT,
   JOB_EVENT_TYPE.CHUNK_SUMMARIZED,
+  JOB_EVENT_TYPE.TASKS_EXTRACTED,
 ] as const satisfies JobEventType[];
 
 /** One measured step of the current attempt: a stored progress event's data. */

@@ -15,6 +15,7 @@ from app.pipelines.lecture_analysis.radar import scan_radar_candidates
 from app.pipelines.lecture_analysis.save import LectureAnalysis, save_analysis
 from app.pipelines.lecture_analysis.sources import LectureSnapshot, load_lecture
 from app.pipelines.lecture_analysis.summary import summarize
+from app.pipelines.lecture_analysis.tasks import extract_tasks
 from app.pipelines.registry import Context, JobError, PipelineResult
 
 
@@ -73,6 +74,7 @@ def analyze_lecture(ctx: Context) -> PipelineResult:
         hits = classify_radar(ctx, ai, lecture)
         summary = summarize(ctx, ai, lecture)
         cards = write_cards(ctx, ai, lecture, summary, hits)
+        tasks = extract_tasks(ctx, ai, lecture)
     except AIServiceUnavailable as exc:
         raise JobError(
             FailureReason.AI_UNAVAILABLE, messages.AI_UNAVAILABLE, retryable=True
@@ -83,5 +85,6 @@ def analyze_lecture(ctx: Context) -> PipelineResult:
         ) from exc
     finally:
         ai.close()
-    save = save_analysis(ctx, lecture, LectureAnalysis(summary=summary, hits=hits, cards=cards))
+    analysis = LectureAnalysis(summary=summary, hits=hits, cards=cards, tasks=tasks)
+    save = save_analysis(ctx, lecture, analysis)
     return PipelineResult(result=None, final=None, on_commit=save)

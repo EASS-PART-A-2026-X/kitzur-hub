@@ -108,4 +108,26 @@ describe("Course frame and Tasks page", () => {
     await userEvent.click(screen.getByRole("button", { name: "יצירה" }));
     expect(await screen.findByText(/ייתכן שהשינוי נשמר/)).toBeInTheDocument();
   });
+
+  it("shows the lecture hint, quote and deep link for lecture-extracted tasks", async () => {
+    serveCourse([
+      {
+        ...TASK,
+        id: 22,
+        title: "תרגיל בית 3",
+        origin: "lecture",
+        lecture_id: 5,
+        segment_index: 2,
+        start_sec: 71,
+        quote: "תרגיל בית 3 להגשה עד יום ראשון",
+      },
+    ]);
+    renderRoute("/courses/1/tasks");
+    expect(await screen.findByText("מההרצאה")).toBeInTheDocument();
+    expect(screen.getByText("תרגיל בית 3 להגשה עד יום ראשון")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "מעבר לציטוט המשימה בדקה 1:11" })).toHaveAttribute(
+      "href",
+      "/courses/1/lectures/5?seg=2",
+    );
+  });
 });

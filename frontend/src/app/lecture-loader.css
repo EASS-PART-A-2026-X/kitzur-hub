@@ -1,0 +1,230 @@
+/* Lecture analysis loader shell and 4-stage icon rail; stage panels live in the imported file.
+   Logical CSS properties and tokens.css dimensions only. */
+@import "./lecture-loader-stage.css";
+
+.kh-ll-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-20);
+  padding: var(--kh-space-20);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-inline-start: var(--kh-border-3) solid var(--kh-accent);
+  border-radius: var(--kh-loader-radius);
+}
+
+.kh-ll-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kh-space-12);
+}
+
+.kh-ll-title-group {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-12);
+}
+
+.kh-ll-pulse {
+  inline-size: var(--kh-step-dot);
+  block-size: var(--kh-step-dot);
+  border-radius: 50%;
+  background: var(--kh-accent);
+  outline: var(--kh-border-2) solid var(--kh-wave-glow);
+  outline-offset: var(--kh-space-2);
+  flex-shrink: 0;
+}
+
+.kh-ll-badges {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-8);
+}
+
+.kh-ll-live-chars {
+  padding: var(--kh-space-4) var(--kh-space-10);
+  border-radius: var(--kh-radius);
+  background: var(--kh-raised);
+  border: var(--kh-border-1) solid var(--kh-line);
+  font-size: var(--kh-font-13);
+  color: var(--kh-accent);
+}
+
+.kh-ll-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--kh-field-short), 1fr));
+  gap: var(--kh-space-10);
+}
+
+.kh-ll-step {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kh-space-8);
+  padding: var(--kh-space-10) var(--kh-space-12);
+  border-radius: var(--kh-radius);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-raised);
+}
+
+.kh-ll-step[data-status="active"] {
+  border-color: var(--kh-accent);
+  background: var(--kh-accent-soft);
+  outline: var(--kh-border-2) solid var(--kh-wave-glow);
+}
+
+/* Glossy diagonal sheen band, centred and hidden; it sweeps only when motion is allowed.
+   A centred band of 40% moved by 250% of its own width clears the step on both sides. */
+.kh-ll-step[data-status="active"]::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 30%;
+  inline-size: 40%;
+  pointer-events: none;
+  background: var(--kh-ll-sheen);
+  opacity: 0;
+  transform: translateX(-250%) skewX(-20deg);
+}
+
+.kh-ll-step[data-status="done"] {
+  border-color: var(--kh-line);
+}
+
+.kh-ll-step-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--kh-space-20);
+  block-size: var(--kh-space-20);
+  border-radius: 50%;
+  background: var(--kh-raised);
+  color: var(--kh-muted);
+  flex-shrink: 0;
+}
+
+.kh-ll-step[data-status="active"] .kh-ll-step-mark {
+  background: var(--kh-wave-glow);
+  color: var(--kh-accent);
+}
+
+.kh-ll-step[data-status="done"] .kh-ll-step-mark {
+  background: var(--kh-accent);
+  color: var(--kh-ground);
+}
+
+.kh-ll-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-2);
+  min-inline-size: 0;
+}
+
+.kh-ll-step-name {
+  font-size: var(--kh-font-13);
+  font-weight: 600;
+  color: var(--kh-muted);
+}
+
+.kh-ll-step[data-status="active"] .kh-ll-step-name,
+.kh-ll-step[data-status="done"] .kh-ll-step-name {
+  color: var(--kh-text);
+}
+
+.kh-ll-step-fact {
+  font-size: var(--kh-font-12);
+  color: var(--kh-muted);
+}
+
+.kh-ll-chunks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+}
+
+.kh-ll-vessel-grid,
+.kh-ll-vessel-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kh-space-14);
+}
+
+.kh-ll-vessel-stage {
+  justify-content: center;
+  padding-block: var(--kh-space-4);
+}
+
+/* All motion lives here, so `prefers-reduced-motion: reduce` gets a fully static loader. */
+@media (prefers-reduced-motion: no-preference) {
+  .kh-ll-pulse {
+    animation: kh-ll-breathe 1.8s ease-in-out infinite;
+  }
+
+  .kh-ll-step {
+    transition:
+      border-color 320ms ease,
+      background-color 320ms ease,
+      transform 320ms ease;
+  }
+
+  .kh-ll-step[data-status="active"] {
+    transform: translateY(calc(-1 * var(--kh-space-2)));
+    animation: kh-ll-ring 2.2s ease-in-out infinite;
+  }
+
+  .kh-ll-step[data-status="active"]::after {
+    opacity: 1;
+    animation: kh-ll-sheen 2.6s ease-in-out infinite;
+  }
+
+  .kh-ll-step[data-status="active"] .kh-ll-step-mark svg {
+    animation: kh-ll-wiggle 1.6s ease-in-out infinite;
+  }
+
+  .kh-ll-step[data-status="done"] .kh-ll-step-mark svg {
+    animation: kh-ll-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+}
+
+@keyframes kh-ll-sheen {
+  to {
+    transform: translateX(250%) skewX(-20deg);
+  }
+}
+
+@keyframes kh-ll-ring {
+  50% {
+    outline-color: var(--kh-ll-glow-strong);
+    outline-offset: var(--kh-space-2);
+  }
+}
+
+@keyframes kh-ll-wiggle {
+  25% {
+    transform: rotate(-8deg) scale(1.08);
+  }
+  75% {
+    transform: rotate(8deg) scale(1.08);
+  }
+}
+
+@keyframes kh-ll-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes kh-ll-breathe {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+}

@@ -71,12 +71,12 @@ test("a lecture practice card shows its origin and links back after checking", a
   await page.getByRole("button", { name: "התחלת תרגול" }).click();
 
   await expect(page.getByText("מההרצאה")).toBeVisible();
-  const part = page.getByRole("region", { name: "סעיף א" });
-  await expect(part.getByRole("link", { name: /צפייה בהרצאה ב-/ })).toHaveCount(0);
+  const card = page.getByTestId("flashcard-question");
+  await expect(card.getByRole("link", { name: /צפייה בהרצאה ב-/ })).toHaveCount(0);
 
-  await part.getByRole("button").first().click();
-  await page.getByRole("button", { name: "בדיקה" }).click();
-  const rewatch = part.getByRole("link", { name: /צפייה בהרצאה ב-/ });
+  await card.getByRole("group", { name: "אפשרויות תשובה" }).getByRole("button").first().click();
+  await card.getByRole("button", { name: "בדיקה" }).click();
+  const rewatch = card.getByRole("link", { name: /צפייה בהרצאה ב-/ });
   await expect(rewatch).toBeVisible();
   await expect(rewatch).toHaveText(/^▶ \d{2}:\d{2}$/);
   await expectNoPhoneOverflow(page);

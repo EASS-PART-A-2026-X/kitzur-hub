@@ -12,7 +12,12 @@ from kitzur_contracts.enums import SpeakerRole
 from sqlalchemy import Engine
 from sqlmodel import Session
 
-from app.ai_lecture import LECTURE_CARDS_PATH, LECTURE_RADAR_PATH, LECTURE_SUMMARY_PATH
+from app.ai_lecture import (
+    LECTURE_CARDS_PATH,
+    LECTURE_RADAR_PATH,
+    LECTURE_SUMMARY_PATH,
+    LECTURE_TASKS_PATH,
+)
 from app.models.lecture import Lecture, Segment, SourceFormat
 from tests.fake_ai import ndjson, use_ai
 
@@ -75,8 +80,8 @@ def section(index: int, quote: str, title: str = "נושא") -> dict:
     return {"title": title, "bullets": ["נקודה"], "segment_index": index, "quote": quote}
 
 
-def choice_card(index: int, quote: str) -> dict:
-    """Build a grounded choice card draft."""
+def choice_card(index: int, quote: str, prompt: str = "מה זמן הריצה?") -> dict:
+    """Build a grounded choice flashcard draft."""
     part = {
         "id": "1",
         "label": "א",
@@ -86,7 +91,7 @@ def choice_card(index: int, quote: str) -> dict:
         "correct_index": 0,
     }
     return {
-        "prompt": "מה זמן הריצה?",
+        "prompt": prompt,
         "topic": "תרמיל",
         "segment_index": index,
         "quote": quote,
@@ -94,28 +99,24 @@ def choice_card(index: int, quote: str) -> dict:
     }
 
 
-def rubric_card(index: int, quote: str) -> dict:
-    """Build a grounded rubric card draft."""
-    part = {
-        "id": "1",
-        "label": "א",
-        "points": 2,
-        "answer_type": "rubric",
-        "model_solution": "מקסימום בין לקחת ולא לקחת",
-        "rubric": [{"id": "1", "text": "שתי אפשרויות", "points": 2}],
-    }
+def task_draft(index: int, quote: str, title: str = "תרגיל בית 1", kind: str = "hw") -> dict:
+    """Build a grounded extracted lecture task draft."""
     return {
-        "prompt": "כתבו את נוסחת הנסיגה",
-        "topic": "תרמיל",
+        "title": title,
+        "kind": kind,
+        "due_at": None,
+        "weight_pct": None,
         "segment_index": index,
         "quote": quote,
-        "part": part,
     }
 
 
 HITS = [hit(2, "שאלה קלאסית במבחן"), hit(1, "זה יהיה במבחן", kind="student_qa")]
 SECTIONS = [section(0, "תכנות דינמי ובעיית התרמיל"), section(3, "זמן הריצה הוא O(nW)")]
-CARDS = [choice_card(3, "זמן הריצה הוא O(nW)"), rubric_card(2, "נוסחת הנסיגה")]
+CARDS = [
+    choice_card(3, "זמן הריצה הוא O(nW)"),
+    choice_card(2, "נוסחת הנסיגה", prompt="מה נשאל במבחן?"),
+]
 
 
 def radar(hits: list[dict]) -> bytes:
@@ -135,15 +136,27 @@ def cards(items: list[dict]) -> bytes:
     return ndjson(STARTED, {"type": "result", "cards": {"cards": items}})
 
 
+def tasks(items: list[dict]) -> bytes:
+    """Stream one set of extracted lecture tasks."""
+    return ndjson(STARTED, {"type": "result", "tasks": {"tasks": items}})
+
+
 class LectureAI:
     """Fake AI service: one queued stream per call of each lecture endpoint, calls recorded."""
 
-    def __init__(self, radar: list[bytes], summary: list[bytes], cards: list[bytes]) -> None:
+    def __init__(
+        self,
+        radar: list[bytes],
+        summary: list[bytes],
+        cards: list[bytes],
+        tasks: list[bytes] | None = None,
+    ) -> None:
         """Queue the streams of consecutive calls per endpoint."""
         self.queues = {
             LECTURE_RADAR_PATH: radar,
             LECTURE_SUMMARY_PATH: summary,
             LECTURE_CARDS_PATH: cards,
+            LECTURE_TASKS_PATH: tasks or [],
         }
         self.calls: list[tuple[str, dict[str, Any]]] = []
 

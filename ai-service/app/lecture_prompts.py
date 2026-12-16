@@ -4,10 +4,11 @@ Developer note: every segment is shown with its real ``segment_index`` in one li
 instructions, the prompt and the grounding validator all speak about the same numbers.
 """
 
-from kitzur_contracts.enums import RadarSignalKind
+from kitzur_contracts.enums import RadarSignalKind, TaskKind
 from kitzur_contracts.lecture_analysis import LectureSummaryDraft, RadarHitDraft
 from kitzur_contracts.lecture_stream import (
     LectureSummaryRequest,
+    LectureTasksRequest,
     PracticeCardsRequest,
     RadarClassifyRequest,
     TranscriptSegmentInput,
@@ -15,10 +16,9 @@ from kitzur_contracts.lecture_stream import (
 from kitzur_contracts.limits import (
     CHOICE_OPTIONS_MAX,
     CHOICE_OPTIONS_MIN,
-    EXAM_RUBRIC_ITEMS_MAX,
-    EXAM_RUBRIC_ITEMS_MIN,
     LECTURE_CARDS_MAX,
     LECTURE_CARDS_MIN,
+    LECTURE_TASKS_MAX,
     QUOTE_MAX,
     SUMMARY_BULLETS_MAX,
     SUMMARY_SECTIONS_MAX,
@@ -31,12 +31,15 @@ from pydantic import TypeAdapter
 from app.exam_prompts import RADAR_SECTION, SECTION_SEPARATOR, section
 from app.prompts import COURSE_HEADER
 
-# A card is worth one exam part's typical points, so its rubric reads like an exam rubric.
-CARD_POINTS = 10.0
+# A flashcard practice card is worth one point.
+CARD_POINTS = 1.0
 CARD_PART_ID = "p1"
 CARD_PART_LABEL = "א"
+# Preferred option count for crisp flashcard multiple-choice cards.
+FLASHCARD_OPTIONS = 4
 
 LECTURE_HEADER = "הרצאה: "
+LECTURE_DATE_HEADER = "תאריך ההרצאה: "
 SEGMENTS_SECTION = "מקטעי התמליל"
 WINDOWS_SECTION = "חלונות מועמדים"
 CHUNKS_SECTION = "סיכומי חלקי ההרצאה (JSON)"
@@ -49,6 +52,7 @@ RADAR_HIT_LINE = '- segment_index={index} | {topic} | {kind} | "{quote}"'
 SUMMARIES = TypeAdapter(list[LectureSummaryDraft])
 
 RADAR_KINDS = LIST_SEPARATOR.join(kind.value for kind in RadarSignalKind)
+TASK_KINDS = LIST_SEPARATOR.join(kind.value for kind in TaskKind)
 
 RADAR_INSTRUCTIONS = (
     "אתם מסווגים רגעים בהרצאה אוניברסיטאית שבהם המרצה רומז מה יופיע במבחן או איך לענות "
@@ -82,18 +86,30 @@ SUMMARY_INSTRUCTIONS = (
 )
 
 CARDS_INSTRUCTIONS = (
-    f"אתם כותבים {LECTURE_CARDS_MIN} עד {LECTURE_CARDS_MAX} כרטיסי תרגול בעברית מתוך הרצאה "
-    "אוניברסיטאית, כדי לבדוק הבנה של החומר החשוב ביותר. העדיפו את הנושאים שב"
-    f"'{RADAR_HITS_SECTION}' ואחריהם את הנושאים המרכזיים שב'{SUMMARY_SECTION}'. לכל כרטיס: "
-    "prompt (השאלה), topic, segment_index של המקטע שעליו הכרטיס מבוסס, מתוך "
-    f"'{SEGMENTS_SECTION}' בלבד, quote ציטוט מילולי מדויק מאותו מקטע (עד {QUOTE_MAX} "
-    f"תווים), ו-part אחד בלי sub_parts: id={CARD_PART_ID}, label={CARD_PART_LABEL}, "
-    f"points={CARD_POINTS:g}, grounding=null. שלבו את שני הסוגים, לפחות כרטיס אחד מכל סוג. "
-    f"{AnswerType.CHOICE.value}: {CHOICE_OPTIONS_MIN} עד {CHOICE_OPTIONS_MAX} options שונות, "
-    f"correct_index נכון ו-explanation קצר. {AnswerType.RUBRIC.value}: model_solution מלא "
-    f"ו-{EXAM_RUBRIC_ITEMS_MIN} עד {EXAM_RUBRIC_ITEMS_MAX} פריטי rubric עם מזהים ייחודיים "
-    f"(r1, r2, ...) שסכום הניקוד שלהם {CARD_POINTS:g}. אל תשתמשו ב-"
-    f'{AnswerType.FINAL.value}. החזירו JSON בלבד: {{"cards": [...]}}.'
+    f"אתם כותבים {LECTURE_CARDS_MIN} עד {LECTURE_CARDS_MAX} כרטיסיות תרגול אמריקאיות (רב-ברירה) "
+    "בעברית מתוך הרצאה אוניברסיטאית, בסגנון פלאשקארד מהיר וחד שבודק הבנה של החומר החשוב ביותר. "
+    f"העדיפו את הנושאים שב'{RADAR_HITS_SECTION}' ואחריהם את הנושאים שב'{SUMMARY_SECTION}'. "
+    "לכל כרטיסייה: prompt (שאלה קצרה וממוקדת, לא מטלת חיבור), topic קצר, segment_index של "
+    f"המקטע שעליו הכרטיסייה מבוססת מתוך '{SEGMENTS_SECTION}' בלבד, quote ציטוט מילולי מדויק "
+    f"מאותו מקטע (עד {QUOTE_MAX} תווים), ו-part אחד מסוג {AnswerType.CHOICE.value} בלבד בלי "
+    f"sub_parts: id={CARD_PART_ID}, label={CARD_PART_LABEL}, points={CARD_POINTS:g}, "
+    f"answer_type={AnswerType.CHOICE.value}, grounding=null, {FLASHCARD_OPTIONS} options קצרות "
+    f"ושונות (בין {CHOICE_OPTIONS_MIN} ל-{CHOICE_OPTIONS_MAX}) שכולן סבירות אך רק אחת נכונה, "
+    "correct_index נכון, ו-explanation קצר וברור (משפט אחד עד שניים) שמסביר למה התשובה נכונה. "
+    f"אל תשתמשו ב-{AnswerType.RUBRIC.value} או ב-{AnswerType.FINAL.value}. "
+    'החזירו JSON בלבד: {"cards": [...]}.'
+)
+
+TASKS_INSTRUCTIONS = (
+    "אתם מחלצים משימות, הגשות, תרגילי בית, פרויקטים, בחנים, מבחנים או חובות קריאה שהמרצה "
+    f"מטיל על הסטודנטים בתוך '{SEGMENTS_SECTION}'. החזירו רק משימות אמיתיות וקונקרטיות שהסטודנט "
+    "צריך לבצע או להגיש (לא שאלות הבנה כלליות, לא הערות כלליות כמו 'תחזרו על החומר בבית', ולא "
+    f"נושאים שהמרצה אומר שאין צורך לעשות). עד {LECTURE_TASKS_MAX} משימות. לכל משימה: title קצר "
+    f"וברור בעברית, kind אחד מ: {TASK_KINDS}, due_at בפורמט ISO מקומי (YYYY-MM-DDTHH:MM:SS) "
+    "רק אם המרצה ציין תאריך ברור או שניתן לחשב תאריך מדויק לפי תאריך ההרצאה (אחרת null, לעולם "
+    "אל תמציאו תאריך), weight_pct (0 עד 100) רק אם נאמר אחוז מהציון (אחרת null), segment_index "
+    f"מתוך '{SEGMENTS_SECTION}' בלבד, ו-quote ציטוט מילולי מדויק מהמקטע (עד {QUOTE_MAX} תווים). "
+    'אם אין משימות מפורשות בהרצאה, החזירו {"tasks": []}. החזירו JSON בלבד: {"tasks": [...]}.'
 )
 
 RETRY_REASON_SEPARATOR = "; "
@@ -104,7 +120,6 @@ RETRY_NOT_VERBATIM = (
     "quote for segment_index {indices} is not verbatim from that segment; copy its exact words"
 )
 RETRY_CARDS_COUNT = "write {low} to {high} cards, not {count}"
-RETRY_CARDS_MIX = "mix answer types: at least one choice card and one rubric card"
 
 
 def segment_line(segment: TranscriptSegmentInput) -> str:
@@ -206,6 +221,21 @@ def cards_prompt(body: PracticeCardsRequest) -> str:
     return SECTION_SEPARATOR.join(blocks)
 
 
+def tasks_prompt(body: LectureTasksRequest) -> str:
+    """Build the user prompt for extracting tasks and deadlines from lecture segments.
+
+    Args:
+        body: The validated lecture tasks request.
+
+    Returns:
+        Course, lecture, optional held-on date, and the candidate transcript segments.
+    """
+    header = _header(body.course_name, body.lecture_title)
+    if body.held_on is not None:
+        header = f"{header}\n{LECTURE_DATE_HEADER}{body.held_on.isoformat()}"
+    return SECTION_SEPARATOR.join([header, _segments_section(body.segments)])
+
+
 # The keyless offline model's radar cues: a cue in a candidate segment makes it a demo hit.
 OFFLINE_RADAR_CUES: dict[str, RadarSignalKind] = {
     "במבחן": RadarSignalKind.EXPLICIT_EXAM,
@@ -214,9 +244,17 @@ OFFLINE_RADAR_CUES: dict[str, RadarSignalKind] = {
     "שימו לב": RadarSignalKind.EMPHASIS,
     "חשוב מאוד": RadarSignalKind.EMPHASIS,
 }
+OFFLINE_TASK_CUES: dict[str, TaskKind] = {
+    "תרגיל בית": TaskKind.HOMEWORK,
+    "שיעורי בית": TaskKind.HOMEWORK,
+    "פרויקט": TaskKind.PROJECT,
+    "בוחן": TaskKind.QUIZ,
+    "להגשה": TaskKind.HOMEWORK,
+    "מטלה": TaskKind.HOMEWORK,
+}
 OFFLINE_RADAR_REASON = "הדגמה ממצב לא מקוון: במקטע מופיע הרמז '{cue}'."
 OFFLINE_SUMMARY_OVERVIEW = "סיכום הדגמה ממצב לא מקוון של ההרצאה '{title}', ב-{count} נושאים."
 OFFLINE_MERGED_OVERVIEW = "סיכום הדגמה מאוחד ממצב לא מקוון של {count} חלקי ההרצאה '{title}'."
 OFFLINE_SECTION_TITLE = "נושא {number}"
 OFFLINE_CHOICE_PROMPT = 'לפי ההרצאה, איזו טענה מתארת נכון את הנאמר: "{quote}"?'
-OFFLINE_RUBRIC_PROMPT = 'הסבירו במילים שלכם ובנימוק מלא את הנאמר בהרצאה: "{quote}".'
+OFFLINE_TASK_TITLE = "משימה מההרצאה ({cue})"

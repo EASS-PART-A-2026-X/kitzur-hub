@@ -223,3 +223,35 @@ test("the course radar renders Frank Ruhl quotes and LTR timestamps", async ({ p
   const ts = radar.getByRole("link", { name: /^צפייה ב/ }).first();
   await expect(ts).toHaveAttribute("dir", "ltr");
 });
+
+test("a lecture choice card renders in flashcard UI without exam points chrome", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const side = page.getByRole("navigation", { name: "הקורס" });
+  await side.getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
+  await side.getByRole("link", { name: "תרגול" }).click();
+  await page.getByRole("combobox", { name: "הרצאה" }).click();
+  await page.getByRole("option", { name: /אלגוריתמים 1 שיעור 1/ }).click();
+  await page.getByRole("radiogroup", { name: "סוג תשובה" }).getByText("בחירה").click();
+  await page.getByRole("button", { name: "התחלת תרגול" }).click();
+
+  const card = page.getByTestId("flashcard-question");
+  await expect(card).toBeVisible();
+  await expect(card.locator(".kh-fc-badge").first()).toBeVisible();
+  await expect(card.getByText(/נק׳/)).toHaveCount(0);
+
+  const firstOption = card.locator(".kh-fc-option").first();
+  await firstOption.click();
+  await expect(firstOption).toHaveAttribute("data-state", "picked");
+  await card.getByRole("button", { name: "בדיקה" }).click();
+  await expect(card.locator(".kh-flashcard-feedback")).toBeVisible();
+  await expect(card.getByText(/קיבלתם .* מתוך .* נקודות/)).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});

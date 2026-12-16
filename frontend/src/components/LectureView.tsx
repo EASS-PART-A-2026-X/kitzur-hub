@@ -12,6 +12,7 @@ import { LECTURE_TAB, type LectureTab, ROUTES, SEARCH_PARAMS } from "../config/c
 import { useLectureAnalysis } from "../hooks/useLectureAnalysis";
 import { useDeleteLecture } from "../hooks/useLectures";
 import { useNotify } from "../hooks/useNotify";
+import { useDeleteTask } from "../hooks/useTasks";
 import { linkedSegment } from "../lib/deepLink";
 import { isLectureTab } from "../lib/guards";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -39,6 +40,7 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
   const navigate = useNavigate();
   const notify = useNotify();
   const remove = useDeleteLecture(lecture.id);
+  const dismissTask = useDeleteTask(lecture.course_id);
   const lab = useLectureAnalysis(lecture.course_id, lecture.id);
   const [editing, edit] = useDisclosure(false);
   const [confirming, confirm] = useDisclosure(false);
@@ -117,7 +119,14 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
             analysis={lab.analysis}
             running={running}
             starting={starting}
+            dismissingTaskId={dismissTask.isPending ? (dismissTask.variables ?? null) : null}
             onAnalyze={analyze}
+            onDismissTask={(taskId) =>
+              dismissTask.mutate(taskId, {
+                onSuccess: () => notify.success(t("lectureAnalysis.taskDismissed")),
+                onError: notify.error,
+              })
+            }
             onJump={jump}
           />
         </Tabs.Panel>

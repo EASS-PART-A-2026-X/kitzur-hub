@@ -12,6 +12,9 @@ from kitzur_contracts.lecture_stream import (
     LectureSummaryRequest,
     LectureSummaryResult,
     LectureSummaryStreamEvent,
+    LectureTasksRequest,
+    LectureTasksResult,
+    LectureTasksStreamEvent,
     PracticeCardsRequest,
     PracticeCardsResult,
     PracticeCardsStreamEvent,
@@ -26,15 +29,22 @@ from app.models.common import JsonObject
 LECTURE_RADAR_PATH = "/lecture/radar"
 LECTURE_SUMMARY_PATH = "/lecture/summary"
 LECTURE_CARDS_PATH = "/lecture/cards"
+LECTURE_TASKS_PATH = "/lecture/tasks"
 
 RADAR_EVENTS: TypeAdapter[RadarStreamEvent] = TypeAdapter(RadarStreamEvent)
 SUMMARY_EVENTS: TypeAdapter[LectureSummaryStreamEvent] = TypeAdapter(LectureSummaryStreamEvent)
 CARDS_EVENTS: TypeAdapter[PracticeCardsStreamEvent] = TypeAdapter(PracticeCardsStreamEvent)
-LECTURE_RESULT_EVENTS = (RadarClassifyResult, LectureSummaryResult, PracticeCardsResult)
+TASKS_EVENTS: TypeAdapter[LectureTasksStreamEvent] = TypeAdapter(LectureTasksStreamEvent)
+LECTURE_RESULT_EVENTS = (
+    RadarClassifyResult,
+    LectureSummaryResult,
+    PracticeCardsResult,
+    LectureTasksResult,
+)
 
 
 class LectureAnalysisCalls:
-    """The three streaming lecture analysis endpoints of the AI service."""
+    """The four streaming lecture analysis endpoints of the AI service."""
 
     def _stream[E](self, path: str, payload: JsonObject, events: TypeAdapter[E]) -> Iterator[E]:
         """Stream one endpoint's validated events; ``AIClient`` implements it.
@@ -83,3 +93,16 @@ class LectureAnalysisCalls:
             ``started``, ``progress`` and ``validator_retry`` events, then exactly one ``result``.
         """
         yield from self._stream(LECTURE_CARDS_PATH, body.model_dump(mode="json"), CARDS_EVENTS)
+
+    def stream_lecture_tasks(
+        self, body: LectureTasksRequest
+    ) -> Iterator[Started | Progress | ValidatorRetry | LectureTasksResult]:
+        """Ask for grounded student tasks and deadlines mentioned in a lecture.
+
+        Args:
+            body: The lecture metadata and candidate transcript segments.
+
+        Yields:
+            ``started``, ``progress`` and ``validator_retry`` events, then exactly one ``result``.
+        """
+        yield from self._stream(LECTURE_TASKS_PATH, body.model_dump(mode="json"), TASKS_EVENTS)

@@ -1,0 +1,166 @@
+/* Dedicated flashcard UI for single-part multiple-choice practice cards.
+   Logical CSS properties and tokens.css dimensions only. */
+
+.kh-flashcard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-20);
+  max-inline-size: var(--kh-flashcard-max);
+  margin-block-start: var(--kh-space-12);
+  padding: var(--kh-space-24);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-block-start: var(--kh-border-3) solid var(--kh-accent);
+  border-radius: var(--kh-flashcard-radius);
+}
+
+.kh-flashcard-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kh-space-8);
+}
+
+.kh-flashcard-prompt {
+  margin: 0;
+  font-size: var(--kh-font-20);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--kh-text);
+}
+
+.kh-flashcard-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-10);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.kh-fc-option {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-12);
+  inline-size: 100%;
+  padding: var(--kh-space-14) var(--kh-space-16);
+  background: var(--kh-ground);
+  color: var(--kh-text);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-flashcard-option-radius);
+  font-family: var(--kh-font-ui);
+  font-size: var(--kh-font-15);
+  line-height: 1.45;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 120ms ease;
+}
+
+.kh-fc-option:hover:not(:disabled) {
+  border-color: var(--kh-muted);
+  background: var(--kh-raised);
+}
+
+.kh-fc-option:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-space-2);
+}
+
+.kh-fc-option:disabled {
+  cursor: default;
+}
+
+.kh-fc-option[data-state="picked"] {
+  border-color: var(--kh-accent);
+  background: var(--kh-accent-soft);
+}
+
+.kh-fc-option[data-state="correct"] {
+  border-color: var(--kh-accent);
+  background: var(--kh-accent-soft);
+}
+
+.kh-fc-option[data-state="wrong"] {
+  border-color: var(--kh-error);
+  background: var(--kh-error-soft);
+}
+
+.kh-fc-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--kh-letter-badge);
+  block-size: var(--kh-letter-badge);
+  border-radius: 50%;
+  background: var(--kh-raised);
+  color: var(--kh-muted);
+  font-size: var(--kh-font-13);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.kh-fc-option[data-state="picked"] .kh-fc-badge,
+.kh-fc-option[data-state="correct"] .kh-fc-badge {
+  background: var(--kh-accent);
+  color: var(--kh-ground);
+}
+
+.kh-fc-option[data-state="wrong"] .kh-fc-badge {
+  background: var(--kh-error);
+  color: var(--kh-ground);
+}
+
+.kh-fc-option-text {
+  min-inline-size: 0;
+}
+
+.kh-flashcard-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.kh-flashcard-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+  padding: var(--kh-space-16);
+  border-radius: var(--kh-flashcard-option-radius);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-line);
+}
+
+.kh-flashcard-feedback[data-correct="true"] {
+  border-inline-start: var(--kh-border-3) solid var(--kh-accent);
+}
+
+.kh-flashcard-feedback[data-correct="false"] {
+  border-inline-start: var(--kh-border-3) solid var(--kh-error);
+}
+
+.kh-fc-verdict {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-8);
+}
+
+.kh-flashcard-feedback[data-correct="true"] .kh-fc-verdict {
+  color: var(--kh-accent);
+}
+
+.kh-flashcard-feedback[data-correct="false"] .kh-fc-verdict {
+  color: var(--kh-error);
+}
+
+.kh-fc-verdict-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.kh-fc-explanation {
+  color: var(--kh-text);
+  line-height: 1.6;
+}

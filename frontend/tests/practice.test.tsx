@@ -141,6 +141,7 @@ describe("Practice page", () => {
     await userEvent.click(screen.getByRole("button", { name: "התחלת תרגול" }));
 
     expect(await screen.findByText(CHOICE_Q.prompt)).toBeInTheDocument();
+    expect(screen.getByTestId("flashcard-question")).toBeInTheDocument();
     expect(seen.query).toBe("?count=10");
     const check = screen.getByRole("button", { name: "בדיקה" });
     expect(check).toBeDisabled();
@@ -148,7 +149,8 @@ describe("Practice page", () => {
     expect(screen.getByRole("button", { name: "200" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(check);
     expect(await screen.findByText("204 בלי גוף.")).toBeInTheDocument();
-    expect(screen.getByText("קיבלתם 0 מתוך 1 נקודות.")).toBeInTheDocument();
+    expect(screen.getByText("לא מדויק")).toBeInTheDocument();
+    expect(screen.queryByText("קיבלתם 0 מתוך 1 נקודות.")).toBeNull();
     expect(screen.getByRole("button", { name: /^נכון.*204$/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /^לא נכון.*200$/ })).toBeDisabled();
 

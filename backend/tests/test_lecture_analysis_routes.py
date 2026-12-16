@@ -88,6 +88,7 @@ def test_analysis_before_during_and_after_a_run(client: TestClient, course_id: i
         "summary": None,
         "radar_hits": [],
         "card_count": 0,
+        "tasks": [],
         "active_job_id": None,
     }
     assert client.get(f"/lectures/{lecture_id}/analysis").json() == empty
@@ -149,7 +150,7 @@ def test_fresh_seed_analyzes_algorithms_lecture_one_only(db_url: str) -> None:
     assert sorted(card["parts"][0]["answer_type"] for card in cards) == [
         "choice",
         "choice",
-        "rubric",
+        "choice",
     ]
     assert all(card["lecture_id"] == one["id"] for card in cards)
     assert all(card["parts"][0]["grounding"]["timestamp"] for card in cards)

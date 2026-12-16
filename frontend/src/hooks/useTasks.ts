@@ -41,6 +41,7 @@ function useInvalidateTasks(courseId: number) {
     Promise.all([
       client.invalidateQueries({ queryKey: queryKeys.tasks.byCourse(courseId) }),
       client.invalidateQueries({ queryKey: queryKeys.courses.all }),
+      client.invalidateQueries({ queryKey: queryKeys.lectures.all }),
     ]);
 }
 

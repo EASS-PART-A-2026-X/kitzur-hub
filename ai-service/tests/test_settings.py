@@ -4,8 +4,9 @@ import re
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
-from app.settings import Settings, build_model_settings
+from app.settings import OFFLINE_STREAM_DELAY_MAX_MS, Settings, build_model_settings
 
 COMPOSE = Path(__file__).resolve().parents[2] / "compose.yaml"
 
@@ -68,3 +69,23 @@ def test_resolved_exam_model_respects_offline_and_override(
 
     monkeypatch.setenv("EXAM_AI_MODEL", "")
     assert Settings().resolved_exam_model() == "openrouter:meta/muse-ember-1.1"
+
+
+def test_offline_stream_delay_default_and_bounds(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``OFFLINE_STREAM_DELAY_MS`` defaults to 0 and rejects negative or oversized values."""
+    monkeypatch.delenv("OFFLINE_STREAM_DELAY_MS", raising=False)
+    assert Settings().offline_stream_delay_ms == 0
+
+    monkeypatch.setenv("OFFLINE_STREAM_DELAY_MS", "90")
+    assert Settings().offline_stream_delay_ms == 90
+
+    monkeypatch.setenv("OFFLINE_STREAM_DELAY_MS", str(OFFLINE_STREAM_DELAY_MAX_MS))
+    assert Settings().offline_stream_delay_ms == OFFLINE_STREAM_DELAY_MAX_MS
+
+    monkeypatch.setenv("OFFLINE_STREAM_DELAY_MS", "-1")
+    with pytest.raises(ValidationError):
+        Settings()
+
+    monkeypatch.setenv("OFFLINE_STREAM_DELAY_MS", str(OFFLINE_STREAM_DELAY_MAX_MS + 1))
+    with pytest.raises(ValidationError):
+        Settings()

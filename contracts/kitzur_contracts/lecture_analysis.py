@@ -6,13 +6,14 @@ transcript and resolves ``start_sec`` before persisting ``SummarySection`` and r
 
 from typing import Annotated, Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, NaiveDatetime, model_validator
 
 from kitzur_contracts import messages
-from kitzur_contracts.enums import RadarSignalKind
+from kitzur_contracts.enums import RadarSignalKind, TaskKind
 from kitzur_contracts.limits import (
     GROUNDING_QUOTE_MAX,
     LECTURE_CARDS_MAX,
+    LECTURE_TASKS_MAX,
     QUESTION_PROMPT_MAX,
     RADAR_HITS_MAX,
     RADAR_REASON_MAX,
@@ -22,13 +23,15 @@ from kitzur_contracts.limits import (
     SUMMARY_OVERVIEW_MAX,
     SUMMARY_SECTION_TITLE_MAX,
     SUMMARY_SECTIONS_MAX,
+    TASK_TITLE_MAX,
+    TASK_WEIGHT_PCT_MAX,
     TOPIC_MAX,
 )
 from kitzur_contracts.questions import AnswerType, PartSpec
 from kitzur_contracts.stimuli import FORBID
 
-# Lecture practice cards avoid unverified AI math keys (3.8a/3.10 decisions).
-LECTURE_CARD_ANSWER_TYPES = frozenset({AnswerType.CHOICE, AnswerType.RUBRIC})
+# Lecture practice cards are crisp flashcard-style multiple-choice questions only.
+LECTURE_CARD_ANSWER_TYPES = frozenset({AnswerType.CHOICE})
 
 SummaryBullet = Annotated[str, Field(min_length=1, max_length=SUMMARY_BULLET_MAX)]
 RadarQuote = Annotated[str, Field(min_length=1, max_length=GROUNDING_QUOTE_MAX)]
@@ -93,7 +96,7 @@ class PracticeCardDraft(BaseModel):
 
     @model_validator(mode="after")
     def check_single_leaf_part(self) -> Self:
-        """Require one leaf choice or rubric part without sub-parts.
+        """Require one leaf choice part without sub-parts.
 
         Returns:
             The validated card draft.
@@ -112,6 +115,27 @@ class PracticeCardsDraft(BaseModel):
     model_config = FORBID
 
     cards: list[PracticeCardDraft] = Field(min_length=1, max_length=LECTURE_CARDS_MAX)
+
+
+class LectureTaskDraft(BaseModel):
+    """One actionable task or deadline extracted from a lecture transcript."""
+
+    model_config = FORBID
+
+    title: str = Field(min_length=1, max_length=TASK_TITLE_MAX)
+    kind: TaskKind = TaskKind.OTHER
+    due_at: NaiveDatetime | None = None
+    weight_pct: int | None = Field(default=None, ge=0, le=TASK_WEIGHT_PCT_MAX)
+    segment_index: int = Field(ge=0)
+    quote: str = Field(min_length=1, max_length=GROUNDING_QUOTE_MAX)
+
+
+class LectureTasksDraft(BaseModel):
+    """All grounded tasks and deadlines extracted from one lecture."""
+
+    model_config = FORBID
+
+    tasks: list[LectureTaskDraft] = Field(default_factory=list, max_length=LECTURE_TASKS_MAX)
 
 
 class RadarTopicHint(BaseModel):

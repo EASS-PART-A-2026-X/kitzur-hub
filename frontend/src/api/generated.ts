@@ -9,6 +9,7 @@ export const AnswerModeValues = [
   "lecture_radar",
   "lecture_summary",
   "lecture_cards",
+  "lecture_tasks",
 ] as const;
 export const ANSWER_MODE = {
   LECTURE: "lecture",
@@ -19,6 +20,7 @@ export const ANSWER_MODE = {
   LECTURE_RADAR: "lecture_radar",
   LECTURE_SUMMARY: "lecture_summary",
   LECTURE_CARDS: "lecture_cards",
+  LECTURE_TASKS: "lecture_tasks",
 } as const;
 export const AnswerTypeValues = ["choice", "final", "rubric"] as const;
 export const ANSWER_TYPE = { CHOICE: "choice", FINAL: "final", RUBRIC: "rubric" } as const;
@@ -214,7 +216,9 @@ export const JobEventTypeValues = [
   "mock_exam_saved",
   "radar_scanned",
   "radar_classified",
+  "summary_plan_built",
   "chunk_summarized",
+  "tasks_extracted",
   "lecture_analyzed",
   "failed",
 ] as const;
@@ -238,7 +242,9 @@ export const JOB_EVENT_TYPE = {
   MOCK_EXAM_SAVED: "mock_exam_saved",
   RADAR_SCANNED: "radar_scanned",
   RADAR_CLASSIFIED: "radar_classified",
+  SUMMARY_PLAN_BUILT: "summary_plan_built",
   CHUNK_SUMMARIZED: "chunk_summarized",
+  TASKS_EXTRACTED: "tasks_extracted",
   LECTURE_ANALYZED: "lecture_analyzed",
   FAILED: "failed",
 } as const;

@@ -38,6 +38,7 @@ class AnswerMode(StrEnum):
     LECTURE_RADAR = "lecture_radar"
     LECTURE_SUMMARY = "lecture_summary"
     LECTURE_CARDS = "lecture_cards"
+    LECTURE_TASKS = "lecture_tasks"
 
 
 class QuestionSource(StrEnum):
@@ -68,3 +69,13 @@ class ExamTerm(StrEnum):
     SEM_B_MOED_C = "sem_b_moed_c"
     SUMMER_MOED_A = "summer_moed_a"
     SUMMER_MOED_B = "summer_moed_b"
+
+
+class TaskKind(StrEnum):
+    """What kind of work a course task represents."""
+
+    HOMEWORK = "hw"
+    EXAM = "exam"
+    PROJECT = "project"
+    QUIZ = "quiz"
+    OTHER = "other"

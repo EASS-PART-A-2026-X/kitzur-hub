@@ -15,6 +15,7 @@ export function emptyAnalysis(lectureId: number): LectureAnalysis {
     summary: null,
     radar_hits: [],
     card_count: 0,
+    tasks: [],
     active_job_id: null,
   };
 }
@@ -67,6 +68,7 @@ export const ANALYSIS: LectureAnalysis = {
     },
   ],
   card_count: 3,
+  tasks: [],
   active_job_id: null,
 };
 

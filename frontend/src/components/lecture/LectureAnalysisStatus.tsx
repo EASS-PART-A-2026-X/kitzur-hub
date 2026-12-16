@@ -5,7 +5,7 @@
 import { Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import type { JobProgress } from "../../hooks/useJobEvents";
-import { JobProgressCard } from "../JobProgressCard";
+import { LectureAnalysisLoader } from "./LectureAnalysisLoader";
 
 interface LectureAnalysisStatusProps {
   /** Live progress of the running analysis, or null when none runs. */
@@ -17,7 +17,7 @@ interface LectureAnalysisStatusProps {
 }
 
 /**
- * Show the measured steps of a running analysis, the busy note and a calm failure line.
+ * Show the redesigned multi-step liquid loader of a running analysis, the busy note and a calm failure line.
  *
  * @param props The progress, the busy flag and whether the last analysis failed.
  * @returns The status lines, or nothing.
@@ -26,9 +26,7 @@ export function LectureAnalysisStatus({ progress, busy, failed }: LectureAnalysi
   const { t } = useTranslation();
   return (
     <>
-      {progress && (
-        <JobProgressCard progress={progress} title={t("lectureAnalysis.progressTitle")} />
-      )}
+      {progress && <LectureAnalysisLoader progress={progress} />}
       {busy && <Text className="kh-muted">{t("lectureAnalysis.busy")}</Text>}
       {failed && (
         <Text role="alert" className="kh-error">

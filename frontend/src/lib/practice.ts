@@ -3,7 +3,13 @@
  * answers sent for grading, the rubric ticks sent after it, and how a revealed final key reads.
  */
 import { ANSWER_TYPE, FINAL_FORMAT } from "../api/generated";
-import type { FinalKey, PartAnswer, PracticePart, RubricAnswer } from "../api/types";
+import type {
+  FinalKey,
+  PartAnswer,
+  PracticePart,
+  PracticeQuestion,
+  RubricAnswer,
+} from "../api/types";
 import { formatDecimal } from "./format";
 
 /** What the student has entered on one part so far. */
@@ -33,6 +39,18 @@ const KEY_DECIMALS = 6;
  */
 export function leafParts(parts: PracticePart[]): PracticePart[] {
   return parts.flatMap((part) => (part.sub_parts?.length ? part.sub_parts : [part]));
+}
+
+/**
+ * Whether a practice question is a single-part multiple-choice flashcard with no stimuli.
+ *
+ * @param question A practice question.
+ * @returns True when the flashcard UI should render it instead of the multi-part exam card.
+ */
+export function isFlashcardQuestion(question: PracticeQuestion): boolean {
+  if (question.parts.length !== 1 || question.stimuli.length > 0) return false;
+  const part = question.parts[0];
+  return !part.sub_parts?.length && part.answer_type === ANSWER_TYPE.CHOICE;
 }
 
 /**

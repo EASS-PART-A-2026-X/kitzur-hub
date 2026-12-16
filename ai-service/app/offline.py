@@ -1,5 +1,6 @@
 """The keyless offline models: one function model factory, the lecture answer and demo template."""
 
+import asyncio
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
@@ -23,7 +24,7 @@ from app.prompts import (
     OFFLINE_LECTURE_ANSWER,
     OFFLINE_UNSUPPORTED_MARKER,
 )
-from app.settings import OFFLINE_MODEL, get_settings
+from app.settings import MS_PER_SECOND, OFFLINE_MODEL, get_settings
 
 # Small enough that the keyless demo streams several progress events per answer.
 OFFLINE_CHUNK_CHARS = 40
@@ -100,6 +101,22 @@ def offline_template_args(_messages: list[ModelMessage]) -> str:
     return OFFLINE_TEMPLATE_ARGS
 
 
+async def _paced_chunks(args: str) -> AsyncIterator[str]:
+    """Yield ``args`` in fixed-size slices, sleeping between slices when configured.
+
+    Args:
+        args: The output as a JSON object string.
+
+    Yields:
+        Consecutive slices of ``args`` of length at most ``OFFLINE_CHUNK_CHARS``.
+    """
+    delay_ms = get_settings().offline_stream_delay_ms
+    for index, start in enumerate(range(0, len(args), OFFLINE_CHUNK_CHARS)):
+        if index > 0 and delay_ms > 0:
+            await asyncio.sleep(delay_ms / MS_PER_SECOND)
+        yield args[start : start + OFFLINE_CHUNK_CHARS]
+
+
 async def chunked_call(args: str, info: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
     """Stream one output in small chunks, so progress events are real.
 
@@ -113,16 +130,12 @@ async def chunked_call(args: str, info: AgentInfo) -> AsyncIterator[str | DeltaT
     Yields:
         Tool call deltas (the tool name first, then the JSON in pieces), or text pieces.
     """
-    chunks = (
-        args[start : start + OFFLINE_CHUNK_CHARS]
-        for start in range(0, len(args), OFFLINE_CHUNK_CHARS)
-    )
     if not info.output_tools:
-        for chunk in chunks:
+        async for chunk in _paced_chunks(args):
             yield chunk
         return
     yield {0: DeltaToolCall(name=info.output_tools[0].name)}
-    for chunk in chunks:
+    async for chunk in _paced_chunks(args):
         yield {0: DeltaToolCall(json_args=chunk)}
 
 
