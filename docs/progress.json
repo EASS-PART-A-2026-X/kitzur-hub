@@ -309,9 +309,9 @@
    "id": "3.13",
    "phase": "EX3",
    "title": "Failure drills and runbook",
-   "status": "todo",
-   "agent": "",
-   "note": ""
+   "status": "done",
+   "agent": "claude",
+   "note": "Six live failure drills (check_all.sh drills), observe-only /status page, backup/restore script, runbook in README"
   },
   {
    "id": "3.14",

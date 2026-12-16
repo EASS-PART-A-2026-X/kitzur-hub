@@ -6,6 +6,7 @@ module reads ``app.state``; routes ask for what they need through the dependenci
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -24,12 +25,14 @@ class AppState:
         queue_settings: Job queue configuration.
         clock: Aware-UTC clock used by the queue and its stats.
         workers: Background worker pool.
+        started_at: When this process boot finished starting up (aware UTC).
     """
 
     engine: Engine
     queue_settings: QueueSettings
     clock: Clock
     workers: WorkerPool
+    started_at: datetime
 
 
 def get_app_state(request: Request) -> AppState:

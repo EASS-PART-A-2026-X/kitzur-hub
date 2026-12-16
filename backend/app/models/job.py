@@ -124,3 +124,5 @@ class JobsHealth(SQLModel):
     queued: int
     running: int
     oldest_queued_seconds: float | None
+    recovered_on_startup: int
+    queue_max: int

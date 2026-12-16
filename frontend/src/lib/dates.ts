@@ -114,3 +114,20 @@ export function formatInstantDateTime(iso: string, language: string): string {
     timeStyle: "short",
   }).format(new Date(iso));
 }
+
+/**
+ * Format an instant as an Israeli 24-hour clock time with seconds, for timelines.
+ *
+ * @param at The instant.
+ * @param language UI language code.
+ * @returns For example "14:02:11".
+ */
+export function formatClockTime(at: Date, language: string): string {
+  return new Intl.DateTimeFormat(language, {
+    timeZone: TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).format(at);
+}

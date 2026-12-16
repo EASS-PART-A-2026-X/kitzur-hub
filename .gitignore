@@ -27,3 +27,6 @@ docs/guide.html
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Database backups (scripts/backup_db.sh)
+backups/

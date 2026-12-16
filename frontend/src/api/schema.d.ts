@@ -13,10 +13,16 @@ export interface paths {
         };
         /**
          * Health
-         * @description Report that the process is up and serving requests.
+         * @description Report that the process is up, with this boot's identifier and start time.
+         *
+         *     Docker and Compose health checks only need the 200; the status page uses the
+         *     boot identifier to tell a restart from a network blip.
+         *
+         *     Args:
+         *         services: The app's runtime services.
          *
          *     Returns:
-         *         A fixed status payload used by Docker and Compose health checks.
+         *         The status, boot identifier and boot start time.
          */
         get: operations["health_health_get"];
         put?: never;
@@ -65,15 +71,14 @@ export interface paths {
         };
         /**
          * Health Jobs
-         * @description Report worker pool liveness and queue depth metrics.
+         * @description Report worker pool liveness, queue depth and what startup recovered.
          *
          *     Args:
-         *         engine: The app's database engine.
-         *         clock: The app's clock.
-         *         workers: The app's worker pool.
+         *         services: The app's runtime services.
          *
          *     Returns:
-         *         Live worker count, queued/running job counts, and oldest queued job age.
+         *         Live workers, queued/running counts, oldest queued age, jobs recovered on
+         *         startup, and the queue limit.
          */
         get: operations["health_jobs_health_jobs_get"];
         put?: never;
@@ -1798,6 +1803,12 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * HealthStatus
+         * @description The only status a process that answers can report.
+         * @enum {string}
+         */
+        HealthStatus: "ok";
+        /**
          * JobEventPublic
          * @description One stored progress event, as sent over the event stream.
          */
@@ -1849,6 +1860,10 @@ export interface components {
             running: number;
             /** Oldest Queued Seconds */
             oldest_queued_seconds: number | null;
+            /** Recovered On Startup */
+            recovered_on_startup: number;
+            /** Queue Max */
+            queue_max: number;
         };
         /**
          * LeaseExpired
@@ -2860,6 +2875,23 @@ export interface components {
             case_sensitive: boolean;
         };
         /**
+         * ServiceHealth
+         * @description Liveness plus the identity of this process boot.
+         *
+         *     Developer note: the status page compares ``boot_id`` between polls, so a restart
+         *     shorter than one poll interval is still seen as a restart.
+         */
+        ServiceHealth: {
+            status: components["schemas"]["HealthStatus"];
+            /** Boot Id */
+            boot_id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
+        /**
          * SolverKind
          * @description Which backend solver computes a part's answer key, or none when the AI solves it.
          * @enum {string}
@@ -3227,9 +3259,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["ServiceHealth"];
                 };
             };
         };

@@ -41,6 +41,9 @@ const DYNAMIC_LOCALE_PREFIXES: readonly string[] = [
   "materials.dropTitle.",
   // Transcript speaker roles: `lectures.speakers.${role}`
   "lectures.speakers.",
+  // Status page states and timeline steps: `status.state.${state}`, `status.step.${step.kind}`
+  "status.state.",
+  "status.step.",
   // Lecture radar signal kinds: `lectureAnalysis.signals.${hit.signal_kind}`
   "lectureAnalysis.signals.",
   // Job progress request modes: `jobs.progress.request.${step.mode}`

@@ -1,0 +1,119 @@
+/**
+ * The system status page: a verdict, one row per part of the system and the recovery timeline,
+ * driven by the three health endpoints.
+ */
+import { screen, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+import { HEALTH_STATUS } from "../src/api/generated";
+import type { JobsHealth, ServiceHealth } from "../src/api/types";
+import { RecoveryTimeline } from "../src/components/status/RecoveryTimeline";
+import { INCIDENT_STEP } from "../src/config/status";
+import { EMPTY_TIMELINE } from "../src/lib/incidents";
+import { apiUrl, server } from "./msw/server";
+import { renderRoute, renderWithProviders } from "./render";
+
+const STATUS_PATH = "/status";
+const BAD_GATEWAY = 502;
+const UNAVAILABLE = 503;
+const LABEL = {
+  backend: "שרת",
+  ai: "שירות AI",
+  jobs: "תור העבודות",
+  up: "פועל",
+  degraded: "עמוס",
+  down: "לא זמין",
+  unknown: "לא ידוע",
+};
+
+const HEALTH: ServiceHealth = {
+  status: HEALTH_STATUS.OK,
+  boot_id: "boot-a",
+  started_at: "2026-12-16T09:00:00Z",
+};
+
+const JOBS: JobsHealth = {
+  workers_alive: 2,
+  queued: 0,
+  running: 0,
+  oldest_queued_seconds: null,
+  recovered_on_startup: 0,
+  queue_max: 20,
+};
+
+/** Serve the three health endpoints; a number answers with that error status. */
+function serveHealth({
+  backend = HEALTH,
+  ai = HEALTH,
+  jobs = JOBS,
+}: {
+  backend?: ServiceHealth | number;
+  ai?: ServiceHealth | number;
+  jobs?: JobsHealth;
+} = {}) {
+  const reply = (body: object | number) =>
+    typeof body === "number" ? new HttpResponse(null, { status: body }) : HttpResponse.json(body);
+  server.use(
+    http.get(apiUrl("/health"), () => reply(backend)),
+    http.get(apiUrl("/health/ai"), () => reply(ai)),
+    http.get(apiUrl("/health/jobs"), () => reply(jobs)),
+  );
+}
+
+/** The row of one part of the system. */
+const tile = (name: string) => screen.findByRole("region", { name });
+
+describe("Status page", () => {
+  it("shows every part up and a quiet timeline", async () => {
+    serveHealth();
+    renderRoute(STATUS_PATH);
+    expect(await within(await tile(LABEL.backend)).findByText(LABEL.up)).toBeInTheDocument();
+    expect(await within(await tile(LABEL.ai)).findByText(LABEL.up)).toBeInTheDocument();
+    expect(await within(await tile(LABEL.jobs)).findByText(LABEL.up)).toBeInTheDocument();
+    expect(screen.getByText(/הכל שקט/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("הכל פועל");
+  });
+
+  it("shows the backend down, the rest unknown, and opens an incident", async () => {
+    serveHealth({ backend: BAD_GATEWAY });
+    renderRoute(STATUS_PATH);
+    expect(await within(await tile(LABEL.backend)).findByText(LABEL.down)).toBeInTheDocument();
+    expect(within(await tile(LABEL.ai)).getByText(LABEL.unknown)).toBeInTheDocument();
+    expect(within(await tile(LABEL.jobs)).getByText(LABEL.unknown)).toBeInTheDocument();
+    expect(await screen.findByText("השרת לא עונה")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("חלק מהמערכת לא זמין");
+  });
+
+  it("shows the AI service down while the backend is up", async () => {
+    serveHealth({ ai: UNAVAILABLE });
+    renderRoute(STATUS_PATH);
+    expect(await within(await tile(LABEL.ai)).findByText(LABEL.down)).toBeInTheDocument();
+    expect(within(await tile(LABEL.backend)).getByText(LABEL.up)).toBeInTheDocument();
+    expect(await screen.findByText("שירות ה-AI לא עונה")).toBeInTheDocument();
+  });
+
+  it("shows a full queue with its numbers", async () => {
+    serveHealth({ jobs: { ...JOBS, queued: 20, running: 2, oldest_queued_seconds: 12 } });
+    renderRoute(STATUS_PATH);
+    const queue = await tile(LABEL.jobs);
+    expect(await within(queue).findByText(LABEL.degraded)).toBeInTheDocument();
+    expect(within(queue).getByText("20/20")).toBeInTheDocument();
+    expect(within(queue).getByText("12 שנ׳")).toBeInTheDocument();
+    expect(await screen.findByText("התור מלא")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("המערכת עמוסה");
+  });
+
+  it("says how often it checks, from the poll interval", async () => {
+    serveHealth();
+    renderRoute(STATUS_PATH);
+    expect(await screen.findByText(/כל 2 שניות/)).toBeInTheDocument();
+  });
+
+  it("names two recovered jobs with the Hebrew dual form", () => {
+    const at = new Date("2026-12-16T10:00:00Z");
+    const step = { kind: INCIDENT_STEP.JOBS_RECOVERED, at, count: 2 };
+    const open = { id: 1, steps: [step], closedAt: null };
+    renderWithProviders(<RecoveryTimeline timeline={{ ...EMPTY_TIMELINE, open }} />);
+    expect(screen.getByText("שתי עבודות שוחזרו")).toBeInTheDocument();
+  });
+});

@@ -3,6 +3,7 @@
  * invalidations after writes always agree.
  */
 export const queryKeys = {
+  health: ["health"] as const,
   courses: {
     all: ["courses"] as const,
     list: () => [...queryKeys.courses.all, "list"] as const,

@@ -1,0 +1,209 @@
+/* System status page, in the desk's language: no cards, hairline rules between rows, a muted
+   eyebrow, one large sentence, and mono numbers. Color is a second cue next to written state.
+   Logical properties only, so everything reads right to left in Hebrew. */
+
+.kh-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-40);
+}
+
+.kh-status-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+}
+
+.kh-status-title {
+  display: inline;
+  margin: 0;
+  font: inherit;
+}
+
+.kh-status-verdict {
+  --kh-state: var(--kh-text);
+  margin: 0;
+  font-size: var(--kh-font-44);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--kh-state);
+  text-wrap: balance;
+  transition: color 0.3s ease;
+}
+
+.kh-status-intro {
+  margin: 0;
+  max-inline-size: var(--kh-main-min);
+  color: var(--kh-muted);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+/* State colors, shared by the verdict and the service rows. */
+.kh-status [data-state="degraded"] {
+  --kh-state: var(--kh-accent);
+}
+
+.kh-status [data-state="down"] {
+  --kh-state: var(--kh-error);
+}
+
+.kh-services {
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
+}
+
+.kh-service {
+  --kh-state: var(--kh-text);
+  display: grid;
+  grid-template-columns: minmax(var(--kh-field-short), 1fr) auto;
+  grid-template-areas:
+    "name state"
+    "facts facts";
+  align-items: baseline;
+  gap: var(--kh-space-4) var(--kh-space-16);
+  padding-block: var(--kh-space-18) var(--kh-space-20);
+  border-block-end: var(--kh-border-1) solid var(--kh-raised);
+}
+
+.kh-service[data-state="up"] {
+  --kh-state: var(--kh-ok);
+}
+
+.kh-service[data-state="unknown"] {
+  --kh-state: var(--kh-muted);
+}
+
+.kh-service-name {
+  grid-area: name;
+  margin: 0;
+  font-size: var(--kh-font-17);
+  font-weight: 600;
+}
+
+.kh-service-state {
+  grid-area: state;
+  margin: 0;
+  font-size: var(--kh-font-15);
+  font-weight: 600;
+  color: var(--kh-state);
+  transition: color 0.3s ease;
+}
+
+.kh-service[data-state="down"] .kh-service-state {
+  animation: kh-status-blink 1.4s ease-in-out infinite;
+}
+
+.kh-service-facts {
+  grid-area: facts;
+  margin: 0;
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
+}
+
+.kh-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+}
+
+.kh-timeline-empty {
+  margin: 0;
+  max-inline-size: var(--kh-main-min);
+}
+
+.kh-incident {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+  padding-block: var(--kh-space-20) var(--kh-space-24);
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
+}
+
+.kh-incident[data-live="false"] {
+  opacity: 0.6;
+}
+
+.kh-incident-head {
+  margin: 0;
+  font-size: var(--kh-font-13);
+  font-weight: 600;
+  color: var(--kh-muted);
+}
+
+.kh-incident-live {
+  color: var(--kh-accent);
+}
+
+/* Each step sits beside its time; a hairline down the middle ties the steps into one run. */
+.kh-trace {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kh-trace-step {
+  --kh-tone: var(--kh-text);
+  display: grid;
+  grid-template-columns: var(--kh-time-column) minmax(0, 1fr);
+  column-gap: var(--kh-space-12);
+  align-items: baseline;
+  animation: kh-step-in 0.35s ease-out;
+}
+
+.kh-trace-step[data-tone="bad"] {
+  --kh-tone: var(--kh-error);
+}
+
+.kh-trace-step[data-tone="good"] {
+  --kh-tone: var(--kh-ok);
+}
+
+.kh-trace-time {
+  color: var(--kh-muted);
+}
+
+.kh-trace-label {
+  position: relative;
+  padding-block: var(--kh-space-6);
+  padding-inline-start: var(--kh-space-20);
+  border-inline-start: var(--kh-border-1) solid var(--kh-line);
+  font-size: var(--kh-font-15);
+  color: var(--kh-tone);
+}
+
+/* A small square on the rule marks the step, in the step's tone. */
+.kh-trace-label::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(var(--kh-space-6) / -2 - var(--kh-border-1) / 2);
+  inset-block-start: 50%;
+  inline-size: var(--kh-space-6);
+  block-size: var(--kh-space-6);
+  background: var(--kh-tone);
+  transform: translateY(-50%);
+}
+
+@keyframes kh-status-blink {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes kh-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--kh-space-4));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-service[data-state="down"] .kh-service-state,
+  .kh-trace-step {
+    animation: none;
+  }
+}
+
+.kh-status-head .kh-num,
+.kh-incident-head .kh-num {
+  font-weight: 400;
+}

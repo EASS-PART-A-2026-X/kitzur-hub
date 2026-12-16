@@ -96,6 +96,9 @@ export function CourseSidebar({ course, courses, lectures }: CourseSidebarProps)
               {t(`nav.sections.${section}`)}
             </NavLink>
           ))}
+          <NavLink to={ROUTES.status} className="kh-side-link">
+            {t("status.navLink")}
+          </NavLink>
         </div>
       </div>
 

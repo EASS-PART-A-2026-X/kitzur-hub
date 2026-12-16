@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   daysUntil,
+  formatClockTime,
   formatLocal,
   formatNumericDate,
   fromInput,
@@ -15,6 +16,10 @@ import {
 const LATE_EVENING_UTC = new Date("2026-11-08T22:30:00Z");
 
 describe("dates", () => {
+  it("shows an instant as an Israeli 24-hour clock time with seconds", () => {
+    expect(formatClockTime(new Date("2026-12-16T22:02:11Z"), "he")).toBe("00:02:11");
+  });
+
   it("uses the Israeli calendar day, not the device's", () => {
     expect(todayInIsrael(LATE_EVENING_UTC)).toBe("2026-11-09");
     expect(daysUntil("2026-11-09T23:59:00", LATE_EVENING_UTC)).toBe(0);

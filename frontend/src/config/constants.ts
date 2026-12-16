@@ -268,6 +268,7 @@ export const STORAGE_KEYS = {
 /** Route patterns for the router. */
 export const ROUTE_PATTERNS = {
   home: "/",
+  status: "/status",
   course: "/courses/:courseId",
   /** Relative to the course route. */
   lecture: "lectures/:lectureId",
@@ -278,6 +279,7 @@ export const ROUTE_PATTERNS = {
 /** Route builders for links, so links and the router cannot drift apart. */
 export const ROUTES = {
   home: "/",
+  status: "/status",
   course: (courseId: number) => `/courses/${courseId}`,
   section: (courseId: number, section: CourseSection) => `/courses/${courseId}/${section}`,
   lecture: (courseId: number, lectureId: number) => `/courses/${courseId}/lectures/${lectureId}`,

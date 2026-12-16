@@ -15,6 +15,7 @@ import { MaterialsPage } from "../pages/MaterialsPage";
 import { MockExamAttemptPage } from "../pages/MockExamAttemptPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { PracticePage } from "../pages/PracticePage";
+import { StatusPage } from "../pages/StatusPage";
 import { TasksPage } from "../pages/TasksPage";
 import { Layout } from "./Layout";
 
@@ -32,6 +33,14 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       { path: ROUTE_PATTERNS.home, element: <HomeRedirect /> },
+      {
+        path: ROUTE_PATTERNS.status,
+        element: (
+          <ContentPanel>
+            <StatusPage />
+          </ContentPanel>
+        ),
+      },
       {
         path: ROUTE_PATTERNS.course,
         element: <CourseLayout />,

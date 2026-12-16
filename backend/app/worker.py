@@ -64,22 +64,28 @@ class WorkerPool:
         self._stopped = False
         self._wake_seq = 0
         self._threads: list[threading.Thread] = []
+        self.recovered_on_startup = 0
 
     def recover_on_startup(self) -> int:
         """Recover unfinished jobs from previous boots or expired leases on startup.
+
+        The count is kept on the pool so ``GET /health/jobs`` can report it.
 
         Returns:
             Number of jobs swept back to ``queued`` or ``failed``.
         """
         if self.settings.recover_on_startup:
-            return recover_previous_boots(
+            recovered = recover_previous_boots(
                 self.engine,
                 f"{self.boot_id}-",
                 self.settings,
                 self.clock,
                 _retry_safe,
             )
-        return sweep_expired(self.engine, self.settings, self.clock, _retry_safe)
+        else:
+            recovered = sweep_expired(self.engine, self.settings, self.clock, _retry_safe)
+        self.recovered_on_startup = recovered
+        return recovered
 
     def start(self) -> None:
         """Start ``settings.workers`` daemon worker threads if not already running."""

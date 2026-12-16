@@ -87,6 +87,8 @@ def test_health_jobs_reports_typed_stats(db_url: str, tmp_path: Path) -> None:
             "queued": 0,
             "running": 0,
             "oldest_queued_seconds": None,
+            "recovered_on_startup": 0,
+            "queue_max": QueueSettings().queue_max,
         }
 
         use_ai(client, ai_service(GOOD))
@@ -100,6 +102,8 @@ def test_health_jobs_reports_typed_stats(db_url: str, tmp_path: Path) -> None:
             "queued": 2,
             "running": 0,
             "oldest_queued_seconds": 15.0,
+            "recovered_on_startup": 0,
+            "queue_max": QueueSettings().queue_max,
         }
 
         assert isinstance(client.app, FastAPI)
@@ -117,6 +121,8 @@ def test_health_jobs_reports_typed_stats(db_url: str, tmp_path: Path) -> None:
             "queued": 1,
             "running": 1,
             "oldest_queued_seconds": 5.0,
+            "recovered_on_startup": 0,
+            "queue_max": QueueSettings().queue_max,
         }
 
     live_db_url = f"sqlite:///{tmp_path / 'live.db'}"
