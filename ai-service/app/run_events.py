@@ -11,12 +11,22 @@ from pydantic_ai import (
     Agent,
     AgentRunResultEvent,
     AgentStreamEvent,
+    ModelResponseRejectedEvent,
     OutputToolResultEvent,
     PartDeltaEvent,
     PartStartEvent,
+    RetryFeedbackPart,
     UnexpectedModelBehavior,
 )
-from pydantic_ai.messages import TextPart, TextPartDelta, ToolCallPart, ToolCallPartDelta
+from pydantic_ai.exceptions import OutputTokenLimitExceeded
+from pydantic_ai.messages import (
+    TextPart,
+    TextPartDelta,
+    ThinkingPart,
+    ThinkingPartDelta,
+    ToolCallPart,
+    ToolCallPartDelta,
+)
 
 from app import messages
 from app.prompts import OUTPUT_ERROR_FORMAT, OUTPUT_ERROR_SEPARATOR, OUTPUT_LOC_SEPARATOR
@@ -84,44 +94,34 @@ class ProgressThrottle:
 
 
 def line(event: BaseModel) -> str:
-    """Serialize one stream event as an NDJSON line.
-
-    Args:
-        event: A stream event from ``kitzur_contracts``.
-
-    Returns:
-        The event as compact JSON followed by a newline.
-    """
+    """Serialize one ``kitzur_contracts`` stream event as a compact NDJSON line."""
     return event.model_dump_json() + "\n"
 
 
 def received_chars(event: AgentStreamEvent | AgentRunResultEvent) -> int:
-    """Count the output characters a stream event adds.
-
-    Args:
-        event: One event from ``Agent.run_stream_events``.
-
-    Returns:
-        The number of new text or tool argument characters, 0 for other events.
-    """
+    """Count new text, thinking, or tool argument characters added by a stream event."""
     if isinstance(event, PartStartEvent):
         part = event.part
         if isinstance(part, ToolCallPart):
             return len(part.args_as_json_str()) if part.args else 0
-        return len(part.content) if isinstance(part, TextPart) else 0
+        return len(part.content) if isinstance(part, (TextPart, ThinkingPart)) else 0
     if isinstance(event, PartDeltaEvent):
         delta = event.delta
         if isinstance(delta, ToolCallPartDelta) and isinstance(delta.args_delta, str):
             return len(delta.args_delta)
-        return len(delta.content_delta) if isinstance(delta, TextPartDelta) else 0
+        if isinstance(delta, (TextPartDelta, ThinkingPartDelta)) and isinstance(
+            delta.content_delta, str
+        ):
+            return len(delta.content_delta)
     return 0
 
 
 def failure_event(exc: Exception) -> Failed:
     """Log a failed structured-output run and map it to its error event.
 
-    Developer note: only spent output retries mean the model keeps giving rejected answers;
-    retrying the job would pay for that again. Empty, garbled or filtered responses are
+    Developer note: spent output retries and token-limit cutoffs mean this prompt could not
+    produce a valid output (retrying the whole job would pay for the same failure again; a
+    mock exam drops the one question instead of aborting). Other unexpected model errors are
     provider faults that a later attempt can survive. Call it from an ``except`` block, so
     the log keeps the traceback.
 
@@ -134,7 +134,9 @@ def failure_event(exc: Exception) -> Failed:
     if not isinstance(exc, UnexpectedModelBehavior):
         logger.exception("agent run failed")
         return Failed(detail=messages.RUN_FAILED, code=FailureCode.PROVIDER)
-    if exc.message.startswith(OUTPUT_RETRIES_EXHAUSTED):
+    if isinstance(exc, OutputTokenLimitExceeded) or exc.message.startswith(
+        OUTPUT_RETRIES_EXHAUSTED
+    ):
         logger.exception("agent output failed validation")
         return Failed(detail=messages.OUTPUT_VALIDATION_FAILED, code=FailureCode.VALIDATION)
     logger.exception("agent got an unusable model response")
@@ -144,10 +146,12 @@ def failure_event(exc: Exception) -> Failed:
 def rejected_output_reason(event: AgentStreamEvent | AgentRunResultEvent) -> str | None:
     """Return why the output schema rejected the model's output, or None for any other event.
 
-    Developer note: the contract model rejects a broken output while parsing the output tool
-    call, and Pydantic AI then returns the validation errors to the model as the output tool's
-    result. That result is a list of error details, where an accepted output (or a validator's
-    ``ModelRetry``) returns plain text.
+    Developer note: the contract model rejects a broken output while parsing it, and Pydantic AI
+    returns the validation errors to the model as a list of error details (invalid JSON is one
+    of them). A ``ToolOutput`` agent reports them as the output tool's result, a
+    ``PromptedOutput`` agent as the retry feedback of a ``ModelResponseRejectedEvent``. A
+    validator's ``ModelRetry`` arrives in the same places as plain text and is skipped here,
+    because the validator already reported it through ``on_retry``.
 
     Args:
         event: One event from ``Agent.run_stream_events``.
@@ -155,9 +159,17 @@ def rejected_output_reason(event: AgentStreamEvent | AgentRunResultEvent) -> str
     Returns:
         The validation errors joined into one reason, or None.
     """
-    if not isinstance(event, OutputToolResultEvent) or not isinstance(event.part.content, list):
+    if isinstance(event, OutputToolResultEvent):
+        content = event.part.content
+    elif isinstance(event, ModelResponseRejectedEvent) and isinstance(
+        event.reason, RetryFeedbackPart
+    ):
+        content = event.reason.content
+    else:
         return None
-    errors = [_error_text(error) for error in event.part.content if isinstance(error, Mapping)]
+    if not isinstance(content, list):
+        return None
+    errors = [_error_text(error) for error in content if isinstance(error, Mapping)]
     return OUTPUT_ERROR_SEPARATOR.join(errors) if errors else None
 
 
@@ -181,8 +193,8 @@ class RetryLog:
     """Rejected outputs of one run, numbered against the agent's retry budget.
 
     Developer note: an output is rejected in two ways that share one budget: the contract model
-    fails to parse it (seen as an output tool result holding the errors) or the agent's validator
-    raises ``ModelRetry`` (reported through ``add``). Only the first ``max_retries`` become
+    fails to parse it (seen in ``rejected_output_reason``) or the agent's validator raises
+    ``ModelRetry`` (reported through ``add``). Only the first ``max_retries`` become
     ``validator_retry`` events, because the rejection after them ends the run with a
     ``validation`` error instead of a retry.
     """
@@ -250,7 +262,8 @@ async def checked_run_events[D, O](
         NDJSON lines: ``started``, ``progress`` and ``validator_retry`` events, then ``result``
         or ``error`` (``code="validation"`` once the retries are used up).
     """
-    yield line(Started(model=get_settings().ai_model))
+    model_name = agent.model if isinstance(agent.model, str) else get_settings().ai_model
+    yield line(Started(model=model_name))
     progress = ProgressThrottle()
     output: O | None = None
     try:

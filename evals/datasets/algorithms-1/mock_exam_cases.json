@@ -1,0 +1,7 @@
+[
+  {
+    "id": "alg_full_exam",
+    "template": "backend/app/seed_data/algorithms1/alg-template.json",
+    "past_exams": ["alg-2026-sem-b-moed-a.txt"]
+  }
+]

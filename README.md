@@ -5,7 +5,7 @@ A study hub for one university course: import lecture transcripts, track deadlin
 EASS course project, HIT, semester A 2026-27. Repository: `EASS-PART-A-2026-X/kitzur-hub`.
 
 <!-- progress:start -->
-[![progress](https://img.shields.io/badge/progress-89%25%20%2834%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 18/22 · next: 3.9 Evals: synthetic sets, offline replay and live mode, dated results
+[![progress](https://img.shields.io/badge/progress-92%25%20%2835%2F38%29-2f9e44)](docs/progress.html) EX1 6/6 · EX2 10/10 · EX3 19/22 · next: 3.10 Lecture pipeline: summary, practice cards, "זה יהיה במבחן" radar with timestamps
 <!-- progress:end -->
 
 > **Status: EX3 in progress.** Three services run in Compose; the AI features arrive stage by stage.
@@ -169,7 +169,7 @@ Each guard below was removed once to confirm that a test fails without it.
 | Only spent output retries are `validation`; other model faults are `provider` (`ai-service/app/main.py`) | `test_lecture_answer.py` (`test_filtered_or_garbled_response_is_a_provider_error`) |
 | Short Hebrew words match whole words only, and the window centres on the rarest words (`search.py`) | `test_search.py` |
 | SSE reopen waits double after each failure (`useAskLecture.ts`); a 409 shows "still in progress" (`AskPage.tsx`) | `ask-lecture.test.tsx` |
-| Compose and the settings classes use the same environment names (`app/settings.py` in both services) | `test_settings.py` (backend and AI service) |
+| Compose and the settings classes use the same environment names, and `EXAM_AI_MODEL` stays offline whenever `AI_MODEL=test` (`app/settings.py` in both services; removing the offline guard was tried) | `test_settings.py` (backend and AI service, including `test_resolved_exam_model_respects_offline_and_override`) |
 | The search refactor keeps the same hits in the same order (`app/search/`) | `test_search_ranking.py` (digest of each golden query) |
 | Prompt texts are unchanged byte for byte (`ai-service/app/prompts.py`) | `test_prompts.py` |
 | A `Select` value that is not a known enum value is ignored (`lib/guards.ts`) | `guards.test.ts` |
@@ -212,7 +212,9 @@ Each guard below was removed once to confirm that a test fails without it.
 | Bilingual query expansion links Hebrew and English course terms (`app/search/bilingual.py` `expand`; disabling expansion was tried) | `test_search_v2.py` (`test_bilingual_hebrew_and_english_cross_retrieval`, `test_bilingual_window_centers_long_english_segment`) |
 | Hybrid retrieval fuses dense chunk embeddings into lexical search via RRF (`app/search/hybrid.py` `refine`; disabling the dense leg was tried) | `test_search_v2.py` (`test_dense_paraphrase_and_rrf_fusion`, `test_lazy_embedding_backfill_persists_and_reuses_vectors`) |
 | Reranker outage falls back cleanly to RRF order without failing search (`app/search/hybrid.py` `_rerank`; letting `AIServiceUnavailable` propagate was tried) | `test_search_v2.py` (`test_fault_tolerance_offline_and_ai_outages`, `test_reranker_reorders_candidates_and_gates_noise`) |
-| Streamed AI progress events are throttled by character and time thresholds (`ai-service/app/run_events.py` `ProgressThrottle`; emitting every delta was tried) | `test_progress_throttle.py` (`test_throttle_emits_first_chunk_then_by_char_threshold_and_flush`, `test_long_offline_template_stream_bounds_progress_events`) |
+| Streamed AI progress events are throttled by character and time thresholds and count reasoning deltas so long thinking chains never hit read timeouts (`ai-service/app/run_events.py` `ProgressThrottle`, `received_chars`; emitting every delta and dropping `ThinkingPart` were tried) | `test_progress_throttle.py` (`test_throttle_emits_first_chunk_then_by_char_threshold_and_flush`, `test_long_offline_template_stream_bounds_progress_events`, `test_received_chars_counts_thinking_parts_and_deltas`) |
+| Mock exam generation uses prompted JSON output, counts every schema and validator retry once, and maps `OutputTokenLimitExceeded` to `validation` so one oversized question drops cleanly instead of aborting the exam (`ai-service/app/agents/exam_generate.py`, `ai-service/app/run_events.py`) | `test_exam_generate_prompted.py` (`test_non_json_output_is_one_retry`, `test_validator_retry_is_counted_once`, `test_output_token_limit_is_validation_failure`) |
+| Offline evals fail on below-threshold metrics, errored or stale recordings, extra leaves, ungrounded questions, and mismatched lecture citations (`evals/runner.py`, `evals/scoring_exam.py`, `evals/transport.py`; removing each guard was tried) | `evals/tests/` (`test_runner.py`, `test_scoring_exam.py`, `test_transport.py`) and `scripts/run_evals.sh` in `scripts/check_all.sh` |
 | No StrEnum, and no constant with the same name and value, is defined in two services: one side imports it (Code standard 3; the ai-service copy of `LIST_SEPARATOR` was tried) | `scripts/tests/test_single_source.py` |
 | Claude Code hooks: wrong check commands are blocked, a gate or standard edit asks the owner, the edited file is linted, and a turn cannot end on failing fast checks (`.claude/hooks/`) | `test_guard_tool_use.py`; the pre-commit hook exits 1 on a failing fast check |
 
@@ -334,15 +336,50 @@ Browser (http://localhost:8501), with what the user sees:
 | Press "בדיקה" on a question with a rubric part, tick items, press "שמירת הסימון" | The model solution and rubric appear only after "בדיקה"; the score updates after saving and the ticks lock |
 | Lecture page "תרגל הרצאה זו", then "סיום מוקדם" and reload | A session on that lecture starts; after reload the setup shows, not another session |
 
+## AI evaluation (`evals/`)
+
+The evaluation suite runs the real backend pipelines (`ask_lecture`, `extract_template`, `generate_mock_exam`) on fresh migrated SQLite databases over the committed synthetic and anonymized datasets (`algorithms-1` and `eass`, 19 cases total). Offline mode replays committed live recordings with no API key and no network calls, and runs in CI through `scripts/check_all.sh`.
+
+```bash
+scripts/run_evals.sh                                      # offline replay (CI runs this)
+scripts/run_evals.sh --mode live --model z-ai/glm-5.3-flash  # score a live AI service
+```
+
+### Recorded results (2026-12-16)
+
+Retrieval used `baai/bge-m3` embeddings and `typesafe/jev-1.14` reranking. `ask` and `template` were recorded on `z-ai/glm-5.3-flash`; `mock_exam` was recorded on `deepseek/deepseek-v4.1-flash-1214` (on the same exam, `z-ai/glm-5.3-flash` passed Q1-Q3 for `completion_rate` 0.75 and dropped Q4's 4-solver bundle; `deepseek/deepseek-v4.1-flash-1214` passed 4/4 questions and 6/6 solvers with zero course-specific prompt hints). Offline replay reproduces every score below in about 1 s.
+
+| Suite | Model | Cases | Metric | Score | Threshold | Result | Live elapsed |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ask` | `z-ai/glm-5.3-flash` | 16 | `support_accuracy` | 0.94 | 0.80 | pass | 92.8 s |
+| `ask` | `z-ai/glm-5.3-flash` | 10 | `citation_validity` | 0.90 | 0.90 | pass | 92.8 s |
+| `ask` | `z-ai/glm-5.3-flash` | 6 | `refusal_cleanliness` | 1.00 | 1.00 | pass | 92.8 s |
+| `ask` | `z-ai/glm-5.3-flash` | 10 | `retrieval_hit_rate` | 1.00 | 0.80 | pass | 92.8 s |
+| `ask` | `z-ai/glm-5.3-flash` | 16 | `hebrew_rate` | 1.00 | 0.90 | pass | 92.8 s |
+| `template` | `z-ai/glm-5.3-flash` | 2 | `question_count_match` | 1.00 | 1.00 | pass | 25.5 s |
+| `template` | `z-ai/glm-5.3-flash` | 2 | `points_and_cap_match` | 1.00 | 1.00 | pass | 25.5 s |
+| `template` | `z-ai/glm-5.3-flash` | 2 | `choose_k_match` | 1.00 | 1.00 | pass | 25.5 s |
+| `template` | `z-ai/glm-5.3-flash` | 2 | `shared_stimulus_match` | 1.00 | 1.00 | pass | 25.5 s |
+| `template` | `z-ai/glm-5.3-flash` | 2 | `answer_type_accuracy` | 1.00 | 0.90 | pass | 25.5 s |
+| `template` | `z-ai/glm-5.3-flash` | 2 | `solver_kind_recall` | 1.00 | 0.80 | pass | 25.5 s |
+| `mock_exam` | `deepseek/deepseek-v4.1-flash-1214` | 1 | `completion_rate` | 1.00 | 0.75 | pass | 213.5 s |
+| `mock_exam` | `deepseek/deepseek-v4.1-flash-1214` | 1 | `structure_match` | 1.00 | 1.00 | pass | 213.5 s |
+| `mock_exam` | `deepseek/deepseek-v4.1-flash-1214` | 1 | `solver_verified_rate` | 1.00 | 0.80 | pass | 213.5 s |
+| `mock_exam` | `deepseek/deepseek-v4.1-flash-1214` | 1 | `grounding_rate` | 1.00 | 0.90 | pass | 213.5 s |
+| `mock_exam` | `deepseek/deepseek-v4.1-flash-1214` | 1 | `no_copy_pass_rate` | 1.00 | 1.00 | pass | 213.5 s |
+| `mock_exam` | `deepseek/deepseek-v4.1-flash-1214` | 1 | `hebrew_rate` | 1.00 | 0.90 | pass | 213.5 s |
+
 ## Repository layout
 
 ```text
+contracts/      shared Pydantic contracts, limits, enums and speaker labels used by backend and ai-service
 backend/        FastAPI app (app/), tests/, scripts/ (anonymizer, OpenAPI export), Dockerfile, uv.lock
 frontend/       React app (src/), tests/ (Vitest), e2e/ (Playwright), Dockerfile, nginx.conf
 ai-service/     Pydantic AI agents behind a streaming NDJSON contract (app/), tests/, Dockerfile
+evals/          offline-replay and live AI evaluation suites, datasets, recordings and tests
 compose.yaml    backend + frontend + ai-service with health checks and the data volume
 samples/        transcripts and a syllabus for upload demos
-scripts/        progress.py (stage tracker), check_no_em_dash.py (style check), hooks/ (commit-msg guard)
+scripts/        progress.py (stage tracker), check_all.sh, run_evals.sh, style/standards checks, hooks/
 docs/           plan.md (what is left), decisions.md (decision log), progress.json (stage status), progress.html (its dashboard)
 .claude/        Claude Code settings and commands (/stage, /finish-stage, /review)
 AGENTS.md       rules, workflow and lessons learned for AI coding agents working in this repo

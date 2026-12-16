@@ -1,0 +1,23 @@
+{
+  "slug": "algorithms-1",
+  "name": "אלגוריתמים 1 (דמו)",
+  "code": "ALG-101",
+  "semester": "2026B",
+  "lectures": [
+    "backend/app/seed_data/algorithms1/alg-lecture-01.transcript.md",
+    "backend/app/seed_data/algorithms1/alg-lecture-02.transcript.md",
+    "backend/app/seed_data/algorithms1/alg-lecture-03.transcript.md"
+  ],
+  "past_exams": [
+    {
+      "path": "backend/app/seed_data/algorithms1/alg-2026-sem-b-moed-a.txt",
+      "year": 2026,
+      "term": "sem_b_moed_a"
+    },
+    {
+      "path": "evals/datasets/algorithms-1/alg-2024-sem-a-moed-a.txt",
+      "year": 2024,
+      "term": "sem_a_moed_a"
+    }
+  ]
+}

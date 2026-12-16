@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from app.settings import Settings
+from app.settings import Settings, build_model_settings
 
 COMPOSE = Path(__file__).resolve().parents[2] / "compose.yaml"
 
@@ -40,3 +40,27 @@ def test_ai_model_is_normalized(monkeypatch: pytest.MonkeyPatch, raw: str, expec
     """``AI_MODEL`` goes through ``resolve_model_name`` when settings load."""
     monkeypatch.setenv("AI_MODEL", raw)
     assert Settings().ai_model == expected
+
+
+def test_build_model_settings_sets_openrouter_reasoning_effort() -> None:
+    """OpenRouter model settings cap reasoning effort to low; offline leaves it unset."""
+    openrouter = build_model_settings("openrouter:z-ai/glm-5.3-flash", 16000)
+    assert openrouter["max_tokens"] == 16000
+    assert openrouter["openrouter_reasoning"] == {"effort": "low"}
+    offline = build_model_settings("test", 16000)
+    assert offline == {"max_tokens": 16000}
+
+
+def test_resolved_exam_model_respects_offline_and_override(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Offline AI_MODEL keeps exams offline; live uses EXAM_AI_MODEL or falls back."""
+    monkeypatch.setenv("AI_MODEL", "test")
+    monkeypatch.setenv("EXAM_AI_MODEL", "deepseek/deepseek-v4.1-flash-1214")
+    assert Settings().resolved_exam_model() == "test"
+
+    monkeypatch.setenv("AI_MODEL", "z-ai/glm-5.3-flash")
+    assert Settings().resolved_exam_model() == "openrouter:deepseek/deepseek-v4.1-flash-1214"
+
+    monkeypatch.setenv("EXAM_AI_MODEL", "")
+    assert Settings().resolved_exam_model() == "openrouter:z-ai/glm-5.3-flash"

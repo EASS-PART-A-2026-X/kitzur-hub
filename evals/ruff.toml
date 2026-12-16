@@ -1,0 +1,5 @@
+# Evals use the backend's Ruff rules, so the eval harness meets the same standard as app code.
+extend = "../backend/pyproject.toml"
+
+[lint.per-file-ignores]
+"tests/**" = ["PLR2004", "S101", "C901", "TID251"]

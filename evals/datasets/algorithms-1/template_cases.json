@@ -1,0 +1,12 @@
+[
+  {
+    "id": "alg_2026_single",
+    "past_exams": ["alg-2026-sem-b-moed-a.txt"],
+    "expected_template": "backend/app/seed_data/algorithms1/alg-template.json"
+  },
+  {
+    "id": "alg_2026_over_2024",
+    "past_exams": ["alg-2024-sem-a-moed-a.txt", "alg-2026-sem-b-moed-a.txt"],
+    "expected_template": "backend/app/seed_data/algorithms1/alg-template.json"
+  }
+]

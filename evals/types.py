@@ -1,0 +1,178 @@
+"""Typed eval data: suites, datasets, recordings, case results and the run report.
+
+Datasets and recordings are JSON files, so they are strict Pydantic models. Results are made in
+memory, so they are frozen dataclasses.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+
+from kitzur_contracts.enums import ExamTerm, SpeakerRole
+from kitzur_contracts.limits import EXAM_YEAR_MAX, EXAM_YEAR_MIN
+from pydantic import BaseModel, ConfigDict, Field
+
+FORBID = ConfigDict(extra="forbid", frozen=True)
+# Long enough for any case or course id, short enough to be a file name.
+ID_MAX = 64
+TEXT_MAX = 2000
+# The HTTP status range an AI service reply may carry.
+STATUS_MIN = 100
+STATUS_MAX = 599
+UTF8 = "utf-8"
+JSON_INDENT = 2
+
+
+class SuiteName(StrEnum):
+    """An eval suite. Stage 3.10 adds ``RADAR`` and one registry entry, nothing else."""
+
+    ASK = "ask"
+    TEMPLATE = "template"
+    MOCK_EXAM = "mock_exam"
+
+
+class RunMode(StrEnum):
+    """Offline replays recorded AI replies; live calls a running AI service."""
+
+    OFFLINE = "offline"
+    LIVE = "live"
+
+
+class PastExamRef(BaseModel):
+    """A past exam file of a course, with the date the template extraction ranks it by."""
+
+    model_config = FORBID
+
+    path: str = Field(min_length=1, max_length=TEXT_MAX)
+    year: int = Field(ge=EXAM_YEAR_MIN, le=EXAM_YEAR_MAX)
+    term: ExamTerm
+
+
+class CourseSpec(BaseModel):
+    """A course's committed sources. Paths are relative to the repository root."""
+
+    model_config = FORBID
+
+    slug: str = Field(min_length=1, max_length=ID_MAX)
+    name: str = Field(min_length=1, max_length=TEXT_MAX)
+    code: str = Field(min_length=1, max_length=ID_MAX)
+    semester: str = Field(min_length=1, max_length=ID_MAX)
+    lectures: list[str] = Field(min_length=1)
+    past_exams: list[PastExamRef] = Field(default_factory=list)
+
+
+class AskCase(BaseModel):
+    """One ask-the-lecture question and what a good answer looks like."""
+
+    model_config = FORBID
+
+    id: str = Field(min_length=1, max_length=ID_MAX)
+    question: str = Field(min_length=1, max_length=TEXT_MAX)
+    expected_supported: bool
+    expected_lectures: list[str] = Field(default_factory=list)
+
+
+class TemplateCase(BaseModel):
+    """Which past exams (by file name) go in, and the golden template that should come out."""
+
+    model_config = FORBID
+
+    id: str = Field(min_length=1, max_length=ID_MAX)
+    past_exams: list[str] = Field(min_length=1)
+    expected_template: str = Field(min_length=1, max_length=TEXT_MAX)
+
+
+class MockExamCase(BaseModel):
+    """A confirmed template (path) and the past exams (file names) a mock exam is written from."""
+
+    model_config = FORBID
+
+    id: str = Field(min_length=1, max_length=ID_MAX)
+    template: str = Field(min_length=1, max_length=TEXT_MAX)
+    past_exams: list[str] = Field(default_factory=list)
+
+
+class RecordedCall(BaseModel):
+    """One HTTP exchange with the AI service, in call order."""
+
+    model_config = FORBID
+
+    method: str = Field(min_length=1, max_length=ID_MAX)
+    path: str = Field(min_length=1, max_length=TEXT_MAX)
+    request_sha256: str = Field(min_length=1, max_length=ID_MAX)
+    status: int = Field(ge=STATUS_MIN, le=STATUS_MAX)
+    content_type: str = Field(max_length=TEXT_MAX)
+    body_lines: list[str]
+
+
+class Recording(BaseModel):
+    """Every AI service call one case (or one course's embedding) made, replayed in order."""
+
+    model_config = FORBID
+
+    folder: str = Field(min_length=1, max_length=ID_MAX)
+    name: str = Field(min_length=1, max_length=ID_MAX)
+    model: str = Field(min_length=1, max_length=TEXT_MAX)
+    recorded_at: datetime
+    calls: list[RecordedCall]
+
+
+Scores = dict[str, float]
+
+
+@dataclass(frozen=True)
+class StoredSegment:
+    """A lecture segment as stored: its start time as shown to the model, speaker and text."""
+
+    time: str
+    speaker: SpeakerRole
+    text: str
+
+
+# Every stored segment of a case's database, by ``(lecture_id, segment_index)``.
+Segments = dict[tuple[int, int], StoredSegment]
+
+
+@dataclass(frozen=True)
+class CaseResult:
+    """One case's scores (0 to 1 per metric that applies to it) or the error that stopped it."""
+
+    case_id: str
+    course: str
+    scores: Scores
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class MetricSummary:
+    """A suite metric: mean over the cases it applies to, against its threshold.
+
+    ``value`` is None when no case applies; such a metric passes.
+    """
+
+    name: str
+    threshold: float
+    cases: int
+    value: float | None
+    passed: bool
+
+
+@dataclass(frozen=True)
+class SuiteSummary:
+    """A suite's results: its metrics, its cases, how long it took and whether it passed."""
+
+    suite: SuiteName
+    metrics: list[MetricSummary]
+    cases: list[CaseResult]
+    elapsed_ms: int
+    passed: bool
+
+
+@dataclass(frozen=True)
+class RunReport:
+    """The whole run: how it ran, every suite's summary and whether all of them passed."""
+
+    mode: RunMode
+    model: str | None
+    suites: list[SuiteSummary]
+    passed: bool

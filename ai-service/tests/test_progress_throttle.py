@@ -3,8 +3,15 @@
 import json
 
 from fastapi.testclient import TestClient
+from pydantic_ai import PartDeltaEvent, PartStartEvent
+from pydantic_ai.messages import ThinkingPart, ThinkingPartDelta
 
-from app.run_events import PROGRESS_MIN_CHARS, PROGRESS_MIN_SECONDS, ProgressThrottle
+from app.run_events import (
+    PROGRESS_MIN_CHARS,
+    PROGRESS_MIN_SECONDS,
+    ProgressThrottle,
+    received_chars,
+)
 from tests.test_template_agent import events as template_events
 
 
@@ -51,3 +58,13 @@ def test_long_offline_template_stream_bounds_progress_events(client: TestClient)
     max_expected = (progress[-1] // PROGRESS_MIN_CHARS) + 3
     assert len(progress) <= max_expected
     assert PROGRESS_MIN_SECONDS > 0
+
+
+def test_received_chars_counts_thinking_parts_and_deltas() -> None:
+    """Reasoning streams emit progress while thinking so long chains never trigger read timeouts."""
+    assert received_chars(PartStartEvent(index=0, part=ThinkingPart(content="step 1"))) == 6
+    assert (
+        received_chars(PartDeltaEvent(index=0, delta=ThinkingPartDelta(content_delta=" -> step 2")))
+        == 10
+    )
+    assert received_chars(PartDeltaEvent(index=0, delta=ThinkingPartDelta(content_delta=None))) == 0

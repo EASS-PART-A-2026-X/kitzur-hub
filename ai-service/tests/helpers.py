@@ -55,12 +55,15 @@ CUSTOM = {
 }
 
 
-def scripted(*outputs: dict, chunk: int = CHUNK) -> FunctionModel:
+def scripted(*outputs: dict | str, chunk: int = CHUNK) -> FunctionModel:
     """Build a streaming fake model that returns the given outputs, one per request.
 
+    Developer note: a ``ToolOutput`` agent gets an output tool call, a ``PromptedOutput`` agent
+    (no output tools) gets plain text. A ``str`` output is sent as is, to script broken JSON.
+
     Args:
-        *outputs: The output tool arguments for each successive model request.
-        chunk: Characters per streamed piece of the arguments.
+        *outputs: The output for each successive model request, as a dict or raw text.
+        chunk: Characters per streamed piece of the output.
 
     Returns:
         A ``FunctionModel`` that streams each output in chunks.
@@ -69,12 +72,18 @@ def scripted(*outputs: dict, chunk: int = CHUNK) -> FunctionModel:
 
     async def stream(
         _messages: list[ModelMessage], info: AgentInfo
-    ) -> AsyncIterator[DeltaToolCalls]:
-        """Stream the next scripted output as output tool call deltas."""
-        args = json.dumps(queue.pop(0), ensure_ascii=False)
+    ) -> AsyncIterator[str | DeltaToolCalls]:
+        """Stream the next scripted output as output tool call deltas or text pieces."""
+        output = queue.pop(0)
+        args = output if isinstance(output, str) else json.dumps(output, ensure_ascii=False)
+        pieces = [args[start : start + chunk] for start in range(0, len(args), chunk)]
+        if not info.output_tools:
+            for piece in pieces:
+                yield piece
+            return
         yield {0: DeltaToolCall(name=info.output_tools[0].name)}
-        for start in range(0, len(args), chunk):
-            yield {0: DeltaToolCall(json_args=args[start : start + chunk])}
+        for piece in pieces:
+            yield {0: DeltaToolCall(json_args=piece)}
 
     return FunctionModel(stream_function=stream)
 

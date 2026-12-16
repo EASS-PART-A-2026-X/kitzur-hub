@@ -1,0 +1,38 @@
+[
+  {
+    "id": "eass_docker_container",
+    "question": "מה זה קונטיינר בדוקר?",
+    "expected_supported": true,
+    "expected_lectures": ["eass-lecture-01.transcript.md"]
+  },
+  {
+    "id": "eass_open_source_prs",
+    "question": "כמה PR צריך למזג לפרויקט קוד פתוח עם עשרת אלפים כוכבים?",
+    "expected_supported": true,
+    "expected_lectures": ["eass-lecture-01.transcript.md", "eass-lecture-02.transcript.md"]
+  },
+  {
+    "id": "eass_language_model_prediction",
+    "question": "מה זה מודל שפה ואיך הוא עושה פרדיקציה?",
+    "expected_supported": true,
+    "expected_lectures": ["eass-lecture-02.transcript.md"]
+  },
+  {
+    "id": "eass_cross_lingual_microservices",
+    "question": "What is a microservice?",
+    "expected_supported": true,
+    "expected_lectures": ["eass-lecture-01.transcript.md", "eass-lecture-02.transcript.md"]
+  },
+  {
+    "id": "eass_off_topic_hummus",
+    "question": "מה המתכון לחומוס?",
+    "expected_supported": false,
+    "expected_lectures": []
+  },
+  {
+    "id": "eass_untaught_kubernetes",
+    "question": "איך מגדירים Kubernetes עם Helm?",
+    "expected_supported": false,
+    "expected_lectures": []
+  }
+]

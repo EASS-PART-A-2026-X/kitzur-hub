@@ -82,7 +82,7 @@ in the same structure as each real course exam, plus synthetic lecture segments.
 
 ## Backlog (not in EX3)
 Readiness score, Daily 10 with streak heatmap and topic map (formerly 3.11), Cmd+K search (Mantine Spotlight, formerly 3.12), Zoom deep links (the 3.0 spike could not open HIT's player at a time), Send to Hub from the Kitzur
-extension, fresh-question mock exam mode, solvers for more course domains, route code splitting
+extension, fresh-question mock exam mode, solvers for more course domains, course-agnostic sandboxed code/CAS verifier for math and science courses, route code splitting
 (bundle over 500 KB), calendar export, English locale, light mode (EX3 is dark only), task board drag and drop.
 
 ## Open questions

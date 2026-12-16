@@ -8,7 +8,7 @@ Small internal FastAPI service that runs Pydantic AI agents. It never touches SQ
 - `app/retrieval.py`: Search v2 OpenRouter proxy for `POST /embeddings` (`EMBEDDING_MODEL`, default `baai/bge-m3`) and batched `POST /rerank` (`RERANK_MODEL`, default `typesafe/jev-1.14`, on by default via `RERANK_ENABLED=true`). Returns `enabled=False` with zero network calls when `AI_MODEL=test` (or `RERANK_ENABLED=false` for rerank).
 - `app/streams.py` and `app/run_events.py`: run an agent and turn it into NDJSON stream events (one shared retry loop for every structured agent).
 - `app/agents/`: Pydantic AI agent definitions (`general.py`, `lecture.py`, `template.py`, `exam_generate.py`, `exam_solve.py`).
-- `app/settings.py`: `AI_MODEL` selection, retrieval model/flag settings, and per-agent model settings; `app/offline.py` and `app/offline_exam_drafts.py`: keyless offline `FunctionModel`s.
+- `app/settings.py`: `AI_MODEL` and optional `EXAM_AI_MODEL` (default `deepseek/deepseek-v4.1-flash-1214` for mock exam generation and solving when `AI_MODEL` is live, ignored when `AI_MODEL=test`), retrieval model/flag settings, and per-agent model settings; `app/offline.py` and `app/offline_exam_drafts.py`: keyless offline `FunctionModel`s.
 - `contracts/kitzur_contracts/`: shared request models and stream event contracts (`ai_stream.py`, `template_stream.py`, `exam_stream.py`, `search.py`).
 
 ## How it works

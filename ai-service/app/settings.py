@@ -16,7 +16,8 @@ OPENROUTER_PREFIX = "openrouter:"
 # "provider:model" names a provider; a bare "vendor/model" is an OpenRouter model id.
 PROVIDER_SEPARATOR = ":"
 VENDOR_SEPARATOR = "/"
-# Reasoning models bill reasoning tokens inside max_tokens; "low" leaves room for the answer.
+# Reasoning models bill reasoning tokens inside max_tokens; "low" leaves room for the answer
+# while keeping long multi-part exam generation fast and within token and job timeouts.
 REASONING_EFFORT = "low"
 
 GENERAL_MAX_TOKENS = 1000
@@ -27,10 +28,10 @@ LECTURE_MAX_TOKENS = 2000
 # the rest is headroom for low-effort reasoning, so the output never truncates.
 TEMPLATE_MAX_TOKENS = 4000
 # A 4-part question with rubrics, model solutions and solver bundles runs to about 4,000 tokens of
-# JSON; the rest is headroom for low-effort reasoning.
-EXAM_GENERATE_MAX_TOKENS = 8000
+# JSON; the rest is headroom for low-effort reasoning on multi-step problems in any course.
+EXAM_GENERATE_MAX_TOKENS = 16000
 # Answers to a few choice and final parts are short; the rest is room for working them out.
-EXAM_SOLVE_MAX_TOKENS = 3000
+EXAM_SOLVE_MAX_TOKENS = 6000
 
 
 def resolve_model_name(raw: str | None) -> str:
@@ -57,9 +58,10 @@ def resolve_model_name(raw: str | None) -> str:
 def build_model_settings(model: str, max_tokens: int) -> ModelSettings:
     """Build per-agent model settings, capping reasoning effort on OpenRouter.
 
-    Developer note: reasoning models such as ``z-ai/glm-5.3-flash`` require reasoning and
-    bill reasoning tokens inside ``max_tokens``. Capping effort to ``low`` with an ample
-    token budget prevents ``OutputTokenLimitExceeded`` and mid-word Hebrew truncation.
+    Developer note: reasoning models such as ``z-ai/glm-5.3-flash`` and
+    ``deepseek/deepseek-v4.1-flash-1214`` require reasoning and bill reasoning tokens inside
+    ``max_tokens``. Capping effort to ``low`` with an ample token budget prevents
+    ``OutputTokenLimitExceeded`` and mid-word Hebrew truncation.
 
     Args:
         model: Normalized model name.
@@ -76,8 +78,8 @@ def build_model_settings(model: str, max_tokens: int) -> ModelSettings:
     return ModelSettings(max_tokens=max_tokens)
 
 
-# Search v2 (stage 3.8c): the embedding model and the reranker the owner chose (decisions log,
-# 2026-12-14). Both are OpenRouter model ids.
+# Search v2 (stage 3.8c) and mock exam model (stage 3.9): OpenRouter model ids chosen by owner.
+DEFAULT_EXAM_MODEL = "deepseek/deepseek-v4.1-flash-1214"
 DEFAULT_EMBEDDING_MODEL = "baai/bge-m3"
 DEFAULT_RERANK_MODEL = "typesafe/jev-1.14"
 
@@ -95,6 +97,9 @@ class Settings(BaseSettings):
         ai_model: Normalized model identifier (``AI_MODEL``). "test" = the built-in TestModel:
             no network, no key, no cost. A real run uses an OpenRouter slug, bare or
             "openrouter:" prefixed, with ``OPENROUTER_API_KEY`` set.
+        exam_ai_model: Optional model for mock exam generation and independent solving
+            (``EXAM_AI_MODEL``). Empty falls back to ``ai_model``; ignored when ``ai_model`` is
+            ``"test"`` so offline mode never calls the network.
         openrouter_api_key: OpenRouter key (``OPENROUTER_API_KEY``). The agents' provider reads
             it from the environment itself; the embedding and rerank calls send it.
         embedding_model: OpenRouter embedding model (``EMBEDDING_MODEL``).
@@ -105,6 +110,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(frozen=True)
 
     ai_model: str = OFFLINE_MODEL
+    exam_ai_model: str = DEFAULT_EXAM_MODEL
     openrouter_api_key: SecretStr = SecretStr("")
     embedding_model: str = DEFAULT_EMBEDDING_MODEL
     rerank_enabled: bool = True
@@ -115,6 +121,19 @@ class Settings(BaseSettings):
     def _normalize_model(cls, raw: str | None) -> str:
         """Normalize the raw ``AI_MODEL`` value with ``resolve_model_name``."""
         return resolve_model_name(raw)
+
+    @field_validator("exam_ai_model", mode="before")
+    @classmethod
+    def _normalize_exam_model(cls, raw: str | None) -> str:
+        """Normalize ``EXAM_AI_MODEL``, keeping blank strings empty so they fall back."""
+        cleaned = (raw or "").strip()
+        return resolve_model_name(cleaned) if cleaned else ""
+
+    def resolved_exam_model(self) -> str:
+        """Return the model for mock exam agents, staying offline whenever ``ai_model`` is."""
+        if self.ai_model == OFFLINE_MODEL:
+            return OFFLINE_MODEL
+        return self.exam_ai_model or self.ai_model
 
 
 @cache
