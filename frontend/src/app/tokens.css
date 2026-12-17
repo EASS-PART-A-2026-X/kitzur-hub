@@ -53,6 +53,9 @@
   --kh-main-min: 560px;
   --kh-sidebar-basis: 240px;
   --kh-sidebar-max: 280px;
+  /* Wide screens: the content panel stops growing here, and prose stops at a readable line length. */
+  --kh-page-max: 1100px;
+  --kh-measure: 70ch;
   --kh-course-button-min: 56px;
   --kh-index-column: 28px;
   --kh-time-column: 70px;

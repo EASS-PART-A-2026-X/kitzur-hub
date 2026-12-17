@@ -66,6 +66,9 @@ window.matchMedia ??= (query: string) =>
     dispatchEvent: () => false,
   }) as MediaQueryList;
 
+// jsdom lacks document.fonts, which Mantine's autosize textarea listens to for font loads.
+if (!document.fonts) Object.defineProperty(document, "fonts", { value: new EventTarget() });
+
 // jsdom has no layout, so Mantine's combobox cannot scroll options into view.
 Element.prototype.scrollIntoView ??= () => {};
 

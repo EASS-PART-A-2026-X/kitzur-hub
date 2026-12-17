@@ -15,6 +15,9 @@ export const PERCENT = 100;
 /** Icon sizes: beside body text, and inside small menu controls. */
 export const ICON_SIZE = { TEXT: 16, MENU: 14 } as const;
 
+/** Ask question box: starts small and grows with the text, then scrolls. */
+export const ASK_QUESTION_ROWS = { MIN: 2, MAX: 8 } as const;
+
 /** Loading placeholder rows, by how much a view shows once it has loaded. */
 export const SKELETON_ROWS = { SINGLE: 1, SHORT: 2, LIST: 3, DETAIL: 4, DOCUMENT: 6 } as const;
 

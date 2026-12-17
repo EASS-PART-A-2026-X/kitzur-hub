@@ -49,6 +49,7 @@ export function CourseSidebar({ course, courses, lectures }: CourseSidebarProps)
       <Link to={ROUTES.home} className="kh-app-name">
         {t("app.name")}
       </Link>
+      <p className="kh-side-label">{t("nav.myCourses")}</p>
       <CourseSwitcher course={course} courses={courses} />
       <NavLink to={ROUTES.course(course.id)} end className="kh-side-link">
         {t("nav.desk")}
@@ -132,7 +133,7 @@ function CourseSwitcher({ course, courses }: { course: Course; courses: Course[]
                 {course.code}
               </span>
             </span>
-            <IconChevronDown size={ICON_SIZE.MENU} color="var(--kh-muted)" aria-hidden />
+            <IconChevronDown size={ICON_SIZE.TEXT} className="kh-switcher-chevron" aria-hidden />
           </UnstyledButton>
         </Menu.Target>
         <Menu.Dropdown>
