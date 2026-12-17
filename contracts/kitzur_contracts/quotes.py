@@ -18,23 +18,24 @@ def normalize_quote(text: str) -> str:
     return " ".join(text.split()).strip(QUOTE_TRIM)
 
 
-def clip_quote(quote: str) -> str:
-    """Cut a quote to ``QUOTE_MAX`` characters, keeping a verbatim prefix.
+def clip_quote(quote: str, limit: int = QUOTE_MAX) -> str:
+    """Cut a quote to ``limit`` characters, keeping a verbatim prefix.
 
     Args:
         quote: Quote with whitespace collapsed.
+        limit: Longest allowed quote.
 
     Returns:
         The quote, shortened at a word boundary when it is too long.
     """
-    if len(quote) <= QUOTE_MAX:
+    if len(quote) <= limit:
         return quote
-    head = quote[:QUOTE_MAX]
+    head = quote[:limit]
     space = head.rfind(" ")
     return head[:space] if space > 0 else head
 
 
-def grounded_quote(quote: str, excerpt: str) -> str | None:
+def grounded_quote(quote: str, excerpt: str, limit: int = QUOTE_MAX) -> str | None:
     """Return the quote only if the excerpt really contains it.
 
     Developer note: a citation shows the quote as the lecturer's words, so a paraphrase or an
@@ -44,9 +45,10 @@ def grounded_quote(quote: str, excerpt: str) -> str | None:
     Args:
         quote: Quote from the model.
         excerpt: Excerpt that was sent to the model for this segment.
+        limit: Longest quote kept.
 
     Returns:
-        The normalized quote, at most ``QUOTE_MAX`` characters, or None when the excerpt lacks it.
+        The normalized quote, at most ``limit`` characters, or None when the excerpt lacks it.
     """
     cleaned = normalize_quote(quote)
-    return clip_quote(cleaned) if cleaned and cleaned in normalize_quote(excerpt) else None
+    return clip_quote(cleaned, limit) if cleaned and cleaned in normalize_quote(excerpt) else None

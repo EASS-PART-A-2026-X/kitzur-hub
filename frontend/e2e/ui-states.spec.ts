@@ -326,3 +326,32 @@ test("a typed question takes its direction from its own text", async ({ page }) 
   await question.fill("מה ההבדל בין BFS ל-DFS?");
   await expect(question).toHaveCSS("unicode-bidi", "plaintext");
 });
+
+/** A wide desktop screen, and the caps the layout tokens set (`--kh-page-max`, `--kh-measure`). */
+const WIDE_SCREEN = { width: 1920, height: 1080 };
+const PAGE_MAX_PX = 1100;
+const FORM_MAX_PX = 760;
+
+test("on a wide screen the page stops growing and stays next to the course column", async ({
+  page,
+}) => {
+  await page.setViewportSize(WIDE_SCREEN);
+  await page.goto("/courses/1/ask");
+  const side = await page.getByRole("navigation", { name: "הקורס" }).boundingBox();
+  const main = await page.getByRole("main").boundingBox();
+  const form = await page.locator("form.kh-ask-form").boundingBox();
+  if (!side || !main || !form) throw new Error("layout boxes missing");
+
+  expect(main.width).toBeLessThanOrEqual(PAGE_MAX_PX);
+  // RTL: the panel's right edge meets the column's left edge; the spare space is on the far left.
+  expect(side.x - (main.x + main.width)).toBeLessThan(side.width);
+  // The scope picker and the ask button share one short row instead of the full panel width.
+  expect(form.width).toBeLessThan(FORM_MAX_PX);
+});
+
+test("the course switcher has a visible label", async ({ page }) => {
+  await page.goto("/courses/1");
+  await expect(
+    page.getByRole("navigation", { name: "הקורס" }).getByText("הקורסים שלי"),
+  ).toBeVisible();
+});

@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from kitzur_contracts.limits import QUOTE_MAX
 from kitzur_contracts.messages import LIST_SEPARATOR
 from kitzur_contracts.quotes import grounded_quote
 from pydantic_ai import ModelRetry
@@ -42,12 +43,15 @@ def reject(deps: GroundingDeps, issues: list[str]) -> ModelRetry:
     return ModelRetry(reason)
 
 
-def grounded_quotes(deps: GroundingDeps, refs: list[tuple[int, str]]) -> list[str]:
+def grounded_quotes(
+    deps: GroundingDeps, refs: list[tuple[int, str]], limit: int = QUOTE_MAX
+) -> list[str]:
     """Check that every (segment_index, quote) pair cites a provided segment word for word.
 
     Args:
         deps: The run's dependencies, holding the quotable texts.
         refs: The output's segment indices and quotes, in output order.
+        limit: Longest quote kept.
 
     Returns:
         The normalized quotes, in the same order.
@@ -62,7 +66,7 @@ def grounded_quotes(deps: GroundingDeps, refs: list[tuple[int, str]]) -> list[st
     quotes: list[str] = []
     invented: set[int] = set()
     for index, quote in refs:
-        grounded = grounded_quote(quote, deps.texts[index])
+        grounded = grounded_quote(quote, deps.texts[index], limit)
         if grounded is None:
             invented.add(index)
         else:

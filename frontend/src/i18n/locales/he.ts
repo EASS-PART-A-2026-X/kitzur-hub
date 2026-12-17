@@ -43,6 +43,7 @@ const he = {
     lectures: "הרצאות",
     addLecture: "הוספת הרצאה",
     switchCourse: "החלפת קורס",
+    myCourses: "הקורסים שלי",
     menu: "תפריט הקורס",
     newCourse: "קורס חדש",
     sections: {

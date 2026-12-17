@@ -14,6 +14,7 @@ from kitzur_contracts.lecture_analysis import (
     SummarySection,
     SummarySectionDraft,
 )
+from kitzur_contracts.limits import GROUNDING_QUOTE_MAX, QUOTE_MAX
 from kitzur_contracts.questions import PartGrounding
 from kitzur_contracts.quotes import grounded_quote
 from pydantic import ValidationError
@@ -23,20 +24,21 @@ from app.models.question import QuestionCreate
 from app.search.excerpt import format_time
 
 
-def quote_at(segments: list[Segment], index: int, quote: str) -> str | None:
+def quote_at(segments: list[Segment], index: int, quote: str, limit: int = QUOTE_MAX) -> str | None:
     """Return the normalized quote when segment ``index`` exists and contains it.
 
     Args:
         segments: The lecture's transcript.
         index: The segment the AI named.
         quote: The quote the AI gave.
+        limit: Longest quote kept.
 
     Returns:
         The normalized quote, or None.
     """
     if index >= len(segments):
         return None
-    return grounded_quote(quote, segments[index].text)
+    return grounded_quote(quote, segments[index].text, limit)
 
 
 def grounded_hits(
@@ -167,7 +169,7 @@ def grounded_tasks(
     seen_titles: set[str] = set()
     for task in tasks:
         quote = (
-            quote_at(segments, task.segment_index, task.quote)
+            quote_at(segments, task.segment_index, task.quote, GROUNDING_QUOTE_MAX)
             if task.segment_index in sent
             else None
         )

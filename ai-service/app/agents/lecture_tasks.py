@@ -1,6 +1,7 @@
 """The lecture tasks agent: extracts grounded student assignments and deadlines from a lecture."""
 
 from kitzur_contracts.lecture_analysis import LectureTasksDraft
+from kitzur_contracts.limits import GROUNDING_QUOTE_MAX
 from pydantic_ai import Agent, PromptedOutput, RunContext
 
 from app import lecture_prompts
@@ -38,7 +39,8 @@ def tasks_grounded(ctx: RunContext[GroundingDeps], output: LectureTasksDraft) ->
     Raises:
         ModelRetry: Any task cites an unknown segment or an invented quote.
     """
-    quotes = grounded_quotes(ctx.deps, [(task.segment_index, task.quote) for task in output.tasks])
+    refs = [(task.segment_index, task.quote) for task in output.tasks]
+    quotes = grounded_quotes(ctx.deps, refs, GROUNDING_QUOTE_MAX)
     tasks = [
         task.model_copy(update={"quote": quote})
         for task, quote in zip(output.tasks, quotes, strict=True)

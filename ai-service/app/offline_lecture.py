@@ -12,8 +12,6 @@ from kitzur_contracts.card_quality import is_small_talk
 from kitzur_contracts.enums import RadarSignalKind, SpeakerRole
 from kitzur_contracts.lecture_analysis import (
     LectureSummaryDraft,
-    LectureTaskDraft,
-    LectureTasksDraft,
     PracticeCardDraft,
     PracticeCardsDraft,
     RadarClassifyDraft,
@@ -29,7 +27,6 @@ from kitzur_contracts.lecture_stream import (
 )
 from kitzur_contracts.limits import (
     LECTURE_CARDS_MIN,
-    LECTURE_TASKS_MAX,
     RADAR_HITS_MAX,
     SUMMARY_BULLETS_MAX,
     SUMMARY_SECTIONS_MAX,
@@ -40,6 +37,7 @@ from kitzur_contracts.quotes import clip_quote
 from pydantic_ai.messages import ModelMessage
 
 from app import lecture_prompts, messages
+from app.offline_tasks import offline_tasks
 
 RADAR_REQUEST: ContextVar[RadarClassifyRequest | None] = ContextVar("radar_request", default=None)
 SUMMARY_REQUEST: ContextVar[LectureSummaryRequest | None] = ContextVar(
@@ -213,33 +211,6 @@ def offline_cards(request: PracticeCardsRequest) -> PracticeCardsDraft:
         for number, segment in enumerate(_card_sources(request))
     ]
     return PracticeCardsDraft(cards=cards)
-
-
-def offline_tasks(request: LectureTasksRequest) -> LectureTasksDraft:
-    """Extract one demo task per segment that mentions a known task cue.
-
-    Args:
-        request: The lecture tasks request.
-
-    Returns:
-        Grounded demo tasks, empty when no cue appears.
-    """
-    tasks: list[LectureTaskDraft] = []
-    for segment in request.segments:
-        cue = next((c for c in lecture_prompts.OFFLINE_TASK_CUES if c in segment.text), None)
-        if cue is None:
-            continue
-        tasks.append(
-            LectureTaskDraft(
-                title=lecture_prompts.OFFLINE_TASK_TITLE.format(cue=cue),
-                kind=lecture_prompts.OFFLINE_TASK_CUES[cue],
-                segment_index=segment.segment_index,
-                quote=_quote(segment),
-            )
-        )
-        if len(tasks) >= LECTURE_TASKS_MAX:
-            break
-    return LectureTasksDraft(tasks=tasks)
 
 
 def _running[R](var: ContextVar[R | None]) -> R:
