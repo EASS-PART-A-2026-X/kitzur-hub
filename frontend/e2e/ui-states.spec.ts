@@ -355,3 +355,44 @@ test("the course switcher has a visible label", async ({ page }) => {
     page.getByRole("navigation", { name: "הקורס" }).getByText("הקורסים שלי"),
   ).toBeVisible();
 });
+
+test("a failed background refresh keeps the list and shows the error and a retry above it", async ({
+  page,
+}) => {
+  const course = await page.request.post("/api/courses", {
+    data: { name: `קורס רענון ${Date.now()}`, code: "E2E", semester: "2027A" },
+  });
+  const { id } = await course.json();
+  const title = "משימה שנשארת";
+  await page.request.post(`/api/courses/${id}/tasks`, { data: { title } });
+  await page.goto(`/courses/${id}/tasks`);
+  const status = page.getByRole("combobox", { name: `סטטוס: ${title}` });
+  await expect(status).toBeVisible();
+
+  // Saving a status refetches the list; that refetch (and its one retry) fails.
+  const failList = (url: URL) => url.pathname === `/api/courses/${id}/tasks`;
+  await page.route(failList, (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ status: BAD_GATEWAY, contentType: "text/html", body: "<html/>" })
+      : route.continue(),
+  );
+  await status.click();
+  await page.getByRole("option", { name: STATUS_LABEL.done }).click();
+
+  const retry = page.getByRole("alert").getByRole("button", { name: "נסו שוב" });
+  await expect(retry).toBeVisible();
+  await expect(status).toHaveValue(STATUS_LABEL.done);
+
+  await page.unroute(failList);
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect(status).toHaveValue(STATUS_LABEL.done);
+});
+
+test("a course that does not exist shows the not-found page instead of a retry", async ({
+  page,
+}) => {
+  await page.goto("/courses/999999");
+  await expect(page.getByText("העמוד לא נמצא")).toBeVisible();
+  await expect(page.getByRole("button", { name: "נסו שוב" })).toHaveCount(0);
+});
