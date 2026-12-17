@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from kitzur_contracts.card_quality import OFFLINE_CHOICE_OPTIONS
 from kitzur_contracts.enums import QuestionSource
 from sqlalchemy import Engine
 from sqlmodel import Session, col, select
@@ -137,7 +138,11 @@ def test_a_lecture_without_cues_skips_the_radar_call(client: TestClient, course_
     """Zero regex candidates means no classifier call and an empty radar."""
     engine = engine_of(client)
     lecture_id = add_transcript(engine, course_id, QUIET)
-    ai = LectureAI([], [summary([section(0, "תכנות דינמי")])], [cards([choice_card(0, "דינמי")])])
+    ai = LectureAI(
+        [],
+        [summary([section(0, "תכנות דינמי")])],
+        [cards([choice_card(0, "דינמי", prompt="מהו תכנות דינמי?")])],
+    )
 
     job = analyze(client, lecture_id, ai)
 
@@ -180,6 +185,20 @@ def test_ungrounded_items_are_dropped(client: TestClient, course_id: int) -> Non
     assert len(_questions(engine)) == len(CARDS)
 
 
+def test_small_talk_and_placeholder_cards_are_dropped(client: TestClient, course_id: int) -> None:
+    """A card on the goodbye or with template options never reaches Practice."""
+    engine = engine_of(client)
+    placeholder = choice_card(3, "זמן הריצה הוא O(nW)")
+    placeholder["part"]["options"] = list(OFFLINE_CHOICE_OPTIONS)
+    small_talk = choice_card(4, "להתראות בשבוע הבא", prompt="מה נאמר בסוף השיעור?")
+    ai = LectureAI([radar(HITS)], [summary(SECTIONS)], [cards([*CARDS, placeholder, small_talk])])
+
+    job = analyze(client, add_transcript(engine, course_id, TRANSCRIPT), ai)
+
+    assert job["status"] == "done", job["error"]
+    assert len(_questions(engine)) == len(CARDS)
+
+
 @pytest.mark.parametrize(
     ("ai", "error"),
     [
@@ -215,14 +234,17 @@ def test_a_long_lecture_is_summarized_in_chunks_then_merged(
     """Chunks stay within the text budget, each is reported, and a last call merges them."""
     engine = engine_of(client)
     rows = [
-        (TRANSCRIPT[0][0], f"קטע {i:02d} " + "א" * LONG_TEXT_CHARS) for i in range(LONG_SEGMENTS)
+        (TRANSCRIPT[0][0], f"קטע {i:02d} על תכנות דינמי " + "א" * LONG_TEXT_CHARS)
+        for i in range(LONG_SEGMENTS)
     ]
     lecture_id = add_transcript(engine, course_id, rows)
     chunk_one, chunk_two = summary([section(0, "קטע 00")]), summary([section(12, "קטע 12")])
     chunk_three = summary([section(19, "לא נאמר")])
     merged = summary([section(0, "קטע 00"), section(12, "קטע 12"), section(19, "קטע 19")])
     ai = LectureAI(
-        [], [chunk_one, chunk_two, chunk_three, merged], [cards([choice_card(12, "קטע 12")])]
+        [],
+        [chunk_one, chunk_two, chunk_three, merged],
+        [cards([choice_card(12, "קטע 12", prompt="מהו תכנות דינמי?")])],
     )
 
     job = analyze(client, lecture_id, ai)
