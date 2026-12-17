@@ -5,7 +5,7 @@
  */
 import { expect, type Page, test } from "@playwright/test";
 
-const STATUS_LABEL = { doing: "בעבודה", done: "הושלם" };
+const STATUS_LABEL = { todo: "לביצוע", doing: "בעבודה", done: "הושלם" };
 const TASK_TITLE = "משימת צבע";
 
 /**
@@ -381,7 +381,8 @@ test("a failed background refresh keeps the list and shows the error and a retry
 
   const retry = page.getByRole("alert").getByRole("button", { name: "נסו שוב" });
   await expect(retry).toBeVisible();
-  await expect(status).toHaveValue(STATUS_LABEL.done);
+  // The list stays as last loaded: the saved status shows only after a refresh succeeds.
+  await expect(status).toHaveValue(STATUS_LABEL.todo);
 
   await page.unroute(failList);
   await retry.click();
