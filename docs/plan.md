@@ -83,6 +83,12 @@ in the same structure as each real course exam, plus synthetic lecture segments.
 5. **One command, no API key:** offline mode replays recorded model outputs and prints the scores; live mode runs the real model when a key is set. Each course the owner adds brings a template, a synthetic exam and its cases.
 
 ## Backlog (not in EX3)
+Demo analyses for the lecturer, after the owner imports the full semester's EASS lectures: hand-written
+ready analyses (summary, study-question cards, extracted tasks) seeded like `alg-lecture-01.analysis.json`,
+so offline mode shows the site at its best with no Analyze click. Also add tasks to the Algorithms 1
+seed analysis, and fix weak offline output: cards that ask "which sentence was said at <time>" with small
+talk as wrong options, garbled task titles taken from the raw transcript, and goodbye recaps counted as tasks.
+
 Runtime Hebrew foreign-script guard (shared Arabic/CJK/Cyrillic detector in `contracts/`, `ai-service` output validator retry on leak, and structured warning log events ready for Datadog / OpenTelemetry alerting), Readiness score, Daily 10 with streak heatmap and topic map (formerly 3.11), Cmd+K search (Mantine Spotlight, formerly 3.12), Zoom deep links (the 3.0 spike could not open HIT's player at a time), Send to Hub from the Kitzur
 extension, fresh-question mock exam mode, solvers for more course domains, course-agnostic sandboxed code/CAS verifier for math and science courses, route code splitting
 (bundle over 500 KB), calendar export, English locale, light mode (EX3 is dark only), task board drag and drop.
