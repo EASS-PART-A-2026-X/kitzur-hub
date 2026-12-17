@@ -6,14 +6,12 @@ The streams set the typed request of each run in a context variable that the mod
 """
 
 import math
-import re
 from contextvars import ContextVar
 
+from kitzur_contracts.card_quality import is_small_talk
 from kitzur_contracts.enums import RadarSignalKind, SpeakerRole
 from kitzur_contracts.lecture_analysis import (
     LectureSummaryDraft,
-    LectureTaskDraft,
-    LectureTasksDraft,
     PracticeCardDraft,
     PracticeCardsDraft,
     RadarClassifyDraft,
@@ -28,9 +26,7 @@ from kitzur_contracts.lecture_stream import (
     TranscriptSegmentInput,
 )
 from kitzur_contracts.limits import (
-    GROUNDING_QUOTE_MAX,
     LECTURE_CARDS_MIN,
-    LECTURE_TASKS_MAX,
     RADAR_HITS_MAX,
     SUMMARY_BULLETS_MAX,
     SUMMARY_SECTIONS_MAX,
@@ -40,8 +36,8 @@ from kitzur_contracts.questions import AnswerType, PartSpec
 from kitzur_contracts.quotes import clip_quote
 from pydantic_ai.messages import ModelMessage
 
-from app import exam_prompts, lecture_prompts, messages
-from app.offline_exam_data import CORRECT_OPTION
+from app import lecture_prompts, messages
+from app.offline_tasks import offline_tasks
 
 RADAR_REQUEST: ContextVar[RadarClassifyRequest | None] = ContextVar("radar_request", default=None)
 SUMMARY_REQUEST: ContextVar[LectureSummaryRequest | None] = ContextVar(
@@ -53,14 +49,6 @@ TASKS_REQUEST: ContextVar[LectureTasksRequest | None] = ContextVar("tasks_reques
 # A short demo timeline: a few sections of a few bullets each.
 OFFLINE_SUMMARY_SECTIONS = 4
 OFFLINE_SECTION_BULLETS = 3
-
-# Transcript blocks run for minutes and a period often marks only a pause, so the sentence next to
-# a task cue usually carries the rest of the spoken task.
-SENTENCE_BREAK = re.compile(r"(?<=[.?!])\s+")
-TASK_SENTENCE_RADIUS = 1
-# Long enough to say what the task is, short enough for one task row.
-OFFLINE_TASK_TITLE_MAX = 80
-TITLE_TRIM = ".?!, "
 
 
 def _quote(segment: TranscriptSegmentInput) -> str:
@@ -157,8 +145,13 @@ def offline_summary(request: LectureSummaryRequest) -> LectureSummaryDraft:
 
 
 def _card_sources(request: PracticeCardsRequest) -> list[TranscriptSegmentInput]:
-    """Pick the card segments: radar hits first, then summary sections, then the transcript."""
-    by_index = {s.segment_index: s for s in request.segments}
+    """Pick the card segments: radar hits first, then summary sections, then the transcript.
+
+    Developer note: small talk is skipped. A lecture that is all small talk still gets cards
+    on it, so the quality gate rejects them as it would a live model's.
+    """
+    content = [s for s in request.segments if not is_small_talk(s.text)]
+    by_index = {s.segment_index: s for s in content or request.segments}
     preferred = [
         *(hit.segment_index for hit in request.radar_hits),
         *(section.segment_index for section in request.summary.sections),
@@ -168,89 +161,56 @@ def _card_sources(request: PracticeCardsRequest) -> list[TranscriptSegmentInput]
     return [unique[n % len(unique)] for n in range(LECTURE_CARDS_MIN)]
 
 
-def _choice_part() -> PartSpec:
-    """Build the single multiple-choice part of a demo flashcard."""
+def _choice_part(segment: TranscriptSegmentInput, quotes: list[str], number: int) -> PartSpec:
+    """Build a demo choice part: which quote was said at this segment's time.
+
+    Args:
+        segment: The segment the card asks about.
+        quotes: Distinct quotes of the lecture, content first; the others become distractors.
+        number: The card's position, which rotates where the correct option sits.
+
+    Returns:
+        A choice part whose options are all real quotes of the lecture.
+    """
+    quote = _quote(segment)
+    distractors = [q for q in quotes if q != quote][: lecture_prompts.FLASHCARD_OPTIONS - 1]
+    correct = number % (len(distractors) + 1)
+    options = [*distractors[:correct], quote, *distractors[correct:]]
     return PartSpec(
         id=lecture_prompts.CARD_PART_ID,
         label=lecture_prompts.CARD_PART_LABEL,
         points=lecture_prompts.CARD_POINTS,
         answer_type=AnswerType.CHOICE,
-        options=list(exam_prompts.OFFLINE_CHOICE_OPTIONS),
-        correct_index=CORRECT_OPTION,
-        explanation=exam_prompts.OFFLINE_EXPLANATION,
+        options=options,
+        correct_index=correct,
+        explanation=lecture_prompts.OFFLINE_CHOICE_EXPLANATION.format(timestamp=segment.timestamp),
     )
 
 
 def offline_cards(request: PracticeCardsRequest) -> PracticeCardsDraft:
-    """Write three multiple-choice flashcards on the most exam-flagged segments.
+    """Write three multiple-choice flashcards on the most exam-flagged content segments.
 
     Args:
         request: The cards request.
 
     Returns:
-        Grounded choice cards on real segments of the request.
+        Grounded choice cards on real segments of the request, each asking which real quote
+        was said at its segment's time.
     """
     hit_topics = {hit.segment_index: hit.topic for hit in request.radar_hits}
-    cards = []
-    for segment in _card_sources(request):
-        quote = _quote(segment)
-        cards.append(
-            PracticeCardDraft(
-                prompt=lecture_prompts.OFFLINE_CHOICE_PROMPT.format(quote=quote),
-                topic=hit_topics.get(segment.segment_index, _topic(request.lecture_title)),
-                segment_index=segment.segment_index,
-                quote=quote,
-                part=_choice_part(),
-            )
-        )
-    return PracticeCardsDraft(cards=cards)
-
-
-def _task_draft(segment: TranscriptSegmentInput) -> LectureTaskDraft | None:
-    """Turn the first lecturer sentence with a task cue into a demo task.
-
-    The quote is that sentence with its neighbours when they fit, so it shows the task itself and
-    not the start of the block; the title runs from the cue to the end of the sentence.
-
-    Args:
-        segment: One candidate segment.
-
-    Returns:
-        The grounded demo task, or None when the lecturer gives no task in this segment.
-    """
-    if segment.speaker != SpeakerRole.LECTURER:
-        return None
-    sentences = SENTENCE_BREAK.split(" ".join(segment.text.split()))
-    for number, sentence in enumerate(sentences):
-        cue = next((c for c in lecture_prompts.OFFLINE_TASK_CUES if c in sentence), None)
-        if cue is None:
-            continue
-        around = " ".join(
-            sentences[max(number - TASK_SENTENCE_RADIUS, 0) : number + TASK_SENTENCE_RADIUS + 1]
-        )
-        quote = around if len(around) <= GROUNDING_QUOTE_MAX else sentence
-        title = sentence[sentence.index(cue) :].rstrip(TITLE_TRIM)
-        return LectureTaskDraft(
-            title=clip_quote(title, OFFLINE_TASK_TITLE_MAX),
-            kind=lecture_prompts.OFFLINE_TASK_CUES[cue],
+    ordered = sorted(request.segments, key=lambda s: is_small_talk(s.text))
+    quotes = list(dict.fromkeys(_quote(s) for s in ordered))
+    cards = [
+        PracticeCardDraft(
+            prompt=lecture_prompts.OFFLINE_CHOICE_PROMPT.format(timestamp=segment.timestamp),
+            topic=hit_topics.get(segment.segment_index, _topic(request.lecture_title)),
             segment_index=segment.segment_index,
-            quote=clip_quote(quote, GROUNDING_QUOTE_MAX),
+            quote=_quote(segment),
+            part=_choice_part(segment, quotes, number),
         )
-    return None
-
-
-def offline_tasks(request: LectureTasksRequest) -> LectureTasksDraft:
-    """Extract one demo task per segment in which the lecturer assigns work.
-
-    Args:
-        request: The lecture tasks request.
-
-    Returns:
-        Grounded demo tasks, empty when no cue appears.
-    """
-    drafts = (_task_draft(segment) for segment in request.segments)
-    tasks = [draft for draft in drafts if draft is not None]
-    return LectureTasksDraft(tasks=tasks[:LECTURE_TASKS_MAX])
+        for number, segment in enumerate(_card_sources(request))
+    ]
+    return PracticeCardsDraft(cards=cards)
 
 
 def _running[R](var: ContextVar[R | None]) -> R:

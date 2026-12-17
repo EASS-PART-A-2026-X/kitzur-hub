@@ -5,6 +5,7 @@ the lecture, or a quote the segment does not contain, means the item is invented
 dropped; the kept quote is the normalized one, never the model's paraphrase.
 """
 
+from kitzur_contracts.card_quality import card_flaws
 from kitzur_contracts.lecture_analysis import (
     LectureSummaryDraft,
     LectureTaskDraft,
@@ -113,7 +114,7 @@ def grounded_cards(
     """Turn the grounded, valid cards into practice question bodies.
 
     Each card's single part gets a ``PartGrounding`` for its "rewatch" link. A card that quotes
-    nothing real or breaks a question rule is dropped.
+    nothing real, quotes small talk, offers template options or breaks a question rule is dropped.
 
     Args:
         lecture_id: The analyzed lecture.
@@ -127,6 +128,9 @@ def grounded_cards(
     for card in cards:
         quote = quote_at(segments, card.segment_index, card.quote)
         if quote is None:
+            continue
+        text = segments[card.segment_index].text
+        if card_flaws(card.prompt, card.part.options, quote, text):
             continue
         grounding = PartGrounding(
             lecture_id=lecture_id,

@@ -1,7 +1,9 @@
 """The practice cards agent: writes 3 to 5 grounded multiple-choice flashcards from a lecture."""
 
+from kitzur_contracts.card_quality import card_flaws
 from kitzur_contracts.lecture_analysis import PracticeCardsDraft
 from kitzur_contracts.limits import LECTURE_CARDS_MAX, LECTURE_CARDS_MIN
+from kitzur_contracts.messages import LIST_SEPARATOR
 from pydantic_ai import Agent, PromptedOutput, RunContext
 
 from app import lecture_prompts
@@ -53,26 +55,35 @@ def cards_grounded(
     """Accept 3 to 5 choice cards, each quoting a provided segment word for word.
 
     Developer note: a card is grounded by its own ``segment_index`` and quote; the model never
-    sees the lecture id, so any grounding it wrote inside the part is dropped.
+    sees the lecture id, so any grounding it wrote inside the part is dropped. A card on small
+    talk or with generic options is dropped too, and the set is retried only when fewer than
+    ``LECTURE_CARDS_MIN`` good cards remain, since a retry pays for the whole output again.
 
     Args:
         ctx: The run context, holding the segments' texts.
         output: The validated cards.
 
     Returns:
-        The cards with normalized quotes and no part grounding.
+        The good cards with normalized quotes and no part grounding.
 
     Raises:
-        ModelRetry: Too few or too many cards, an unknown segment or an invented quote.
+        ModelRetry: Too few or too many cards, an unknown segment, an invented quote, or too
+            few cards left after the quality gate.
     """
     issues = cards_issues(output)
     if issues:
         raise reject(ctx.deps, issues)
     quotes = grounded_quotes(ctx.deps, [(card.segment_index, card.quote) for card in output.cards])
-    cards = [
-        card.model_copy(
-            update={"quote": quote, "part": card.part.model_copy(update={"grounding": None})}
-        )
-        for card, quote in zip(output.cards, quotes, strict=True)
-    ]
+    cards = []
+    weak: set[int] = set()
+    for card, quote in zip(output.cards, quotes, strict=True):
+        text = ctx.deps.texts[card.segment_index]
+        if card_flaws(card.prompt, card.part.options, quote, text):
+            weak.add(card.segment_index)
+            continue
+        part = card.part.model_copy(update={"grounding": None})
+        cards.append(card.model_copy(update={"quote": quote, "part": part}))
+    if len(cards) < LECTURE_CARDS_MIN:
+        listed = LIST_SEPARATOR.join(str(index) for index in sorted(weak))
+        raise reject(ctx.deps, [lecture_prompts.RETRY_WEAK_CARDS.format(indices=listed)])
     return PracticeCardsDraft(cards=cards)

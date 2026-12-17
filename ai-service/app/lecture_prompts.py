@@ -98,6 +98,9 @@ CARDS_INSTRUCTIONS = (
     f"ושונות (בין {CHOICE_OPTIONS_MIN} ל-{CHOICE_OPTIONS_MAX}) שכולן סבירות אך רק אחת נכונה, "
     "correct_index נכון, ו-explanation קצר וברור (משפט אחד עד שניים) שמסביר למה התשובה נכונה. "
     f"אל תשתמשו ב-{AnswerType.RUBRIC.value} או ב-{AnswerType.FINAL.value}. "
+    "דלגו על פתיחה, ברכות, שיחת חולין ולוגיסטיקה: כל כרטיסייה בודקת תוכן של החומר. כל "
+    "option מנוסחת לגופו של עניין, בלי אפשרויות כלליות כמו 'אף אחת מהאפשרויות' או "
+    "'האפשרות הנכונה לפי ההגדרה'. "
     'החזירו JSON בלבד: {"cards": [...]}.'
 )
 
@@ -123,6 +126,10 @@ RETRY_NOT_VERBATIM = (
     "quote for segment_index {indices} is not verbatim from that segment; copy its exact words"
 )
 RETRY_CARDS_COUNT = "write {low} to {high} cards, not {count}"
+RETRY_WEAK_CARDS = (
+    "cards on segment_index {indices} quote small talk, offer generic options or miss their "
+    "segment's content; write cards on lecture content with options specific to it"
+)
 
 
 def segment_line(segment: TranscriptSegmentInput) -> str:
@@ -262,4 +269,5 @@ OFFLINE_RADAR_REASON = "הדגמה ממצב לא מקוון: במקטע מופי
 OFFLINE_SUMMARY_OVERVIEW = "סיכום הדגמה ממצב לא מקוון של ההרצאה '{title}', ב-{count} נושאים."
 OFFLINE_MERGED_OVERVIEW = "סיכום הדגמה מאוחד ממצב לא מקוון של {count} חלקי ההרצאה '{title}'."
 OFFLINE_SECTION_TITLE = "נושא {number}"
-OFFLINE_CHOICE_PROMPT = 'לפי ההרצאה, איזו טענה מתארת נכון את הנאמר: "{quote}"?'
+OFFLINE_CHOICE_PROMPT = "איזה מהמשפטים הבאים נאמר בהרצאה בזמן {timestamp}?"
+OFFLINE_CHOICE_EXPLANATION = "את המשפט הזה המרצה אמר בזמן {timestamp}."

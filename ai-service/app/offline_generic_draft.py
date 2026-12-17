@@ -6,6 +6,7 @@ template. Its solver parts reuse the checked examples of ``app.offline_exam_data
 
 from dataclasses import dataclass, field
 
+from kitzur_contracts.card_quality import OFFLINE_CHOICE_OPTIONS
 from kitzur_contracts.final_keys import FinalFormat, FinalKey
 from kitzur_contracts.mock_exams import GeneratedQuestionDraft
 from kitzur_contracts.questions import AnswerType, PartSpec, RubricItem
@@ -81,7 +82,7 @@ def _generic_part(part: TemplatePart, bundles: _Bundles) -> PartSpec:
                 points=part.points,
                 prompt=prompt,
                 answer_type=AnswerType.CHOICE,
-                options=list(exam_prompts.OFFLINE_CHOICE_OPTIONS),
+                options=list(OFFLINE_CHOICE_OPTIONS),
                 correct_index=CORRECT_OPTION,
             )
         case AnswerType.RUBRIC:
