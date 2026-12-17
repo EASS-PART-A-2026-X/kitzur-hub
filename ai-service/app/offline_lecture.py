@@ -6,6 +6,7 @@ The streams set the typed request of each run in a context variable that the mod
 """
 
 import math
+import re
 from contextvars import ContextVar
 
 from kitzur_contracts.enums import RadarSignalKind, SpeakerRole
@@ -27,6 +28,7 @@ from kitzur_contracts.lecture_stream import (
     TranscriptSegmentInput,
 )
 from kitzur_contracts.limits import (
+    GROUNDING_QUOTE_MAX,
     LECTURE_CARDS_MIN,
     LECTURE_TASKS_MAX,
     RADAR_HITS_MAX,
@@ -51,6 +53,14 @@ TASKS_REQUEST: ContextVar[LectureTasksRequest | None] = ContextVar("tasks_reques
 # A short demo timeline: a few sections of a few bullets each.
 OFFLINE_SUMMARY_SECTIONS = 4
 OFFLINE_SECTION_BULLETS = 3
+
+# Transcript blocks run for minutes and a period often marks only a pause, so the sentence next to
+# a task cue usually carries the rest of the spoken task.
+SENTENCE_BREAK = re.compile(r"(?<=[.?!])\s+")
+TASK_SENTENCE_RADIUS = 1
+# Long enough to say what the task is, short enough for one task row.
+OFFLINE_TASK_TITLE_MAX = 80
+TITLE_TRIM = ".?!, "
 
 
 def _quote(segment: TranscriptSegmentInput) -> str:
@@ -196,8 +206,41 @@ def offline_cards(request: PracticeCardsRequest) -> PracticeCardsDraft:
     return PracticeCardsDraft(cards=cards)
 
 
+def _task_draft(segment: TranscriptSegmentInput) -> LectureTaskDraft | None:
+    """Turn the first lecturer sentence with a task cue into a demo task.
+
+    The quote is that sentence with its neighbours when they fit, so it shows the task itself and
+    not the start of the block; the title runs from the cue to the end of the sentence.
+
+    Args:
+        segment: One candidate segment.
+
+    Returns:
+        The grounded demo task, or None when the lecturer gives no task in this segment.
+    """
+    if segment.speaker != SpeakerRole.LECTURER:
+        return None
+    sentences = SENTENCE_BREAK.split(" ".join(segment.text.split()))
+    for number, sentence in enumerate(sentences):
+        cue = next((c for c in lecture_prompts.OFFLINE_TASK_CUES if c in sentence), None)
+        if cue is None:
+            continue
+        around = " ".join(
+            sentences[max(number - TASK_SENTENCE_RADIUS, 0) : number + TASK_SENTENCE_RADIUS + 1]
+        )
+        quote = around if len(around) <= GROUNDING_QUOTE_MAX else sentence
+        title = sentence[sentence.index(cue) :].rstrip(TITLE_TRIM)
+        return LectureTaskDraft(
+            title=clip_quote(title, OFFLINE_TASK_TITLE_MAX),
+            kind=lecture_prompts.OFFLINE_TASK_CUES[cue],
+            segment_index=segment.segment_index,
+            quote=clip_quote(quote, GROUNDING_QUOTE_MAX),
+        )
+    return None
+
+
 def offline_tasks(request: LectureTasksRequest) -> LectureTasksDraft:
-    """Extract one demo task per segment that mentions a known task cue.
+    """Extract one demo task per segment in which the lecturer assigns work.
 
     Args:
         request: The lecture tasks request.
@@ -205,22 +248,9 @@ def offline_tasks(request: LectureTasksRequest) -> LectureTasksDraft:
     Returns:
         Grounded demo tasks, empty when no cue appears.
     """
-    tasks: list[LectureTaskDraft] = []
-    for segment in request.segments:
-        cue = next((c for c in lecture_prompts.OFFLINE_TASK_CUES if c in segment.text), None)
-        if cue is None:
-            continue
-        tasks.append(
-            LectureTaskDraft(
-                title=lecture_prompts.OFFLINE_TASK_TITLE.format(cue=cue),
-                kind=lecture_prompts.OFFLINE_TASK_CUES[cue],
-                segment_index=segment.segment_index,
-                quote=_quote(segment),
-            )
-        )
-        if len(tasks) >= LECTURE_TASKS_MAX:
-            break
-    return LectureTasksDraft(tasks=tasks)
+    drafts = (_task_draft(segment) for segment in request.segments)
+    tasks = [draft for draft in drafts if draft is not None]
+    return LectureTasksDraft(tasks=tasks[:LECTURE_TASKS_MAX])
 
 
 def _running[R](var: ContextVar[R | None]) -> R:

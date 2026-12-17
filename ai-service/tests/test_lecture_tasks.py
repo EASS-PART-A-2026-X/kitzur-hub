@@ -81,3 +81,56 @@ def test_tasks_prompt_includes_held_on_only_when_given() -> None:
 def test_tasks_request_rejects_empty_segments(client: TestClient) -> None:
     """A tasks request without segments returns 422."""
     assert client.post("/lecture/tasks", json=body([])).status_code == 422
+
+
+# The EASS lecture 1 block at 05:51 (seed transcript): it opens with talk, mentions "פרויקט" in
+# passing and only later describes the real project.
+PROJECT_SENTENCE = (
+    "לונג סטורי שורט. אז יהיה לכם פה כאילו שלושה מיקרוסרוויסים, אפילו ארבעה, בקנד, פרונט אנד. "
+    "DB ונגיד עוד מיקרוסרוויס בקנדי של AI."
+)
+PROJECT_BLOCK = {
+    "segment_index": 3,
+    "timestamp": "05:51",
+    "speaker": "lecturer",
+    "text": (
+        "אולי אפילו ארבע שנים, ארבע שנים, לא כותב קוד, כאילו אין מה לא לדבר עם AI לטעמי, "
+        "תשתמשו במה שאתם רוצים, כמה שאתם רוצים. אבל אם אתם עובדים באיזה סטארט-אפ או על איזה "
+        "פרויקט, אתם צריכים לדעת עם המשאבים הקיימים. "
+        f"{PROJECT_SENTENCE} חשוב להכניס את הדברים האלה."
+    ),
+}
+STUDENT_ASIDE = {
+    "segment_index": 4,
+    "timestamp": "47:44",
+    "speaker": "student",
+    "text": "בכללי הוא השתמש גם בפרוםטינג'יקן שם, שם לנו במטלה מאחורי הטקסט.",
+}
+
+
+def test_offline_task_quotes_the_task_sentence_not_the_block_start(client: TestClient) -> None:
+    """The offline task quotes the sentences that state the project and is titled after them."""
+    result = extract_tasks(client, body([PROJECT_BLOCK, STUDENT_ASIDE]))[-1]["tasks"]["tasks"]
+
+    assert len(result) == 1
+    task = result[0]
+    assert task["kind"] == "project"
+    assert task["segment_index"] == PROJECT_BLOCK["segment_index"]
+    assert task["quote"] == PROJECT_SENTENCE.rstrip(".")
+    assert task["title"].startswith("יהיה לכם פה כאילו שלושה מיקרוסרוויסים")
+
+
+def test_task_quote_longer_than_a_citation_is_kept_whole(client: TestClient) -> None:
+    """A model task quote past the 120-character citation limit is kept, not clipped."""
+    project = {
+        **VALID_TASK,
+        "title": "פרויקט: שלושה מיקרוסרוויסים",
+        "kind": "project",
+        "due_at": None,
+        "segment_index": PROJECT_BLOCK["segment_index"],
+        "quote": PROJECT_SENTENCE,
+    }
+    with tasks_agent.override(model=scripted({"tasks": [project]})):
+        events = extract_tasks(client, body([PROJECT_BLOCK]))
+
+    assert events[-1]["tasks"]["tasks"][0]["quote"] == PROJECT_SENTENCE.rstrip(".")
