@@ -16,6 +16,7 @@ from kitzur_contracts.lecture_stream import (
 from kitzur_contracts.limits import (
     CHOICE_OPTIONS_MAX,
     CHOICE_OPTIONS_MIN,
+    GROUNDING_QUOTE_MAX,
     LECTURE_CARDS_MAX,
     LECTURE_CARDS_MIN,
     LECTURE_TASKS_MAX,
@@ -105,10 +106,12 @@ TASKS_INSTRUCTIONS = (
     f"מטיל על הסטודנטים בתוך '{SEGMENTS_SECTION}'. החזירו רק משימות אמיתיות וקונקרטיות שהסטודנט "
     "צריך לבצע או להגיש (לא שאלות הבנה כלליות, לא הערות כלליות כמו 'תחזרו על החומר בבית', ולא "
     f"נושאים שהמרצה אומר שאין צורך לעשות). עד {LECTURE_TASKS_MAX} משימות. לכל משימה: title קצר "
-    f"וברור בעברית, kind אחד מ: {TASK_KINDS}, due_at בפורמט ISO מקומי (YYYY-MM-DDTHH:MM:SS) "
+    "וברור בעברית שאומר מה צריך לעשות (למשל 'פרויקט: שלושה מיקרוסרוויסים', לא כותרת כללית כמו "
+    f"'משימה מההרצאה'), kind אחד מ: {TASK_KINDS}, due_at בפורמט ISO מקומי (YYYY-MM-DDTHH:MM:SS) "
     "רק אם המרצה ציין תאריך ברור או שניתן לחשב תאריך מדויק לפי תאריך ההרצאה (אחרת null, לעולם "
     "אל תמציאו תאריך), weight_pct (0 עד 100) רק אם נאמר אחוז מהציון (אחרת null), segment_index "
-    f"מתוך '{SEGMENTS_SECTION}' בלבד, ו-quote ציטוט מילולי מדויק מהמקטע (עד {QUOTE_MAX} תווים). "
+    f"מתוך '{SEGMENTS_SECTION}' בלבד, ו-quote ציטוט מילולי מדויק של המשפט או המשפטים במקטע שבהם "
+    f"המרצה מתאר את המשימה עצמה, לא תחילת המקטע (עד {GROUNDING_QUOTE_MAX} תווים). "
     'אם אין משימות מפורשות בהרצאה, החזירו {"tasks": []}. החזירו JSON בלבד: {"tasks": [...]}.'
 )
 
@@ -244,17 +247,19 @@ OFFLINE_RADAR_CUES: dict[str, RadarSignalKind] = {
     "שימו לב": RadarSignalKind.EMPHASIS,
     "חשוב מאוד": RadarSignalKind.EMPHASIS,
 }
+# Phrasings a lecturer uses to assign work. Bare nouns like "פרויקט" or "מטלה" also appear in
+# passing ("על איזה פרויקט"), so they made false demo tasks.
 OFFLINE_TASK_CUES: dict[str, TaskKind] = {
     "תרגיל בית": TaskKind.HOMEWORK,
     "שיעורי בית": TaskKind.HOMEWORK,
-    "פרויקט": TaskKind.PROJECT,
-    "בוחן": TaskKind.QUIZ,
     "להגשה": TaskKind.HOMEWORK,
-    "מטלה": TaskKind.HOMEWORK,
+    "להגיש": TaskKind.HOMEWORK,
+    "אתם צריכים לתת": TaskKind.HOMEWORK,
+    "יהיה לכם פה": TaskKind.PROJECT,
+    "בוחן": TaskKind.QUIZ,
 }
 OFFLINE_RADAR_REASON = "הדגמה ממצב לא מקוון: במקטע מופיע הרמז '{cue}'."
 OFFLINE_SUMMARY_OVERVIEW = "סיכום הדגמה ממצב לא מקוון של ההרצאה '{title}', ב-{count} נושאים."
 OFFLINE_MERGED_OVERVIEW = "סיכום הדגמה מאוחד ממצב לא מקוון של {count} חלקי ההרצאה '{title}'."
 OFFLINE_SECTION_TITLE = "נושא {number}"
 OFFLINE_CHOICE_PROMPT = 'לפי ההרצאה, איזו טענה מתארת נכון את הנאמר: "{quote}"?'
-OFFLINE_TASK_TITLE = "משימה מההרצאה ({cue})"

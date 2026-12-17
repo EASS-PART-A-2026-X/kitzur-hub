@@ -216,6 +216,17 @@
   line-height: 1.5;
 }
 
+/* Prose keeps a readable line length on wide screens; tables and rows still use the full panel. */
+.kh-ask-card .kh-pre-wrap,
+.kh-answer,
+.kh-quote,
+.kh-la-quote,
+.kh-la-overview,
+.kh-la-bullets,
+.kh-ask-form {
+  max-inline-size: var(--kh-measure);
+}
+
 /* Small utilities that replace inline styles in components. */
 .kh-pre-wrap {
   white-space: pre-wrap;

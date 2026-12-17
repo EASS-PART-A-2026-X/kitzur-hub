@@ -12,7 +12,7 @@ import { AskAnswerCard } from "../components/AskAnswerCard";
 import { AskProgress } from "../components/AskProgress";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
-import { API_ERROR_KIND, KEY, SEARCH_PARAMS } from "../config/constants";
+import { API_ERROR_KIND, ASK_QUESTION_ROWS, KEY, SEARCH_PARAMS } from "../config/constants";
 import { isActiveJob, useAskJobs, useAskLecture } from "../hooks/useAskLecture";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useErrorMessage } from "../hooks/useErrorMessage";
@@ -69,7 +69,7 @@ export function AskPage() {
   return (
     <div className="kh-page">
       <PageTitle>{t("nav.sections.ask")}</PageTitle>
-      <form onSubmit={submit}>
+      <form onSubmit={submit} className="kh-ask-form">
         <Stack>
           <Textarea
             label={t("ask.question")}
@@ -82,7 +82,9 @@ export function AskPage() {
               }
             }}
             maxLength={FieldLimits.AskLectureCreate.question}
-            rows={3}
+            autosize
+            minRows={ASK_QUESTION_ROWS.MIN}
+            maxRows={ASK_QUESTION_ROWS.MAX}
             dir={question ? "auto" : "rtl"}
           />
           <Group align="flex-end">
