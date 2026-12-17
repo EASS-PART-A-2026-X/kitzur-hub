@@ -48,6 +48,8 @@ def test_pre_r1_database_upgrades(tmp_path: Path) -> None:
         GeneralAnswerJobPublic.model_validate(client.get("/jobs/1").json())
         ask = AskLectureJobPublic.model_validate(client.get("/jobs/2").json())
         assert ask.result is not None and ask.result.citations[0].speaker == "lecturer"
+        failed = AskLectureJobPublic.model_validate(client.get("/jobs/3").json())
+        assert failed.result is None
 
         for job_id in (1, 2):
             stream = client.get(f"/jobs/{job_id}/events").text

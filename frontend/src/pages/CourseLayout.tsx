@@ -3,11 +3,12 @@
  */
 import { useEffect } from "react";
 import { Outlet } from "react-router";
+import { ApiError } from "../api/errors";
 import type { Course } from "../api/types";
 import { ContentPanel } from "../components/ContentPanel";
 import { CourseSidebar } from "../components/CourseSidebar";
 import { QueryState } from "../components/QueryState";
-import { SKELETON_ROWS } from "../config/constants";
+import { API_ERROR_KIND, SKELETON_ROWS } from "../config/constants";
 import { type CourseOutletContext, useCourseId } from "../hooks/useCourseRoute";
 import { useCourse, useCourses } from "../hooks/useCourses";
 import { useLectures } from "../hooks/useLectures";
@@ -51,6 +52,15 @@ function LoadedCourse({ courseId }: { courseId: number }) {
   // Once the course has loaded, a failed background refetch keeps the frame: unmounting it
   // would throw away an open practice session or a half-filled form.
   if (course.data) return <CourseFrame course={course.data} />;
+  // A deleted or mistyped course id fails the same way on every retry, so offer the way home
+  // instead of a retry button that can never succeed.
+  if (course.error instanceof ApiError && course.error.kind === API_ERROR_KIND.NOT_FOUND) {
+    return (
+      <ContentPanel>
+        <NotFoundPage />
+      </ContentPanel>
+    );
+  }
   return (
     <ContentPanel>
       <QueryState query={course} skeletonRows={SKELETON_ROWS.DETAIL}>

@@ -62,6 +62,29 @@ describe("Materials page", () => {
     expect(await screen.findAllByText("exam.pdf")).toHaveLength(2);
   });
 
+  it("keeps the kind each file was dropped with while earlier uploads run", async () => {
+    const kinds: (FormDataEntryValue | null)[] = [];
+    let releaseFirst: () => void = () => {};
+    const firstHeld = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    serveMaterials([]);
+    server.use(
+      http.post(apiUrl("/courses/1/materials"), async ({ request }) => {
+        kinds.push((await request.formData()).get("kind"));
+        if (kinds.length === 1) await firstHeld;
+        return HttpResponse.json(MATERIAL, { status: 201 });
+      }),
+    );
+    renderRoute("/courses/1/materials");
+    await screen.findByText(/העלו סילבוס/);
+    await userEvent.upload(fileInput(), [new File(["%PDF"], "a.pdf"), new File(["%PDF"], "b.pdf")]);
+    await waitFor(() => expect(kinds).toHaveLength(1));
+    await userEvent.click(screen.getByText("מבחן קודם"));
+    releaseFirst();
+    await waitFor(() => expect(kinds).toEqual(["syllabus", "syllabus"]));
+  });
+
   it("shows the server's reason for an unreadable PDF", async () => {
     serveMaterials([]);
     server.use(

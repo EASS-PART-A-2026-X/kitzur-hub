@@ -1,0 +1,76 @@
+/**
+ * The Zoom import page: install help without a transcript, and the import with one.
+ */
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+import { ROUTES } from "../src/config/constants";
+import { ZOOM_HANDOFF } from "../src/config/zoomHandoff";
+import { captureZoomTranscript } from "../src/lib/zoomBookmarklet";
+import { LECTURE, LECTURE_DETAIL } from "./fixtures";
+import { serveFrame } from "./msw/frame";
+import { apiUrl, server } from "./msw/server";
+import { renderRoute } from "./render";
+import { fakeZoomPage, ZOOM_INFO } from "./zoom";
+
+const NO_MESSAGES = { notZoom: "", noId: "", failed: "", noTranscript: "", tooLong: "" };
+
+/**
+ * Run the bookmarklet on a fake Zoom page and return the import page URL it opens.
+ *
+ * @returns The path and fragment of the import page.
+ */
+async function handoffPath(): Promise<string> {
+  const zoom = fakeZoomPage({ data: { fileId: "a" } });
+  const hubUrl = `http://localhost:3000${ROUTES.zoomImport}`;
+  await captureZoomTranscript({ hubUrl, handoff: ZOOM_HANDOFF, messages: NO_MESSAGES }, zoom.page);
+  const url = new URL(zoom.tab.location.href);
+  return `${url.pathname}${url.hash}`;
+}
+
+describe("Zoom import page", () => {
+  it("explains the bookmark and offers it to drag when no transcript arrived", async () => {
+    renderRoute(ROUTES.zoomImport);
+    await screen.findByRole("heading", { level: 1, name: "ייבוא תמלולים מ-Zoom" });
+    const bookmark = await screen.findByRole("link", { name: "שלח ל-Kitzur Hub" });
+    expect(bookmark.getAttribute("href")?.startsWith(ZOOM_HANDOFF.SCHEME)).toBe(true);
+  });
+
+  it("imports a handed-off transcript into the course and opens the new lecture", async () => {
+    const imported = { ...LECTURE, id: 9 };
+    let sent: unknown = null;
+    serveFrame();
+    server.use(
+      http.post(apiUrl("/courses/1/lectures/import"), async ({ request }) => {
+        sent = JSON.parse(await ((await request.formData()).get("file") as Blob).text());
+        return HttpResponse.json(imported, { status: 201 });
+      }),
+      http.get(apiUrl("/lectures/9"), () => HttpResponse.json({ ...LECTURE_DETAIL, id: 9 })),
+    );
+    const { router } = renderRoute(await handoffPath());
+    expect(await screen.findByText("שתי שורות תמלול")).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.hash).toBe(""));
+    await userEvent.click(screen.getByRole("button", { name: "ייבוא ההרצאה" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(ROUTES.lecture(1, 9)));
+    expect(sent).toMatchObject({ result: { meet: { topic: ZOOM_INFO.result.meet.topic } } });
+  });
+
+  it("opens the existing lecture when the transcript was imported before", async () => {
+    serveFrame();
+    server.use(
+      http.post(apiUrl("/courses/1/lectures/import"), () =>
+        HttpResponse.json({ detail: { lecture_id: 5 } }, { status: 409 }),
+      ),
+      http.get(apiUrl("/lectures/5"), () => HttpResponse.json(LECTURE_DETAIL)),
+    );
+    const { router } = renderRoute(await handoffPath());
+    await userEvent.click(await screen.findByRole("button", { name: "ייבוא ההרצאה" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(ROUTES.lecture(1, 5)));
+  });
+
+  it("says so when the link holds no transcript", async () => {
+    renderRoute(`${ROUTES.zoomImport}#${ZOOM_HANDOFF.PREFIX}garbage`);
+    expect(await screen.findByText(/הקישור לא מכיל תמלול/)).toBeInTheDocument();
+  });
+});

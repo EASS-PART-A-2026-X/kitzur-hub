@@ -129,6 +129,7 @@ something that actually happened in the pipeline, never from a timer.
 | [docs/development.md](docs/development.md) | Local run, configuration, tests, manual checks, repository layout |
 | [docs/api.md](docs/api.md) | Endpoints, data model, job queue, AI service contract, import and grading rules |
 | [docs/runbook.md](docs/runbook.md) | Failure drills and their last run, status page, backup and restore, troubleshooting |
+| [deploy/azure/README.md](deploy/azure/README.md) | Hosting for the class: frontend on Cloudflare Pages, backend and AI service on one Azure for Students VM |
 | [docs/guards.md](docs/guards.md) | Every guard and the test that fails without it |
 | [evals/README.md](evals/README.md) | AI evaluation suites, how to run and record them, results |
 | [docs/decisions.md](docs/decisions.md) | Decision log |

@@ -24,6 +24,7 @@ def test_import_creates_lecture(client: TestClient, course_id: int) -> None:
     )
     detail = client.get(f"/lectures/{body['id']}").json()
     assert detail["segments"][0]["speaker"] == "lecturer"
+    assert detail["created_at"].endswith("Z")
 
 
 def test_same_transcript_twice_is_409(client: TestClient, course_id: int) -> None:

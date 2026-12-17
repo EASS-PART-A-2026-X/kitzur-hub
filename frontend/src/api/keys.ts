@@ -51,4 +51,8 @@ export const queryKeys = {
     list: (courseId: number, status: string | null) =>
       [...queryKeys.tasks.byCourse(courseId), status ?? "all"] as const,
   },
+  zoomHandoff: {
+    all: ["zoomHandoff"] as const,
+    fragment: (fragment: string) => [...queryKeys.zoomHandoff.all, fragment] as const,
+  },
 } as const;

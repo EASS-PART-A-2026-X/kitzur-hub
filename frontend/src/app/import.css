@@ -1,0 +1,116 @@
+/* Zoom import page: two step cards, each with a small drawn picture of its action. */
+.kh-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kh-step-min)), 1fr));
+  gap: var(--kh-space-20);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kh-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+  padding: var(--kh-space-24);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-raised);
+  border-radius: var(--kh-radius);
+}
+
+.kh-step p {
+  margin: 0;
+}
+
+.kh-step-head {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-12);
+}
+
+.kh-step-num {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--kh-space-40);
+  block-size: var(--kh-space-40);
+  border-radius: var(--kh-radius);
+  background: var(--kh-accent);
+  color: var(--kh-ground);
+  font-family: var(--kh-font-mono);
+  font-size: var(--kh-font-20);
+  font-weight: 500;
+}
+
+.kh-step-title {
+  margin: 0;
+  font-size: var(--kh-font-20);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.kh-step-picture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--kh-space-10);
+  margin-block-start: auto;
+  padding: var(--kh-space-20);
+  background: var(--kh-ground);
+  border-radius: var(--kh-radius);
+  text-align: center;
+}
+
+/* A drawn browser bookmarks bar: the drop target in step 1, the bookmark to click in step 2. */
+.kh-mock-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kh-space-8);
+  inline-size: 100%;
+  padding: var(--kh-space-10) var(--kh-space-12);
+  border: var(--kh-border-1) dashed var(--kh-line);
+  border-radius: var(--kh-radius);
+  color: var(--kh-muted);
+  font-size: var(--kh-font-14);
+}
+
+.kh-mock-bookmark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kh-space-6);
+  padding: var(--kh-space-4) var(--kh-space-10);
+  border: var(--kh-border-1) solid var(--kh-accent);
+  border-radius: var(--kh-radius);
+  color: var(--kh-text);
+}
+
+.kh-mock-video {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kh-space-8);
+  inline-size: 100%;
+  padding-block: var(--kh-space-28);
+  background: var(--kh-raised);
+  border-radius: var(--kh-radius);
+  color: var(--kh-muted);
+  font-size: var(--kh-font-14);
+}
+
+/* The arrived transcript, ready to import. */
+.kh-arrived {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--kh-space-14);
+  max-inline-size: var(--kh-main-min);
+  padding: var(--kh-space-24);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-raised);
+  border-radius: var(--kh-radius);
+}
+
+.kh-arrived-field {
+  align-self: stretch;
+}

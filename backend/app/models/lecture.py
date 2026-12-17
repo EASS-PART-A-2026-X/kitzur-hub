@@ -8,7 +8,7 @@ from kitzur_contracts.enums import SpeakerRole
 from sqlalchemy import JSON, Column, Dialect, TypeDecorator, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
-from app.models.common import SHA256_HEX_LENGTH, STRICT, JsonObject, UpdateSchema
+from app.models.common import SHA256_HEX_LENGTH, STRICT, JsonObject, UpdateSchema, UTCDateTime
 
 # One transcript block; real blocks are far shorter, longer ones are a broken import.
 SEGMENT_TEXT_MAX = 5000
@@ -102,7 +102,7 @@ class Lecture(LectureBase, table=True):
     segments: list[Segment] = Field(sa_column=Column(SegmentList, nullable=False))
     duration_sec: float = Field(ge=0)
     sha256: str = Field(min_length=SHA256_HEX_LENGTH, max_length=SHA256_HEX_LENGTH)
-    created_at: datetime
+    created_at: datetime = Field(sa_type=UTCDateTime)
 
 
 class LectureUpdate(UpdateSchema):

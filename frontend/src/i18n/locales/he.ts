@@ -7,6 +7,7 @@ import lectureAnalysis from "./he.lectureAnalysis";
 import practice from "./he.practice";
 import status from "./he.status";
 import tasks from "./he.tasks";
+import zoomImport from "./he.zoomImport";
 
 const he = {
   app: {
@@ -42,6 +43,7 @@ const he = {
     desk: "השולחן של הקורס",
     lectures: "הרצאות",
     addLecture: "הוספת הרצאה",
+    importZoom: "ייבוא מ-Zoom",
     switchCourse: "החלפת קורס",
     myCourses: "הקורסים שלי",
     menu: "תפריט הקורס",
@@ -190,6 +192,7 @@ const he = {
     practiceThis: "תרגל הרצאה זו",
     dropTitle: "גררו לכאן תמלולי הרצאות",
     dropHint: "קבצים נתמכים: {{formats}} (כולל ההורדה מ-Kitzur)",
+    fromZoom: "יש לכם הקלטה ב-Zoom? ייבוא בלי קובץ",
     imported_one: 'יובא: "{{title}}" (קטע אחד)',
     imported_two: 'יובא: "{{title}}" (שני קטעים)',
     imported_other: 'יובא: "{{title}}" ({{count}} קטעים)',
@@ -232,6 +235,7 @@ const he = {
     overdue_other: "באיחור של {{count}} ימים",
   },
   status,
+  zoomImport,
   notFound: {
     title: "העמוד לא נמצא",
     back: "חזרה לדף הבית",

@@ -90,6 +90,9 @@ export function CourseSidebar({ course, courses, lectures }: CourseSidebarProps)
         <UnstyledButton className="kh-side-link" onClick={add.open}>
           {t("nav.addLecture")}
         </UnstyledButton>
+        <NavLink to={ROUTES.zoomImport} className="kh-side-link">
+          {t("nav.importZoom")}
+        </NavLink>
 
         <div className="kh-side-foot">
           {COURSE_SECTIONS.map((section) => (

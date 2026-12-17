@@ -162,6 +162,18 @@ def test_invented_quote_triggers_one_validator_retry(client: TestClient) -> None
     assert stream[-1]["citations"] == SUPPORTED["citations"]
 
 
+def test_empty_quote_triggers_one_validator_retry(client: TestClient) -> None:
+    """A quote of only marks or spaces cites nothing, so it is retried like an invented one."""
+    empty = {**SUPPORTED, "citations": [{"segment_ref": "S1", "quote": " ... "}]}
+    with lecture_agent.override(model=scripted(empty, SUPPORTED)):
+        stream = events(client, ask())
+
+    retries = [e for e in stream if e["type"] == "validator_retry"]
+    assert len(retries) == 1
+    assert "not verbatim" in retries[0]["reason"]
+    assert stream[-1]["citations"] == SUPPORTED["citations"]
+
+
 def test_quote_spacing_and_marks_do_not_count_as_invented(client: TestClient) -> None:
     """Extra spaces and quote marks around a faithful quote pass without a retry."""
     spaced = {

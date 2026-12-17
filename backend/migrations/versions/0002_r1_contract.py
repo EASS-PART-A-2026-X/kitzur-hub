@@ -77,7 +77,12 @@ def _rewrite(table: str, column: str, where: str, convert: Callable[[Any, int], 
     bind = op.get_bind()
     rows = bind.execute(sa.text(f"SELECT id, {column} FROM {table} WHERE {where}")).all()
     for row_id, raw in rows:
-        value = convert(json.loads(raw), row_id)
+        stored = json.loads(raw)
+        # SQLAlchemy's JSON type writes a Python None as the JSON text 'null', not SQL NULL,
+        # so a queued or failed job passes "result IS NOT NULL" with nothing to convert.
+        if stored is None:
+            continue
+        value = convert(stored, row_id)
         bind.execute(
             sa.text(f"UPDATE {table} SET {column} = :value WHERE id = :id"),
             {"value": json.dumps(value, ensure_ascii=False), "id": row_id},

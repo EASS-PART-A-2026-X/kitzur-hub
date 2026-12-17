@@ -101,6 +101,8 @@
   --kh-border-3: 3px;
   --kh-accent-soft: rgba(242, 217, 78, 0.1);
   --kh-error-soft: rgba(255, 122, 107, 0.1);
+  /* Zoom import page: narrowest step card before the two steps stack. */
+  --kh-step-min: 280px;
 }
 
 body {

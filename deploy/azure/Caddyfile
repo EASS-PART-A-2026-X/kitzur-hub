@@ -1,0 +1,26 @@
+# HTTPS in front of the backend. Caddy gets a Let's Encrypt certificate for SITE_HOST by itself.
+# Only requests carrying the Pages proxy's secret header reach the API, so the class goes
+# through the Pages site and nobody can call the VM directly.
+{$SITE_HOST} {
+	# Open for uptime checks.
+	handle /health {
+		reverse_proxy backend:8000
+	}
+
+	@from_pages header X-Kitzur-Proxy {$PROXY_SECRET}
+	handle @from_pages {
+		# The app caps uploads at 5 MB; allow a little for the multipart envelope, like nginx.conf.
+		request_body {
+			max_size 6MB
+		}
+		reverse_proxy backend:8000 {
+			# Send SSE events as soon as they are written, without buffering.
+			flush_interval -1
+			header_up -X-Kitzur-Proxy
+		}
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+}

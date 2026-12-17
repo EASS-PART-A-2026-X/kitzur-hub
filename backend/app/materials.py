@@ -10,8 +10,7 @@ from dataclasses import dataclass
 from io import BytesIO
 from pathlib import PurePath
 
-from pypdf import PdfReader
-from pypdf.errors import PdfReadError
+from pypdf import PasswordType, PdfReader
 
 from app import messages
 
@@ -99,11 +98,18 @@ def extract_pdf(data: bytes) -> ExtractedText:
     """
     try:
         reader = PdfReader(BytesIO(data))
-        if reader.is_encrypted:
+        # Many syllabi carry only an owner password (no printing or copying) and open with
+        # an empty user password, so only a PDF that really needs a password is refused.
+        if reader.is_encrypted and reader.decrypt("") == PasswordType.NOT_DECRYPTED:
             raise MaterialError(messages.PDF_PASSWORD)
         pages = [normalize_page(page.extract_text() or "") for page in reader.pages]
         image_count = sum(len(page.images) for page in reader.pages)
-    except PdfReadError as exc:
+    except MaterialError:
+        raise
+    except Exception as exc:
+        # pypdf parses untrusted bytes and a damaged file can fail with almost any error
+        # (KeyError, ValueError, RecursionError and more), not only PdfReadError. Each one
+        # means the same to the user: this file cannot be read, a 422 and not a 500.
         raise MaterialError(messages.PDF_UNREADABLE.format(reason=exc)) from None
     text = "\n\n".join(page for page in pages if page)
     if len(text.replace(" ", "")) < MIN_TEXT_CHARS_PER_PAGE * max(len(pages), 1):

@@ -296,4 +296,5 @@ export const ROUTES = {
     `/courses/${courseId}/lectures/${lectureId}?${SEARCH_PARAMS.segment}=${segIndex}`,
   mockExamAttempt: (courseId: number, examId: number, attemptId: number) =>
     `/courses/${courseId}/exams/${examId}/attempts/${attemptId}`,
+  zoomImport: "/import/zoom",
 } as const;

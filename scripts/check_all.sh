@@ -113,6 +113,7 @@ repo() {
   step . "python standards (messages, typed dicts)" "${py[@]}" scripts/check_python_standards.py
   step . "suppressions have reasons and fit the budget" "${py[@]}" scripts/check_suppressions.py
   step . "docs name code that exists" "${py[@]}" scripts/check_doc_refs.py
+  step . "agent instructions fit budgets and name their enforcers" "${py[@]}" scripts/check_agent_config.py
   step backend "ruff on scripts/ and hooks" uv run ruff check ../scripts ../.claude/hooks
   step backend "ruff format on scripts/ and hooks" uv run ruff format --check ../scripts ../.claude/hooks
   step backend "tests of scripts/" uv run pytest ../scripts/tests -p no:cacheprovider -W error

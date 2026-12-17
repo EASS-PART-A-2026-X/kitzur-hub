@@ -27,20 +27,29 @@ Read the folder `AGENTS.md` only for services you touch.
 
 ## Hard rules
 1. Clean, minimal code. No filler comments, no speculative abstractions, no unused exports or props.
+   <!-- enforced-by: manual: judgment, checked in /review -->
 2. No em dashes anywhere (code, comments, docs, commit messages). Use a colon, comma or hyphen.
+   <!-- enforced-by: scripts/check_no_em_dash.py, scripts/hooks/commit-msg -->
 3. Every function, method, component and module has a short docstring (Google style in Python,
    JSDoc in TypeScript). Ruff rule set `D` enforces it in Python.
+   <!-- enforced-by: backend/pyproject.toml; manual: Ruff D covers Python, JSDoc in TypeScript is not checked -->
 4. Complex logic gets a short developer note explaining WHY, not what.
+   <!-- enforced-by: manual: judgment, checked in /review -->
 5. Anything not already in `docs/decisions.md` or `docs/plan.md` must be asked to the owner (Gitam) before implementing.
+   <!-- enforced-by: manual: judgment -->
 6. Tests never call a paid API or the network.
+   <!-- enforced-by: ai-service/tests/conftest.py; manual: it forces AI_MODEL=test, nothing blocks a socket -->
 7. Never commit secrets, real course PDFs or `.db` files. A real transcript is committed only after
    `backend/scripts/anonymize_transcript.py` (speaker roles, names in text, contact details).
    Raw files and the names list stay in `private/` (gitignored).
+   <!-- enforced-by: .gitignore; manual: it keeps .env, .db files and private/ out, nothing catches a committed PDF or secret -->
 8. Never claim a check you did not run. If something could not be verified (for example a Docker
    build without registry access), say so in the stage summary.
+   <!-- enforced-by: manual: judgment -->
 9. No AI attribution anywhere in Git: no co-author lines, session links or "generated with" footers in
    commits or PRs. The `commit-msg` hook rejects them (enable once per clone:
    `git config core.hooksPath scripts/hooks`).
+   <!-- enforced-by: scripts/hooks/commit-msg; manual: PR text is not checked -->
 10. Standards belong to the owner. An agent never relaxes, narrows or reinterprets a rule in this
     file, a lint config, a Biome plugin, a check script or the suppression budget, and never declares
     an exception on its own ("local unions may stay literals", "tests are exempt", "this cast is
@@ -48,9 +57,11 @@ Read the folder `AGENTS.md` only for services you touch.
     the options. Until he answers, the code follows the rule. Edits to gate files, to these Hard rules
     or the Code standards, and every new suppression go through the owner's permission prompt (the
     PreToolUse hook in `.claude/hooks/guard_tool_use.py` asks).
+    <!-- enforced-by: .claude/hooks/guard_tool_use.py -->
 11. "Done" means `scripts/check_all.sh` passed, run exactly as written (plus `scripts/check_all.sh e2e`
     when `frontend/` changed). A different command (`tsc -p`, one test file, `uvx ...`) is not a
     check. The stage summary quotes the script's last line.
+    <!-- enforced-by: .claude/hooks/stop_check.py, .claude/hooks/guard_tool_use.py -->
 
 ## Code standards (all services, no exceptions)
 Set by the owner after the 2026-12-13 review (`docs/reviews/2026-12-13-code-review.md`).
@@ -61,29 +72,41 @@ Code that breaks one of these is not done, even when tests pass.
    once. Python: `StrEnum` or a module constant. TypeScript: the generated schema type, or a
    constant in `config/constants.ts`. Comparing against a bare literal (`== "done"`,
    `status === "queued"`) is a bug.
+   <!-- enforced-by: frontend/biome-plugins/no-string-compare.grit, frontend/biome-plugins/no-string-case.grit, frontend/biome-plugins/no-http-method-literal.grit, backend/pyproject.toml, scripts/check_python_standards.py; manual: catches literals in comparisons and exception texts, not every named string -->
 2. **No magic numbers.** Limits, timeouts, sizes, retries, ratios and thresholds are named
    constants with a one-line why. Only `0`, `1`, `-1` may appear bare. CSS uses tokens from
    `tokens.css` or the Mantine theme, not raw `px`.
+   <!-- enforced-by: frontend/biome.json, frontend/biome-plugins/no-raw-px.grit, frontend/biome-plugins/no-raw-z-index.grit, backend/pyproject.toml; manual: Ruff PLR2004 sees numbers in comparisons only -->
 3. **One source of truth per contract.** A value or schema shared by two services or by backend
    and frontend is defined once and generated or imported on the other side. A hand copy with a
    "mirrors X" comment is only allowed with a test that fails on drift.
+   <!-- enforced-by: scripts/tests/test_single_source.py, scripts/check_all.sh; manual: a new hand copy needs its own drift test -->
 4. **Typed data, not dicts.** JSON columns, job input and result, event data and HTTP payloads are
    Pydantic models (Python) or generated types (TypeScript). No `dict[str, Any]` across a module
    boundary, no `as` casts to silence the compiler (write a type guard).
+   <!-- enforced-by: backend/pyproject.toml, scripts/check_python_standards.py, frontend/biome.json -->
 5. **Store values, not display text.** Enums and database values are stable English identifiers;
    every label lives in `i18n/locales/he.ts`.
+   <!-- enforced-by: manual: checked in /review -->
 6. **Small files, one job each.** Source files at most 300 lines, React component files at most
    200, test files at most 400. One exported React component per file. When a file mixes concerns
    (settings, prompts, models, logic), split it before adding to it.
+   <!-- enforced-by: scripts/check_file_length.py, frontend/biome.json; manual: one component per file and one job per file -->
 7. **Prompts and canned texts live in a prompts module**, never inline in agent or endpoint code.
+   <!-- enforced-by: scripts/check_python_standards.py; manual: it catches exception texts, not prompts -->
 8. **No `assert` in application code.** Raise a typed exception or make the type non-optional.
+   <!-- enforced-by: backend/pyproject.toml -->
 9. **No copy-paste.** Logic repeated in two places becomes one function, dependency or exception
    handler (for example the AI health check and the `QueueFull` to 429 mapping).
+   <!-- enforced-by: manual: checked in /review -->
 10. **Consistent HTTP layer.** `fastapi.status` constants, never raw status integers; error messages
     come from one errors module.
+    <!-- enforced-by: scripts/check_python_standards.py; manual: raw status integers are not checked -->
 11. **Settings in one place.** Each service reads its environment through one settings class, not
     `os.getenv` scattered across modules.
+    <!-- enforced-by: manual: checked in /review -->
 12. **No inline styles** in React (`style={{...}}`): use a CSS class or Mantine props.
+    <!-- enforced-by: frontend/biome.json, frontend/biome-plugins/no-inline-style-props.grit -->
 
 ## Workflow, git and PRs
 - **Context hygiene:** run targeted tests while iterating; run `/review` and `/finish-stage` in a

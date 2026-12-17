@@ -27,6 +27,8 @@ def test_upload_pdf(client: TestClient, course_id: int) -> None:
     assert "text" not in body
     detail = client.get(f"/materials/{body['id']}").json()
     assert detail["text"] == "Week 1: HTTP\nWeek 2: Persistence"
+    # Read back from SQLite, the timestamp must still say it is UTC, or browsers shift it.
+    assert detail["created_at"].endswith("Z")
 
 
 def test_duplicate_text_is_409_even_with_another_name(client: TestClient, course_id: int) -> None:
