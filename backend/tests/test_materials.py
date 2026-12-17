@@ -79,9 +79,15 @@ def test_unusable_pdfs(data: bytes, message: str) -> None:
         extract_material("exam.pdf", data)
 
 
-def test_owner_password_only_pdf_is_read() -> None:
-    """A PDF locked only against editing opens with an empty password, so its text is kept."""
-    pdf = encrypt(make_pdf([SYLLABUS_LINES]), password="", owner_password="owner-only")
+@pytest.mark.parametrize("algorithm", [None, "AES-128", "AES-256"])
+def test_owner_password_only_pdf_is_read(algorithm: str | None) -> None:
+    """A PDF locked only against editing opens with an empty password, so its text is kept.
+
+    AES is the Acrobat default and needs pypdf's crypto extra; RC4 is pypdf's own default.
+    """
+    pdf = encrypt(
+        make_pdf([SYLLABUS_LINES]), password="", owner_password="owner-only", algorithm=algorithm
+    )
     assert extract_material("syllabus.pdf", pdf).text.startswith("Week 1: HTTP and FastAPI")
 
 

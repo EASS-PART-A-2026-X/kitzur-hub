@@ -85,7 +85,7 @@ def agent_files(root: Path) -> list[str]:
         text=True,
         check=True,
         cwd=root,
-    ).stdout.split()
+    ).stdout.splitlines()
     names = (AGENTS, CLAUDE)
     dirs = tuple(BUDGETS)
     return sorted(

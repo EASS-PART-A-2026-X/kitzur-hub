@@ -39,7 +39,7 @@ grep -q '^PROXY_SECRET=.\+' .env || set_env PROXY_SECRET "$(openssl rand -hex 32
 
 # 5. Daily database backup at 03:30 UTC, keeping the last 7.
 sudo tee /etc/cron.d/kitzur-backup >/dev/null <<CRON
-30 3 * * * root cd $REPO_DIR && bash deploy/azure/backup.sh >> /var/log/kitzur-backup.log 2>&1
+30 3 * * * root cd "$REPO_DIR" && bash deploy/azure/backup.sh >> /var/log/kitzur-backup.log 2>&1
 CRON
 
 echo

@@ -76,7 +76,7 @@ def checks_for(rel: str) -> list[str]:
         failures.append(run(ROOT / FRONTEND, str(biome), "check", str(path)))
     if rel in DOCS:
         failures.append(run(ROOT, "python3", "scripts/check_doc_refs.py", rel))
-    if rel.endswith(AGENT_FILES) or rel.startswith(AGENT_DIRS):
+    if rel.rsplit("/", 1)[-1] in AGENT_FILES or rel.startswith(AGENT_DIRS):
         failures.append(run(ROOT, "python3", "scripts/check_agent_config.py"))
     text = path.read_text(encoding="utf-8", errors="ignore") if path.is_file() else ""
     lines = text.splitlines()

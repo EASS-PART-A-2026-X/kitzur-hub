@@ -35,8 +35,18 @@ function isZoomLine(value: unknown): value is ZoomLine {
  */
 function isZoomTranscript(value: unknown): value is ZoomTranscript {
   if (!isRecord(value) || !isRecord(value.result) || !isRecord(value.result.meet)) return false;
-  const lines = value.result.transcriptList;
-  return Array.isArray(lines) && lines.length > 0 && lines.every(isZoomLine);
+  const { meet, duration, transcriptList: lines } = value.result;
+  // The fragment can come from any page, so every field the import page renders is type-checked.
+  const optional = (field: unknown, type: "string" | "number") =>
+    field === undefined || typeof field === type;
+  return (
+    optional(meet.topic, "string") &&
+    optional(meet.meetingStartTimeStr, "string") &&
+    optional(duration, "number") &&
+    Array.isArray(lines) &&
+    lines.length > 0 &&
+    lines.every(isZoomLine)
+  );
 }
 
 /**

@@ -108,7 +108,12 @@ export async function captureZoomTranscript(config: CaptureConfig, page: ZoomPag
   }
   if (!fileId) return fail(messages.noId);
 
-  const path = handoff.INFO_PATH + encodeURIComponent(decodeURIComponent(fileId));
+  let path = "";
+  try {
+    path = handoff.INFO_PATH + encodeURIComponent(decodeURIComponent(fileId));
+  } catch {
+    return fail(messages.noId);
+  }
   let info: unknown = null;
   try {
     const response = await page.fetch(new URL(path, page.location.href).href, {
@@ -141,19 +146,24 @@ export async function captureZoomTranscript(config: CaptureConfig, page: ZoomPag
     },
   };
 
-  const input = new TextEncoder().encode(JSON.stringify(slim));
-  const compressed = new ReadableStream<BufferSource>({
-    start(controller) {
-      controller.enqueue(input);
-      controller.close();
-    },
-  }).pipeThrough(new CompressionStream(handoff.COMPRESSION));
-  const bytes = new Uint8Array(await new Response(compressed).arrayBuffer());
-  let binary = "";
-  for (let start = 0; start < bytes.length; start += handoff.BASE64_CHUNK) {
-    binary += String.fromCharCode(...bytes.subarray(start, start + handoff.BASE64_CHUNK));
+  let encoded = "";
+  try {
+    const input = new TextEncoder().encode(JSON.stringify(slim));
+    const compressed = new ReadableStream<BufferSource>({
+      start(controller) {
+        controller.enqueue(input);
+        controller.close();
+      },
+    }).pipeThrough(new CompressionStream(handoff.COMPRESSION));
+    const bytes = new Uint8Array(await new Response(compressed).arrayBuffer());
+    let binary = "";
+    for (let start = 0; start < bytes.length; start += handoff.BASE64_CHUNK) {
+      binary += String.fromCharCode(...bytes.subarray(start, start + handoff.BASE64_CHUNK));
+    }
+    encoded = btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  } catch {
+    return fail(messages.failed);
   }
-  const encoded = btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
   const target = `${config.hubUrl}#${handoff.PREFIX}${encoded}`;
   if (target.length > handoff.MAX_URL_CHARS) return fail(messages.tooLong);
   if (tab) tab.location.href = target;

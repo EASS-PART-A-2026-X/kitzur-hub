@@ -9,7 +9,7 @@ dependencies = [
     "httpx>=0.28.1",
     "kitzur-contracts>=0.1.0",
     "pydantic-settings>=2.16.1",
-    "pypdf>=6.21.4",
+    "pypdf[crypto]>=6.21.4",
     "sqlmodel>=0.0.48",
 ]
 

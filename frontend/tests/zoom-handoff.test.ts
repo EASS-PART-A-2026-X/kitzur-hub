@@ -79,6 +79,27 @@ describe("Zoom handoff decoder", () => {
     expect(await decodeHandoff(fragment)).toBeNull();
   });
 
+  it.each([{ topic: { a: 1 } }, { topic: 7 }, { meetingStartTimeStr: [] }])(
+    "rejects a transcript whose meeting fields have the wrong type: %j",
+    async (meet) => {
+      const json = JSON.stringify({
+        result: { meet, transcriptList: [{ ts: "00:00:01", text: "x" }] },
+      });
+      const gzip = new ReadableStream<BufferSource>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(json));
+          controller.close();
+        },
+      }).pipeThrough(new CompressionStream(ZOOM_HANDOFF.COMPRESSION));
+      const bytes = new Uint8Array(await new Response(gzip).arrayBuffer());
+      const base64url = btoa(String.fromCharCode(...bytes))
+        .replaceAll("+", "-")
+        .replaceAll("/", "_")
+        .replace(/=+$/, "");
+      expect(await decodeHandoff(`#${ZOOM_HANDOFF.PREFIX}${base64url}`)).toBeNull();
+    },
+  );
+
   it("names the uploaded file after the topic, in a format the import endpoint accepts", () => {
     const line = { ts: "00:00:01", text: "שלום" };
     const named = transcriptFile({

@@ -65,19 +65,25 @@ def make_pdf(pages: list[list[str]], *, image: bool = False) -> bytes:
     return out.getvalue()
 
 
-def encrypt(pdf: bytes, password: str = "secret", owner_password: str | None = None) -> bytes:
+def encrypt(
+    pdf: bytes,
+    password: str = "secret",
+    owner_password: str | None = None,
+    algorithm: str | None = None,
+) -> bytes:
     """Return a password-protected copy of a PDF.
 
     Args:
         pdf: Source PDF bytes.
         password: User password to set. An empty one leaves the file readable by anyone.
         owner_password: Owner password; pypdf reuses the user password when it is None.
+        algorithm: pypdf encryption algorithm such as "AES-256"; None keeps pypdf's RC4 default.
 
     Returns:
         Encrypted PDF bytes.
     """
     writer = PdfWriter(clone_from=PdfReader(BytesIO(pdf)))
-    writer.encrypt(password, owner_password)
+    writer.encrypt(password, owner_password, algorithm=algorithm)
     out = BytesIO()
     writer.write(out)
     return out.getvalue()
