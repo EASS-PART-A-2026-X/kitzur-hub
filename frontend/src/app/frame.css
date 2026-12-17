@@ -12,6 +12,7 @@
 .kh-content {
   flex: 999 1 var(--kh-main-min);
   min-inline-size: 0;
+  max-inline-size: var(--kh-page-max);
   background: var(--kh-surface);
   border-radius: var(--kh-radius);
   padding-block: var(--kh-space-40) var(--kh-space-48);
@@ -64,6 +65,12 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
+}
+
+/* Full text colour and the larger icon size, so the card reads as a control that opens a list. */
+.kh-switcher-chevron {
+  flex-shrink: 0;
+  color: var(--kh-text);
 }
 
 .kh-switcher-code {
