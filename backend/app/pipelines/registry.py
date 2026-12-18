@@ -1,7 +1,8 @@
 """Pipeline types: the runtime context, the result, and typed failures."""
 
+import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
 
 from sqlalchemy import Engine
@@ -61,9 +62,17 @@ class PipelineResult(Completion):
     )
 
 
+class CallStopped(Exception):
+    """A call of a job stopped early because another call of the same job already failed."""
+
+
 @dataclass(frozen=True)
 class Context:
-    """Execution context passed to each pipeline run."""
+    """Execution context passed to each pipeline run.
+
+    ``stop`` is set when one of the job's parallel calls fails; every other call then stops at
+    its next event, so a job that will fail anyway stops paying for AI calls.
+    """
 
     engine: Engine
     lease: Lease
@@ -71,9 +80,13 @@ class Context:
     settings: QueueSettings
     clock: Clock
     timeout_seconds: int
+    stop: threading.Event = field(default_factory=threading.Event)
 
     def event(self, data: JobEventData) -> None:
         """Enforce the per-job timeout, renew the lease, and append a progress event.
+
+        Safe to call from several threads: the lease ``UPDATE`` runs first and takes SQLite's
+        write lock, so the next sequence number is read by one writer at a time.
 
         Args:
             data: The event and its measured facts.
@@ -82,7 +95,10 @@ class Context:
             JobError: Non-retryable timeout error if elapsed time exceeds
                 ``timeout_seconds``.
             LeaseLost: If the worker's lease is no longer active.
+            CallStopped: Another call of this job already failed.
         """
+        if self.stop.is_set():
+            raise CallStopped
         if self.clock() > self.lease.started_at + timedelta(seconds=self.timeout_seconds):
             raise JobError(FailureReason.TIMEOUT, messages.JOB_TIMED_OUT, retryable=False)
         record_event(self.engine, self.lease, data, self.settings, self.clock)

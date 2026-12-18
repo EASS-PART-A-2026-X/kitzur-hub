@@ -1,6 +1,40 @@
 /* Night Studio design tokens. theme.ts mirrors the colours as hex, because Mantine computes
    contrast and variants from real colour values, not from CSS variables. */
-:root {
+
+/* Light scheme (the default). The accent is a darker gold here: the yellow of the dark scheme is
+   unreadable as text or a thin line on a white surface. */
+:root,
+:root[data-mantine-color-scheme="light"] {
+  --kh-ground: #f4f2ed;
+  --kh-surface: #ffffff;
+  --kh-raised: #ebe7df;
+  --kh-line: #d9d4ca;
+  --kh-text: #1b1c1f;
+  --kh-muted: #625f59;
+  --kh-accent: #7a6000;
+  --kh-error: #c2412f;
+  --kh-ok: #2f7d43;
+  --kh-accent-soft: rgba(122, 96, 0, 0.1);
+  --kh-error-soft: rgba(194, 65, 47, 0.08);
+  /* Backdrop behind the loader's readout, so the figures stay readable over the wave. */
+  --kh-scrim: rgba(255, 255, 255, 0.72);
+  /* Lecture loader wave: a deeper gold, since pale yellow vanishes on the light ground. */
+  --kh-wave-front: rgba(214, 178, 24, 0.85);
+  --kh-wave-back: rgba(166, 143, 43, 0.42);
+  --kh-wave-done: rgba(214, 178, 24, 0.24);
+  --kh-wave-glow: rgba(214, 178, 24, 0.2);
+  --kh-ll-sheen: rgba(255, 255, 255, 0.4);
+  --kh-ll-glow-strong: rgba(214, 178, 24, 0.38);
+  /* Loader radar scope and strip, and the summary card's softer text. */
+  --kh-scope-line: rgba(166, 128, 10, 0.5);
+  --kh-scope-faint: rgba(166, 128, 10, 0.18);
+  --kh-scope-beam: rgba(214, 178, 24, 0.55);
+  --kh-strip-candidate: #b5b0a5;
+  --kh-sum-soft-text: #3a3a3e;
+  --kh-on-accent: #ffffff;
+}
+
+:root[data-mantine-color-scheme="dark"] {
   --kh-ground: #131416;
   --kh-surface: #1b1c1f;
   --kh-raised: #2a2b2f;
@@ -10,6 +44,26 @@
   --kh-accent: #f2d94e;
   --kh-error: #ff7a6b;
   --kh-ok: #8fcf9a;
+  --kh-accent-soft: rgba(242, 217, 78, 0.1);
+  --kh-error-soft: rgba(255, 122, 107, 0.1);
+  --kh-scrim: rgba(19, 20, 22, 0.62);
+  /* Lecture loader wave: warm gold and amber. */
+  --kh-wave-front: rgba(242, 217, 78, 0.88);
+  --kh-wave-back: rgba(217, 166, 46, 0.42);
+  --kh-wave-done: rgba(242, 217, 78, 0.22);
+  --kh-wave-glow: rgba(242, 217, 78, 0.18);
+  --kh-ll-sheen: rgba(255, 244, 196, 0.16);
+  --kh-ll-glow-strong: rgba(242, 217, 78, 0.38);
+  /* Loader radar scope and strip, and the summary card's softer text. */
+  --kh-scope-line: rgba(242, 217, 78, 0.45);
+  --kh-scope-faint: rgba(242, 217, 78, 0.18);
+  --kh-scope-beam: rgba(242, 217, 78, 0.55);
+  --kh-strip-candidate: #5b5a52;
+  --kh-sum-soft-text: #d9d4cb;
+  --kh-on-accent: #131416;
+}
+
+:root {
   --kh-font-quote: "Frank Ruhl Libre", serif;
   --kh-font-ui: "IBM Plex Sans Hebrew", sans-serif;
   --kh-font-mono: "IBM Plex Mono", monospace;
@@ -53,16 +107,18 @@
   --kh-main-min: 560px;
   --kh-sidebar-basis: 240px;
   --kh-sidebar-max: 280px;
-  /* Wide screens: prose stops at a readable line length; dashboard rail sits beside main. */
+  /* Collapsed sidebar: one icon plus its padding. */
+  --kh-rail-width: 64px;
+  --kh-logo-height: 32px;
+  /* Wide screens: the content panel stops growing here, and prose stops at a readable line length. */
   --kh-page-max: 1100px;
   --kh-measure: 70ch;
-  --kh-rail-width: 300px;
+  --kh-cal-rail-width: 300px;
   --kh-card-radius: 10px;
   --kh-badge-min: 20px;
   --kh-stat-min: 150px;
   --kh-tool-min: 140px;
   --kh-course-button-min: 56px;
-  --kh-index-column: 28px;
   --kh-time-column: 70px;
 
   /* Exam template editor: short number and label inputs, and the narrowest wide field. */
@@ -81,22 +137,30 @@
   --kh-graph-weight-font: 4.5px;
   --kh-string-cell: 28px;
 
-  /* Lecture analysis liquid-wave loader (Night Studio warm gold/amber wave tokens). */
-  --kh-wave-front: rgba(242, 217, 78, 0.88);
-  --kh-wave-back: rgba(217, 166, 46, 0.42);
-  --kh-wave-done: rgba(242, 217, 78, 0.22);
-  --kh-wave-glow: rgba(242, 217, 78, 0.18);
-  --kh-vessel-size: 108px;
-  --kh-vessel-size-sm: 88px;
-  --kh-vessel-radius: 22px;
+  /* Lecture analysis liquid-wave loader sizes (its colours sit in the scheme blocks above). */
   --kh-step-dot: 10px;
   --kh-loader-radius: 10px;
-  --kh-ll-sheen: rgba(255, 244, 196, 0.16);
-  --kh-ll-glow-strong: rgba(242, 217, 78, 0.38);
-  --kh-ll-badge: 44px;
-  --kh-ll-badge-icon: 22px;
-  --kh-ll-deck-inline: 52px;
-  --kh-ll-deck-block: 68px;
+  /* Lecture analysis loader lanes (stage 3.10d). */
+  --kh-lane-icon: 64px;
+  --kh-lane-text: 150px;
+  --kh-scope: 60px;
+  --kh-strip-height: 30px;
+  --kh-vessel-size: 64px;
+  --kh-vessel-size-sm: 48px;
+  --kh-vessel-radius: 10px;
+  --kh-readpage-inline: 44px;
+  --kh-readpage-block: 56px;
+  --kh-readpage-read: 10px;
+  --kh-deck-inline: 52px;
+  --kh-deck-block: 56px;
+  --kh-deck-card-inline: 38px;
+  --kh-deck-card-block: 50px;
+  --kh-mini-inline: 22px;
+  --kh-mini-block: 30px;
+  --kh-dep-dot: 6px;
+  /* Summary topic cards. */
+  --kh-sum-key: 96px;
+  --kh-sum-term: 160px;
 
   /* Flashcard practice UI: elevated card surface and option letter badge. */
   --kh-flashcard-radius: 12px;
@@ -104,36 +168,20 @@
   --kh-flashcard-max: 720px;
   --kh-letter-badge: 28px;
   --kh-border-3: 3px;
-  --kh-accent-soft: rgba(242, 217, 78, 0.1);
-  --kh-error-soft: rgba(255, 122, 107, 0.1);
   /* Zoom import page: narrowest step card before the two steps stack. */
   --kh-step-min: 280px;
-
   /* Calendar: the course rail's widest size, a day circle, the wide Control Center calendar,
-     a pill badge and the ink on a gold fill. */
+     and a pill badge. */
   --kh-rail-max: 340px;
   --kh-cal-day: 34px;
   --kh-cal-wide-max: 760px;
   --kh-pill-radius: 999px;
-  --kh-on-accent: #131416;
   /* Control Center: narrowest course card before the grid drops a column. */
   --kh-course-card-min: 220px;
-}
-
-/* White mode: the same roles on a light ground. The gold darkens so it still reads on white. */
-[data-mantine-color-scheme="light"] {
-  --kh-ground: #f4f2ee;
-  --kh-surface: #ffffff;
-  --kh-raised: #e9e6e0;
-  --kh-line: #d3cfc7;
-  --kh-text: #1b1c1f;
-  --kh-muted: #5e5b55;
-  --kh-accent: #8a6a00;
-  --kh-error: #b3261e;
-  --kh-ok: #2e7d4f;
-  --kh-on-accent: #ffffff;
-  --kh-accent-soft: rgba(138, 106, 0, 0.1);
-  --kh-error-soft: rgba(179, 38, 30, 0.1);
+  /* Lectures page: narrowest card before the grid drops a column. */
+  --kh-lecture-card-min: 220px;
+  /* Tasks page: the list and its controls stay this wide, centered, so nothing drifts to the edge. */
+  --kh-page-narrow: 760px;
 }
 
 body {

@@ -11,6 +11,7 @@ import { DeskPage } from "../pages/DeskPage";
 import { ExamsPage } from "../pages/ExamsPage";
 import { HomePage } from "../pages/HomePage";
 import { LecturePage } from "../pages/LecturePage";
+import { LecturesPage } from "../pages/LecturesPage";
 import { MaterialsPage } from "../pages/MaterialsPage";
 import { MockExamAttemptPage } from "../pages/MockExamAttemptPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
@@ -52,6 +53,7 @@ export const routes: RouteObject[] = [
             path: section,
             element: SECTION_PAGES[section],
           })),
+          { path: ROUTE_PATTERNS.lectures, element: <LecturesPage /> },
           { path: ROUTE_PATTERNS.lecture, element: <LecturePage /> },
           { path: ROUTE_PATTERNS.mockExamAttempt, element: <MockExamAttemptPage /> },
           { path: "*", element: <NotFoundPage /> },

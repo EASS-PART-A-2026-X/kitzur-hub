@@ -1,10 +1,10 @@
 /**
- * Mantine theme: the Night Studio system (dark only, one yellow accent, 4px corners, no shadows).
- * Colours mirror `tokens.css`.
+ * Mantine theme: the Night Studio system (light and dark, one yellow accent, 4px corners, no
+ * shadows). Colours mirror `tokens.css`.
  */
-import { createTheme, type MantineColorsTuple } from "@mantine/core";
+import { type CSSVariablesResolver, createTheme, type MantineColorsTuple } from "@mantine/core";
 
-/** Yellow accent; shade 6 is the token `--kh-accent`. */
+/** Yellow accent; shade 6 is the dark scheme's `--kh-accent` and the filled-button colour in both. */
 const accent: MantineColorsTuple = [
   "#FEFBE6",
   "#FCF5C4",
@@ -33,12 +33,27 @@ const dark: MantineColorsTuple = [
   "#08090A",
 ];
 
+// Mantine's light scheme reads gray: 0-1 light fills, 2-4 borders, 6-7 dimmed text. Mapped onto
+// the light tokens the same way as dark above.
+const gray: MantineColorsTuple = [
+  "#F9F8F5",
+  "#F4F2ED",
+  "#EBE7DF",
+  "#D9D4CA",
+  "#C4BEB2",
+  "#A39E94",
+  "#7D7970",
+  "#625F59",
+  "#45433F",
+  "#2A2928",
+];
+
 // Mantine reads the radius from the design tokens, so tokens.css stays the one place for sizes.
 const radius = "var(--kh-radius)";
 const noShadow = { defaultProps: { shadow: undefined } };
 
 export const theme = createTheme({
-  colors: { accent, dark },
+  colors: { accent, dark, gray },
   primaryColor: "accent",
   primaryShade: 6,
   autoContrast: true,
@@ -57,4 +72,28 @@ export const theme = createTheme({
     Menu: noShadow,
     Popover: noShadow,
   },
+});
+
+/** Light-scheme `--kh-surface` and `--kh-accent` (tokens.css). */
+const LIGHT_SURFACE = "#FFFFFF";
+const LIGHT_ACCENT_TEXT = "#7A6000";
+
+/**
+ * Light-scheme Mantine variables. Mantine paints bodies, default buttons, links and accent text
+ * from `theme.white` and accent shade 6; both are tuned for the dark scheme (a beige page, yellow
+ * text on white), so the light scheme takes the light tokens instead.
+ *
+ * @returns Variables to merge over Mantine's defaults.
+ */
+export const cssVariablesResolver: CSSVariablesResolver = () => ({
+  variables: {},
+  light: {
+    "--mantine-color-body": LIGHT_SURFACE,
+    "--mantine-color-default": LIGHT_SURFACE,
+    "--mantine-color-anchor": LIGHT_ACCENT_TEXT,
+    "--mantine-color-accent-text": LIGHT_ACCENT_TEXT,
+    "--mantine-color-accent-light-color": LIGHT_ACCENT_TEXT,
+    "--mantine-color-accent-outline": LIGHT_ACCENT_TEXT,
+  },
+  dark: {},
 });

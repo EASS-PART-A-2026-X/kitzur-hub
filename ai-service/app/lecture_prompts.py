@@ -5,14 +5,14 @@ instructions, the prompt and the grounding validator all speak about the same nu
 """
 
 from kitzur_contracts.enums import RadarSignalKind, TaskKind
-from kitzur_contracts.lecture_analysis import LectureSummaryDraft, RadarHitDraft
+from kitzur_contracts.lecture_analysis import RadarHitDraft
 from kitzur_contracts.lecture_stream import (
-    LectureSummaryRequest,
     LectureTasksRequest,
     PracticeCardsRequest,
     RadarClassifyRequest,
     TranscriptSegmentInput,
 )
+from kitzur_contracts.lecture_summary import CardSummarySection
 from kitzur_contracts.limits import (
     CHOICE_OPTIONS_MAX,
     CHOICE_OPTIONS_MIN,
@@ -21,8 +21,6 @@ from kitzur_contracts.limits import (
     LECTURE_CARDS_MIN,
     LECTURE_TASKS_MAX,
     QUOTE_MAX,
-    SUMMARY_BULLETS_MAX,
-    SUMMARY_SECTIONS_MAX,
 )
 from kitzur_contracts.messages import LIST_SEPARATOR
 from kitzur_contracts.questions import AnswerType
@@ -43,14 +41,13 @@ LECTURE_HEADER = "הרצאה: "
 LECTURE_DATE_HEADER = "תאריך ההרצאה: "
 SEGMENTS_SECTION = "מקטעי התמליל"
 WINDOWS_SECTION = "חלונות מועמדים"
-CHUNKS_SECTION = "סיכומי חלקי ההרצאה (JSON)"
-SUMMARY_SECTION = "סיכום ההרצאה (JSON)"
+SUMMARY_SECTION = "נושאי ההרצאה בקצרה (JSON)"
 RADAR_HITS_SECTION = RADAR_SECTION
 
 SEGMENT_LINE = "[segment_index={index} | {timestamp} | {speaker}] {text}"
 WINDOW_HEADER = "=== חלון {number} | מקטעים שנמצאו: {matched} ==="
 RADAR_HIT_LINE = '- segment_index={index} | {topic} | {kind} | "{quote}"'
-SUMMARIES = TypeAdapter(list[LectureSummaryDraft])
+CARD_SECTIONS = TypeAdapter(list[CardSummarySection])
 
 RADAR_KINDS = LIST_SEPARATOR.join(kind.value for kind in RadarSignalKind)
 TASK_KINDS = LIST_SEPARATOR.join(kind.value for kind in TaskKind)
@@ -72,18 +69,6 @@ RADAR_INSTRUCTIONS = (
     "ולא את הרמז; reason משפט עברי קצר; quote ציטוט מילולי מדויק מטקסט אותו מקטע (עד "
     f"{QUOTE_MAX} תווים), בלי ניסוח מחדש ובלי המצאה. hit אחד לכל רגע. אם אין רמזים "
     'אמיתיים החזירו {"hits": []}. החזירו JSON בלבד: {"hits": [...]}.'
-)
-
-SUMMARY_INSTRUCTIONS = (
-    "אתם כותבים סיכום עברי של הרצאה אוניברסיטאית: overview, פסקה קצרה על הרעיונות "
-    f"המרכזיים, ו-sections, ציר זמן של עד {SUMMARY_SECTIONS_MAX} נושאים לפי סדר ההרצאה. לכל "
-    f"section: title קצר, 1 עד {SUMMARY_BULLETS_MAX} bullets עם הנקודות החשובות (הגדרות, "
-    "משפטים, דוגמאות, אזהרות), segment_index של המקטע שבו הנושא מתחיל, ו-quote ציטוט "
-    f"מילולי מדויק מאותו מקטע (עד {QUOTE_MAX} תווים). כשיש '{SEGMENTS_SECTION}', השתמשו רק "
-    f"ב-segment_index שמופיעים שם. כשיש '{CHUNKS_SECTION}', אחדו את הסיכומים לסיכום אחד "
-    "רציף: מזגו נושאים שחוזרים, שמרו על סדר הזמנים, והעתיקו לכל section את ה-segment_index "
-    "ואת ה-quote של אחד מה-sections שמוזגו לתוכו, בדיוק כפי שהם. אל תמציאו מספרים "
-    'וציטוטים. החזירו JSON בלבד: {"overview": ..., "sections": [...]}.'
 )
 
 CARDS_INSTRUCTIONS = (
@@ -149,13 +134,28 @@ def segment_line(segment: TranscriptSegmentInput) -> str:
     )
 
 
-def _header(course_name: str, lecture_title: str) -> str:
-    """Format the course and lecture lines that open every lecture prompt."""
+def lecture_header(course_name: str, lecture_title: str) -> str:
+    """Format the course and lecture lines that open every lecture prompt.
+
+    Args:
+        course_name: The course name.
+        lecture_title: The lecture title.
+
+    Returns:
+        The two header lines.
+    """
     return f"{COURSE_HEADER}{course_name}\n{LECTURE_HEADER}{lecture_title}"
 
 
-def _segments_section(segments: list[TranscriptSegmentInput]) -> str:
-    """Format the transcript segments as one titled section."""
+def segments_section(segments: list[TranscriptSegmentInput]) -> str:
+    """Format the transcript segments as one titled section.
+
+    Args:
+        segments: The segments to show.
+
+    Returns:
+        The titled section with one line per segment.
+    """
     return section(SEGMENTS_SECTION, "\n".join(segment_line(s) for s in segments))
 
 
@@ -181,27 +181,10 @@ def radar_prompt(body: RadarClassifyRequest) -> str:
         for number, window in enumerate(body.candidates, start=1)
     ]
     blocks = [
-        _header(body.course_name, body.lecture_title),
+        lecture_header(body.course_name, body.lecture_title),
         section(WINDOWS_SECTION, SECTION_SEPARATOR.join(windows)),
     ]
     return SECTION_SEPARATOR.join(blocks)
-
-
-def summary_prompt(body: LectureSummaryRequest) -> str:
-    """Build the user prompt of a lecture summary, from segments or from chunk summaries.
-
-    Args:
-        body: The validated summary request (exactly one mode is set).
-
-    Returns:
-        The course and lecture lines, then the segments or the chunk summaries.
-    """
-    if body.segments:
-        content = _segments_section(body.segments)
-    else:
-        chunks = SUMMARIES.dump_json(body.chunk_summaries).decode()
-        content = section(CHUNKS_SECTION, chunks)
-    return SECTION_SEPARATOR.join([_header(body.course_name, body.lecture_title), content])
 
 
 def _radar_hit_line(hit: RadarHitDraft) -> str:
@@ -218,16 +201,17 @@ def cards_prompt(body: PracticeCardsRequest) -> str:
         body: The validated cards request.
 
     Returns:
-        The course and lecture lines, the summary, the radar hits when any, then the segments.
+        The course and lecture lines, the section gists, the radar hits when any, then the
+        segments.
     """
     blocks = [
-        _header(body.course_name, body.lecture_title),
-        section(SUMMARY_SECTION, body.summary.model_dump_json()),
+        lecture_header(body.course_name, body.lecture_title),
+        section(SUMMARY_SECTION, CARD_SECTIONS.dump_json(body.sections).decode()),
     ]
     if body.radar_hits:
         lines = "\n".join(_radar_hit_line(hit) for hit in body.radar_hits)
         blocks.append(section(RADAR_HITS_SECTION, lines))
-    blocks.append(_segments_section(body.segments))
+    blocks.append(segments_section(body.segments))
     return SECTION_SEPARATOR.join(blocks)
 
 
@@ -240,10 +224,10 @@ def tasks_prompt(body: LectureTasksRequest) -> str:
     Returns:
         Course, lecture, optional held-on date, and the candidate transcript segments.
     """
-    header = _header(body.course_name, body.lecture_title)
+    header = lecture_header(body.course_name, body.lecture_title)
     if body.held_on is not None:
         header = f"{header}\n{LECTURE_DATE_HEADER}{body.held_on.isoformat()}"
-    return SECTION_SEPARATOR.join([header, _segments_section(body.segments)])
+    return SECTION_SEPARATOR.join([header, segments_section(body.segments)])
 
 
 # The keyless offline model's radar cues: a cue in a candidate segment makes it a demo hit.
@@ -266,8 +250,5 @@ OFFLINE_TASK_CUES: dict[str, TaskKind] = {
     "בוחן": TaskKind.QUIZ,
 }
 OFFLINE_RADAR_REASON = "הדגמה ממצב לא מקוון: במקטע מופיע הרמז '{cue}'."
-OFFLINE_SUMMARY_OVERVIEW = "סיכום הדגמה ממצב לא מקוון של ההרצאה '{title}', ב-{count} נושאים."
-OFFLINE_MERGED_OVERVIEW = "סיכום הדגמה מאוחד ממצב לא מקוון של {count} חלקי ההרצאה '{title}'."
-OFFLINE_SECTION_TITLE = "נושא {number}"
 OFFLINE_CHOICE_PROMPT = "איזה מהמשפטים הבאים נאמר בהרצאה בזמן {timestamp}?"
 OFFLINE_CHOICE_EXPLANATION = "את המשפט הזה המרצה אמר בזמן {timestamp}."

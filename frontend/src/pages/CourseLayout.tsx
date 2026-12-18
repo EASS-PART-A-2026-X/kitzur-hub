@@ -14,10 +14,7 @@ import { API_ERROR_KIND, ROUTE_PATTERNS, SKELETON_ROWS } from "../config/constan
 import { useCalendar } from "../hooks/useCalendar";
 import { type CourseOutletContext, useCourseId } from "../hooks/useCourseRoute";
 import { useCourse, useCourses } from "../hooks/useCourses";
-import { useLectures } from "../hooks/useLectures";
 import { useLastCourse } from "../hooks/useLocalMemory";
-import { useTasks } from "../hooks/useTasks";
-import { openByDueDate } from "../lib/desk";
 import { NotFoundPage } from "./NotFoundPage";
 
 /**
@@ -84,19 +81,12 @@ function LoadedCourse({ courseId }: { courseId: number }) {
  */
 function CourseFrame({ course }: { course: Course }) {
   const courses = useCourses();
-  const lectures = useLectures(course.id);
-  const tasks = useTasks(course.id, null);
   const calendar = useCalendar(course.id);
   const onDesk = useMatch(ROUTE_PATTERNS.course) !== null;
   const context: CourseOutletContext = { course };
   return (
     <>
-      <CourseSidebar
-        course={course}
-        courses={courses.data ?? [course]}
-        lectures={lectures}
-        counts={{ tasks: openByDueDate(tasks.data ?? []).length }}
-      />
+      <CourseSidebar course={course} courses={courses.data ?? [course]} />
       <ContentPanel>
         {!onDesk && <CourseBreadcrumb course={course} />}
         <Outlet context={context} />

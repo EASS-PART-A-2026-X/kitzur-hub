@@ -1,7 +1,7 @@
 /**
- * Component tests for the lecture analysis loader: the icon rail and the per-phase stage panels.
+ * Component tests for the lecture analysis loader: four lanes that run at once.
  */
-import { cleanup, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ANSWER_MODE, JOB_EVENT_TYPE } from "../src/api/generated";
 import { LectureAnalysisLoader } from "../src/components/lecture/LectureAnalysisLoader";
@@ -9,115 +9,107 @@ import { LOADER_STATUS } from "../src/config/constants";
 import type { JobProgress, JobStep } from "../src/hooks/useJobEvents";
 import { renderWithProviders } from "./render";
 
-const MODEL = "test";
-
-/** Events up to the second of three summary chunks streaming. */
-const CHUNK_STEPS: JobStep[] = [
+/** The radar has scanned, two of three chunks are being written and the first is done. */
+const RUNNING_STEPS: JobStep[] = [
   { type: JOB_EVENT_TYPE.ATTEMPT_STARTED, attempt: 1 },
-  { type: JOB_EVENT_TYPE.RADAR_SCANNED, segments: 90, candidates: 4 },
-  { type: JOB_EVENT_TYPE.RADAR_CLASSIFIED, candidates: 4, hits: 2 },
-  { type: JOB_EVENT_TYPE.SUMMARY_PLAN_BUILT, total_chunks: 3, segments: 90 },
-  { type: JOB_EVENT_TYPE.AI_REQUEST_SENT, model: MODEL, mode: ANSWER_MODE.LECTURE_SUMMARY },
-  { type: JOB_EVENT_TYPE.CHARS_RECEIVED, chars: 900 },
+  {
+    type: JOB_EVENT_TYPE.RADAR_SCANNED,
+    segments: 90,
+    candidates: 4,
+    candidate_marks: [0.1, 0.4, 0.6, 0.9],
+  },
+  {
+    type: JOB_EVENT_TYPE.SUMMARY_PLAN_BUILT,
+    total_chunks: 3,
+    segments: 90,
+    chunk_starts: [0, 920, 3725],
+  },
+  { type: JOB_EVENT_TYPE.CHUNK_STARTED, index: 1, total: 3 },
+  { type: JOB_EVENT_TYPE.CHUNK_STARTED, index: 2, total: 3 },
   { type: JOB_EVENT_TYPE.CHUNK_SUMMARIZED, index: 1, total: 3 },
-  { type: JOB_EVENT_TYPE.AI_REQUEST_SENT, model: MODEL, mode: ANSWER_MODE.LECTURE_SUMMARY },
-  { type: JOB_EVENT_TYPE.CHARS_RECEIVED, chars: 600 },
 ];
 
-/** Events up to the final merge of all three chunks streaming. */
-const MERGE_STEPS: JobStep[] = [
-  ...CHUNK_STEPS,
+/** Every lane has finished. */
+const DONE_STEPS: JobStep[] = [
+  ...RUNNING_STEPS,
+  { type: JOB_EVENT_TYPE.RADAR_CLASSIFIED, candidates: 4, hits: 2, hit_marks: [0.4, 0.9] },
+  { type: JOB_EVENT_TYPE.CHUNK_STARTED, index: 3, total: 3 },
   { type: JOB_EVENT_TYPE.CHUNK_SUMMARIZED, index: 2, total: 3 },
   { type: JOB_EVENT_TYPE.CHUNK_SUMMARIZED, index: 3, total: 3 },
-  { type: JOB_EVENT_TYPE.AI_REQUEST_SENT, model: MODEL, mode: ANSWER_MODE.LECTURE_SUMMARY },
-  { type: JOB_EVENT_TYPE.CHARS_RECEIVED, chars: 350 },
-];
-
-/** Events up to the flashcards stream. */
-const CARDS_STEPS: JobStep[] = [
-  ...MERGE_STEPS,
-  { type: JOB_EVENT_TYPE.AI_REQUEST_SENT, model: MODEL, mode: ANSWER_MODE.LECTURE_CARDS },
-  { type: JOB_EVENT_TYPE.CHARS_RECEIVED, chars: 480 },
-];
-
-/** Events up to the tasks stream. */
-const TASKS_STEPS: JobStep[] = [
-  ...CARDS_STEPS,
-  { type: JOB_EVENT_TYPE.AI_REQUEST_SENT, model: MODEL, mode: ANSWER_MODE.LECTURE_TASKS },
-  { type: JOB_EVENT_TYPE.CHARS_RECEIVED, chars: 120 },
+  { type: JOB_EVENT_TYPE.TASKS_EXTRACTED, candidates: 2, tasks: 1 },
+  { type: JOB_EVENT_TYPE.AI_REQUEST_SENT, model: "test", mode: ANSWER_MODE.LECTURE_CARDS },
+  { type: JOB_EVENT_TYPE.SUMMARY_WRITTEN, sections: 7, terms: 4 },
+  { type: JOB_EVENT_TYPE.CARDS_WRITTEN, cards: 6 },
 ];
 
 /**
  * Render the loader for a list of measured job events.
  *
  * @param steps Events of the running job.
- * @returns The loader section element.
+ * @returns The loader's lanes, in display order.
  */
-function renderLoader(steps: JobStep[]): HTMLElement {
+function renderLanes(steps: JobStep[]): HTMLElement[] {
   const progress: JobProgress = { attempt: 1, steps };
   renderWithProviders(<LectureAnalysisLoader progress={progress} />);
-  return screen.getByTestId("job-progress");
-}
-
-/**
- * Return the rail steps in display order.
- *
- * @param loader The loader section.
- * @returns The step list items.
- */
-function railSteps(loader: HTMLElement): HTMLElement[] {
-  return within(loader)
+  const lanes = screen.getByRole("list", { name: "שלבי ניתוח ההרצאה" });
+  return within(lanes)
     .getAllByRole("listitem")
-    .filter((li) => li.classList.contains("kh-ll-step"));
+    .filter((item) => item.classList.contains("kh-lane"));
 }
 
 describe("LectureAnalysisLoader", () => {
-  it("marks the active step and shows stage icons, with checks on finished steps", () => {
-    const loader = renderLoader(CHUNK_STEPS);
-    const [radar, summary, cards, tasks] = railSteps(loader);
-    expect(radar).toHaveAttribute("data-status", LOADER_STATUS.DONE);
-    expect(radar.querySelector(".tabler-icon-check")).not.toBeNull();
+  it("runs the radar, summary and tasks lanes at once while the cards wait", () => {
+    const [radar, summary, tasks, cards] = renderLanes(RUNNING_STEPS);
+    expect(radar).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
+    expect(within(radar).getByText("בודק 4 רגעים חשודים")).toBeInTheDocument();
     expect(summary).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
-    expect(summary.querySelector(".tabler-icon-file-text")).not.toBeNull();
-    expect(cards.querySelector(".tabler-icon-cards")).not.toBeNull();
-    expect(tasks.querySelector(".tabler-icon-list-check")).not.toBeNull();
+    expect(tasks).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
+    expect(cards).toHaveAttribute("data-status", LOADER_STATUS.PENDING);
+    expect(within(cards).getByText("ממתין ל:")).toBeInTheDocument();
+    expect(screen.getByText("3 שלבים רצים במקביל")).toBeInTheDocument();
   });
 
-  it("shows the radar panel with the segment count first", () => {
-    const loader = renderLoader(CHUNK_STEPS.slice(0, 2));
-    expect(within(loader).getByText("מחפשים רמזים למבחן")).toBeInTheDocument();
-    expect(within(loader).getByText(/עוברים על 90 קטעים/)).toBeInTheDocument();
+  it("labels each summary vessel by where its part of the lecture starts", () => {
+    const [, summary] = renderLanes(RUNNING_STEPS);
+    expect(within(summary).getByText("חלקים: 1 / 3")).toBeInTheDocument();
+    expect(within(summary).getByRole("img", { name: "0:00: הושלם" })).toBeInTheDocument();
+    expect(within(summary).getByRole("img", { name: "15:20: נכתב" })).toBeInTheDocument();
+    expect(within(summary).getByRole("img", { name: "1:02:05: ממתין" })).toBeInTheDocument();
   });
 
-  it("shows the chunk grid, then the final summary writing panel while merging", () => {
-    const chunks = renderLoader(CHUNK_STEPS);
-    expect(within(chunks).getByText("התקדמות חלקי ההרצאה (1 מתוך 3)")).toBeInTheDocument();
-    expect(within(chunks).getByRole("img", { name: "חלק 1 - הושלם" })).toBeInTheDocument();
-    expect(within(chunks).queryByText("כותבים את הסיכום הסופי")).toBeNull();
-    cleanup();
-
-    const merge = renderLoader(MERGE_STEPS);
-    expect(within(merge).getByText("כותבים את הסיכום הסופי")).toBeInTheDocument();
-    const strip = within(merge).getByRole("list", { name: "חלקים שסוכמו" });
-    expect(within(strip).getAllByRole("listitem")).toHaveLength(3);
-    expect(within(merge).getByRole("img", { name: "סיכום סופי - 350 תווים" })).toBeInTheDocument();
-    expect(within(merge).queryByText(/התקדמות חלקי ההרצאה/)).toBeNull();
+  it("draws one strip tick per suspicious moment, then the hits once the radar is done", () => {
+    const [running] = renderLanes(RUNNING_STEPS);
+    const strip = within(running).getByRole("img", { name: "מיקום הרמזים בהרצאה" });
+    expect(strip.querySelectorAll(".kh-strip-candidate")).toHaveLength(4);
+    expect(strip.querySelectorAll(".kh-strip-hit")).toHaveLength(0);
   });
 
-  it("switches to the flashcards panel even though summary chunks exist", () => {
-    const loader = renderLoader(CARDS_STEPS);
-    expect(within(loader).getByText("יוצרים כרטיסיות תרגול")).toBeInTheDocument();
-    expect(within(loader).queryByText(/התקדמות חלקי ההרצאה/)).toBeNull();
-    expect(within(loader).queryByRole("img", { name: "חלק 1 - הושלם" })).toBeNull();
-    expect(railSteps(loader)[2]).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
+  it("shows every lane's result when the analysis is done", () => {
+    const [radar, summary, tasks, cards] = renderLanes(DONE_STEPS);
+    expect(within(radar).getByText("שני רמזים למבחן · נבדקו: 4")).toBeInTheDocument();
+    expect(radar.querySelectorAll(".kh-scope-blip")).toHaveLength(2);
+    expect(radar.querySelectorAll(".kh-strip-hit")).toHaveLength(2);
+    expect(within(summary).getByText("נושאים: 7 · מונחים: 4")).toBeInTheDocument();
+    expect(within(tasks).getByText("משימה אחת נוספה לרשימה")).toBeInTheDocument();
+    expect(within(cards).getByText("6 כרטיסיות מוכנות")).toBeInTheDocument();
+    const minis = within(cards).getByRole("list", { name: "כרטיסיות שנכתבו" });
+    expect(within(minis).getAllByRole("listitem")).toHaveLength(6);
+    expect(screen.getByText("שומרים את התוצאות...")).toBeInTheDocument();
   });
 
-  it("switches to the tasks panel in the last stage", () => {
-    const loader = renderLoader(TASKS_STEPS);
-    expect(within(loader).getByText("מחפשים משימות בהרצאה")).toBeInTheDocument();
-    expect(within(loader).queryByText("יוצרים כרטיסיות תרגול")).toBeNull();
-    const steps = railSteps(loader);
-    expect(steps[3]).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
-    expect(steps[2].querySelector(".tabler-icon-check")).not.toBeNull();
+  it("names the one lane still running and a lone hint in the singular", () => {
+    const steps: JobStep[] = [
+      ...DONE_STEPS.filter((step) => step.type !== JOB_EVENT_TYPE.CARDS_WRITTEN),
+      { type: JOB_EVENT_TYPE.RADAR_CLASSIFIED, candidates: 1, hits: 1, hit_marks: [0.4] },
+    ];
+    const [radar] = renderLanes(steps);
+    expect(within(radar).getByText("רמז אחד למבחן · נבדקו: 1")).toBeInTheDocument();
+    expect(screen.getByText("שלב אחד רץ")).toBeInTheDocument();
+  });
+
+  it("never shows a streamed character count", () => {
+    renderLanes([...RUNNING_STEPS, { type: JOB_EVENT_TYPE.CHARS_RECEIVED, chars: 900 }]);
+    expect(screen.queryByText(/900/)).toBeNull();
+    expect(screen.queryByText(/תווים/)).toBeNull();
   });
 });

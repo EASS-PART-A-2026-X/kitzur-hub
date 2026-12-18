@@ -182,15 +182,16 @@ test("a hand-built exam template saves, confirms and fits a phone screen", async
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("a summary timestamp opens the transcript on an accent-marked block", async ({ page }) => {
+test("a summary opens on its first topic and jumps to a marked block", async ({ page }) => {
   await page.goto("/");
   const side = page.getByRole("navigation", { name: "הקורס" });
   await page.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
-  await side.getByRole("link", { name: /שיעור 1: תכנות דינמי/ }).click();
+  await side.getByRole("link", { name: "הרצאות", exact: true }).click();
+  await page.getByRole("link", { name: /שיעור 1: תכנות דינמי/ }).click();
   const summary = page.getByRole("region", { name: "סיכום ההרצאה" });
-  const quote = summary.locator("blockquote").first();
-  await expect(quote).toHaveCSS("font-family", /Frank Ruhl Libre/);
+  const first = summary.getByRole("button", { name: /פתיחת הנושא/ }).first();
+  await expect(first).toHaveAttribute("aria-expanded", "true");
   await summary
     .getByRole("button", { name: /מעבר לתמלול/ })
     .first()
@@ -391,8 +392,7 @@ test("on a phone the course calendar starts folded and opens below the page", as
   const show = page.getByRole("button", { name: "הצגת לוח השנה" });
   await expect(show).toHaveAttribute("aria-expanded", "false");
   await show.click();
-  const calendar = page.getByRole("region", { name: "לוח שנה ומשימות" });
-  await expect(calendar).toBeVisible();
+  await expect(page.getByRole("region", { name: "לוח שנה ומשימות" })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

@@ -2,6 +2,7 @@
  * The Desk's next-step row and how each kind of step is described.
  */
 import { Button } from "@mantine/core";
+import type { TFunction } from "i18next";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -74,7 +75,7 @@ interface StepView {
 function describeStep(
   step: NextStep,
   courseId: number,
-  t: ReturnType<typeof useTranslation>["t"],
+  t: TFunction<"translation", undefined>,
 ): StepView {
   if (step.kind === NEXT_STEP_KIND.TASK) {
     const { task } = step;

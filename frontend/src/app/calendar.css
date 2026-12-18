@@ -239,7 +239,7 @@
   position: sticky;
   inset-block-start: var(--kh-space-8);
   align-self: flex-start;
-  flex: 1 1 var(--kh-rail-width);
+  flex: 1 1 var(--kh-cal-rail-width);
   max-inline-size: var(--kh-rail-max);
   max-block-size: calc(100dvh - 2 * var(--kh-space-8));
   overflow-y: auto;

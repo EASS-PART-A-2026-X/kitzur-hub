@@ -1,93 +1,131 @@
 /**
- * Localized stage labels and concise facts for the lecture analysis liquid-wave loader.
+ * Localized one-line states of the lecture analysis loader's lanes and its header.
  */
 import type { TFunction } from "i18next";
-import { LOADER_STAGE, LOADER_STATUS, type LoaderStage } from "../config/constants";
-import type { LectureLoaderState } from "./lectureLoader";
+import { LOADER_STATUS } from "../config/constants";
+import { formatClock } from "./format";
+import type { ChunkVessel, LectureLoaderState } from "./lectureLoader";
 
 /**
- * Return the localized short label of a pipeline stage.
+ * Return the header line under the loader title.
  *
- * @param stage Which pipeline stage.
- * @param t Translation function.
- * @returns Short stage label.
- */
-export function stageName(stage: LoaderStage, t: TFunction): string {
-  switch (stage) {
-    case LOADER_STAGE.RADAR:
-      return t("lectureAnalysis.loader.stages.radar");
-    case LOADER_STAGE.SUMMARY:
-      return t("lectureAnalysis.loader.stages.summary");
-    case LOADER_STAGE.CARDS:
-      return t("lectureAnalysis.loader.stages.cards");
-    case LOADER_STAGE.TASKS:
-      return t("lectureAnalysis.loader.stages.tasks");
-  }
-}
-
-/**
- * Return the localized active headline of a pipeline stage.
- *
- * @param stage Which pipeline stage.
- * @param t Translation function.
- * @returns Active headline text.
- */
-export function stageActiveLine(stage: LoaderStage, t: TFunction): string {
-  switch (stage) {
-    case LOADER_STAGE.RADAR:
-      return t("lectureAnalysis.loader.stageActive.radar");
-    case LOADER_STAGE.SUMMARY:
-      return t("lectureAnalysis.loader.stageActive.summary");
-    case LOADER_STAGE.CARDS:
-      return t("lectureAnalysis.loader.stageActive.cards");
-    case LOADER_STAGE.TASKS:
-      return t("lectureAnalysis.loader.stageActive.tasks");
-  }
-}
-
-/**
- * Concise user-facing fact shown underneath a stage in the step rail.
- *
- * @param stage Which pipeline stage.
  * @param state Derived loader state.
  * @param t Translation function.
- * @returns Short status fact, or null when the stage has not started yet.
+ * @returns Queue, retry or how many lanes are still running.
  */
-export function stageFact(
-  stage: LoaderStage,
-  state: LectureLoaderState,
-  t: TFunction,
-): string | null {
-  const info = state.stages[stage];
-  if (info.status === LOADER_STATUS.PENDING) return null;
-  if (stage === LOADER_STAGE.RADAR) {
-    if (info.status === LOADER_STATUS.DONE && state.radarHits !== null) {
-      return t("lectureAnalysis.loader.stageFacts.radarHits", { count: state.radarHits });
-    }
-    if (info.chars > 0) return t("lectureAnalysis.loader.charsCount", { count: info.chars });
-    return state.segments !== null
-      ? t("lectureAnalysis.loader.stageFacts.segmentsCount", { count: state.segments })
-      : null;
+export function headerLine(state: LectureLoaderState, t: TFunction): string {
+  if (state.queuePosition !== null) {
+    return t("lectureAnalysis.loader.queued", { position: state.queuePosition });
   }
-  if (stage === LOADER_STAGE.SUMMARY) {
-    if (info.status === LOADER_STATUS.DONE) {
-      return t("lectureAnalysis.loader.stageFacts.summaryDone");
-    }
-    if (state.merging) return t("lectureAnalysis.loader.charsCount", { count: state.mergeChars });
-    if (state.chunks.length > 0) {
-      return t("lectureAnalysis.loader.chunkRatio", {
-        done: state.chunksDone,
-        total: state.chunks.length,
-      });
-    }
-    return info.chars > 0 ? t("lectureAnalysis.loader.charsCount", { count: info.chars }) : null;
+  if (state.retrying) return t("lectureAnalysis.loader.retrying");
+  const lanes = [state.radar, state.summary, state.tasks, state.cards];
+  const running = lanes.filter((lane) => lane.status === LOADER_STATUS.ACTIVE).length;
+  if (running === 0) return t("lectureAnalysis.loader.finishing");
+  return t("lectureAnalysis.loader.running", { count: running });
+}
+
+/**
+ * Return the radar lane's state line.
+ *
+ * @param state Derived loader state.
+ * @param t Translation function.
+ * @returns The line.
+ */
+export function radarLine(state: LectureLoaderState, t: TFunction): string {
+  const { radar } = state;
+  if (radar.status === LOADER_STATUS.DONE) {
+    return t("lectureAnalysis.loader.radar.hits", {
+      count: radar.hits ?? 0,
+      candidates: radar.candidates ?? 0,
+    });
   }
-  if (stage === LOADER_STAGE.CARDS) {
-    if (info.status === LOADER_STATUS.DONE) return t("lectureAnalysis.loader.stageFacts.cardsDone");
-    return info.chars > 0 ? t("lectureAnalysis.loader.charsCount", { count: info.chars }) : null;
+  if (radar.status === LOADER_STATUS.PENDING) return t("lectureAnalysis.loader.radar.waiting");
+  return radar.candidates === null
+    ? t("lectureAnalysis.loader.radar.scanning")
+    : t("lectureAnalysis.loader.radar.checking", { count: radar.candidates });
+}
+
+/**
+ * Return the summary lane's state line.
+ *
+ * @param state Derived loader state.
+ * @param t Translation function.
+ * @returns The line.
+ */
+export function summaryLine(state: LectureLoaderState, t: TFunction): string {
+  const { summary } = state;
+  if (summary.status === LOADER_STATUS.DONE) {
+    return t("lectureAnalysis.loader.summary.done", {
+      sections: summary.sections ?? 0,
+      terms: summary.terms ?? 0,
+    });
   }
-  if (info.status === LOADER_STATUS.DONE && state.tasksFound !== null) {
-    return t("lectureAnalysis.loader.stageFacts.tasksFound", { count: state.tasksFound });
+  if (summary.status === LOADER_STATUS.PENDING) return t("lectureAnalysis.loader.summary.waiting");
+  if (summary.writingOverview) return t("lectureAnalysis.loader.summary.overview");
+  if (summary.chunks.length === 0) return t("lectureAnalysis.loader.summary.planning");
+  return t("lectureAnalysis.loader.summary.chunks", {
+    done: summary.done,
+    total: summary.chunks.length,
+  });
+}
+
+/**
+ * Return the tasks lane's state line.
+ *
+ * @param state Derived loader state.
+ * @param t Translation function.
+ * @returns The line.
+ */
+export function tasksLine(state: LectureLoaderState, t: TFunction): string {
+  const { tasks } = state;
+  if (tasks.status === LOADER_STATUS.DONE) {
+    return t("lectureAnalysis.loader.tasks.found", { count: tasks.found ?? 0 });
   }
-  return info.chars > 0 ? t("lectureAnalysis.loader.charsCount", { count: info.chars }) : null;
+  return tasks.status === LOADER_STATUS.PENDING
+    ? t("lectureAnalysis.loader.tasks.waiting")
+    : t("lectureAnalysis.loader.tasks.reading");
+}
+
+/**
+ * Return the cards lane's state line.
+ *
+ * @param state Derived loader state.
+ * @param t Translation function.
+ * @returns The line.
+ */
+export function cardsLine(state: LectureLoaderState, t: TFunction): string {
+  const { cards } = state;
+  if (cards.status === LOADER_STATUS.DONE) {
+    return t("lectureAnalysis.loader.cards.made", { count: cards.made ?? 0 });
+  }
+  return cards.status === LOADER_STATUS.PENDING
+    ? t("lectureAnalysis.loader.cards.waiting")
+    : t("lectureAnalysis.loader.cards.writing");
+}
+
+/**
+ * Return a chunk vessel's short label: where its part of the lecture starts.
+ *
+ * @param chunk The chunk vessel.
+ * @returns A clock time such as "15:20", or the chunk number when the start is unknown.
+ */
+export function chunkLabel(chunk: ChunkVessel): string {
+  return chunk.startSec === null ? String(chunk.index) : formatClock(chunk.startSec);
+}
+
+/**
+ * Return a chunk vessel's spoken label for screen readers.
+ *
+ * @param chunk The chunk vessel.
+ * @param t Translation function.
+ * @returns The label with the chunk's state.
+ */
+export function chunkAriaLabel(chunk: ChunkVessel, t: TFunction): string {
+  const time = chunkLabel(chunk);
+  if (chunk.status === LOADER_STATUS.DONE) {
+    return t("lectureAnalysis.loader.summary.chunkDone", { time });
+  }
+  return chunk.status === LOADER_STATUS.ACTIVE
+    ? t("lectureAnalysis.loader.summary.chunkActive", { time })
+    : t("lectureAnalysis.loader.summary.chunkWaiting", { time });
 }

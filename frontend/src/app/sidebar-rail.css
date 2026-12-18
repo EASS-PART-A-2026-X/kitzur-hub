@@ -1,0 +1,131 @@
+/* Sidebar head (logo and rail toggle) and the collapsed desktop rail. Loaded after frame.css. */
+.kh-side-head {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--kh-space-8);
+  margin-block-end: var(--kh-space-14);
+}
+
+.kh-app-name {
+  display: block;
+  padding-inline: var(--kh-space-8);
+  border-radius: var(--kh-radius);
+}
+
+.kh-logo {
+  display: block;
+  block-size: var(--kh-logo-height);
+  inline-size: auto;
+}
+
+.kh-side .kh-logo-mark {
+  display: none;
+}
+
+.kh-side-rail-toggle {
+  position: absolute;
+  inset-inline-end: 0;
+  display: flex;
+  padding: var(--kh-space-6);
+  background: none;
+  border: 0;
+  border-radius: var(--kh-radius);
+  color: var(--kh-muted);
+  cursor: pointer;
+}
+
+.kh-side-rail-toggle:hover {
+  background: var(--kh-raised);
+  color: var(--kh-text);
+}
+
+/* Desktop: the sidebar stays in view while a long page scrolls, so its foot (status, theme switch)
+   and the rail toggle are always reachable. */
+@media (width > 52.5em) {
+  .kh-side {
+    position: sticky;
+    inset-block-start: var(--kh-space-8);
+    align-self: flex-start;
+    block-size: calc(100dvh - 2 * var(--kh-space-8));
+    overflow-y: auto;
+  }
+}
+
+/* Desktop rail: icons only, labels kept for screen readers and shown as tooltips. */
+@media (width > 52.5em) {
+  .kh-side[data-collapsed] {
+    flex: 0 0 var(--kh-rail-width);
+    padding-inline: var(--kh-space-8);
+  }
+
+  .kh-side[data-collapsed] .kh-side-head {
+    flex-direction: column;
+  }
+
+  .kh-side[data-collapsed] .kh-side-rail-toggle {
+    position: static;
+  }
+
+  .kh-side[data-collapsed] .kh-ai-mode {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .kh-side[data-collapsed] .kh-ai-text,
+  .kh-side[data-collapsed] .kh-ai-switch {
+    display: none;
+  }
+
+  .kh-side[data-collapsed] .kh-app-name {
+    padding-inline: 0;
+  }
+
+  .kh-side[data-collapsed] .kh-logo-full,
+  .kh-side[data-collapsed] .kh-side-course .kh-side-label,
+  .kh-side[data-collapsed] .kh-switcher-text {
+    display: none;
+  }
+
+  /* The switcher keeps its chevron button in the rail, so the course can still be changed. */
+  .kh-side[data-collapsed] .kh-switcher {
+    justify-content: center;
+    min-block-size: 0;
+    padding-inline: var(--kh-space-8);
+  }
+
+  .kh-side[data-collapsed] .kh-logo-mark {
+    display: block;
+  }
+
+  .kh-side[data-collapsed] .kh-side-item {
+    justify-content: center;
+  }
+
+  .kh-side[data-collapsed] .kh-side-text {
+    position: absolute;
+    inline-size: var(--kh-border-1);
+    block-size: var(--kh-border-1);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* The logo image that matches the scheme; listed after the rail rules so it wins their ties. */
+[data-mantine-color-scheme="dark"] .kh-side .kh-logo-light,
+[data-mantine-color-scheme="light"] .kh-side .kh-logo-dark {
+  display: none;
+}
+
+/* Phones fold the sidebar behind its menu toggle instead (frame.css), so there is no rail. */
+@media (max-width: 52.5em) {
+  .kh-side-rail-toggle {
+    display: none;
+  }
+
+  .kh-side-head {
+    margin-block-end: 0;
+  }
+}

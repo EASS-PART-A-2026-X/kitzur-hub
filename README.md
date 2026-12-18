@@ -57,16 +57,17 @@ solve, and grading is done by the server, never by AI.
 <td valign="top">
 
 **Exam radar and lecture analysis**<br>
-Each lecture gets a summary, practice cards and deadlines it mentions. The radar collects every
-"this will be on the exam" moment, each linked to its timestamp.
+Each lecture gets a summary by topic (what, why, how, a worked example and a glossary), practice
+cards and deadlines it mentions, written in parallel while a live loader shows each step. The radar
+collects every "this will be on the exam" moment, each linked to its timestamp.
 
 </td>
 <td><img src="docs/media/radar.png" alt="Exam radar: hints from the lectures"></td>
 </tr>
 </table>
 
-Also included: deadline tracking, practice questions with graphs, tables and formulas, and a
-live `/status` page.
+Also included: deadline tracking, practice questions with graphs, tables and formulas, a lecture
+added from a YouTube link (its captions become the transcript), and a live `/status` page.
 
 ## Quick start
 

@@ -167,14 +167,29 @@ RETRIEVAL_MODEL_MAX = 100
 # Lecture pipeline (stage 3.10a): summary, exam-hint radar, and generated practice cards.
 # A short paragraph overview of the lecture's main ideas.
 SUMMARY_OVERVIEW_MAX = 1500
-# A 3-hour lecture splits into at most a dozen topical sections.
-SUMMARY_SECTIONS_MAX = 12
+# Every chunk writes its own sections, so a long lecture reaches a few dozen topics.
+SUMMARY_SECTIONS_MAX = 30
 # One section heading in the lecture timeline.
 SUMMARY_SECTION_TITLE_MAX = 160
-# Key points inside one section; more than eight is a transcript dump.
-SUMMARY_BULLETS_MAX = 8
-# One summary bullet point.
-SUMMARY_BULLET_MAX = 400
+# A section's "what" and "why" paragraphs: a short paragraph each, as in Kitzur.
+SUMMARY_WHAT_MAX = 800
+SUMMARY_WHY_MAX = 800
+# Steps in a section's "how" list; more than twelve is a transcript dump.
+SUMMARY_HOW_MAX = 12
+# One "how" step.
+SUMMARY_HOW_ITEM_MAX = 400
+# Each field of a worked example (problem, solution, takeaway).
+SUMMARY_EXAMPLE_FIELD_MAX = 600
+# A flow needs at least two steps to be a flow, and stays readable up to eight.
+SUMMARY_FLOW_STEPS_MIN = 2
+SUMMARY_FLOW_STEPS_MAX = 8
+# One flow step is a short label; the flow's own label is one line.
+SUMMARY_FLOW_STEP_MAX = 60
+SUMMARY_FLOW_LABEL_MAX = 120
+# Glossary of the lecture's terms, as in Kitzur.
+GLOSSARY_TERMS_MAX = 40
+GLOSSARY_TERM_MAX = 80
+GLOSSARY_DEFINITION_MAX = 400
 # Max regex-filtered candidate windows sent to the radar classifier per lecture.
 RADAR_CANDIDATES_MAX = 40
 # Segments in one merged candidate window (prev + matched + next).
@@ -191,9 +206,9 @@ RADAR_TOPIC_QUOTES_MAX = 3
 LECTURE_CHUNK_SEGMENTS_MAX = 250
 # Chunk summaries merged into one lecture summary for multi-hour transcripts.
 SUMMARY_CHUNK_MAX = 12
-# Practice cards generated per lecture: concise review without overwhelming Practice.
-LECTURE_CARDS_MIN = 3
-LECTURE_CARDS_MAX = 5
+# Practice cards generated per lecture: enough to review a whole lecture, owner asked for 6+.
+LECTURE_CARDS_MIN = 6
+LECTURE_CARDS_MAX = 10
 # Course tasks extracted from one lecture: matches backend Task limits.
 TASK_TITLE_MAX = 200
 TASK_WEIGHT_PCT_MAX = 100

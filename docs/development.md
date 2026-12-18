@@ -119,9 +119,9 @@ Browser (http://localhost:8501), with what the user sees:
 | Check | Expected |
 | --- | --- |
 | Create a course with an empty name | "שדה חובה." under each required field, no request sent |
-| Side column "הוספת הרצאה": drop `samples/lecture-03.transcript.md`, reload | The lecture is still listed in the side column |
+| Lectures page "הוספת הרצאה": drop `samples/lecture-03.transcript.md`, reload | The lecture is still listed on the lectures page |
 | Drop the same file again | "הפריט כבר קיים." with a link to the existing lecture |
-| Side column "הוספת הרצאה": drop `samples/eass-syllabus.md` | "לא הצלחנו לעבד את התוכן..." (it is not a transcript) |
+| Lectures page "הוספת הרצאה": drop `samples/eass-syllabus.md` | "לא הצלחנו לעבד את התוכן..." (it is not a transcript) |
 | `docker compose stop backend`, then reload | "השרת לא זמין כרגע. בדקו שהוא רץ ונסו שוב." with a retry button, no stack trace |
 | `docker compose start backend`, then press retry | The page loads again with all data |
 | Practice: answer a multiple choice question | The correct option gets a bright outline and "נכון" for screen readers, a wrong pick turns red, the explanation appears |

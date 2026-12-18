@@ -53,9 +53,10 @@ async function createCourse(page: Page, name: string) {
 
 test("a dropped transcript is saved, survives a reload, and can be searched", async ({ page }) => {
   await createCourse(page, `קורס בדיקה ${Date.now()}`);
-  await expect(sideColumn(page).getByText(/עוד אין הרצאות/)).toBeVisible();
+  await sideColumn(page).getByRole("link", { name: "הרצאות", exact: true }).click();
+  await expect(page.getByText(/עוד אין הרצאות/)).toBeVisible();
 
-  await sideColumn(page).getByRole("button", { name: "הוספת הרצאה" }).click();
+  await page.getByRole("button", { name: "הוספת הרצאה" }).first().click();
   const dialog = page.getByRole("dialog");
   const chooser = page.waitForEvent("filechooser");
   await dialog.getByRole("button", { name: "בחירת קבצים" }).click();
@@ -63,7 +64,9 @@ test("a dropped transcript is saved, survives a reload, and can be searched", as
   await expect(dialog.getByText(/יובא/)).toBeVisible();
 
   await page.reload();
-  const lecture = sideColumn(page).getByRole("link", { name: /שיעור 3: התמדה/ });
+  const lecture = page.getByRole("list", { name: "רשימת ההרצאות" }).getByRole("link", {
+    name: /שיעור 3: התמדה/,
+  });
   await expect(lecture).toBeVisible();
 
   await lecture.click();
@@ -85,7 +88,8 @@ test("a task can be added, completed and deleted", async ({ page }) => {
   await page.getByRole("option", { name: "בוצע" }).click();
   await expect(page.getByRole("combobox", { name: "סטטוס: הגשת תרגיל 2" })).toHaveValue("בוצע");
 
-  await page.getByRole("button", { name: "מחיקה: הגשת תרגיל 2" }).click();
+  await page.getByRole("button", { name: "פעולות: הגשת תרגיל 2" }).click();
+  await page.getByRole("menuitem", { name: "מחיקה" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "מחיקה" }).click();
   await expect(page.getByText("הגשת תרגיל 2")).toHaveCount(0);
 });
@@ -105,10 +109,9 @@ test("the seeded course can be practised and an answer is graded", async ({ page
 
 test("a lecture links to a practice round on that lecture", async ({ page }) => {
   await openSeededCourse(page);
-  await sideColumn(page)
-    .getByRole("link", { name: /EASS שיעור 1/ })
-    .click();
-  await page.getByRole("link", { name: "תרגול ההרצאה" }).click();
+  await sideColumn(page).getByRole("link", { name: "הרצאות", exact: true }).click();
+  await page.getByRole("link", { name: /EASS שיעור 1/ }).click();
+  await page.getByRole("link", { name: "תרגל הרצאה זו" }).click();
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible();
   // The link is used once: a reload returns to the setup, not to another session.
   await expect(page).toHaveURL(/\/practice$/);

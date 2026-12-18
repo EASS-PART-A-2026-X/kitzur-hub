@@ -14,6 +14,8 @@ from app.models.common import SHA256_HEX_LENGTH, STRICT, JsonObject, UpdateSchem
 SEGMENT_TEXT_MAX = 5000
 # Title limit, shared by Base and Update.
 TITLE_MAX = 200
+# Common browser limit for a URL; a pasted video link is far shorter.
+URL_MAX = 2048
 
 
 class SourceFormat(StrEnum):
@@ -23,6 +25,7 @@ class SourceFormat(StrEnum):
     ZOOM_JSON = "json"
     VTT = "vtt"
     TEXT = "txt"
+    YOUTUBE = "youtube"
 
 
 class Segment(SQLModel):
@@ -112,6 +115,14 @@ class LectureUpdate(UpdateSchema):
 
     title: str | None = Field(default=None, min_length=1, max_length=TITLE_MAX)
     held_on: date | None = None
+
+
+class LectureLinkImport(SQLModel):
+    """POST /courses/{id}/lectures/import-link body: a link to a lecture video."""
+
+    model_config = STRICT
+
+    url: str = Field(min_length=1, max_length=URL_MAX)
 
 
 class LecturePublic(LectureBase):

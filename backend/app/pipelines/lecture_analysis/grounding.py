@@ -7,12 +7,9 @@ dropped; the kept quote is the normalized one, never the model's paraphrase.
 
 from kitzur_contracts.card_quality import card_flaws
 from kitzur_contracts.lecture_analysis import (
-    LectureSummaryDraft,
     LectureTaskDraft,
     PracticeCardDraft,
     RadarHitDraft,
-    SummarySection,
-    SummarySectionDraft,
 )
 from kitzur_contracts.limits import GROUNDING_QUOTE_MAX, QUOTE_MAX
 from kitzur_contracts.questions import PartGrounding
@@ -62,50 +59,6 @@ def grounded_hits(
         if quote is not None and hit.segment_index not in kept:
             kept[hit.segment_index] = hit.model_copy(update={"quote": quote})
     return list(kept.values())
-
-
-def grounded_sections(segments: list[Segment], draft: LectureSummaryDraft) -> list[SummarySection]:
-    """Keep the summary sections that quote their segment, with the segment's start time.
-
-    Args:
-        segments: The lecture's transcript.
-        draft: The AI's summary.
-
-    Returns:
-        The grounded sections in the draft's order.
-    """
-    sections: list[SummarySection] = []
-    for section in draft.sections:
-        quote = quote_at(segments, section.segment_index, section.quote)
-        if quote is not None:
-            start_sec = segments[section.segment_index].start_sec
-            update = {"quote": quote, "start_sec": start_sec}
-            sections.append(SummarySection.model_validate({**section.model_dump(), **update}))
-    return sections
-
-
-def grounded_draft(
-    segments: list[Segment], draft: LectureSummaryDraft
-) -> LectureSummaryDraft | None:
-    """Return a chunk summary with only its grounded sections, or None when none is grounded.
-
-    Args:
-        segments: The lecture's transcript.
-        draft: One chunk's summary.
-
-    Returns:
-        The trimmed draft, or None.
-    """
-    sections = grounded_sections(segments, draft)
-    if not sections:
-        return None
-    return LectureSummaryDraft(
-        overview=draft.overview,
-        sections=[
-            SummarySectionDraft.model_validate(section.model_dump(exclude={"start_sec"}))
-            for section in sections
-        ],
-    )
 
 
 def grounded_cards(

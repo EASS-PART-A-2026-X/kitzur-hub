@@ -1,104 +1,104 @@
 /**
- * Course side column: app name, course switcher, desk and section links, lecture list, and the
- * shared footer (Zoom import, AI mode, status).
+ * Course side column: centered logo, clickable "my courses", course switcher, desk and lectures
+ * links, section links, and the shared footer (Zoom import, AI mode, status, theme switch).
+ * On desktop it collapses to an icon rail; on phones everything below the desk folds behind a toggle.
  */
-import { UnstyledButton } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
+import { Tooltip } from "@mantine/core";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
   type Icon,
+  IconCards,
+  IconChecklist,
   IconChevronDown,
-  IconCircleCheck,
-  IconFileText,
-  IconFolder,
-  IconLayoutGrid,
-  IconPencil,
-  IconSearch,
+  IconFileCertificate,
+  IconFiles,
+  IconLayoutDashboard,
+  IconLayoutSidebarRightCollapse,
+  IconLayoutSidebarRightExpand,
+  IconMessageQuestion,
+  IconPresentation,
 } from "@tabler/icons-react";
-import type { UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router";
-import type { Course, Lecture } from "../api/types";
-import {
-  COURSE_SECTIONS,
-  type CourseSection,
-  ICON_SIZE,
-  ROUTES,
-  SKELETON_ROWS,
-} from "../config/constants";
-import { dirOf } from "../lib/text";
-import { AddLectureModal } from "./AddLectureModal";
-import { CourseSwitcher } from "./CourseSwitcher";
-import { QueryState } from "./QueryState";
+import type { Course } from "../api/types";
+import { COURSE_SECTIONS, type CourseSection, ICON_SIZE, ROUTES } from "../config/constants";
+import { RAIL_MEDIA_QUERY, RAIL_TOOLTIP_POSITION } from "../config/shell";
+import { useSidebarCollapsed } from "../hooks/useLocalMemory";
 import { SidebarFoot } from "./SidebarFoot";
-import { SidebarHead } from "./SidebarHead";
+import { CourseSwitcher } from "./sidebar/CourseSwitcher";
+import { SidebarLogo } from "./sidebar/SidebarLogo";
+import { SideLink } from "./sidebar/SideLink";
+
+/** The icon of each course section, shown before its label and alone in the rail. */
+const SECTION_ICONS: Record<CourseSection, Icon> = {
+  ask: IconMessageQuestion,
+  tasks: IconChecklist,
+  materials: IconFiles,
+  practice: IconCards,
+  exams: IconFileCertificate,
+};
 
 interface CourseSidebarProps {
   /** The open course. */
   course: Course;
   /** Every course, for the switcher. */
   courses: Course[];
-  /** The open course's lectures. */
-  lectures: UseQueryResult<Lecture[]>;
-  /** A count shown beside a section link, such as open tasks. */
-  counts: Partial<Record<CourseSection, number>>;
 }
-
-/** One icon per course section, beside its link. */
-const SECTION_ICONS: Record<CourseSection, Icon> = {
-  ask: IconSearch,
-  tasks: IconCircleCheck,
-  materials: IconFolder,
-  practice: IconPencil,
-  exams: IconFileText,
-};
 
 /**
  * Render the side column of a course.
  *
- * @param props The open course, all courses, the lecture query and section counts.
+ * @param props The open course and all courses.
  * @returns The navigation column.
  */
-export function CourseSidebar({ course, courses, lectures, counts }: CourseSidebarProps) {
+export function CourseSidebar({ course, courses }: CourseSidebarProps) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const [adding, add] = useDisclosure(false);
   const [menuOpen, menu] = useDisclosure(false);
+  const { collapsed, toggle } = useSidebarCollapsed();
+  // The stored choice outlives a switch to a phone, where the CSS ignores it; only a real rail
+  // hides the labels, so only then do tooltips repeat them.
+  const desktop = useMediaQuery(RAIL_MEDIA_QUERY);
+  const rail = collapsed && desktop === true;
   const menuId = useId();
+  const railLabel = collapsed ? t("nav.expand") : t("nav.collapse");
+  const RailIcon = collapsed ? IconLayoutSidebarRightExpand : IconLayoutSidebarRightCollapse;
 
-  // A link in the upload results or the folded menu navigates away; neither should stay open.
+  // A link in the folded menu navigates away; the menu should not stay open.
   // biome-ignore lint/correctness/useExhaustiveDependencies: close only when the URL changes
   useEffect(() => {
-    add.close();
     menu.close();
   }, [pathname]);
 
   return (
-    <nav className="kh-side" aria-label={t("nav.label")}>
-      <SidebarHead />
-      <CourseSwitcher course={course} courses={courses} />
-      <div className="kh-side-primary">
-        <NavLink to={ROUTES.course(course.id)} end className="kh-side-link kh-side-nav">
-          <IconLayoutGrid size={ICON_SIZE.TEXT} aria-hidden />
-          <span className="kh-truncate">{t("nav.desk")}</span>
-        </NavLink>
-        {COURSE_SECTIONS.map((section) => {
-          const SectionIcon = SECTION_ICONS[section];
-          return (
-            <NavLink
-              key={section}
-              to={ROUTES.section(course.id, section)}
-              className="kh-side-link kh-side-nav"
-            >
-              <SectionIcon size={ICON_SIZE.TEXT} aria-hidden />
-              <span className="kh-truncate">{t(`nav.sections.${section}`)}</span>
-              {Boolean(counts[section]) && (
-                <span className="kh-num kh-side-count">{counts[section]}</span>
-              )}
-            </NavLink>
-          );
-        })}
+    <nav className="kh-side" aria-label={t("nav.label")} data-collapsed={collapsed || undefined}>
+      <div className="kh-side-head">
+        <SidebarLogo />
+        <Tooltip label={railLabel} position={RAIL_TOOLTIP_POSITION} disabled={!rail}>
+          <button
+            type="button"
+            className="kh-side-rail-toggle"
+            aria-label={railLabel}
+            onClick={toggle}
+          >
+            <RailIcon size={ICON_SIZE.NAV} aria-hidden />
+          </button>
+        </Tooltip>
       </div>
+      <div className="kh-side-course">
+        <NavLink to={ROUTES.home} end className="kh-side-label kh-side-home">
+          {t("nav.myCourses")}
+        </NavLink>
+        <CourseSwitcher course={course} courses={courses} rail={rail} />
+      </div>
+      <SideLink
+        to={ROUTES.course(course.id)}
+        end
+        icon={IconLayoutDashboard}
+        label={t("nav.desk")}
+        collapsed={rail}
+      />
       <button
         type="button"
         className="kh-side-link kh-side-toggle"
@@ -110,39 +110,26 @@ export function CourseSidebar({ course, courses, lectures, counts }: CourseSideb
         <IconChevronDown size={ICON_SIZE.MENU} aria-hidden />
       </button>
 
-      {/* On phones the lecture list folds behind the toggle above, so the page is not pushed down. */}
+      {/* On phones the section links fold behind the toggle above, so the page is not pushed down. */}
       <div id={menuId} className="kh-side-more" data-open={menuOpen || undefined}>
-        <p className="kh-side-label kh-side-heading">
-          {t("nav.lectures")}
-          {lectures.data && <span className="kh-num">{lectures.data.length}</span>}
-        </p>
-        <QueryState query={lectures} skeletonRows={SKELETON_ROWS.LIST} empty={t("lectures.empty")}>
-          {(items) => (
-            <ol className="kh-side-list">
-              {items.map((lecture, index) => (
-                <li key={lecture.id}>
-                  <NavLink
-                    to={ROUTES.lecture(course.id, lecture.id)}
-                    className="kh-side-link kh-lecture-link"
-                  >
-                    <span className="kh-num">{String(index + 1).padStart(2, "0")}</span>
-                    <span className="kh-truncate" dir={dirOf(lecture.title)}>
-                      {lecture.title}
-                    </span>
-                  </NavLink>
-                </li>
-              ))}
-            </ol>
-          )}
-        </QueryState>
-        <UnstyledButton className="kh-side-link" onClick={add.open}>
-          {t("nav.addLecture")}
-        </UnstyledButton>
+        <SideLink
+          to={ROUTES.lectures(course.id)}
+          icon={IconPresentation}
+          label={t("nav.lectures")}
+          collapsed={rail}
+        />
+        {COURSE_SECTIONS.map((section) => (
+          <SideLink
+            key={section}
+            to={ROUTES.section(course.id, section)}
+            icon={SECTION_ICONS[section]}
+            label={t(`nav.sections.${section}`)}
+            collapsed={rail}
+          />
+        ))}
 
-        <SidebarFoot />
+        <SidebarFoot collapsed={rail} />
       </div>
-
-      <AddLectureModal courseId={course.id} opened={adding} onClose={add.close} />
     </nav>
   );
 }

@@ -103,6 +103,18 @@ describe("queue and AI service errors", () => {
     );
     expect(message(fromResponse(503, undefined))).toBe("אין חיבור לשרת. בדקו שהוא פועל ונסו שוב.");
   });
+
+  it("says why a lecture link failed instead of the status's generic message", () => {
+    const { result } = renderHook(() => useErrorMessage(), { wrapper: Wrapper });
+    const message = (error: ApiError) => result.current(error).summary;
+    const failure = (status: number, reason: string) =>
+      message(fromResponse(status, { detail: { message: "x", reason } }));
+    expect(failure(503, "blocked")).toBe(
+      "YouTube חסם את הבקשה מהשרת. נסו שוב כשהאפליקציה רצה על המחשב שלכם.",
+    );
+    expect(failure(422, "no_captions")).toBe("לסרטון אין כתוביות, ולכן אין ממה לייבא תמלול.");
+    expect(failure(422, "something_else")).toBe(message(fromResponse(422, { detail: "x" })));
+  });
 });
 
 describe("fromNetworkFailure", () => {

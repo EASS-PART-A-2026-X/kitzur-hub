@@ -11,6 +11,8 @@ from kitzur_contracts.enums import AnswerMode
 from pydantic import Field
 
 from app.events_lecture import (
+    CardsWritten,
+    ChunkStarted,
     ChunkSummarized,
     EventDataBase,
     JobEventType,
@@ -18,6 +20,7 @@ from app.events_lecture import (
     RadarClassified,
     RadarScanned,
     SummaryPlanBuilt,
+    SummaryWritten,
     TasksExtracted,
 )
 from app.models.common import JsonObject
@@ -26,7 +29,9 @@ __all__ = [
     "AIRequestSent",
     "AnswerSaved",
     "AttemptStarted",
+    "CardsWritten",
     "CharsReceived",
+    "ChunkStarted",
     "ChunkSummarized",
     "ExamPlanBuilt",
     "FailureReason",
@@ -47,6 +52,7 @@ __all__ = [
     "RetryScheduled",
     "SegmentsRetrieved",
     "SummaryPlanBuilt",
+    "SummaryWritten",
     "TasksExtracted",
     "TemplateSaved",
     "ValidatorRetried",
@@ -239,7 +245,10 @@ JobEventData = Annotated[
     | RadarScanned
     | RadarClassified
     | SummaryPlanBuilt
+    | ChunkStarted
     | ChunkSummarized
+    | SummaryWritten
+    | CardsWritten
     | TasksExtracted
     | LectureAnalyzed
     | JobFailed,

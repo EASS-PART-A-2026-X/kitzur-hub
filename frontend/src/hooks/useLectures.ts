@@ -1,5 +1,5 @@
 /**
- * Lecture data hooks: list, detail, import, rename and delete.
+ * Lecture data hooks: list, detail, import (file or link), rename and delete.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, postMultipart, request } from "../api/client";
@@ -66,6 +66,26 @@ export function useImportLecture(courseId: number) {
   return useMutation({
     mutationFn: (file: File): Promise<Lecture> =>
       postMultipart<Lecture>(`/courses/${courseId}/lectures/import`, { file }),
+    onSettled: invalidate,
+  });
+}
+
+/**
+ * Import a lecture from a video link (YouTube captions) into a course.
+ *
+ * @param courseId Target course.
+ * @returns The mutation; call `mutateAsync(url)`.
+ */
+export function useImportLectureLink(courseId: number) {
+  const invalidate = useInvalidateLectures();
+  return useMutation({
+    mutationFn: (url: string): Promise<Lecture> =>
+      request(HTTP_METHOD.POST, () =>
+        api.POST("/courses/{course_id}/lectures/import-link", {
+          params: { path: { course_id: courseId } },
+          body: { url },
+        }),
+      ),
     onSettled: invalidate,
   });
 }

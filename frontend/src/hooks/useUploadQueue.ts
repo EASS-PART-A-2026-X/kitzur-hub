@@ -1,5 +1,5 @@
 /**
- * Uploads dropped files one at a time and keeps a result row per file.
+ * Uploads dropped files (or other items, such as links) one at a time and keeps a result row per item.
  */
 import { useCallback, useState } from "react";
 import { UPLOAD_STATUS, type UploadStatus } from "../config/constants";
@@ -23,11 +23,12 @@ let nextKey = 0;
  * only queue up on the server, and sequential order keeps the result rows in
  * the order the user dropped the files.
  *
- * @param upload Sends one file and resolves with the server's result.
- * @returns The rows, a function to enqueue files, a function to record local
+ * @param upload Sends one item and resolves with the server's result.
+ * @param nameOf The name shown on an item's row.
+ * @returns The rows, a function to enqueue items, a function to record local
  *   rejections, and a function to clear finished rows.
  */
-export function useUploadQueue<T>(upload: (file: File) => Promise<T>) {
+export function useUploadQueue<I, T>(upload: (item: I) => Promise<T>, nameOf: (item: I) => string) {
   const [rows, setRows] = useState<UploadRow<T>[]>([]);
 
   /** Replace one row by key. */
@@ -35,24 +36,28 @@ export function useUploadQueue<T>(upload: (file: File) => Promise<T>) {
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...changes } : row)));
   }, []);
 
-  /** Queue files and upload them in order. */
+  /** Queue items and upload them in order. */
   const add = useCallback(
-    async (files: File[]) => {
-      const queued = files.map((file) => ({ file, key: `upload-${nextKey++}` }));
+    async (items: I[]) => {
+      const queued = items.map((item) => ({ item, key: `upload-${nextKey++}` }));
       setRows((current) => [
-        ...queued.map(({ file, key }) => ({ key, name: file.name, status: UPLOAD_STATUS.WAITING })),
+        ...queued.map(({ item, key }) => ({
+          key,
+          name: nameOf(item),
+          status: UPLOAD_STATUS.WAITING,
+        })),
         ...current,
       ]);
-      for (const { file, key } of queued) {
+      for (const { item, key } of queued) {
         patch(key, { status: UPLOAD_STATUS.UPLOADING });
         try {
-          patch(key, { status: UPLOAD_STATUS.DONE, result: await upload(file) });
+          patch(key, { status: UPLOAD_STATUS.DONE, result: await upload(item) });
         } catch (error) {
           patch(key, { status: UPLOAD_STATUS.ERROR, error });
         }
       }
     },
-    [upload, patch],
+    [upload, nameOf, patch],
   );
 
   /** Show files the drop zone refused (for example too large) as failed rows. */
@@ -78,4 +83,14 @@ export function useUploadQueue<T>(upload: (file: File) => Promise<T>) {
   }, []);
 
   return { rows, add, reject, clearFinished };
+}
+
+/**
+ * Row name for a dropped file.
+ *
+ * @param file The file.
+ * @returns Its name.
+ */
+export function fileName(file: File): string {
+  return file.name;
 }

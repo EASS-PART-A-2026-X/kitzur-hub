@@ -1,0 +1,97 @@
+/**
+ * Visible states of the app shell: the sidebar rail, the colour scheme and the tasks page width.
+ * Kept apart from `ui-states.spec.ts`, which is at the test file length limit.
+ */
+import { expect, type Page, test } from "@playwright/test";
+
+const DESKTOP = { width: 1440, height: 900 };
+const WIDE_SCREEN = { width: 1920, height: 1080 };
+/** `--kh-rail-width` plus rounding slack. */
+const RAIL_MAX_PX = 72;
+/** `--kh-page-narrow`. */
+const NARROW_PAGE_PX = 760;
+/** Body backgrounds of the two schemes (`--kh-ground`). */
+const LIGHT_GROUND = "rgb(244, 242, 237)";
+const DARK_GROUND = "rgb(19, 20, 22)";
+
+/**
+ * The course side column.
+ *
+ * @param page Playwright page.
+ * @returns Its locator.
+ */
+const sideColumn = (page: Page) => page.getByRole("navigation", { name: "הקורס" });
+
+test("the sidebar collapses to an icon rail and stays collapsed after a reload", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/courses/1");
+  const side = sideColumn(page);
+  await side.getByRole("button", { name: "כיווץ התפריט" }).click();
+  await expect(side).toHaveAttribute("data-collapsed", "true");
+  expect((await side.boundingBox())?.width).toBeLessThanOrEqual(RAIL_MAX_PX);
+
+  await page.reload();
+  await expect(side).toHaveAttribute("data-collapsed", "true");
+  await side.getByRole("link", { name: "משימות" }).hover();
+  await expect(page.getByRole("tooltip", { name: "משימות" })).toBeVisible();
+
+  await side.getByRole("button", { name: "הרחבת התפריט" }).click();
+  await expect(side).not.toHaveAttribute("data-collapsed");
+  await expect(side.getByText("הקורסים שלי")).toBeVisible();
+});
+
+test("the app starts light, switches to dark, and remembers it", async ({ page }) => {
+  await page.goto("/courses/1");
+  const body = page.locator("body");
+  await expect(body).toHaveCSS("background-color", LIGHT_GROUND);
+
+  await sideColumn(page).getByRole("button", { name: "מצב כהה" }).click();
+  await expect(body).toHaveCSS("background-color", DARK_GROUND);
+  await page.reload();
+  await expect(body).toHaveCSS("background-color", DARK_GROUND);
+  await sideColumn(page).getByRole("button", { name: "מצב בהיר" }).click();
+  await expect(body).toHaveCSS("background-color", LIGHT_GROUND);
+});
+
+test("the lectures page lists the course's lectures as cards", async ({ page }) => {
+  await page.goto("/courses/1");
+  await sideColumn(page).getByRole("link", { name: "הרצאות", exact: true }).click();
+  const cards = page.getByRole("list", { name: "רשימת ההרצאות" }).getByRole("link");
+  await expect(cards.first()).toBeVisible();
+  await cards.first().click();
+  await expect(page).toHaveURL(/\/courses\/1\/lectures\/\d+$/);
+  await expect(sideColumn(page).getByRole("link", { name: "הרצאות", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+test("on a wide screen the tasks page stays narrow with Add task next to the filter", async ({
+  page,
+}) => {
+  await page.setViewportSize(WIDE_SCREEN);
+  await page.goto("/courses/1/tasks");
+  const filter = await page.getByRole("radiogroup", { name: "סינון לפי סטטוס" }).boundingBox();
+  const add = await page.getByRole("button", { name: "משימה חדשה" }).boundingBox();
+  const list = await page.locator(".kh-page-narrow").boundingBox();
+  if (!filter || !add || !list) throw new Error("layout boxes missing");
+  expect(list.width).toBeLessThanOrEqual(NARROW_PAGE_PX);
+  // RTL: the button follows the filter on its left, with only the group gap between them.
+  expect(filter.x - (add.x + add.width)).toBeLessThan(add.width);
+});
+
+test("a task's delete sits in its row menu, not on the row", async ({ page }) => {
+  await page.goto("/courses/1/tasks");
+  const rows = page.getByRole("list", { name: "רשימת המשימות" });
+  await expect(rows.getByRole("listitem").first()).toBeVisible();
+  await expect(rows.getByRole("button", { name: /^מחיקה/ })).toHaveCount(0);
+  await rows
+    .getByRole("button", { name: /^פעולות: / })
+    .first()
+    .click();
+  await expect(page.getByRole("menuitem", { name: "מחיקה" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

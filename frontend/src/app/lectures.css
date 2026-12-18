@@ -1,0 +1,48 @@
+/* Lectures page: a responsive grid of rounded lecture cards. */
+.kh-lecture-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--kh-lecture-card-min), 1fr));
+  gap: var(--kh-space-16);
+}
+
+.kh-lecture-card {
+  block-size: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+  padding: var(--kh-space-20);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-flashcard-radius);
+  color: var(--kh-text);
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.kh-lecture-card:hover {
+  border-color: var(--kh-accent);
+}
+
+.kh-lecture-card:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+.kh-lecture-card-num {
+  color: var(--kh-accent);
+}
+
+.kh-lecture-card-title {
+  font-size: var(--kh-font-17);
+  font-weight: 600;
+}
+
+/* Pushed to the card's foot so dates line up across a row of cards with different title lengths. */
+.kh-lecture-card-date {
+  margin-block-start: auto;
+  font-size: var(--kh-font-13);
+  color: var(--kh-muted);
+}

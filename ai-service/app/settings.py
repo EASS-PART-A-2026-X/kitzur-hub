@@ -35,10 +35,13 @@ EXAM_SOLVE_MAX_TOKENS = 6000
 # Radar hits are short JSON (up to 30 hits of a few lines); the rest is room for reasoning over
 # up to 40 candidate windows on a reasoning model.
 LECTURE_RADAR_MAX_TOKENS = 6000
-# A 12-section Hebrew summary with bullets and quotes runs to about 3,000 tokens of JSON.
-LECTURE_SUMMARY_MAX_TOKENS = 8000
-# Five flashcard choice cards with explanations run to about 2,500 tokens of JSON.
-LECTURE_CARDS_MAX_TOKENS = 8000
+# One chunk's Kitzur sections (what, why, how, example, flow) run to about 4,000 tokens of JSON;
+# the rest is headroom for low-effort reasoning.
+LECTURE_SUMMARY_MAX_TOKENS = 10000
+# An overview paragraph and up to 40 glossary terms run to about 2,500 tokens of JSON.
+LECTURE_OVERVIEW_MAX_TOKENS = 6000
+# Ten flashcard choice cards with explanations run to about 5,000 tokens of JSON.
+LECTURE_CARDS_MAX_TOKENS = 10000
 # Up to 10 extracted lecture tasks with quotes run to about 1,500 tokens of JSON.
 LECTURE_TASKS_MAX_TOKENS = 4000
 

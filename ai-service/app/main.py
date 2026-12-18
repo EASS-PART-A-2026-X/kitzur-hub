@@ -15,6 +15,7 @@ from kitzur_contracts.lecture_stream import (
     LectureTasksRequest,
     PracticeCardsRequest,
     RadarClassifyRequest,
+    SummaryOverviewRequest,
 )
 from kitzur_contracts.template_stream import TemplateExtractRequest
 
@@ -24,6 +25,7 @@ from app.lecture_streams import (
     lecture_tasks_events,
     practice_cards_events,
     radar_classify_events,
+    summary_overview_events,
 )
 from app.settings import APP_VERSION, Settings, get_settings
 from app.streams import (
@@ -167,10 +169,10 @@ async def lecture_radar(body: RadarClassifyRequest) -> StreamingResponse:
 
 @app.post("/lecture/summary", tags=["agents"])
 async def lecture_summary(body: LectureSummaryRequest) -> StreamingResponse:
-    """Stream a grounded lecture summary from segments, or merged from chunk summaries.
+    """Stream Kitzur-style summary sections written from one transcript chunk.
 
     Args:
-        body: The course, the lecture title and either segments or chunk summaries.
+        body: The course, the lecture title and the chunk's segments.
 
     Returns:
         An NDJSON stream of ``kitzur_contracts.lecture_stream.LectureSummaryStreamEvent`` lines.
@@ -178,12 +180,25 @@ async def lecture_summary(body: LectureSummaryRequest) -> StreamingResponse:
     return StreamingResponse(lecture_summary_events(body), media_type=NDJSON)
 
 
-@app.post("/lecture/cards", tags=["agents"])
-async def lecture_cards(body: PracticeCardsRequest) -> StreamingResponse:
-    """Stream 3 to 5 grounded multiple-choice flashcards written from a lecture.
+@app.post("/lecture/summary/overview", tags=["agents"])
+async def lecture_summary_overview(body: SummaryOverviewRequest) -> StreamingResponse:
+    """Stream one overview paragraph and a glossary written over all of a lecture's sections.
 
     Args:
-        body: The course, the lecture title, its summary, segments and radar hits.
+        body: The course, the lecture title and every section in lecture order.
+
+    Returns:
+        An NDJSON stream of ``kitzur_contracts.lecture_stream.SummaryOverviewStreamEvent`` lines.
+    """
+    return StreamingResponse(summary_overview_events(body), media_type=NDJSON)
+
+
+@app.post("/lecture/cards", tags=["agents"])
+async def lecture_cards(body: PracticeCardsRequest) -> StreamingResponse:
+    """Stream grounded multiple-choice flashcards written from a lecture.
+
+    Args:
+        body: The course, the lecture title, its section gists, segments and radar hits.
 
     Returns:
         An NDJSON stream of ``kitzur_contracts.lecture_stream.PracticeCardsStreamEvent`` lines.

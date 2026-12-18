@@ -2,12 +2,13 @@
  * Live progress of any background job, built only from measured job events.
  */
 import { Group, Loader, Stack, Text } from "@mantine/core";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { JOB_EVENT_TYPE } from "../api/generated";
 import type { JobProgress, JobStep } from "../hooks/useJobEvents";
 
 /** Translation function. */
-type Translate = ReturnType<typeof useTranslation>["t"];
+type Translate = TFunction<"translation", undefined>;
 
 /** Turns one measured step into a line of text. */
 export type DescribeStep = (step: JobStep, t: Translate) => string;
@@ -66,8 +67,14 @@ export function stepText(step: JobStep, t: Translate): string {
         chunks: step.total_chunks,
         segments: step.segments,
       });
+    case JOB_EVENT_TYPE.CHUNK_STARTED:
+      return t("jobs.progress.chunkStarted", { index: step.index, total: step.total });
     case JOB_EVENT_TYPE.CHUNK_SUMMARIZED:
       return t("jobs.progress.chunkSummarized", { index: step.index, total: step.total });
+    case JOB_EVENT_TYPE.SUMMARY_WRITTEN:
+      return t("jobs.progress.summaryWritten", { sections: step.sections, terms: step.terms });
+    case JOB_EVENT_TYPE.CARDS_WRITTEN:
+      return t("jobs.progress.cardsWritten", { count: step.cards });
     case JOB_EVENT_TYPE.TASKS_EXTRACTED:
       return t("jobs.progress.tasksExtracted", {
         candidates: step.candidates,

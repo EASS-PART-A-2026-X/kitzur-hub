@@ -4,6 +4,7 @@
  */
 import aiMode from "./he.aiMode";
 import calendar from "./he.calendar";
+import errors from "./he.errors";
 import exams from "./he.exams";
 import home from "./he.home";
 import lectureAnalysis from "./he.lectureAnalysis";
@@ -14,6 +15,10 @@ import zoomImport from "./he.zoomImport";
 
 const he = {
   app: { name: "Kitzur Hub" },
+  theme: {
+    toLight: "מצב בהיר",
+    toDark: "מצב כהה",
+  },
   common: {
     retry: "נסו שוב",
     loading: "בטעינה...",
@@ -51,6 +56,8 @@ const he = {
     newCourse: "קורס חדש",
     backToCourse: "חזרה לקורס",
     breadcrumb: "נתיב ניווט",
+    collapse: "כיווץ התפריט",
+    expand: "הרחבת התפריט",
     sections: {
       ask: "שאלות על ההרצאות",
       tasks: "משימות",
@@ -163,15 +170,16 @@ const he = {
       segments: "נמצאו {{segments}} קטעים מ-{{lectures}} הרצאות",
       noSegments: "לא נמצאו קטעים תואמים בהרצאות",
       request: {
-        lecture: "שולחים למודל את השאלה עם הקטעים שנמצאו...",
-        general: "שולחים למודל שאלה כללית (בלי קטעים מההרצאות)...",
-        template: "שולחים למודל את מבחני העבר...",
-        exam_question: "מבקשים מהמודל לכתוב שאלה...",
-        exam_solve: "שולחים למודל את השאלה לפתרון...",
-        lecture_radar: "שולחים למודל קטעים שעשויים לרמוז על המבחן...",
-        lecture_summary: "שולחים את התמלול לסיכום...",
-        lecture_cards: "שולחים את ההרצאה ליצירת כרטיסיות תרגול...",
-        lecture_tasks: "שולחים קטעים לחילוץ משימות והגשות...",
+        lecture: "שולח שאלה למודל עם הקטעים שנמצאו...",
+        general: "שולח שאלה כללית למודל (ללא קטעים מההרצאות)...",
+        template: "שולח את מבחני העבר למודל...",
+        exam_question: "שולח למודל בקשה לכתוב שאלה...",
+        exam_solve: "שולח למודל את השאלה לפתרון...",
+        lecture_radar: "שולח מועמדי רדאר מבחנים למודל...",
+        lecture_summary: "שולח חלק מתמלול ההרצאה לסיכום...",
+        lecture_summary_overview: "כותב סקירה ומילון מונחים לסיכום...",
+        lecture_cards: "שולח את ההרצאה ליצירת כרטיסיות תרגול...",
+        lecture_tasks: "שולח מקטעים לחילוץ משימות והגשות...",
       },
       chars: "התקבלו {{count}} תווים...",
       validatorRetry: "התשובה לא עברה בדיקה, מנסים שוב (ניסיון {{retry}})...",
@@ -187,11 +195,16 @@ const he = {
       questionRetried: "שאלה {{index}} לא עברה בדיקה, כותבים אותה מחדש...",
       questionVerified: "שאלה {{index}} מתוך {{total}} נבדקה ואושרה",
       questionDropped: "שאלה {{index}} הושמטה מהמבחן",
-      radarScanned: "נסרקו {{segments}} קטעים, {{candidates}} מהם אולי רומזים על המבחן",
-      radarClassified: "מתוך {{candidates}} קטעים נמצאו {{hits}} רמזים למבחן",
-      summaryPlanBuilt: "ההרצאה חולקה ל-{{chunks}} חלקים לסיכום ({{segments}} קטעים)",
-      chunkSummarized: "סוכם חלק {{index}} מתוך {{total}}...",
-      tasksExtracted: "נמצאו {{tasks}} משימות ב-{{candidates}} קטעים רלוונטיים",
+      radarScanned: "נסרקו {{segments}} קטעים ונמצאו {{candidates}} מועמדים לרדאר",
+      radarClassified: "סווגו {{candidates}} מועמדים ונמצאו {{hits}} רמזי מבחן",
+      summaryPlanBuilt: "ההרצאה פוצלה ל-{{chunks}} חלקים לסיכום ({{segments}} מקטעים)",
+      chunkStarted: "מסכם את חלק {{index}} מתוך {{total}}...",
+      chunkSummarized: "סוכם חלק {{index}} מתוך {{total}}",
+      summaryWritten: "הסיכום מוכן. נושאים: {{sections}} · מונחים: {{terms}}",
+      cardsWritten_one: "נכתבה כרטיסיית תרגול אחת",
+      cardsWritten_two: "נכתבו שתי כרטיסיות תרגול",
+      cardsWritten_other: "נכתבו {{count}} כרטיסיות תרגול",
+      tasksExtracted: "נמצאו {{tasks}} משימות מתוך {{candidates}} מקטעים רלוונטיים",
     },
   },
   upload: {
@@ -201,10 +214,15 @@ const he = {
     clear: "ניקוי הרשימה",
   },
   lectures: {
-    practiceThis: "תרגול ההרצאה",
+    listLabel: "רשימת ההרצאות",
+    practiceThis: "תרגל הרצאה זו",
     dropTitle: "גררו לכאן תמלולי הרצאות",
-    dropHint: "קבצים נתמכים: {{formats}} (כולל קבצים שהורדו מ-Kitzur)",
-    fromZoom: "יש הקלטה ב-Zoom? אפשר לייבא בלי קובץ",
+    dropHint: "קבצים נתמכים: {{formats}} (כולל ההורדה מ-Kitzur)",
+    fromZoom: "יש לכם הקלטה ב-Zoom? ייבוא בלי קובץ",
+    linkLabel: "או קישור לסרטון ב-YouTube",
+    linkPlaceholder: "https://www.youtube.com/watch?v=...",
+    linkSubmit: "הוספה",
+    linkHint: "התמלול נלקח מהכתוביות של הסרטון, בלי שמות דוברים.",
     imported_one: 'יובא: "{{title}}" (קטע אחד)',
     imported_two: 'יובא: "{{title}}" (שני קטעים)',
     imported_other: 'יובא: "{{title}}" ({{count}} קטעים)',
@@ -255,19 +273,7 @@ const he = {
     title: "העמוד לא נמצא",
     back: "חזרה לדף הבית",
   },
-  errors: {
-    validation: "חלק מהשדות לא תקינים.",
-    unprocessable: "לא הצלחנו לקרוא את התוכן. בדקו שזה הקובץ הנכון ובפורמט הנכון.",
-    not_found: "הפריט לא נמצא. ייתכן שנמחק.",
-    conflict: "הפריט כבר קיים.",
-    too_large: "הקובץ גדול מדי.",
-    unsupported: "סוג הקובץ אינו נתמך.",
-    server: "משהו השתבש בשרת. נסו שוב בעוד רגע.",
-    unreachable: "אין חיבור לשרת. בדקו שהוא פועל ונסו שוב.",
-    unknown_outcome: "החיבור נותק לפני שהתקבלה תשובה. ייתכן שהשינוי נשמר, רעננו כדי לבדוק.",
-    rate_limited: "יש עומס כרגע. חכו כמה שניות ונסו שוב.",
-    service_unavailable: "שירות ה-AI לא זמין כרגע. נסו שוב מאוחר יותר.",
-  },
+  errors,
   validation: {
     missing: "שדה חובה.",
     string_too_short: "קצר מדי.",

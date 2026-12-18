@@ -1,5 +1,5 @@
 /**
- * "Add lecture" dialog: transcript drop zone and per-file upload results.
+ * "Add lecture" dialog: YouTube link, transcript drop zone and per-item upload results.
  */
 import { Anchor, Modal, Stack } from "@mantine/core";
 import { useTranslation } from "react-i18next";
@@ -7,11 +7,25 @@ import { Link } from "react-router";
 import { ApiError } from "../api/errors";
 import type { Lecture } from "../api/types";
 import { API_ERROR_KIND, ROUTES, TRANSCRIPT_EXTENSIONS, UPLOAD_STATUS } from "../config/constants";
-import { useImportLecture } from "../hooks/useLectures";
-import { type UploadRow, useUploadQueue } from "../hooks/useUploadQueue";
+import { useImportLecture, useImportLectureLink } from "../hooks/useLectures";
+import { fileName, type UploadRow, useUploadQueue } from "../hooks/useUploadQueue";
 import { isRecord } from "../lib/guards";
 import { FileDropZone } from "./FileDropZone";
+import { LectureLinkForm } from "./LectureLinkForm";
 import { UploadResults } from "./UploadResults";
+
+/** What a lecture is imported from: a transcript file or a video link. */
+type LectureSource = File | string;
+
+/**
+ * Row name for a lecture source.
+ *
+ * @param source File or link.
+ * @returns The file name or the link itself.
+ */
+function sourceName(source: LectureSource): string {
+  return typeof source === "string" ? source : fileName(source);
+}
 
 interface AddLectureModalProps {
   courseId: number;
@@ -20,15 +34,20 @@ interface AddLectureModalProps {
 }
 
 /**
- * Import transcripts into a course. Uploads keep running if the dialog is closed.
+ * Import transcripts or video links into a course. Uploads keep running if the dialog is closed.
  *
  * @param props Course and open state.
  * @returns The dialog.
  */
 export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalProps) {
   const { t } = useTranslation();
-  const importLecture = useImportLecture(courseId);
-  const queue = useUploadQueue(importLecture.mutateAsync);
+  const importFile = useImportLecture(courseId).mutateAsync;
+  const importLink = useImportLectureLink(courseId).mutateAsync;
+  const queue = useUploadQueue(
+    (source: LectureSource) =>
+      typeof source === "string" ? importLink(source) : importFile(source),
+    sourceName,
+  );
 
   /**
    * Where an upload row should link: the new lecture, or the existing one on a 409.
@@ -49,6 +68,7 @@ export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalPr
   return (
     <Modal opened={opened} onClose={onClose} title={t("nav.addLecture")} size="lg">
       <Stack>
+        <LectureLinkForm onSubmit={(url) => void queue.add([url])} />
         <FileDropZone
           title={t("lectures.dropTitle")}
           hint={t("lectures.dropHint", { formats: TRANSCRIPT_EXTENSIONS.join(" ") })}

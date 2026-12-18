@@ -11,7 +11,8 @@ from evals.ask_eval import run_ask
 from evals.datasets import load_courses
 from evals.harness import open_env
 from evals.recording_files import EMBEDDINGS_FOLDER, RecordingKey, embeddings_key, read_recording
-from evals.transport import CaseTransport, RecordingTransport, ReplayTransport
+from evals.replay import ReplayTransport
+from evals.transport import CaseTransport, RecordingTransport
 from evals.types import SuiteName
 
 COURSE = "algorithms-1"

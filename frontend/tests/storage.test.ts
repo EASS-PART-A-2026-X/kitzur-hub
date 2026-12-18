@@ -3,7 +3,7 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { STORAGE_KEYS } from "../src/config/constants";
+import { STORAGE_KEYS } from "../src/config/storage";
 import { useLastCourse, useOpenedLectures } from "../src/hooks/useLocalMemory";
 import { readJson, writeJson } from "../src/lib/storage";
 

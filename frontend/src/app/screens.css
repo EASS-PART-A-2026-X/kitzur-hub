@@ -5,6 +5,12 @@
   gap: var(--kh-space-24);
 }
 
+.kh-page-narrow {
+  inline-size: 100%;
+  max-inline-size: var(--kh-page-narrow);
+  margin-inline: auto;
+}
+
 /* Numbers in mono; Hebrew words in the same run fall back to the UI font, not a system mono. */
 .kh-figures {
   font-family: "IBM Plex Mono", "IBM Plex Sans Hebrew", sans-serif;
@@ -222,7 +228,6 @@
 .kh-quote,
 .kh-la-quote,
 .kh-la-overview,
-.kh-la-bullets,
 .kh-ask-form {
   max-inline-size: var(--kh-measure);
 }
@@ -230,6 +235,11 @@
 /* Small utilities that replace inline styles in components. */
 .kh-pre-wrap {
   white-space: pre-wrap;
+}
+
+/* Long unbroken names (a pasted link) wrap instead of pushing their row off a phone screen. */
+.kh-break-anywhere {
+  overflow-wrap: anywhere;
 }
 
 .kh-strong {

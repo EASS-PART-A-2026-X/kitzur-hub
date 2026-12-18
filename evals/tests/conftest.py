@@ -8,8 +8,8 @@ import pytest
 from evals.datasets import RECORDINGS, load_cases, load_courses
 from evals.harness import EvalEnv, open_env
 from evals.mock_exam_eval import CASES_FILE, mock_exam_evidence
+from evals.replay import ReplayTransport
 from evals.scoring_exam import MockExamEvidence
-from evals.transport import ReplayTransport
 from evals.types import MockExamCase
 
 COURSE = "algorithms-1"
