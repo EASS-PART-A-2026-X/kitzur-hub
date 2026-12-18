@@ -1,59 +1,102 @@
 /**
- * Course side column: app name, course switcher, desk link, lecture list and section links.
+ * Course side column: logo, course switcher, desk and lectures links, section links, theme switch.
+ * On desktop it collapses to an icon rail; on phones everything below the desk folds behind a toggle.
  */
-import { Menu, UnstyledButton } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
-import { IconChevronDown, IconPlus } from "@tabler/icons-react";
-import type { UseQueryResult } from "@tanstack/react-query";
+import { Tooltip } from "@mantine/core";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
+import {
+  type Icon,
+  IconActivityHeartbeat,
+  IconCards,
+  IconChecklist,
+  IconChevronDown,
+  IconFileCertificate,
+  IconFiles,
+  IconLayoutDashboard,
+  IconLayoutSidebarRightCollapse,
+  IconLayoutSidebarRightExpand,
+  IconMessageQuestion,
+  IconPresentation,
+} from "@tabler/icons-react";
 import { useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, useLocation, useNavigate } from "react-router";
-import type { Course, Lecture } from "../api/types";
-import { COURSE_SECTIONS, ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
-import { dirOf } from "../lib/text";
-import { AddLectureModal } from "./AddLectureModal";
-import { CourseFormModal } from "./CourseFormModal";
-import { QueryState } from "./QueryState";
+import { useLocation } from "react-router";
+import type { Course } from "../api/types";
+import { COURSE_SECTIONS, type CourseSection, ICON_SIZE, ROUTES } from "../config/constants";
+import { RAIL_MEDIA_QUERY, RAIL_TOOLTIP_POSITION } from "../config/shell";
+import { useSidebarCollapsed } from "../hooks/useLocalMemory";
+import { CourseSwitcher } from "./sidebar/CourseSwitcher";
+import { SidebarLogo } from "./sidebar/SidebarLogo";
+import { SideLink } from "./sidebar/SideLink";
+import { ThemeToggle } from "./sidebar/ThemeToggle";
+
+/** The icon of each course section, shown before its label and alone in the rail. */
+const SECTION_ICONS: Record<CourseSection, Icon> = {
+  ask: IconMessageQuestion,
+  tasks: IconChecklist,
+  materials: IconFiles,
+  practice: IconCards,
+  exams: IconFileCertificate,
+};
 
 interface CourseSidebarProps {
   /** The open course. */
   course: Course;
   /** Every course, for the switcher. */
   courses: Course[];
-  /** The open course's lectures. */
-  lectures: UseQueryResult<Lecture[]>;
 }
 
 /**
  * Render the side column of a course.
  *
- * @param props The open course, all courses and the lecture query.
+ * @param props The open course and all courses.
  * @returns The navigation column.
  */
-export function CourseSidebar({ course, courses, lectures }: CourseSidebarProps) {
+export function CourseSidebar({ course, courses }: CourseSidebarProps) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const [adding, add] = useDisclosure(false);
   const [menuOpen, menu] = useDisclosure(false);
+  const { collapsed, toggle } = useSidebarCollapsed();
+  // The stored choice outlives a switch to a phone, where the CSS ignores it; only a real rail
+  // hides the labels, so only then do tooltips repeat them.
+  const desktop = useMediaQuery(RAIL_MEDIA_QUERY);
+  const rail = collapsed && desktop === true;
   const menuId = useId();
+  const railLabel = collapsed ? t("nav.expand") : t("nav.collapse");
+  const RailIcon = collapsed ? IconLayoutSidebarRightExpand : IconLayoutSidebarRightCollapse;
 
-  // A link in the upload results or the folded menu navigates away; neither should stay open.
+  // A link in the folded menu navigates away; the menu should not stay open.
   // biome-ignore lint/correctness/useExhaustiveDependencies: close only when the URL changes
   useEffect(() => {
-    add.close();
     menu.close();
   }, [pathname]);
 
   return (
-    <nav className="kh-side" aria-label={t("nav.label")}>
-      <Link to={ROUTES.home} className="kh-app-name">
-        {t("app.name")}
-      </Link>
-      <p className="kh-side-label">{t("nav.myCourses")}</p>
-      <CourseSwitcher course={course} courses={courses} />
-      <NavLink to={ROUTES.course(course.id)} end className="kh-side-link">
-        {t("nav.desk")}
-      </NavLink>
+    <nav className="kh-side" aria-label={t("nav.label")} data-collapsed={collapsed || undefined}>
+      <div className="kh-side-head">
+        <SidebarLogo />
+        <Tooltip label={railLabel} position={RAIL_TOOLTIP_POSITION} disabled={!rail}>
+          <button
+            type="button"
+            className="kh-side-rail-toggle"
+            aria-label={railLabel}
+            onClick={toggle}
+          >
+            <RailIcon size={ICON_SIZE.NAV} aria-hidden />
+          </button>
+        </Tooltip>
+      </div>
+      <div className="kh-side-course">
+        <p className="kh-side-label">{t("nav.myCourses")}</p>
+        <CourseSwitcher course={course} courses={courses} rail={rail} />
+      </div>
+      <SideLink
+        to={ROUTES.course(course.id)}
+        end
+        icon={IconLayoutDashboard}
+        label={t("nav.desk")}
+        collapsed={rail}
+      />
       <button
         type="button"
         className="kh-side-link kh-side-toggle"
@@ -67,102 +110,32 @@ export function CourseSidebar({ course, courses, lectures }: CourseSidebarProps)
 
       {/* On phones this part folds behind the toggle above, so the page is not pushed down. */}
       <div id={menuId} className="kh-side-more" data-open={menuOpen || undefined}>
-        <p className="kh-side-label">{t("nav.lectures")}</p>
-        <QueryState query={lectures} skeletonRows={SKELETON_ROWS.LIST} empty={t("lectures.empty")}>
-          {(items) => (
-            <ol className="kh-side-list">
-              {items.map((lecture, index) => (
-                <li key={lecture.id}>
-                  <NavLink
-                    to={ROUTES.lecture(course.id, lecture.id)}
-                    className="kh-side-link kh-lecture-link"
-                  >
-                    <span className="kh-num">{String(index + 1).padStart(2, "0")}</span>
-                    <span className="kh-truncate" dir={dirOf(lecture.title)}>
-                      {lecture.title}
-                    </span>
-                  </NavLink>
-                </li>
-              ))}
-            </ol>
-          )}
-        </QueryState>
-        <UnstyledButton className="kh-side-link" onClick={add.open}>
-          {t("nav.addLecture")}
-        </UnstyledButton>
-        <NavLink to={ROUTES.zoomImport} className="kh-side-link">
-          {t("nav.importZoom")}
-        </NavLink>
+        <SideLink
+          to={ROUTES.lectures(course.id)}
+          icon={IconPresentation}
+          label={t("nav.lectures")}
+          collapsed={rail}
+        />
+        {COURSE_SECTIONS.map((section) => (
+          <SideLink
+            key={section}
+            to={ROUTES.section(course.id, section)}
+            icon={SECTION_ICONS[section]}
+            label={t(`nav.sections.${section}`)}
+            collapsed={rail}
+          />
+        ))}
 
         <div className="kh-side-foot">
-          {COURSE_SECTIONS.map((section) => (
-            <NavLink key={section} to={ROUTES.section(course.id, section)} className="kh-side-link">
-              {t(`nav.sections.${section}`)}
-            </NavLink>
-          ))}
-          <NavLink to={ROUTES.status} className="kh-side-link">
-            {t("status.navLink")}
-          </NavLink>
+          <SideLink
+            to={ROUTES.status}
+            icon={IconActivityHeartbeat}
+            label={t("status.navLink")}
+            collapsed={rail}
+          />
+          <ThemeToggle collapsed={rail} />
         </div>
       </div>
-
-      <AddLectureModal courseId={course.id} opened={adding} onClose={add.close} />
     </nav>
-  );
-}
-
-/**
- * The open course as a menu button that lists the other courses and "new course".
- *
- * @param props The open course and every course.
- * @returns The switcher.
- */
-function CourseSwitcher({ course, courses }: { course: Course; courses: Course[] }) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const [creating, create] = useDisclosure(false);
-  const others = courses.filter((other) => other.id !== course.id);
-
-  return (
-    <>
-      <Menu position="bottom-start" width="target">
-        <Menu.Target>
-          <UnstyledButton className="kh-switcher" aria-label={t("nav.switchCourse")}>
-            <span className="kh-switcher-text">
-              <span className="kh-truncate kh-strong" dir={dirOf(course.name)}>
-                {course.name}
-              </span>
-              <span className="kh-switcher-code" dir={dirOf(course.code)}>
-                {course.code}
-              </span>
-            </span>
-            <IconChevronDown size={ICON_SIZE.TEXT} className="kh-switcher-chevron" aria-hidden />
-          </UnstyledButton>
-        </Menu.Target>
-        <Menu.Dropdown>
-          {others.map((other) => (
-            <Menu.Item
-              key={other.id}
-              component={Link}
-              to={ROUTES.course(other.id)}
-              classNames={{ itemLabel: "kh-shrink" }}
-            >
-              <span className="kh-truncate" dir={dirOf(other.name)}>
-                {other.name}
-              </span>
-            </Menu.Item>
-          ))}
-          {others.length > 0 && <Menu.Divider />}
-          <Menu.Item leftSection={<IconPlus size={ICON_SIZE.MENU} />} onClick={create.open}>
-            {t("nav.newCourse")}
-          </Menu.Item>
-        </Menu.Dropdown>
-      </Menu>
-      <CourseFormModal
-        opened={creating}
-        onClose={create.close}
-        onSaved={(saved) => navigate(ROUTES.course(saved.id))}
-      />
-    </>
   );
 }

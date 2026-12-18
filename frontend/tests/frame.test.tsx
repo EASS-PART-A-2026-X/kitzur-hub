@@ -6,7 +6,8 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import type { Course, Lecture } from "../src/api/types";
-import { ROUTES, STORAGE_KEYS } from "../src/config/constants";
+import { ROUTES } from "../src/config/constants";
+import { STORAGE_KEYS } from "../src/config/storage";
 import { COURSE, LECTURE, LECTURE_DETAIL } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
@@ -115,7 +116,6 @@ describe("Home redirect", () => {
 
 describe("Course side column", () => {
   const SEVEN: Lecture = { ...LECTURE, id: 7, title: "שיעור 7: תכנון דינמי" };
-  const EIGHT: Lecture = { ...LECTURE, id: 8, title: "Intro to React Hooks and Effects" };
 
   it("links to the system status page", async () => {
     serveFrame();
@@ -127,8 +127,8 @@ describe("Course side column", () => {
     );
   });
 
-  it("lists lectures in the side column and marks the current one", async () => {
-    serveFrame({ lectures: [SEVEN, EIGHT] });
+  it("links to the lectures page and marks it on a lecture's own page", async () => {
+    serveFrame({ lectures: [SEVEN] });
     server.use(
       http.get(apiUrl("/lectures/7"), () =>
         HttpResponse.json({ ...LECTURE_DETAIL, id: 7, title: SEVEN.title }),
@@ -136,102 +136,40 @@ describe("Course side column", () => {
     );
     renderRoute("/courses/1/lectures/7");
     const nav = await sideColumn();
-    const current = await within(nav).findByRole("link", { name: /תכנון דינמי/ });
-    expect(current).toHaveAttribute("aria-current", "page");
-    expect(current).toHaveAttribute("href", "/courses/1/lectures/7");
-    expect(within(nav).getByRole("link", { name: /React Hooks/ })).not.toHaveAttribute(
-      "aria-current",
-    );
+    const lectures = within(nav).getByRole("link", { name: "הרצאות" });
+    expect(lectures).toHaveAttribute("href", "/courses/1/lectures");
+    expect(lectures).toHaveAttribute("aria-current", "page");
+    // The sidebar no longer lists the lectures themselves.
+    expect(within(nav).queryByRole("link", { name: /תכנון דינמי/ })).not.toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "השולחן של הקורס" })).not.toHaveAttribute(
       "aria-current",
     );
   });
 
-  it("sets dir on lecture titles and truncates them", async () => {
-    serveFrame({ lectures: [SEVEN, EIGHT] });
+  it("collapses to an icon rail and remembers it", async () => {
+    serveFrame();
     renderRoute("/courses/1");
     const nav = await sideColumn();
-    const english = await within(nav).findByText(EIGHT.title);
-    expect(english).toHaveAttribute("dir", "ltr");
-    expect(english).toHaveClass("kh-truncate");
-    expect(within(nav).getByText(SEVEN.title)).toHaveAttribute("dir", "rtl");
+    expect(nav).not.toHaveAttribute("data-collapsed");
+    await userEvent.click(within(nav).getByRole("button", { name: "כיווץ התפריט" }));
+    expect(nav).toHaveAttribute("data-collapsed");
+    expect(localStorage.getItem(STORAGE_KEYS.sidebarCollapsed)).toBe("true");
+    // Labels stay the links' accessible names in the rail.
+    expect(within(nav).getByRole("link", { name: "משימות" })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: "הרחבת התפריט" })).toBeInTheDocument();
+    // The course can still be switched from the rail.
+    expect(within(nav).getByRole("button", { name: "החלפת קורס" })).toBeInTheDocument();
   });
 
-  it("imports a lecture from the side column", async () => {
-    const lectures: Lecture[] = [];
-    let sent = "";
+  it("starts collapsed from storage and ignores a stored value that is not a boolean", async () => {
+    localStorage.setItem(STORAGE_KEYS.sidebarCollapsed, "true");
     serveFrame();
-    server.use(
-      http.get(apiUrl("/courses/1/lectures"), () => HttpResponse.json(lectures)),
-      http.post(apiUrl("/courses/1/lectures/import"), async ({ request }) => {
-        sent = await ((await request.formData()).get("file") as Blob).text();
-        lectures.push(LECTURE);
-        return HttpResponse.json(LECTURE, { status: 201 });
-      }),
-    );
+    const first = renderRoute("/courses/1");
+    expect(await sideColumn()).toHaveAttribute("data-collapsed");
+    first.unmount();
+    localStorage.setItem(STORAGE_KEYS.sidebarCollapsed, '"yes"');
     renderRoute("/courses/1");
-    const nav = await sideColumn();
-    await userEvent.click(within(nav).getByRole("button", { name: "הוספת הרצאה" }));
-    const dialog = await screen.findByRole("dialog");
-    const input = dialog.querySelector<HTMLInputElement>('input[type="file"]') as HTMLInputElement;
-    await userEvent.upload(
-      input,
-      new File(["**[00:00:01] מרצה:** שלום"], "lecture.transcript.md", { type: "text/plain" }),
-    );
-    expect(await within(dialog).findByText(/יובא/)).toHaveTextContent("3 קטעים");
-    expect(within(dialog).getByRole("link", { name: "פתיחה" })).toHaveAttribute(
-      "href",
-      "/courses/1/lectures/5",
-    );
-    expect(await within(nav).findByRole("link", { name: /HTTP/ })).toBeInTheDocument();
-    expect(sent).toBe("**[00:00:01] מרצה:** שלום");
-  });
-
-  it("links the duplicate of an existing lecture and explains other failures", async () => {
-    serveFrame();
-    server.use(
-      http.post(apiUrl("/courses/1/lectures/import"), async ({ request }) => {
-        const content = await ((await request.formData()).get("file") as Blob).text();
-        return content === "%PDF"
-          ? HttpResponse.json({ detail: "supported formats" }, { status: 415 })
-          : HttpResponse.json({ detail: { message: "dup", lecture_id: 5 } }, { status: 409 });
-      }),
-    );
-    renderRoute("/courses/1");
-    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "הוספת הרצאה" }));
-    const dialog = await screen.findByRole("dialog");
-    const input = dialog.querySelector<HTMLInputElement>('input[type="file"]') as HTMLInputElement;
-    await userEvent.upload(input, [
-      new File(["x"], "a.md", { type: "text/plain" }),
-      new File(["%PDF"], "slides.pdf", { type: "text/plain" }),
-    ]);
-    expect(await within(dialog).findByText("הפריט כבר קיים.")).toBeInTheDocument();
-    expect(await within(dialog).findByText("סוג הקובץ אינו נתמך.")).toBeInTheDocument();
-    expect(within(dialog).getByRole("link", { name: "פתיחה" })).toHaveAttribute(
-      "href",
-      "/courses/1/lectures/5",
-    );
-  });
-
-  it("explains a file that is not a transcript", async () => {
-    serveFrame();
-    server.use(
-      http.post(apiUrl("/courses/1/lectures/import"), () =>
-        HttpResponse.json({ detail: "no blocks found" }, { status: 422 }),
-      ),
-    );
-    renderRoute("/courses/1");
-    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "הוספת הרצאה" }));
-    const dialog = await screen.findByRole("dialog");
-    const input = dialog.querySelector<HTMLInputElement>('input[type="file"]') as HTMLInputElement;
-    await userEvent.upload(input, new File(["# just a heading"], "a.md", { type: "text/plain" }));
-    expect(await within(dialog).findByText(/לא הצלחנו לעבד את התוכן/)).toBeInTheDocument();
-  });
-
-  it("explains a course with no lectures yet", async () => {
-    serveFrame();
-    renderRoute("/courses/1");
-    expect(await within(await sideColumn()).findByText(/עוד אין הרצאות/)).toBeInTheDocument();
+    expect(await sideColumn()).not.toHaveAttribute("data-collapsed");
   });
 
   it("links the course sections and marks the open one", async () => {
@@ -255,8 +193,7 @@ describe("Course side column", () => {
   });
 
   it("folds the lectures and sections behind one menu toggle on narrow screens", async () => {
-    serveFrame({ lectures: [LECTURE] });
-    server.use(http.get(apiUrl("/lectures/5"), () => HttpResponse.json(LECTURE_DETAIL)));
+    serveFrame();
     renderRoute("/courses/1");
     const nav = await sideColumn();
     const toggle = within(nav).getByRole("button", { name: "תפריט הקורס" });
@@ -270,7 +207,7 @@ describe("Course side column", () => {
     expect(panel).toHaveAttribute("data-open");
     // The course switcher and desk link stay outside the folded part.
     expect(panel).not.toContainElement(within(nav).getByRole("link", { name: "השולחן של הקורס" }));
-    await userEvent.click(within(panel as HTMLElement).getByRole("link", { name: /HTTP/ }));
+    await userEvent.click(within(panel as HTMLElement).getByRole("link", { name: "הרצאות" }));
     expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -298,7 +235,8 @@ describe("Course frame lifecycle", () => {
     await userEvent.click(within(await sideColumn()).getByRole("button", { name: "החלפת קורס" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: new RegExp(COURSE.name) }));
     expect(await screen.findByRole("heading", { level: 1, name: COURSE.name })).toBeInTheDocument();
-    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "הוספת הרצאה" }));
+    await userEvent.click(within(await sideColumn()).getByRole("link", { name: "הרצאות" }));
+    await userEvent.click((await screen.findAllByRole("button", { name: "הוספת הרצאה" }))[0]);
     const dialog = await screen.findByRole("dialog");
     const input = dialog.querySelector<HTMLInputElement>('input[type="file"]') as HTMLInputElement;
     await userEvent.upload(input, new File(["x"], "a.md", { type: "text/plain" }));
@@ -307,7 +245,8 @@ describe("Course frame lifecycle", () => {
     await userEvent.click(within(await sideColumn()).getByRole("button", { name: "החלפת קורס" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: new RegExp(OTHER.name) }));
     expect(await screen.findByRole("heading", { level: 1, name: OTHER.name })).toBeInTheDocument();
-    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "הוספת הרצאה" }));
+    await userEvent.click(within(await sideColumn()).getByRole("link", { name: "הרצאות" }));
+    await userEvent.click((await screen.findAllByRole("button", { name: "הוספת הרצאה" }))[0]);
     const second = await screen.findByRole("dialog");
     expect(within(second).queryByRole("link", { name: "פתיחה" })).not.toBeInTheDocument();
   });

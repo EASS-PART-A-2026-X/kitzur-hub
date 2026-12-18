@@ -8,6 +8,7 @@ export const AnswerModeValues = [
   "exam_solve",
   "lecture_radar",
   "lecture_summary",
+  "lecture_summary_overview",
   "lecture_cards",
   "lecture_tasks",
 ] as const;
@@ -19,6 +20,7 @@ export const ANSWER_MODE = {
   EXAM_SOLVE: "exam_solve",
   LECTURE_RADAR: "lecture_radar",
   LECTURE_SUMMARY: "lecture_summary",
+  LECTURE_SUMMARY_OVERVIEW: "lecture_summary_overview",
   LECTURE_CARDS: "lecture_cards",
   LECTURE_TASKS: "lecture_tasks",
 } as const;
@@ -128,6 +130,20 @@ export const JOB_STATUS = {
   DONE: "done",
   FAILED: "failed",
 } as const;
+export const LinkImportReasonValues = [
+  "invalid_link",
+  "video_unavailable",
+  "no_captions",
+  "blocked",
+  "fetch_failed",
+] as const;
+export const LINK_IMPORT_REASON = {
+  INVALID_LINK: "invalid_link",
+  VIDEO_UNAVAILABLE: "video_unavailable",
+  NO_CAPTIONS: "no_captions",
+  BLOCKED: "blocked",
+  FETCH_FAILED: "fetch_failed",
+} as const;
 export const MaterialKindValues = ["syllabus", "past_exam"] as const;
 export const MATERIAL_KIND = { SYLLABUS: "syllabus", PAST_EXAM: "past_exam" } as const;
 export const QuestionSourceValues = ["manual", "lecture_pipeline", "mock_exam"] as const;
@@ -170,8 +186,14 @@ export const SOLVER_KIND = {
   BFS_ORDER: "bfs_order",
   DFS_ORDER: "dfs_order",
 } as const;
-export const SourceFormatValues = ["md", "json", "vtt", "txt"] as const;
-export const SOURCE_FORMAT = { MD: "md", JSON: "json", VTT: "vtt", TXT: "txt" } as const;
+export const SourceFormatValues = ["md", "json", "vtt", "txt", "youtube"] as const;
+export const SOURCE_FORMAT = {
+  MD: "md",
+  JSON: "json",
+  VTT: "vtt",
+  TXT: "txt",
+  YOUTUBE: "youtube",
+} as const;
 export const SpeakerRoleValues = ["lecturer", "student", "unknown"] as const;
 export const SPEAKER_ROLE = {
   LECTURER: "lecturer",
@@ -219,7 +241,10 @@ export const JobEventTypeValues = [
   "radar_scanned",
   "radar_classified",
   "summary_plan_built",
+  "chunk_started",
   "chunk_summarized",
+  "summary_written",
+  "cards_written",
   "tasks_extracted",
   "lecture_analyzed",
   "failed",
@@ -245,7 +270,10 @@ export const JOB_EVENT_TYPE = {
   RADAR_SCANNED: "radar_scanned",
   RADAR_CLASSIFIED: "radar_classified",
   SUMMARY_PLAN_BUILT: "summary_plan_built",
+  CHUNK_STARTED: "chunk_started",
   CHUNK_SUMMARIZED: "chunk_summarized",
+  SUMMARY_WRITTEN: "summary_written",
+  CARDS_WRITTEN: "cards_written",
   TASKS_EXTRACTED: "tasks_extracted",
   LECTURE_ANALYZED: "lecture_analyzed",
   FAILED: "failed",

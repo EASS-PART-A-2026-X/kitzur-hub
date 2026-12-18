@@ -5,6 +5,7 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, type FieldError } from "../api/errors";
 import he from "../i18n/locales/he";
+import { linkImportReason } from "../lib/guards";
 
 /** Translated messages for one failed request. */
 interface ErrorMessages {
@@ -31,7 +32,10 @@ export function useErrorMessage(): (error: unknown) => ErrorMessages {
       for (const fieldError of error.fieldErrors) {
         fields[fieldError.field] ??= describeField(fieldError, t);
       }
-      return { summary: t(`errors.${error.kind}`), fields };
+      // A failed lecture link says why (no captions, blocked...), which says more than its status.
+      const reason = linkImportReason(error.detail);
+      const summary = reason ? t(`errors.link.${reason}`) : t(`errors.${error.kind}`);
+      return { summary, fields };
     },
     [t],
   );

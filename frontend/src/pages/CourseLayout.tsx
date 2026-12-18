@@ -11,7 +11,6 @@ import { QueryState } from "../components/QueryState";
 import { API_ERROR_KIND, SKELETON_ROWS } from "../config/constants";
 import { type CourseOutletContext, useCourseId } from "../hooks/useCourseRoute";
 import { useCourse, useCourses } from "../hooks/useCourses";
-import { useLectures } from "../hooks/useLectures";
 import { useLastCourse } from "../hooks/useLocalMemory";
 import { NotFoundPage } from "./NotFoundPage";
 
@@ -78,11 +77,10 @@ function LoadedCourse({ courseId }: { courseId: number }) {
  */
 function CourseFrame({ course }: { course: Course }) {
   const courses = useCourses();
-  const lectures = useLectures(course.id);
   const context: CourseOutletContext = { course };
   return (
     <>
-      <CourseSidebar course={course} courses={courses.data ?? [course]} lectures={lectures} />
+      <CourseSidebar course={course} courses={courses.data ?? [course]} />
       <ContentPanel>
         <Outlet context={context} />
       </ContentPanel>

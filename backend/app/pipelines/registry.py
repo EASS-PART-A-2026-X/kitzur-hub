@@ -75,6 +75,9 @@ class Context:
     def event(self, data: JobEventData) -> None:
         """Enforce the per-job timeout, renew the lease, and append a progress event.
 
+        Safe to call from several threads: the lease ``UPDATE`` runs first and takes SQLite's
+        write lock, so the next sequence number is read by one writer at a time.
+
         Args:
             data: The event and its measured facts.
 

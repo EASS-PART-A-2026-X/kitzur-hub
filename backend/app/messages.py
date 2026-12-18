@@ -40,6 +40,13 @@ VTT_NO_CUES = "No cues found"
 INVALID_JSON = "Invalid JSON: {reason}"
 ZOOM_NO_TRANSCRIPT = "JSON has no result.transcriptList"
 
+# Lecture import from a link (shown as details next to a LinkImportReason)
+LINK_INVALID = "Not a link to a single YouTube video"
+LINK_VIDEO_UNAVAILABLE = "The video is private, removed or restricted"
+LINK_NO_CAPTIONS = "The video has no captions"
+LINK_BLOCKED = "YouTube blocked the request from this server"
+LINK_FETCH_FAILED = "Could not reach YouTube"
+
 # Job payloads and models (shown in 422 validation errors)
 SUPPORTED_ANSWER_SHAPE = "A supported answer has text, citations and no general answer"
 UNSUPPORTED_ANSWER_SHAPE = "An unsupported answer has only a general answer"
@@ -207,5 +214,5 @@ LECTURE_TOO_LONG = "The lecture needs {chunks} summary chunks; at most {limit} a
 SUMMARY_NOT_GROUNDED = "No summary section quotes its transcript segment word for word"
 CARDS_NOT_GROUNDED = "No practice card is valid and quotes its transcript segment word for word"
 SEED_ANALYSIS_UNGROUNDED = (
-    "Seed analysis of {lecture!r} has an item that does not quote its segment"
+    "Seed analysis of {lecture!r} has an item that does not match its transcript segment"
 )

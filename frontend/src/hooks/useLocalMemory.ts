@@ -1,8 +1,8 @@
 /**
- * Browser-local memory: the last opened course and which lectures were opened.
+ * Browser-local memory: the last opened course, which lectures were opened, the sidebar state.
  */
 import { useCallback, useState } from "react";
-import { STORAGE_KEYS } from "../config/constants";
+import { STORAGE_KEYS } from "../config/storage";
 import { readJson, writeJson } from "../lib/storage";
 
 /**
@@ -65,4 +65,22 @@ export function useOpenedLectures(): {
     setOpened((current) => (current.has(lectureId) ? current : new Set(current).add(lectureId)));
   }, []);
   return { opened, markOpened };
+}
+
+/**
+ * Whether the desktop sidebar is collapsed to an icon rail on this device.
+ *
+ * @returns The stored state (anything but `true` reads as expanded) and a function that flips it.
+ */
+export function useSidebarCollapsed(): { collapsed: boolean; toggle: () => void } {
+  const [collapsed, setCollapsed] = useState(
+    () => readJson(STORAGE_KEYS.sidebarCollapsed, false) === true,
+  );
+  const toggle = useCallback(() => {
+    setCollapsed((current) => {
+      writeJson(STORAGE_KEYS.sidebarCollapsed, !current);
+      return !current;
+    });
+  }, []);
+  return { collapsed, toggle };
 }

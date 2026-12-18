@@ -1,9 +1,10 @@
-"""Lecture analysis tables and schemas: a lecture's summary and its exam-hint radar (3.10a)."""
+"""Lecture analysis tables and schemas: a lecture's Kitzur summary and its exam-hint radar."""
 
 from datetime import datetime
 
 from kitzur_contracts.enums import RadarSignalKind
-from kitzur_contracts.lecture_analysis import RadarTopicHint, SummarySection
+from kitzur_contracts.lecture_analysis import RadarTopicHint
+from kitzur_contracts.lecture_summary import GlossaryTerm, SummarySection
 from kitzur_contracts.limits import GROUNDING_QUOTE_MAX, RADAR_REASON_MAX, TOPIC_MAX
 from pydantic import TypeAdapter
 from sqlalchemy import Column, Text
@@ -13,12 +14,13 @@ from app.models.common import TypedJson, UTCDateTime
 from app.models.task import TaskPublic
 
 SUMMARY_SECTIONS = TypeAdapter(list[SummarySection])
+GLOSSARY = TypeAdapter(list[GlossaryTerm])
 # Longest RadarSignalKind value plus room to grow without a migration.
 SIGNAL_KIND_LENGTH = 40
 
 
 class LectureSummary(SQLModel, table=True):
-    """The latest summary of one lecture: an overview and timestamped, quoted sections."""
+    """The latest summary of one lecture: an overview, timestamped sections and a glossary."""
 
     __tablename__ = "lecture_summary"
 
@@ -27,6 +29,9 @@ class LectureSummary(SQLModel, table=True):
     overview: str = Field(sa_column=Column(Text, nullable=False))
     sections: list[SummarySection] = Field(
         sa_column=Column(TypedJson(SUMMARY_SECTIONS), nullable=False)
+    )
+    glossary: list[GlossaryTerm] = Field(
+        default_factory=list, sa_column=Column(TypedJson(GLOSSARY), nullable=False)
     )
     updated_at: datetime = Field(sa_type=UTCDateTime)
 
@@ -59,6 +64,7 @@ class LectureSummaryPublic(SQLModel):
 
     overview: str
     sections: list[SummarySection]
+    glossary: list[GlossaryTerm]
     updated_at: datetime
 
 

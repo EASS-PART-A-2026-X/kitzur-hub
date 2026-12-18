@@ -4,7 +4,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from kitzur_contracts.enums import QuestionSource
-from kitzur_contracts.lecture_analysis import LectureSummaryDraft, LectureTaskDraft, RadarHitDraft
+from kitzur_contracts.lecture_analysis import LectureTaskDraft, RadarHitDraft
+from kitzur_contracts.lecture_summary import SummaryOverviewDraft, SummarySection
 from sqlalchemy import delete, exists
 from sqlmodel import Session, col, select
 
@@ -14,7 +15,6 @@ from app.models.attempt import Attempt
 from app.models.lecture_analysis import LectureSummary, RadarHit
 from app.models.question import Question, QuestionCreate
 from app.models.task import Task, TaskOrigin, TaskStatus
-from app.pipelines.lecture_analysis.grounding import grounded_sections
 from app.pipelines.lecture_analysis.sources import LectureSnapshot
 from app.pipelines.registry import Context
 from app.question_build import build_question, detach_dependents
@@ -26,13 +26,15 @@ class LectureAnalysis:
     """What one analysis saves, every item already checked against the transcript.
 
     Attributes:
-        summary: The grounded summary.
+        sections: The summary sections, placed on their segments, in lecture order.
+        overview: The summary's overview paragraph and glossary.
         hits: The grounded radar hits.
         cards: The grounded practice question bodies.
         tasks: The grounded student tasks extracted from the lecture.
     """
 
-    summary: LectureSummaryDraft
+    sections: list[SummarySection]
+    overview: SummaryOverviewDraft
     hits: list[RadarHitDraft]
     cards: list[QuestionCreate]
     tasks: list[LectureTaskDraft] = field(default_factory=list)
@@ -121,8 +123,7 @@ def write_analysis(
     Returns:
         What was saved, in numbers.
     """
-    summary, hits, cards = analysis.summary, analysis.hits, analysis.cards
-    sections = grounded_sections(lecture.segments, summary)
+    sections, hits, cards = analysis.sections, analysis.hits, analysis.cards
     row = session.exec(
         select(LectureSummary).where(LectureSummary.lecture_id == lecture.lecture_id)
     ).first()
@@ -130,8 +131,9 @@ def write_analysis(
         row = LectureSummary(
             lecture_id=lecture.lecture_id, overview="", sections=[], updated_at=now
         )
-    row.overview = summary.overview
+    row.overview = analysis.overview.overview
     row.sections = sections
+    row.glossary = analysis.overview.glossary
     row.updated_at = now
     session.add(row)
     session.exec(delete(RadarHit).where(col(RadarHit.lecture_id) == lecture.lecture_id))

@@ -16,7 +16,13 @@ PARSERS = {
     ".txt": (SourceFormat.TEXT, txt.parse),
 }
 
-__all__ = ["TranscriptError", "UnsupportedFormatError", "build_lecture", "import_transcript"]
+__all__ = [
+    "TranscriptError",
+    "UnsupportedFormatError",
+    "build_lecture",
+    "import_transcript",
+    "to_lecture",
+]
 
 
 def import_transcript(filename: str, data: bytes) -> tuple[SourceFormat, NormalizedTranscript]:
@@ -69,6 +75,22 @@ def build_lecture(course_id: int, filename: str, data: bytes) -> Lecture:
         TranscriptError: Unusable content.
     """
     source_format, transcript = import_transcript(filename, data)
+    return to_lecture(course_id, source_format, transcript)
+
+
+def to_lecture(
+    course_id: int, source_format: SourceFormat, transcript: NormalizedTranscript
+) -> Lecture:
+    """Wrap a normalized transcript in an unsaved Lecture row.
+
+    Args:
+        course_id: Parent course.
+        source_format: Where the transcript came from.
+        transcript: Importer output.
+
+    Returns:
+        A Lecture ready to be added to a session.
+    """
     return Lecture(
         course_id=course_id,
         title=transcript.title,

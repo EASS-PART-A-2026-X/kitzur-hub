@@ -14,10 +14,11 @@ from evals import messages
 from evals.datasets import RECORDINGS, UnknownCourse, load_courses
 from evals.harness import open_env
 from evals.recording_files import RecordingKey
+from evals.replay import ReplayTransport
 from evals.report import to_json, to_markdown
 from evals.runner import run_all
 from evals.suites import SUITES
-from evals.transport import CaseTransport, RecordingTransport, ReplayTransport
+from evals.transport import CaseTransport, RecordingTransport
 from evals.types import RunMode, SuiteName
 
 DEFAULT_AI_URL = "http://127.0.0.1:8001"

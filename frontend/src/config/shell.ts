@@ -1,0 +1,19 @@
+/**
+ * Constants of the app shell: the sidebar rail and the colour scheme switch (kept apart from
+ * constants.ts, which is at its size limit).
+ */
+
+/** Rail tooltips open toward the content; the sidebar sits on the right in this RTL app. */
+export const RAIL_TOOLTIP_POSITION = "left";
+
+/** Mantine colour schemes the theme switch moves between. */
+export const COLOR_SCHEME = { LIGHT: "light", DARK: "dark" } as const;
+
+/** Widths where the sidebar can be a rail; mirrors the breakpoint in `frame.css`. */
+export const RAIL_MEDIA_QUERY = "(width > 52.5em)";
+
+/** Course menu width when it opens from the narrow rail, where it cannot match its button. */
+export const RAIL_MENU_WIDTH = 240;
+
+/** Course menu: below its full-width button, or beside the rail toward the content (RTL). */
+export const COURSE_MENU_POSITION = { FULL: "bottom-start", RAIL: "left-start" } as const;

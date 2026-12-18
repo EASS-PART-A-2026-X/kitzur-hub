@@ -2,7 +2,7 @@
  * A mock exam attempt's unsent answers in localStorage, so a reload or a closed tab does not
  * lose them. Stored per attempt, by question id and then by part id.
  */
-import { STORAGE_KEYS } from "../config/constants";
+import { STORAGE_KEYS } from "../config/storage";
 import { isRecord } from "./guards";
 import type { PartDraft } from "./practice";
 import { readJson, removeKey, writeJson } from "./storage";

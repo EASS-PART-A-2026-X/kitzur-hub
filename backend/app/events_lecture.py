@@ -1,9 +1,13 @@
 """Typed job event models specific to the lecture analysis pipeline."""
 
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+# Where a moment sits in the lecture, from 0 (start) to 1 (end); the loader draws it as a tick.
+Mark = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+Seconds = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
 class JobEventType(StrEnum):
@@ -29,7 +33,10 @@ class JobEventType(StrEnum):
     RADAR_SCANNED = "radar_scanned"
     RADAR_CLASSIFIED = "radar_classified"
     SUMMARY_PLAN_BUILT = "summary_plan_built"
+    CHUNK_STARTED = "chunk_started"
     CHUNK_SUMMARIZED = "chunk_summarized"
+    SUMMARY_WRITTEN = "summary_written"
+    CARDS_WRITTEN = "cards_written"
     TASKS_EXTRACTED = "tasks_extracted"
     LECTURE_ANALYZED = "lecture_analyzed"
     FAILED = "failed"
@@ -47,6 +54,7 @@ class RadarScanned(EventDataBase):
     type: Literal[JobEventType.RADAR_SCANNED] = JobEventType.RADAR_SCANNED
     segments: int = Field(ge=0)
     candidates: int = Field(ge=0)
+    candidate_marks: list[Mark] = Field(default_factory=list)
 
 
 class RadarClassified(EventDataBase):
@@ -55,14 +63,27 @@ class RadarClassified(EventDataBase):
     type: Literal[JobEventType.RADAR_CLASSIFIED] = JobEventType.RADAR_CLASSIFIED
     candidates: int = Field(ge=0)
     hits: int = Field(ge=0)
+    hit_marks: list[Mark] = Field(default_factory=list)
 
 
 class SummaryPlanBuilt(EventDataBase):
-    """The summary pipeline split ``segments`` segments into ``total_chunks`` chunks."""
+    """The summary pipeline split ``segments`` segments into ``total_chunks`` chunks.
+
+    ``chunk_starts`` holds each chunk's start in seconds, so the loader can label its vessels.
+    """
 
     type: Literal[JobEventType.SUMMARY_PLAN_BUILT] = JobEventType.SUMMARY_PLAN_BUILT
     total_chunks: int = Field(ge=1)
     segments: int = Field(ge=1)
+    chunk_starts: list[Seconds] = Field(default_factory=list)
+
+
+class ChunkStarted(EventDataBase):
+    """The AI began summarizing one chunk of a lecture (``index`` counts from 1)."""
+
+    type: Literal[JobEventType.CHUNK_STARTED] = JobEventType.CHUNK_STARTED
+    index: int = Field(ge=1)
+    total: int = Field(ge=1)
 
 
 class ChunkSummarized(EventDataBase):
@@ -71,6 +92,21 @@ class ChunkSummarized(EventDataBase):
     type: Literal[JobEventType.CHUNK_SUMMARIZED] = JobEventType.CHUNK_SUMMARIZED
     index: int = Field(ge=1)
     total: int = Field(ge=1)
+
+
+class SummaryWritten(EventDataBase):
+    """The overview was written over ``sections`` sections, with ``terms`` glossary terms."""
+
+    type: Literal[JobEventType.SUMMARY_WRITTEN] = JobEventType.SUMMARY_WRITTEN
+    sections: int = Field(ge=1)
+    terms: int = Field(ge=0)
+
+
+class CardsWritten(EventDataBase):
+    """``cards`` grounded practice cards were written."""
+
+    type: Literal[JobEventType.CARDS_WRITTEN] = JobEventType.CARDS_WRITTEN
+    cards: int = Field(ge=1)
 
 
 class TasksExtracted(EventDataBase):

@@ -46,7 +46,7 @@ export function UploadResults<T>({
             {(row.status === UPLOAD_STATUS.WAITING || row.status === UPLOAD_STATUS.UPLOADING) && (
               <Loader size="xs" />
             )}
-            <Text size="sm" fw={500} dir={dirOf(row.name)}>
+            <Text size="sm" fw={500} dir={dirOf(row.name)} className="kh-break-anywhere">
               {row.name}
             </Text>
             <Text

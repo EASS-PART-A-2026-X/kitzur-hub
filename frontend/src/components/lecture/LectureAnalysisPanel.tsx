@@ -7,11 +7,13 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { LectureAnalysis } from "../../api/types";
 import { ROUTES, SKELETON_ROWS } from "../../config/constants";
+import { hasAnalysis } from "../../lib/lectureAnalysis";
 import { QueryState } from "../QueryState";
 import { AnalyzeCta } from "./AnalyzeCta";
 import { LectureRadarList } from "./LectureRadarList";
 import { LectureSummaryView } from "./LectureSummaryView";
 import { LectureTasksList } from "./LectureTasksList";
+import { SummaryFormatNote } from "./summary/SummaryFormatNote";
 
 interface LectureAnalysisPanelProps {
   courseId: number;
@@ -32,6 +34,7 @@ interface LectureAnalysisPanelProps {
 
 /**
  * The saved analysis, or the invitation to analyze when there is none and none is running.
+ * An analysis whose summary was removed shows its other parts and a note to analyze again.
  *
  * @param props The lecture, its analysis query, the job state and the handlers.
  * @returns The panel content.
@@ -50,8 +53,9 @@ export function LectureAnalysisPanel({
   const { t } = useTranslation();
   return (
     <QueryState query={analysis} skeletonRows={SKELETON_ROWS.DETAIL}>
-      {({ summary, radar_hits, card_count, tasks }) => {
-        if (summary === null) {
+      {(saved) => {
+        const { summary, radar_hits, card_count, tasks } = saved;
+        if (!hasAnalysis(saved)) {
           return running ? null : <AnalyzeCta onAnalyze={onAnalyze} starting={starting} />;
         }
         return (
@@ -71,7 +75,11 @@ export function LectureAnalysisPanel({
               onDismiss={onDismissTask}
               onJump={onJump}
             />
-            <LectureSummaryView summary={summary} onJump={onJump} />
+            {summary !== null ? (
+              <LectureSummaryView summary={summary} onJump={onJump} />
+            ) : (
+              !running && <SummaryFormatNote onAnalyze={onAnalyze} starting={starting} />
+            )}
             <LectureRadarList hits={radar_hits} onJump={onJump} />
           </Stack>
         );

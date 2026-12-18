@@ -35,13 +35,6 @@
   font-weight: 600;
 }
 
-.kh-la-subheading {
-  margin: 0;
-  color: var(--kh-muted);
-  font-size: var(--kh-font-14);
-  font-weight: 500;
-}
-
 .kh-la-overview {
   font-size: var(--kh-font-17);
   line-height: 1.6;
@@ -73,12 +66,6 @@
   font-size: var(--kh-font-17);
   font-weight: 600;
   overflow-wrap: anywhere;
-}
-
-.kh-la-bullets {
-  margin: 0;
-  padding-inline-start: var(--kh-space-20);
-  line-height: 1.55;
 }
 
 .kh-la-quote {

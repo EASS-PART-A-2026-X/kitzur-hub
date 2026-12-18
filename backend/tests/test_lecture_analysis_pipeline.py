@@ -1,4 +1,4 @@
-"""Stage 3.10a: the analyze-lecture pipeline, from a transcript to summary, radar and cards."""
+"""The analyze-lecture pipeline, from a transcript to summary, radar, cards and tasks."""
 
 from datetime import UTC, datetime
 
@@ -9,7 +9,10 @@ from kitzur_contracts.enums import QuestionSource
 from sqlalchemy import Engine
 from sqlmodel import Session, col, select
 
-from app.ai_lecture import LECTURE_CARDS_PATH, LECTURE_RADAR_PATH, LECTURE_SUMMARY_PATH
+from app.ai_lecture import (
+    LECTURE_CARDS_PATH,
+    LECTURE_RADAR_PATH,
+)
 from app.job_payloads import AnalyzeLectureInput
 from app.models.attempt import Attempt
 from app.models.job import JobKind
@@ -39,6 +42,7 @@ from tests.lecture_analysis_helpers import (
     choice_card,
     happy_ai,
     hit,
+    overview,
     radar,
     section,
     summary,
@@ -77,7 +81,7 @@ def _questions(engine: Engine) -> list[Question]:
 def test_full_analysis_saves_grounded_rows_with_exact_events(
     client: TestClient, course_id: int
 ) -> None:
-    """Radar, summary and cards run in order and save atomically with their counts."""
+    """Radar, summary, cards and tasks save atomically with their counts and events."""
     engine = engine_of(client)
     lecture_id = add_transcript(engine, course_id, TRANSCRIPT)
     ai = happy_ai()
@@ -93,30 +97,48 @@ def test_full_analysis_saves_grounded_rows_with_exact_events(
         "tasks_saved": 0,
     }
     assert job["result"] == counts
-    assert [(kind, data) for _, kind, data in job_events(engine, job["id"])] == [
-        ("queued", {"position": 1}),
-        ("attempt_started", {"attempt": 1}),
-        ("radar_scanned", {"segments": 5, "candidates": 1}),
-        ("ai_request_sent", {"model": "test", "mode": "lecture_radar"}),
-        ("radar_classified", {"candidates": 1, "hits": 2}),
-        ("summary_plan_built", {"total_chunks": 1, "segments": 5}),
-        ("ai_request_sent", {"model": "test", "mode": "lecture_summary"}),
-        ("chunk_summarized", {"index": 1, "total": 1}),
-        ("ai_request_sent", {"model": "test", "mode": "lecture_cards"}),
-        ("tasks_extracted", {"candidates": 0, "tasks": 0}),
-        ("lecture_analyzed", counts),
+    events = [(kind, data) for _, kind, data in job_events(engine, job["id"])]
+    assert events[:2] == [("queued", {"position": 1}), ("attempt_started", {"attempt": 1})]
+    assert events[-1] == ("lecture_analyzed", counts)
+    middle = events[2:-1]
+    # Radar, summary and tasks run at once, so only each step's own order is fixed.
+    assert ("radar_scanned", {"segments": 5, "candidates": 1, "candidate_marks": [0.2]}) in middle
+    assert ("radar_classified", {"candidates": 1, "hits": 2, "hit_marks": [0.4, 0.2]}) in middle
+    assert ("tasks_extracted", {"candidates": 0, "tasks": 0}) in middle
+    assert ("summary_written", {"sections": 2, "terms": 0}) in middle
+    assert ("cards_written", {"cards": 2}) in middle
+    summary_events = [e for e in middle if e[0] in {"summary_plan_built", "chunk_started"}]
+    assert summary_events == [
+        ("summary_plan_built", {"total_chunks": 1, "segments": 5, "chunk_starts": [0.0]}),
+        ("chunk_started", {"index": 1, "total": 1}),
     ]
+    modes = sorted(data["mode"] for kind, data in middle if kind == "ai_request_sent")
+    assert modes == [
+        "lecture_cards",
+        "lecture_radar",
+        "lecture_summary",
+        "lecture_summary_overview",
+    ]
+    assert middle.index(("chunk_summarized", {"index": 1, "total": 1})) < middle.index(
+        ("ai_request_sent", {"model": "test", "mode": "lecture_cards"})
+    )
     [request] = ai.bodies(LECTURE_RADAR_PATH)
     [window] = request["candidates"]
     assert window["matched_indices"] == [1, 2, 3]
     assert [s["speaker"] for s in window["segments"]][:2] == ["lecturer", "student"]
     [cards_request] = ai.bodies(LECTURE_CARDS_PATH)
     assert [h["segment_index"] for h in cards_request["radar_hits"]] == [2, 1]
+    assert cards_request["sections"][0] == {
+        "title": SECTIONS[0]["title"],
+        "what": SECTIONS[0]["what"],
+        "segment_index": 0,
+    }
     assert [s["segment_index"] for s in cards_request["segments"]] == [0, 1, 2, 3, 4]
 
     saved = _summary_row(engine, lecture_id)
     assert saved is not None and saved.overview == "סקירה"
     assert [(s.segment_index, s.start_sec) for s in saved.sections] == [(0, 0.0), (3, 180.0)]
+    assert saved.sections[0].what == SECTIONS[0]["what"]
     assert [(h.segment_index, h.start_sec, h.signal_kind) for h in _hits(engine)] == [
         (1, 60.0, "student_qa"),
         (2, 120.0, "explicit_exam"),
@@ -140,24 +162,25 @@ def test_a_lecture_without_cues_skips_the_radar_call(client: TestClient, course_
     lecture_id = add_transcript(engine, course_id, QUIET)
     ai = LectureAI(
         [],
-        [summary([section(0, "תכנות דינמי")])],
+        [summary([section(0)])],
         [cards([choice_card(0, "דינמי", prompt="מהו תכנות דינמי?")])],
     )
 
     job = analyze(client, lecture_id, ai)
 
     assert job["status"] == "done", job["error"]
-    types = [(kind, data) for _, kind, data in job_events(engine, job["id"])]
-    assert types[2:4] == [
-        ("radar_scanned", {"segments": 2, "candidates": 0}),
-        ("radar_classified", {"candidates": 0, "hits": 0}),
+    radar_kinds = {"radar_scanned", "radar_classified"}
+    events = job_events(engine, job["id"])
+    assert [(kind, data) for _, kind, data in events if kind in radar_kinds] == [
+        ("radar_scanned", {"segments": 2, "candidates": 0, "candidate_marks": []}),
+        ("radar_classified", {"candidates": 0, "hits": 0, "hit_marks": []}),
     ]
     assert ai.bodies(LECTURE_RADAR_PATH) == []
     assert job["result"]["radar_hits"] == 0 and _hits(engine) == []
 
 
 def test_ungrounded_items_are_dropped(client: TestClient, course_id: int) -> None:
-    """Invented quotes, unknown segments and segments the classifier never saw are dropped."""
+    """Ungrounded hits and cards are dropped; an off-chunk section moves to the chunk start."""
     engine = engine_of(client)
     rows = [*TRANSCRIPT, *QUIET * 3]
     lecture_id = add_transcript(engine, course_id, rows)
@@ -167,7 +190,7 @@ def test_ungrounded_items_are_dropped(client: TestClient, course_id: int) -> Non
         hit(99, "שאלה קלאסית במבחן"),
         hit(10, "להתראות בשבוע הבא"),
     ]
-    bad_sections = [*SECTIONS, section(4, "משפט שלא נאמר"), section(50, "בשבוע")]
+    bad_sections = [*SECTIONS, section(50, "מחוץ לקטע")]
     bad_cards = [*CARDS, choice_card(3, "ציטוט מומצא"), choice_card(70, "נוסחת הנסיגה")]
     ai = LectureAI([radar(bad_hits)], [summary(bad_sections)], [cards(bad_cards)])
 
@@ -176,13 +199,15 @@ def test_ungrounded_items_are_dropped(client: TestClient, course_id: int) -> Non
     assert job["status"] == "done", job["error"]
     assert job["result"] == {
         "lecture_id": lecture_id,
-        "sections": 2,
+        "sections": 3,
         "radar_hits": 2,
         "cards_saved": 2,
         "tasks_saved": 0,
     }
     assert [h.segment_index for h in _hits(engine)] == [1, 2]
     assert len(_questions(engine)) == len(CARDS)
+    saved = _summary_row(engine, lecture_id)
+    assert saved is not None and [s.segment_index for s in saved.sections] == [0, 0, 3]
 
 
 def test_small_talk_and_placeholder_cards_are_dropped(client: TestClient, course_id: int) -> None:
@@ -199,68 +224,19 @@ def test_small_talk_and_placeholder_cards_are_dropped(client: TestClient, course
     assert len(_questions(engine)) == len(CARDS)
 
 
-@pytest.mark.parametrize(
-    ("ai", "error"),
-    [
-        (
-            LectureAI([radar(HITS)], [summary([section(0, "לא נאמר")])], []),
-            "No summary section quotes its transcript segment word for word",
-        ),
-        (
-            LectureAI([radar(HITS)], [summary(SECTIONS)], [cards([choice_card(0, "לא נאמר")])]),
-            "No practice card is valid and quotes its transcript segment word for word",
-        ),
-    ],
-    ids=["summary", "cards"],
-)
-def test_nothing_grounded_fails_and_saves_nothing(
-    client: TestClient, course_id: int, ai: LectureAI, error: str
-) -> None:
-    """A summary or card set without one grounded item fails the job with nothing written."""
+def test_nothing_grounded_fails_and_saves_nothing(client: TestClient, course_id: int) -> None:
+    """A card set without one grounded card fails the job with nothing written."""
     engine = engine_of(client)
     lecture_id = add_transcript(engine, course_id, TRANSCRIPT)
+    ai = LectureAI([radar(HITS)], [summary(SECTIONS)], [cards([choice_card(0, "לא נאמר")])])
 
     job = analyze(client, lecture_id, ai)
 
+    error = "No practice card is valid and quotes its transcript segment word for word"
     assert (job["status"], job["error"]) == ("failed", error)
     assert job_events(engine, job["id"])[-1][1:] == ("failed", {"reason": "ai_bad_output"})
     assert _summary_row(engine, lecture_id) is None
     assert _hits(engine) == [] and _questions(engine) == []
-
-
-def test_a_long_lecture_is_summarized_in_chunks_then_merged(
-    client: TestClient, course_id: int
-) -> None:
-    """Chunks stay within the text budget, each is reported, and a last call merges them."""
-    engine = engine_of(client)
-    rows = [
-        (TRANSCRIPT[0][0], f"קטע {i:02d} על תכנות דינמי " + "א" * LONG_TEXT_CHARS)
-        for i in range(LONG_SEGMENTS)
-    ]
-    lecture_id = add_transcript(engine, course_id, rows)
-    chunk_one, chunk_two = summary([section(0, "קטע 00")]), summary([section(12, "קטע 12")])
-    chunk_three = summary([section(19, "לא נאמר")])
-    merged = summary([section(0, "קטע 00"), section(12, "קטע 12"), section(19, "קטע 19")])
-    ai = LectureAI(
-        [],
-        [chunk_one, chunk_two, chunk_three, merged],
-        [cards([choice_card(12, "קטע 12", prompt="מהו תכנות דינמי?")])],
-    )
-
-    job = analyze(client, lecture_id, ai)
-
-    assert job["status"] == "done", job["error"]
-    chunked = [
-        data for _, kind, data in job_events(engine, job["id"]) if kind == "chunk_summarized"
-    ]
-    assert chunked == [{"index": i, "total": 3} for i in (1, 2, 3)]
-    *chunks, merge = ai.bodies(LECTURE_SUMMARY_PATH)
-    assert [len(body["segments"]) for body in chunks] == [9, 9, 2]
-    assert [body["chunk_summaries"] for body in chunks] == [[], [], []]
-    assert merge["segments"] == []
-    assert [len(item["sections"]) for item in merge["chunk_summaries"]] == [1, 1]
-    saved = _summary_row(engine, lecture_id)
-    assert saved is not None and [s.segment_index for s in saved.sections] == [0, 12, 19]
 
 
 def test_rerun_keeps_manual_mock_exam_and_attempted_cards(
@@ -301,7 +277,9 @@ def test_rerun_keeps_manual_mock_exam_and_attempted_cards(
         )
         session.commit()
     new_hits = [hit(3, "שימו לב שזה פסאודו פולינומי", kind="emphasis")]
-    rerun = LectureAI([radar(new_hits)], [summary(SECTIONS, "חדש")], [cards(CARDS[:1])])
+    rerun = LectureAI(
+        [radar(new_hits)], [summary(SECTIONS)], [cards(CARDS[:1])], overviews=[overview("חדש")]
+    )
 
     job = analyze(client, lecture_id, rerun)
 
@@ -344,7 +322,8 @@ def test_ai_down_schedules_a_retry(client: TestClient, course_id: int) -> None:
     """An AI outage is retryable and leaves nothing saved."""
     engine = engine_of(client)
     lecture_id = add_transcript(engine, course_id, TRANSCRIPT)
-    ai = LectureAI([b'{"type": "error", "detail": "down"}\n'], [], [])
+    down = b'{"type": "error", "detail": "down"}\n'
+    ai = LectureAI([down], [down], [], [down])
 
     job = analyze(client, lecture_id, ai)
 

@@ -66,8 +66,14 @@ export function stepText(step: JobStep, t: Translate): string {
         chunks: step.total_chunks,
         segments: step.segments,
       });
+    case JOB_EVENT_TYPE.CHUNK_STARTED:
+      return t("jobs.progress.chunkStarted", { index: step.index, total: step.total });
     case JOB_EVENT_TYPE.CHUNK_SUMMARIZED:
       return t("jobs.progress.chunkSummarized", { index: step.index, total: step.total });
+    case JOB_EVENT_TYPE.SUMMARY_WRITTEN:
+      return t("jobs.progress.summaryWritten", { sections: step.sections, terms: step.terms });
+    case JOB_EVENT_TYPE.CARDS_WRITTEN:
+      return t("jobs.progress.cardsWritten", { count: step.cards });
     case JOB_EVENT_TYPE.TASKS_EXTRACTED:
       return t("jobs.progress.tasksExtracted", {
         candidates: step.candidates,

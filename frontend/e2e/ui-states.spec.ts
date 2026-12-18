@@ -181,15 +181,16 @@ test("a hand-built exam template saves, confirms and fits a phone screen", async
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("a summary timestamp opens the transcript on an accent-marked block", async ({ page }) => {
+test("a summary opens on its first topic and jumps to a marked block", async ({ page }) => {
   await page.goto("/");
   const side = page.getByRole("navigation", { name: "הקורס" });
   await side.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
-  await side.getByRole("link", { name: /שיעור 1: תכנות דינמי/ }).click();
+  await side.getByRole("link", { name: "הרצאות", exact: true }).click();
+  await page.getByRole("link", { name: /שיעור 1: תכנות דינמי/ }).click();
   const summary = page.getByRole("region", { name: "סיכום ההרצאה" });
-  const quote = summary.locator("blockquote").first();
-  await expect(quote).toHaveCSS("font-family", /Frank Ruhl Libre/);
+  const first = summary.getByRole("button", { name: /פתיחת הנושא/ }).first();
+  await expect(first).toHaveAttribute("aria-expanded", "true");
   await summary
     .getByRole("button", { name: /מעבר לתמלול/ })
     .first()
@@ -285,7 +286,7 @@ test("the status page turns red when the backend stops answering and green after
   backend = FAKE_BACKEND.DOWN;
   await expect(tile.getByText("לא זמין")).toBeVisible();
   await expect(page.getByText("השרת לא עונה")).toBeVisible();
-  await expect(tile.getByText("לא זמין")).toHaveCSS("color", "rgb(255, 122, 107)");
+  await expect(tile.getByText("לא זמין")).toHaveCSS("color", "rgb(194, 65, 47)"); // --kh-error, light scheme
   await expect(page.getByRole("status")).toHaveText("חלק מהמערכת לא זמין");
 
   backend = FAKE_BACKEND.RESTARTED;

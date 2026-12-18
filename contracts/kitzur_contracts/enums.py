@@ -37,6 +37,7 @@ class AnswerMode(StrEnum):
     EXAM_SOLVE = "exam_solve"
     LECTURE_RADAR = "lecture_radar"
     LECTURE_SUMMARY = "lecture_summary"
+    LECTURE_SUMMARY_OVERVIEW = "lecture_summary_overview"
     LECTURE_CARDS = "lecture_cards"
     LECTURE_TASKS = "lecture_tasks"
 

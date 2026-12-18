@@ -5,12 +5,15 @@ Re-importing the same transcript in one course is rejected (409).
 Full segments only on GET ``/lectures/{id}``.
 """
 
+from collections.abc import Callable
+
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, UploadFile
 from fastapi import status as http_status
-from sqlmodel import col, select
+from sqlalchemy import Engine
+from sqlmodel import Session, col, select
 
 from app import messages
-from app.ai_client import AIFactoryDep
+from app.ai_client import AIClient, AIFactoryDep
 from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
 from app.errors import DuplicateLecture
 from app.importers import TranscriptError, UnsupportedFormatError, build_lecture
@@ -51,6 +54,50 @@ def to_detail(lecture: Lecture) -> LectureDetail:
         Metadata plus validated segments.
     """
     return LectureDetail.model_validate(lecture, update={"segment_count": len(lecture.segments)})
+
+
+def save_imported(
+    lecture: Lecture,
+    session: Session,
+    background: BackgroundTasks,
+    engine: Engine,
+    make_ai: Callable[[], AIClient],
+) -> LecturePublic:
+    """Store an imported lecture, index it for search and queue its embeddings.
+
+    Shared by the file and the link import so both deduplicate and index the same way.
+
+    Args:
+        lecture: Unsaved lecture built by an importer.
+        session: Request session.
+        background: Request background tasks (embedding runs after the response).
+        engine: Engine for the background embedding.
+        make_ai: AI client factory for the background embedding.
+
+    Returns:
+        The saved lecture.
+
+    Raises:
+        HTTPException: 409 when the same transcript is already in this course.
+    """
+    # Per-course sha256: same normalized transcript must not become a second row.
+    duplicate = session.exec(
+        select(Lecture.id).where(
+            Lecture.course_id == lecture.course_id, Lecture.sha256 == lecture.sha256
+        )
+    ).first()
+    if duplicate is not None:
+        raise HTTPException(
+            http_status.HTTP_409_CONFLICT, DuplicateLecture(lecture_id=duplicate).model_dump()
+        )
+
+    session.add(lecture)
+    session.flush()
+    index_lecture(session, lecture)
+    session.commit()
+    session.refresh(lecture)
+    background.add_task(embed_lecture, engine, make_ai, saved_id(lecture.id, "lecture"))
+    return to_public(lecture)
 
 
 @router.get("/courses/{course_id}/lectures", response_model=list[LecturePublic])
@@ -112,23 +159,7 @@ async def import_lecture(
     except TranscriptError as exc:
         raise HTTPException(http_status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
-    # Per-course sha256: same normalized transcript must not become a second row.
-    duplicate = session.exec(
-        select(Lecture.id).where(Lecture.course_id == course_id, Lecture.sha256 == lecture.sha256)
-    ).first()
-    if duplicate is not None:
-        raise HTTPException(
-            http_status.HTTP_409_CONFLICT, DuplicateLecture(lecture_id=duplicate).model_dump()
-        )
-
-    session.add(lecture)
-    session.flush()
-    index_lecture(session, lecture)
-    session.commit()
-    session.refresh(lecture)
-    background.add_task(embed_lecture, engine, make_ai, saved_id(lecture.id, "lecture"))
-
-    return to_public(lecture)
+    return save_imported(lecture, session, background, engine, make_ai)
 
 
 @router.get("/lectures/{lecture_id}", response_model=LectureDetail)

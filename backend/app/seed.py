@@ -5,10 +5,11 @@ from datetime import date, datetime
 from pathlib import Path
 
 from kitzur_contracts.enums import ExamTerm
-from kitzur_contracts.lecture_analysis import (
+from kitzur_contracts.lecture_analysis import PracticeCardDraft, RadarHitDraft
+from kitzur_contracts.lecture_summary import (
     LectureSummaryDraft,
-    PracticeCardDraft,
-    RadarHitDraft,
+    SummaryOverviewDraft,
+    SummarySection,
 )
 from kitzur_contracts.templates import ExamTemplateSpec
 from pydantic import BaseModel, ConfigDict
@@ -25,7 +26,7 @@ from app.models.lecture import Lecture
 from app.models.material import Material, MaterialKind
 from app.models.question import QuestionCreate
 from app.models.task import Task, TaskCreate, TaskKind
-from app.pipelines.lecture_analysis.grounding import grounded_cards, grounded_draft, grounded_hits
+from app.pipelines.lecture_analysis.grounding import grounded_cards, grounded_hits
 from app.pipelines.lecture_analysis.save import LectureAnalysis, write_analysis
 from app.pipelines.lecture_analysis.sources import LectureSnapshot
 from app.question_build import build_question
@@ -141,19 +142,21 @@ def _seed_analysis(session: Session, course: Course, lecture: Lecture) -> None:
         segments=lecture.segments,
     )
     segments = snapshot.segments
-    summary = grounded_draft(segments, data.summary)
     hits = grounded_hits(segments, data.radar_hits, set(range(len(segments))))
     cards = grounded_cards(snapshot.lecture_id, segments, data.cards)
     if (
-        summary is None
-        or len(summary.sections) != len(data.summary.sections)
+        any(section.segment_index >= len(segments) for section in data.summary.sections)
         or len(hits) != len(data.radar_hits)
         or len(cards) != len(data.cards)
     ):
         raise SeedDataInvalid(messages.SEED_ANALYSIS_UNGROUNDED.format(lecture=lecture.title))
-    write_analysis(
-        session, snapshot, LectureAnalysis(summary=summary, hits=hits, cards=cards), utcnow()
-    )
+    sections = [
+        SummarySection(**section.model_dump(), start_sec=segments[section.segment_index].start_sec)
+        for section in data.summary.sections
+    ]
+    overview = SummaryOverviewDraft(overview=data.summary.overview, glossary=data.summary.glossary)
+    analysis = LectureAnalysis(sections=sections, overview=overview, hits=hits, cards=cards)
+    write_analysis(session, snapshot, analysis, utcnow())
 
 
 def _seed_algorithms(session: Session) -> None:

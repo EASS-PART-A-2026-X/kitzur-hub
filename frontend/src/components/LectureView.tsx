@@ -15,6 +15,7 @@ import { useNotify } from "../hooks/useNotify";
 import { useDeleteTask } from "../hooks/useTasks";
 import { linkedSegment } from "../lib/deepLink";
 import { isLectureTab } from "../lib/guards";
+import { hasAnalysis } from "../lib/lectureAnalysis";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { LectureFormModal } from "./LectureFormModal";
 import { AnalyzeCta } from "./lecture/AnalyzeCta";
@@ -53,7 +54,7 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
 
   const data = lab.analysis.data;
   const running = lab.progress !== null;
-  const analyzed = data !== undefined && data.summary !== null;
+  const analyzed = data !== undefined && hasAnalysis(data);
   let opening: LectureTab | null = LECTURE_TAB.TRANSCRIPT;
   if (target === null && lab.analysis.isPending) opening = null;
   else if (target === null && (analyzed || running)) opening = LECTURE_TAB.ANALYSIS;

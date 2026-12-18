@@ -13,7 +13,7 @@ export const API_BASE_URL = "/api";
 export const PERCENT = 100;
 
 /** Icon sizes: beside body text, and inside small menu controls. */
-export const ICON_SIZE = { TEXT: 16, MENU: 14 } as const;
+export const ICON_SIZE = { TEXT: 16, MENU: 14, NAV: 18 } as const;
 
 /** Ask question box: starts small and grows with the text, then scrolls. */
 export const ASK_QUESTION_ROWS = { MIN: 2, MAX: 8 } as const;
@@ -192,26 +192,7 @@ export const LECTURE_TAB = { ANALYSIS: "analysis", TRANSCRIPT: "transcript" } as
 /** One lecture page view. */
 export type LectureTab = (typeof LECTURE_TAB)[keyof typeof LECTURE_TAB];
 
-/** Stages shown in the lecture analysis liquid-wave loader, in pipeline order. */
-export const LOADER_STAGE = {
-  RADAR: "radar",
-  SUMMARY: "summary",
-  CARDS: "cards",
-  TASKS: "tasks",
-} as const;
-
-/** One stage of the lecture analysis loader. */
-export type LoaderStage = (typeof LOADER_STAGE)[keyof typeof LOADER_STAGE];
-
-/** Display order of stages in the lecture analysis step rail. */
-export const LOADER_STAGES: readonly LoaderStage[] = [
-  LOADER_STAGE.RADAR,
-  LOADER_STAGE.SUMMARY,
-  LOADER_STAGE.CARDS,
-  LOADER_STAGE.TASKS,
-];
-
-/** Visual status of a loader stage or chunk box. */
+/** Visual status of a loader lane or chunk vessel. */
 export const LOADER_STATUS = {
   PENDING: "pending",
   ACTIVE: "active",
@@ -222,18 +203,35 @@ export const LOADER_STATUS = {
 export type LoaderStatus = (typeof LOADER_STATUS)[keyof typeof LOADER_STATUS];
 
 /**
- * Geometry and fill curve for the SVG liquid-wave chunk vessels.
- * The fill curve maps real streamed `chars_received` monotonically from MIN_ACTIVE_FILL toward
- * MAX_STREAMING_FILL (never time-based), snapping to 1.0 when the backend records completion.
+ * Geometry of the SVG liquid-wave chunk vessels. Chunks are written in parallel and their
+ * streamed characters cannot be told apart, so a running vessel holds a steady level and fills
+ * to the top when the backend records the chunk as done.
  */
 export const LIQUID_LOADER = {
   VIEW: 100,
   CORNER_RADIUS: 22,
-  MIN_ACTIVE_FILL: 0.16,
-  MAX_STREAMING_FILL: 0.88,
-  CHARS_HALF_FILL: 1600,
+  /** Level of a vessel whose chunk is being written. */
+  ACTIVE_FILL: 0.5,
   WAVE_Y_EXTRA: 12,
   WAVE_BACK_OFFSET: 4,
+} as const;
+
+/** Loader radar scope and lecture strip geometry (SVG units); a hint's blip angle is its place. */
+export const RADAR_SCOPE = {
+  VIEW: 100,
+  /** Radius of the outer ring. */
+  RING: 48,
+  /** Blips alternate between two rings so neighbouring hints do not overlap. */
+  BLIP_RADII: [22, 36],
+  BLIP_SIZE: 3,
+  /** Degrees of the bright beam and of the faint trail behind it. */
+  BEAM_LEAD: 30,
+  BEAM_TRAIL: 75,
+  /** Strip height; ticks run along it from lecture start (left) to end (right). */
+  STRIP_HEIGHT: 20,
+  TICK_WIDTH: 0.6,
+  CANDIDATE_TICK: 8,
+  HIT_TICK: 16,
 } as const;
 
 /** Hebrew option badges inside flashcard multiple-choice options. */
@@ -260,14 +258,6 @@ export const SSE_RECONNECT_MAX_MS = 30_000;
 /** How long a success toast stays on screen. */
 export const TOAST_MS = 3000;
 
-/** Browser-local storage keys. Convenience memory only; the server never reads them. */
-export const STORAGE_KEYS = {
-  lastCourse: "kh.lastCourse",
-  openedLectures: "kh.openedLectures",
-  /** Prefix of one mock exam attempt's unsent answers; the attempt id follows a dot. */
-  examDraft: "kh.examDraft",
-} as const;
-
 /** Route patterns for the router. */
 export const ROUTE_PATTERNS = {
   home: "/",
@@ -275,6 +265,8 @@ export const ROUTE_PATTERNS = {
   course: "/courses/:courseId",
   /** Relative to the course route. */
   lecture: "lectures/:lectureId",
+  /** Relative to the course route. */
+  lectures: "lectures",
   /** Relative to the course route. */
   mockExamAttempt: "exams/:examId/attempts/:attemptId",
 } as const;
@@ -285,6 +277,7 @@ export const ROUTES = {
   status: "/status",
   course: (courseId: number) => `/courses/${courseId}`,
   section: (courseId: number, section: CourseSection) => `/courses/${courseId}/${section}`,
+  lectures: (courseId: number) => `/courses/${courseId}/lectures`,
   lecture: (courseId: number, lectureId: number) => `/courses/${courseId}/lectures/${lectureId}`,
   practiceLecture: (courseId: number, lectureId: number) =>
     `/courses/${courseId}/practice?${SEARCH_PARAMS.lecture}=${lectureId}`,

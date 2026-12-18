@@ -3,64 +3,111 @@
  */
 import { describe, expect, it } from "vitest";
 import { ANSWER_MODE, JOB_EVENT_TYPE } from "../src/api/generated";
-import { LIQUID_LOADER, LOADER_STAGE, LOADER_STATUS } from "../src/config/constants";
+import { LOADER_STATUS } from "../src/config/constants";
 import type { JobProgress } from "../src/hooks/useJobEvents";
-import { deriveLectureLoader, fillFromChars } from "../src/lib/lectureLoader";
+import { deriveLectureLoader } from "../src/lib/lectureLoader";
 import { isFlashcardQuestion } from "../src/lib/practice";
 import { CHOICE_Q, NUMBER_Q, RUBRIC_Q } from "./practiceFixtures";
 
+const STARTED = { type: JOB_EVENT_TYPE.ATTEMPT_STARTED, attempt: 1 } as const;
+
+/**
+ * Derive the loader from a list of steps of attempt 1.
+ *
+ * @param steps Measured steps, oldest first.
+ * @returns The derived loader state.
+ */
+function derive(steps: JobProgress["steps"]) {
+  return deriveLectureLoader({ attempt: 1, steps });
+}
+
 describe("lectureLoader derivation", () => {
-  it("fills monotonically from real chars_received without ever reaching 1.0 before completion", () => {
-    const start = fillFromChars(0);
-    const mid = fillFromChars(1600);
-    const high = fillFromChars(50_000);
-    expect(start).toBeCloseTo(LIQUID_LOADER.MIN_ACTIVE_FILL, 4);
-    expect(mid).toBeGreaterThan(start);
-    expect(high).toBeGreaterThan(mid);
-    expect(high).toBeLessThan(LIQUID_LOADER.MAX_STREAMING_FILL);
+  it("starts radar, summary and tasks together and keeps cards waiting", () => {
+    const state = derive([STARTED]);
+    expect(state.radar.status).toBe(LOADER_STATUS.ACTIVE);
+    expect(state.summary.status).toBe(LOADER_STATUS.ACTIVE);
+    expect(state.tasks.status).toBe(LOADER_STATUS.ACTIVE);
+    expect(state.cards.status).toBe(LOADER_STATUS.PENDING);
   });
 
-  it("tracks X summary chunk vessels, merge state, cards and tasks from measured events", () => {
-    const progress: JobProgress = {
-      attempt: 1,
-      steps: [
-        { type: JOB_EVENT_TYPE.ATTEMPT_STARTED, attempt: 1 },
-        { type: JOB_EVENT_TYPE.RADAR_SCANNED, segments: 90, candidates: 4 },
-        { type: JOB_EVENT_TYPE.RADAR_CLASSIFIED, candidates: 4, hits: 2 },
-        { type: JOB_EVENT_TYPE.SUMMARY_PLAN_BUILT, total_chunks: 3, segments: 90 },
-        { type: JOB_EVENT_TYPE.AI_REQUEST_SENT, model: "test", mode: ANSWER_MODE.LECTURE_SUMMARY },
-        { type: JOB_EVENT_TYPE.CHARS_RECEIVED, chars: 900 },
-        { type: JOB_EVENT_TYPE.CHUNK_SUMMARIZED, index: 1, total: 3 },
-        { type: JOB_EVENT_TYPE.AI_REQUEST_SENT, model: "test", mode: ANSWER_MODE.LECTURE_SUMMARY },
-        { type: JOB_EVENT_TYPE.CHARS_RECEIVED, chars: 600 },
-      ],
-    };
-    const state = deriveLectureLoader(progress);
-    expect(state.stages[LOADER_STAGE.RADAR].status).toBe(LOADER_STATUS.DONE);
-    expect(state.stages[LOADER_STAGE.SUMMARY].status).toBe(LOADER_STATUS.ACTIVE);
-    expect(state.chunks).toHaveLength(3);
-    expect(state.chunks[0]).toMatchObject({ index: 1, status: LOADER_STATUS.DONE, fillRatio: 1 });
-    expect(state.chunks[1]).toMatchObject({ index: 2, status: LOADER_STATUS.ACTIVE, chars: 600 });
-    expect(state.chunks[2]).toMatchObject({
-      index: 3,
-      status: LOADER_STATUS.PENDING,
-      fillRatio: 0,
+  it("keeps every lane pending while the job waits in the queue", () => {
+    const state = deriveLectureLoader({
+      attempt: 0,
+      steps: [{ type: JOB_EVENT_TYPE.QUEUED, position: 2 }],
     });
-    expect(state.merging).toBe(false);
+    expect(state.queuePosition).toBe(2);
+    expect(state.radar.status).toBe(LOADER_STATUS.PENDING);
+    expect(state.summary.status).toBe(LOADER_STATUS.PENDING);
+  });
 
-    const merging = deriveLectureLoader({
-      attempt: 1,
-      steps: [
-        ...progress.steps,
-        { type: JOB_EVENT_TYPE.CHUNK_SUMMARIZED, index: 2, total: 3 },
-        { type: JOB_EVENT_TYPE.CHUNK_SUMMARIZED, index: 3, total: 3 },
-        { type: JOB_EVENT_TYPE.AI_REQUEST_SENT, model: "test", mode: ANSWER_MODE.LECTURE_SUMMARY },
-        { type: JOB_EVENT_TYPE.CHARS_RECEIVED, chars: 350 },
-      ],
+  it("tracks each chunk vessel by its own start and finish, in any order", () => {
+    const state = derive([
+      STARTED,
+      {
+        type: JOB_EVENT_TYPE.SUMMARY_PLAN_BUILT,
+        total_chunks: 3,
+        segments: 90,
+        chunk_starts: [0, 920, 1840],
+      },
+      { type: JOB_EVENT_TYPE.CHUNK_STARTED, index: 1, total: 3 },
+      { type: JOB_EVENT_TYPE.CHUNK_STARTED, index: 3, total: 3 },
+      { type: JOB_EVENT_TYPE.CHUNK_SUMMARIZED, index: 3, total: 3 },
+    ]);
+    expect(state.summary.chunks.map((c) => c.status)).toEqual([
+      LOADER_STATUS.ACTIVE,
+      LOADER_STATUS.PENDING,
+      LOADER_STATUS.DONE,
+    ]);
+    expect(state.summary.chunks.map((c) => c.startSec)).toEqual([0, 920, 1840]);
+    expect(state.summary.done).toBe(1);
+    expect(state.summary.status).toBe(LOADER_STATUS.ACTIVE);
+  });
+
+  it("marks candidate and hit ticks and finishes the radar on classification", () => {
+    const state = derive([
+      STARTED,
+      {
+        type: JOB_EVENT_TYPE.RADAR_SCANNED,
+        segments: 90,
+        candidates: 3,
+        candidate_marks: [0.1, 0.4, 0.8],
+      },
+      { type: JOB_EVENT_TYPE.RADAR_CLASSIFIED, candidates: 3, hits: 1, hit_marks: [0.4] },
+    ]);
+    expect(state.radar).toMatchObject({
+      status: LOADER_STATUS.DONE,
+      candidateMarks: [0.1, 0.4, 0.8],
+      hitMarks: [0.4],
+      candidates: 3,
+      hits: 1,
     });
-    expect(merging.merging).toBe(true);
-    expect(merging.mergeChars).toBe(350);
-    expect(merging.chunks.every((c) => c.status === LOADER_STATUS.DONE)).toBe(true);
+  });
+
+  it("finishes summary, tasks and cards from their own events", () => {
+    const steps: JobProgress["steps"] = [
+      STARTED,
+      { type: JOB_EVENT_TYPE.TASKS_EXTRACTED, candidates: 4, tasks: 2 },
+      { type: JOB_EVENT_TYPE.AI_REQUEST_SENT, model: "test", mode: ANSWER_MODE.LECTURE_CARDS },
+      { type: JOB_EVENT_TYPE.SUMMARY_WRITTEN, sections: 8, terms: 14 },
+    ];
+    const state = derive(steps);
+    expect(state.tasks).toMatchObject({ status: LOADER_STATUS.DONE, found: 2 });
+    expect(state.cards.status).toBe(LOADER_STATUS.ACTIVE);
+    expect(state.summary).toMatchObject({ status: LOADER_STATUS.DONE, sections: 8, terms: 14 });
+
+    const done = derive([...steps, { type: JOB_EVENT_TYPE.CARDS_WRITTEN, cards: 6 }]);
+    expect(done.cards).toMatchObject({ status: LOADER_STATUS.DONE, made: 6 });
+  });
+
+  it("marks the whole summary lane done once all chunks are in but the overview is not", () => {
+    const state = derive([
+      STARTED,
+      { type: JOB_EVENT_TYPE.SUMMARY_PLAN_BUILT, total_chunks: 1, segments: 5, chunk_starts: [0] },
+      { type: JOB_EVENT_TYPE.CHUNK_STARTED, index: 1, total: 1 },
+      { type: JOB_EVENT_TYPE.CHUNK_SUMMARIZED, index: 1, total: 1 },
+    ]);
+    expect(state.summary.status).toBe(LOADER_STATUS.ACTIVE);
+    expect(state.summary.writingOverview).toBe(true);
   });
 });
 

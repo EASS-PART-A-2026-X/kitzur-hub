@@ -1,7 +1,8 @@
-"""A small lecture with planted exam hints, matching AI drafts and a fake AI for stage 3.10a."""
+"""A small lecture with planted exam hints, matching AI drafts and a fake AI (3.10a, 3.10d)."""
 
 import hashlib
 import json
+import threading
 from datetime import UTC, datetime
 from typing import Any
 
@@ -14,6 +15,7 @@ from sqlmodel import Session
 
 from app.ai_lecture import (
     LECTURE_CARDS_PATH,
+    LECTURE_OVERVIEW_PATH,
     LECTURE_RADAR_PATH,
     LECTURE_SUMMARY_PATH,
     LECTURE_TASKS_PATH,
@@ -75,9 +77,15 @@ def hit(index: int, quote: str, topic: str = "נוסחת נסיגה", kind: str 
     }
 
 
-def section(index: int, quote: str, title: str = "נושא") -> dict:
-    """Build a summary section draft."""
-    return {"title": title, "bullets": ["נקודה"], "segment_index": index, "quote": quote}
+def section(index: int, title: str = "נושא") -> dict:
+    """Build a Kitzur-style summary section draft that starts at segment ``index``."""
+    return {
+        "title": title,
+        "what": "מה נאמר.",
+        "why": "למה זה חשוב.",
+        "how": ["איך זה עובד."],
+        "segment_index": index,
+    }
 
 
 def choice_card(index: int, quote: str, prompt: str = "מה זמן הריצה?") -> dict:
@@ -112,7 +120,7 @@ def task_draft(index: int, quote: str, title: str = "תרגיל בית 1", kind:
 
 
 HITS = [hit(2, "שאלה קלאסית במבחן"), hit(1, "זה יהיה במבחן", kind="student_qa")]
-SECTIONS = [section(0, "תכנות דינמי ובעיית התרמיל"), section(3, "זמן הריצה הוא O(nW)")]
+SECTIONS = [section(0, "תכנות דינמי ובעיית התרמיל"), section(3, "זמן הריצה")]
 CARDS = [
     choice_card(3, "זמן הריצה הוא O(nW)"),
     choice_card(2, "נוסחת הנסיגה", prompt="מה נשאל במבחן?"),
@@ -124,11 +132,15 @@ def radar(hits: list[dict]) -> bytes:
     return ndjson(STARTED, {"type": "result", "radar": {"hits": hits}})
 
 
-def summary(sections: list[dict], overview: str = "סקירה") -> bytes:
-    """Stream one lecture summary."""
-    return ndjson(
-        STARTED, {"type": "result", "summary": {"overview": overview, "sections": sections}}
-    )
+def summary(sections: list[dict]) -> bytes:
+    """Stream one chunk's summary sections."""
+    return ndjson(STARTED, {"type": "result", "sections": {"sections": sections}})
+
+
+def overview(text: str = "סקירה", glossary: list[dict] | None = None) -> bytes:
+    """Stream one overview and glossary."""
+    body = {"overview": text, "glossary": glossary or []}
+    return ndjson(STARTED, {"type": "result", "overview": body})
 
 
 def cards(items: list[dict]) -> bytes:
@@ -142,39 +154,53 @@ def tasks(items: list[dict]) -> bytes:
 
 
 class LectureAI:
-    """Fake AI service: one queued stream per call of each lecture endpoint, calls recorded."""
+    """Fake AI service: queued streams per lecture endpoint, calls recorded, safe across threads.
+
+    Chunk summaries run in parallel, so their order is not fixed: a chunk's stream is picked by
+    the ``segment_index`` its request starts at when ``summary`` is a dict.
+    """
 
     def __init__(
         self,
         radar: list[bytes],
-        summary: list[bytes],
+        summary: list[bytes] | dict[int, bytes],
         cards: list[bytes],
         tasks: list[bytes] | None = None,
+        overviews: list[bytes] | None = None,
     ) -> None:
         """Queue the streams of consecutive calls per endpoint."""
+        self.by_first = summary if isinstance(summary, dict) else {}
         self.queues = {
             LECTURE_RADAR_PATH: radar,
-            LECTURE_SUMMARY_PATH: summary,
+            LECTURE_SUMMARY_PATH: summary if isinstance(summary, list) else [],
+            LECTURE_OVERVIEW_PATH: overviews or [overview()],
             LECTURE_CARDS_PATH: cards,
             LECTURE_TASKS_PATH: tasks or [],
         }
         self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.lock = threading.Lock()
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         """Route by path like the real service."""
         if request.url.path == "/health":
             return httpx.Response(200, json={"status": "ok"})
-        self.calls.append((request.url.path, json.loads(request.content)))
-        return httpx.Response(200, content=self.queues[request.url.path].pop(0))
+        body = json.loads(request.content)
+        with self.lock:
+            self.calls.append((request.url.path, body))
+            if request.url.path == LECTURE_SUMMARY_PATH and self.by_first:
+                content = self.by_first[body["segments"][0]["segment_index"]]
+            else:
+                content = self.queues[request.url.path].pop(0)
+        return httpx.Response(200, content=content)
 
     def bodies(self, path: str) -> list[dict[str, Any]]:
         """Return the request bodies sent to one endpoint, in order."""
         return [body for called, body in self.calls if called == path]
 
 
-def happy_ai(overview: str = "סקירה") -> LectureAI:
+def happy_ai(text: str = "סקירה") -> LectureAI:
     """Return a fake AI whose every answer is grounded in ``TRANSCRIPT``."""
-    return LectureAI([radar(HITS)], [summary(SECTIONS, overview)], [cards(CARDS)])
+    return LectureAI([radar(HITS)], [summary(SECTIONS)], [cards(CARDS)], overviews=[overview(text)])
 
 
 def analyze(client: TestClient, lecture_id: int, ai: LectureAI) -> dict[str, Any]:

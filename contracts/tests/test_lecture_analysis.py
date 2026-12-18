@@ -15,7 +15,6 @@ from kitzur_contracts.enums import (
 from kitzur_contracts.exam_stream import GenerateQuestionRequest
 from kitzur_contracts.final_keys import FinalFormat, NumberFinalKey
 from kitzur_contracts.lecture_analysis import (
-    LectureSummaryDraft,
     LectureTaskDraft,
     LectureTasksDraft,
     PracticeCardDraft,
@@ -23,13 +22,8 @@ from kitzur_contracts.lecture_analysis import (
     RadarClassifyDraft,
     RadarHitDraft,
     RadarTopicHint,
-    SummarySection,
-    SummarySectionDraft,
 )
 from kitzur_contracts.lecture_stream import (
-    LectureSummaryRequest,
-    LectureSummaryResult,
-    LectureSummaryStreamEvent,
     LectureTasksRequest,
     LectureTasksResult,
     LectureTasksStreamEvent,
@@ -42,6 +36,7 @@ from kitzur_contracts.lecture_stream import (
     RadarStreamEvent,
     TranscriptSegmentInput,
 )
+from kitzur_contracts.lecture_summary import CardSummarySection, SummarySection
 from kitzur_contracts.questions import AnswerType, PartSpec, RubricItem
 from kitzur_contracts.templates import TemplatePart, TemplateQuestion
 
@@ -53,21 +48,6 @@ def _segment(index: int = 0) -> TranscriptSegmentInput:
         timestamp="04:10",
         speaker=SpeakerRole.LECTURER,
         text="במבחן שואלים על מקרי הבסיס של התכנות הדינמי.",
-    )
-
-
-def _summary_draft() -> LectureSummaryDraft:
-    """Build one valid summary draft."""
-    return LectureSummaryDraft(
-        overview="ההרצאה עוסקת בתכנות דינמי ובבעיית התרמיל.",
-        sections=[
-            SummarySectionDraft(
-                title="מקרי בסיס בתרמיל",
-                bullets=["OPT(0, c) שווה אפס.", "OPT(i, 0) שווה אפס."],
-                segment_index=0,
-                quote="במבחן שואלים על מקרי הבסיס",
-            )
-        ],
     )
 
 
@@ -118,10 +98,11 @@ def test_summary_section_rejects_non_finite_timestamp() -> None:
     with pytest.raises(ValidationError):
         SummarySection(
             title="מבוא",
-            bullets=["נקודה ראשונה"],
+            what="מה הנושא.",
+            why="למה הוא חשוב.",
+            how=["צעד ראשון"],
             segment_index=0,
             start_sec=math.nan,
-            quote="ציטוט קצר",
         )
 
 
@@ -178,36 +159,8 @@ def test_practice_card_allows_choice_only() -> None:
         )
 
 
-def test_summary_request_requires_exactly_one_mode() -> None:
-    """LectureSummaryRequest accepts segments OR chunk_summaries, never both or neither."""
-    seg_req = LectureSummaryRequest(
-        course_name="אלגוריתמים 1",
-        lecture_title="הרצאה 1",
-        segments=[_segment()],
-    )
-    assert len(seg_req.segments) == 1
-
-    merge_req = LectureSummaryRequest(
-        course_name="אלגוריתמים 1",
-        lecture_title="הרצאה 1",
-        chunk_summaries=[_summary_draft()],
-    )
-    assert len(merge_req.chunk_summaries) == 1
-
-    with pytest.raises(ValidationError, match="either segments or chunk_summaries"):
-        LectureSummaryRequest(course_name="אלגוריתמים 1", lecture_title="הרצאה 1")
-
-    with pytest.raises(ValidationError, match="either segments or chunk_summaries"):
-        LectureSummaryRequest(
-            course_name="אלגוריתמים 1",
-            lecture_title="הרצאה 1",
-            segments=[_segment()],
-            chunk_summaries=[_summary_draft()],
-        )
-
-
 def test_stream_event_unions_round_trip() -> None:
-    """All three lecture analysis stream unions validate their result event."""
+    """The radar, cards and tasks stream unions validate their result event."""
     radar_hit = RadarHitDraft(
         segment_index=0,
         topic="תכנות דינמי",
@@ -227,15 +180,10 @@ def test_stream_event_unions_round_trip() -> None:
     )
     assert isinstance(radar_event, RadarClassifyResult)
 
-    summary_event = TypeAdapter(LectureSummaryStreamEvent).validate_python(
-        LectureSummaryResult(summary=_summary_draft()).model_dump()
-    )
-    assert isinstance(summary_event, LectureSummaryResult)
-
     cards_req = PracticeCardsRequest(
         course_name="אלגוריתמים 1",
         lecture_title="הרצאה 1",
-        summary=_summary_draft(),
+        sections=[CardSummarySection(title="תרמיל", what="מקרי בסיס.", segment_index=0)],
         segments=[_segment()],
         radar_hits=[radar_hit],
     )

@@ -21,6 +21,7 @@ from app.routers import (
     exam_templates,
     jobs,
     lecture_analysis,
+    lecture_links,
     lectures,
     materials,
     mock_exam_attempts,
@@ -153,6 +154,7 @@ def create_app(
 
     app.include_router(courses.router)
     app.include_router(lectures.router)
+    app.include_router(lecture_links.router)
     app.include_router(lecture_analysis.router)
     app.include_router(tasks.router)
     app.include_router(materials.router)

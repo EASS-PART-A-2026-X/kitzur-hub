@@ -13,12 +13,8 @@ from kitzur_contracts.ai_stream import LectureResult, LectureSegmentInput
 from kitzur_contracts.enums import SpeakerRole
 
 from evals.recording_files import EM_DASH, RecordingKey, RecordingMissing, read_recording
-from evals.transport import (
-    RecordingNotSaved,
-    RecordingTransport,
-    ReplayError,
-    ReplayTransport,
-)
+from evals.replay import ReplayError, ReplayTransport
+from evals.transport import RecordingNotSaved, RecordingTransport
 from evals.types import UTF8, Recording, SuiteName
 
 BASE_URL = "http://ai.test"
@@ -122,9 +118,10 @@ def test_replay_round_trips_through_the_real_client(tmp_path: Path) -> None:
 
 
 def test_replay_fails_loudly_on_a_different_call(tmp_path: Path) -> None:
-    """A call the recording does not expect raises ``ReplayError``, not an AI outage."""
+    """A call with no unused recording on its endpoint raises ``ReplayError``, not an outage."""
     _record(tmp_path)
     client = AIClient(base_url=BASE_URL, transport=ReplayTransport.load(KEY, tmp_path))
+    client.rerank_documents("q", ["d"])
 
     with pytest.raises(
         ReplayError, match="expected POST /embeddings, the pipeline sent POST /rerank"
@@ -252,3 +249,41 @@ def test_broken_stream_is_closed_not_drained_and_not_saved(tmp_path: Path) -> No
 
     assert stream.closed and stream.reads == 1
     assert not KEY.path(tmp_path).exists()
+
+
+def _echo_lengths(request: httpx.Request) -> httpx.Response:
+    """A fake embeddings service whose vector is the length of the one text it gets."""
+    texts = json.loads(request.content)["texts"]
+    return httpx.Response(200, json={"enabled": True, "model": "m", "vectors": [[len(texts[0])]]})
+
+
+def test_replay_matches_out_of_order_calls_by_request_body(tmp_path: Path) -> None:
+    """Calls the pipeline sends at once may arrive in any order; each gets its own reply."""
+    recorder = RecordingTransport(KEY, "m", tmp_path, httpx.MockTransport(_echo_lengths))
+    live = AIClient(base_url=BASE_URL, transport=recorder)
+    live.embed_texts(["a"])
+    live.embed_texts(["abc"])
+    recorder.finish(completed=True)
+
+    replay = ReplayTransport.load(KEY, tmp_path)
+    client = AIClient(base_url=BASE_URL, transport=replay)
+
+    assert client.embed_texts(["abc"]).vectors == [[3.0]]
+    assert client.embed_texts(["a"]).vectors == [[1.0]]
+    replay.finish(completed=True)
+
+
+def test_replay_falls_back_to_the_next_call_on_the_same_path(tmp_path: Path) -> None:
+    """A changed request body still gets the next reply recorded for its own endpoint."""
+    recorder = RecordingTransport(KEY, "m", tmp_path, httpx.MockTransport(_service))
+    live = AIClient(base_url=BASE_URL, transport=recorder)
+    live.embed_texts(["a"])
+    live.rerank_documents("q", ["d"])
+    recorder.finish(completed=True)
+
+    replay = ReplayTransport.load(KEY, tmp_path)
+    client = AIClient(base_url=BASE_URL, transport=replay)
+
+    assert client.rerank_documents("other", ["e"]).scores == [0.9]
+    assert client.embed_texts(["b"]).vectors == [[0.5, 0.5]]
+    replay.finish(completed=True)
