@@ -1,10 +1,7 @@
-"""The analyze-lecture pipeline, from a transcript to summary, radar, cards and tasks."""
-
-from datetime import UTC, datetime
+"""The analyze-lecture pipeline, from a transcript to summary, radar and tasks."""
 
 import pytest
 from fastapi.testclient import TestClient
-from kitzur_contracts.card_quality import OFFLINE_CHOICE_OPTIONS
 from kitzur_contracts.enums import QuestionSource
 from sqlalchemy import Engine
 from sqlmodel import Session, col, select
@@ -14,7 +11,6 @@ from app.ai_lecture import (
     LECTURE_RADAR_PATH,
 )
 from app.job_payloads import AnalyzeLectureInput
-from app.models.attempt import Attempt
 from app.models.job import JobKind
 from app.models.lecture_analysis import LectureSummary, RadarHit
 from app.models.question import Question
@@ -81,7 +77,7 @@ def _questions(engine: Engine) -> list[Question]:
 def test_full_analysis_saves_grounded_rows_with_exact_events(
     client: TestClient, course_id: int
 ) -> None:
-    """Radar, summary, cards and tasks save atomically with their counts and events."""
+    """Radar, summary and tasks save atomically with their counts and events; no cards."""
     engine = engine_of(client)
     lecture_id = add_transcript(engine, course_id, TRANSCRIPT)
     ai = happy_ai()
@@ -93,7 +89,7 @@ def test_full_analysis_saves_grounded_rows_with_exact_events(
         "lecture_id": lecture_id,
         "sections": 2,
         "radar_hits": 2,
-        "cards_saved": 2,
+        "cards_saved": 0,
         "tasks_saved": 0,
     }
     assert job["result"] == counts
@@ -106,34 +102,19 @@ def test_full_analysis_saves_grounded_rows_with_exact_events(
     assert ("radar_classified", {"candidates": 1, "hits": 2, "hit_marks": [0.4, 0.2]}) in middle
     assert ("tasks_extracted", {"candidates": 0, "tasks": 0}) in middle
     assert ("summary_written", {"sections": 2, "terms": 0}) in middle
-    assert ("cards_written", {"cards": 2}) in middle
+    assert "cards_written" not in {kind for kind, _ in middle}
     summary_events = [e for e in middle if e[0] in {"summary_plan_built", "chunk_started"}]
     assert summary_events == [
         ("summary_plan_built", {"total_chunks": 1, "segments": 5, "chunk_starts": [0.0]}),
         ("chunk_started", {"index": 1, "total": 1}),
     ]
     modes = sorted(data["mode"] for kind, data in middle if kind == "ai_request_sent")
-    assert modes == [
-        "lecture_cards",
-        "lecture_radar",
-        "lecture_summary",
-        "lecture_summary_overview",
-    ]
-    assert middle.index(("chunk_summarized", {"index": 1, "total": 1})) < middle.index(
-        ("ai_request_sent", {"model": "test", "mode": "lecture_cards"})
-    )
+    assert modes == ["lecture_radar", "lecture_summary", "lecture_summary_overview"]
     [request] = ai.bodies(LECTURE_RADAR_PATH)
     [window] = request["candidates"]
     assert window["matched_indices"] == [1, 2, 3]
     assert [s["speaker"] for s in window["segments"]][:2] == ["lecturer", "student"]
-    [cards_request] = ai.bodies(LECTURE_CARDS_PATH)
-    assert [h["segment_index"] for h in cards_request["radar_hits"]] == [2, 1]
-    assert cards_request["sections"][0] == {
-        "title": SECTIONS[0]["title"],
-        "what": SECTIONS[0]["what"],
-        "segment_index": 0,
-    }
-    assert [s["segment_index"] for s in cards_request["segments"]] == [0, 1, 2, 3, 4]
+    assert ai.bodies(LECTURE_CARDS_PATH) == []
 
     saved = _summary_row(engine, lecture_id)
     assert saved is not None and saved.overview == "סקירה"
@@ -143,17 +124,7 @@ def test_full_analysis_saves_grounded_rows_with_exact_events(
         (1, 60.0, "student_qa"),
         (2, 120.0, "explicit_exam"),
     ]
-    first_card, second_card = _questions(engine)
-    assert {first_card.source, second_card.source} == {QuestionSource.LECTURE_PIPELINE}
-    assert (first_card.lecture_id, first_card.points, second_card.points) == (lecture_id, 1, 1)
-    grounding = first_card.parts[0].grounding
-    assert grounding is not None
-    assert (grounding.lecture_id, grounding.segment_index, grounding.timestamp) == (
-        lecture_id,
-        3,
-        "03:00",
-    )
-    assert grounding.quote == first_card.source_quote == "זמן הריצה הוא O(nW)"
+    assert _questions(engine) == []
 
 
 def test_a_lecture_without_cues_skips_the_radar_call(client: TestClient, course_id: int) -> None:
@@ -180,7 +151,7 @@ def test_a_lecture_without_cues_skips_the_radar_call(client: TestClient, course_
 
 
 def test_ungrounded_items_are_dropped(client: TestClient, course_id: int) -> None:
-    """Ungrounded hits and cards are dropped; an off-chunk section moves to the chunk start."""
+    """Ungrounded hits are dropped; an off-chunk section moves to the chunk start."""
     engine = engine_of(client)
     rows = [*TRANSCRIPT, *QUIET * 3]
     lecture_id = add_transcript(engine, course_id, rows)
@@ -191,8 +162,7 @@ def test_ungrounded_items_are_dropped(client: TestClient, course_id: int) -> Non
         hit(10, "להתראות בשבוע הבא"),
     ]
     bad_sections = [*SECTIONS, section(50, "מחוץ לקטע")]
-    bad_cards = [*CARDS, choice_card(3, "ציטוט מומצא"), choice_card(70, "נוסחת הנסיגה")]
-    ai = LectureAI([radar(bad_hits)], [summary(bad_sections)], [cards(bad_cards)])
+    ai = LectureAI([radar(bad_hits)], [summary(bad_sections)], [])
 
     job = analyze(client, lecture_id, ai)
 
@@ -201,48 +171,16 @@ def test_ungrounded_items_are_dropped(client: TestClient, course_id: int) -> Non
         "lecture_id": lecture_id,
         "sections": 3,
         "radar_hits": 2,
-        "cards_saved": 2,
+        "cards_saved": 0,
         "tasks_saved": 0,
     }
     assert [h.segment_index for h in _hits(engine)] == [1, 2]
-    assert len(_questions(engine)) == len(CARDS)
     saved = _summary_row(engine, lecture_id)
     assert saved is not None and [s.segment_index for s in saved.sections] == [0, 0, 3]
 
 
-def test_small_talk_and_placeholder_cards_are_dropped(client: TestClient, course_id: int) -> None:
-    """A card on the goodbye or with template options never reaches Practice."""
-    engine = engine_of(client)
-    placeholder = choice_card(3, "זמן הריצה הוא O(nW)")
-    placeholder["part"]["options"] = list(OFFLINE_CHOICE_OPTIONS)
-    small_talk = choice_card(4, "להתראות בשבוע הבא", prompt="מה נאמר בסוף השיעור?")
-    ai = LectureAI([radar(HITS)], [summary(SECTIONS)], [cards([*CARDS, placeholder, small_talk])])
-
-    job = analyze(client, add_transcript(engine, course_id, TRANSCRIPT), ai)
-
-    assert job["status"] == "done", job["error"]
-    assert len(_questions(engine)) == len(CARDS)
-
-
-def test_nothing_grounded_fails_and_saves_nothing(client: TestClient, course_id: int) -> None:
-    """A card set without one grounded card fails the job with nothing written."""
-    engine = engine_of(client)
-    lecture_id = add_transcript(engine, course_id, TRANSCRIPT)
-    ai = LectureAI([radar(HITS)], [summary(SECTIONS)], [cards([choice_card(0, "לא נאמר")])])
-
-    job = analyze(client, lecture_id, ai)
-
-    error = "No practice card is valid and quotes its transcript segment word for word"
-    assert (job["status"], job["error"]) == ("failed", error)
-    assert job_events(engine, job["id"])[-1][1:] == ("failed", {"reason": "ai_bad_output"})
-    assert _summary_row(engine, lecture_id) is None
-    assert _hits(engine) == [] and _questions(engine) == []
-
-
-def test_rerun_keeps_manual_mock_exam_and_attempted_cards(
-    client: TestClient, course_id: int
-) -> None:
-    """A re-run replaces the summary, hits and unattempted pipeline cards, and nothing else."""
+def test_rerun_keeps_every_question(client: TestClient, course_id: int) -> None:
+    """A re-run replaces the summary and hits, and keeps manual, mock exam and pipeline cards."""
     engine = engine_of(client)
     lecture_id = add_transcript(engine, course_id, TRANSCRIPT)
     assert analyze(client, lecture_id, happy_ai())["status"] == "done"
@@ -250,48 +188,36 @@ def test_rerun_keeps_manual_mock_exam_and_attempted_cards(
         f"/courses/{course_id}/questions",
         json={"prompt": "ידני", "lecture_id": lecture_id, "parts": [CARDS[0]["part"]]},
     ).json()
-    first_cards = [q.id for q in _questions(engine) if q.source == QuestionSource.LECTURE_PIPELINE]
     with Session(engine) as session:
-        exam_copy = Question.model_validate(
-            {
-                "prompt": "ממבחן",
-                "lecture_id": lecture_id,
-                "course_id": course_id,
-                "points": 1,
-                "stimuli": [],
-                "parts": [CARDS[0]["part"]],
-                "source": QuestionSource.MOCK_EXAM,
-            }
-        )
-        session.add(exam_copy)
-        session.add(
-            Attempt(
-                question_id=first_cards[0],
-                correct=True,
-                earned_points=1,
-                max_points=1,
-                answers=[],
-                part_results=[],
-                answered_at=datetime.now(UTC),
+        for source in (QuestionSource.MOCK_EXAM, QuestionSource.LECTURE_PIPELINE):
+            session.add(
+                Question.model_validate(
+                    {
+                        "prompt": "שמור",
+                        "lecture_id": lecture_id,
+                        "course_id": course_id,
+                        "points": 1,
+                        "stimuli": [],
+                        "parts": [CARDS[0]["part"]],
+                        "source": source,
+                    }
+                )
             )
-        )
         session.commit()
+    before = {q.id: q.source for q in _questions(engine)}
     new_hits = [hit(3, "שימו לב שזה פסאודו פולינומי", kind="emphasis")]
-    rerun = LectureAI(
-        [radar(new_hits)], [summary(SECTIONS)], [cards(CARDS[:1])], overviews=[overview("חדש")]
-    )
+    rerun = LectureAI([radar(new_hits)], [summary(SECTIONS)], [], overviews=[overview("חדש")])
 
     job = analyze(client, lecture_id, rerun)
 
     assert job["status"] == "done", job["error"]
+    assert job["result"]["cards_saved"] == 0
     saved = _summary_row(engine, lecture_id)
     assert saved is not None and saved.overview == "חדש"
     assert [h.segment_index for h in _hits(engine)] == [3]
-    by_id = {q.id: q.source for q in _questions(engine)}
-    assert first_cards[0] in by_id and first_cards[1] not in by_id
-    assert by_id[manual["id"]] == QuestionSource.MANUAL
-    assert QuestionSource.MOCK_EXAM in by_id.values()
-    assert list(by_id.values()).count(QuestionSource.LECTURE_PIPELINE) == 2
+    assert {q.id: q.source for q in _questions(engine)} == before
+    assert before[manual["id"]] == QuestionSource.MANUAL
+    assert rerun.bodies(LECTURE_CARDS_PATH) == []
 
 
 def test_lost_lease_saves_nothing(client: TestClient, course_id: int) -> None:

@@ -1,17 +1,22 @@
 /**
- * The lecture page's exercise tab: this lecture's practice questions, ready to answer.
+ * The lecture page's exercise tab: this lecture's practice questions first, and a builder for more.
  */
-import { Button, Text, Title } from "@mantine/core";
+import { Button, Stack } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
-import { ROUTES, SKELETON_ROWS } from "../../config/constants";
+import { SKELETON_ROWS } from "../../config/constants";
+import { useGeneratePractice } from "../../hooks/useGeneratePractice";
 import { type PracticeOptions, usePracticeSession } from "../../hooks/usePractice";
+import { ExerciseBuilder } from "../practice/ExerciseBuilder";
+import { ExerciseGeneratingView } from "../practice/ExerciseGeneratingView";
 import { PracticeSession } from "../practice/PracticeSession";
 import { QueryState } from "../QueryState";
 
 /** Enough questions to cover one lecture's bank in a single sitting. */
 const LECTURE_PRACTICE_LIMIT = 20;
+
+/** The builder needs no lecture list here: the lecture is fixed. */
+const NO_LECTURES: [] = [];
 
 interface LectureExercisePanelProps {
   courseId: number;
@@ -19,8 +24,9 @@ interface LectureExercisePanelProps {
 }
 
 /**
- * Load the lecture's questions at once and show them as a practice session, or an empty state
- * that links to the course practice page.
+ * Load the lecture's questions and show them as a practice session, with a quiet way to generate
+ * more; a lecture without questions opens the builder directly. Finished generation starts a new
+ * round, so the new questions show up at once.
  *
  * @param props The course and lecture ids.
  * @returns The exercise panel.
@@ -28,30 +34,59 @@ interface LectureExercisePanelProps {
 export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePanelProps) {
   const { t } = useTranslation();
   const [round, setRound] = useState(1);
+  const [building, setBuilding] = useState(false);
   const options: PracticeOptions = { count: LECTURE_PRACTICE_LIMIT, lectureId, answerType: null };
   const session = usePracticeSession(courseId, options, round);
   /** Start a fresh round, which refetches the questions and remounts the session. */
   const nextRound = () => setRound((current) => current + 1);
+  const gen = useGeneratePractice(courseId, () => {
+    setBuilding(false);
+    nextRound();
+  });
+
+  if (gen.running) return <ExerciseGeneratingView progress={gen.progress} />;
+
+  /**
+   * The builder locked to this lecture.
+   *
+   * @param initiallyExpanded Open its steps at once.
+   * @returns The builder.
+   */
+  const builder = (initiallyExpanded: boolean) => (
+    <ExerciseBuilder
+      lectures={NO_LECTURES}
+      fixedLectureId={lectureId}
+      hasExisting={false}
+      onGenerate={(request) => gen.start.mutate(request)}
+      starting={gen.start.isPending}
+      failed={gen.failed}
+      busy={gen.conflict}
+      initiallyExpanded={initiallyExpanded}
+    />
+  );
 
   return (
     <QueryState query={session} skeletonRows={SKELETON_ROWS.DETAIL}>
       {(questions) =>
         questions.length > 0 ? (
-          <PracticeSession
-            key={round}
-            courseId={courseId}
-            questions={questions}
-            onRestart={nextRound}
-            onExit={nextRound}
-          />
+          <Stack gap="lg">
+            <PracticeSession
+              key={round}
+              courseId={courseId}
+              questions={questions}
+              onRestart={nextRound}
+              onExit={nextRound}
+            />
+            {building ? (
+              builder(true)
+            ) : (
+              <Button variant="subtle" className="kh-self-start" onClick={() => setBuilding(true)}>
+                {t("practice.builder.createAnother")}
+              </Button>
+            )}
+          </Stack>
         ) : (
-          <section className="kh-lecture-exercise-empty">
-            <Title order={3}>{t("lectureAnalysis.exercise.emptyTitle")}</Title>
-            <Text className="kh-muted">{t("lectureAnalysis.exercise.emptyBody")}</Text>
-            <Button component={Link} to={ROUTES.practiceLecture(courseId, lectureId)}>
-              {t("lectureAnalysis.exercise.openPractice")}
-            </Button>
-          </section>
+          builder(false)
         )
       }
     </QueryState>

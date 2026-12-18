@@ -107,7 +107,11 @@ async def practice_cards_events(body: PracticeCardsRequest) -> AsyncIterator[str
     run = checked_run_events(
         PlannedAgent(cards_agent, CARDS_PLAN),
         cards_prompt(body),
-        GroundingDeps(texts={s.segment_index: s.text for s in body.segments}, on_retry=log.add),
+        GroundingDeps(
+            texts={s.segment_index: s.text for s in body.segments},
+            on_retry=log.add,
+            target_count=body.count,
+        ),
         log,
         lambda cards: PracticeCardsResult(cards=cards),
     )

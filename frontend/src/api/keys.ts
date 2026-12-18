@@ -25,6 +25,8 @@ export const queryKeys = {
       [...queryKeys.jobs.all, "generate-mock-exam", courseId] as const,
     analyzeLecture: (courseId: number, lectureId: number) =>
       [...queryKeys.jobs.all, "analyze-lecture", courseId, lectureId] as const,
+    generatePractice: (jobId: number) =>
+      [...queryKeys.jobs.all, "generate-practice", jobId] as const,
   },
   mockExams: {
     all: ["mock-exams"] as const,

@@ -9,7 +9,8 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 
 from kitzur_contracts.enums import SpeakerRole
-from kitzur_contracts.limits import MAX_CITATIONS, QUESTION_MAX
+from kitzur_contracts.limits import MAX_CITATIONS, PRACTICE_GENERATE_MAX, QUESTION_MAX
+from kitzur_contracts.questions import AnswerType
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
 from app import messages
@@ -105,8 +106,26 @@ class AnalyzeLectureResult(BaseModel):
     lecture_id: int = Field(ge=1)
     sections: int = Field(ge=1)
     radar_hits: int = Field(ge=0)
-    cards_saved: int = Field(ge=1)
+    cards_saved: int = Field(default=0, ge=0)
     tasks_saved: int = Field(default=0, ge=0)
+
+
+class GeneratePracticeInput(BaseModel):
+    """What a practice generation job was asked: how many cards, of which answer types.
+
+    ``lecture_id`` None means the course's newest lecture with a transcript.
+    """
+
+    lecture_id: int | None = Field(default=None, ge=1)
+    answer_types: list[AnswerType] = Field(min_length=1, max_length=len(AnswerType))
+    count: int = Field(ge=1, le=PRACTICE_GENERATE_MAX)
+
+
+class GeneratePracticeResult(BaseModel):
+    """The practice questions a generation saved."""
+
+    cards_saved: int = Field(ge=0)
+    question_ids: list[int] = Field(default_factory=list, max_length=PRACTICE_GENERATE_MAX)
 
 
 class _JobPublicBase(BaseModel):
@@ -161,12 +180,21 @@ class AnalyzeLectureJobPublic(_JobPublicBase):
     result: AnalyzeLectureResult | None
 
 
+class GeneratePracticeJobPublic(_JobPublicBase):
+    """A practice generation job."""
+
+    kind: Literal[JobKind.GENERATE_PRACTICE]
+    input: GeneratePracticeInput
+    result: GeneratePracticeResult | None
+
+
 JobPublic = Annotated[
     GeneralAnswerJobPublic
     | AskLectureJobPublic
     | ExtractTemplateJobPublic
     | GenerateMockExamJobPublic
-    | AnalyzeLectureJobPublic,
+    | AnalyzeLectureJobPublic
+    | GeneratePracticeJobPublic,
     Field(discriminator="kind"),
 ]
 

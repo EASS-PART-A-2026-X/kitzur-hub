@@ -99,6 +99,7 @@ test("a task can be added, completed and deleted", async ({ page }) => {
 test("the seeded course can be practised and an answer is graded", async ({ page }) => {
   await openSeededCourse(page);
   await sideColumn(page).getByRole("link", { name: "תרגול" }).click();
+  await page.getByRole("button", { name: "תרגול שאלות קיימות" }).click();
   await page.getByText("בחירה", { exact: true }).click();
   await page.getByRole("button", { name: "התחלת תרגול" }).click();
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible();

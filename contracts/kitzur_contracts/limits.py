@@ -209,6 +209,8 @@ SUMMARY_CHUNK_MAX = 12
 # Practice cards generated per lecture: enough to review a whole lecture, owner asked for 6+.
 LECTURE_CARDS_MIN = 6
 LECTURE_CARDS_MAX = 10
+# Max cards a student can request in one on-demand practice generation job.
+PRACTICE_GENERATE_MAX = 20
 # Course tasks extracted from one lecture: matches backend Task limits.
 TASK_TITLE_MAX = 200
 TASK_WEIGHT_PCT_MAX = 100

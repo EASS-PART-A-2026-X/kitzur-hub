@@ -1,4 +1,4 @@
-"""The analyze-lecture pipeline: radar, summary, cards and tasks at once, then one atomic save."""
+"""The analyze-lecture pipeline: radar, summary and tasks at once, then one atomic save."""
 
 from concurrent.futures import FIRST_EXCEPTION, Future, ThreadPoolExecutor, wait
 
@@ -11,7 +11,6 @@ from app.ai_client import AIClient, AIServiceBadOutput, AIServiceUnavailable
 from app.events import FailureReason, RadarClassified, RadarScanned
 from app.job_payloads import AnalyzeLectureInput
 from app.pipelines.ai_stream import relay_ai_stream
-from app.pipelines.lecture_analysis.cards import write_cards
 from app.pipelines.lecture_analysis.grounding import grounded_hits
 from app.pipelines.lecture_analysis.radar import scan_radar_candidates
 from app.pipelines.lecture_analysis.save import LectureAnalysis, save_analysis
@@ -26,7 +25,7 @@ from app.pipelines.lecture_analysis.tasks import extract_tasks
 from app.pipelines.parallel import with_client
 from app.pipelines.registry import CallStopped, Context, JobError, PipelineResult
 
-# Radar and tasks run beside the summary; then cards and the overview, while tasks may still run.
+# Radar and tasks run beside the summary; then the overview, while both may still run.
 SIDE_CALLS = 3
 # Marks are drawn as ticks; three decimals is finer than any loader can show.
 MARK_DIGITS = 3
@@ -137,34 +136,32 @@ def _run_calls(
     except CallStopped:
         _raise_root_failure(radar, found)
         raise
-    wait((radar,))
     _raise_root_failure(radar, found)
-    hits = radar.result()
-    cards = side.submit(with_client(ctx, lambda ai: write_cards(ctx, ai, lecture, sections, hits)))
     overview = side.submit(with_client(ctx, lambda ai: write_overview(ctx, ai, lecture, sections)))
-    _stop_on_failure(ctx, cards, overview)
-    last = (found, cards, overview)
+    _stop_on_failure(ctx, overview)
+    last = (radar, found, overview)
     wait(last, return_when=FIRST_EXCEPTION)
     _raise_root_failure(*last)
     return LectureAnalysis(
         sections=sections,
         overview=overview.result(),
-        hits=hits,
-        cards=cards.result(),
+        hits=radar.result(),
+        cards=[],
         tasks=found.result(),
     )
 
 
 def analyze_lecture(ctx: Context) -> PipelineResult:
-    """Analyze one lecture: exam-hint radar, a Kitzur summary, practice cards and tasks.
+    """Analyze one lecture: exam-hint radar, a Kitzur summary and tasks.
 
     Developer note: the steps that do not need each other run at once, so the job takes about
-    as long as its longest chain (summary chunks, then cards) rather than the sum of all calls:
-    radar and tasks start beside the summary chunks; the overview and the cards start when the
-    sections and the radar are in. A lecture too long to summarize fails before any call is paid
-    for. Every row is written by ``on_commit``, inside the transaction that marks the job done,
-    so a worker that lost its lease saves nothing and a re-run swaps the old analysis for the
-    new one in one step.
+    as long as its longest chain (summary chunks, then the overview) rather than the sum of all
+    calls: radar and tasks start beside the summary chunks; the overview starts when the
+    sections are in. Practice cards are not written here: the student asks for them on demand
+    (``generate_practice``), so a re-run keeps every card already made. A lecture too long to
+    summarize fails before any call is paid for. Every row is written by ``on_commit``, inside
+    the transaction that marks the job done, so a worker that lost its lease saves nothing and a
+    re-run swaps the old analysis for the new one in one step.
 
     Args:
         ctx: Pipeline execution context; the lecture is named by the job input.

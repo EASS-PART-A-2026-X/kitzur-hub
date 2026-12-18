@@ -15,6 +15,7 @@ JOB_ACTIVE_QUESTION = "A question in this course is still in progress"
 JOB_ACTIVE_TEMPLATE = "Template extraction for this course is already in progress"
 JOB_ACTIVE_MOCK_EXAM = "A mock exam for this course is already being generated"
 JOB_ACTIVE_LECTURE_ANALYSIS = "This lecture is already being analyzed"
+JOB_ACTIVE_PRACTICE = "Practice questions for this course are already being generated"
 AI_UNAVAILABLE = "AI service unavailable"
 
 # AI service client
@@ -211,6 +212,7 @@ MOCK_EXAM_UNKNOWN_PART = "Question {question_id} has no top-level part {part_id!
 # Lecture analysis (stage 3.10a): shown as 422 details or stored as the failed job's error
 LECTURE_NO_SEGMENTS = "Lecture {lecture_id} has no transcript to analyze"
 LECTURE_JOB_NO_LECTURE = "Lecture {lecture_id} no longer exists"
+NO_LECTURES_TO_PRACTICE = "Course {course_id} has no lecture transcript to practice from"
 LECTURE_TOO_LONG = "The lecture needs {chunks} summary chunks; at most {limit} are supported"
 SUMMARY_NOT_GROUNDED = "No summary section quotes its transcript segment word for word"
 CARDS_NOT_GROUNDED = "No practice card is valid and quotes its transcript segment word for word"

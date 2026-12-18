@@ -100,15 +100,14 @@ def test_analysis_before_during_and_after_a_run(client: TestClient, course_id: i
 
     body = client.get(f"/lectures/{lecture_id}/analysis").json()
 
-    assert (body["card_count"], body["active_job_id"]) == (2, None)
+    assert (body["card_count"], body["active_job_id"]) == (0, None)
     assert body["summary"]["overview"] == "סקירה"
     assert [s["start_sec"] for s in body["summary"]["sections"]] == [0.0, 180.0]
     assert [(h["segment_index"], h["timestamp"]) for h in body["radar_hits"]] == [
         (1, "01:00"),
         (2, "02:00"),
     ]
-    sources = {q["source"] for q in client.get(f"/courses/{course_id}/questions").json()}
-    assert sources == {"lecture_pipeline"}
+    assert client.get(f"/courses/{course_id}/questions").json() == []
 
 
 def test_course_radar_lists_hits_and_topic_weights(client: TestClient, course_id: int) -> None:

@@ -18,7 +18,7 @@ export function headerLine(state: LectureLoaderState, t: TFunction): string {
     return t("lectureAnalysis.loader.queued", { position: state.queuePosition });
   }
   if (state.retrying) return t("lectureAnalysis.loader.retrying");
-  const lanes = [state.radar, state.summary, state.tasks, state.cards];
+  const lanes = [state.radar, state.summary, state.tasks];
   const running = lanes.filter((lane) => lane.status === LOADER_STATUS.ACTIVE).length;
   if (running === 0) return t("lectureAnalysis.loader.finishing");
   return t("lectureAnalysis.loader.running", { count: running });
@@ -84,23 +84,6 @@ export function tasksLine(state: LectureLoaderState, t: TFunction): string {
   return tasks.status === LOADER_STATUS.PENDING
     ? t("lectureAnalysis.loader.tasks.waiting")
     : t("lectureAnalysis.loader.tasks.reading");
-}
-
-/**
- * Return the cards lane's state line.
- *
- * @param state Derived loader state.
- * @param t Translation function.
- * @returns The line.
- */
-export function cardsLine(state: LectureLoaderState, t: TFunction): string {
-  const { cards } = state;
-  if (cards.status === LOADER_STATUS.DONE) {
-    return t("lectureAnalysis.loader.cards.made", { count: cards.made ?? 0 });
-  }
-  return cards.status === LOADER_STATUS.PENDING
-    ? t("lectureAnalysis.loader.cards.waiting")
-    : t("lectureAnalysis.loader.cards.writing");
 }
 
 /**

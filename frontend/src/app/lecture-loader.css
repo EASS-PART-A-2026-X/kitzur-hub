@@ -196,8 +196,7 @@
   }
 
   .kh-scope-blip,
-  .kh-strip-hit,
-  .kh-mini {
+  .kh-strip-hit {
     animation: kh-ll-appear 0.5s ease-out both;
   }
 }

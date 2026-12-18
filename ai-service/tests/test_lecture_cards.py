@@ -197,3 +197,55 @@ def test_cards_request_uses_compact_sections(client: TestClient) -> None:
     assert client.post("/lecture/cards", json=full).status_code == 422
     prompt = cards_prompt(PracticeCardsRequest.model_validate(body()))
     assert SECTIONS[0]["what"] in prompt
+
+
+def test_offline_cards_follow_requested_count(client: TestClient) -> None:
+    """An on-demand request for five cards streams five grounded choice cards."""
+    request = {**body([RADAR_HIT]), "count": 5, "answer_types": ["choice", "final"]}
+    events = cards(client, request)
+    result = events[-1]["cards"]["cards"]
+
+    assert kinds(events) == ["started", "result"]
+    assert len(result) == request["count"]
+    for card in result:
+        assert card["quote"] in TEXTS[card["segment_index"]]
+
+
+def test_offline_cards_cycle_segments_up_to_the_count(client: TestClient) -> None:
+    """More cards than segments cite the segments in turn."""
+    count = 7
+    request = {**body(), "segments": SEGMENTS[:2], "count": count}
+    result = cards(client, request)[-1]["cards"]["cards"]
+
+    assert [c["segment_index"] for c in result] == ([10, 11] * count)[:count]
+
+
+def test_on_demand_set_may_be_smaller_than_the_lecture_minimum(client: TestClient) -> None:
+    """With a count, two good cards pass without a retry."""
+    with cards_agent.override(model=scripted({"cards": [CHOICE, CHOICE_TWO]})):
+        events = cards(client, {**body(), "count": 5})
+
+    assert kinds(events) == ["started", "result"]
+    assert len(events[-1]["cards"]["cards"]) == 2
+
+
+def test_on_demand_set_above_the_count_is_retried(client: TestClient) -> None:
+    """More cards than requested send the set back with the requested range."""
+    with cards_agent.override(model=scripted({"cards": ENOUGH}, {"cards": [CHOICE]})):
+        events = cards(client, {**body(), "count": 2})
+
+    reason = lecture_prompts.RETRY_CARDS_COUNT.format(low=1, high=2, count=len(ENOUGH))
+    assert retry_reasons(events) == [reason]
+    assert events[-1]["type"] == "result"
+
+
+def test_cards_prompt_lists_the_practice_request_only_with_a_count() -> None:
+    """The count and answer types appear only for an on-demand request."""
+    on_demand = PracticeCardsRequest.model_validate(
+        {**body(), "count": 5, "answer_types": ["choice", "final"]}
+    )
+
+    assert lecture_prompts.PRACTICE_REQUEST_SECTION in cards_prompt(on_demand)
+    assert "final" in cards_prompt(on_demand)
+    default = cards_prompt(PracticeCardsRequest.model_validate(body()))
+    assert lecture_prompts.PRACTICE_REQUEST_SECTION not in default

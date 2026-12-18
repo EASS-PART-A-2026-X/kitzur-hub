@@ -1,9 +1,9 @@
 /**
- * Component tests for the lecture analysis loader: four lanes that run at once.
+ * Component tests for the lecture analysis loader: three lanes that run at once.
  */
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ANSWER_MODE, JOB_EVENT_TYPE } from "../src/api/generated";
+import { JOB_EVENT_TYPE } from "../src/api/generated";
 import { LectureAnalysisLoader } from "../src/components/lecture/LectureAnalysisLoader";
 import { LOADER_STATUS } from "../src/config/constants";
 import type { JobProgress, JobStep } from "../src/hooks/useJobEvents";
@@ -37,9 +37,7 @@ const DONE_STEPS: JobStep[] = [
   { type: JOB_EVENT_TYPE.CHUNK_SUMMARIZED, index: 2, total: 3 },
   { type: JOB_EVENT_TYPE.CHUNK_SUMMARIZED, index: 3, total: 3 },
   { type: JOB_EVENT_TYPE.TASKS_EXTRACTED, candidates: 2, tasks: 1 },
-  { type: JOB_EVENT_TYPE.AI_REQUEST_SENT, model: "test", mode: ANSWER_MODE.LECTURE_CARDS },
   { type: JOB_EVENT_TYPE.SUMMARY_WRITTEN, sections: 7, terms: 4 },
-  { type: JOB_EVENT_TYPE.CARDS_WRITTEN, cards: 6 },
 ];
 
 /**
@@ -58,14 +56,15 @@ function renderLanes(steps: JobStep[]): HTMLElement[] {
 }
 
 describe("LectureAnalysisLoader", () => {
-  it("runs the radar, summary and tasks lanes at once while the cards wait", () => {
-    const [radar, summary, tasks, cards] = renderLanes(RUNNING_STEPS);
+  it("runs the radar, summary and tasks lanes at once, with no cards lane", () => {
+    const lanes = renderLanes(RUNNING_STEPS);
+    expect(lanes).toHaveLength(3);
+    const [radar, summary, tasks] = lanes;
     expect(radar).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
     expect(within(radar).getByText("בודק 4 רגעים חשודים")).toBeInTheDocument();
     expect(summary).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
     expect(tasks).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
-    expect(cards).toHaveAttribute("data-status", LOADER_STATUS.PENDING);
-    expect(within(cards).getByText("ממתין ל:")).toBeInTheDocument();
+    expect(screen.queryByText("כרטיסיות")).toBeNull();
     expect(screen.getByText("3 שלבים רצים במקביל")).toBeInTheDocument();
   });
 
@@ -85,21 +84,18 @@ describe("LectureAnalysisLoader", () => {
   });
 
   it("shows every lane's result when the analysis is done", () => {
-    const [radar, summary, tasks, cards] = renderLanes(DONE_STEPS);
+    const [radar, summary, tasks] = renderLanes(DONE_STEPS);
     expect(within(radar).getByText("שני רמזים למבחן · נבדקו: 4")).toBeInTheDocument();
     expect(radar.querySelectorAll(".kh-scope-blip")).toHaveLength(2);
     expect(radar.querySelectorAll(".kh-strip-hit")).toHaveLength(2);
     expect(within(summary).getByText("נושאים: 7 · מונחים: 4")).toBeInTheDocument();
     expect(within(tasks).getByText("משימה אחת נוספה לרשימה")).toBeInTheDocument();
-    expect(within(cards).getByText("6 כרטיסיות מוכנות")).toBeInTheDocument();
-    const minis = within(cards).getByRole("list", { name: "כרטיסיות שנכתבו" });
-    expect(within(minis).getAllByRole("listitem")).toHaveLength(6);
     expect(screen.getByText("שומרים את התוצאות...")).toBeInTheDocument();
   });
 
   it("names the one lane still running and a lone hint in the singular", () => {
     const steps: JobStep[] = [
-      ...DONE_STEPS.filter((step) => step.type !== JOB_EVENT_TYPE.CARDS_WRITTEN),
+      ...DONE_STEPS.filter((step) => step.type !== JOB_EVENT_TYPE.SUMMARY_WRITTEN),
       { type: JOB_EVENT_TYPE.RADAR_CLASSIFIED, candidates: 1, hits: 1, hit_marks: [0.4] },
     ];
     const [radar] = renderLanes(steps);

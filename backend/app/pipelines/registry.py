@@ -19,6 +19,7 @@ from app.job_payloads import (
     ExtractTemplateResult,
     GeneralAnswerResult,
     GenerateMockExamResult,
+    GeneratePracticeResult,
 )
 from app.queue.lease import Lease
 from app.queue.settings import Clock, QueueSettings
@@ -58,6 +59,7 @@ class PipelineResult(Completion):
         | ExtractTemplateResult
         | GenerateMockExamResult
         | AnalyzeLectureResult
+        | GeneratePracticeResult
         | None
     )
 

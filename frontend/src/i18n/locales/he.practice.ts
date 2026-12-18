@@ -73,6 +73,20 @@ const practice = {
   rewatchLabel: "צפייה בהרצאה ב-{{time}}",
   flashcardRight: "תשובה נכונה!",
   flashcardWrong: "לא בדיוק",
+  builder: {
+    intro: "תרגלו כרטיסיות קיימות מההרצאות, או צרו תרגול חדש ומותאם אישית בכמה קליקים.",
+    practiceExisting: "תרגול שאלות קיימות",
+    createNew: "יצירת תרגול חדש",
+    createAnother: "יצירת תרגול נוסף",
+    stepLecture: "מאיזו הרצאה ליצור תרגול?",
+    stepTypes: "אילו סוגי שאלות תרצו?",
+    stepCount: "כמה שאלות ליצור?",
+    generate: "יצירה!",
+    generatingTitle: "יוצרים עבורך תרגול חדש",
+    generatingBody: "מעבדים את חומר ההרצאה ובונים שאלות מותאמות...",
+    failed: "יצירת התרגול נכשלה. אפשר לנסות שוב.",
+    busy: "כבר מתבצעת יצירת תרגול. התוצאות ייפתחו כאן בסיום.",
+  },
 } as const;
 
 export default practice;

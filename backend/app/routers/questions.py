@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi import status as http_status
 from kitzur_contracts.questions import AnswerType, leaf_parts
 from kitzur_contracts.stimuli import Stimulus
@@ -11,11 +11,16 @@ from sqlalchemy import case, func
 from sqlalchemy.sql.elements import Label
 from sqlmodel import Session, col, select
 
-from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
+from app import messages
+from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, RequireAI, SessionDep, get_or_404
+from app.job_payloads import GeneratePracticeInput, GeneratePracticeJobPublic
 from app.models.attempt import Attempt
 from app.models.common import saved_id
 from app.models.course import Course
+from app.models.job import JobKind
+from app.models.lecture import Lecture
 from app.models.question import (
+    GeneratePracticeCreate,
     PracticeSummary,
     Question,
     QuestionCreate,
@@ -25,6 +30,8 @@ from app.models.question import (
     to_public,
 )
 from app.question_build import build_question, check_lecture, detach_dependents
+from app.queue.enqueue import JobRequest, enqueue
+from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
 
 router = APIRouter(tags=["questions"])
 
@@ -130,6 +137,68 @@ def practice_session(
     rows = filtered(session.exec(query.order_by(attempts, func.random())), answer_type)[:count]
     shared = stimuli_of(session, [q for q, _ in rows])
     return [to_public(q, n, shared.get(q.shared_stimulus_from_id or 0, [])) for q, n in rows]
+
+
+@router.post(
+    "/courses/{course_id}/practice/generate",
+    status_code=http_status.HTTP_202_ACCEPTED,
+    response_model=GeneratePracticeJobPublic,
+    responses={
+        http_status.HTTP_404_NOT_FOUND: {},
+        http_status.HTTP_409_CONFLICT: {},
+        http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
+        http_status.HTTP_429_TOO_MANY_REQUESTS: {},
+        http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
+    },
+)
+def generate_practice(
+    course_id: int,
+    body: GeneratePracticeCreate,
+    session: SessionDep,
+    require_ai: RequireAI,
+    engine: EngineDep,
+    queue_settings: QueueSettingsDep,
+    clock: ClockDep,
+    workers: WorkersDep,
+) -> GeneratePracticeJobPublic:
+    """Enqueue a job that writes new practice questions from a lecture of the course.
+
+    Raises:
+        HTTPException: 404 unknown course or a lecture outside it, 422 a lecture without
+            transcript segments.
+        JobActive: The course already generates practice questions (409).
+        AIServiceUnavailable: The AI service is down (503).
+        QueueFull: The queue is full (429).
+    """
+    get_or_404(session, Course, course_id)
+    if body.lecture_id is not None:
+        lecture = session.get(Lecture, body.lecture_id)
+        if lecture is None or lecture.course_id != course_id:
+            raise HTTPException(
+                http_status.HTTP_404_NOT_FOUND,
+                messages.LECTURE_NOT_IN_COURSE.format(
+                    lecture_id=body.lecture_id, course_id=course_id
+                ),
+            )
+        if not lecture.segments:
+            raise HTTPException(
+                http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+                messages.LECTURE_NO_SEGMENTS.format(lecture_id=body.lecture_id),
+            )
+    require_ai()
+    job = enqueue(
+        engine,
+        JobRequest(
+            JobKind.GENERATE_PRACTICE,
+            GeneratePracticeInput.model_validate(body.model_dump()),
+            course_id=course_id,
+            one_per_course=True,
+        ),
+        queue_settings,
+        clock,
+    )
+    workers.wake()
+    return GeneratePracticeJobPublic.model_validate(job, from_attributes=True)
 
 
 @router.get("/courses/{course_id}/practice/summary", response_model=PracticeSummary)

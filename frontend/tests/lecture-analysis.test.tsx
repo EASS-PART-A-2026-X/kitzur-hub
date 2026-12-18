@@ -122,7 +122,7 @@ describe("Lecture analysis tabs", () => {
 
     await userEvent.click(await tab("תרגול"));
     await expectOpen("תרגול");
-    expect(await screen.findByText("עוד אין תרגול להרצאה הזו")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "יצירת תרגול חדש" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "שליחה" })).toBeNull();
 
     await userEvent.click(await tab(SUMMARY));

@@ -29,7 +29,7 @@ class LectureAnalysis:
         sections: The summary sections, placed on their segments, in lecture order.
         overview: The summary's overview paragraph and glossary.
         hits: The grounded radar hits.
-        cards: The grounded practice question bodies.
+        cards: The grounded practice question bodies; empty from the job, set by the seed.
         tasks: The grounded student tasks extracted from the lecture.
     """
 
@@ -40,12 +40,35 @@ class LectureAnalysis:
     tasks: list[LectureTaskDraft] = field(default_factory=list)
 
 
+def add_cards(session: Session, course_id: int, cards: list[QuestionCreate]) -> list[Question]:
+    """Add practice cards as lecture pipeline questions, keeping every existing question.
+
+    Args:
+        session: Open session; the caller flushes and commits.
+        course_id: The course the cards join.
+        cards: The grounded card bodies.
+
+    Returns:
+        The added rows, without ids until the session is flushed.
+    """
+    rows = []
+    for body in cards:
+        row = build_question(session, course_id, body)
+        row.source = QuestionSource.LECTURE_PIPELINE
+        session.add(row)
+        rows.append(row)
+    return rows
+
+
 def _replace_cards(session: Session, lecture: LectureSnapshot, cards: list[QuestionCreate]) -> None:
     """Swap the lecture's unattempted pipeline cards for the new ones.
 
     Developer note: hand-written and mock exam questions, and any card a student already
-    answered, are kept: the re-run must never erase practice history.
+    answered, are kept: the re-run must never erase practice history. An analysis without cards
+    (the job no longer writes them) keeps every card, so cards made on demand survive a re-run.
     """
+    if not cards:
+        return
     answered = exists().where(col(Attempt.question_id) == col(Question.id))
     stale = session.exec(
         select(Question).where(
@@ -57,10 +80,7 @@ def _replace_cards(session: Session, lecture: LectureSnapshot, cards: list[Quest
     for question in stale:
         detach_dependents(session, question)
         session.delete(question)
-    for body in cards:
-        row = build_question(session, lecture.course_id, body)
-        row.source = QuestionSource.LECTURE_PIPELINE
-        session.add(row)
+    add_cards(session, lecture.course_id, cards)
 
 
 def _replace_tasks(

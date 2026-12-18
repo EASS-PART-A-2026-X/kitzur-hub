@@ -34,15 +34,12 @@ from app.queue.settings import QueueSettings
 from tests.conftest import FakeClock
 from tests.fake_ai import fake, ndjson
 from tests.lecture_analysis_helpers import (
-    CARDS,
     HITS,
     STARTED,
     TRANSCRIPT,
     LectureAI,
     add_transcript,
     analyze,
-    cards,
-    choice_card,
     overview,
     radar,
     section,
@@ -58,7 +55,7 @@ LONG_SEGMENTS = 20
 MANY_SEGMENTS = 50
 # How long a fake chunk call holds its slot, so overlapping calls are seen together.
 HOLD_SECONDS = 0.05
-# How long the fake overview waits for the cards call before giving up.
+# How long a fake call waits for another call before giving up.
 WAIT_SECONDS = 2.0
 # Nine long segments fill a chunk, so 120 need more chunks than SUMMARY_CHUNK_MAX (12) allows.
 TOO_MANY_SEGMENTS = 120
@@ -90,26 +87,22 @@ class EchoAI(LectureAI):
     Attributes:
         running: Chunk calls in flight now.
         most: The most chunk calls ever in flight at once.
-        cards_seen: Set when the cards call arrives.
-        cards_before_overview: Whether the cards call arrived while the overview was open.
+        overview_seen: Set when the overview call arrives.
     """
 
-    def __init__(self, cards_items: list[dict], before: Callable[[], None] | None = None) -> None:
-        """Queue one cards answer; ``before`` runs at the start of every chunk call."""
-        super().__init__([], [], [cards(cards_items)])
+    def __init__(self, before: Callable[[], None] | None = None) -> None:
+        """Answer from the queues; ``before`` runs at the start of every chunk call."""
+        super().__init__([], [], [])
         self.running = 0
         self.most = 0
         self.before = before
-        self.cards_seen = threading.Event()
-        self.cards_before_overview = False
+        self.overview_seen = threading.Event()
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
-        """Answer chunk calls by echo, overview after the cards call, the rest from the queues."""
+        """Answer chunk calls by echo and the rest from the queues."""
         path = request.url.path
-        if path == LECTURE_CARDS_PATH:
-            self.cards_seen.set()
         if path == LECTURE_OVERVIEW_PATH:
-            self.cards_before_overview = self.cards_seen.wait(WAIT_SECONDS)
+            self.overview_seen.set()
         if path != LECTURE_SUMMARY_PATH:
             return super().__call__(request)
         first = json.loads(request.content)["segments"][0]["segment_index"]
@@ -198,24 +191,13 @@ def test_chunk_calls_run_at_most_four_at_once(client: TestClient, course_id: int
     """A long lecture's chunks overlap, but never more than the parallel limit."""
     engine = engine_of(client)
     lecture_id = add_transcript(engine, course_id, _long_rows(MANY_SEGMENTS))
-    ai = EchoAI([choice_card(0, "קטע 00", prompt="מהו תכנות דינמי?")])
+    ai = EchoAI()
 
     job = analyze(client, lecture_id, ai)
 
     assert job["status"] == "done", job["error"]
     assert ai.most == SUMMARY_PARALLEL_CALLS
-
-
-def test_cards_do_not_wait_for_overview(client: TestClient, course_id: int) -> None:
-    """The cards call is sent while the overview call is still open."""
-    engine = engine_of(client)
-    lecture_id = add_transcript(engine, course_id, _long_rows(LONG_SEGMENTS))
-    ai = EchoAI([choice_card(0, "קטע 00", prompt="מהו תכנות דינמי?")])
-
-    job = analyze(client, lecture_id, ai)
-
-    assert job["status"] == "done", job["error"]
-    assert ai.cards_before_overview
+    assert ai.bodies(LECTURE_CARDS_PATH) == []
 
 
 def test_chunk_failure_fails_job_without_saving(client: TestClient, course_id: int) -> None:
@@ -224,7 +206,7 @@ def test_chunk_failure_fails_job_without_saving(client: TestClient, course_id: i
     lecture_id = add_transcript(engine, course_id, _long_rows(LONG_SEGMENTS))
     broken = b'{"type": "error", "detail": "bad", "code": "validation"}\n'
     by_first = {0: summary([section(0)]), 9: broken, 18: summary([section(18)])}
-    ai = LectureAI([], by_first, [cards(CARDS)])
+    ai = LectureAI([], by_first, [])
 
     job = analyze(client, lecture_id, ai)
 
@@ -252,7 +234,7 @@ def test_a_long_lecture_is_summarized_in_parallel_chunks(
     ai = LectureAI(
         [],
         by_first,
-        [cards([choice_card(12, "קטע 12", prompt="מהו תכנות דינמי?")])],
+        [],
         overviews=[overview("סקירה", [{"term": "DP", "definition": "תכנות דינמי."}])],
     )
 
@@ -291,7 +273,7 @@ def test_each_chunk_keeps_its_share_of_sections_in_time_order(
     ai = LectureAI(
         [],
         by_first,
-        [cards([choice_card(12, "קטע 12", prompt="מהו תכנות דינמי?")])],
+        [],
         overviews=[overview("סקירה", [])],
     )
 
@@ -326,7 +308,7 @@ def test_a_radar_failure_skips_the_chunks_not_yet_started(
     """A radar call that fails stops the summary chunks still waiting for a slot."""
     engine = engine_of(client)
     lecture_id = add_transcript(engine, course_id, [*TRANSCRIPT, *_long_rows(MANY_SEGMENTS)])
-    ai = EchoAI(CARDS, before=lambda: time.sleep(SLOW_CHUNK_SECONDS))
+    ai = EchoAI(before=lambda: time.sleep(SLOW_CHUNK_SECONDS))
     failed = {"type": "error", "detail": "bad", "code": FailureCode.VALIDATION}
     ai.queues[LECTURE_RADAR_PATH] = [ndjson(STARTED, failed)]
     threads = threading.active_count()
@@ -341,16 +323,17 @@ def test_a_radar_failure_skips_the_chunks_not_yet_started(
 
 
 class LateTasksAI(EchoAI):
-    """Fake AI whose tasks call fails once the cards call is in, while the overview hangs."""
+    """Fake AI whose tasks call fails once the overview call is in, while the overview hangs."""
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
-        """Fail tasks after the cards call; hold the overview until the test ends."""
+        """Fail tasks after the overview call arrives; hold the overview until the test ends."""
         path = request.url.path
         if path == LECTURE_TASKS_PATH:
-            self.cards_seen.wait(WAIT_SECONDS)
+            self.overview_seen.wait(WAIT_SECONDS)
             failed = {"type": "error", "detail": "bad", "code": FailureCode.VALIDATION}
             return httpx.Response(200, content=ndjson(STARTED, failed))
         if path == LECTURE_OVERVIEW_PATH:
+            self.overview_seen.set()
             time.sleep(WAIT_SECONDS)
         return super().__call__(request)
 
@@ -358,14 +341,14 @@ class LateTasksAI(EchoAI):
 def test_a_late_tasks_failure_fails_the_job_without_waiting_for_the_overview(
     client: TestClient, course_id: int
 ) -> None:
-    """Tasks failing while cards and the overview run fails the job at once.
+    """Tasks failing while the overview runs fails the job at once.
 
     The calls still running stop before they record another event.
     """
     engine = engine_of(client)
     homework = (TRANSCRIPT[0][0], "תרגיל בית 3 להגשה עד יום ראשון בערב")
     lecture_id = add_transcript(engine, course_id, [*TRANSCRIPT, homework])
-    ai = LateTasksAI(CARDS)
+    ai = LateTasksAI()
     ai.queues[LECTURE_RADAR_PATH] = [radar(HITS)]
     threads = threading.active_count()
 

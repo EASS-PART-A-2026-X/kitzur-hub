@@ -1,5 +1,5 @@
 /**
- * Lecture page pieces: the header's settings gear menu and the exercise panel's two states.
+ * Lecture page pieces: the header's settings gear menu and the exercise panel's states.
  */
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,7 +8,6 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { LectureExercisePanel } from "../src/components/lecture/LectureExercisePanel";
 import { LectureHeader } from "../src/components/lecture/LectureHeader";
-import { ROUTES } from "../src/config/constants";
 import { LECTURE_DETAIL } from "./fixtures";
 import { apiUrl, server } from "./msw/server";
 import { CHOICE_Q } from "./practiceFixtures";
@@ -97,17 +96,27 @@ describe("LectureExercisePanel", () => {
     expect(screen.getByTestId("flashcard-question")).toBeInTheDocument();
   });
 
-  it("shows the empty state with a link to practice when the lecture has no questions", async () => {
+  it("offers a quiet way to build more practice under the flashcards", async () => {
+    servePractice([CHOICE_Q]);
+    renderWithProviders(
+      <MemoryRouter>
+        <LectureExercisePanel courseId={1} lectureId={LECTURE_DETAIL.id} />
+      </MemoryRouter>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "יצירת תרגול נוסף" }));
+    expect(screen.getByText("אילו סוגי שאלות תרצו?")).toBeInTheDocument();
+    expect(screen.getByText(CHOICE_Q.prompt)).toBeInTheDocument();
+  });
+
+  it("opens the exercise builder when the lecture has no questions", async () => {
     servePractice([]);
     renderWithProviders(
       <MemoryRouter>
         <LectureExercisePanel courseId={1} lectureId={LECTURE_DETAIL.id} />
       </MemoryRouter>,
     );
-    expect(await screen.findByText("עוד אין תרגול להרצאה הזו")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "מעבר לתרגול הקורס" })).toHaveAttribute(
-      "href",
-      ROUTES.practiceLecture(1, LECTURE_DETAIL.id),
-    );
+    expect(await screen.findByRole("button", { name: "יצירת תרגול חדש" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "תרגול שאלות קיימות" })).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });

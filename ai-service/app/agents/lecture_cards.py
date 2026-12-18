@@ -1,4 +1,4 @@
-"""The practice cards agent: writes 3 to 5 grounded multiple-choice flashcards from a lecture."""
+"""The practice cards agent: writes grounded multiple-choice flashcards from a lecture."""
 
 from kitzur_contracts.card_quality import card_flaws
 from kitzur_contracts.lecture_analysis import PracticeCardsDraft
@@ -29,23 +29,36 @@ cards_agent = Agent(
 )
 
 
-def cards_issues(output: PracticeCardsDraft) -> list[str]:
+def card_bounds(target_count: int | None) -> tuple[int, int]:
+    """Return the fewest and most cards a set may have.
+
+    Args:
+        target_count: The count an on-demand practice request asked for, or ``None``.
+
+    Returns:
+        ``1`` to the requested count on demand, else ``LECTURE_CARDS_MIN`` to
+        ``LECTURE_CARDS_MAX``.
+    """
+    if target_count is None:
+        return LECTURE_CARDS_MIN, LECTURE_CARDS_MAX
+    return 1, target_count
+
+
+def cards_issues(output: PracticeCardsDraft, target_count: int | None = None) -> list[str]:
     """List why a card set breaks the expected card count.
 
     Args:
         output: The validated cards.
+        target_count: The count an on-demand practice request asked for, or ``None``.
 
     Returns:
         One retry reason per problem, empty when the set is acceptable.
     """
     issues = []
+    low, high = card_bounds(target_count)
     count = len(output.cards)
-    if not LECTURE_CARDS_MIN <= count <= LECTURE_CARDS_MAX:
-        issues.append(
-            lecture_prompts.RETRY_CARDS_COUNT.format(
-                low=LECTURE_CARDS_MIN, high=LECTURE_CARDS_MAX, count=count
-            )
-        )
+    if not low <= count <= high:
+        issues.append(lecture_prompts.RETRY_CARDS_COUNT.format(low=low, high=high, count=count))
     return issues
 
 
@@ -57,8 +70,9 @@ def cards_grounded(
 
     Developer note: a card is grounded by its own ``segment_index`` and quote; the model never
     sees the lecture id, so any grounding it wrote inside the part is dropped. A card on small
-    talk or with generic options is dropped too, and the set is retried only when fewer than
-    ``LECTURE_CARDS_MIN`` good cards remain, since a retry pays for the whole output again.
+    talk or with generic options is dropped too, and the set is retried only when fewer good
+    cards remain than the set's minimum (``LECTURE_CARDS_MIN``, or one card for an on-demand
+    request), since a retry pays for the whole output again.
 
     Args:
         ctx: The run context, holding the segments' texts.
@@ -71,7 +85,7 @@ def cards_grounded(
         ModelRetry: Too few or too many cards, an unknown segment, an invented quote, or too
             few cards left after the quality gate.
     """
-    issues = cards_issues(output)
+    issues = cards_issues(output, ctx.deps.target_count)
     if issues:
         raise reject(ctx.deps, issues)
     quotes = grounded_quotes(ctx.deps, [(card.segment_index, card.quote) for card in output.cards])
@@ -84,7 +98,7 @@ def cards_grounded(
             continue
         part = card.part.model_copy(update={"grounding": None})
         cards.append(card.model_copy(update={"quote": quote, "part": part}))
-    if len(cards) < LECTURE_CARDS_MIN:
+    if len(cards) < card_bounds(ctx.deps.target_count)[0]:
         listed = LIST_SEPARATOR.join(str(index) for index in sorted(weak))
         raise reject(ctx.deps, [lecture_prompts.RETRY_WEAK_CARDS.format(indices=listed)])
     return PracticeCardsDraft(cards=cards)

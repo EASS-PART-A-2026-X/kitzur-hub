@@ -673,6 +673,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GeneratePracticeJobPublic"
                     }
                   ],
                   "discriminator": {
@@ -682,7 +685,8 @@
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
                       "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
                       "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
-                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
+                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic",
+                      "generate_practice": "#/components/schemas/GeneratePracticeJobPublic"
                     }
                   },
                   "title": "Response Analyze Lecture Lectures  Lecture Id  Analyze Post"
@@ -1538,6 +1542,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GeneratePracticeJobPublic"
                     }
                   ],
                   "discriminator": {
@@ -1547,7 +1554,8 @@
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
                       "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
                       "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
-                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
+                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic",
+                      "generate_practice": "#/components/schemas/GeneratePracticeJobPublic"
                     }
                   },
                   "title": "Response Extract Template Courses  Course Id  Exam Template Extract Post"
@@ -1813,6 +1821,64 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/courses/{course_id}/practice/generate": {
+      "post": {
+        "tags": [
+          "questions"
+        ],
+        "summary": "Generate Practice",
+        "description": "Enqueue a job that writes new practice questions from a lecture of the course.\n\nRaises:\n    HTTPException: 404 unknown course or a lecture outside it, 422 a lecture without\n        transcript segments.\n    JobActive: The course already generates practice questions (409).\n    AIServiceUnavailable: The AI service is down (503).\n    QueueFull: The queue is full (429).",
+        "operationId": "generate_practice_courses__course_id__practice_generate_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeneratePracticeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratePracticeJobPublic"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable"
           }
         }
       }
@@ -2100,6 +2166,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GeneratePracticeJobPublic"
                     }
                   ],
                   "discriminator": {
@@ -2109,7 +2178,8 @@
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
                       "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
                       "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
-                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
+                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic",
+                      "generate_practice": "#/components/schemas/GeneratePracticeJobPublic"
                     }
                   },
                   "title": "Response Generate Mock Exam Courses  Course Id  Mock Exams Generate Post"
@@ -2684,6 +2754,9 @@
                       },
                       {
                         "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
+                      },
+                      {
+                        "$ref": "#/components/schemas/GeneratePracticeJobPublic"
                       }
                     ],
                     "discriminator": {
@@ -2693,7 +2766,8 @@
                         "ask_lecture": "#/components/schemas/AskLectureJobPublic",
                         "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
                         "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
-                        "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
+                        "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic",
+                        "generate_practice": "#/components/schemas/GeneratePracticeJobPublic"
                       }
                     }
                   },
@@ -2754,6 +2828,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GeneratePracticeJobPublic"
                     }
                   ],
                   "title": "Response Create General Answer Jobs General Answer Post",
@@ -2764,7 +2841,8 @@
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
                       "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
                       "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
-                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
+                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic",
+                      "generate_practice": "#/components/schemas/GeneratePracticeJobPublic"
                     }
                   }
                 }
@@ -2830,6 +2908,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GeneratePracticeJobPublic"
                     }
                   ],
                   "discriminator": {
@@ -2839,7 +2920,8 @@
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
                       "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
                       "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
-                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
+                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic",
+                      "generate_practice": "#/components/schemas/GeneratePracticeJobPublic"
                     }
                   },
                   "title": "Response Read Job Jobs  Job Id  Get"
@@ -2965,6 +3047,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/AnalyzeLectureJobPublic"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GeneratePracticeJobPublic"
                     }
                   ],
                   "discriminator": {
@@ -2974,7 +3059,8 @@
                       "ask_lecture": "#/components/schemas/AskLectureJobPublic",
                       "extract_template": "#/components/schemas/ExtractTemplateJobPublic",
                       "generate_mock_exam": "#/components/schemas/GenerateMockExamJobPublic",
-                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic"
+                      "analyze_lecture": "#/components/schemas/AnalyzeLectureJobPublic",
+                      "generate_practice": "#/components/schemas/GeneratePracticeJobPublic"
                     }
                   },
                   "title": "Response Ask Course Courses  Course Id  Ask Post"
@@ -3347,8 +3433,9 @@
           },
           "cards_saved": {
             "type": "integer",
-            "minimum": 1.0,
-            "title": "Cards Saved"
+            "minimum": 0.0,
+            "title": "Cards Saved",
+            "default": 0
           },
           "tasks_saved": {
             "type": "integer",
@@ -3361,8 +3448,7 @@
         "required": [
           "lecture_id",
           "sections",
-          "radar_hits",
-          "cards_saved"
+          "radar_hits"
         ],
         "title": "AnalyzeLectureResult",
         "description": "What a lecture analysis saved."
@@ -4857,6 +4943,7 @@
           "ai_bad_output",
           "invalid_citation",
           "crash",
+          "no_lectures",
           "lease_expired",
           "max_attempts"
         ],
@@ -5159,6 +5246,193 @@
         ],
         "title": "GenerateMockExamResult",
         "description": "The mock exam a generation saved."
+      },
+      "GeneratePracticeCreate": {
+        "properties": {
+          "lecture_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lecture Id"
+          },
+          "answer_types": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerType"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Answer Types"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "answer_types",
+          "count"
+        ],
+        "title": "GeneratePracticeCreate",
+        "description": "POST /courses/{id}/practice/generate body: no lecture means the newest with a transcript."
+      },
+      "GeneratePracticeInput": {
+        "properties": {
+          "lecture_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lecture Id"
+          },
+          "answer_types": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerType"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Answer Types"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answer_types",
+          "count"
+        ],
+        "title": "GeneratePracticeInput",
+        "description": "What a practice generation job was asked: how many cards, of which answer types.\n\n``lecture_id`` None means the course's newest lecture with a transcript."
+      },
+      "GeneratePracticeJobPublic": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "kind": {
+            "type": "string",
+            "const": "generate_practice",
+            "title": "Kind"
+          },
+          "input": {
+            "$ref": "#/components/schemas/GeneratePracticeInput"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeneratePracticeResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "course_id",
+          "attempt",
+          "error",
+          "created_at",
+          "finished_at",
+          "kind",
+          "input",
+          "result"
+        ],
+        "title": "GeneratePracticeJobPublic",
+        "description": "A practice generation job."
+      },
+      "GeneratePracticeResult": {
+        "properties": {
+          "cards_saved": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cards Saved"
+          },
+          "question_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Question Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cards_saved"
+        ],
+        "title": "GeneratePracticeResult",
+        "description": "The practice questions a generation saved."
       },
       "GlossaryTerm": {
         "properties": {
@@ -5488,6 +5762,9 @@
                 "$ref": "#/components/schemas/LectureAnalyzed"
               },
               {
+                "$ref": "#/components/schemas/PracticeGenerated"
+              },
+              {
                 "$ref": "#/components/schemas/JobFailed"
               }
             ],
@@ -5508,6 +5785,7 @@
                 "lecture_analyzed": "#/components/schemas/LectureAnalyzed",
                 "materials_loaded": "#/components/schemas/MaterialsLoaded",
                 "mock_exam_saved": "#/components/schemas/MockExamSaved",
+                "practice_generated": "#/components/schemas/PracticeGenerated",
                 "question_dropped": "#/components/schemas/QuestionDropped",
                 "question_retried": "#/components/schemas/QuestionRetried",
                 "question_started": "#/components/schemas/QuestionStarted",
@@ -5562,7 +5840,8 @@
           "ask_lecture",
           "extract_template",
           "generate_mock_exam",
-          "analyze_lecture"
+          "analyze_lecture",
+          "generate_practice"
         ],
         "title": "JobKind",
         "description": "What a job runs."
@@ -5728,8 +6007,9 @@
           },
           "cards_saved": {
             "type": "integer",
-            "minimum": 1.0,
-            "title": "Cards Saved"
+            "minimum": 0.0,
+            "title": "Cards Saved",
+            "default": 0
           },
           "tasks_saved": {
             "type": "integer",
@@ -5743,8 +6023,7 @@
         "required": [
           "lecture_id",
           "sections",
-          "radar_hits",
-          "cards_saved"
+          "radar_hits"
         ],
         "title": "LectureAnalyzed",
         "description": "The lecture's summary, radar hits, flashcards and tasks were saved."
@@ -7607,6 +7886,34 @@
         ],
         "title": "PartSpec",
         "description": "A part with its answer key. ``answer_type`` is None only on a part that has sub-parts.\n\nA rubric part's model solution and rubric are part of its key: the result reveals them."
+      },
+      "PracticeGenerated": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "practice_generated",
+            "title": "Type",
+            "default": "practice_generated"
+          },
+          "lecture_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Lecture Id"
+          },
+          "cards_saved": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Cards Saved"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lecture_id",
+          "cards_saved"
+        ],
+        "title": "PracticeGenerated",
+        "description": "``cards_saved`` practice questions made on demand were saved for the lecture."
       },
       "PracticeSummary": {
         "properties": {

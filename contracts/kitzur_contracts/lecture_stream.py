@@ -23,6 +23,7 @@ from kitzur_contracts.limits import (
     COURSE_NAME_MAX,
     LECTURE_CHUNK_SEGMENTS_MAX,
     LECTURE_TITLE_MAX,
+    PRACTICE_GENERATE_MAX,
     RADAR_CANDIDATES_MAX,
     RADAR_HITS_MAX,
     RADAR_WINDOW_SEGMENTS_MAX,
@@ -30,6 +31,7 @@ from kitzur_contracts.limits import (
     SEGMENT_TIME_MAX,
     SUMMARY_SECTIONS_MAX,
 )
+from kitzur_contracts.questions import AnswerType
 from kitzur_contracts.stimuli import FORBID
 
 SegmentIndex = Annotated[int, Field(ge=0)]
@@ -150,6 +152,8 @@ class PracticeCardsRequest(BaseModel):
         min_length=1, max_length=LECTURE_CHUNK_SEGMENTS_MAX
     )
     radar_hits: list[RadarHitDraft] = Field(default_factory=list, max_length=RADAR_HITS_MAX)
+    count: int | None = Field(default=None, ge=1, le=PRACTICE_GENERATE_MAX)
+    answer_types: list[AnswerType] = Field(default_factory=lambda: [AnswerType.CHOICE])
 
 
 class PracticeCardsResult(BaseModel):

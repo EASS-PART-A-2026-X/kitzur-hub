@@ -13,8 +13,8 @@ from kitzur_contracts import messages
 from kitzur_contracts.enums import RadarSignalKind, TaskKind
 from kitzur_contracts.limits import (
     GROUNDING_QUOTE_MAX,
-    LECTURE_CARDS_MAX,
     LECTURE_TASKS_MAX,
+    PRACTICE_GENERATE_MAX,
     QUESTION_PROMPT_MAX,
     RADAR_HITS_MAX,
     RADAR_REASON_MAX,
@@ -83,7 +83,7 @@ class PracticeCardsDraft(BaseModel):
 
     model_config = FORBID
 
-    cards: list[PracticeCardDraft] = Field(min_length=1, max_length=LECTURE_CARDS_MAX)
+    cards: list[PracticeCardDraft] = Field(min_length=1, max_length=PRACTICE_GENERATE_MAX)
 
 
 class LectureTaskDraft(BaseModel):
