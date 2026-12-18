@@ -44,9 +44,9 @@ step() {
 }
 
 needs_uv_sync() {
-  # In fast mode, skip redundant uv sync when the venv exists and dependency files did not change.
+  # Skip redundant uv sync locally when the venv exists and dependency files did not change.
   local svc="$1"
-  [[ -n "${CI:-}" || "$MODE" != fast ]] && return 0
+  [[ -n "${CI:-}" ]] && return 0
   [[ ! -d "$ROOT/$svc/.venv" && -z "${UV_PROJECT_ENVIRONMENT:-}" ]] && return 0
   git -C "$ROOT" status --porcelain -- "$svc/pyproject.toml" "$svc/uv.lock" contracts/pyproject.toml 2>/dev/null | grep -q .
 }
@@ -163,9 +163,60 @@ fast() {
   repo
 }
 
+run_parallel() {
+  # Run independent sections concurrently in local mode so full check_all.sh is bounded by the
+  # slowest section instead of the sum of all five. Each subshell writes its own log and failure
+  # list; output prints in section order once every section finishes.
+  local dir
+  dir="$(mktemp -d)"
+  local pids=() names=()
+  local sec
+  for sec in "$@"; do
+    names+=("$sec")
+    (
+      FAILED=()
+      "$sec" >"$dir/$sec.out" 2>&1
+      if ((${#FAILED[@]})); then
+        printf '%s\n' "${FAILED[@]}" >"$dir/$sec.fail"
+      fi
+    ) &
+    pids+=($!)
+  done
+  local i
+  for i in "${!pids[@]}"; do
+    wait "${pids[$i]}" || true
+    sec="${names[$i]}"
+    [[ -s "$dir/$sec.out" ]] && cat "$dir/$sec.out"
+    if [[ -s "$dir/$sec.fail" ]]; then
+      while IFS= read -r line; do
+        [[ -n "$line" ]] && FAILED+=("$line")
+      done <"$dir/$sec.fail"
+    fi
+  done
+  rm -rf "$dir"
+}
+
+all_sections() {
+  # Sync Python venvs up front only if missing, so parallel backend + repo never race on uv sync.
+  if [[ -n "${CI:-}" || -n "${VERBOSE:-}" ]]; then
+    backend; python_service ai-service; python_service contracts; frontend; repo
+    return
+  fi
+  local svc
+  for svc in backend ai-service contracts; do
+    if [[ ! -d "$ROOT/$svc/.venv" && -z "${UV_PROJECT_ENVIRONMENT:-}" ]]; then
+      step "$svc" "uv sync" uv sync --locked
+    fi
+  done
+  run_parallel backend ai_service_only contracts_only frontend repo
+}
+
+ai_service_only() { python_service ai-service; }
+contracts_only() { python_service contracts; }
+
 MODE="${1:-all}"
 case "$MODE" in
-  all) backend; python_service ai-service; python_service contracts; frontend; repo ;;
+  all) all_sections ;;
   fast) fast ;;
   backend) backend ;;
   ai-service | contracts) python_service "$MODE" ;;
