@@ -72,7 +72,7 @@
 .kh-sum-chevron {
   color: var(--kh-muted);
   margin-block-start: var(--kh-space-4);
-  transition: transform 200ms ease;
+  transition: transform var(--kh-duration-med) var(--kh-ease-out);
 }
 
 .kh-sum-card[data-open="true"] .kh-sum-chevron {
@@ -85,6 +85,14 @@
   padding: var(--kh-space-16) var(--kh-space-18) var(--kh-space-18);
   border-block-start: var(--kh-border-1) solid var(--kh-line);
   line-height: 1.6;
+  animation: kh-sum-reveal var(--kh-duration-med) var(--kh-ease-out);
+}
+
+@keyframes kh-sum-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--kh-space-6) * -1));
+  }
 }
 
 .kh-sum-body p {
@@ -244,8 +252,41 @@
   }
 }
 
+/* Quote popup: the transcript words behind a timestamp. */
+.kh-snippet {
+  display: grid;
+  gap: var(--kh-space-12);
+  line-height: 1.6;
+}
+
+.kh-snippet p {
+  margin: 0;
+}
+
+.kh-snippet-time {
+  justify-self: start;
+  color: var(--kh-muted);
+}
+
+.kh-snippet-context {
+  color: var(--kh-muted);
+  font-size: var(--kh-font-14);
+}
+
+.kh-snippet-focus {
+  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
+  padding-inline-start: var(--kh-space-12);
+  background: var(--kh-accent-soft);
+  border-radius: var(--kh-radius);
+  padding-block: var(--kh-space-6);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kh-sum-chevron {
     transition: none;
+  }
+
+  .kh-sum-body {
+    animation: none;
   }
 }

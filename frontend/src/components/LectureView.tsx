@@ -1,8 +1,8 @@
 /**
- * Lecture viewer body: header with actions, the analysis status, and the Summary & Radar and
- * Transcript tabs.
+ * Lecture viewer body: header with the settings gear, the analysis status, three mode boxes
+ * (summary, ask, practice), the active mode's panel, the transcript and the quote popup.
  */
-import { Tabs } from "@mantine/core";
+import { Button } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,24 +14,25 @@ import { useDeleteLecture } from "../hooks/useLectures";
 import { useNotify } from "../hooks/useNotify";
 import { useDeleteTask } from "../hooks/useTasks";
 import { linkedSegment } from "../lib/deepLink";
-import { isLectureTab } from "../lib/guards";
 import { hasAnalysis } from "../lib/lectureAnalysis";
+import { AskWorkspace } from "./AskWorkspace";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { LectureFormModal } from "./LectureFormModal";
-import { AnalyzeCta } from "./lecture/AnalyzeCta";
 import { LectureAnalysisPanel } from "./lecture/LectureAnalysisPanel";
 import { LectureAnalysisStatus } from "./lecture/LectureAnalysisStatus";
+import { LectureExercisePanel } from "./lecture/LectureExercisePanel";
 import { LectureHeader } from "./lecture/LectureHeader";
+import { LectureModeBoxes } from "./lecture/LectureModeBoxes";
 import { LectureTranscript } from "./lecture/LectureTranscript";
+import { type QuotePreviewTarget, TranscriptSnippetModal } from "./lecture/TranscriptSnippetModal";
 
 /**
- * Header, analysis status, tabs, and the edit, delete and re-run dialogs.
+ * Header, analysis status, mode boxes, the active panel, and the edit, delete and re-run dialogs.
  *
- * Developer note: which tab opens is derived, not stored, until the user picks one. A deep link
- * (`?seg=` or `?t=`) always opens the transcript; otherwise an analyzed lecture, or one being
- * analyzed, opens on its summary and radar, and an idle unanalyzed one on its transcript with an
- * invitation to analyze. A new deep link (a timestamp clicked in the summary or radar, or another
- * citation of this lecture) drops the user's pick, so the transcript shows the linked block.
+ * Developer note: the mode is derived until the user picks one. A deep link (`?seg=`, `?t=`) opens
+ * the transcript, anything else the summary, so a new lecture first shows the summarize invitation.
+ * A new deep link drops the pick. Summary timestamps only preview a quote; the URL changes when the
+ * student opens the full transcript from the popup.
  *
  * @param props The loaded lecture.
  * @returns The viewer.
@@ -46,29 +47,34 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
   const [editing, edit] = useDisclosure(false);
   const [confirming, confirm] = useDisclosure(false);
   const [rerunning, rerun] = useDisclosure(false);
+  const [preview, setPreview] = useState<QuotePreviewTarget | null>(null);
   const [params, setParams] = useSearchParams();
   const target = useMemo(() => linkedSegment(lecture.segments, params), [lecture.segments, params]);
   // The user's pick holds only for the deep link it was made under.
   const [pick, setPick] = useState<{ tab: LectureTab; target: number | null } | null>(null);
   const chosen = pick !== null && pick.target === target ? pick.tab : null;
-
+  const tab = chosen ?? (target === null ? LECTURE_TAB.ANALYSIS : LECTURE_TAB.TRANSCRIPT);
   const data = lab.analysis.data;
   const running = lab.progress !== null;
   const analyzed = data !== undefined && hasAnalysis(data);
-  let opening: LectureTab | null = LECTURE_TAB.TRANSCRIPT;
-  if (target === null && lab.analysis.isPending) opening = null;
-  else if (target === null && (analyzed || running)) opening = LECTURE_TAB.ANALYSIS;
-  const tab = chosen ?? opening;
   const starting = lab.start.isPending;
 
-  /** Start an analysis and watch it on the Summary & Radar tab. */
+  /** Switch the page body to a mode, under the current deep link. @param next The mode. */
+  const show = (next: LectureTab) => setPick({ tab: next, target });
+  /** Start an analysis and watch it in the summary mode. */
   const analyze = () => {
-    setPick({ tab: LECTURE_TAB.ANALYSIS, target });
+    show(LECTURE_TAB.ANALYSIS);
     lab.run();
   };
+  const working = running || starting;
+  const analyzeAction = { analyzed, working, onClick: analyzed ? rerun.open : analyze };
+  /** Preview a cited block (and its quoted words, if any) in the quote popup. */
+  const openQuotePreview = (segmentIndex: number, quote?: string | null) =>
+    setPreview({ segmentIndex, quote });
 
-  /** Open the transcript at a block, as a deep link would. */
-  const jump = (segmentIndex: number) => {
+  /** Close the popup and open the transcript at a block. @param segmentIndex The block. */
+  const jumpToTranscript = (segmentIndex: number) => {
+    setPreview(null);
     setPick({ tab: LECTURE_TAB.TRANSCRIPT, target: segmentIndex });
     setParams({ [SEARCH_PARAMS.segment]: String(segmentIndex) });
   };
@@ -90,33 +96,17 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
     <div className="kh-page">
       <LectureHeader
         lecture={lecture}
-        analyze={
-          data === undefined
-            ? null
-            : {
-                analyzed,
-                working: running || starting,
-                onClick: analyzed ? rerun.open : analyze,
-              }
-        }
+        analyze={data === undefined ? null : analyzeAction}
         onEdit={edit.open}
         onDelete={confirm.open}
+        onOpenTranscript={() => show(LECTURE_TAB.TRANSCRIPT)}
       />
       <LectureAnalysisStatus progress={lab.progress} busy={lab.busy} failed={lab.failed} />
-
-      <Tabs
-        value={tab}
-        onChange={(value) => isLectureTab(value) && setPick({ tab: value, target })}
-        keepMounted={false}
-      >
-        <Tabs.List aria-label={t("lectureAnalysis.tabsLabel")} mb="lg">
-          <Tabs.Tab value={LECTURE_TAB.ANALYSIS}>{t("lectureAnalysis.tabs.analysis")}</Tabs.Tab>
-          <Tabs.Tab value={LECTURE_TAB.TRANSCRIPT}>{t("lectureAnalysis.tabs.transcript")}</Tabs.Tab>
-        </Tabs.List>
-        <Tabs.Panel value={LECTURE_TAB.ANALYSIS}>
+      <LectureModeBoxes activeTab={tab} onSelect={show} />
+      <div key={tab} className="kh-lecture-panel">
+        {tab === LECTURE_TAB.ANALYSIS && (
           <LectureAnalysisPanel
             courseId={lecture.course_id}
-            lectureId={lecture.id}
             analysis={lab.analysis}
             running={running}
             starting={starting}
@@ -128,17 +118,37 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
                 onError: notify.error,
               })
             }
-            onJump={jump}
+            onJump={openQuotePreview}
           />
-        </Tabs.Panel>
-        <Tabs.Panel value={LECTURE_TAB.TRANSCRIPT} className="kh-la-transcript">
-          {data?.summary === null && !running && (
-            <AnalyzeCta onAnalyze={analyze} starting={starting} />
-          )}
-          <LectureTranscript segments={lecture.segments} target={target} />
-        </Tabs.Panel>
-      </Tabs>
-
+        )}
+        {tab === LECTURE_TAB.ASK && (
+          <AskWorkspace
+            courseId={lecture.course_id}
+            lectures={[lecture]}
+            fixedLectureId={lecture.id}
+          />
+        )}
+        {tab === LECTURE_TAB.EXERCISE && (
+          <LectureExercisePanel courseId={lecture.course_id} lectureId={lecture.id} />
+        )}
+        {tab === LECTURE_TAB.TRANSCRIPT && (
+          <div className="kh-la-transcript">
+            <div className="kh-lecture-transcript-bar">
+              <Button variant="subtle" size="xs" onClick={() => show(LECTURE_TAB.ANALYSIS)}>
+                {t("lectureAnalysis.backToSummary")}
+              </Button>
+            </div>
+            <LectureTranscript segments={lecture.segments} target={target} />
+          </div>
+        )}
+      </div>
+      <TranscriptSnippetModal
+        opened={preview !== null}
+        segments={lecture.segments}
+        target={preview}
+        onClose={() => setPreview(null)}
+        onOpenTranscript={jumpToTranscript}
+      />
       <LectureFormModal lecture={lecture} opened={editing} onClose={edit.close} />
       <ConfirmDialog
         opened={confirming}

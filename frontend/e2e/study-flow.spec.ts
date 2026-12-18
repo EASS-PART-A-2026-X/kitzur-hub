@@ -70,6 +70,8 @@ test("a dropped transcript is saved, survives a reload, and can be searched", as
   await expect(lecture).toBeVisible();
 
   await lecture.click();
+  await page.getByRole("button", { name: /^פעולות להרצאה / }).click();
+  await page.getByRole("menuitem", { name: "צפייה בתמלול המלא" }).click();
   await page.getByRole("textbox", { name: "חיפוש בתמלול" }).fill("הדגל");
   await expect(page.getByText("נמצא קטע אחד")).toBeVisible();
   await expect(page.locator("mark")).toHaveText(["הדגל"]);
@@ -107,12 +109,10 @@ test("the seeded course can be practised and an answer is graded", async ({ page
   await expect(page.getByRole("button", { name: /השאלה הבאה|סיכום/ })).toBeVisible();
 });
 
-test("a lecture links to a practice round on that lecture", async ({ page }) => {
+test("a lecture opens its practice cards right inside its exercise mode", async ({ page }) => {
   await openSeededCourse(page);
   await sideColumn(page).getByRole("link", { name: "הרצאות", exact: true }).click();
   await page.getByRole("link", { name: /EASS שיעור 1/ }).click();
-  await page.getByRole("link", { name: "תרגל הרצאה זו" }).click();
+  await page.getByRole("tab", { name: /תרגול/ }).click();
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible();
-  // The link is used once: a reload returns to the setup, not to another session.
-  await expect(page).toHaveURL(/\/practice$/);
 });

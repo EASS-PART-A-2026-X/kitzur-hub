@@ -47,11 +47,11 @@ async function expectNoOverflow(page: Page) {
   await page.setViewportSize(DESKTOP);
 }
 
-test("an analyzed lecture opens on its summary and radar and jumps into the transcript", async ({
+test("an analyzed lecture opens on its summary and previews a quote before opening the transcript", async ({
   page,
 }) => {
   await openAlgorithmsLecture(page, /שיעור 1: תכנות דינמי/);
-  await expect(page.getByRole("tab", { name: "סיכום ורדאר" })).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: /סיכום ההרצאה/ })).toHaveAttribute(
     "aria-selected",
     "true",
   );
@@ -69,32 +69,32 @@ test("an analyzed lecture opens on its summary and radar and jumps into the tran
     .getByRole("button", { name: /מעבר לתמלול/ })
     .first()
     .click();
-  await expect(page.getByRole("tab", { name: "תמלול" })).toHaveAttribute("aria-selected", "true");
+  const modal = page.getByRole("dialog");
+  await expect(modal).toBeVisible();
+  await modal.getByRole("button", { name: "מעבר למיקום בתמלול המלא" }).click();
   await expect(page).toHaveURL(/\?seg=\d+$/);
   const linked = page.locator("[data-highlighted]");
   await expect(linked).toHaveCount(1);
   await expect(linked).toBeInViewport();
 });
 
-test("an unanalyzed lecture is analyzed live into a summary, radar and practice cards", async ({
-  page,
-}) => {
+test("an unanalyzed lecture defaults to summary CTA and is analyzed live", async ({ page }) => {
   await openAlgorithmsLecture(page, /שיעור 2: גרפים/);
-  await expect(page.getByRole("tab", { name: "תמלול" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: /סיכום ההרצאה/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   const cta = page.getByRole("region", { name: "ההרצאה עוד לא נותחה" });
   await expect(cta).toBeVisible();
   await expectNoOverflow(page);
 
-  await cta.getByRole("button", { name: "ניתוח ההרצאה" }).click();
-  await expect(page.getByRole("tab", { name: "סיכום ורדאר" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await cta.getByRole("button", { name: "סכמו את ההרצאה" }).click();
   await expect(page.getByRole("region", { name: "סיכום ההרצאה" })).toBeVisible({
     timeout: ANALYSIS_TIMEOUT_MS,
   });
   await expect(page.getByRole("region", { name: "זה יהיה במבחן" })).toBeVisible();
-  await expect(page.getByText(/כרטיסיות תרגול להרצאה|כרטיסיית תרגול אחת/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "ניתוח מחדש" })).toBeEnabled();
+  await page.getByRole("button", { name: /^פעולות להרצאה / }).click();
+  await expect(page.getByRole("menuitem", { name: "ניתוח מחדש" })).toBeEnabled();
+  await page.keyboard.press("Escape");
   await expectNoOverflow(page);
 });

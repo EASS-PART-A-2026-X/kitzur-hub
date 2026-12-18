@@ -1,7 +1,7 @@
 /**
- * Invitation to analyze a lecture that has no analysis yet.
+ * Invitation to summarize a lecture that has no analysis yet.
  */
-import { Button, Text } from "@mantine/core";
+import { Button, Text, Title } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 
 interface AnalyzeCtaProps {
@@ -12,23 +12,19 @@ interface AnalyzeCtaProps {
 }
 
 /**
- * A calm banner: what an analysis gives, and the button that starts one.
+ * A centered hero card: what a summary gives, and the big button that starts one.
  *
  * @param props The start handler and whether a start is pending.
- * @returns The banner.
+ * @returns The hero card.
  */
 export function AnalyzeCta({ onAnalyze, starting }: AnalyzeCtaProps) {
   const { t } = useTranslation();
   return (
-    <section className="kh-la-cta" aria-label={t("lectureAnalysis.ctaTitle")}>
-      <div>
-        <Text fw={600}>{t("lectureAnalysis.ctaTitle")}</Text>
-        <Text size="sm" className="kh-muted">
-          {t("lectureAnalysis.ctaBody")}
-        </Text>
-      </div>
-      <Button onClick={onAnalyze} loading={starting}>
-        {t("lectureAnalysis.analyze")}
+    <section className="kh-la-hero-cta" aria-label={t("lectureAnalysis.ctaTitle")}>
+      <Title order={2}>{t("lectureAnalysis.ctaTitle")}</Title>
+      <Text className="kh-muted">{t("lectureAnalysis.ctaBody")}</Text>
+      <Button size="lg" onClick={onAnalyze} loading={starting}>
+        {t("lectureAnalysis.summarizeHero")}
       </Button>
     </section>
   );

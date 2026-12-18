@@ -2,7 +2,7 @@
  * Tasks extracted from one lecture, shown on its Summary & Radar tab with timestamp jumps
  * and a one-click dismiss action that removes the task from the course task list.
  */
-import { Button, Text } from "@mantine/core";
+import { Button } from "@mantine/core";
 import { IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -20,13 +20,13 @@ interface LectureTasksListProps {
   /** Task id currently being dismissed, or null. */
   dismissingId: number | null;
   onDismiss: (taskId: number) => void;
-  /** Open the transcript at a block. */
-  onJump: (segmentIndex: number) => void;
+  /** Show the transcript words at a block, highlighting a quote when given. */
+  onJump: (segmentIndex: number, quote?: string | null) => void;
 }
 
 /**
- * List the tasks automatically added from this lecture, each with its lecturer quote and a
- * one-click dismiss button.
+ * List the tasks automatically added from this lecture, each with a timestamp that shows the
+ * lecturer's words and a one-click dismiss button.
  *
  * @param props Course id, extracted tasks, dismissing id and action handlers.
  * @returns The tasks block, or nothing when the lecture has no tasks.
@@ -62,7 +62,7 @@ export function LectureTasksList({
                   {task.segment_index != null && task.start_sec != null && (
                     <TimestampJump
                       seconds={task.start_sec}
-                      onJump={() => onJump(task.segment_index ?? 0)}
+                      onJump={() => onJump(task.segment_index ?? 0, task.quote)}
                     />
                   )}
                 </div>
@@ -77,11 +77,6 @@ export function LectureTasksList({
                     </span>
                   )}
                 </div>
-                {task.quote && (
-                  <Text size="sm" className="kh-la-quote" dir={dirOf(task.quote)}>
-                    {task.quote}
-                  </Text>
-                )}
               </div>
               <Button
                 variant="subtle"
