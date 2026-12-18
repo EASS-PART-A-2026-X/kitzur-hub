@@ -73,7 +73,7 @@ describe("Lectures page", () => {
     serveFrame();
     renderRoute(ROUTES.lectures(1));
     const main = await screen.findByRole("main");
-    expect(within(main).getByRole("link", { name: "ייבוא מ-Zoom" })).toHaveAttribute(
+    expect(await within(main).findByRole("link", { name: "ייבוא מ-Zoom" })).toHaveAttribute(
       "href",
       ROUTES.zoomImport,
     );
