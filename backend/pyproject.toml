@@ -17,6 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.7",
 ]
 
@@ -27,6 +28,7 @@ entrypoint = "app.main:app"
 pythonpath = ["."]
 testpaths = ["tests"]
 filterwarnings = ["error"]
+addopts = ["-n", "auto"]
 
 [tool.ruff]
 line-length = 100

@@ -111,13 +111,17 @@ Code that breaks one of these is not done, even when tests pass.
 ## Workflow, git and PRs
 - **Sync before coding:** check `git fetch origin` against `origin/main` at session start; merge or
   rebase before editing or spawning workers so nothing is built against a stale shell or locale.
-- **Parallelism and model sizing:** fan out small, disjoint workers (1-2 features each) from minute
-  0 using an agreed API contract instead of serializing frontend behind backend codegen. Do small
-  CSS/copy tweaks directly or on a fast model; save heavy models for multi-file logic.
-- **Verify once at the end:** workers run only targeted checks (`pytest <file>`, `vitest run <file>`,
-  `tsc -b`, `biome check`), never full `scripts/check_all.sh` or `e2e`. Stage generated files
-  (`openapi.json`, `schema.d.ts`, `generated.ts`) once, then run `scripts/check_all.sh` (and `e2e`)
-  a single time after all workers finish.
+- **Parallelism and worker sizing:** run one wide parallel wave of small, balanced workers (<= 5-8
+  files, ~90s max each) from minute 0 using an agreed API contract instead of serializing stages or
+  overloading one worker. Do small CSS/copy tweaks directly or on a fast model; save heavy models
+  for multi-file logic.
+- **Fast gate first, full suite once:** workers run only targeted checks (`pytest <file>`,
+  `vitest run <file> tests/hygiene.test.ts tests/ban-list.test.ts`, `npm run typecheck`,
+  `biome check`, `check_file_length.py`), never full `scripts/check_all.sh` or `e2e`. Before full
+  verification, coordinator stages generated files (`openapi.json`, `schema.d.ts`, `generated.ts`),
+  greps `frontend/e2e/` for changed labels/routes, and passes `scripts/check_all.sh fast` (~3s).
+  Then run `scripts/check_all.sh` and `e2e` once (use `npx playwright test <file>` to fix a single
+  E2E failure before the final full run).
 - **Context hygiene:** batch independent reads in parallel, run targeted tests while iterating, and
   run `/review` and `/finish-stage` in a fresh session (or after `/compact`).
 - **Guards:** every new guard gets a "break it on purpose" check (remove it once, confirm the

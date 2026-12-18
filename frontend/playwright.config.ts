@@ -23,6 +23,8 @@ export default defineConfig({
     locale: "he-IL",
     timezoneId: "Asia/Jerusalem",
     trace: "retain-on-failure",
+    // Fail fast on missing/renamed selectors instead of hanging for the full 30s test timeout.
+    actionTimeout: 10_000,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: process.env.E2E_BASE_URL
