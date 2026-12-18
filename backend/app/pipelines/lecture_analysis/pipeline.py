@@ -1,7 +1,6 @@
 """The analyze-lecture pipeline: radar, summary, cards and tasks at once, then one atomic save."""
 
-import threading
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import FIRST_EXCEPTION, Future, ThreadPoolExecutor, wait
 
 from kitzur_contracts.enums import AnswerMode
 from kitzur_contracts.lecture_analysis import RadarHitDraft
@@ -18,17 +17,17 @@ from app.pipelines.lecture_analysis.radar import scan_radar_candidates
 from app.pipelines.lecture_analysis.save import LectureAnalysis, save_analysis
 from app.pipelines.lecture_analysis.sources import LectureSnapshot, load_lecture
 from app.pipelines.lecture_analysis.summary import (
-    SummaryStopped,
+    Chunk,
     plan_chunks,
     summarize_sections,
     write_overview,
 )
 from app.pipelines.lecture_analysis.tasks import extract_tasks
 from app.pipelines.parallel import with_client
-from app.pipelines.registry import Context, JobError, PipelineResult
+from app.pipelines.registry import CallStopped, Context, JobError, PipelineResult
 
-# The radar and the task extraction run beside the summary; the cards take the radar's place.
-SIDE_CALLS = 2
+# Radar and tasks run beside the summary; then cards and the overview, while tasks may still run.
+SIDE_CALLS = 3
 # Marks are drawn as ticks; three decimals is finer than any loader can show.
 MARK_DIGITS = 3
 
@@ -85,24 +84,75 @@ def classify_radar(ctx: Context, ai: AIClient, lecture: LectureSnapshot) -> list
     return hits
 
 
-def _stop_on_failure(stop: threading.Event, *futures: Future) -> None:
-    """Set ``stop`` as soon as any of the side calls fails."""
+def _stop_on_failure(ctx: Context, *futures: Future) -> None:
+    """Set ``ctx.stop`` as soon as any of the side calls fails."""
 
     def done(future: Future) -> None:
         """Flag a failed side call."""
         if not future.cancelled() and future.exception() is not None:
-            stop.set()
+            ctx.stop.set()
 
     for future in futures:
         future.add_done_callback(done)
 
 
-def _side_error(*futures: Future) -> BaseException | None:
-    """Return the error of the first side call that failed, if any."""
-    for future in futures:
-        if future.done() and not future.cancelled() and future.exception() is not None:
-            return future.exception()
-    return None
+def _raise_root_failure(*futures: Future) -> None:
+    """Raise the error of a failed side call, preferring the root cause over a stopped call."""
+    errors = [
+        error
+        for future in futures
+        if future.done() and not future.cancelled() and (error := future.exception()) is not None
+    ]
+    root = next((error for error in errors if not isinstance(error, CallStopped)), None)
+    if root is not None:
+        raise root
+    if errors:
+        raise errors[0]
+
+
+def _gather(ctx: Context, lecture: LectureSnapshot, side: ThreadPoolExecutor) -> LectureAnalysis:
+    """Run every AI call of the analysis and collect the results.
+
+    Developer note: every call that ends waits only on what it needs, and a failure anywhere
+    sets ``ctx.stop``, which stops the other calls at their next event, so no call keeps paying
+    or emitting events for a job that already failed.
+    """
+    chunks = plan_chunks(lecture)
+    try:
+        return _run_calls(ctx, lecture, chunks, side)
+    except BaseException:
+        ctx.stop.set()
+        raise
+
+
+def _run_calls(
+    ctx: Context, lecture: LectureSnapshot, chunks: list[Chunk], side: ThreadPoolExecutor
+) -> LectureAnalysis:
+    """Start each AI call once what it needs is in, and raise the first real failure."""
+    radar = side.submit(with_client(ctx, lambda ai: classify_radar(ctx, ai, lecture)))
+    found = side.submit(with_client(ctx, lambda ai: extract_tasks(ctx, ai, lecture)))
+    _stop_on_failure(ctx, radar, found)
+    try:
+        sections = summarize_sections(ctx, lecture, chunks)
+    except CallStopped:
+        _raise_root_failure(radar, found)
+        raise
+    wait((radar,))
+    _raise_root_failure(radar, found)
+    hits = radar.result()
+    cards = side.submit(with_client(ctx, lambda ai: write_cards(ctx, ai, lecture, sections, hits)))
+    overview = side.submit(with_client(ctx, lambda ai: write_overview(ctx, ai, lecture, sections)))
+    _stop_on_failure(ctx, cards, overview)
+    last = (found, cards, overview)
+    wait(last, return_when=FIRST_EXCEPTION)
+    _raise_root_failure(*last)
+    return LectureAnalysis(
+        sections=sections,
+        overview=overview.result(),
+        hits=hits,
+        cards=cards.result(),
+        tasks=found.result(),
+    )
 
 
 def analyze_lecture(ctx: Context) -> PipelineResult:
@@ -111,10 +161,10 @@ def analyze_lecture(ctx: Context) -> PipelineResult:
     Developer note: the steps that do not need each other run at once, so the job takes about
     as long as its longest chain (summary chunks, then cards) rather than the sum of all calls:
     radar and tasks start beside the summary chunks; the overview and the cards start when the
-    sections and the radar are in. A failed radar or tasks call stops the chunks not started
-    yet, and a lecture too long to summarize fails before any call is paid for. Every row is
-    written by ``on_commit``, inside the transaction that marks the job done, so a worker that
-    lost its lease saves nothing and a re-run swaps the old analysis for the new one in one step.
+    sections and the radar are in. A lecture too long to summarize fails before any call is paid
+    for. Every row is written by ``on_commit``, inside the transaction that marks the job done,
+    so a worker that lost its lease saves nothing and a re-run swaps the old analysis for the
+    new one in one step.
 
     Args:
         ctx: Pipeline execution context; the lecture is named by the job input.
@@ -128,31 +178,9 @@ def analyze_lecture(ctx: Context) -> PipelineResult:
     """
     job = AnalyzeLectureInput.model_validate(ctx.lease.input)
     lecture = load_lecture(ctx, job.lecture_id)
-    chunks = plan_chunks(lecture)
-    stop = threading.Event()
     side = ThreadPoolExecutor(max_workers=SIDE_CALLS)
     try:
-        radar = side.submit(with_client(ctx, lambda ai: classify_radar(ctx, ai, lecture)))
-        found = side.submit(with_client(ctx, lambda ai: extract_tasks(ctx, ai, lecture)))
-        _stop_on_failure(stop, radar, found)
-        try:
-            sections = summarize_sections(ctx, lecture, chunks, stop)
-        except SummaryStopped:
-            error = _side_error(radar, found)
-            if error is None:
-                raise
-            raise error from None
-        hits = radar.result()
-        cards_call = with_client(ctx, lambda ai: write_cards(ctx, ai, lecture, sections, hits))
-        cards = side.submit(cards_call)
-        overview = with_client(ctx, lambda ai: write_overview(ctx, ai, lecture, sections))()
-        analysis = LectureAnalysis(
-            sections=sections,
-            overview=overview,
-            hits=hits,
-            cards=cards.result(),
-            tasks=found.result(),
-        )
+        analysis = _gather(ctx, lecture, side)
     except AIServiceUnavailable as exc:
         raise JobError(
             FailureReason.AI_UNAVAILABLE, messages.AI_UNAVAILABLE, retryable=True

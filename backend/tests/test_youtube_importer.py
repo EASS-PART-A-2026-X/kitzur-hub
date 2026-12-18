@@ -39,6 +39,7 @@ def test_video_id_accepts_known_forms(url: str) -> None:
         "https://www.youtube.com/playlist?list=PL1",
         "https://www.youtube.com/@channel",
         "not a url",
+        "http://[bad",
         "https://youtu.be/short",
         f"https://evil.com/watch?v={VIDEO}",
         f"https://youtube.com.evil.com/watch?v={VIDEO}",

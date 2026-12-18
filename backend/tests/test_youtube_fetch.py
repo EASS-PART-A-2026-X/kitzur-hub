@@ -58,6 +58,9 @@ def fake_api(monkeypatch: pytest.MonkeyPatch, listing: Tracks | Exception) -> No
     """Make ``YouTubeTranscriptApi().list`` return ``listing`` or raise it."""
 
     class Api:
+        def __init__(self, http_client: youtube_fetch.Session) -> None:
+            assert isinstance(http_client, youtube_fetch.Session)
+
         def list(self, _: str) -> Tracks:
             if isinstance(listing, Exception):
                 raise listing
@@ -136,3 +139,16 @@ def test_fetch_title_reads_oembed_or_gives_none(
 
     monkeypatch.setattr(httpx, "get", get)
     assert fetch_title(VIDEO) == title
+
+
+def test_captions_session_gives_every_request_a_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A hung YouTube call cannot hold the request worker past ``CAPTIONS_TIMEOUT_SEC``."""
+    seen: dict[str, object] = {}
+
+    def record(_self: object, _method: str, _url: str, **kwargs: object) -> None:
+        """Record the request options instead of sending it."""
+        seen.update(kwargs)
+
+    monkeypatch.setattr(youtube_fetch.Session, "request", record)
+    youtube_fetch._TimeoutSession().request("GET", "https://example.invalid")
+    assert seen["timeout"] == youtube_fetch.CAPTIONS_TIMEOUT_SEC

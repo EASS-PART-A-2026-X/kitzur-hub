@@ -8,7 +8,6 @@ them. A section is not quoted, so it cannot be invented the way a quote can: it 
 inside its own chunk.
 """
 
-import threading
 from collections.abc import Callable
 
 from kitzur_contracts.enums import AnswerMode
@@ -52,10 +51,6 @@ SUMMARY_PARALLEL_CALLS = 4
 
 type SummaryCall = Callable[[AIClient], list[SummarySection]]
 type Chunk = list[TranscriptSegmentInput]
-
-
-class SummaryStopped(Exception):
-    """A chunk did not start because a call beside the summary already failed."""
 
 
 def chunk_segments(items: list[TranscriptSegmentInput]) -> list[list[TranscriptSegmentInput]]:
@@ -123,7 +118,7 @@ def section_share(chunks: int) -> int:
 
 
 def _chunk_sections(
-    ctx: Context, lecture: LectureSnapshot, chunks: list[Chunk], index: int, stop: threading.Event
+    ctx: Context, lecture: LectureSnapshot, chunks: list[Chunk], index: int
 ) -> SummaryCall:
     """Build the call that summarizes chunk ``index`` (1-based), reporting its start and end."""
     chunk = chunks[index - 1]
@@ -132,8 +127,6 @@ def _chunk_sections(
 
     def call(ai: AIClient) -> list[SummarySection]:
         """Stream one chunk's sections and place them, unless the job is already failing."""
-        if stop.is_set():
-            raise SummaryStopped
         ctx.event(ChunkStarted(index=index, total=total))
         body = LectureSummaryRequest(
             course_name=lecture.course_name,
@@ -170,7 +163,7 @@ def plan_chunks(lecture: LectureSnapshot) -> list[Chunk]:
 
 
 def summarize_sections(
-    ctx: Context, lecture: LectureSnapshot, chunks: list[Chunk], stop: threading.Event
+    ctx: Context, lecture: LectureSnapshot, chunks: list[Chunk]
 ) -> list[SummarySection]:
     """Summarize every chunk of the lecture in parallel and join the sections in time order.
 
@@ -178,14 +171,13 @@ def summarize_sections(
         ctx: Pipeline execution context.
         lecture: The lecture snapshot.
         chunks: The lecture's chunks from ``plan_chunks``.
-        stop: Set when a call beside the summary failed; chunks not started yet are skipped.
 
     Returns:
         At most ``SUMMARY_SECTIONS_MAX`` sections (each chunk keeps its share), sorted by
         start time.
 
     Raises:
-        SummaryStopped: ``stop`` was set before a chunk started.
+        CallStopped: A call beside the summary failed (``ctx.stop``).
         AIServiceUnavailable: The AI service is down.
         AIServiceBadOutput: The AI broke the contract.
     """
@@ -193,7 +185,7 @@ def summarize_sections(
     segments = sum(len(chunk) for chunk in chunks)
     ctx.event(SummaryPlanBuilt(total_chunks=len(chunks), segments=segments, chunk_starts=starts))
     calls = [
-        with_client(ctx, _chunk_sections(ctx, lecture, chunks, index, stop))
+        with_client(ctx, _chunk_sections(ctx, lecture, chunks, index))
         for index in range(1, len(chunks) + 1)
     ]
     per_chunk = run_all(calls, SUMMARY_PARALLEL_CALLS)

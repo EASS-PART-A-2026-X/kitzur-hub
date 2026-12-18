@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 import httpx
 from pydantic import BaseModel, ValidationError
+from requests import Response, Session
 from youtube_transcript_api import (
     AgeRestricted,
     InvalidVideoId,
@@ -35,6 +36,18 @@ WATCH_URL = "https://www.youtube.com/watch?v={video_id}"
 OEMBED_FORMAT = "json"
 # The title is a nicety: give up quickly and fall back to the video id.
 TITLE_TIMEOUT_SEC = 5
+# Captions run in a request worker thread; a hung YouTube call must not hold it for long.
+CAPTIONS_TIMEOUT_SEC = 20
+
+
+class _TimeoutSession(Session):
+    """A ``requests`` session that gives every request a timeout unless the caller set one."""
+
+    def request(self, method: str, url: str, **kwargs: object) -> Response:
+        """Send the request with ``CAPTIONS_TIMEOUT_SEC`` as its default timeout."""
+        kwargs.setdefault("timeout", CAPTIONS_TIMEOUT_SEC)
+        return super().request(method, url, **kwargs)
+
 
 # Checked in order: RequestBlocked first, because IpBlocked is one of its subclasses.
 REASONS: tuple[tuple[tuple[type[Exception], ...], LinkImportReason], ...] = (
@@ -98,7 +111,7 @@ def fetch_captions(video: str) -> list[Caption]:
         LinkImportError: With the reason from ``reason_for``.
     """
     try:
-        tracks = YouTubeTranscriptApi().list(video)
+        tracks = YouTubeTranscriptApi(http_client=_TimeoutSession()).list(video)
         try:
             track = tracks.find_transcript(CAPTION_LANGUAGES)
         except NoTranscriptFound:

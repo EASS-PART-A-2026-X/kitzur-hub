@@ -61,3 +61,14 @@ def test_0009_drops_old_summaries_keeps_radar_and_cards(tmp_path: Path) -> None:
         migrate_to(engine, "0008", down=True)
         columns = {c["name"] for c in inspect(engine).get_columns("lecture_summary")}
         assert "glossary" not in columns
+
+
+def test_0009_keeps_new_summaries_when_the_glossary_column_exists(tmp_path: Path) -> None:
+    """A table that already has the glossary column holds new-shape summaries; none is deleted."""
+    with engine_for(f"sqlite:///{tmp_path / 'has_glossary.db'}") as engine:
+        _fill_at_0008(engine)
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE lecture_summary ADD COLUMN glossary JSON DEFAULT '[]'"))
+        upgrade_database(engine)
+        assert current_revision(engine) == head_revision()
+        assert _count(engine, "lecture_summary") == 1

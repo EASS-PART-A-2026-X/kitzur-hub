@@ -19,6 +19,7 @@ from app.ai_lecture import (
     LECTURE_OVERVIEW_PATH,
     LECTURE_RADAR_PATH,
     LECTURE_SUMMARY_PATH,
+    LECTURE_TASKS_PATH,
 )
 from app.events import ChunkSummarized
 from app.job_payloads import AnalyzeLectureInput
@@ -337,3 +338,42 @@ def test_a_radar_failure_skips_the_chunks_not_yet_started(
     assert job_events(engine, job["id"])[-1][1:] == ("failed", {"reason": "ai_bad_output"})
     # Six chunks; only those already in a slot when the radar failed may have started.
     assert len(ai.bodies(LECTURE_SUMMARY_PATH)) <= SUMMARY_PARALLEL_CALLS
+
+
+class LateTasksAI(EchoAI):
+    """Fake AI whose tasks call fails once the cards call is in, while the overview hangs."""
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        """Fail tasks after the cards call; hold the overview until the test ends."""
+        path = request.url.path
+        if path == LECTURE_TASKS_PATH:
+            self.cards_seen.wait(WAIT_SECONDS)
+            failed = {"type": "error", "detail": "bad", "code": FailureCode.VALIDATION}
+            return httpx.Response(200, content=ndjson(STARTED, failed))
+        if path == LECTURE_OVERVIEW_PATH:
+            time.sleep(WAIT_SECONDS)
+        return super().__call__(request)
+
+
+def test_a_late_tasks_failure_fails_the_job_without_waiting_for_the_overview(
+    client: TestClient, course_id: int
+) -> None:
+    """Tasks failing while cards and the overview run fails the job at once.
+
+    The calls still running stop before they record another event.
+    """
+    engine = engine_of(client)
+    homework = (TRANSCRIPT[0][0], "תרגיל בית 3 להגשה עד יום ראשון בערב")
+    lecture_id = add_transcript(engine, course_id, [*TRANSCRIPT, homework])
+    ai = LateTasksAI(CARDS)
+    ai.queues[LECTURE_RADAR_PATH] = [radar(HITS)]
+    threads = threading.active_count()
+
+    started = time.monotonic()
+    job = analyze(client, lecture_id, ai)
+    elapsed = time.monotonic() - started
+    _wait_for_threads(threads)
+
+    assert job["status"] == "failed"
+    assert elapsed < WAIT_SECONDS
+    assert job_events(engine, job["id"])[-1][1:] == ("failed", {"reason": "ai_bad_output"})

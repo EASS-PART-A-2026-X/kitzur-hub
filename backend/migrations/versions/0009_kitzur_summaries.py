@@ -31,10 +31,13 @@ def _summary_columns() -> set[str]:
 
 
 def upgrade() -> None:
-    """Delete old-shape summaries and add the glossary column."""
-    op.execute(sa.text(f"DELETE FROM {SUMMARY_TABLE}"))
+    """Delete old-shape summaries and add the glossary column.
+
+    A table that already has the column holds new-shape summaries, so it is left as it is.
+    """
     if GLOSSARY_COLUMN in _summary_columns():
         return
+    op.execute(sa.text(f"DELETE FROM {SUMMARY_TABLE}"))
     with op.batch_alter_table(SUMMARY_TABLE) as batch_op:
         batch_op.add_column(
             sa.Column(

@@ -32,7 +32,11 @@ def video_id(url: str) -> str:
     text = url.strip()
     if SCHEME_SEPARATOR not in text:
         text = DEFAULT_SCHEME + text
-    parsed = urlparse(text)
+    try:
+        parsed = urlparse(text)
+    except ValueError as exc:
+        # A malformed authority such as "http://[bad" cannot name any video.
+        raise LinkImportError(LinkImportReason.INVALID_LINK) from exc
     host = (parsed.hostname or "").lower()
     parts = [p for p in parsed.path.split("/") if p]
 
