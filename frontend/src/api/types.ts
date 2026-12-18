@@ -113,3 +113,9 @@ export type JobEventType = JobEventData["type"];
 
 export type ServiceHealth = Schemas["ServiceHealth"];
 export type JobsHealth = Schemas["JobsHealth"];
+
+export type AIMode = Schemas["AIMode"];
+export type AIModeStatus = Schemas["AIModeStatus"];
+export type AIModeUpdate = Schemas["AIModeUpdate"];
+
+export type CalendarItem = Schemas["CalendarItem"];

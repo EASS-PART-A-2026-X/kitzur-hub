@@ -6,12 +6,19 @@
   display: flex;
   flex-direction: column;
   gap: var(--kh-space-40);
+  inline-size: 100%;
+  max-inline-size: var(--kh-flashcard-max);
+  margin-inline: auto;
 }
 
 .kh-status-head {
   display: flex;
   flex-direction: column;
   gap: var(--kh-space-12);
+}
+
+.kh-status-head .kh-section-head {
+  align-items: center;
 }
 
 .kh-status-title {

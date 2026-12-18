@@ -15,13 +15,14 @@ from kitzur_contracts.lecture_stream import (
     SummaryOverviewResult,
 )
 
-from app.agents.lecture_cards import cards_agent
+from app.agents.lecture_cards import CARDS_PLAN, cards_agent
 from app.agents.lecture_grounding import LECTURE_ANALYSIS_RETRIES, GroundingDeps
-from app.agents.lecture_overview import overview_agent
-from app.agents.lecture_radar import radar_agent
-from app.agents.lecture_summary import summary_agent
-from app.agents.lecture_tasks import tasks_agent
+from app.agents.lecture_overview import OVERVIEW_PLAN, overview_agent
+from app.agents.lecture_radar import RADAR_PLAN, radar_agent
+from app.agents.lecture_summary import SUMMARY_PLAN, summary_agent
+from app.agents.lecture_tasks import TASKS_PLAN, tasks_agent
 from app.lecture_prompts import cards_prompt, radar_prompt, tasks_prompt
+from app.mode import PlannedAgent
 from app.offline_lecture import CARDS_REQUEST, RADAR_REQUEST, TASKS_REQUEST
 from app.offline_summary import OVERVIEW_REQUEST, SUMMARY_REQUEST
 from app.run_events import RetryLog, checked_run_events
@@ -41,7 +42,7 @@ async def radar_classify_events(body: RadarClassifyRequest) -> AsyncIterator[str
     log = RetryLog(LECTURE_ANALYSIS_RETRIES)
     texts = {s.segment_index: s.text for window in body.candidates for s in window.segments}
     run = checked_run_events(
-        radar_agent,
+        PlannedAgent(radar_agent, RADAR_PLAN),
         radar_prompt(body),
         GroundingDeps(texts=texts, on_retry=log.add),
         log,
@@ -62,7 +63,7 @@ async def lecture_summary_events(body: LectureSummaryRequest) -> AsyncIterator[s
     """
     log = RetryLog(LECTURE_ANALYSIS_RETRIES)
     run = checked_run_events(
-        summary_agent,
+        PlannedAgent(summary_agent, SUMMARY_PLAN),
         summary_prompt(body),
         None,
         log,
@@ -83,7 +84,7 @@ async def summary_overview_events(body: SummaryOverviewRequest) -> AsyncIterator
     """
     log = RetryLog(LECTURE_ANALYSIS_RETRIES)
     run = checked_run_events(
-        overview_agent,
+        PlannedAgent(overview_agent, OVERVIEW_PLAN),
         overview_prompt(body),
         None,
         log,
@@ -104,7 +105,7 @@ async def practice_cards_events(body: PracticeCardsRequest) -> AsyncIterator[str
     """
     log = RetryLog(LECTURE_ANALYSIS_RETRIES)
     run = checked_run_events(
-        cards_agent,
+        PlannedAgent(cards_agent, CARDS_PLAN),
         cards_prompt(body),
         GroundingDeps(texts={s.segment_index: s.text for s in body.segments}, on_retry=log.add),
         log,
@@ -125,7 +126,7 @@ async def lecture_tasks_events(body: LectureTasksRequest) -> AsyncIterator[str]:
     """
     log = RetryLog(LECTURE_ANALYSIS_RETRIES)
     run = checked_run_events(
-        tasks_agent,
+        PlannedAgent(tasks_agent, TASKS_PLAN),
         tasks_prompt(body),
         GroundingDeps(texts={s.segment_index: s.text for s in body.segments}, on_retry=log.add),
         log,

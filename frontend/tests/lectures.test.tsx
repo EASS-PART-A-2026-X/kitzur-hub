@@ -141,7 +141,7 @@ describe("Lecture page", () => {
   it("links to asking about this lecture", async () => {
     serveDetail();
     renderRoute(PAGE);
-    expect(await screen.findByRole("link", { name: "שאלו על ההרצאה" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "שאלה על ההרצאה" })).toHaveAttribute(
       "href",
       "/courses/1/ask?lectureId=5",
     );

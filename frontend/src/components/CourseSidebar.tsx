@@ -1,12 +1,12 @@
 /**
- * Course side column: logo, course switcher, desk and lectures links, section links, theme switch.
+ * Course side column: centered logo, clickable "my courses", course switcher, desk and lectures
+ * links, section links, and the shared footer (Zoom import, AI mode, status, theme switch).
  * On desktop it collapses to an icon rail; on phones everything below the desk folds behind a toggle.
  */
 import { Tooltip } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
   type Icon,
-  IconActivityHeartbeat,
   IconCards,
   IconChecklist,
   IconChevronDown,
@@ -20,15 +20,15 @@ import {
 } from "@tabler/icons-react";
 import { useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import type { Course } from "../api/types";
 import { COURSE_SECTIONS, type CourseSection, ICON_SIZE, ROUTES } from "../config/constants";
 import { RAIL_MEDIA_QUERY, RAIL_TOOLTIP_POSITION } from "../config/shell";
 import { useSidebarCollapsed } from "../hooks/useLocalMemory";
+import { SidebarFoot } from "./SidebarFoot";
 import { CourseSwitcher } from "./sidebar/CourseSwitcher";
 import { SidebarLogo } from "./sidebar/SidebarLogo";
 import { SideLink } from "./sidebar/SideLink";
-import { ThemeToggle } from "./sidebar/ThemeToggle";
 
 /** The icon of each course section, shown before its label and alone in the rail. */
 const SECTION_ICONS: Record<CourseSection, Icon> = {
@@ -87,7 +87,9 @@ export function CourseSidebar({ course, courses }: CourseSidebarProps) {
         </Tooltip>
       </div>
       <div className="kh-side-course">
-        <p className="kh-side-label">{t("nav.myCourses")}</p>
+        <NavLink to={ROUTES.home} end className="kh-side-label kh-side-home">
+          {t("nav.myCourses")}
+        </NavLink>
         <CourseSwitcher course={course} courses={courses} rail={rail} />
       </div>
       <SideLink
@@ -108,7 +110,7 @@ export function CourseSidebar({ course, courses }: CourseSidebarProps) {
         <IconChevronDown size={ICON_SIZE.MENU} aria-hidden />
       </button>
 
-      {/* On phones this part folds behind the toggle above, so the page is not pushed down. */}
+      {/* On phones the section links fold behind the toggle above, so the page is not pushed down. */}
       <div id={menuId} className="kh-side-more" data-open={menuOpen || undefined}>
         <SideLink
           to={ROUTES.lectures(course.id)}
@@ -126,15 +128,7 @@ export function CourseSidebar({ course, courses }: CourseSidebarProps) {
           />
         ))}
 
-        <div className="kh-side-foot">
-          <SideLink
-            to={ROUTES.status}
-            icon={IconActivityHeartbeat}
-            label={t("status.navLink")}
-            collapsed={rail}
-          />
-          <ThemeToggle collapsed={rail} />
-        </div>
+        <SidebarFoot collapsed={rail} />
       </div>
     </nav>
   );

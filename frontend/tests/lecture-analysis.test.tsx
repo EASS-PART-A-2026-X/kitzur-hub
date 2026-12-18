@@ -88,7 +88,7 @@ describe("Lecture analysis tabs", () => {
     renderRoute(PAGE);
     await expectOpen("תמלול");
     const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" });
-    expect(within(cta).getByRole("button", { name: "נתח הרצאה" })).toBeInTheDocument();
+    expect(within(cta).getByRole("button", { name: "ניתוח ההרצאה" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "תמלול" })).toBeInTheDocument();
   });
 
@@ -108,7 +108,7 @@ describe("Lecture analysis tabs", () => {
     expect(within(radar).getByRole("heading", { name: "PATCH לעומת PUT" })).toBeInTheDocument();
     expect(within(radar).getByText("המרצה אמר שזו שאלה קבועה במבחן")).toBeInTheDocument();
     const cards = screen.getByRole("region", { name: "תרגל הרצאה זו" });
-    expect(within(cards).getByText("נוצרו 3 כרטיסיות תרגול להרצאה זו")).toBeInTheDocument();
+    expect(within(cards).getByText("נוצרו 3 כרטיסיות תרגול להרצאה")).toBeInTheDocument();
     expect(within(cards).getByRole("link", { name: "תרגל הרצאה זו" })).toHaveAttribute(
       "href",
       "/courses/1/practice?lectureId=5",
@@ -142,7 +142,7 @@ describe("Lecture analysis tabs", () => {
     serveLecture({ analysis: { ...ANALYSIS, radar_hits: [], card_count: 0 } });
     renderRoute(PAGE);
     expect(await screen.findByText("בהרצאה הזו לא נמצאו רמזים למבחן.")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "תרגל הרצאה זו" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "תרגול ההרצאה" })).toBeNull();
   });
 
   it("jumps from a summary or radar timestamp to the highlighted transcript block", async () => {
@@ -188,7 +188,7 @@ describe("Lecture analysis job", () => {
     const calls = serveLecture(state, jobs);
     renderRoute(PAGE);
     const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" });
-    await userEvent.click(within(cta).getByRole("button", { name: "נתח הרצאה" }));
+    await userEvent.click(within(cta).getByRole("button", { name: "ניתוח ההרצאה" }));
     await waitFor(() => expect(calls.analyses).toBe(1));
     await expectOpen("סיכום ורדאר");
 
@@ -238,7 +238,7 @@ describe("Lecture analysis job", () => {
     stream.emit("chunk_summarized", { index: 2, total: 3 });
     expect(await screen.findByText("חלקים: 1 / 3")).toBeInTheDocument();
     await expectOpen("סיכום ורדאר");
-    expect(screen.getByRole("button", { name: "נתח הרצאה" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "ניתוח ההרצאה" })).toBeDisabled();
   });
 
   it("refetches the jobs once when the analysis names a running job the list lacks", async () => {
@@ -271,18 +271,18 @@ describe("Lecture analysis job", () => {
     renderRoute(PAGE);
     const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" });
     jobs.push(analyzeJob({ status: "running" }));
-    await userEvent.click(within(cta).getByRole("button", { name: "נתח הרצאה" }));
+    await userEvent.click(within(cta).getByRole("button", { name: "ניתוח ההרצאה" }));
     expect(await screen.findByText(/ההרצאה כבר בניתוח/)).toBeInTheDocument();
   });
 
   it.each([
     [503, "שירות ה-AI לא זמין כרגע. נסו שוב מאוחר יותר."],
-    [429, "התור מלא כרגע. המתינו כמה שניות ונסו שוב."],
+    [429, "יש עומס כרגע. חכו כמה שניות ונסו שוב."],
   ])("reports a refused start (%i) through the error messages", async (status, message) => {
     serveLecture({ analysis: emptyAnalysis(5) }, [], status);
     renderRoute(PAGE);
     const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" });
-    await userEvent.click(within(cta).getByRole("button", { name: "נתח הרצאה" }));
+    await userEvent.click(within(cta).getByRole("button", { name: "ניתוח ההרצאה" }));
     expect(await screen.findByText(message)).toBeInTheDocument();
   });
 
@@ -308,7 +308,7 @@ describe("Lecture analysis job", () => {
     renderRoute(PAGE);
     await userEvent.click(await screen.findByRole("button", { name: "ניתוח מחדש" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/פריטים שכבר עבדתם עליהם/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/מה שכבר עבדתם עליו/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "ביטול" }));
     expect(calls.analyses).toBe(0);
 

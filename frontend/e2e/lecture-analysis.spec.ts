@@ -21,7 +21,7 @@ async function openAlgorithmsLecture(page: Page, title: RegExp) {
   await page.setViewportSize(DESKTOP);
   await page.goto("/");
   const side = page.getByRole("navigation", { name: "הקורס" });
-  await side.getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
   await side.getByRole("link", { name: "הרצאות", exact: true }).click();
   await page
@@ -85,7 +85,7 @@ test("an unanalyzed lecture is analyzed live into a summary, radar and practice 
   await expect(cta).toBeVisible();
   await expectNoOverflow(page);
 
-  await cta.getByRole("button", { name: "נתח הרצאה" }).click();
+  await cta.getByRole("button", { name: "ניתוח ההרצאה" }).click();
   await expect(page.getByRole("tab", { name: "סיכום ורדאר" })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -94,7 +94,7 @@ test("an unanalyzed lecture is analyzed live into a summary, radar and practice 
     timeout: ANALYSIS_TIMEOUT_MS,
   });
   await expect(page.getByRole("region", { name: "זה יהיה במבחן" })).toBeVisible();
-  await expect(page.getByText(/כרטיסיות תרגול להרצאה זו|כרטיסיית תרגול אחת/)).toBeVisible();
+  await expect(page.getByText(/כרטיסיות תרגול להרצאה|כרטיסיית תרגול אחת/)).toBeVisible();
   await expect(page.getByRole("button", { name: "ניתוח מחדש" })).toBeEnabled();
   await expectNoOverflow(page);
 });

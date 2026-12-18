@@ -12,7 +12,6 @@
 .kh-content {
   flex: 999 1 var(--kh-main-min);
   min-inline-size: 0;
-  max-inline-size: var(--kh-page-max);
   background: var(--kh-surface);
   border-radius: var(--kh-radius);
   padding-block: var(--kh-space-40) var(--kh-space-48);
@@ -20,7 +19,14 @@
   box-sizing: border-box;
 }
 
+/* On wide screens the column stays in view and scrolls on its own; its footer (Zoom import,
+   AI mode, status) is pinned to the bottom, so a long lecture list never hides it. */
 .kh-side {
+  position: sticky;
+  inset-block-start: var(--kh-space-8);
+  align-self: flex-start;
+  block-size: calc(100dvh - 2 * var(--kh-space-8));
+  overflow-y: auto;
   flex: 1 1 var(--kh-sidebar-basis);
   max-inline-size: var(--kh-sidebar-max);
   min-inline-size: 0;
@@ -44,6 +50,15 @@
   flex-direction: column;
   gap: var(--kh-space-18);
   margin-block-end: var(--kh-space-14);
+}
+
+.kh-side .kh-side-home {
+  color: var(--kh-muted);
+}
+
+.kh-side .kh-side-home:hover,
+.kh-side .kh-side-home[aria-current="page"] {
+  color: var(--kh-accent);
 }
 
 .kh-switcher {
@@ -121,6 +136,7 @@
 }
 
 .kh-side-link:focus-visible,
+.kh-side-home:focus-visible,
 .kh-side-rail-toggle:focus-visible,
 .kh-app-name:focus-visible,
 .kh-switcher:focus-visible {
@@ -157,6 +173,11 @@
 }
 
 .kh-side-foot {
+  position: sticky;
+  inset-block-end: 0;
+  padding-block-end: var(--kh-space-20);
+  margin-block-end: calc(-1 * var(--kh-space-20));
+  background: var(--kh-surface);
   margin-block-start: auto;
   padding-block-start: var(--kh-space-14);
   border-block-start: var(--kh-border-1) solid var(--kh-raised);
@@ -182,6 +203,8 @@
   }
 
   .kh-side {
+    position: static;
+    block-size: auto;
     max-inline-size: none;
     gap: var(--kh-space-8);
   }
@@ -205,8 +228,11 @@
     padding-block-start: var(--kh-space-10);
   }
 
+  .kh-side-foot,
   .kh-side-more .kh-side-foot {
-    margin-block-start: 0;
+    position: static;
+    margin-block: 0;
+    padding-block-end: 0;
   }
 }
 

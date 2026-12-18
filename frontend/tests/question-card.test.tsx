@@ -180,7 +180,7 @@ const GROUNDED_Q: PracticeQuestion = {
 describe("QuestionCard origin and rewatch", () => {
   it.each([
     [QUESTION_SOURCE.LECTURE_PIPELINE, "מההרצאה"],
-    [QUESTION_SOURCE.MOCK_EXAM, "ממבחן דמה"],
+    [QUESTION_SOURCE.MOCK_EXAM, "ממבחן לדוגמה"],
   ])("labels a %s question", (source, label) => {
     renderRich(null, null, { ...RICH_Q, source });
     expect(screen.getByText(label)).toBeInTheDocument();
@@ -189,7 +189,7 @@ describe("QuestionCard origin and rewatch", () => {
   it("keeps a hand-written question free of an origin label", () => {
     renderRich();
     expect(screen.queryByText("מההרצאה")).toBeNull();
-    expect(screen.queryByText("ממבחן דמה")).toBeNull();
+    expect(screen.queryByText("ממבחן לדוגמה")).toBeNull();
   });
 
   it("hides the rewatch link until the answer is checked", () => {

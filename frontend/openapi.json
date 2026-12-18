@@ -3006,10 +3006,201 @@
           }
         }
       }
+    },
+    "/ai/mode": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Read Mode",
+        "description": "Return the AI service's mode and whether live mode can be switched on.\n\nArgs:\n    make_ai: Opens an AI service client.\n\nReturns:\n    The AI service's mode status.\n\nRaises:\n    HTTPException: 502 when the AI service answers outside the contract.\n    AIServiceUnavailable: The AI service is down (503).",
+        "operationId": "read_mode_ai_mode_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIModeStatus"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "description": "Service Unavailable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Update Mode",
+        "description": "Switch every new AI run to offline or live models.\n\nArgs:\n    body: The mode to switch to.\n    make_ai: Opens an AI service client.\n\nReturns:\n    The AI service's mode status after the switch.\n\nRaises:\n    HTTPException: 400 live mode without an OpenRouter key, 502 a reply outside the contract.\n    AIServiceUnavailable: The AI service is down (503).",
+        "operationId": "update_mode_ai_mode_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIModeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIModeStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "502": {
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "description": "Service Unavailable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/calendar": {
+      "get": {
+        "tags": [
+          "calendar"
+        ],
+        "summary": "List Calendar",
+        "description": "List dated tasks and exam dates, earliest first.\n\nArgs:\n    session: Open session.\n    course_id: Only this course's items; None for every course.\n\nReturns:\n    Task deadlines and course exams sorted by date and deadline time.\n\nRaises:\n    HTTPException: 404 when ``course_id`` names no course.",
+        "operationId": "list_calendar_calendar_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarItem"
+                  },
+                  "title": "Response List Calendar Calendar Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AIMode": {
+        "type": "string",
+        "enum": [
+          "offline",
+          "live"
+        ],
+        "title": "AIMode",
+        "description": "Which models the AI service runs: the keyless offline ones or the live OpenRouter ones."
+      },
+      "AIModeStatus": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/AIMode"
+          },
+          "can_go_live": {
+            "type": "boolean",
+            "title": "Can Go Live"
+          },
+          "active_model": {
+            "type": "string",
+            "title": "Active Model"
+          },
+          "live_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "can_go_live",
+          "active_model"
+        ],
+        "title": "AIModeStatus",
+        "description": "The current mode and whether live mode can be switched on.\n\nAttributes:\n    mode: The mode every new run uses.\n    can_go_live: True when an OpenRouter key is configured.\n    active_model: The model name new runs use (``\"test\"`` offline).\n    live_model: The model live mode would use, or None without a key or live model."
+      },
+      "AIModeUpdate": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/AIMode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "title": "AIModeUpdate",
+        "description": "A request to switch the mode.\n\nAttributes:\n    mode: The mode to switch to."
+      },
       "AIRequestSent": {
         "properties": {
           "type": {
@@ -3619,6 +3810,113 @@
           "kind"
         ],
         "title": "Body_upload_material_courses__course_id__materials_post"
+      },
+      "CalendarItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CalendarItemKind"
+          },
+          "course_id": {
+            "type": "integer",
+            "title": "Course Id"
+          },
+          "course_name": {
+            "type": "string",
+            "title": "Course Name"
+          },
+          "course_code": {
+            "type": "string",
+            "title": "Course Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "task_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weight_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "course_id",
+          "course_name",
+          "course_code",
+          "title",
+          "date"
+        ],
+        "title": "CalendarItem",
+        "description": "One dated entry on the calendar.\n\nThe title is the stored value (the task title, or the course name for an exam); the\nfrontend labels exams by ``kind``.\n\nAttributes:\n    id: Stable key, unique across kinds (``task-3``, ``exam-1``).\n    kind: Task deadline or course exam.\n    course_id: The course it belongs to.\n    course_name: The course's name.\n    course_code: The course's code.\n    title: The task title, or the course name for an exam.\n    date: The calendar day.\n    due_at: The task's wall-clock deadline; None for an exam.\n    task_id: The task, for task items.\n    task_kind: The task's kind, for task items.\n    task_status: The task's status, for task items.\n    weight_pct: The task's grade weight, when known."
+      },
+      "CalendarItemKind": {
+        "type": "string",
+        "enum": [
+          "task",
+          "exam"
+        ],
+        "title": "CalendarItemKind",
+        "description": "What a calendar item marks: a task deadline or a course exam."
       },
       "CardsWritten": {
         "properties": {

@@ -9,15 +9,16 @@ from pydantic_ai import Agent, PromptedOutput
 
 from app import summary_prompts
 from app.agents.lecture_grounding import LECTURE_ANALYSIS_RETRIES
-from app.offline import offline_model
+from app.mode import ModelPlan
 from app.offline_summary import offline_summary_args
-from app.settings import LECTURE_SUMMARY_MAX_TOKENS, build_model_settings, get_settings
+from app.settings import LECTURE_SUMMARY_MAX_TOKENS
 
+SUMMARY_PLAN = ModelPlan(LECTURE_SUMMARY_MAX_TOKENS, offline_summary_args)
 summary_agent = Agent(
-    offline_model(offline_summary_args),
+    SUMMARY_PLAN.model(),
     output_type=PromptedOutput(ChunkSectionsDraft),
     instructions=summary_prompts.SUMMARY_INSTRUCTIONS,
     retries=LECTURE_ANALYSIS_RETRIES,
     defer_model_check=True,
-    model_settings=build_model_settings(get_settings().ai_model, LECTURE_SUMMARY_MAX_TOKENS),
+    model_settings=SUMMARY_PLAN.model_settings(),
 )

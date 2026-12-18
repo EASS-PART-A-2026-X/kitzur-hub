@@ -109,8 +109,17 @@ Code that breaks one of these is not done, even when tests pass.
     <!-- enforced-by: frontend/biome.json, frontend/biome-plugins/no-inline-style-props.grit -->
 
 ## Workflow, git and PRs
-- **Context hygiene:** run targeted tests while iterating; run `/review` and `/finish-stage` in a
-  fresh session (or after `/compact`) so verification does not replay the full coding transcript.
+- **Sync before coding:** check `git fetch origin` against `origin/main` at session start; merge or
+  rebase before editing or spawning workers so nothing is built against a stale shell or locale.
+- **Parallelism and model sizing:** fan out small, disjoint workers (1-2 features each) from minute
+  0 using an agreed API contract instead of serializing frontend behind backend codegen. Do small
+  CSS/copy tweaks directly or on a fast model; save heavy models for multi-file logic.
+- **Verify once at the end:** workers run only targeted checks (`pytest <file>`, `vitest run <file>`,
+  `tsc -b`, `biome check`), never full `scripts/check_all.sh` or `e2e`. Stage generated files
+  (`openapi.json`, `schema.d.ts`, `generated.ts`) once, then run `scripts/check_all.sh` (and `e2e`)
+  a single time after all workers finish.
+- **Context hygiene:** batch independent reads in parallel, run targeted tests while iterating, and
+  run `/review` and `/finish-stage` in a fresh session (or after `/compact`).
 - **Guards:** every new guard gets a "break it on purpose" check (remove it once, confirm the
   targeted test fails, restore it) and is proven on the old code it should catch.
 - **Git and PRs:** one stage = one branch (`ex<N>/<stage>-<topic>`) = one small PR. One `git worktree`

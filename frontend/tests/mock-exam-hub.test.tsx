@@ -39,16 +39,16 @@ describe("Mock exam hub", () => {
     renderRoute("/courses/1/exams");
 
     const summary = await screen.findByRole("region", { name: "תבנית מאושרת" });
-    expect(within(summary).getByText("מאושר לשימוש")).toBeInTheDocument();
+    expect(within(summary).getByText("מאושרת")).toBeInTheDocument();
     expect(within(summary).getByText("180 דק׳")).toBeInTheDocument();
     expect(within(summary).getByText("שתי שאלות")).toBeInTheDocument();
     expect(within(summary).getByText("תקרה 60 נק׳")).toBeInTheDocument();
-    expect(within(summary).getByRole("button", { name: "צור מבחן לדוגמה" })).toBeEnabled();
+    expect(within(summary).getByRole("button", { name: "יצירת מבחן לדוגמה" })).toBeEnabled();
     expect(screen.queryByRole("region", { name: "תבנית המבחן" })).toBeNull();
 
-    await userEvent.click(within(summary).getByRole("button", { name: "ערוך תבנית" }));
+    await userEvent.click(within(summary).getByRole("button", { name: "עריכת התבנית" }));
     expect(await screen.findByRole("region", { name: "תבנית המבחן" })).toBeInTheDocument();
-    await userEvent.click(within(summary).getByRole("button", { name: "סגור עריכה" }));
+    await userEvent.click(within(summary).getByRole("button", { name: "סגירת העריכה" }));
     expect(screen.queryByRole("region", { name: "תבנית המבחן" })).toBeNull();
   });
 
@@ -58,7 +58,7 @@ describe("Mock exam hub", () => {
     const calls = serveMockExamHub(exams, jobs);
     renderRoute("/courses/1/exams");
 
-    await userEvent.click(await screen.findByRole("button", { name: "צור מבחן לדוגמה" }));
+    await userEvent.click(await screen.findByRole("button", { name: "יצירת מבחן לדוגמה" }));
     await waitFor(() => expect(calls.generates).toBe(1));
 
     const stream = await openStream();
@@ -136,8 +136,8 @@ describe("Mock exam hub", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/יצירת המבחן נכשלה/);
     jobs[0] = generateJob({ id: 32, status: "running" });
-    await userEvent.click(screen.getByRole("button", { name: "צור מבחן לדוגמה" }));
-    expect(await screen.findByText(/מבחן לדוגמה כבר נכתב/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "יצירת מבחן לדוגמה" }));
+    expect(await screen.findByText(/מבחן לדוגמה כבר בכתיבה/)).toBeInTheDocument();
   });
 
   it("clears the 409 busy notice and loads the new exam when the conflicting job finishes fast", async () => {
@@ -154,9 +154,9 @@ describe("Mock exam hub", () => {
     );
     renderRoute("/courses/1/exams");
 
-    await userEvent.click(await screen.findByRole("button", { name: "צור מבחן לדוגמה" }));
+    await userEvent.click(await screen.findByRole("button", { name: "יצירת מבחן לדוגמה" }));
     expect(await screen.findByRole("article", { name: "מבחן לדוגמה #1" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText(/מבחן לדוגמה כבר נכתב/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/מבחן לדוגמה כבר בכתיבה/)).toBeNull());
   });
 
   it("shows retry_scheduled and lease_expired after Q1 starts, plus retryNote on attempt > 1", async () => {
@@ -175,7 +175,7 @@ describe("Mock exam hub", () => {
 
     const progress = await screen.findByTestId("mock-progress");
     expect(within(progress).getByText("שאלה 1 מתוך 4")).toBeInTheDocument();
-    expect(within(progress).getByText("תקלה זמנית, מתזמן ניסיון נוסף...")).toBeInTheDocument();
+    expect(within(progress).getByText("תקלה זמנית, ננסה שוב עוד רגע...")).toBeInTheDocument();
 
     stream.emit("attempt_started", { attempt: 2 });
     expect(await within(progress).findByText("ניסיון 2")).toBeInTheDocument();
@@ -207,10 +207,10 @@ describe("Mock exam hub", () => {
     const card = await screen.findByRole("article", { name: "מבחן לדוגמה #1" });
     expect(calls.attemptReads).toEqual([]);
 
-    await userEvent.click(within(card).getByRole("button", { name: "התחל מבחן" }));
+    await userEvent.click(within(card).getByRole("button", { name: "התחלת מבחן" }));
     await screen.findByRole("timer", { name: "זמן שנותר" });
 
-    await userEvent.click(screen.getByRole("button", { name: "הגש מבחן" }));
+    await userEvent.click(screen.getByRole("button", { name: "הגשת המבחן" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "הגשה" }));
     await screen.findByTestId("exam-score");
@@ -218,7 +218,7 @@ describe("Mock exam hub", () => {
     await userEvent.click(screen.getByRole("link", { name: "חזרה למבחנים" }));
     const updatedCard = await screen.findByRole("article", { name: "מבחן לדוגמה #1" });
     expect(
-      await within(updatedCard).findByRole("link", { name: "לתוצאה האחרונה" }),
+      await within(updatedCard).findByRole("link", { name: "התוצאה האחרונה" }),
     ).toHaveAttribute("href", "/courses/1/exams/50/attempts/99");
   });
 
@@ -231,12 +231,12 @@ describe("Mock exam hub", () => {
     expect(within(partial).getByText("Algorithms Mock #2")).toHaveAttribute("dir", "ltr");
     expect(within(partial).getByText("מבחן חלקי: שני שינויים מהתבנית")).toBeInTheDocument();
     expect(within(partial).getByText("שני ניסיונות")).toBeInTheDocument();
-    expect(within(partial).getByText("הציון הטוב: 88")).toBeInTheDocument();
-    expect(within(partial).getByRole("link", { name: "המשך מבחן" })).toHaveAttribute(
+    expect(within(partial).getByText("הציון הכי טוב: 88")).toBeInTheDocument();
+    expect(within(partial).getByRole("link", { name: "המשך המבחן" })).toHaveAttribute(
       "href",
       "/courses/1/exams/51/attempts/91",
     );
-    expect(await within(partial).findByRole("link", { name: "לתוצאה האחרונה" })).toHaveAttribute(
+    expect(await within(partial).findByRole("link", { name: "התוצאה האחרונה" })).toHaveAttribute(
       "href",
       "/courses/1/exams/51/attempts/90",
     );
@@ -257,7 +257,7 @@ describe("Mock exam hub", () => {
     renderRoute("/courses/1/exams");
 
     const card = await screen.findByRole("article", { name: "מבחן לדוגמה #1" });
-    await userEvent.click(within(card).getByRole("button", { name: "התחל מבחן" }));
+    await userEvent.click(within(card).getByRole("button", { name: "התחלת מבחן" }));
 
     await waitFor(() => expect(calls.starts).toEqual([50]));
     expect(await screen.findByRole("timer", { name: "זמן שנותר" })).toBeInTheDocument();

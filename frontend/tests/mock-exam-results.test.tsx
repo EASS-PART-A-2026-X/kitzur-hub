@@ -82,7 +82,7 @@ describe("Mock exam results", () => {
 
     const hero = await screen.findByRole("region", { name: "הציון במבחן" });
     expect(within(hero).getByTestId("exam-score")).toHaveTextContent("100");
-    expect(within(hero).getByText("צברתם 105 נק׳, מעל התקרה")).toBeInTheDocument();
+    expect(within(hero).getByText("צברתם 105 נק׳, יותר מהתקרה")).toBeInTheDocument();
   });
 
   it("patches rubric ticks on click and immediately updates score hero and topic breakdown", async () => {
@@ -108,7 +108,7 @@ describe("Mock exam results", () => {
     await userEvent.click(secondBox);
     await waitFor(() => expect(calls.rubrics).toHaveLength(2));
     expect(calls.rubrics[1].rubric[0].ticked).toEqual(["r1", "r2"]);
-    expect(await screen.findByText("צברתם 110 נק׳, מעל התקרה")).toBeInTheDocument();
+    expect(await screen.findByText("צברתם 110 נק׳, יותר מהתקרה")).toBeInTheDocument();
   });
 
   it("renders rewatch links with dir=ltr, shared stimulus label, h1 landmark, and clears leftover drafts", async () => {
@@ -123,7 +123,7 @@ describe("Mock exam results", () => {
       await screen.findByRole("heading", { level: 1, name: "מבחן לדוגמה #1" }),
     ).toBeInTheDocument();
     await waitFor(() => expect(window.localStorage.getItem(examDraftKey(90))).toBeNull());
-    expect(screen.getByText("משותף משאלה 1")).toBeInTheDocument();
+    expect(screen.getByText("נתונים משאלה 1")).toBeInTheDocument();
 
     const q1 = screen.getByRole("region", { name: "שאלה 1" });
     const rewatch = within(q1).getByRole("link", { name: "צפייה בהרצאה ב-04:15" });
@@ -131,14 +131,14 @@ describe("Mock exam results", () => {
     expect(rewatch).toHaveAttribute("dir", "ltr");
     expect(rewatch).toHaveAttribute("href", "/courses/1/lectures/10?seg=7");
 
-    const saveButtons = within(q1).getAllByRole("button", { name: "שמור לתרגול" });
+    const saveButtons = within(q1).getAllByRole("button", { name: "שמירה לתרגול" });
     await userEvent.click(saveButtons[0]);
 
     await waitFor(() =>
       expect(calls.savedParts).toEqual([{ examId: 50, questionId: 101, partId: "p1" }]),
     );
     expect(await within(q1).findByText("נשמר לתרגול")).toBeInTheDocument();
-    expect(within(q1).getByRole("link", { name: "לתרגול" })).toHaveAttribute(
+    expect(within(q1).getByRole("link", { name: "מעבר לתרגול" })).toHaveAttribute(
       "href",
       "/courses/1/practice",
     );

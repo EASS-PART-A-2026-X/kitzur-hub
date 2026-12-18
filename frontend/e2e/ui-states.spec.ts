@@ -4,8 +4,9 @@
  * Each test pins one state a refactor once changed with every other test green.
  */
 import { expect, type Page, test } from "@playwright/test";
+import { BAD_GATEWAY } from "./http";
 
-const STATUS_LABEL = { todo: "לביצוע", doing: "בעבודה", done: "הושלם" };
+const STATUS_LABEL = { todo: "לביצוע", doing: "בתהליך", done: "בוצע" };
 const TASK_TITLE = "משימת צבע";
 
 /**
@@ -17,7 +18,7 @@ const TASK_TITLE = "משימת צבע";
 async function taskInProgress(page: Page) {
   await page.goto("/");
   const side = page.getByRole("navigation", { name: "הקורס" });
-  await side.getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: "קורס חדש" }).click();
   await page.getByLabel(/שם הקורס/).fill(`קורס מצבים ${Date.now()}`);
   await page.getByLabel(/קוד קורס/).fill("E2E");
@@ -161,17 +162,17 @@ test("a hand-built exam template saves, confirms and fits a phone screen", async
     .click();
   await expect(page).toHaveURL(`/courses/${id}/exams`);
 
-  await page.getByRole("button", { name: "צור תבנית ידנית" }).click();
+  await page.getByRole("button", { name: "בניית תבנית ידנית" }).click();
   await page.getByLabel("נושא").fill("תכנון דינמי");
   await page.getByLabel("מה הסעיף בודק").fill("חישוב טבלת תרמיל");
   await page.getByLabel("תקרת ניקוד").fill("10");
-  await page.getByRole("button", { name: "שמור שינויים" }).click();
-  await expect(page.getByText("טיוטה - ממתין לאישור")).toBeVisible();
+  await page.getByRole("button", { name: "שמירת השינויים" }).click();
+  await expect(page.getByText("טיוטה, מחכה לאישור")).toBeVisible();
 
-  await page.getByRole("button", { name: "אשר תבנית" }).click();
-  await expect(page.getByText("מאושר לשימוש")).toBeVisible();
+  await page.getByRole("button", { name: "אישור התבנית" }).click();
+  await expect(page.getByText("מאושרת", { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByText("התבנית מאושרת ומוכנה ליצירת מבחן לדוגמה.")).toBeVisible();
+  await expect(page.getByText("התבנית מאושרת, אפשר ליצור מבחן לדוגמה.")).toBeVisible();
 
   // The editor wraps instead of scrolling sideways at phone width.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -184,7 +185,7 @@ test("a hand-built exam template saves, confirms and fits a phone screen", async
 test("a summary opens on its first topic and jumps to a marked block", async ({ page }) => {
   await page.goto("/");
   const side = page.getByRole("navigation", { name: "הקורס" });
-  await side.getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
   await side.getByRole("link", { name: "הרצאות", exact: true }).click();
   await page.getByRole("link", { name: /שיעור 1: תכנות דינמי/ }).click();
@@ -215,7 +216,7 @@ test("a summary opens on its first topic and jumps to a marked block", async ({ 
 test("the course radar renders Frank Ruhl quotes and LTR timestamps", async ({ page }) => {
   await page.goto("/");
   const side = page.getByRole("navigation", { name: "הקורס" });
-  await side.getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
   await side.getByRole("link", { name: "מבחנים לדוגמה" }).click();
   const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
@@ -230,7 +231,7 @@ test("a lecture choice card renders in flashcard UI without exam points chrome",
 }) => {
   await page.goto("/");
   const side = page.getByRole("navigation", { name: "הקורס" });
-  await side.getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
   await side.getByRole("link", { name: "תרגול" }).click();
   await page.getByRole("combobox", { name: "הרצאה" }).click();
@@ -257,70 +258,6 @@ test("a lecture choice card renders in flashcard UI without exam points chrome",
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-const BAD_GATEWAY = 502;
-const UNAVAILABLE = 503;
-const NEW_BOOT = "e2e-restarted-boot";
-/** What the faked /api/health answers in the status page test. */
-const FAKE_BACKEND = { UP: "up", DOWN: "down", RESTARTED: "restarted" } as const;
-type FakeBackend = (typeof FAKE_BACKEND)[keyof typeof FAKE_BACKEND];
-
-test("the status page turns red when the backend stops answering and green after a restart", async ({
-  page,
-}) => {
-  let backend: FakeBackend = FAKE_BACKEND.UP;
-  await page.route("**/api/health", async (route) => {
-    if (backend === FAKE_BACKEND.DOWN) {
-      return route.fulfill({ status: BAD_GATEWAY, contentType: "text/html", body: "<html/>" });
-    }
-    const response = await route.fetch();
-    const body = await response.json();
-    return route.fulfill({
-      response,
-      json: backend === FAKE_BACKEND.RESTARTED ? { ...body, boot_id: NEW_BOOT } : body,
-    });
-  });
-  await page.goto("/status");
-  const tile = page.getByRole("region", { name: "שרת" });
-  await expect(tile.getByText("פועל")).toBeVisible();
-
-  backend = FAKE_BACKEND.DOWN;
-  await expect(tile.getByText("לא זמין")).toBeVisible();
-  await expect(page.getByText("השרת לא עונה")).toBeVisible();
-  await expect(tile.getByText("לא זמין")).toHaveCSS("color", "rgb(194, 65, 47)"); // --kh-error, light scheme
-  await expect(page.getByRole("status")).toHaveText("חלק מהמערכת לא זמין");
-
-  backend = FAKE_BACKEND.RESTARTED;
-  await expect(page.getByText("השרת הופעל מחדש")).toBeVisible();
-  await expect(page.getByText("הכל תקין")).toBeVisible();
-  await expect(tile.getByText("פועל")).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("הכל פועל");
-});
-
-test("a stopped backend behind the proxy shows the friendly message and a retry", async ({
-  page,
-}) => {
-  // Match request paths, not Vite's own /src/api/ modules.
-  await page.route(
-    (url) => url.pathname.startsWith("/api/"),
-    (route) => route.fulfill({ status: BAD_GATEWAY, contentType: "text/html", body: "<html/>" }),
-  );
-  await page.goto("/");
-  await expect(page.getByText("השרת לא זמין כרגע. בדקו שהוא רץ ונסו שוב.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "נסו שוב" })).toBeVisible();
-});
-
-test("an AI outage on a question shows the AI unavailable message", async ({ page }) => {
-  await page.route("**/api/courses/*/ask", (route) =>
-    route.request().method() === "POST"
-      ? route.fulfill({ status: UNAVAILABLE, json: { detail: "AI service unavailable" } })
-      : route.continue(),
-  );
-  await page.goto("/courses/1/ask");
-  await page.getByLabel(/השאלה שלך/).fill("מה זה REST?");
-  await page.getByRole("button", { name: "שאלו" }).click();
-  await expect(page.getByText("שירות ה-AI לא זמין כרגע. נסו שוב מאוחר יותר.")).toBeVisible();
-});
-
 test("a typed question takes its direction from its own text", async ({ page }) => {
   await page.goto("/courses/1/ask");
   const question = page.getByLabel(/השאלה שלך/);
@@ -328,14 +265,13 @@ test("a typed question takes its direction from its own text", async ({ page }) 
   await expect(question).toHaveCSS("unicode-bidi", "plaintext");
 });
 
-/** A wide desktop screen, and the caps the layout tokens set (`--kh-page-max`, `--kh-measure`). */
+/** A wide desktop screen, and the prose cap the layout tokens set (`--kh-measure`). */
 const WIDE_SCREEN = { width: 1920, height: 1080 };
-const PAGE_MAX_PX = 1100;
+/** The content panel's old cap (`--kh-page-max`): a full-width page grows past it. */
+const OLD_PAGE_MAX_PX = 1100;
 const FORM_MAX_PX = 760;
 
-test("on a wide screen the page stops growing and stays next to the course column", async ({
-  page,
-}) => {
+test("on a wide screen the page fills the width next to the course column", async ({ page }) => {
   await page.setViewportSize(WIDE_SCREEN);
   await page.goto("/courses/1/ask");
   const side = await page.getByRole("navigation", { name: "הקורס" }).boundingBox();
@@ -343,11 +279,44 @@ test("on a wide screen the page stops growing and stays next to the course colum
   const form = await page.locator("form.kh-ask-form").boundingBox();
   if (!side || !main || !form) throw new Error("layout boxes missing");
 
-  expect(main.width).toBeLessThanOrEqual(PAGE_MAX_PX);
-  // RTL: the panel's right edge meets the column's left edge; the spare space is on the far left.
+  expect(main.width).toBeGreaterThan(OLD_PAGE_MAX_PX);
+  // RTL: the panel's right edge meets the column's left edge.
   expect(side.x - (main.x + main.width)).toBeLessThan(side.width);
-  // The scope picker and the ask button share one short row instead of the full panel width.
+  // The scope picker and the send button share one short row instead of the full panel width.
   expect(form.width).toBeLessThan(FORM_MAX_PX);
+});
+
+test("the course dashboard shows its tools and lectures, and a sub-page leads back to it", async ({
+  page,
+}) => {
+  await page.goto("/courses/1");
+  const main = page.getByRole("main");
+  const breadcrumb = page.getByRole("navigation", { name: "נתיב ניווט" });
+  await expect(breadcrumb).toHaveCount(0);
+  await expect(main.getByRole("link", { name: "סילבוס" })).toBeVisible();
+  // The stat strip is the list whose links include the open task count.
+  const stats = main
+    .getByRole("list")
+    .filter({ has: page.getByRole("link", { name: "משימות פתוחות" }) });
+  for (const stat of ["הרצאות", "משימות פתוחות", "חומרי קורס", "מבחנים לדוגמה"]) {
+    await expect(stats.getByRole("link", { name: stat, exact: true })).toBeVisible();
+  }
+  const tools = main.getByRole("region", { name: "כלים" });
+  await expect(tools.getByRole("link")).toHaveCount(5);
+  const lectures = main.getByRole("region", { name: "הרצאות" });
+  await expect(lectures.getByRole("row").nth(1)).toBeVisible();
+
+  await lectures.getByRole("link", { name: "פתיחה" }).first().click();
+  await expect(page).toHaveURL(/\/courses\/1\/lectures\/\d+$/);
+  await expect(breadcrumb.getByText("הרצאות")).toHaveAttribute("aria-current", "page");
+  await breadcrumb.getByRole("link").click();
+  await expect(page).toHaveURL(/\/courses\/1$/);
+
+  await tools.getByRole("link", { name: "משימות" }).click();
+  await expect(breadcrumb.getByText("משימות")).toHaveAttribute("aria-current", "page");
+  await breadcrumb.getByRole("link").click();
+  await expect(breadcrumb).toHaveCount(0);
+  await expect(main.getByRole("link", { name: "סילבוס" })).toBeVisible();
 });
 
 test("the course switcher has a visible label", async ({ page }) => {
@@ -397,4 +366,35 @@ test("a course that does not exist shows the not-found page instead of a retry",
   await page.goto("/courses/999999");
   await expect(page.getByText("העמוד לא נמצא")).toBeVisible();
   await expect(page.getByRole("button", { name: "נסו שוב" })).toHaveCount(0);
+});
+
+/** A phone screen, narrower than the calendar rail's fold point. */
+const PHONE = { width: 390, height: 844 };
+
+test("home is the Control Center: course cards over a centered calendar", async ({ page }) => {
+  await page.setViewportSize(WIDE_SCREEN);
+  await page.goto("/");
+  await expect(page).toHaveURL("/");
+  const cards = page.getByRole("region", { name: "הקורסים שלי" });
+  await expect(cards.getByRole("link").first()).toHaveCSS("border-radius", /^[1-9]/);
+  const calendar = await page.getByRole("region", { name: "לוח שנה ומשימות" }).boundingBox();
+  const main = await page.getByRole("main").boundingBox();
+  if (!calendar || !main) throw new Error("layout boxes missing");
+  // Centered: the space on both sides of the calendar differs by at most a pixel.
+  const start = calendar.x - main.x;
+  const end = main.x + main.width - (calendar.x + calendar.width);
+  expect(Math.abs(start - end)).toBeLessThanOrEqual(1);
+});
+
+test("on a phone the course calendar starts folded and opens below the page", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/courses/1");
+  const show = page.getByRole("button", { name: "הצגת לוח השנה" });
+  await expect(show).toHaveAttribute("aria-expanded", "false");
+  await show.click();
+  await expect(page.getByRole("region", { name: "לוח שנה ומשימות" })).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });

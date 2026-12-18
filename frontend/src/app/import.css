@@ -1,4 +1,21 @@
 /* Zoom import page: two step cards, each with a small drawn picture of its action. */
+.kh-zoom-import {
+  inline-size: 100%;
+  max-inline-size: var(--kh-page-max);
+  margin-inline: auto;
+}
+
+.kh-zoom-intro {
+  margin: 0;
+  max-inline-size: var(--kh-flashcard-max);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.kh-zoom-back {
+  align-self: flex-start;
+}
+
 .kh-steps {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kh-step-min)), 1fr));
@@ -12,7 +29,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--kh-space-12);
-  padding: var(--kh-space-24);
+  padding: var(--kh-space-20);
   background: var(--kh-surface);
   border: var(--kh-border-1) solid var(--kh-raised);
   border-radius: var(--kh-radius);
@@ -42,9 +59,15 @@
   font-weight: 500;
 }
 
+.kh-step-phase {
+  color: var(--kh-accent);
+  font-size: var(--kh-font-13);
+  font-weight: 600;
+}
+
 .kh-step-title {
   margin: 0;
-  font-size: var(--kh-font-20);
+  font-size: var(--kh-font-17);
   font-weight: 600;
   line-height: 1.3;
 }
@@ -55,7 +78,7 @@
   align-items: center;
   gap: var(--kh-space-10);
   margin-block-start: auto;
-  padding: var(--kh-space-20);
+  padding: var(--kh-space-16);
   background: var(--kh-ground);
   border-radius: var(--kh-radius);
   text-align: center;
@@ -91,7 +114,7 @@
   justify-content: center;
   gap: var(--kh-space-8);
   inline-size: 100%;
-  padding-block: var(--kh-space-28);
+  padding-block: var(--kh-space-20);
   background: var(--kh-raised);
   border-radius: var(--kh-radius);
   color: var(--kh-muted);

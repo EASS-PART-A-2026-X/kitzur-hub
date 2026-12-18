@@ -33,8 +33,14 @@ describe("Zoom import page", () => {
   it("explains the bookmark and offers it to drag when no transcript arrived", async () => {
     renderRoute(ROUTES.zoomImport);
     await screen.findByRole("heading", { level: 1, name: "ייבוא תמלולים מ-Zoom" });
-    const bookmark = await screen.findByRole("link", { name: "שלח ל-Kitzur Hub" });
+    const bookmark = await screen.findByRole("link", { name: "שליחה ל-Kitzur Hub" });
     expect(bookmark.getAttribute("href")?.startsWith(ZOOM_HANDOFF.SCHEME)).toBe(true);
+    expect(screen.getByText("התקנה, פעם אחת")).toBeInTheDocument();
+    expect(screen.getByText("שימוש, בכל הרצאה")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "חזרה לדף הבית" })).toHaveAttribute(
+      "href",
+      ROUTES.home,
+    );
   });
 
   it("imports a handed-off transcript into the course and opens the new lecture", async () => {
@@ -71,6 +77,6 @@ describe("Zoom import page", () => {
 
   it("says so when the link holds no transcript", async () => {
     renderRoute(`${ROUTES.zoomImport}#${ZOOM_HANDOFF.PREFIX}garbage`);
-    expect(await screen.findByText(/הקישור לא מכיל תמלול/)).toBeInTheDocument();
+    expect(await screen.findByText(/בקישור אין תמלול/)).toBeInTheDocument();
   });
 });

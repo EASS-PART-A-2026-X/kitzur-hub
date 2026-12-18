@@ -18,7 +18,7 @@ const PHONE = { width: 390, height: 844 };
 async function openAlgorithmsSection(page: Page, section: string) {
   await page.goto("/");
   const side = page.getByRole("navigation", { name: "הקורס" });
-  await side.getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
   await side.getByRole("link", { name: section }).click();
 }

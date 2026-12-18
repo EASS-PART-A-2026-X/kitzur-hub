@@ -1,6 +1,7 @@
 /**
  * Turns any thrown error into user-facing text in the active language.
  */
+import type { TFunction } from "i18next";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, type FieldError } from "../api/errors";
@@ -48,7 +49,7 @@ export function useErrorMessage(): (error: unknown) => ErrorMessages {
  * @param t Translation function.
  * @returns The field message.
  */
-function describeField(fieldError: FieldError, t: ReturnType<typeof useTranslation>["t"]): string {
+function describeField(fieldError: FieldError, t: TFunction<"translation", undefined>): string {
   // Pydantic adds error types over time; one without a message falls back to a generic one.
   return isValidationType(fieldError.type)
     ? t(`validation.${fieldError.type}`, fieldError.ctx)

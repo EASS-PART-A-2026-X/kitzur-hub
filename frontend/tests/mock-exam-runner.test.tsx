@@ -41,9 +41,9 @@ describe("Mock exam runner", () => {
       vi.advanceTimersByTime(15 * 60 * 1000);
     });
     expect(timer).toHaveTextContent("0:00");
-    expect(screen.getByRole("status")).toHaveTextContent("הזמן הסתיים - ניתן להמשיך ולהגיש");
+    expect(screen.getByRole("status")).toHaveTextContent("הזמן נגמר, אפשר עדיין להגיש");
     expect(screen.getByRole("textbox", { name: "התשובה שלך" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "הגש מבחן" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "הגשת המבחן" })).toBeEnabled();
     // Once time reaches 0, the countdown interval stops instead of ticking forever.
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -66,7 +66,7 @@ describe("Mock exam runner", () => {
     renderRoute(ATTEMPT_ROUTE);
 
     const warnings = await screen.findByRole("region", { name: "המבחן שונה מהתבנית" });
-    expect(within(warnings).getByText(/סעיף הושמט כי פתרון בדיקה עצמאי/)).toBeInTheDocument();
+    expect(within(warnings).getByText(/סעיף הושמט כי פתרון בדיקה נפרד/)).toBeInTheDocument();
     expect(within(warnings).getByText("Dropped part d after mismatch")).toHaveAttribute(
       "dir",
       "ltr",
@@ -83,21 +83,21 @@ describe("Mock exam runner", () => {
 
     await userEvent.click(pill2);
     expect(pill2).toHaveAttribute("aria-current", "step");
-    expect(screen.getByText("משותף משאלה 1")).toBeInTheDocument();
-    expect(screen.getByText("ענה על 2 מתוך 3 סעיפים · נענו 0")).toBeInTheDocument();
+    expect(screen.getByText("נתונים משאלה 1")).toBeInTheDocument();
+    expect(screen.getByText("עונים על 2 מתוך 3 סעיפים · נענו 0")).toBeInTheDocument();
     expect(
-      screen.getByText("סעיף הוכחה/כתיבה - פתור על דף ובדוק מול הפתרון לאחר ההגשה"),
+      screen.getByText("סעיף הוכחה או כתיבה: פותרים על דף ובודקים מול הפתרון אחרי ההגשה"),
     ).toBeInTheDocument();
 
     await userEvent.type(screen.getByRole("textbox", { name: "התשובה שלך" }), "A, B");
     await userEvent.click(screen.getByRole("button", { name: "לא" }));
-    expect(screen.getByText("ענה על 2 מתוך 3 סעיפים · נענו 2")).toBeInTheDocument();
+    expect(screen.getByText("עונים על 2 מתוך 3 סעיפים · נענו 2")).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: "שאלה 2, נענתה" })).toHaveAttribute(
       "data-done",
       "true",
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "הגש מבחן" }));
+    await userEvent.click(screen.getByRole("button", { name: "הגשת המבחן" }));
     const dialog = await screen.findByRole("dialog");
     const items = within(dialog).getAllByRole("listitem");
     expect(items[0]).toHaveAttribute("data-complete", "false");
@@ -125,7 +125,7 @@ describe("Mock exam runner", () => {
     expect(await screen.findByRole("textbox", { name: "התשובה שלך" })).toHaveValue("15");
     expect(screen.getByRole("button", { name: "O(nW)" })).toHaveAttribute("aria-pressed", "true");
 
-    await userEvent.click(screen.getByRole("button", { name: "הגש מבחן" }));
+    await userEvent.click(screen.getByRole("button", { name: "הגשת המבחן" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "הגשה" }));
 
@@ -154,9 +154,9 @@ describe("Mock exam runner", () => {
     fireEvent.change(input, { target: { value: "not-a-number" } });
     // Jump away to question 2 before submitting so we verify jump-back to question 1.
     await userEvent.click(screen.getByRole("button", { name: "שאלה 2" }));
-    expect(screen.getByText("משותף משאלה 1")).toBeInTheDocument();
+    expect(screen.getByText("נתונים משאלה 1")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "הגש מבחן" }));
+    await userEvent.click(screen.getByRole("button", { name: "הגשת המבחן" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "הגשה" }));
 
@@ -219,7 +219,7 @@ describe("Mock exam runner", () => {
     );
     renderRoute(ATTEMPT_ROUTE);
 
-    expect(await screen.findByText("ענה על 2 מתוך 3 סעיפים · נענו 0")).toBeInTheDocument();
+    expect(await screen.findByText("עונים על 2 מתוך 3 סעיפים · נענו 0")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "שאלות המבחן" });
     expect(within(nav).getByRole("button", { name: "שאלה 3" })).toHaveTextContent("ש3");
     const paperPill = within(nav).getByRole("button", { name: "שאלה 5" });
@@ -260,7 +260,7 @@ describe("Mock exam runner", () => {
     await userEvent.type(input, "15");
     expect(window.localStorage.getItem(examDraftKey(90))).not.toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: "הגש מבחן" }));
+    await userEvent.click(screen.getByRole("button", { name: "הגשת המבחן" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "הגשה" }));
 
@@ -276,7 +276,7 @@ describe("Mock exam runner", () => {
     renderRoute(ATTEMPT_ROUTE);
 
     await userEvent.click(await screen.findByRole("button", { name: "שאלה 2" }));
-    expect(screen.getByText("משותף משאלה 1")).toBeInTheDocument();
+    expect(screen.getByText("נתונים משאלה 1")).toBeInTheDocument();
 
     server.use(
       http.get(apiUrl("/mock-exam-attempts/90"), () =>
@@ -287,7 +287,7 @@ describe("Mock exam runner", () => {
     window.dispatchEvent(new Event("visibilitychange"));
     window.dispatchEvent(new Event("focus"));
 
-    expect(screen.getByText("משותף משאלה 1")).toBeInTheDocument();
+    expect(screen.getByText("נתונים משאלה 1")).toBeInTheDocument();
     expect(screen.getByRole("timer", { name: "זמן שנותר" })).toBeInTheDocument();
   });
 });

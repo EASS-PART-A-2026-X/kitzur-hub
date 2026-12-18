@@ -1,7 +1,8 @@
 /**
  * Import a lecture straight from a Zoom recording: the bookmarklet's landing page.
  */
-import { Anchor, Stack, Text } from "@mantine/core";
+import { Button, Stack, Text } from "@mantine/core";
+import { IconArrowRight } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { ContentPanel } from "../components/ContentPanel";
@@ -9,7 +10,7 @@ import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { ZoomImportForm } from "../components/ZoomImportForm";
 import { ZoomInstallSteps } from "../components/ZoomInstallSteps";
-import { ROUTES, SKELETON_ROWS } from "../config/constants";
+import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
 import { useCourses } from "../hooks/useCourses";
 import { useZoomHandoff } from "../hooks/useZoomHandoff";
 import type { ZoomTranscript } from "../lib/zoomHandoff";
@@ -24,7 +25,7 @@ export function ZoomImportPage() {
   const { hasFragment, query } = useZoomHandoff();
   return (
     <ContentPanel>
-      <Stack>
+      <Stack className="kh-zoom-import">
         <PageTitle>{t("zoomImport.title")}</PageTitle>
         {hasFragment ? (
           <QueryState
@@ -66,19 +67,27 @@ function ChooseCourse({ transcript }: { transcript: ZoomTranscript }) {
 }
 
 /**
- * The one-time setup: one line, the two steps, and a way back.
+ * The setup: what it does, the two steps, and a clear way back home.
  *
  * @returns The install view.
  */
 function Install() {
   const { t } = useTranslation();
   return (
-    <Stack align="flex-start" gap="lg">
-      <Text size="lg">{t("zoomImport.intro")}</Text>
+    <Stack gap="lg">
+      <Text size="lg" className="kh-zoom-intro">
+        {t("zoomImport.intro")}
+      </Text>
       <ZoomInstallSteps />
-      <Anchor component={Link} to={ROUTES.home} size="sm">
+      <Button
+        component={Link}
+        to={ROUTES.home}
+        variant="default"
+        leftSection={<IconArrowRight size={ICON_SIZE.TEXT} aria-hidden />}
+        className="kh-zoom-back"
+      >
         {t("zoomImport.back")}
-      </Anchor>
+      </Button>
     </Stack>
   );
 }

@@ -149,12 +149,12 @@ describe("Practice page", () => {
     expect(screen.getByRole("button", { name: "200" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(check);
     expect(await screen.findByText("204 בלי גוף.")).toBeInTheDocument();
-    expect(screen.getByText("לא מדויק")).toBeInTheDocument();
+    expect(screen.getByText("לא בדיוק")).toBeInTheDocument();
     expect(screen.queryByText("קיבלתם 0 מתוך 1 נקודות.")).toBeNull();
     expect(screen.getByRole("button", { name: /^נכון.*204$/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /^לא נכון.*200$/ })).toBeDisabled();
 
-    await userEvent.click(screen.getByRole("button", { name: "לשאלה הבאה" }));
+    await userEvent.click(screen.getByRole("button", { name: "השאלה הבאה" }));
     expect(await screen.findByText(RUBRIC_Q.prompt)).toBeInTheDocument();
     expect(screen.queryByText("Problem, Actions, Result, Desired")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "בדיקה" }));
@@ -165,7 +165,7 @@ describe("Practice page", () => {
     await userEvent.click(screen.getByRole("button", { name: "שמירת הסימון" }));
     expect(await screen.findByText("קיבלתם 1 מתוך 1 נקודות.")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /התשובה שלי תואמת/ })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "לסיכום" }));
+    await userEvent.click(screen.getByRole("button", { name: "סיכום" }));
 
     expect(await screen.findByText("עניתם נכון על 1 מתוך 2.")).toBeInTheDocument();
     expect(screen.getByText("סך הכול 1 מתוך 2 נקודות.")).toBeInTheDocument();
@@ -206,7 +206,7 @@ describe("Practice page", () => {
     await userEvent.click(await screen.findByRole("combobox", { name: "הרצאה" }));
     await userEvent.click(await screen.findByRole("option", { name: LECTURE.title }));
     await userEvent.click(screen.getByText("הוכחה ומחוון"));
-    await userEvent.click(screen.getByText("5"));
+    await userEvent.click(within(screen.getByRole("main")).getByText("5"));
     await userEvent.click(screen.getByRole("button", { name: "התחלת תרגול" }));
     await waitFor(() => expect(seen.query).toBe("?count=5&lecture_id=5&answer_type=rubric"));
   });
@@ -225,7 +225,7 @@ describe("Practice page", () => {
     expect(await screen.findByText(CHOICE_Q.prompt)).toBeInTheDocument();
     expect(seen.query).toBe("?count=10&lecture_id=5");
     await waitFor(() => expect(router.state.location.search).toBe(""));
-    await userEvent.click(screen.getByRole("button", { name: "סיום מוקדם" }));
+    await userEvent.click(screen.getByRole("button", { name: "סיום עכשיו" }));
     expect(await screen.findByRole("combobox", { name: "הרצאה" })).toHaveValue(LECTURE.title);
   });
 

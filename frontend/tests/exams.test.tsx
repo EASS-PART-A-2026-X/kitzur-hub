@@ -14,7 +14,7 @@ const statusBar = () => screen.findByRole("region", { name: "תבנית המבח
 
 /** Expand the collapsed editor of a confirmed template. */
 const openEditor = async () =>
-  userEvent.click(await screen.findByRole("button", { name: "ערוך תבנית" }));
+  userEvent.click(await screen.findByRole("button", { name: "עריכת התבנית" }));
 
 /**
  * Replace the value of a labelled input.
@@ -32,18 +32,18 @@ describe("Exams page", () => {
     serveExams({ template: null, past_exam_count: 2 });
     renderRoute("/courses/1/exams");
     expect(await screen.findByText(/בקורס יש שני מבחני עבר/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "חלץ תבנית ממבחני עבר" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "צור תבנית ידנית" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "חילוץ תבנית ממבחני העבר" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "בניית תבנית ידנית" })).toBeInTheDocument();
   });
 
   it("points to the materials page when there is no past exam", async () => {
     serveExams({ template: null, past_exam_count: 0 });
     renderRoute("/courses/1/exams");
-    expect(await screen.findByRole("link", { name: "להעלאת מבחן עבר" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "העלאת מבחן עבר" })).toHaveAttribute(
       "href",
       "/courses/1/materials",
     );
-    expect(screen.queryByRole("button", { name: "חלץ תבנית ממבחני עבר" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "חילוץ תבנית ממבחני העבר" })).toBeNull();
   });
 
   it("is linked from the course side column", async () => {
@@ -60,12 +60,12 @@ describe("Exams page", () => {
     const state: ExamTemplateState = { template: null, past_exam_count: 0 };
     const calls = serveExams(state);
     renderRoute("/courses/1/exams");
-    await userEvent.click(await screen.findByRole("button", { name: "צור תבנית ידנית" }));
+    await userEvent.click(await screen.findByRole("button", { name: "בניית תבנית ידנית" }));
     const bar = await statusBar();
-    expect(within(bar).getByText("תבנית חדשה - עוד לא נשמרה")).toBeInTheDocument();
-    const save = within(bar).getByRole("button", { name: "שמור שינויים" });
+    expect(within(bar).getByText("תבנית חדשה, עוד לא נשמרה")).toBeInTheDocument();
+    const save = within(bar).getByRole("button", { name: "שמירת השינויים" });
     expect(save).toBeDisabled();
-    expect(screen.getByText("חסר נושא לשאלה.")).toBeInTheDocument();
+    expect(screen.getByText("לשאלה חסר נושא.")).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("נושא"), "תכנון דינמי");
     await userEvent.type(screen.getByLabelText("מה הסעיף בודק"), "חישוב טבלת תרמיל");
@@ -77,8 +77,8 @@ describe("Exams page", () => {
     await waitFor(() => expect(calls.puts).toHaveLength(1));
     expect(calls.puts[0].confirm).toBe(false);
     expect(calls.puts[0].spec.questions[0]).toMatchObject({ id: "q1", topic: "תכנון דינמי" });
-    expect(await screen.findByText("טיוטה - ממתין לאישור")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "אשר תבנית" })).toBeInTheDocument();
+    expect(await screen.findByText("טיוטה, מחכה לאישור")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "אישור התבנית" })).toBeInTheDocument();
   });
 
   it("confirms a draft template", async () => {
@@ -87,10 +87,10 @@ describe("Exams page", () => {
       past_exam_count: 1,
     });
     renderRoute("/courses/1/exams");
-    await userEvent.click(await screen.findByRole("button", { name: "אשר תבנית" }));
+    await userEvent.click(await screen.findByRole("button", { name: "אישור התבנית" }));
     await waitFor(() => expect(calls.confirms).toBe(1));
-    expect(await screen.findByText("מאושר לשימוש")).toBeInTheDocument();
-    expect(screen.getByText("התבנית מאושרת ומוכנה ליצירת מבחן לדוגמה.")).toBeInTheDocument();
+    expect(await screen.findByText("מאושרת")).toBeInTheDocument();
+    expect(screen.getByText("התבנית מאושרת, אפשר ליצור מבחן לדוגמה.")).toBeInTheDocument();
   });
 
   it("saves and confirms an edited template in one step", async () => {
@@ -99,7 +99,7 @@ describe("Exams page", () => {
     await openEditor();
     const q2 = await screen.findByRole("region", { name: "שאלה 2" });
     await retype(within(q2).getByLabelText("נושא"), "BFS");
-    await userEvent.click(screen.getByRole("button", { name: "שמור ואשר" }));
+    await userEvent.click(screen.getByRole("button", { name: "שמירה ואישור" }));
     await waitFor(() => expect(calls.puts).toHaveLength(1));
     expect(calls.puts[0].confirm).toBe(true);
     expect(calls.puts[0].spec.questions[1].topic).toBe("BFS");
@@ -123,7 +123,7 @@ describe("Exams page", () => {
     await openEditor();
     await retype(await screen.findByLabelText("תקרת ניקוד"), "70");
     expect(await screen.findByText("תקרת הניקוד (70) גבוהה מסך הנקודות (65).")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "שמור שינויים" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "שמירת השינויים" })).toBeDisabled();
 
     const q1 = screen.getByRole("region", { name: "שאלה 1" });
     await retype(within(q1).getAllByLabelText("נקודות")[0], "25");
@@ -137,7 +137,7 @@ describe("Exams page", () => {
     renderRoute("/courses/1/exams");
     await openEditor();
     const q1 = await screen.findByRole("region", { name: "שאלה 1" });
-    const format = within(q1).getByRole("combobox", { name: "פורמט התוצאה" });
+    const format = within(q1).getByRole("combobox", { name: "פורמט התשובה" });
     expect(format).toBeDisabled();
     expect(format).toHaveValue("מספר");
     await userEvent.click(within(q1).getByRole("combobox", { name: "פותר אוטומטי" }));
@@ -149,7 +149,7 @@ describe("Exams page", () => {
     const calls = serveExams({ template: TEMPLATE, past_exam_count: 1 });
     renderRoute("/courses/1/exams");
     await openEditor();
-    await userEvent.click(await screen.findByRole("button", { name: "מחק תבנית" }));
+    await userEvent.click(await screen.findByRole("button", { name: "מחיקת התבנית" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
     await waitFor(() => expect(calls.deletes).toBe(1));
@@ -185,7 +185,7 @@ describe("Exams page", () => {
     const q1 = screen.getByRole("region", { name: "שאלה 1" });
     for (const input of within(q1).getAllByLabelText("נקודות")) await userEvent.clear(input);
     const q2 = screen.getByRole("region", { name: "שאלה 2" });
-    await userEvent.clear(within(q2).getByLabelText("מספר סעיפים לענות"));
+    await userEvent.clear(within(q2).getByLabelText("על כמה סעיפים עונים"));
     expect(await screen.findByText("תקרת הניקוד צריכה להיות גדולה מאפס.")).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("NaN");
   });
@@ -194,34 +194,34 @@ describe("Exams page", () => {
     const state: ExamTemplateState = { template: null, past_exam_count: 0 };
     const calls = serveExams(state);
     renderRoute("/courses/1/exams");
-    await userEvent.click(await screen.findByRole("button", { name: "צור תבנית ידנית" }));
+    await userEvent.click(await screen.findByRole("button", { name: "בניית תבנית ידנית" }));
     await userEvent.type(screen.getByLabelText("נושא"), "תכנון דינמי");
     await userEvent.type(screen.getByLabelText("מה הסעיף בודק"), "חישוב טבלת תרמיל");
     await retype(screen.getByLabelText("תקרת ניקוד"), "10");
-    await userEvent.click(screen.getByRole("button", { name: "שמור שינויים" }));
+    await userEvent.click(screen.getByRole("button", { name: "שמירת השינויים" }));
     await waitFor(() => expect(calls.puts).toHaveLength(1));
 
-    await userEvent.click(await screen.findByRole("button", { name: "מחק תבנית" }));
+    await userEvent.click(await screen.findByRole("button", { name: "מחיקת התבנית" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
     await waitFor(() => expect(calls.deletes).toBe(1));
-    expect(await screen.findByRole("button", { name: "צור תבנית ידנית" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "בניית תבנית ידנית" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "תבנית המבחן" })).toBeNull();
   });
 
   it("offers choose-k only with two parts, and drops it when a part goes", async () => {
     serveExams({ template: null, past_exam_count: 0 });
     renderRoute("/courses/1/exams");
-    await userEvent.click(await screen.findByRole("button", { name: "צור תבנית ידנית" }));
+    await userEvent.click(await screen.findByRole("button", { name: "בניית תבנית ידנית" }));
     const q1 = screen.getByRole("region", { name: "שאלה 1" });
     expect(within(q1).getByRole("radio", { name: "בחירה" })).toBeDisabled();
 
     await userEvent.click(within(q1).getByRole("button", { name: "הוספת סעיף" }));
     await userEvent.click(within(q1).getByRole("radio", { name: "בחירה" }));
-    expect(within(q1).getByLabelText("מספר סעיפים לענות")).toHaveValue("1");
+    expect(within(q1).getByLabelText("על כמה סעיפים עונים")).toHaveValue("1");
     await userEvent.click(within(q1).getByRole("button", { name: "הסרת סעיף 2" }));
     expect(within(q1).getByRole("radio", { name: "כל הסעיפים" })).toBeChecked();
-    expect(within(q1).queryByLabelText("מספר סעיפים לענות")).toBeNull();
+    expect(within(q1).queryByLabelText("על כמה סעיפים עונים")).toBeNull();
     expect(within(q1).getByRole("radio", { name: "בחירה" })).toBeDisabled();
   });
 });

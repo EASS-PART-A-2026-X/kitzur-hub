@@ -35,8 +35,8 @@ describe("Template extraction", () => {
     const calls = serveExams(state, jobs);
     renderRoute("/courses/1/exams");
 
-    await userEvent.click(await screen.findByRole("button", { name: "ערוך תבנית" }));
-    await userEvent.click(await screen.findByRole("button", { name: "חלץ מחדש ממבחני עבר" }));
+    await userEvent.click(await screen.findByRole("button", { name: "עריכת התבנית" }));
+    await userEvent.click(await screen.findByRole("button", { name: "חילוץ מחדש ממבחני העבר" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/החילוץ יחליף את התבנית הנוכחית/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "חילוץ מחדש" }));
@@ -62,7 +62,7 @@ describe("Template extraction", () => {
     expect(stream.readyState).toBe(FakeEventSource.CLOSED);
     await waitFor(() => expect(screen.queryByTestId("job-progress")).toBeNull());
     await waitFor(() => expect(calls.reads).toBeGreaterThan(readsBefore));
-    expect(await screen.findByText("טיוטה - ממתין לאישור")).toBeInTheDocument();
+    expect(await screen.findByText("טיוטה, מחכה לאישור")).toBeInTheDocument();
   });
 
   it("reconnects to a running extraction after a reload", async () => {
@@ -71,7 +71,7 @@ describe("Template extraction", () => {
     const stream = await openStream();
     stream.emit("materials_loaded", { exams: 2, newest_material_id: 3 });
     expect(await screen.findByText("נקראו שני מבחני עבר, מהחדש לישן...")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "צור תבנית ידנית" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "בניית תבנית ידנית" })).toBeDisabled();
   });
 
   it("explains that an extraction is already running", async () => {
@@ -83,10 +83,10 @@ describe("Template extraction", () => {
       ),
     );
     renderRoute("/courses/1/exams");
-    const button = await screen.findByRole("button", { name: "חלץ תבנית ממבחני עבר" });
+    const button = await screen.findByRole("button", { name: "חילוץ תבנית ממבחני העבר" });
     jobs.push(extractJob({ status: "running" }));
     await userEvent.click(button);
-    expect(await screen.findByText(/חילוץ קודם עדיין בעבודה/)).toBeInTheDocument();
+    expect(await screen.findByText(/החילוץ הקודם עוד רץ/)).toBeInTheDocument();
   });
 
   it("clears the busy notice once the running extraction finishes", async () => {
@@ -99,24 +99,24 @@ describe("Template extraction", () => {
       ),
     );
     renderRoute("/courses/1/exams");
-    const button = await screen.findByRole("button", { name: "חלץ תבנית ממבחני עבר" });
+    const button = await screen.findByRole("button", { name: "חילוץ תבנית ממבחני העבר" });
     jobs.push(extractJob({ status: "running" }));
     await userEvent.click(button);
-    expect(await screen.findByText(/חילוץ קודם עדיין בעבודה/)).toBeInTheDocument();
+    expect(await screen.findByText(/החילוץ הקודם עוד רץ/)).toBeInTheDocument();
 
     const stream = await openStream();
     state.template = { ...TEMPLATE, confirmed: false };
     jobs[0] = { ...jobs[0], status: "done", finished_at: "2026-12-15T12:00:00Z" };
     stream.emit("template_saved", { questions: 2, parts: 7, total_points: 65 });
-    expect(await screen.findByText("טיוטה - ממתין לאישור")).toBeInTheDocument();
-    expect(screen.queryByText(/חילוץ קודם עדיין בעבודה/)).toBeNull();
+    expect(await screen.findByText("טיוטה, מחכה לאישור")).toBeInTheDocument();
+    expect(screen.queryByText(/החילוץ הקודם עוד רץ/)).toBeNull();
   });
 
   it("does not refetch the template for an extraction that finished before the visit", async () => {
     const done = extractJob({ id: 20, status: "done", finished_at: "2026-12-14T09:00:00Z" });
     const calls = serveExams({ template: TEMPLATE, past_exam_count: 1 }, [done]);
     renderRoute("/courses/1/exams");
-    expect(await screen.findByText("מאושר לשימוש")).toBeInTheDocument();
+    expect(await screen.findByText("מאושרת")).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
     expect(calls.reads).toBe(1);
   });
@@ -129,7 +129,7 @@ describe("Template extraction", () => {
       ),
     );
     renderRoute("/courses/1/exams");
-    await userEvent.click(await screen.findByRole("button", { name: "חלץ תבנית ממבחני עבר" }));
+    await userEvent.click(await screen.findByRole("button", { name: "חילוץ תבנית ממבחני העבר" }));
     expect(
       await screen.findByText("שירות ה-AI לא זמין כרגע. נסו שוב מאוחר יותר."),
     ).toBeInTheDocument();
@@ -146,7 +146,7 @@ describe("Template extraction", () => {
     const failed = extractJob({ status: "failed", created_at: "2026-12-01T10:00:00Z" });
     serveExams({ template: TEMPLATE, past_exam_count: 1 }, [failed]);
     renderRoute("/courses/1/exams");
-    expect(await screen.findByText("מאושר לשימוש")).toBeInTheDocument();
+    expect(await screen.findByText("מאושרת")).toBeInTheDocument();
     expect(screen.queryByText(/החילוץ נכשל/)).toBeNull();
   });
 });

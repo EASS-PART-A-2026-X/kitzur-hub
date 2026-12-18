@@ -1,5 +1,6 @@
 /**
- * The app frame: where "/" lands, the course side column, course switching and the Desk actions.
+ * The app frame: the first-course start on "/", the course side column, course switching and the
+ * Desk actions.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -18,28 +19,11 @@ const OTHER: Course = { ...COURSE, id: 2, name: "אלגוריתמים 1", code: 
 /** The course side column. */
 const sideColumn = () => screen.findByRole("navigation", { name: "הקורס" });
 
-describe("Home redirect", () => {
-  it("opens the last visited course", async () => {
-    localStorage.setItem(STORAGE_KEYS.lastCourse, "2");
-    serveFrame({ courses: [COURSE, OTHER] });
-    const { router } = renderRoute("/");
-    expect(await screen.findByRole("heading", { level: 1, name: OTHER.name })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/courses/2");
-  });
-
-  it("falls back to the first course when the stored one is gone", async () => {
-    localStorage.setItem(STORAGE_KEYS.lastCourse, "9");
-    serveFrame({ courses: [COURSE, OTHER] });
-    const { router } = renderRoute("/");
-    expect(await screen.findByRole("heading", { level: 1, name: COURSE.name })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/courses/1");
-    expect(localStorage.getItem(STORAGE_KEYS.lastCourse)).toBe("1");
-  });
-
+describe("Home start", () => {
   it("shows the first-course start when there are no courses", async () => {
     serveFrame({ courses: [] });
     const { router } = renderRoute("/");
-    expect(await screen.findByText(/צרו קורס ראשון/)).toBeInTheDocument();
+    expect(await screen.findByText(/צרו את הקורס הראשון/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "קורס חדש" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
   });
@@ -52,11 +36,14 @@ describe("Home redirect", () => {
     );
     renderRoute("/");
     expect(await screen.findByRole("alert", {}, { timeout: 4000 })).toHaveTextContent(
-      "השרת לא זמין",
+      "אין חיבור לשרת",
     );
     up = true;
     await userEvent.click(screen.getByRole("button", { name: "נסו שוב" }));
-    expect(await screen.findByRole("heading", { level: 1, name: COURSE.name })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: new RegExp(COURSE.name) })).toHaveAttribute(
+      "href",
+      ROUTES.course(COURSE.id),
+    );
   });
 
   it("creates the first course and opens it", async () => {
@@ -141,7 +128,7 @@ describe("Course side column", () => {
     expect(lectures).toHaveAttribute("aria-current", "page");
     // The sidebar no longer lists the lectures themselves.
     expect(within(nav).queryByRole("link", { name: /תכנון דינמי/ })).not.toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "השולחן של הקורס" })).not.toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "סקירת הקורס" })).not.toHaveAttribute(
       "aria-current",
     );
   });
@@ -199,15 +186,15 @@ describe("Course side column", () => {
     const toggle = within(nav).getByRole("button", { name: "תפריט הקורס" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     const panel = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
-    expect(panel).not.toBeNull();
+    if (!panel) throw new Error("the menu toggle controls no panel");
     expect(panel).not.toHaveAttribute("data-open");
-    expect(within(panel as HTMLElement).getByRole("link", { name: "משימות" })).toBeInTheDocument();
+    // The course switcher and desk link stay outside the folded part.
+    expect(panel).not.toContainElement(within(nav).getByRole("link", { name: "סקירת הקורס" }));
+    expect(within(panel).getByRole("link", { name: "מצב המערכת" })).toBeInTheDocument();
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(panel).toHaveAttribute("data-open");
-    // The course switcher and desk link stay outside the folded part.
-    expect(panel).not.toContainElement(within(nav).getByRole("link", { name: "השולחן של הקורס" }));
-    await userEvent.click(within(panel as HTMLElement).getByRole("link", { name: "הרצאות" }));
+    await userEvent.click(within(panel).getByRole("link", { name: "הרצאות" }));
     expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -308,7 +295,7 @@ describe("Desk course actions", () => {
     await waitFor(() => expect(patched).toMatchObject({ name: "EASS" }));
   });
 
-  it("deletes the course after confirmation and opens the next one", async () => {
+  it("deletes the course after confirmation and returns to the Control Center", async () => {
     let courses = [COURSE, OTHER];
     serveFrame({ courses });
     server.use(
@@ -322,7 +309,11 @@ describe("Desk course actions", () => {
     await userEvent.click(await screen.findByRole("button", { name: "מחיקה" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
-    expect(await screen.findByRole("heading", { level: 1, name: OTHER.name })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/courses/2");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "מרכז הבקרה" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(ROUTES.home);
+    expect(await screen.findByRole("link", { name: new RegExp(OTHER.name) })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: new RegExp(COURSE.name) })).not.toBeInTheDocument();
   });
 });

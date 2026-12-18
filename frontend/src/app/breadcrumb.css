@@ -1,0 +1,32 @@
+/* Course breadcrumb above every course page but the desk. Logical properties only: the UI is RTL. */
+.kh-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-8);
+  margin-block-end: var(--kh-space-24);
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
+}
+
+.kh-breadcrumb-back {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-4);
+  min-inline-size: 0;
+  color: var(--kh-muted);
+  text-decoration: none;
+}
+
+.kh-breadcrumb-back:hover {
+  color: var(--kh-text);
+}
+
+.kh-breadcrumb-back:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+.kh-breadcrumb-current {
+  color: var(--kh-text);
+  white-space: nowrap;
+}

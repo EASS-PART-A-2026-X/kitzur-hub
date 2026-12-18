@@ -10,9 +10,9 @@ from pydantic_ai import Agent, ModelRetry, RunContext
 
 from app import exam_prompts
 from app.exam_shapes import public_leaves
-from app.offline import offline_model
+from app.mode import ModelPlan
 from app.offline_exam_drafts import offline_solve_args
-from app.settings import EXAM_SOLVE_MAX_TOKENS, build_model_settings, get_settings
+from app.settings import EXAM_SOLVE_MAX_TOKENS
 
 # Two retries: a missed target and a wrong answer shape are separate slips the model fixes in turn.
 SOLVE_RETRIES = 2
@@ -31,15 +31,15 @@ class SolveAgentDeps:
     on_retry: Callable[[str], None]
 
 
-_EXAM_MODEL = get_settings().resolved_exam_model()
+SOLVE_PLAN = ModelPlan(EXAM_SOLVE_MAX_TOKENS, offline_solve_args, exam=True)
 solve_agent = Agent(
-    offline_model(offline_solve_args, _EXAM_MODEL),
+    SOLVE_PLAN.model(),
     deps_type=SolveAgentDeps,
     output_type=SolvePartsDraft,
     instructions=exam_prompts.SOLVE_INSTRUCTIONS,
     retries=SOLVE_RETRIES,
     defer_model_check=True,
-    model_settings=build_model_settings(_EXAM_MODEL, EXAM_SOLVE_MAX_TOKENS),
+    model_settings=SOLVE_PLAN.model_settings(),
 )
 
 

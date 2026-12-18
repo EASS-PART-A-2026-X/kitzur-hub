@@ -102,6 +102,10 @@ export function useDeleteCourse(courseId: number) {
         list?.filter((course) => course.id !== courseId),
       );
     },
-    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.courses.list() }),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.courses.list() }),
+        client.invalidateQueries({ queryKey: queryKeys.courses.calendar(null) }),
+      ]),
   });
 }

@@ -13,18 +13,21 @@ import { ICON_SIZE } from "../config/constants";
 import { BookmarkletLink } from "./BookmarkletLink";
 
 /**
- * One numbered step: number, one-line title, a short note and a small picture of the action.
+ * One numbered step: number, when it is done, a one-line title, a short note and a small
+ * picture of the action.
  *
  * @param props Step number, texts and picture.
  * @returns The step card.
  */
 function Step({
   number,
+  phase,
   title,
   note,
   children,
 }: {
   number: number;
+  phase: string;
   title: string;
   note: string;
   children: ReactNode;
@@ -35,7 +38,10 @@ function Step({
         <span className="kh-step-num" aria-hidden>
           {number}
         </span>
-        <h2 className="kh-step-title">{title}</h2>
+        <div>
+          <p className="kh-step-phase">{phase}</p>
+          <h2 className="kh-step-title">{title}</h2>
+        </div>
       </div>
       <p className="kh-muted">{note}</p>
       <div className="kh-step-picture">{children}</div>
@@ -53,6 +59,7 @@ export function ZoomInstallSteps() {
   const steps = [
     {
       key: "drag",
+      phase: t("zoomImport.installPhase"),
       title: t("zoomImport.dragTitle"),
       note: t("zoomImport.dragNote"),
       picture: (
@@ -63,12 +70,12 @@ export function ZoomInstallSteps() {
             <IconBookmark size={ICON_SIZE.MENU} aria-hidden />
             <span>{t("zoomImport.bar")}</span>
           </div>
-          <p className="kh-small kh-muted">{t("zoomImport.barHint")}</p>
         </>
       ),
     },
     {
       key: "click",
+      phase: t("zoomImport.usePhase"),
       title: t("zoomImport.clickTitle"),
       note: t("zoomImport.clickNote"),
       picture: (
@@ -91,7 +98,13 @@ export function ZoomInstallSteps() {
   return (
     <ol className="kh-steps">
       {steps.map((step, index) => (
-        <Step key={step.key} number={index + 1} title={step.title} note={step.note}>
+        <Step
+          key={step.key}
+          number={index + 1}
+          phase={step.phase}
+          title={step.title}
+          note={step.note}
+        >
           {step.picture}
         </Step>
       ))}

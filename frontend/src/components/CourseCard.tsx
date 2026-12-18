@@ -1,0 +1,58 @@
+/**
+ * One course in the Control Center grid: name, code, semester, exam countdown and counts.
+ */
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
+import type { Course } from "../api/types";
+import { DEADLINE_SOON_DAYS, ROUTES } from "../config/constants";
+import { daysUntil } from "../lib/dates";
+import { dirOf } from "../lib/text";
+
+/**
+ * Render a course as a rounded card that opens its desk.
+ *
+ * @param props The course.
+ * @returns The card link.
+ */
+export function CourseCard({ course }: { course: Course }) {
+  const { t } = useTranslation();
+  return (
+    <Link to={ROUTES.course(course.id)} className="kh-course-card">
+      <span className="kh-course-card-facts kh-muted kh-small">
+        <bdi dir={dirOf(course.code)}>{course.code}</bdi>
+        <bdi dir={dirOf(course.semester)}>{course.semester}</bdi>
+      </span>
+      <span className="kh-course-card-name" dir={dirOf(course.name)}>
+        {course.name}
+      </span>
+      {course.exam_date && <ExamBadge examDate={course.exam_date} />}
+      <span className="kh-course-card-facts kh-small">
+        <span>{t("home.lectures", { count: course.lecture_count })}</span>
+        <span>{t("home.openTasks", { count: course.open_task_count })}</span>
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * The days left to a course exam, bright when it is close.
+ *
+ * @param props The exam date ("YYYY-MM-DD").
+ * @returns The badge.
+ */
+function ExamBadge({ examDate }: { examDate: string }) {
+  const { t } = useTranslation();
+  const days = daysUntil(examDate);
+  const soon = days >= 0 && days <= DEADLINE_SOON_DAYS;
+  return (
+    <span className="kh-course-card-exam" data-soon={soon || undefined}>
+      {days > 0 ? (
+        <>
+          <span className="kh-num">{days}</span> {t("desk.daysToExam", { count: days })}
+        </>
+      ) : (
+        t(days === 0 ? "desk.examToday" : "desk.examPassed")
+      )}
+    </span>
+  );
+}

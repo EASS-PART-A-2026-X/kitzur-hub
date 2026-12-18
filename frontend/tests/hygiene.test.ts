@@ -48,6 +48,11 @@ const DYNAMIC_LOCALE_PREFIXES: readonly string[] = [
   "lectureAnalysis.signals.",
   // Job progress request modes: `jobs.progress.request.${step.mode}`
   "jobs.progress.request.",
+  // AI modes, calendar day markers and weekday names: `aiMode.modes.${mode}`,
+  // `calendar.markers.${marker}`, `calendar.weekdays.${key}`
+  "aiMode.modes.",
+  "calendar.markers.",
+  "calendar.weekdays.",
   // Practice grading errors, answer types and final input hints
   "practice.gradingError.",
   "practice.types.",

@@ -1,0 +1,151 @@
+/* Control Center: the course card grid over the calendar of every course, and the AI mode
+   switch of the side column footer. Logical properties only: the UI is RTL. */
+.kh-home-head {
+  margin-block-end: var(--kh-space-28);
+}
+
+.kh-home-head p {
+  margin: 0;
+}
+
+.kh-home-title {
+  margin-block: 0 var(--kh-space-6);
+  font-size: var(--kh-font-32);
+  font-weight: 700;
+}
+
+.kh-home,
+.kh-home-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-16);
+}
+
+.kh-home {
+  gap: var(--kh-space-48);
+}
+
+.kh-home-block h2 {
+  margin: 0;
+}
+
+.kh-course-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--kh-course-card-min), 1fr));
+  gap: var(--kh-space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kh-course-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+  block-size: 100%;
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: var(--kh-space-18);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-raised);
+  border-radius: var(--kh-card-radius);
+  color: var(--kh-text);
+  text-decoration: none;
+}
+
+.kh-course-card:hover {
+  border-color: var(--kh-accent);
+}
+
+.kh-course-card:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+.kh-course-card-name {
+  font-size: var(--kh-font-18);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.kh-course-card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kh-space-12);
+}
+
+.kh-course-card-exam {
+  align-self: flex-start;
+  padding-block: var(--kh-space-2);
+  padding-inline: var(--kh-space-10);
+  border-radius: var(--kh-pill-radius);
+  background: var(--kh-accent-soft);
+  color: var(--kh-accent);
+  font-size: var(--kh-font-13);
+}
+
+.kh-course-card-exam[data-soon] {
+  background: var(--kh-error-soft);
+  color: var(--kh-error);
+}
+
+.kh-course-new {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  color: var(--kh-muted);
+  font-size: var(--kh-font-15);
+}
+
+.kh-course-new:hover {
+  color: var(--kh-accent);
+}
+
+.kh-ai-mode {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-10);
+  padding: var(--kh-space-8);
+  font-size: var(--kh-font-14);
+}
+
+.kh-ai-dot {
+  flex-shrink: 0;
+  inline-size: var(--kh-space-8);
+  block-size: var(--kh-space-8);
+  border-radius: 50%;
+  background: var(--kh-muted);
+}
+
+.kh-ai-mode[data-mode="live"] .kh-ai-dot {
+  background: var(--kh-ok);
+}
+
+.kh-ai-mode[data-mode="offline"] .kh-ai-dot {
+  background: var(--kh-accent);
+}
+
+.kh-ai-mode[data-down] .kh-ai-dot {
+  background: var(--kh-error);
+}
+
+.kh-ai-text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.kh-ai-label {
+  font-size: var(--kh-font-12);
+  color: var(--kh-muted);
+}
+
+.kh-ai-mode[data-mode="live"] .kh-ai-value {
+  color: var(--kh-ok);
+}
+
+.kh-ai-switch {
+  margin-inline-start: auto;
+  display: inline-flex;
+}

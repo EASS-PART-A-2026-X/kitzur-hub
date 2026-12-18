@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { HEALTH_STATUS } from "../src/api/generated";
 import type { JobsHealth, ServiceHealth } from "../src/api/types";
 import { RecoveryTimeline } from "../src/components/status/RecoveryTimeline";
+import { ROUTES } from "../src/config/constants";
 import { INCIDENT_STEP } from "../src/config/status";
 import { EMPTY_TIMELINE } from "../src/lib/incidents";
 import { apiUrl, server } from "./msw/server";
@@ -71,7 +72,14 @@ describe("Status page", () => {
     expect(await within(await tile(LABEL.ai)).findByText(LABEL.up)).toBeInTheDocument();
     expect(await within(await tile(LABEL.jobs)).findByText(LABEL.up)).toBeInTheDocument();
     expect(screen.getByText(/הכל שקט/)).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("הכל פועל");
+    expect(screen.getByRole("status")).toHaveTextContent("הכל עובד");
+  });
+
+  it("offers a clear way back home", async () => {
+    serveHealth();
+    renderRoute(STATUS_PATH);
+    const back = await screen.findByRole("link", { name: "חזרה לדף הבית" });
+    expect(back).toHaveAttribute("href", ROUTES.home);
   });
 
   it("shows the backend down, the rest unknown, and opens an incident", async () => {
@@ -81,7 +89,7 @@ describe("Status page", () => {
     expect(within(await tile(LABEL.ai)).getByText(LABEL.unknown)).toBeInTheDocument();
     expect(within(await tile(LABEL.jobs)).getByText(LABEL.unknown)).toBeInTheDocument();
     expect(await screen.findByText("השרת לא עונה")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("חלק מהמערכת לא זמין");
+    expect(screen.getByRole("status")).toHaveTextContent("חלק מהמערכת לא זמין כרגע");
   });
 
   it("shows the AI service down while the backend is up", async () => {
