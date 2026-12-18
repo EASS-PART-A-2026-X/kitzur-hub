@@ -46,7 +46,7 @@ const he = {
   },
   nav: {
     label: "הקורס",
-    desk: "סקירת הקורס",
+    desk: "דאשבורד הקורס",
     lectures: "הרצאות",
     addLecture: "הוספת הרצאה",
     importZoom: "ייבוא מ-Zoom",
@@ -59,11 +59,11 @@ const he = {
     collapse: "כיווץ התפריט",
     expand: "הרחבת התפריט",
     sections: {
-      ask: "שאלות על ההרצאות",
-      tasks: "משימות",
-      materials: "חומרי קורס",
+      ask: "יש לי שאלה",
       practice: "תרגול",
-      exams: "מבחנים לדוגמה",
+      exams: "הכנה למבחן",
+      tasks: "המשימות שלי",
+      materials: "חומרי הקורס",
     },
   },
   desk: {
@@ -228,6 +228,7 @@ const he = {
     imported_other: 'יובא: "{{title}}" ({{count}} קטעים)',
     empty: "עוד אין הרצאות בקורס. הוסיפו תמלול כדי להתחיל.",
     noDate: "ללא תאריך",
+    settingsLabel: "פעולות להרצאה {{title}}",
     edit: "עריכת הרצאה",
     saved: "ההרצאה נשמרה.",
     deleted: "ההרצאה נמחקה.",

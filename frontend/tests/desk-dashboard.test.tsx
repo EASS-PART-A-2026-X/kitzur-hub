@@ -70,7 +70,7 @@ describe("Course Dashboard", () => {
     expect(links.map((link) => link.getAttribute("href"))).toEqual(
       COURSE_SECTIONS.map((section) => ROUTES.section(COURSE.id, section)),
     );
-    expect(within(tools).getByRole("link", { name: "שאלות על ההרצאות" })).toBeInTheDocument();
+    expect(within(tools).getByRole("link", { name: "יש לי שאלה" })).toBeInTheDocument();
   });
 
   it("opens the course materials from the syllabus button", async () => {

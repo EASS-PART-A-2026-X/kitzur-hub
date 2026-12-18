@@ -121,7 +121,7 @@ type Language = (typeof SUPPORTED_LANGUAGES)[number];
 export const DEFAULT_LANGUAGE: Language = "he";
 
 /** Course sections linked from the side column, in display order. Each is a route under the course. */
-export const COURSE_SECTIONS = ["ask", "tasks", "materials", "practice", "exams"] as const;
+export const COURSE_SECTIONS = ["ask", "practice", "exams", "tasks", "materials"] as const;
 
 /** One section of a course. */
 export type CourseSection = (typeof COURSE_SECTIONS)[number];

@@ -6,14 +6,15 @@ import { useForm } from "@mantine/form";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { FieldLimits } from "../api/generated";
-import type { LectureDetail } from "../api/types";
+import type { Lecture } from "../api/types";
 import { useUpdateLecture } from "../hooks/useLectures";
 import { useNotify } from "../hooks/useNotify";
 import { useServerErrors } from "../hooks/useServerErrors";
 import { fromInput } from "../lib/dates";
 
 interface LectureFormModalProps {
-  lecture: LectureDetail;
+  /** The lecture list and the lecture page both open it, so it needs only these fields. */
+  lecture: Pick<Lecture, "id" | "title" | "held_on">;
   opened: boolean;
   onClose: () => void;
 }

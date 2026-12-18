@@ -47,14 +47,24 @@ function fileInput(dialog: HTMLElement): HTMLInputElement {
   return input;
 }
 
+/**
+ * Open the settings menu on a lecture card.
+ *
+ * @param title The lecture's title.
+ */
+async function openSettings(title: string) {
+  await userEvent.click(await screen.findByRole("button", { name: `פעולות להרצאה ${title}` }));
+  await screen.findByRole("menu");
+}
+
 describe("Lectures page", () => {
   it("shows each lecture as a numbered card that opens the lecture", async () => {
     serveFrame({ lectures: [SEVEN, EIGHT] });
     renderRoute(ROUTES.lectures(1));
     expect(await screen.findByRole("heading", { level: 1, name: "הרצאות" })).toBeInTheDocument();
-    const cards = within(await cardList()).getAllByRole("link");
+    const cards = within(await cardList()).getAllByRole("listitem");
     expect(cards).toHaveLength(2);
-    expect(cards[0]).toHaveAttribute("href", "/courses/1/lectures/7");
+    expect(within(cards[0]).getByRole("link")).toHaveAttribute("href", "/courses/1/lectures/7");
     expect(cards[0]).toHaveTextContent("01");
     expect(cards[0]).toHaveTextContent("03.11.2026");
     expect(cards[1]).toHaveTextContent("02");
@@ -151,5 +161,58 @@ describe("Lectures page", () => {
       new File(["# just a heading"], "a.md", { type: "text/plain" }),
     );
     expect(await within(dialog).findByText(/לא הצלחנו לקרוא את התוכן/)).toBeInTheDocument();
+  });
+
+  it("opens edit and delete from the card's settings gear without leaving the page", async () => {
+    serveFrame({ lectures: [SEVEN] });
+    renderRoute(ROUTES.lectures(1));
+    await openSettings(SEVEN.title);
+    expect(screen.getByRole("menuitem", { name: "עריכה" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "מחיקה" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "הרצאות" })).toBeInTheDocument();
+  });
+
+  it("edits a lecture from its card", async () => {
+    let sent: unknown = null;
+    serveFrame({ lectures: [SEVEN] });
+    server.use(
+      http.patch(apiUrl("/lectures/7"), async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ ...SEVEN, title: "שיעור 7" });
+      }),
+    );
+    renderRoute(ROUTES.lectures(1));
+    await openSettings(SEVEN.title);
+    await userEvent.click(screen.getByRole("menuitem", { name: "עריכה" }));
+    const dialog = await screen.findByRole("dialog", { name: "עריכת הרצאה" });
+    const title = within(dialog).getByRole("textbox", { name: /כותרת/ });
+    expect(title).toHaveValue(SEVEN.title);
+    await userEvent.clear(title);
+    await userEvent.type(title, "שיעור 7");
+    await userEvent.click(within(dialog).getByRole("button", { name: "שמירה" }));
+    expect(await screen.findByText("ההרצאה נשמרה.")).toBeInTheDocument();
+    expect(sent).toEqual({ title: "שיעור 7", held_on: SEVEN.held_on });
+  });
+
+  it("deletes a lecture from its card after confirming", async () => {
+    let lectures: Lecture[] = [SEVEN, EIGHT];
+    serveFrame();
+    server.use(
+      http.get(apiUrl("/courses/1/lectures"), () => HttpResponse.json(lectures)),
+      http.delete(apiUrl("/lectures/7"), () => {
+        lectures = [EIGHT];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderRoute(ROUTES.lectures(1));
+    await openSettings(SEVEN.title);
+    await userEvent.click(screen.getByRole("menuitem", { name: "מחיקה" }));
+    const dialog = await screen.findByRole("dialog", { name: "מחיקת הרצאה" });
+    expect(dialog).toHaveTextContent(SEVEN.title);
+    await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
+    expect(await screen.findByText("ההרצאה נמחקה.")).toBeInTheDocument();
+    const list = await cardList();
+    await expect.poll(() => within(list).queryByText(SEVEN.title)).toBeNull();
+    expect(within(list).getByText(EIGHT.title)).toBeInTheDocument();
   });
 });

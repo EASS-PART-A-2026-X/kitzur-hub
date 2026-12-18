@@ -24,7 +24,7 @@ async function taskInProgress(page: Page) {
   await page.getByLabel(/קוד קורס/).fill("E2E");
   await page.getByLabel(/סמסטר/).fill("2027A");
   await page.getByRole("button", { name: "יצירה" }).click();
-  await side.getByRole("link", { name: "משימות" }).click();
+  await side.getByRole("link", { name: "המשימות שלי" }).click();
   await page.getByRole("button", { name: "משימה חדשה" }).click();
   await page.getByLabel(/כותרת/).fill(TASK_TITLE);
   await page.getByRole("button", { name: "יצירה" }).click();
@@ -158,7 +158,7 @@ test("a hand-built exam template saves, confirms and fits a phone screen", async
   await page.goto(`/courses/${id}`);
   await page
     .getByRole("navigation", { name: "הקורס" })
-    .getByRole("link", { name: "מבחנים לדוגמה" })
+    .getByRole("link", { name: "הכנה למבחן" })
     .click();
   await expect(page).toHaveURL(`/courses/${id}/exams`);
 
@@ -218,7 +218,7 @@ test("the course radar renders Frank Ruhl quotes and LTR timestamps", async ({ p
   const side = page.getByRole("navigation", { name: "הקורס" });
   await page.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
-  await side.getByRole("link", { name: "מבחנים לדוגמה" }).click();
+  await side.getByRole("link", { name: "הכנה למבחן" }).click();
   const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
   const quote = radar.locator(".kh-quote").first();
   await expect(quote).toHaveCSS("font-family", /Frank Ruhl Libre/);
@@ -282,8 +282,8 @@ test("on a wide screen the page fills the width next to the course column", asyn
   expect(main.width).toBeGreaterThan(OLD_PAGE_MAX_PX);
   // RTL: the panel's right edge meets the column's left edge.
   expect(side.x - (main.x + main.width)).toBeLessThan(side.width);
-  // The scope picker and the send button share one short row instead of the full panel width.
-  expect(form.width).toBeLessThan(FORM_MAX_PX);
+  // The composer stays centered and capped to the narrow column width instead of stretching full width.
+  expect(form.width).toBeLessThanOrEqual(FORM_MAX_PX);
 });
 
 test("the course dashboard shows its tools and lectures, and a sub-page leads back to it", async ({
@@ -312,8 +312,8 @@ test("the course dashboard shows its tools and lectures, and a sub-page leads ba
   await breadcrumb.getByRole("link").click();
   await expect(page).toHaveURL(/\/courses\/1$/);
 
-  await tools.getByRole("link", { name: "משימות" }).click();
-  await expect(breadcrumb.getByText("משימות")).toHaveAttribute("aria-current", "page");
+  await tools.getByRole("link", { name: "המשימות שלי" }).click();
+  await expect(breadcrumb.getByText("המשימות שלי")).toHaveAttribute("aria-current", "page");
   await breadcrumb.getByRole("link").click();
   await expect(breadcrumb).toHaveCount(0);
   await expect(main.getByRole("link", { name: "סילבוס" })).toBeVisible();

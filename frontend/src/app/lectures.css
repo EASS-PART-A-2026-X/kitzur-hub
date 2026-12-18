@@ -8,7 +8,9 @@
   gap: var(--kh-space-16);
 }
 
+/* Positioned so the title link's stretched ::after covers the whole card. */
 .kh-lecture-card {
+  position: relative;
   block-size: 100%;
   display: flex;
   flex-direction: column;
@@ -18,26 +20,56 @@
   border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-flashcard-radius);
   color: var(--kh-text);
-  text-decoration: none;
   box-sizing: border-box;
+  transition:
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    background-color var(--kh-duration-fast) var(--kh-ease-out),
+    transform var(--kh-duration-fast) var(--kh-ease-out);
 }
 
 .kh-lecture-card:hover {
   border-color: var(--kh-accent);
+  transform: translateY(calc(-1 * var(--kh-space-2)));
 }
 
-.kh-lecture-card:focus-visible {
+.kh-lecture-card:has(.kh-lecture-card-link:focus-visible) {
   outline: var(--kh-border-2) solid var(--kh-accent);
   outline-offset: var(--kh-border-2);
 }
 
-.kh-lecture-card-num {
-  color: var(--kh-accent);
+.kh-lecture-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kh-space-8);
 }
 
-.kh-lecture-card-title {
+.kh-lecture-card-link {
   font-size: var(--kh-font-17);
   font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The card outline shows focus instead. */
+.kh-lecture-card-link:focus-visible {
+  outline: none;
+}
+
+.kh-lecture-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+/* Positioned and later in the DOM than the link, so it paints above the stretched link. */
+.kh-lecture-card-gear {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.kh-lecture-card-num {
+  color: var(--kh-accent);
 }
 
 /* Pushed to the card's foot so dates line up across a row of cards with different title lengths. */
@@ -45,4 +77,10 @@
   margin-block-start: auto;
   font-size: var(--kh-font-13);
   color: var(--kh-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-lecture-card {
+    transition: none;
+  }
 }

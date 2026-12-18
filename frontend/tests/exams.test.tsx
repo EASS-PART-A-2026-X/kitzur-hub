@@ -50,7 +50,7 @@ describe("Exams page", () => {
     serveExams({ template: null, past_exam_count: 0 });
     renderRoute("/courses/1");
     const side = await screen.findByRole("navigation", { name: "הקורס" });
-    expect(within(side).getByRole("link", { name: "מבחנים לדוגמה" })).toHaveAttribute(
+    expect(within(side).getByRole("link", { name: "הכנה למבחן" })).toHaveAttribute(
       "href",
       "/courses/1/exams",
     );

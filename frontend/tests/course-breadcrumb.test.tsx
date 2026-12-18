@@ -19,7 +19,7 @@ describe("Course breadcrumb", () => {
     serveFrame();
     const { router } = renderRoute(ROUTES.section(COURSE.id, "tasks"));
     const trail = await breadcrumb();
-    expect(within(trail).getByText("משימות")).toHaveAttribute("aria-current", "page");
+    expect(within(trail).getByText("המשימות שלי")).toHaveAttribute("aria-current", "page");
     const back = within(trail).getByRole("link", { name: COURSE.name });
     expect(back).toHaveAttribute("href", ROUTES.course(COURSE.id));
     expect(back).toHaveAttribute("title", "חזרה לקורס");

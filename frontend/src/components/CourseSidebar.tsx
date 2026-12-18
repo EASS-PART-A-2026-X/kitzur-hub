@@ -1,6 +1,6 @@
 /**
  * Course side column: centered logo, clickable "my courses", course switcher, desk and lectures
- * links, section links, and the shared footer (Zoom import, AI mode, status, theme switch).
+ * links, grouped section links, and the shared footer (Zoom import, AI mode, status, theme switch).
  * On desktop it collapses to an icon rail; on phones everything below the desk folds behind a toggle.
  */
 import { Tooltip } from "@mantine/core";
@@ -18,12 +18,12 @@ import {
   IconMessageQuestion,
   IconPresentation,
 } from "@tabler/icons-react";
-import { useEffect, useId } from "react";
+import { Fragment, useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router";
 import type { Course } from "../api/types";
-import { COURSE_SECTIONS, type CourseSection, ICON_SIZE, ROUTES } from "../config/constants";
-import { RAIL_MEDIA_QUERY, RAIL_TOOLTIP_POSITION } from "../config/shell";
+import { type CourseSection, ICON_SIZE, ROUTES } from "../config/constants";
+import { RAIL_MEDIA_QUERY, RAIL_TOOLTIP_POSITION, SIDEBAR_SECTION_GROUPS } from "../config/shell";
 import { useSidebarCollapsed } from "../hooks/useLocalMemory";
 import { SidebarFoot } from "./SidebarFoot";
 import { CourseSwitcher } from "./sidebar/CourseSwitcher";
@@ -110,25 +110,33 @@ export function CourseSidebar({ course, courses }: CourseSidebarProps) {
         <IconChevronDown size={ICON_SIZE.MENU} aria-hidden />
       </button>
 
-      {/* On phones the section links fold behind the toggle above, so the page is not pushed down. */}
+      {/* On phones the section links fold behind the toggle above, so the page is not pushed down.
+          The inner wrapper is the grid row that animates open; on desktop both add no box. */}
       <div id={menuId} className="kh-side-more" data-open={menuOpen || undefined}>
-        <SideLink
-          to={ROUTES.lectures(course.id)}
-          icon={IconPresentation}
-          label={t("nav.lectures")}
-          collapsed={rail}
-        />
-        {COURSE_SECTIONS.map((section) => (
+        <div className="kh-side-more-inner">
           <SideLink
-            key={section}
-            to={ROUTES.section(course.id, section)}
-            icon={SECTION_ICONS[section]}
-            label={t(`nav.sections.${section}`)}
+            to={ROUTES.lectures(course.id)}
+            icon={IconPresentation}
+            label={t("nav.lectures")}
             collapsed={rail}
           />
-        ))}
+          {SIDEBAR_SECTION_GROUPS.map((group, index) => (
+            <Fragment key={group.join()}>
+              {index > 0 && <hr className="kh-side-divider" />}
+              {group.map((section) => (
+                <SideLink
+                  key={section}
+                  to={ROUTES.section(course.id, section)}
+                  icon={SECTION_ICONS[section]}
+                  label={t(`nav.sections.${section}`)}
+                  collapsed={rail}
+                />
+              ))}
+            </Fragment>
+          ))}
 
-        <SidebarFoot collapsed={rail} />
+          <SidebarFoot collapsed={rail} />
+        </div>
       </div>
     </nav>
   );

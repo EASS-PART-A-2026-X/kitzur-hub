@@ -4,15 +4,17 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JobEventTypeValues } from "../src/api/generated";
 import type { AskJob, AskLectureResult } from "../src/api/types";
+import { AskWorkspace } from "../src/components/AskWorkspace";
 import { PROGRESS_EVENTS, TERMINAL_EVENTS } from "../src/hooks/useJobEvents";
 import { FakeEventSource } from "./fakeEventSource";
 import { LECTURE } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
-import { renderRoute } from "./render";
+import { renderRoute, renderWithProviders } from "./render";
 
 /**
  * Build an ask_lecture job.
@@ -83,10 +85,10 @@ describe("Ask page", () => {
     renderRoute("/courses/1/ask");
     expect(await screen.findByText(/עוד לא נשאלו שאלות/)).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "הקורס" });
-    const sections = within(nav).getAllByRole("link", { name: /שאלו|משימות|חומרי|תרגול/ });
-    expect(sections[0]).toHaveTextContent("שאלות על ההרצאות");
+    const sections = within(nav).getAllByRole("link", { name: /שאלה|משימות|חומרי|תרגול/ });
+    expect(sections[0]).toHaveTextContent("יש לי שאלה");
     expect(sections[0]).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("heading", { level: 1, name: "שאלות על ההרצאות" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "יש לי שאלה" })).toBeInTheDocument();
     expect(submitButton()).toBeDisabled();
     expect(FakeEventSource.instances).toHaveLength(0);
   });
@@ -313,6 +315,31 @@ describe("Ask page", () => {
     await waitFor(() =>
       expect(screen.getByRole("combobox", { name: "איפה לחפש" })).toHaveValue(LECTURE.title),
     );
+    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "שאלה{Enter}");
+    await waitFor(() => expect(sent).toEqual({ question: "שאלה", lecture_id: 5 }));
+  });
+
+  it("locks a fixed lecture: no scope picker, only that lecture's questions", async () => {
+    let sent: unknown = null;
+    server.use(
+      http.get(apiUrl("/jobs"), () =>
+        HttpResponse.json([
+          job({ id: 8, input: { question: "על ההרצאה", lecture_id: 5 } }),
+          job({ id: 7, input: { question: "על כל הקורס", lecture_id: null } }),
+        ]),
+      ),
+      http.post(apiUrl("/courses/1/ask"), async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ detail: "full" }, { status: 429 });
+      }),
+    );
+    const router = createMemoryRouter([
+      { path: "/", element: <AskWorkspace courseId={1} lectures={[LECTURE]} fixedLectureId={5} /> },
+    ]);
+    renderWithProviders(<RouterProvider router={router} />);
+    expect(await screen.findByText("על ההרצאה")).toBeInTheDocument();
+    expect(screen.queryByText("על כל הקורס")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "איפה לחפש" })).not.toBeInTheDocument();
     await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "שאלה{Enter}");
     await waitFor(() => expect(sent).toEqual({ question: "שאלה", lecture_id: 5 }));
   });

@@ -110,6 +110,9 @@
   font-size: var(--kh-font-14);
   color: var(--kh-muted);
   text-align: start;
+  transition:
+    background-color var(--kh-duration-fast) var(--kh-ease-out),
+    color var(--kh-duration-fast) var(--kh-ease-out);
 }
 
 .kh-side .kh-side-item {
@@ -144,9 +147,19 @@
   outline-offset: var(--kh-border-2);
 }
 
-/* Only phones fold the lecture list and sections; elsewhere the wrapper adds no box. */
-.kh-side-more {
+/* Only phones fold the lecture list and sections; elsewhere the wrappers add no box. */
+.kh-side-more,
+.kh-side-more-inner {
   display: contents;
+}
+
+/* Thin line between the sidebar link groups; it spans the rail too, so it reads in both widths. */
+.kh-side-divider {
+  inline-size: 100%;
+  margin-block: var(--kh-space-8);
+  margin-inline: 0;
+  border: 0;
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
 }
 
 .kh-side .kh-side-toggle {
@@ -158,6 +171,14 @@
   font: inherit;
   font-size: var(--kh-font-14);
   cursor: pointer;
+}
+
+.kh-side-toggle svg {
+  transition: transform var(--kh-duration-med) var(--kh-ease-out);
+}
+
+.kh-side-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 
 .kh-side .kh-side-link[aria-current="page"] {
@@ -217,15 +238,44 @@
     margin-block-end: 0;
   }
 
-  .kh-side-more:not([data-open]) {
-    display: none;
+  /* The fold animates a grid row from 0fr to 1fr, which needs no measured height. Closed, the
+     negative margin cancels the column gap so the toggle keeps its old spacing, and the hidden
+     visibility (switched after the fade) keeps the links out of the tab order. */
+  .kh-side-more {
+    display: grid;
+    grid-template-rows: 0fr;
+    margin-block-start: calc(-1 * var(--kh-space-8));
+    transition:
+      grid-template-rows var(--kh-duration-med) var(--kh-ease-out),
+      margin-block-start var(--kh-duration-med) var(--kh-ease-out),
+      padding-block-start var(--kh-duration-med) var(--kh-ease-out);
   }
 
   .kh-side-more[data-open] {
+    grid-template-rows: 1fr;
+    margin-block-start: 0;
+    padding-block-start: var(--kh-space-10);
+  }
+
+  .kh-side-more-inner {
     display: flex;
     flex-direction: column;
     gap: var(--kh-space-2);
-    padding-block-start: var(--kh-space-10);
+    min-block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity var(--kh-duration-med) var(--kh-ease-out),
+      visibility 0s linear var(--kh-duration-med);
+  }
+
+  .kh-side-more[data-open] .kh-side-more-inner {
+    visibility: visible;
+    opacity: 1;
+    transition:
+      opacity var(--kh-duration-med) var(--kh-ease-out),
+      visibility 0s;
   }
 
   .kh-side-foot,

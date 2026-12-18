@@ -39,7 +39,7 @@ async function expectNoPhoneOverflow(page: Page) {
 
 test("the exams page radar filters by topic and opens the lecture moment", async ({ page }) => {
   await page.setViewportSize(DESKTOP);
-  await openAlgorithmsSection(page, "מבחנים לדוגמה");
+  await openAlgorithmsSection(page, "הכנה למבחן");
   await expect(page).toHaveURL(/\/courses\/\d+\/exams$/);
 
   const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
