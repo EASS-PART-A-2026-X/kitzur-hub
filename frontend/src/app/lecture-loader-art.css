@@ -1,0 +1,164 @@
+/* Lecture loader lane art for the tasks and cards lanes: a page being read and a deck being dealt.
+   Shares the loader's tokens; all motion sits in the media query. */
+
+/* Tasks: a page of lines with a reading band. */
+.kh-readpage {
+  position: relative;
+  inline-size: var(--kh-readpage-inline);
+  block-size: var(--kh-readpage-block);
+  display: grid;
+  align-content: start;
+  gap: var(--kh-space-6);
+  padding: var(--kh-space-8) var(--kh-space-6);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  background: var(--kh-ground);
+  overflow: hidden;
+}
+
+.kh-readpage-line {
+  display: block;
+  block-size: var(--kh-border-3);
+  border-radius: var(--kh-border-2);
+  background: var(--kh-line);
+}
+
+.kh-readpage-line[data-hit="true"] {
+  background: var(--kh-ok);
+}
+
+.kh-readpage-line-90 {
+  inline-size: 90%;
+}
+
+.kh-readpage-line-85 {
+  inline-size: 85%;
+}
+
+.kh-readpage-line-80 {
+  inline-size: 80%;
+}
+
+.kh-readpage-line-70 {
+  inline-size: 70%;
+}
+
+.kh-readpage-line-60 {
+  inline-size: 60%;
+}
+
+.kh-readpage-line-50 {
+  inline-size: 50%;
+}
+
+.kh-readpage-read {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  block-size: var(--kh-readpage-read);
+  background: var(--kh-scope-faint);
+}
+
+/* Cards: a deck of three, the top one deals while cards are written. */
+.kh-deck {
+  position: relative;
+  inline-size: var(--kh-deck-inline);
+  block-size: var(--kh-deck-block);
+}
+
+.kh-deck-card {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: var(--kh-deck-card-inline);
+  block-size: var(--kh-deck-card-block);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  background: var(--kh-ground);
+}
+
+.kh-deck-card:nth-child(1) {
+  transform: translate(var(--kh-space-2), var(--kh-space-4)) rotate(-8deg);
+}
+
+.kh-deck-card:nth-child(2) {
+  transform: translate(var(--kh-space-6), var(--kh-space-2)) rotate(-2deg);
+}
+
+.kh-deck-card:nth-child(3) {
+  transform: translate(var(--kh-space-12), var(--kh-space-2)) rotate(5deg);
+}
+
+.kh-deck[data-status="active"] .kh-deck-card:nth-child(3),
+.kh-deck[data-status="done"] .kh-deck-card:nth-child(3) {
+  border-color: var(--kh-accent);
+}
+
+.kh-minis {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kh-space-8);
+}
+
+.kh-mini {
+  inline-size: var(--kh-mini-inline);
+  block-size: var(--kh-mini-block);
+  border: var(--kh-border-1) solid var(--kh-scope-line);
+  border-radius: var(--kh-radius);
+  background: var(--kh-accent-soft);
+}
+
+.kh-deps {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kh-space-12);
+  font-size: var(--kh-font-13);
+  color: var(--kh-muted);
+}
+
+.kh-dep {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kh-space-6);
+}
+
+.kh-dep::before {
+  content: "";
+  inline-size: var(--kh-dep-dot);
+  block-size: var(--kh-dep-dot);
+  border-radius: 50%;
+  background: var(--kh-strip-candidate);
+}
+
+.kh-dep[data-done="true"]::before {
+  background: var(--kh-ok);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kh-readpage-read {
+    animation: kh-ll-read 2.2s ease-in-out infinite;
+  }
+
+  .kh-deck[data-status="active"] .kh-deck-card:nth-child(3) {
+    animation: kh-ll-deal 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes kh-ll-read {
+  from {
+    transform: translateY(calc(-1 * var(--kh-readpage-read)));
+  }
+  to {
+    transform: translateY(var(--kh-readpage-block));
+  }
+}
+
+@keyframes kh-ll-deal {
+  50% {
+    transform: translate(var(--kh-space-6), calc(-1 * var(--kh-space-4))) rotate(12deg);
+  }
+}

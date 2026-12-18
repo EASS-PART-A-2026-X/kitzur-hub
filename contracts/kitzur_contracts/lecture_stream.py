@@ -1,19 +1,23 @@
 """The backend to AI service HTTP contract of the lecture analysis pipeline (stage 3.10a)."""
 
 from datetime import date
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
-from kitzur_contracts import messages
 from kitzur_contracts.ai_stream import Failed, Progress, Started, ValidatorRetry
 from kitzur_contracts.enums import SpeakerRole
 from kitzur_contracts.lecture_analysis import (
-    LectureSummaryDraft,
     LectureTasksDraft,
     PracticeCardsDraft,
     RadarClassifyDraft,
     RadarHitDraft,
+)
+from kitzur_contracts.lecture_summary import (
+    CardSummarySection,
+    ChunkSectionsDraft,
+    SummaryOverviewDraft,
+    SummarySectionDraft,
 )
 from kitzur_contracts.limits import (
     COURSE_NAME_MAX,
@@ -24,7 +28,7 @@ from kitzur_contracts.limits import (
     RADAR_WINDOW_SEGMENTS_MAX,
     SEGMENT_TEXT_MAX,
     SEGMENT_TIME_MAX,
-    SUMMARY_CHUNK_MAX,
+    SUMMARY_SECTIONS_MAX,
 )
 from kitzur_contracts.stimuli import FORBID
 
@@ -79,41 +83,26 @@ RadarStreamEvent = Annotated[
 
 
 class LectureSummaryRequest(BaseModel):
-    """Either transcript segments to summarize, or chunk summaries to merge into one summary."""
+    """One transcript chunk to turn into summary sections."""
 
     model_config = FORBID
 
     course_name: str = Field(min_length=1, max_length=COURSE_NAME_MAX)
     lecture_title: str = Field(min_length=1, max_length=LECTURE_TITLE_MAX)
     segments: list[TranscriptSegmentInput] = Field(
-        default_factory=list, max_length=LECTURE_CHUNK_SEGMENTS_MAX
+        min_length=1, max_length=LECTURE_CHUNK_SEGMENTS_MAX
     )
-    chunk_summaries: list[LectureSummaryDraft] = Field(
-        default_factory=list, max_length=SUMMARY_CHUNK_MAX
-    )
-
-    @model_validator(mode="after")
-    def check_one_mode(self) -> Self:
-        """Require exactly one of ``segments`` or ``chunk_summaries``.
-
-        Returns:
-            The validated request.
-
-        Raises:
-            ValueError: Both fields are empty or both are populated.
-        """
-        if bool(self.segments) == bool(self.chunk_summaries):
-            raise ValueError(messages.SUMMARY_REQUEST_MODE)
-        return self
+    # The chunk's share of the lecture's sections, so every part of a long lecture keeps its topics.
+    max_sections: int = Field(ge=1, le=SUMMARY_SECTIONS_MAX)
 
 
 class LectureSummaryResult(BaseModel):
-    """The validated lecture summary draft. Always the last event of a successful stream."""
+    """The chunk's validated sections. Always the last event of a successful stream."""
 
     model_config = FORBID
 
     type: Literal["result"] = "result"
-    summary: LectureSummaryDraft
+    sections: ChunkSectionsDraft
 
 
 LectureSummaryStreamEvent = Annotated[
@@ -122,14 +111,41 @@ LectureSummaryStreamEvent = Annotated[
 ]
 
 
-class PracticeCardsRequest(BaseModel):
-    """Lecture summary, excerpts, and radar hits used to generate 3 to 5 grounded practice cards."""
+class SummaryOverviewRequest(BaseModel):
+    """All of a lecture's sections, for one overview paragraph and glossary."""
 
     model_config = FORBID
 
     course_name: str = Field(min_length=1, max_length=COURSE_NAME_MAX)
     lecture_title: str = Field(min_length=1, max_length=LECTURE_TITLE_MAX)
-    summary: LectureSummaryDraft
+    sections: list[SummarySectionDraft] = Field(min_length=1, max_length=SUMMARY_SECTIONS_MAX)
+
+
+class SummaryOverviewResult(BaseModel):
+    """The validated overview and glossary. Always the last event of a successful stream."""
+
+    model_config = FORBID
+
+    type: Literal["result"] = "result"
+    overview: SummaryOverviewDraft
+
+
+SummaryOverviewStreamEvent = Annotated[
+    Started | Progress | ValidatorRetry | SummaryOverviewResult | Failed,
+    Field(discriminator="type"),
+]
+
+
+class PracticeCardsRequest(BaseModel):
+    """Section gists, excerpts and radar hits used to write grounded practice cards."""
+
+    model_config = FORBID
+
+    course_name: str = Field(min_length=1, max_length=COURSE_NAME_MAX)
+    lecture_title: str = Field(min_length=1, max_length=LECTURE_TITLE_MAX)
+    sections: list[CardSummarySection] = Field(
+        default_factory=list, max_length=SUMMARY_SECTIONS_MAX
+    )
     segments: list[TranscriptSegmentInput] = Field(
         min_length=1, max_length=LECTURE_CHUNK_SEGMENTS_MAX
     )

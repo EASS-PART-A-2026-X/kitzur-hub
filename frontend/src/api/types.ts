@@ -21,8 +21,13 @@ export type Lecture = Schemas["LecturePublic"];
 export type LectureDetail = Schemas["LectureDetail"];
 export type LectureUpdate = Schemas["LectureUpdate"];
 export type Segment = Schemas["Segment"];
+export type LinkImportReason = Schemas["LinkImportReason"];
 export type LectureAnalysis = Schemas["LectureAnalysisPublic"];
 export type LectureSummary = Schemas["LectureSummaryPublic"];
+export type SummarySection = Schemas["SummarySection"];
+export type SummaryExample = Schemas["SummaryExample"];
+export type SummaryFlow = Schemas["SummaryFlow"];
+export type GlossaryTerm = Schemas["GlossaryTerm"];
 export type RadarHit = Schemas["RadarHitPublic"];
 
 export type Material = Schemas["MaterialPublic"];

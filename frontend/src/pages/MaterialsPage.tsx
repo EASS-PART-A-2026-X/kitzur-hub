@@ -25,7 +25,7 @@ import {
   useUploadMaterial,
 } from "../hooks/useMaterials";
 import { useNotify } from "../hooks/useNotify";
-import { useUploadQueue } from "../hooks/useUploadQueue";
+import { fileName, useUploadQueue } from "../hooks/useUploadQueue";
 import { isMaterialKind } from "../lib/guards";
 
 /** No past exam date chosen. */
@@ -49,7 +49,7 @@ export function MaterialsPage() {
   const remove = useDeleteMaterial(course.id);
   const fields = { kind, ...(pastExam ? date : NO_DATE) };
   // Each drop binds the kind, year and term selected at that moment; the queue keeps that closure per drop.
-  const queue = useUploadQueue((file: File) => upload.mutateAsync({ file, fields }));
+  const queue = useUploadQueue((file: File) => upload.mutateAsync({ file, fields }), fileName);
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Material | null>(null);
   const [dating, setDating] = useState<Material | null>(null);

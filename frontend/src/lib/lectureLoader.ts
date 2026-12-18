@@ -1,118 +1,89 @@
 /**
- * Pure state derivation for the lecture analysis liquid-wave loader.
- * Turns stored measured job events into the 4 pipeline steps and per-chunk liquid vessels.
+ * Pure state derivation for the lecture analysis loader: one lane per step that runs at once.
+ * Radar, summary and tasks start together; cards start once the radar and the sections are in.
  */
 import { ANSWER_MODE, JOB_EVENT_TYPE } from "../api/generated";
-import {
-  LIQUID_LOADER,
-  LOADER_STAGE,
-  LOADER_STATUS,
-  type LoaderStage,
-  type LoaderStatus,
-} from "../config/constants";
+import { LOADER_STATUS, type LoaderStatus } from "../config/constants";
 import type { JobProgress, JobStep } from "../hooks/useJobEvents";
 
-/** State of one chunk vessel in the summary grid. */
-interface ChunkVesselState {
+/** One summary chunk vessel, labelled by where its part of the lecture starts. */
+export interface ChunkVessel {
   /** 1-based chunk index. */
   index: number;
+  /** Start of the chunk in seconds, or null when the plan event did not carry it. */
+  startSec: number | null;
   status: LoaderStatus;
-  /** Real streamed characters for this chunk (while active or after finishing). */
-  chars: number;
-  /** Visual fill ratio in [0, 1], driven monotonically by real chars_received or completion. */
-  fillRatio: number;
 }
 
-/** State of one of the four user-facing pipeline stages. */
-interface StageProgressState {
-  stage: LoaderStage;
+/** The radar lane: the regex candidates as ticks, then the confirmed hints. */
+interface RadarLane {
   status: LoaderStatus;
-  /** Latest real streamed character count during this stage. */
-  chars: number;
+  /** Where each candidate moment sits in the lecture, from 0 to 1. */
+  candidateMarks: number[];
+  /** Where each confirmed exam hint sits in the lecture, from 0 to 1. */
+  hitMarks: number[];
+  candidates: number | null;
+  hits: number | null;
+}
+
+/** The summary lane: one vessel per chunk, then the overview and glossary call. */
+interface SummaryLane {
+  status: LoaderStatus;
+  chunks: ChunkVessel[];
+  done: number;
+  /** True once every chunk is written and the overview call is the one left. */
+  writingOverview: boolean;
+  sections: number | null;
+  terms: number | null;
+}
+
+/** The tasks lane. */
+interface TasksLane {
+  status: LoaderStatus;
+  found: number | null;
+}
+
+/** The cards lane. */
+interface CardsLane {
+  status: LoaderStatus;
+  made: number | null;
 }
 
 /** Complete view model derived from a running `analyze_lecture` job's events. */
 export interface LectureLoaderState {
   attempt: number;
   queuePosition: number | null;
-  activeStage: LoaderStage;
-  stages: Record<LoaderStage, StageProgressState>;
-  /** Total transcript segments scanned (from radar_scanned or summary_plan_built). */
-  segments: number | null;
-  radarCandidates: number | null;
-  radarHits: number | null;
-  /** Summary chunk vessels (one per chunk once summary_plan_built or chunk_summarized arrives). */
-  chunks: ChunkVesselState[];
-  chunksDone: number;
-  /** True while merging multiple chunk summaries into one final summary. */
-  merging: boolean;
-  mergeChars: number;
-  tasksFound: number | null;
   /** True when the latest event indicates a retry or lease recovery wait. */
   retrying: boolean;
-}
-
-/**
- * Map a real streamed character count to a visual liquid level in [MIN_ACTIVE_FILL, MAX_STREAMING_FILL].
- * Strictly monotonic with real `chars_received`, never time-based.
- *
- * @param chars Measured streamed characters so far.
- * @returns Visual fill ratio between MIN_ACTIVE_FILL and MAX_STREAMING_FILL.
- */
-export function fillFromChars(chars: number): number {
-  const safe = Math.max(0, chars);
-  const span = LIQUID_LOADER.MAX_STREAMING_FILL - LIQUID_LOADER.MIN_ACTIVE_FILL;
-  return LIQUID_LOADER.MIN_ACTIVE_FILL + span * (safe / (safe + LIQUID_LOADER.CHARS_HALF_FILL));
-}
-
-/** Build the initial blank stage map before any event arrives. */
-function emptyStages(): Record<LoaderStage, StageProgressState> {
-  return {
-    [LOADER_STAGE.RADAR]: { stage: LOADER_STAGE.RADAR, status: LOADER_STATUS.PENDING, chars: 0 },
-    [LOADER_STAGE.SUMMARY]: {
-      stage: LOADER_STAGE.SUMMARY,
-      status: LOADER_STATUS.PENDING,
-      chars: 0,
-    },
-    [LOADER_STAGE.CARDS]: { stage: LOADER_STAGE.CARDS, status: LOADER_STATUS.PENDING, chars: 0 },
-    [LOADER_STAGE.TASKS]: { stage: LOADER_STAGE.TASKS, status: LOADER_STATUS.PENDING, chars: 0 },
-  };
+  radar: RadarLane;
+  summary: SummaryLane;
+  tasks: TasksLane;
+  cards: CardsLane;
 }
 
 /** Mutable accumulator reduced over the job's measured event list. */
 interface LoaderAcc {
   queuePosition: number | null;
-  activeStage: LoaderStage;
-  stages: Record<LoaderStage, StageProgressState>;
-  segments: number | null;
-  radarCandidates: number | null;
-  radarHits: number | null;
-  chunksTotal: number;
-  chunksDone: number;
-  chunkChars: Map<number, number>;
-  merging: boolean;
-  mergeChars: number;
-  tasksFound: number | null;
   retrying: boolean;
+  started: boolean;
+  radar: RadarLane;
+  chunkStarts: number[];
+  chunksTotal: number;
+  chunkStatus: Map<number, LoaderStatus>;
+  summaryWritten: { sections: number; terms: number } | null;
+  tasks: TasksLane;
+  cards: CardsLane;
 }
 
-/** Advance into a stage, marking earlier ones done when needed. */
-function enterStage(acc: LoaderAcc, stage: LoaderStage): void {
-  acc.activeStage = stage;
-  acc.stages[stage].status = LOADER_STATUS.ACTIVE;
-  if (stage === LOADER_STAGE.CARDS) {
-    acc.stages[LOADER_STAGE.RADAR].status = LOADER_STATUS.DONE;
-    acc.stages[LOADER_STAGE.SUMMARY].status = LOADER_STATUS.DONE;
-    acc.merging = false;
-  } else if (stage === LOADER_STAGE.TASKS) {
-    acc.stages[LOADER_STAGE.RADAR].status = LOADER_STATUS.DONE;
-    acc.stages[LOADER_STAGE.SUMMARY].status = LOADER_STATUS.DONE;
-    acc.stages[LOADER_STAGE.CARDS].status = LOADER_STATUS.DONE;
-    acc.merging = false;
-  }
-}
-
-/** Fold one measured job event into the loader accumulator. */
+/**
+ * Fold one measured job event into the loader accumulator.
+ *
+ * Developer note: the steps run at once, so their events interleave in any order; each event
+ * only moves its own lane, and a lane never goes back from done.
+ *
+ * @param acc Accumulator to update.
+ * @param step One measured event.
+ */
 function applyLoaderStep(acc: LoaderAcc, step: JobStep): void {
   acc.retrying = false;
   switch (step.type) {
@@ -121,44 +92,47 @@ function applyLoaderStep(acc: LoaderAcc, step: JobStep): void {
       return;
     case JOB_EVENT_TYPE.ATTEMPT_STARTED:
       acc.queuePosition = null;
-      enterStage(acc, LOADER_STAGE.RADAR);
+      acc.started = true;
       return;
     case JOB_EVENT_TYPE.RADAR_SCANNED:
-      acc.segments = step.segments;
-      acc.radarCandidates = step.candidates;
-      enterStage(acc, LOADER_STAGE.RADAR);
+      acc.started = true;
+      acc.radar.candidateMarks = step.candidate_marks ?? [];
+      acc.radar.candidates = step.candidates;
       return;
     case JOB_EVENT_TYPE.RADAR_CLASSIFIED:
-      acc.radarCandidates = step.candidates;
-      acc.radarHits = step.hits;
-      acc.stages[LOADER_STAGE.RADAR].status = LOADER_STATUS.DONE;
-      enterStage(acc, LOADER_STAGE.SUMMARY);
+      acc.radar.status = LOADER_STATUS.DONE;
+      acc.radar.candidates = step.candidates;
+      acc.radar.hits = step.hits;
+      acc.radar.hitMarks = step.hit_marks ?? [];
       return;
     case JOB_EVENT_TYPE.SUMMARY_PLAN_BUILT:
-      acc.segments = step.segments;
+      acc.started = true;
       acc.chunksTotal = step.total_chunks;
-      acc.stages[LOADER_STAGE.RADAR].status = LOADER_STATUS.DONE;
-      enterStage(acc, LOADER_STAGE.SUMMARY);
+      acc.chunkStarts = step.chunk_starts ?? [];
+      return;
+    case JOB_EVENT_TYPE.CHUNK_STARTED:
+      acc.chunksTotal = Math.max(acc.chunksTotal, step.total);
+      if (acc.chunkStatus.get(step.index) !== LOADER_STATUS.DONE) {
+        acc.chunkStatus.set(step.index, LOADER_STATUS.ACTIVE);
+      }
       return;
     case JOB_EVENT_TYPE.CHUNK_SUMMARIZED:
       acc.chunksTotal = Math.max(acc.chunksTotal, step.total);
-      acc.chunksDone = Math.max(acc.chunksDone, step.index);
-      acc.stages[LOADER_STAGE.RADAR].status = LOADER_STATUS.DONE;
-      enterStage(acc, LOADER_STAGE.SUMMARY);
-      if (acc.chunksTotal === 1) {
-        acc.stages[LOADER_STAGE.SUMMARY].status = LOADER_STATUS.DONE;
-      }
+      acc.chunkStatus.set(step.index, LOADER_STATUS.DONE);
+      return;
+    case JOB_EVENT_TYPE.SUMMARY_WRITTEN:
+      acc.summaryWritten = { sections: step.sections, terms: step.terms };
       return;
     case JOB_EVENT_TYPE.TASKS_EXTRACTED:
-      acc.tasksFound = step.tasks;
-      acc.stages[LOADER_STAGE.CARDS].status = LOADER_STATUS.DONE;
-      acc.stages[LOADER_STAGE.TASKS].status = LOADER_STATUS.DONE;
+      acc.tasks = { status: LOADER_STATUS.DONE, found: step.tasks };
       return;
     case JOB_EVENT_TYPE.AI_REQUEST_SENT:
-      applyAiMode(acc, step.mode);
+      if (step.mode === ANSWER_MODE.LECTURE_CARDS && acc.cards.status === LOADER_STATUS.PENDING) {
+        acc.cards.status = LOADER_STATUS.ACTIVE;
+      }
       return;
-    case JOB_EVENT_TYPE.CHARS_RECEIVED:
-      applyChars(acc, step.chars);
+    case JOB_EVENT_TYPE.CARDS_WRITTEN:
+      acc.cards = { status: LOADER_STATUS.DONE, made: step.cards };
       return;
     case JOB_EVENT_TYPE.RETRY_SCHEDULED:
     case JOB_EVENT_TYPE.LEASE_EXPIRED:
@@ -169,93 +143,79 @@ function applyLoaderStep(acc: LoaderAcc, step: JobStep): void {
   }
 }
 
-/** Update active stage when an AI stream begins for a lecture pipeline mode. */
-function applyAiMode(acc: LoaderAcc, mode: string): void {
-  if (mode === ANSWER_MODE.LECTURE_RADAR) {
-    enterStage(acc, LOADER_STAGE.RADAR);
-  } else if (mode === ANSWER_MODE.LECTURE_SUMMARY) {
-    enterStage(acc, LOADER_STAGE.SUMMARY);
-    if (acc.chunksTotal > 1 && acc.chunksDone >= acc.chunksTotal) {
-      acc.merging = true;
-    }
-  } else if (mode === ANSWER_MODE.LECTURE_CARDS) {
-    enterStage(acc, LOADER_STAGE.CARDS);
-  } else if (mode === ANSWER_MODE.LECTURE_TASKS) {
-    enterStage(acc, LOADER_STAGE.TASKS);
-  }
-}
-
-/** Record real streamed characters against the currently active stage or summary chunk. */
-function applyChars(acc: LoaderAcc, chars: number): void {
-  acc.stages[acc.activeStage].chars = chars;
-  if (acc.activeStage !== LOADER_STAGE.SUMMARY) return;
-  if (acc.merging) {
-    acc.mergeChars = chars;
-  } else if (acc.chunksTotal > 0) {
-    const activeChunk = Math.min(acc.chunksDone + 1, acc.chunksTotal);
-    acc.chunkChars.set(activeChunk, chars);
-  }
-}
-
-/** Build the ordered chunk vessel list from the accumulated state. */
-function buildChunks(acc: LoaderAcc): ChunkVesselState[] {
-  const summaryDone = acc.stages[LOADER_STAGE.SUMMARY].status === LOADER_STATUS.DONE;
-  const summaryActive = acc.stages[LOADER_STAGE.SUMMARY].status === LOADER_STATUS.ACTIVE;
-  const list: ChunkVesselState[] = [];
+/**
+ * Build the summary lane from the accumulated chunk states.
+ *
+ * @param acc The accumulator after every event.
+ * @returns The summary lane.
+ */
+function summaryLane(acc: LoaderAcc): SummaryLane {
+  const chunks: ChunkVessel[] = [];
   for (let index = 1; index <= acc.chunksTotal; index += 1) {
-    const chars = acc.chunkChars.get(index) ?? 0;
-    if (summaryDone || index <= acc.chunksDone) {
-      list.push({ index, status: LOADER_STATUS.DONE, chars, fillRatio: 1 });
-    } else if (summaryActive && index === acc.chunksDone + 1 && !acc.merging) {
-      list.push({
-        index,
-        status: LOADER_STATUS.ACTIVE,
-        chars,
-        fillRatio: fillFromChars(chars),
-      });
-    } else {
-      list.push({ index, status: LOADER_STATUS.PENDING, chars: 0, fillRatio: 0 });
-    }
+    chunks.push({
+      index,
+      startSec: acc.chunkStarts[index - 1] ?? null,
+      status: acc.summaryWritten
+        ? LOADER_STATUS.DONE
+        : (acc.chunkStatus.get(index) ?? LOADER_STATUS.PENDING),
+    });
   }
-  return list;
+  const done = chunks.filter((chunk) => chunk.status === LOADER_STATUS.DONE).length;
+  const allChunksDone = chunks.length > 0 && done === chunks.length;
+  return {
+    status: acc.summaryWritten
+      ? LOADER_STATUS.DONE
+      : acc.started
+        ? LOADER_STATUS.ACTIVE
+        : LOADER_STATUS.PENDING,
+    chunks,
+    done,
+    writingOverview: allChunksDone && acc.summaryWritten === null,
+    sections: acc.summaryWritten?.sections ?? null,
+    terms: acc.summaryWritten?.terms ?? null,
+  };
 }
 
 /**
- * Derive the complete visual state of the lecture analysis liquid loader from stored job steps.
+ * Derive the complete lane state of the lecture analysis loader from stored job steps.
  *
  * @param progress Live progress of an `analyze_lecture` job.
- * @returns The derived 4-stage progress and per-chunk liquid vessels.
+ * @returns The four lanes and the queue and retry state.
  */
 export function deriveLectureLoader(progress: JobProgress): LectureLoaderState {
   const acc: LoaderAcc = {
     queuePosition: null,
-    activeStage: LOADER_STAGE.RADAR,
-    stages: emptyStages(),
-    segments: null,
-    radarCandidates: null,
-    radarHits: null,
-    chunksTotal: 0,
-    chunksDone: 0,
-    chunkChars: new Map<number, number>(),
-    merging: false,
-    mergeChars: 0,
-    tasksFound: null,
     retrying: false,
+    started: false,
+    radar: {
+      status: LOADER_STATUS.PENDING,
+      candidateMarks: [],
+      hitMarks: [],
+      candidates: null,
+      hits: null,
+    },
+    chunkStarts: [],
+    chunksTotal: 0,
+    chunkStatus: new Map<number, LoaderStatus>(),
+    summaryWritten: null,
+    tasks: { status: LOADER_STATUS.PENDING, found: null },
+    cards: { status: LOADER_STATUS.PENDING, made: null },
   };
   for (const step of progress.steps) applyLoaderStep(acc, step);
+  const running = acc.started ? LOADER_STATUS.ACTIVE : LOADER_STATUS.PENDING;
   return {
     attempt: progress.attempt,
     queuePosition: acc.queuePosition,
-    activeStage: acc.activeStage,
-    stages: acc.stages,
-    segments: acc.segments,
-    radarCandidates: acc.radarCandidates,
-    radarHits: acc.radarHits,
-    chunks: buildChunks(acc),
-    chunksDone: acc.chunksDone,
-    merging: acc.merging,
-    mergeChars: acc.mergeChars,
-    tasksFound: acc.tasksFound,
     retrying: acc.retrying,
+    radar: {
+      ...acc.radar,
+      status: acc.radar.status === LOADER_STATUS.DONE ? LOADER_STATUS.DONE : running,
+    },
+    summary: summaryLane(acc),
+    tasks: {
+      ...acc.tasks,
+      status: acc.tasks.status === LOADER_STATUS.DONE ? acc.tasks.status : running,
+    },
+    cards: acc.cards,
   };
 }

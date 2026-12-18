@@ -7,6 +7,7 @@ import {
   ExamTermValues,
   FinalFormatValues,
   GradingErrorCodeValues,
+  LinkImportReasonValues,
   MaterialKindValues,
   SolverKindValues,
   StimulusKindValues,
@@ -17,6 +18,7 @@ import type {
   ExamTerm,
   FinalFormat,
   GradingProblem,
+  LinkImportReason,
   MaterialKind,
   SolverKind,
   StimulusKind,
@@ -118,4 +120,12 @@ export function isGradingProblem(value: unknown): value is GradingProblem {
     typeof value.part_id === "string" &&
     typeof value.message === "string"
   );
+}
+
+/**
+ * @param value The `detail` of an error response.
+ * @returns The reason a lecture link could not be imported, or null when it names none.
+ */
+export function linkImportReason(value: unknown): LinkImportReason | null {
+  return isRecord(value) && isOneOf(LinkImportReasonValues, value.reason) ? value.reason : null;
 }

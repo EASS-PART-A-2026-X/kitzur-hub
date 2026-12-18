@@ -1,7 +1,8 @@
 """Lecture analysis data shapes shared across backend, AI service, and evals (stage 3.10a).
 
 Draft models carry what the AI service outputs; the backend verifies quotes against the stored
-transcript and resolves ``start_sec`` before persisting ``SummarySection`` and radar rows.
+transcript before persisting radar rows, cards and tasks. Summary shapes live in
+``kitzur_contracts.lecture_summary``.
 """
 
 from typing import Annotated, Self
@@ -18,11 +19,6 @@ from kitzur_contracts.limits import (
     RADAR_HITS_MAX,
     RADAR_REASON_MAX,
     RADAR_TOPIC_QUOTES_MAX,
-    SUMMARY_BULLET_MAX,
-    SUMMARY_BULLETS_MAX,
-    SUMMARY_OVERVIEW_MAX,
-    SUMMARY_SECTION_TITLE_MAX,
-    SUMMARY_SECTIONS_MAX,
     TASK_TITLE_MAX,
     TASK_WEIGHT_PCT_MAX,
     TOPIC_MAX,
@@ -33,34 +29,7 @@ from kitzur_contracts.stimuli import FORBID
 # Lecture practice cards are crisp flashcard-style multiple-choice questions only.
 LECTURE_CARD_ANSWER_TYPES = frozenset({AnswerType.CHOICE})
 
-SummaryBullet = Annotated[str, Field(min_length=1, max_length=SUMMARY_BULLET_MAX)]
 RadarQuote = Annotated[str, Field(min_length=1, max_length=GROUNDING_QUOTE_MAX)]
-
-
-class SummarySectionDraft(BaseModel):
-    """One timestamped topic section of a lecture summary as produced by the AI service."""
-
-    model_config = FORBID
-
-    title: str = Field(min_length=1, max_length=SUMMARY_SECTION_TITLE_MAX)
-    bullets: list[SummaryBullet] = Field(min_length=1, max_length=SUMMARY_BULLETS_MAX)
-    segment_index: int = Field(ge=0)
-    quote: str = Field(min_length=1, max_length=GROUNDING_QUOTE_MAX)
-
-
-class SummarySection(SummarySectionDraft):
-    """A persisted summary section with the segment's resolved timestamp in seconds."""
-
-    start_sec: float = Field(ge=0, allow_inf_nan=False)
-
-
-class LectureSummaryDraft(BaseModel):
-    """Structured lecture overview plus grounded timeline sections."""
-
-    model_config = FORBID
-
-    overview: str = Field(min_length=1, max_length=SUMMARY_OVERVIEW_MAX)
-    sections: list[SummarySectionDraft] = Field(min_length=1, max_length=SUMMARY_SECTIONS_MAX)
 
 
 class RadarHitDraft(BaseModel):

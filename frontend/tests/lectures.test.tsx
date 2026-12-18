@@ -5,7 +5,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { STORAGE_KEYS } from "../src/config/constants";
+import { STORAGE_KEYS } from "../src/config/storage";
 import { LECTURE, LECTURE_DETAIL } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
@@ -70,13 +70,15 @@ describe("Lecture page", () => {
     renderRoute("/courses/1/lectures/6");
     await screen.findByRole("heading", { level: 1, name: "הרצאה שנייה" });
     const nav = await screen.findByRole("navigation", { name: "הקורס" });
-    await userEvent.click(within(nav).getByRole("link", { name: /שיעור 2/ }));
+    await userEvent.click(within(nav).getByRole("link", { name: "הרצאות" }));
+    await userEvent.click(await screen.findByRole("link", { name: /שיעור 2/ }));
     await screen.findByRole("heading", { level: 1, name: LECTURE.title });
     // The tab opens once the lecture's analysis is known, so the search box can come later.
     await userEvent.type(await screen.findByRole("textbox", { name: "חיפוש בתמלול" }), "xyz");
     expect(await screen.findByText("לא נמצאו קטעים תואמים")).toBeInTheDocument();
 
-    await userEvent.click(within(nav).getByRole("link", { name: /הרצאה שנייה/ }));
+    await userEvent.click(within(nav).getByRole("link", { name: "הרצאות" }));
+    await userEvent.click(await screen.findByRole("link", { name: /הרצאה שנייה/ }));
     await screen.findByRole("heading", { level: 1, name: "הרצאה שנייה" });
     expect(screen.getByRole("textbox", { name: "חיפוש בתמלול" })).toHaveValue("");
     expect(

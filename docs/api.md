@@ -27,6 +27,7 @@ queue and the rules of each domain object. Interactive docs: http://localhost:80
 | GET, PATCH, DELETE | `/courses/{id}`                                    | 200, 200, 204 | 404, 422                |
 | GET                | `/courses/{id}/lectures`                           | 200           | 404                     |
 | POST               | `/courses/{id}/lectures/import` (multipart `file`) | 201           | 404, 409, 413, 415, 422 |
+| POST               | `/courses/{id}/lectures/import-link` (`{"url"}`)   | 201           | 404, 409, 422, 502, 503 |
 | GET, PATCH, DELETE | `/lectures/{id}`                                   | 200, 200, 204 | 404, 422                |
 | POST               | `/lectures/{id}/analyze`                           | 202           | 404, 409, 422, 429, 503 |
 | GET                | `/lectures/{id}/analysis`                          | 200           | 404                     |
@@ -79,6 +80,25 @@ If upgrading a local SQLite database created before the queue columns were added
 - **Real transcripts in this repo** (`backend/app/seed_data/`) went through `backend/scripts/anonymize_transcript.py`: speakers become roles, and every participant name in the text, e-mail address and phone number is replaced by a placeholder. Raw files stay in the gitignored `private/` folder.
 - **Duplicates:** the same transcript uploaded twice to one course returns 409 with the existing `lecture_id`.
 - **Limits:** files are capped at 5 MB and 300,000 characters.
+
+### From a YouTube link
+
+`POST /courses/{id}/lectures/import-link` with `{"url": "..."}` reads the video's captions with
+[`youtube-transcript-api`](https://pypi.org/project/youtube-transcript-api/) (no API key) and
+stores them like an imported file (`source_format: "youtube"`).
+
+- **Links:** `youtube.com/watch?v=`, `youtu.be/`, `/shorts/`, `/embed/`, `/live/`, on the `www`,
+  `m` and `music` hosts. Anything else is `invalid_link`.
+- **Captions:** Hebrew first, then English, then any track; manual captions win over
+  auto-generated ones. Caption pieces are joined into blocks of up to 30 seconds. Captions have no
+  speaker names, so every segment is `unknown`.
+- **Title:** from YouTube's public oEmbed endpoint, otherwise `YouTube <video id>`.
+- **Errors:** the detail is `{"message", "reason"}`: `invalid_link`, `video_unavailable` and
+  `no_captions` (422), `blocked` (503), `fetch_failed` (502). Re-importing the same video is the
+  usual 409.
+- **Limits:** only videos with captions. YouTube blocks most cloud and datacenter IPs, so this
+  works from a laptop or local Docker, not reliably from a hosted VM. The library is unofficial
+  and can break when YouTube changes.
 
 ## Practice questions
 

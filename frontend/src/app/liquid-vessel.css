@@ -1,4 +1,4 @@
-/* Liquid-wave progress vessel: Night Studio warm gold/amber dual-layer SVG wave fill.
+/* Liquid-wave chunk vessel: a gold dual-layer SVG wave; a done vessel is full gold.
    Logical CSS properties and tokens.css dimensions only. */
 
 .kh-vessel {
@@ -9,12 +9,7 @@
   background: var(--kh-ground);
   border: var(--kh-border-1) solid var(--kh-line);
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    border-color 280ms ease,
-    outline-color 280ms ease;
+  transition: border-color 280ms ease;
 }
 
 .kh-vessel[data-status="pending"] {
@@ -23,13 +18,7 @@
 }
 
 .kh-vessel[data-status="active"] {
-  border: var(--kh-border-2) solid var(--kh-accent);
-  outline: var(--kh-border-2) solid var(--kh-wave-glow);
-  outline-offset: var(--kh-space-2);
-}
-
-.kh-vessel[data-status="done"] {
-  border-color: var(--kh-accent);
+  border-color: var(--kh-scope-line);
 }
 
 .kh-vessel-svg {
@@ -55,64 +44,35 @@
   animation: kh-wave-drift-back 3.8s linear infinite;
 }
 
-.kh-vessel[data-status="done"] .kh-liquid-wave-front {
-  fill: var(--kh-wave-done);
-  animation: none;
+.kh-vessel[data-status="done"] {
+  border-color: var(--kh-scope-line);
 }
 
+.kh-vessel[data-status="done"] .kh-liquid-wave-front,
 .kh-vessel[data-status="done"] .kh-liquid-wave-back {
-  fill: transparent;
   animation: none;
-}
-
-.kh-vessel-readout {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--kh-space-2);
-  inline-size: calc(100% - var(--kh-space-16));
-  box-sizing: border-box;
-  overflow: hidden;
-  padding: var(--kh-space-6) var(--kh-space-8);
-  border-radius: var(--kh-radius);
-  text-align: center;
-}
-
-.kh-vessel[data-status="active"] .kh-vessel-readout {
-  background: rgba(19, 20, 22, 0.62);
-  padding: var(--kh-space-4) var(--kh-space-8);
-}
-
-.kh-vessel-chars {
-  font-size: var(--kh-font-15);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  line-height: 1.1;
-  color: var(--kh-text);
-}
-
-.kh-vessel-sub {
-  font-size: var(--kh-font-12);
-  color: var(--kh-muted);
-  line-height: 1.1;
-}
-
-.kh-vessel-label {
-  font-size: var(--kh-font-12);
-  font-weight: 600;
-  color: var(--kh-text);
 }
 
 .kh-vessel-check {
+  position: absolute;
+  inset-block-start: var(--kh-space-4);
+  inset-inline-end: var(--kh-space-4);
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: var(--kh-space-28);
-  block-size: var(--kh-space-28);
-  border-radius: 50%;
-  background: var(--kh-accent);
+  color: var(--kh-ground);
+}
+
+.kh-vessel-label {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: var(--kh-space-4);
+  text-align: center;
+  font-family: var(--kh-font-mono);
+  font-size: var(--kh-font-12);
+  color: var(--kh-muted);
+}
+
+.kh-vessel[data-status="active"] .kh-vessel-label,
+.kh-vessel[data-status="done"] .kh-vessel-label {
   color: var(--kh-ground);
 }
 
@@ -138,10 +98,6 @@
   .kh-vessel {
     inline-size: var(--kh-vessel-size-sm);
     block-size: var(--kh-vessel-size-sm);
-  }
-
-  .kh-vessel-chars {
-    font-size: var(--kh-font-14);
   }
 }
 

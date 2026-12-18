@@ -11,6 +11,7 @@ dependencies = [
     "pydantic-settings>=2.16.1",
     "pypdf[crypto]>=6.21.4",
     "sqlmodel>=0.0.48",
+    "youtube-transcript-api>=1.2.6",
 ]
 
 [dependency-groups]

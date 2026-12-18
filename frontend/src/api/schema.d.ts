@@ -219,6 +219,34 @@ export interface paths {
         patch: operations["update_lecture_lectures__lecture_id__patch"];
         trace?: never;
     };
+    "/courses/{course_id}/lectures/import-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Lecture Link
+         * @description Create a lecture from the captions of a YouTube video.
+         *
+         *     Developer note: a plain ``def`` so FastAPI runs the network calls in the thread pool. The
+         *     fetch happens before the course lookup so no database read stays open across it; an
+         *     unknown course is still a 404, just after the fetch.
+         *
+         *     Raises:
+         *         HTTPException: 404 unknown course, 409 same transcript already in this course,
+         *             422/502/503 with a ``LinkImportFailure`` detail when the link cannot be imported.
+         */
+        post: operations["import_lecture_link_courses__course_id__lectures_import_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lectures/{lecture_id}/analyze": {
         parameters: {
             query?: never;
@@ -1073,7 +1101,7 @@ export interface components {
          *     pipeline (exam-hint radar, summary, practice cards).
          * @enum {string}
          */
-        AnswerMode: "lecture" | "general" | "template" | "exam_question" | "exam_solve" | "lecture_radar" | "lecture_summary" | "lecture_cards" | "lecture_tasks";
+        AnswerMode: "lecture" | "general" | "template" | "exam_question" | "exam_solve" | "lecture_radar" | "lecture_summary" | "lecture_summary_overview" | "lecture_cards" | "lecture_tasks";
         /**
          * AnswerSaved
          * @description The job's answer was saved. The ask pipeline also records its citation counts.
@@ -1230,6 +1258,19 @@ export interface components {
             exam_term?: components["schemas"]["ExamTerm"] | null;
         };
         /**
+         * CardsWritten
+         * @description ``cards`` grounded practice cards were written.
+         */
+        CardsWritten: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "cards_written";
+            /** Cards */
+            cards: number;
+        };
+        /**
          * CharsReceived
          * @description Characters of model output received so far (a measured count).
          */
@@ -1263,6 +1304,21 @@ export interface components {
          * @enum {string}
          */
         ChoiceMode: "mandatory" | "choose_k";
+        /**
+         * ChunkStarted
+         * @description The AI began summarizing one chunk of a lecture (``index`` counts from 1).
+         */
+        ChunkStarted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "chunk_started";
+            /** Index */
+            index: number;
+            /** Total */
+            total: number;
+        };
         /**
          * ChunkSummarized
          * @description One chunk of a lecture was summarized (``index`` counts from 1).
@@ -1724,6 +1780,16 @@ export interface components {
             mock_exam_id: number;
         };
         /**
+         * GlossaryTerm
+         * @description A term the lecture uses and its short definition.
+         */
+        GlossaryTerm: {
+            /** Term */
+            term: string;
+            /** Definition */
+            definition: string;
+        };
+        /**
          * GradingErrorCode
          * @description What is wrong with one part's answer.
          * @enum {string}
@@ -1821,7 +1887,7 @@ export interface components {
              */
             at: string;
             /** Data */
-            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["MaterialsLoaded"] | components["schemas"]["TemplateSaved"] | components["schemas"]["ExamPlanBuilt"] | components["schemas"]["QuestionStarted"] | components["schemas"]["QuestionRetried"] | components["schemas"]["QuestionVerified"] | components["schemas"]["QuestionDropped"] | components["schemas"]["MockExamSaved"] | components["schemas"]["RadarScanned"] | components["schemas"]["RadarClassified"] | components["schemas"]["SummaryPlanBuilt"] | components["schemas"]["ChunkSummarized"] | components["schemas"]["TasksExtracted"] | components["schemas"]["LectureAnalyzed"] | components["schemas"]["JobFailed"];
+            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["MaterialsLoaded"] | components["schemas"]["TemplateSaved"] | components["schemas"]["ExamPlanBuilt"] | components["schemas"]["QuestionStarted"] | components["schemas"]["QuestionRetried"] | components["schemas"]["QuestionVerified"] | components["schemas"]["QuestionDropped"] | components["schemas"]["MockExamSaved"] | components["schemas"]["RadarScanned"] | components["schemas"]["RadarClassified"] | components["schemas"]["SummaryPlanBuilt"] | components["schemas"]["ChunkStarted"] | components["schemas"]["ChunkSummarized"] | components["schemas"]["SummaryWritten"] | components["schemas"]["CardsWritten"] | components["schemas"]["TasksExtracted"] | components["schemas"]["LectureAnalyzed"] | components["schemas"]["JobFailed"];
         };
         /**
          * JobFailed
@@ -1946,6 +2012,14 @@ export interface components {
             segments: components["schemas"]["Segment"][];
         };
         /**
+         * LectureLinkImport
+         * @description POST /courses/{id}/lectures/import-link body: a link to a lecture video.
+         */
+        LectureLinkImport: {
+            /** Url */
+            url: string;
+        };
+        /**
          * LecturePublic
          * @description Lecture in list responses: metadata only, no transcript.
          */
@@ -1978,6 +2052,8 @@ export interface components {
             overview: string;
             /** Sections */
             sections: components["schemas"]["SummarySection"][];
+            /** Glossary */
+            glossary: components["schemas"]["GlossaryTerm"][];
             /**
              * Updated At
              * Format: date-time
@@ -1994,6 +2070,21 @@ export interface components {
             /** Held On */
             held_on?: string | null;
         };
+        /**
+         * LinkImportFailure
+         * @description 422, 502 or 503 detail when a lecture link cannot be imported.
+         */
+        LinkImportFailure: {
+            /** Message */
+            message: string;
+            reason: components["schemas"]["LinkImportReason"];
+        };
+        /**
+         * LinkImportReason
+         * @description Why a lecture could not be imported from a link; the frontend shows one message each.
+         * @enum {string}
+         */
+        LinkImportReason: "invalid_link" | "video_unavailable" | "no_captions" | "blocked" | "fetch_failed";
         /**
          * MaterialDetail
          * @description Material in single-item responses, including the extracted text.
@@ -2718,6 +2809,8 @@ export interface components {
             candidates: number;
             /** Hits */
             hits: number;
+            /** Hit Marks */
+            hit_marks?: number[];
         };
         /**
          * RadarHitPublic
@@ -2756,6 +2849,8 @@ export interface components {
             segments: number;
             /** Candidates */
             candidates: number;
+            /** Candidate Marks */
+            candidate_marks?: number[];
         };
         /**
          * RadarSignalKind
@@ -2902,7 +2997,7 @@ export interface components {
          * @description File format a lecture transcript was imported from.
          * @enum {string}
          */
-        SourceFormat: "md" | "json" | "vtt" | "txt";
+        SourceFormat: "md" | "json" | "vtt" | "txt" | "youtube";
         /**
          * SpeakerRole
          * @description Anonymized role of whoever spoke a transcript segment. Real names are never stored.
@@ -2940,8 +3035,44 @@ export interface components {
             indexed: boolean;
         };
         /**
+         * SummaryExample
+         * @description A worked example from the lecture: the problem, its solution and the lesson.
+         */
+        SummaryExample: {
+            /**
+             * Problem
+             * @default
+             */
+            problem: string;
+            /**
+             * Solution
+             * @default
+             */
+            solution: string;
+            /**
+             * Takeaway
+             * @default
+             */
+            takeaway: string;
+        };
+        /**
+         * SummaryFlow
+         * @description An ordered process the lecturer walked through, as short step labels.
+         */
+        SummaryFlow: {
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** Steps */
+            steps: string[];
+        };
+        /**
          * SummaryPlanBuilt
          * @description The summary pipeline split ``segments`` segments into ``total_chunks`` chunks.
+         *
+         *     ``chunk_starts`` holds each chunk's start in seconds, so the loader can label its vessels.
          */
         SummaryPlanBuilt: {
             /**
@@ -2953,22 +3084,43 @@ export interface components {
             total_chunks: number;
             /** Segments */
             segments: number;
+            /** Chunk Starts */
+            chunk_starts?: number[];
         };
         /**
          * SummarySection
-         * @description A persisted summary section with the segment's resolved timestamp in seconds.
+         * @description A saved summary section with the segment's resolved timestamp in seconds.
          */
         SummarySection: {
             /** Title */
             title: string;
-            /** Bullets */
-            bullets: string[];
+            /** What */
+            what: string;
+            /** Why */
+            why: string;
+            /** How */
+            how: string[];
+            example?: components["schemas"]["SummaryExample"] | null;
+            flow?: components["schemas"]["SummaryFlow"] | null;
             /** Segment Index */
             segment_index: number;
-            /** Quote */
-            quote: string;
             /** Start Sec */
             start_sec: number;
+        };
+        /**
+         * SummaryWritten
+         * @description The overview was written over ``sections`` sections, with ``terms`` glossary terms.
+         */
+        SummaryWritten: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "summary_written";
+            /** Sections */
+            sections: number;
+            /** Terms */
+            terms: number;
         };
         /**
          * TableStimulus
@@ -3645,6 +3797,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_lecture_link_courses__course_id__lectures_import_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LectureLinkImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LecturePublic"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkImportFailure"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkImportFailure"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkImportFailure"];
                 };
             };
         };

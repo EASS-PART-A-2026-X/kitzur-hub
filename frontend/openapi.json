@@ -557,6 +557,82 @@
         }
       }
     },
+    "/courses/{course_id}/lectures/import-link": {
+      "post": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Import Lecture Link",
+        "description": "Create a lecture from the captions of a YouTube video.\n\nDeveloper note: a plain ``def`` so FastAPI runs the network calls in the thread pool. The\nfetch happens before the course lookup so no database read stays open across it; an\nunknown course is still a 404, just after the fetch.\n\nRaises:\n    HTTPException: 404 unknown course, 409 same transcript already in this course,\n        422/502/503 with a ``LinkImportFailure`` detail when the link cannot be imported.",
+        "operationId": "import_lecture_link_courses__course_id__lectures_import_link_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LectureLinkImport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LecturePublic"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkImportFailure"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkImportFailure"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkImportFailure"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/lectures/{lecture_id}/analyze": {
       "post": {
         "tags": [
@@ -3110,6 +3186,7 @@
           "exam_solve",
           "lecture_radar",
           "lecture_summary",
+          "lecture_summary_overview",
           "lecture_cards",
           "lecture_tasks"
         ],
@@ -3543,6 +3620,28 @@
         ],
         "title": "Body_upload_material_courses__course_id__materials_post"
       },
+      "CardsWritten": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "cards_written",
+            "title": "Type",
+            "default": "cards_written"
+          },
+          "cards": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Cards"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cards"
+        ],
+        "title": "CardsWritten",
+        "description": "``cards`` grounded practice cards were written."
+      },
       "CharsReceived": {
         "properties": {
           "type": {
@@ -3603,6 +3702,34 @@
         ],
         "title": "ChoiceMode",
         "description": "Whether every part of a question counts, or only the best k (the exam's \"choose 2 of 3\")."
+      },
+      "ChunkStarted": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "chunk_started",
+            "title": "Type",
+            "default": "chunk_started"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Index"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "index",
+          "total"
+        ],
+        "title": "ChunkStarted",
+        "description": "The AI began summarizing one chunk of a lecture (``index`` counts from 1)."
       },
       "ChunkSummarized": {
         "properties": {
@@ -4735,6 +4862,30 @@
         "title": "GenerateMockExamResult",
         "description": "The mock exam a generation saved."
       },
+      "GlossaryTerm": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Term"
+          },
+          "definition": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Definition"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "term",
+          "definition"
+        ],
+        "title": "GlossaryTerm",
+        "description": "A term the lecture uses and its short definition."
+      },
       "GradingErrorCode": {
         "type": "string",
         "enum": [
@@ -5021,7 +5172,16 @@
                 "$ref": "#/components/schemas/SummaryPlanBuilt"
               },
               {
+                "$ref": "#/components/schemas/ChunkStarted"
+              },
+              {
                 "$ref": "#/components/schemas/ChunkSummarized"
+              },
+              {
+                "$ref": "#/components/schemas/SummaryWritten"
+              },
+              {
+                "$ref": "#/components/schemas/CardsWritten"
               },
               {
                 "$ref": "#/components/schemas/TasksExtracted"
@@ -5040,7 +5200,9 @@
                 "ai_request_sent": "#/components/schemas/AIRequestSent",
                 "answer_saved": "#/components/schemas/AnswerSaved",
                 "attempt_started": "#/components/schemas/AttemptStarted",
+                "cards_written": "#/components/schemas/CardsWritten",
                 "chars_received": "#/components/schemas/CharsReceived",
+                "chunk_started": "#/components/schemas/ChunkStarted",
                 "chunk_summarized": "#/components/schemas/ChunkSummarized",
                 "exam_plan_built": "#/components/schemas/ExamPlanBuilt",
                 "failed": "#/components/schemas/JobFailed",
@@ -5058,6 +5220,7 @@
                 "retry_scheduled": "#/components/schemas/RetryScheduled",
                 "segments_retrieved": "#/components/schemas/SegmentsRetrieved",
                 "summary_plan_built": "#/components/schemas/SummaryPlanBuilt",
+                "summary_written": "#/components/schemas/SummaryWritten",
                 "tasks_extracted": "#/components/schemas/TasksExtracted",
                 "template_saved": "#/components/schemas/TemplateSaved",
                 "validator_retry": "#/components/schemas/ValidatorRetried"
@@ -5354,6 +5517,23 @@
         "title": "LectureDetail",
         "description": "Lecture in single-item responses: metadata plus the transcript."
       },
+      "LectureLinkImport": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "LectureLinkImport",
+        "description": "POST /courses/{id}/lectures/import-link body: a link to a lecture video."
+      },
       "LecturePublic": {
         "properties": {
           "title": {
@@ -5425,6 +5605,13 @@
             "type": "array",
             "title": "Sections"
           },
+          "glossary": {
+            "items": {
+              "$ref": "#/components/schemas/GlossaryTerm"
+            },
+            "type": "array",
+            "title": "Glossary"
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -5435,6 +5622,7 @@
         "required": [
           "overview",
           "sections",
+          "glossary",
           "updated_at"
         ],
         "title": "LectureSummaryPublic",
@@ -5472,6 +5660,36 @@
         "type": "object",
         "title": "LectureUpdate",
         "description": "PATCH /lectures/{id} body. The transcript itself is immutable."
+      },
+      "LinkImportFailure": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/LinkImportReason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "reason"
+        ],
+        "title": "LinkImportFailure",
+        "description": "422, 502 or 503 detail when a lecture link cannot be imported."
+      },
+      "LinkImportReason": {
+        "type": "string",
+        "enum": [
+          "invalid_link",
+          "video_unavailable",
+          "no_captions",
+          "blocked",
+          "fetch_failed"
+        ],
+        "title": "LinkImportReason",
+        "description": "Why a lecture could not be imported from a link; the frontend shows one message each."
       },
       "MaterialDetail": {
         "properties": {
@@ -7800,6 +8018,15 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Hits"
+          },
+          "hit_marks": {
+            "items": {
+              "type": "number",
+              "maximum": 1.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "title": "Hit Marks"
           }
         },
         "additionalProperties": false,
@@ -7886,6 +8113,15 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Candidates"
+          },
+          "candidate_marks": {
+            "items": {
+              "type": "number",
+              "maximum": 1.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "title": "Candidate Marks"
           }
         },
         "additionalProperties": false,
@@ -8190,7 +8426,8 @@
           "md",
           "json",
           "vtt",
-          "txt"
+          "txt",
+          "youtube"
         ],
         "title": "SourceFormat",
         "description": "File format a lecture transcript was imported from."
@@ -8272,6 +8509,60 @@
         "title": "StringStimulus",
         "description": "A string shown letter by letter, with indices when ``indexed`` (KMP, edit distance)."
       },
+      "SummaryExample": {
+        "properties": {
+          "problem": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Problem",
+            "default": ""
+          },
+          "solution": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Solution",
+            "default": ""
+          },
+          "takeaway": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Takeaway",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SummaryExample",
+        "description": "A worked example from the lecture: the problem, its solution and the lesson."
+      },
+      "SummaryFlow": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Label",
+            "default": ""
+          },
+          "steps": {
+            "items": {
+              "type": "string",
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 8,
+            "minItems": 2,
+            "title": "Steps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "steps"
+        ],
+        "title": "SummaryFlow",
+        "description": "An ordered process the lecturer walked through, as short step labels."
+      },
       "SummaryPlanBuilt": {
         "properties": {
           "type": {
@@ -8289,6 +8580,14 @@
             "type": "integer",
             "minimum": 1.0,
             "title": "Segments"
+          },
+          "chunk_starts": {
+            "items": {
+              "type": "number",
+              "minimum": 0.0
+            },
+            "type": "array",
+            "title": "Chunk Starts"
           }
         },
         "additionalProperties": false,
@@ -8298,7 +8597,7 @@
           "segments"
         ],
         "title": "SummaryPlanBuilt",
-        "description": "The summary pipeline split ``segments`` segments into ``total_chunks`` chunks."
+        "description": "The summary pipeline split ``segments`` segments into ``total_chunks`` chunks.\n\n``chunk_starts`` holds each chunk's start in seconds, so the loader can label its vessels."
       },
       "SummarySection": {
         "properties": {
@@ -8308,27 +8607,53 @@
             "minLength": 1,
             "title": "Title"
           },
-          "bullets": {
+          "what": {
+            "type": "string",
+            "maxLength": 800,
+            "minLength": 1,
+            "title": "What"
+          },
+          "why": {
+            "type": "string",
+            "maxLength": 800,
+            "minLength": 1,
+            "title": "Why"
+          },
+          "how": {
             "items": {
               "type": "string",
               "maxLength": 400,
               "minLength": 1
             },
             "type": "array",
-            "maxItems": 8,
+            "maxItems": 12,
             "minItems": 1,
-            "title": "Bullets"
+            "title": "How"
+          },
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SummaryExample"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SummaryFlow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "segment_index": {
             "type": "integer",
             "minimum": 0.0,
             "title": "Segment Index"
-          },
-          "quote": {
-            "type": "string",
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Quote"
           },
           "start_sec": {
             "type": "number",
@@ -8340,13 +8665,42 @@
         "type": "object",
         "required": [
           "title",
-          "bullets",
+          "what",
+          "why",
+          "how",
           "segment_index",
-          "quote",
           "start_sec"
         ],
         "title": "SummarySection",
-        "description": "A persisted summary section with the segment's resolved timestamp in seconds."
+        "description": "A saved summary section with the segment's resolved timestamp in seconds."
+      },
+      "SummaryWritten": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "summary_written",
+            "title": "Type",
+            "default": "summary_written"
+          },
+          "sections": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Sections"
+          },
+          "terms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Terms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sections",
+          "terms"
+        ],
+        "title": "SummaryWritten",
+        "description": "The overview was written over ``sections`` sections, with ``terms`` glossary terms."
       },
       "TableStimulus": {
         "properties": {

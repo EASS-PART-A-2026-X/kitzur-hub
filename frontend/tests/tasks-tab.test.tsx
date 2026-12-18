@@ -84,7 +84,7 @@ describe("Course frame and Tasks page", () => {
     expect(posted).toMatchObject({ title: "EX2", due_at: "2099-11-30T23:59", weight_pct: null });
   });
 
-  it("asks before deleting and removes the task", async () => {
+  it("deletes from the row menu after confirmation", async () => {
     const tasks = [TASK];
     serveCourse(tasks);
     server.use(
@@ -94,7 +94,10 @@ describe("Course frame and Tasks page", () => {
       }),
     );
     renderRoute("/courses/1/tasks");
-    await userEvent.click(await screen.findByRole("button", { name: `מחיקה: ${TASK.title}` }));
+    // Delete is not a button on the row: it sits in the row's actions menu.
+    expect(screen.queryByRole("button", { name: /מחיקה/ })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: `פעולות: ${TASK.title}` }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "מחיקה" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
     expect(await screen.findByText(/הוסיפו את ההגשה הקרובה/)).toBeInTheDocument();

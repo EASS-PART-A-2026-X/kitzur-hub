@@ -52,7 +52,7 @@ def cards_issues(output: PracticeCardsDraft) -> list[str]:
 def cards_grounded(
     ctx: RunContext[GroundingDeps], output: PracticeCardsDraft
 ) -> PracticeCardsDraft:
-    """Accept 3 to 5 choice cards, each quoting a provided segment word for word.
+    """Accept a counted set of choice cards, each quoting a provided segment word for word.
 
     Developer note: a card is grounded by its own ``segment_index`` and quote; the model never
     sees the lecture id, so any grounding it wrote inside the part is dropped. A card on small

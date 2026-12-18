@@ -30,7 +30,7 @@
   padding-inline: var(--kh-space-14);
   display: flex;
   flex-direction: column;
-  gap: var(--kh-space-18);
+  gap: var(--kh-space-2);
   box-sizing: border-box;
 }
 
@@ -39,10 +39,11 @@
   text-decoration: none;
 }
 
-.kh-app-name {
-  font-weight: 700;
-  font-size: var(--kh-font-18);
-  padding-inline: var(--kh-space-8);
+.kh-side-course {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-18);
+  margin-block-end: var(--kh-space-14);
 }
 
 .kh-switcher {
@@ -86,15 +87,6 @@
   color: var(--kh-muted);
 }
 
-.kh-side-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--kh-space-2);
-}
-
 .kh-side .kh-side-link {
   display: block;
   inline-size: 100%;
@@ -105,12 +97,31 @@
   text-align: start;
 }
 
+.kh-side .kh-side-item {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-10);
+}
+
+.kh-side .kh-side-button {
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: var(--kh-font-14);
+  cursor: pointer;
+}
+
+.kh-side-icon {
+  flex-shrink: 0;
+}
+
 .kh-side .kh-side-link:hover {
   background: var(--kh-raised);
   color: var(--kh-text);
 }
 
 .kh-side-link:focus-visible,
+.kh-side-rail-toggle:focus-visible,
 .kh-app-name:focus-visible,
 .kh-switcher:focus-visible {
   outline: var(--kh-border-2) solid var(--kh-accent);
@@ -138,12 +149,6 @@
   color: var(--kh-text);
 }
 
-.kh-side .kh-lecture-link {
-  display: grid;
-  grid-template-columns: var(--kh-index-column) minmax(0, 1fr);
-  column-gap: var(--kh-space-8);
-}
-
 .kh-num {
   font-family: var(--kh-font-mono);
   font-size: var(--kh-font-13);
@@ -151,14 +156,10 @@
   unicode-bidi: isolate;
 }
 
-.kh-lecture-link[aria-current="page"] .kh-num {
-  color: var(--kh-accent);
-}
-
 .kh-side-foot {
   margin-block-start: auto;
-  border-block-start: var(--kh-border-1) solid var(--kh-raised);
   padding-block-start: var(--kh-space-14);
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
   display: flex;
   flex-direction: column;
   gap: var(--kh-space-2);
@@ -189,6 +190,10 @@
     display: flex;
   }
 
+  .kh-side-course {
+    margin-block-end: 0;
+  }
+
   .kh-side-more:not([data-open]) {
     display: none;
   }
@@ -196,7 +201,7 @@
   .kh-side-more[data-open] {
     display: flex;
     flex-direction: column;
-    gap: var(--kh-space-18);
+    gap: var(--kh-space-2);
     padding-block-start: var(--kh-space-10);
   }
 

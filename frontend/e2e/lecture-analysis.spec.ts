@@ -12,7 +12,7 @@ const PHONE = { width: 390, height: 844 };
 const ANALYSIS_TIMEOUT_MS = 60_000;
 
 /**
- * Open one lecture of the seeded Algorithms 1 course from the side column.
+ * Open one lecture of the seeded Algorithms 1 course from its lectures page.
  *
  * @param page Playwright page.
  * @param title Part of the lecture's title.
@@ -23,7 +23,11 @@ async function openAlgorithmsLecture(page: Page, title: RegExp) {
   const side = page.getByRole("navigation", { name: "הקורס" });
   await side.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
-  await side.getByRole("link", { name: title }).click();
+  await side.getByRole("link", { name: "הרצאות", exact: true }).click();
+  await page
+    .getByRole("list", { name: "רשימת ההרצאות" })
+    .getByRole("link", { name: title })
+    .click();
   await expect(page).toHaveURL(/\/courses\/\d+\/lectures\/\d+$/);
 }
 
@@ -51,7 +55,12 @@ test("an analyzed lecture opens on its summary and radar and jumps into the tran
     "aria-selected",
     "true",
   );
-  await expect(page.getByRole("region", { name: "סיכום ההרצאה" })).toBeVisible();
+  const summary = page.getByRole("region", { name: "סיכום ההרצאה" });
+  const second = summary.getByRole("button", { name: /פתיחת הנושא/ }).nth(1);
+  await expect(second).toHaveAttribute("aria-expanded", "false");
+  await second.click();
+  await expect(second).toHaveAttribute("aria-expanded", "true");
+  await expect(summary.getByRole("region", { name: "מונחים" })).toBeVisible();
   const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
   await expect(radar.getByText("נאמר שיופיע במבחן").first()).toBeVisible();
   await expectNoOverflow(page);

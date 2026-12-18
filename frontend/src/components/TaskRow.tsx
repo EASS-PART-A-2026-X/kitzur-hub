@@ -1,22 +1,23 @@
 /**
- * One task row in the task table, with inline status change, edit and delete.
+ * One task row in the task table, with inline status change; edit and delete sit in a row menu.
  */
-import { Button, Select, Text } from "@mantine/core";
+import { ActionIcon, Menu, Select, Text } from "@mantine/core";
+import { IconDots, IconPencil, IconTrash } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { TASK_ORIGIN, TASK_STATUS, TaskStatusValues } from "../api/generated";
 import type { Task, TaskStatus } from "../api/types";
-import { ROUTES } from "../config/constants";
+import { ICON_SIZE, ROUTES } from "../config/constants";
 import { formatLocal } from "../lib/dates";
 import { formatClock } from "../lib/format";
 import { isTaskStatus } from "../lib/guards";
 import { dirOf } from "../lib/text";
 import { DaysLeftBadge } from "./DaysLeftBadge";
 
-/** Status to text colour: work in progress is the current item, finished work steps back. */
 /** Fits the longest status label without truncating it. */
 const STATUS_SELECT_WIDTH = 110;
 
+/** Status to text colour: work in progress is the current item, finished work steps back. */
 const STATUS_CLASS: Record<TaskStatus, string> = {
   todo: "kh-status-todo",
   doing: "kh-status-doing",
@@ -93,22 +94,30 @@ export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }
           onChange={(value) => isTaskStatus(value) && onStatusChange(value)}
           classNames={{ input: `kh-strong ${STATUS_CLASS[task.status]}` }}
         />
-        <Button
-          variant="subtle"
-          color="dark"
-          aria-label={`${t("common.edit")}: ${task.title}`}
-          onClick={onEdit}
-        >
-          {t("common.edit")}
-        </Button>
-        <Button
-          variant="subtle"
-          color="dark"
-          aria-label={`${t("common.delete")}: ${task.title}`}
-          onClick={onDelete}
-        >
-          {t("common.delete")}
-        </Button>
+        {/* Edit and delete sit behind a menu so a stray click cannot start a delete. */}
+        <Menu position="bottom-end">
+          <Menu.Target>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              aria-label={t("tasks.actions", { title: task.title })}
+            >
+              <IconDots size={ICON_SIZE.TEXT} aria-hidden />
+            </ActionIcon>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item leftSection={<IconPencil size={ICON_SIZE.MENU} />} onClick={onEdit}>
+              {t("common.edit")}
+            </Menu.Item>
+            <Menu.Item
+              color="red"
+              leftSection={<IconTrash size={ICON_SIZE.MENU} />}
+              onClick={onDelete}
+            >
+              {t("common.delete")}
+            </Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
       </div>
     </li>
   );

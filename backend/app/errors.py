@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from app import messages
 from app.ai_client import AIServiceUnavailable
 from app.grading_errors import GradingError, GradingProblemBody
+from app.importers.common import LinkImportReason
 from app.models.job import JobKind
 from app.question_build import QuestionInvalid
 from app.queue.errors import JobActive, QueueFull
@@ -34,6 +35,13 @@ class DuplicateLecture(BaseModel):
 
     message: str = messages.TRANSCRIPT_DUPLICATE
     lecture_id: int
+
+
+class LinkImportFailure(BaseModel):
+    """422, 502 or 503 detail when a lecture link cannot be imported."""
+
+    message: str
+    reason: LinkImportReason
 
 
 class DuplicateMaterial(BaseModel):

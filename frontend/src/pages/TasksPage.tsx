@@ -53,9 +53,9 @@ export function TasksPage() {
   };
 
   return (
-    <div className="kh-page">
+    <div className="kh-page kh-page-narrow">
       <PageTitle>{t("nav.sections.tasks")}</PageTitle>
-      <Group justify="space-between">
+      <Group gap="sm">
         <SegmentedControl
           aria-label={t("tasks.filterLabel")}
           value={filter}
