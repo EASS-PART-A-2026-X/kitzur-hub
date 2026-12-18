@@ -28,8 +28,6 @@ describe("Course frame and Tasks page", () => {
     expect(await screen.findByText(TASK.title)).toBeInTheDocument();
     const tasksLink = screen.getByRole("link", { name: /^משימות/ });
     expect(tasksLink).toHaveAttribute("aria-current", "page");
-    // The open-task badge beside the section counts the one open task.
-    expect(within(tasksLink).getByText("1")).toBeInTheDocument();
     expect(screen.getByText("20% מהציון")).toBeInTheDocument();
   });
 

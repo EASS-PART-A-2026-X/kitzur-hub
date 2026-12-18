@@ -72,7 +72,8 @@ describe("Lectures page", () => {
   it("links to the Zoom import", async () => {
     serveFrame();
     renderRoute(ROUTES.lectures(1));
-    expect(await screen.findByRole("link", { name: "ייבוא מ-Zoom" })).toHaveAttribute(
+    const main = await screen.findByRole("main");
+    expect(within(main).getByRole("link", { name: "ייבוא מ-Zoom" })).toHaveAttribute(
       "href",
       ROUTES.zoomImport,
     );
@@ -150,6 +151,6 @@ describe("Lectures page", () => {
       fileInput(dialog),
       new File(["# just a heading"], "a.md", { type: "text/plain" }),
     );
-    expect(await within(dialog).findByText(/לא הצלחנו לעבד את התוכן/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/לא הצלחנו לקרוא את התוכן/)).toBeInTheDocument();
   });
 });

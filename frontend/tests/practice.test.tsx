@@ -269,7 +269,7 @@ describe("Lecture page", () => {
     serveFrame({ lectures: [LECTURE] });
     server.use(http.get(apiUrl("/lectures/5"), () => HttpResponse.json(LECTURE_DETAIL)));
     renderRoute("/courses/1/lectures/5");
-    expect(await screen.findByRole("link", { name: "תרגול ההרצאה" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "תרגל הרצאה זו" })).toHaveAttribute(
       "href",
       "/courses/1/practice?lectureId=5",
     );

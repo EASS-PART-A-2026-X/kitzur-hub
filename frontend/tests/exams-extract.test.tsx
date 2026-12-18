@@ -51,7 +51,7 @@ describe("Template extraction", () => {
     const progress = await screen.findByTestId("job-progress");
     expect(within(progress).getByText("מחלצים את תבנית המבחן")).toBeInTheDocument();
     expect(within(progress).getByText("נקרא מבחן עבר אחד...")).toBeInTheDocument();
-    expect(within(progress).getByText("שולחים למודל את מבחני העבר...")).toBeInTheDocument();
+    expect(within(progress).getByText("שולח את מבחני העבר למודל...")).toBeInTheDocument();
     expect(within(progress).getByText("התקבלו 640 תווים...")).toBeInTheDocument();
 
     // The pipeline saved a new unconfirmed draft and finished the job.

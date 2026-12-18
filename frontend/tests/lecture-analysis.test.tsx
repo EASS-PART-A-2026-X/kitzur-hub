@@ -107,9 +107,9 @@ describe("Lecture analysis tabs", () => {
     expect(within(radar).getByText("שאלה מהכיתה")).not.toHaveClass("kh-tag-accent");
     expect(within(radar).getByRole("heading", { name: "PATCH לעומת PUT" })).toBeInTheDocument();
     expect(within(radar).getByText("המרצה אמר שזו שאלה קבועה במבחן")).toBeInTheDocument();
-    const cards = screen.getByRole("region", { name: "תרגול ההרצאה" });
+    const cards = screen.getByRole("region", { name: "תרגל הרצאה זו" });
     expect(within(cards).getByText("נוצרו 3 כרטיסיות תרגול להרצאה")).toBeInTheDocument();
-    expect(within(cards).getByRole("link", { name: "תרגול ההרצאה" })).toHaveAttribute(
+    expect(within(cards).getByRole("link", { name: "תרגל הרצאה זו" })).toHaveAttribute(
       "href",
       "/courses/1/practice?lectureId=5",
     );
