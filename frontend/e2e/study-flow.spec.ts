@@ -77,7 +77,7 @@ test("a dropped transcript is saved, survives a reload, and can be searched", as
 
 test("a task can be added, completed and deleted", async ({ page }) => {
   await createCourse(page, `קורס משימות ${Date.now()}`);
-  await sideColumn(page).getByRole("link", { name: "משימות" }).click();
+  await sideColumn(page).getByRole("link", { name: "המשימות שלי" }).click();
   await page.getByRole("button", { name: "משימה חדשה" }).click();
   await page.getByLabel(/כותרת/).fill("הגשת תרגיל 2");
   await page.getByLabel(/מועד הגשה/).fill("2099-11-30T23:59");

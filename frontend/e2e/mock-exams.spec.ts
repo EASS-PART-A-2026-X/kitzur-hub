@@ -41,7 +41,7 @@ test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 
   const side = page.getByRole("navigation", { name: "הקורס" });
   await page.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
-  await side.getByRole("link", { name: "מבחנים לדוגמה" }).click();
+  await side.getByRole("link", { name: "הכנה למבחן" }).click();
   await expect(page).toHaveURL(/\/courses\/\d+\/exams$/);
 
   await expect(page.getByRole("region", { name: "תבנית מאושרת" })).toBeVisible();

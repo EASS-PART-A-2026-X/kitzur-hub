@@ -33,6 +33,7 @@ import "./app/course-radar.css";
 import "./app/status.css";
 import "./app/import.css";
 import "./app/lectures.css";
+import "./app/ask.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";

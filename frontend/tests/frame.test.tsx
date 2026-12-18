@@ -128,7 +128,7 @@ describe("Course side column", () => {
     expect(lectures).toHaveAttribute("aria-current", "page");
     // The sidebar no longer lists the lectures themselves.
     expect(within(nav).queryByRole("link", { name: /תכנון דינמי/ })).not.toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "סקירת הקורס" })).not.toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "דאשבורד הקורס" })).not.toHaveAttribute(
       "aria-current",
     );
   });
@@ -142,7 +142,7 @@ describe("Course side column", () => {
     expect(nav).toHaveAttribute("data-collapsed");
     expect(localStorage.getItem(STORAGE_KEYS.sidebarCollapsed)).toBe("true");
     // Labels stay the links' accessible names in the rail.
-    expect(within(nav).getByRole("link", { name: "משימות" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "המשימות שלי" })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: "הרחבת התפריט" })).toBeInTheDocument();
     // The course can still be switched from the rail.
     expect(within(nav).getByRole("button", { name: "החלפת קורס" })).toBeInTheDocument();
@@ -159,17 +159,38 @@ describe("Course side column", () => {
     expect(await sideColumn()).not.toHaveAttribute("data-collapsed");
   });
 
+  it("lists the sidebar links in their three groups, in order", async () => {
+    serveFrame();
+    renderRoute("/courses/1");
+    const nav = await sideColumn();
+    const names = within(nav)
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+    const order = [
+      "דאשבורד הקורס",
+      "הרצאות",
+      "יש לי שאלה",
+      "תרגול",
+      "הכנה למבחן",
+      "המשימות שלי",
+      "חומרי הקורס",
+    ];
+    expect(names.filter((name) => name !== null && order.includes(name))).toEqual(order);
+    // A divider separates the three groups.
+    expect(within(nav).getAllByRole("separator")).toHaveLength(2);
+  });
+
   it("links the course sections and marks the open one", async () => {
     serveFrame();
     server.use(http.get(apiUrl("/courses/1/tasks"), () => HttpResponse.json([])));
     renderRoute("/courses/1/tasks");
     const nav = await sideColumn();
-    expect(screen.getByRole("heading", { level: 1, name: "משימות" })).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "משימות" })).toHaveAttribute(
+    expect(screen.getByRole("heading", { level: 1, name: "המשימות שלי" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "המשימות שלי" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(within(nav).getByRole("link", { name: "חומרי קורס" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "חומרי הקורס" })).toHaveAttribute(
       "href",
       "/courses/1/materials",
     );
@@ -189,7 +210,7 @@ describe("Course side column", () => {
     if (!panel) throw new Error("the menu toggle controls no panel");
     expect(panel).not.toHaveAttribute("data-open");
     // The course switcher and desk link stay outside the folded part.
-    expect(panel).not.toContainElement(within(nav).getByRole("link", { name: "סקירת הקורס" }));
+    expect(panel).not.toContainElement(within(nav).getByRole("link", { name: "דאשבורד הקורס" }));
     expect(within(panel).getByRole("link", { name: "מצב המערכת" })).toBeInTheDocument();
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");

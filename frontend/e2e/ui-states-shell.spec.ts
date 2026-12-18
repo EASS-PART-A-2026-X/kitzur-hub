@@ -30,12 +30,14 @@ test("the sidebar collapses to an icon rail and stays collapsed after a reload",
   const side = sideColumn(page);
   await side.getByRole("button", { name: "כיווץ התפריט" }).click();
   await expect(side).toHaveAttribute("data-collapsed", "true");
-  expect((await side.boundingBox())?.width).toBeLessThanOrEqual(RAIL_MAX_PX);
+  await expect
+    .poll(async () => (await side.boundingBox())?.width ?? Number.POSITIVE_INFINITY)
+    .toBeLessThanOrEqual(RAIL_MAX_PX);
 
   await page.reload();
   await expect(side).toHaveAttribute("data-collapsed", "true");
-  await side.getByRole("link", { name: "משימות" }).hover();
-  await expect(page.getByRole("tooltip", { name: "משימות" })).toBeVisible();
+  await side.getByRole("link", { name: "המשימות שלי" }).hover();
+  await expect(page.getByRole("tooltip", { name: "המשימות שלי" })).toBeVisible();
 
   await side.getByRole("button", { name: "הרחבת התפריט" }).click();
   await expect(side).not.toHaveAttribute("data-collapsed");
@@ -94,4 +96,31 @@ test("a task's delete sits in its row menu, not on the row", async ({ page }) =>
   await expect(page.getByRole("menuitem", { name: "מחיקה" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+/** Tolerance in pixels when checking that the Ask composer is horizontally centered in main. */
+const CENTER_TOLERANCE_PX = 16;
+
+test("the ask page centers its composer without dead space on one side", async ({ page }) => {
+  await page.setViewportSize(WIDE_SCREEN);
+  await page.goto("/courses/1/ask");
+  const main = await page.getByRole("main").boundingBox();
+  const form = await page.locator("form.kh-ask-form").boundingBox();
+  if (!main || !form) throw new Error("layout boxes missing");
+  const mainCenter = main.x + main.width / 2;
+  const formCenter = form.x + form.width / 2;
+  expect(Math.abs(mainCenter - formCenter)).toBeLessThanOrEqual(CENTER_TOLERANCE_PX);
+});
+
+test("a lecture card's settings gear opens edit and delete without navigating away", async ({
+  page,
+}) => {
+  await page.goto("/courses/1/lectures");
+  const list = page.getByRole("list", { name: "רשימת ההרצאות" });
+  const gear = list.getByRole("button", { name: /^פעולות להרצאה / }).first();
+  await gear.click();
+  await expect(page.getByRole("menuitem", { name: "עריכה" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "מחיקה" })).toBeVisible();
+  await expect(page).toHaveURL(/\/courses\/1\/lectures$/);
+  await page.keyboard.press("Escape");
 });

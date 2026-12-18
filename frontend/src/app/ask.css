@@ -1,0 +1,101 @@
+/* Ask workspace ("יש לי שאלה"): centered composer and past Q&A cards. */
+
+/* One symmetric column, so RTL pages keep no dead space on the left. */
+.kh-ask-page > .kh-title-block,
+.kh-ask-shell {
+  inline-size: 100%;
+  max-inline-size: var(--kh-page-narrow);
+  margin-inline: auto;
+}
+
+.kh-ask-page > .kh-title-block {
+  justify-content: center;
+  text-align: center;
+}
+
+.kh-ask-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-24);
+}
+
+/* Screens.css caps the form at a reading measure; the column already sets the width. */
+.kh-ask-shell .kh-ask-form {
+  max-inline-size: none;
+}
+
+.kh-ask-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+  padding: var(--kh-space-16);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-card-radius);
+  transition: border-color var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-ask-composer:focus-within {
+  border-color: var(--kh-accent);
+}
+
+.kh-ask-composer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: var(--kh-space-12);
+  padding-block-start: var(--kh-space-12);
+  border-block-start: var(--kh-border-1) solid var(--kh-line);
+}
+
+.kh-ask-scope {
+  flex: 1;
+  min-inline-size: var(--kh-field-min);
+}
+
+.kh-ask-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-16);
+}
+
+.kh-ask-shell .kh-ask-card {
+  padding: var(--kh-space-20);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-card-radius);
+  animation: kh-ask-enter var(--kh-duration-med) var(--kh-ease-out);
+  transition: border-color var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-ask-shell .kh-ask-card:hover {
+  border-color: var(--kh-muted);
+}
+
+/* The card is the measure here: prose fills it instead of a second, narrower cap. */
+.kh-ask-card .kh-pre-wrap,
+.kh-ask-card .kh-answer,
+.kh-ask-card .kh-quote {
+  max-inline-size: none;
+}
+
+@keyframes kh-ask-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--kh-space-4));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-ask-composer,
+  .kh-ask-shell .kh-ask-card {
+    animation: none;
+    transition: none;
+  }
+}

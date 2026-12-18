@@ -1,4 +1,5 @@
-/* Sidebar head (logo and rail toggle) and the collapsed desktop rail. Loaded after frame.css. */
+/* Sidebar head (logo and rail toggle), the collapsed desktop rail and the reduced-motion reset.
+   Loaded after frame.css. */
 .kh-side-head {
   position: relative;
   display: flex;
@@ -34,6 +35,9 @@
   border-radius: var(--kh-radius);
   color: var(--kh-muted);
   cursor: pointer;
+  transition:
+    background-color var(--kh-duration-fast) var(--kh-ease-out),
+    color var(--kh-duration-fast) var(--kh-ease-out);
 }
 
 .kh-side-rail-toggle:hover {
@@ -53,8 +57,17 @@
   }
 }
 
-/* Desktop rail: icons only, labels kept for screen readers and shown as tooltips. */
+/* Desktop rail: icons only, labels kept for screen readers and shown as tooltips. The width
+   change slides instead of jumping. */
 @media (width > 52.5em) {
+  .kh-side {
+    transition:
+      flex-basis var(--kh-duration-med) var(--kh-ease-out),
+      max-inline-size var(--kh-duration-med) var(--kh-ease-out),
+      inline-size var(--kh-duration-med) var(--kh-ease-out),
+      padding-inline var(--kh-duration-med) var(--kh-ease-out);
+  }
+
   .kh-side[data-collapsed] {
     flex: 0 0 var(--kh-rail-width);
     padding-inline: var(--kh-space-8);
@@ -117,6 +130,19 @@
 [data-mantine-color-scheme="dark"] .kh-side .kh-logo-light,
 [data-mantine-color-scheme="light"] .kh-side .kh-logo-dark {
   display: none;
+}
+
+/* Every sidebar motion (rail, links, phone fold, chevron) stops for users who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .kh-side,
+  .kh-side .kh-side-link,
+  .kh-side-rail-toggle,
+  .kh-side-toggle svg,
+  .kh-side-more,
+  .kh-side-more-inner,
+  .kh-side-more[data-open] .kh-side-more-inner {
+    transition: none;
+  }
 }
 
 /* Phones fold the sidebar behind its menu toggle instead (frame.css), so there is no rail. */

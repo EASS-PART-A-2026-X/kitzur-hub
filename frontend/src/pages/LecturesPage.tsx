@@ -1,18 +1,54 @@
 /**
- * Lectures page: every lecture of the course as a card, plus the ways to add one.
+ * Lectures page: every lecture of the course as a card, plus the ways to add, edit and delete one.
  */
 import { Button, Group } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconBrandZoom, IconPlus } from "@tabler/icons-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import type { Lecture } from "../api/types";
 import { AddLectureModal } from "../components/AddLectureModal";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { LectureCard } from "../components/LectureCard";
+import { LectureFormModal } from "../components/LectureFormModal";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
-import { useLectures } from "../hooks/useLectures";
+import { useDeleteLecture, useLectures } from "../hooks/useLectures";
+import { useNotify } from "../hooks/useNotify";
+
+/**
+ * Confirm and delete one lecture. Its own component because the delete hook is bound to one id.
+ *
+ * @param props The lecture to delete and how to close the dialog.
+ * @returns The confirmation dialog.
+ */
+function DeleteLectureDialog({ lecture, onClose }: { lecture: Lecture; onClose: () => void }) {
+  const { t } = useTranslation();
+  const notify = useNotify();
+  const remove = useDeleteLecture(lecture.id);
+
+  /** Delete the lecture and close the dialog either way. */
+  const confirm = () =>
+    remove.mutate(undefined, {
+      onSuccess: () => notify.success(t("lectures.deleted")),
+      onError: (error) => notify.error(error),
+      onSettled: onClose,
+    });
+
+  return (
+    <ConfirmDialog
+      opened
+      title={t("lectures.deleteTitle")}
+      message={t("lectures.deleteConfirm", { title: lecture.title })}
+      loading={remove.isPending}
+      onConfirm={confirm}
+      onClose={onClose}
+    />
+  );
+}
 
 /**
  * List the course's lectures through the shared four states.
@@ -24,6 +60,8 @@ export function LecturesPage() {
   const course = useCurrentCourse();
   const lectures = useLectures(course.id);
   const [adding, add] = useDisclosure(false);
+  const [editing, setEditing] = useState<Lecture | null>(null);
+  const [deleting, setDeleting] = useState<Lecture | null>(null);
 
   return (
     <div className="kh-page">
@@ -52,7 +90,12 @@ export function LecturesPage() {
           <ol className="kh-lecture-grid" aria-label={t("lectures.listLabel")}>
             {items.map((lecture, index) => (
               <li key={lecture.id}>
-                <LectureCard lecture={lecture} number={index + 1} />
+                <LectureCard
+                  lecture={lecture}
+                  number={index + 1}
+                  onEdit={setEditing}
+                  onDelete={setDeleting}
+                />
               </li>
             ))}
           </ol>
@@ -60,6 +103,12 @@ export function LecturesPage() {
       </QueryState>
 
       <AddLectureModal courseId={course.id} opened={adding} onClose={add.close} />
+      {editing !== null && (
+        <LectureFormModal lecture={editing} opened onClose={() => setEditing(null)} />
+      )}
+      {deleting !== null && (
+        <DeleteLectureDialog lecture={deleting} onClose={() => setDeleting(null)} />
+      )}
     </div>
   );
 }

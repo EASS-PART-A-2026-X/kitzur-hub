@@ -26,7 +26,7 @@ describe("Course frame and Tasks page", () => {
     serveCourse([TASK]);
     renderRoute("/courses/1/tasks");
     expect(await screen.findByText(TASK.title)).toBeInTheDocument();
-    const tasksLink = screen.getByRole("link", { name: /^משימות/ });
+    const tasksLink = screen.getByRole("link", { name: "המשימות שלי" });
     expect(tasksLink).toHaveAttribute("aria-current", "page");
     expect(screen.getByText("20% מהציון")).toBeInTheDocument();
   });
