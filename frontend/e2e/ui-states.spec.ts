@@ -196,6 +196,7 @@ test("a summary opens on its first topic and jumps to a marked block", async ({ 
     .getByRole("button", { name: /מעבר לתמלול/ })
     .first()
     .click();
+  await page.getByRole("dialog").getByRole("button", { name: "מעבר למיקום בתמלול המלא" }).click();
   const linked = page.locator("[data-highlighted]");
   await expect(linked).toBeVisible();
   const accent = await page.evaluate(() =>
@@ -265,9 +266,8 @@ test("a typed question takes its direction from its own text", async ({ page }) 
   await expect(question).toHaveCSS("unicode-bidi", "plaintext");
 });
 
-/** A wide desktop screen, and the prose cap the layout tokens set (`--kh-measure`). */
+/** A wide desktop screen and layout width caps (`--kh-page-max`, `--kh-page-narrow`). */
 const WIDE_SCREEN = { width: 1920, height: 1080 };
-/** The content panel's old cap (`--kh-page-max`): a full-width page grows past it. */
 const OLD_PAGE_MAX_PX = 1100;
 const FORM_MAX_PX = 760;
 

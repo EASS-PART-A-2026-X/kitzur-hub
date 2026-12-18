@@ -22,7 +22,8 @@ interface SummarySectionCardProps {
 }
 
 /**
- * Collapsible topic card.
+ * Collapsible topic card. The body mounts only while open (so closed topics stay out of the
+ * page and the accessibility tree) and eases in through a CSS reveal on mount.
  *
  * @param props The section, whether it starts open, and the jump handler.
  * @returns The card.

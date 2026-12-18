@@ -10,8 +10,8 @@ import { SummarySectionCard } from "./summary/SummarySectionCard";
 
 interface LectureSummaryViewProps {
   summary: LectureSummary;
-  /** Open the transcript at a block. */
-  onJump: (segmentIndex: number) => void;
+  /** Show the transcript words at a block, highlighting a quote when given. */
+  onJump: (segmentIndex: number, quote?: string | null) => void;
 }
 
 /**

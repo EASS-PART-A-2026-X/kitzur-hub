@@ -1,12 +1,10 @@
 /**
- * The Summary & Radar tab of a lecture: practice cards made from it, its summary and its radar.
+ * The Summary & Radar tab of a lecture: its tasks, its summary and its radar.
  */
-import { Stack, Text } from "@mantine/core";
+import { Stack } from "@mantine/core";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 import type { LectureAnalysis } from "../../api/types";
-import { ROUTES, SKELETON_ROWS } from "../../config/constants";
+import { SKELETON_ROWS } from "../../config/constants";
 import { hasAnalysis } from "../../lib/lectureAnalysis";
 import { QueryState } from "../QueryState";
 import { AnalyzeCta } from "./AnalyzeCta";
@@ -17,7 +15,6 @@ import { SummaryFormatNote } from "./summary/SummaryFormatNote";
 
 interface LectureAnalysisPanelProps {
   courseId: number;
-  lectureId: number;
   /** The lecture's saved analysis. */
   analysis: UseQueryResult<LectureAnalysis>;
   /** An analysis is running; its progress shows above the tabs. */
@@ -28,8 +25,8 @@ interface LectureAnalysisPanelProps {
   dismissingTaskId: number | null;
   onAnalyze: () => void;
   onDismissTask: (taskId: number) => void;
-  /** Open the transcript at a block. */
-  onJump: (segmentIndex: number) => void;
+  /** Show the transcript words at a block, highlighting a quote when given. */
+  onJump: (segmentIndex: number, quote?: string | null) => void;
 }
 
 /**
@@ -41,7 +38,6 @@ interface LectureAnalysisPanelProps {
  */
 export function LectureAnalysisPanel({
   courseId,
-  lectureId,
   analysis,
   running,
   starting,
@@ -50,24 +46,15 @@ export function LectureAnalysisPanel({
   onDismissTask,
   onJump,
 }: LectureAnalysisPanelProps) {
-  const { t } = useTranslation();
   return (
     <QueryState query={analysis} skeletonRows={SKELETON_ROWS.DETAIL}>
       {(saved) => {
-        const { summary, radar_hits, card_count, tasks } = saved;
+        const { summary, radar_hits, tasks } = saved;
         if (!hasAnalysis(saved)) {
           return running ? null : <AnalyzeCta onAnalyze={onAnalyze} starting={starting} />;
         }
         return (
           <Stack gap="xl">
-            {card_count > 0 && (
-              <section className="kh-la-cards" aria-label={t("lectures.practiceThis")}>
-                <Text>{t("lectureAnalysis.cards", { count: card_count })}</Text>
-                <Link className="kh-text-action" to={ROUTES.practiceLecture(courseId, lectureId)}>
-                  {t("lectures.practiceThis")}
-                </Link>
-              </section>
-            )}
             <LectureTasksList
               courseId={courseId}
               tasks={tasks ?? []}

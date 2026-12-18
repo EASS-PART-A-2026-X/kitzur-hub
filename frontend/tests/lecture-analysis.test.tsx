@@ -1,5 +1,5 @@
 /**
- * Lecture page analysis: tab defaults, summary and radar, timestamp jumps, and the analyze job
+ * Lecture page analysis: mode defaults, summary and radar, the quote popup, and the analyze job
  * with live SSE progress, reconnect, conflicts, failures and the re-run confirmation.
  */
 import { screen, waitFor, within } from "@testing-library/react";
@@ -51,22 +51,40 @@ function serveLecture(state: { analysis: LectureAnalysis }, jobs: Job[] = [], st
   return calls;
 }
 
-/**
- * Find a tab by its name.
- *
- * @param name The tab's label.
- * @returns The tab element.
- */
-const tab = (name: string) => screen.findByRole("tab", { name });
+const SUMMARY = "סיכום ההרצאה";
 
-/**
- * Wait until a tab is the open one (it opens once the lecture's analysis is known).
- *
- * @param name The tab's label.
- */
+/** Find a mode box by its title (its name also holds the description). @param name The title. */
+const tab = (name: string) => screen.findByRole("tab", { name: new RegExp(`^${name}`) });
+
+/** Wait until a mode box is the selected one. @param name The mode's title. */
 async function expectOpen(name: string) {
   const element = await tab(name);
   await waitFor(() => expect(element).toHaveAttribute("aria-selected", "true"));
+}
+
+/** Wait for the full transcript, which replaces the panel and selects no mode box. */
+async function expectTranscript() {
+  await screen.findByRole("list", { name: "תמלול" });
+  for (const box of screen.getAllByRole("tab")) {
+    expect(box).toHaveAttribute("aria-selected", "false");
+  }
+}
+
+/**
+ * Click a timestamp, then open the full transcript from the quote popup it shows.
+ *
+ * @param scope The region holding the timestamp.
+ * @param time The timestamp's clock text.
+ */
+async function jumpThroughPopup(scope: HTMLElement, time: string) {
+  await userEvent.click(within(scope).getByRole("button", { name: `מעבר לתמלול בדקה ${time}` }));
+  const popup = await screen.findByRole("dialog", { name: "מתוך תמלול ההרצאה" });
+  await userEvent.click(within(popup).getByRole("button", { name: "מעבר למיקום בתמלול המלא" }));
+}
+
+/** Open the lecture's settings gear menu. */
+async function openGear() {
+  await userEvent.click(await screen.findByRole("button", { name: /פעולות להרצאה/ }));
 }
 
 /** Wait for the page to open the one job stream. */
@@ -83,19 +101,38 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Lecture analysis tabs", () => {
-  it("opens an unanalyzed lecture on its transcript with an invitation to analyze", async () => {
+  it("opens an unanalyzed lecture on its summary with the summarize invitation", async () => {
     serveLecture({ analysis: emptyAnalysis(5) });
     renderRoute(PAGE);
-    await expectOpen("תמלול");
+    await expectOpen(SUMMARY);
     const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" });
-    expect(within(cta).getByRole("button", { name: "ניתוח ההרצאה" })).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "תמלול" })).toBeInTheDocument();
+    expect(within(cta).getByRole("button", { name: "סכמו את ההרצאה" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "תמלול" })).toBeNull();
   });
 
-  it("opens an analyzed lecture on its summary, radar and practice cards", async () => {
+  it("switches the page body with the ask and practice mode boxes", async () => {
+    serveLecture({ analysis: ANALYSIS });
+    server.use(http.get(apiUrl("/courses/1/practice"), () => HttpResponse.json([])));
+    renderRoute(PAGE);
+    await screen.findByRole("region", { name: SUMMARY });
+    await userEvent.click(await tab("יש לי שאלה"));
+    await expectOpen("יש לי שאלה");
+    expect(await screen.findByRole("button", { name: "שליחה" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: SUMMARY })).toBeNull();
+
+    await userEvent.click(await tab("תרגול"));
+    await expectOpen("תרגול");
+    expect(await screen.findByText("עוד אין תרגול להרצאה הזו")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "שליחה" })).toBeNull();
+
+    await userEvent.click(await tab(SUMMARY));
+    expect(await screen.findByRole("region", { name: SUMMARY })).toBeInTheDocument();
+  });
+
+  it("opens an analyzed lecture on its summary and radar", async () => {
     serveLecture({ analysis: ANALYSIS });
     renderRoute(PAGE);
-    await expectOpen("סיכום ורדאר");
+    await expectOpen(SUMMARY);
     const summary = await screen.findByRole("region", { name: "סיכום ההרצאה" });
     expect(within(summary).getByText(ANALYSIS.summary?.overview ?? "")).toBeInTheDocument();
     expect(within(summary).getByRole("heading", { name: "קודי סטטוס" })).toBeInTheDocument();
@@ -107,13 +144,8 @@ describe("Lecture analysis tabs", () => {
     expect(within(radar).getByText("שאלה מהכיתה")).not.toHaveClass("kh-tag-accent");
     expect(within(radar).getByRole("heading", { name: "PATCH לעומת PUT" })).toBeInTheDocument();
     expect(within(radar).getByText("המרצה אמר שזו שאלה קבועה במבחן")).toBeInTheDocument();
-    const cards = screen.getByRole("region", { name: "תרגל הרצאה זו" });
-    expect(within(cards).getByText("נוצרו 3 כרטיסיות תרגול להרצאה")).toBeInTheDocument();
-    expect(within(cards).getByRole("link", { name: "תרגל הרצאה זו" })).toHaveAttribute(
-      "href",
-      "/courses/1/practice?lectureId=5",
-    );
-    expect(screen.getByRole("button", { name: "ניתוח מחדש" })).toBeInTheDocument();
+    await openGear();
+    expect(await screen.findByRole("menuitem", { name: "ניתוח מחדש" })).toBeInTheDocument();
   });
 
   it("opens the first summary topic and expands another on click", async () => {
@@ -145,37 +177,42 @@ describe("Lecture analysis tabs", () => {
     expect(screen.queryByRole("region", { name: "תרגול ההרצאה" })).toBeNull();
   });
 
-  it("jumps from a summary or radar timestamp to the highlighted transcript block", async () => {
+  it("previews a timestamp's quote before opening the highlighted transcript block", async () => {
     serveLecture({ analysis: ANALYSIS });
     const { router } = renderRoute(PAGE);
-    const summary = await screen.findByRole("region", { name: "סיכום ההרצאה" });
+    const summary = await screen.findByRole("region", { name: SUMMARY });
     await userEvent.click(within(summary).getByRole("button", { name: "מעבר לתמלול בדקה 1:11" }));
-    await expectOpen("תמלול");
+    const popup = await screen.findByRole("dialog", { name: "מתוך תמלול ההרצאה" });
+    expect(within(popup).getByText("PATCH מעדכן רק את השדות שנשלחו.")).toBeInTheDocument();
+    expect(router.state.location.search).toBe("");
+    expect(screen.queryByRole("list", { name: "תמלול" })).toBeNull();
+    await userEvent.click(within(popup).getByRole("button", { name: "מעבר למיקום בתמלול המלא" }));
+    await expectTranscript();
     expect(router.state.location.search).toBe("?seg=2");
     const block = await screen.findByText("PATCH מעדכן רק את השדות שנשלחו.", { selector: "span" });
     expect(block.closest("[data-highlighted]")).toHaveAttribute("data-highlighted", "true");
 
-    await userEvent.click(await tab("סיכום ורדאר"));
+    await userEvent.click(screen.getByRole("button", { name: "חזרה לסיכום" }));
+    await expectOpen(SUMMARY);
     const radar = await screen.findByRole("region", { name: "זה יהיה במבחן" });
-    await userEvent.click(within(radar).getByRole("button", { name: "מעבר לתמלול בדקה 1:01" }));
-    await expectOpen("תמלול");
+    await jumpThroughPopup(radar, "1:01");
+    await expectTranscript();
     const asked = await screen.findByText("מה ההבדל בין PATCH ל-PUT?", { selector: "span" });
     expect(asked.closest("[data-highlighted]")).toHaveAttribute("data-highlighted", "true");
   });
 
-  it("returns to the same block when its timestamp is clicked again", async () => {
+  it("returns to the same block when its timestamp is opened again", async () => {
     serveLecture({ analysis: ANALYSIS });
     renderRoute(`${PAGE}?seg=2`);
-    await userEvent.click(await tab("סיכום ורדאר"));
-    const summary = await screen.findByRole("region", { name: "סיכום ההרצאה" });
-    await userEvent.click(within(summary).getByRole("button", { name: "מעבר לתמלול בדקה 1:11" }));
-    await expectOpen("תמלול");
+    await userEvent.click(await tab(SUMMARY));
+    await jumpThroughPopup(await screen.findByRole("region", { name: SUMMARY }), "1:11");
+    await expectTranscript();
   });
 
   it("opens a deep link on the transcript even when the lecture is analyzed", async () => {
     serveLecture({ analysis: ANALYSIS });
     renderRoute(`${PAGE}?seg=1`);
-    await expectOpen("תמלול");
+    await expectTranscript();
     const block = await screen.findByText("מה ההבדל בין PATCH ל-PUT?", { selector: "span" });
     expect(block.closest("[data-highlighted]")).toHaveAttribute("data-highlighted", "true");
   });
@@ -188,9 +225,9 @@ describe("Lecture analysis job", () => {
     const calls = serveLecture(state, jobs);
     renderRoute(PAGE);
     const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" });
-    await userEvent.click(within(cta).getByRole("button", { name: "ניתוח ההרצאה" }));
+    await userEvent.click(within(cta).getByRole("button", { name: "סכמו את ההרצאה" }));
     await waitFor(() => expect(calls.analyses).toBe(1));
-    await expectOpen("סיכום ורדאר");
+    await expectOpen(SUMMARY);
 
     const stream = await openStream();
     expect(stream.url).toBe("/api/jobs/40/events");
@@ -220,7 +257,7 @@ describe("Lecture analysis job", () => {
     stream.emit("lecture_analyzed", { lecture_id: 5, sections: 2, radar_hits: 2, cards_saved: 3 });
     expect(stream.readyState).toBe(FakeEventSource.CLOSED);
     await waitFor(() => expect(calls.reads).toBeGreaterThan(readsBefore));
-    expect(await screen.findByRole("region", { name: "סיכום ההרצאה" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: SUMMARY })).toBeInTheDocument();
     expect(screen.queryByTestId("job-progress")).toBeNull();
   });
 
@@ -237,8 +274,8 @@ describe("Lecture analysis job", () => {
     });
     stream.emit("chunk_summarized", { index: 2, total: 3 });
     expect(await screen.findByText("חלקים: 1 / 3")).toBeInTheDocument();
-    await expectOpen("סיכום ורדאר");
-    expect(screen.getByRole("button", { name: "ניתוח ההרצאה" })).toBeDisabled();
+    await expectOpen(SUMMARY);
+    expect(screen.queryByRole("region", { name: "ההרצאה עוד לא נותחה" })).toBeNull();
   });
 
   it("refetches the jobs once when the analysis names a running job the list lacks", async () => {
@@ -260,7 +297,7 @@ describe("Lecture analysis job", () => {
     const other = analyzeJob({ id: 41, status: "running", input: { lecture_id: 6 } });
     serveLecture({ analysis: emptyAnalysis(5) }, [other]);
     renderRoute(PAGE);
-    await expectOpen("תמלול");
+    await expectOpen(SUMMARY);
     expect(await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" })).toBeInTheDocument();
     expect(FakeEventSource.instances).toHaveLength(0);
   });
@@ -271,7 +308,7 @@ describe("Lecture analysis job", () => {
     renderRoute(PAGE);
     const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" });
     jobs.push(analyzeJob({ status: "running" }));
-    await userEvent.click(within(cta).getByRole("button", { name: "ניתוח ההרצאה" }));
+    await userEvent.click(within(cta).getByRole("button", { name: "סכמו את ההרצאה" }));
     expect(await screen.findByText(/ההרצאה כבר בניתוח/)).toBeInTheDocument();
   });
 
@@ -282,7 +319,7 @@ describe("Lecture analysis job", () => {
     serveLecture({ analysis: emptyAnalysis(5) }, [], status);
     renderRoute(PAGE);
     const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" });
-    await userEvent.click(within(cta).getByRole("button", { name: "ניתוח ההרצאה" }));
+    await userEvent.click(within(cta).getByRole("button", { name: "סכמו את ההרצאה" }));
     expect(await screen.findByText(message)).toBeInTheDocument();
   });
 
@@ -299,26 +336,28 @@ describe("Lecture analysis job", () => {
     const old = analyzeJob({ status: "failed", created_at: "2026-12-01T10:00:00Z" });
     serveLecture({ analysis: ANALYSIS }, [old]);
     renderRoute(PAGE);
-    await screen.findByRole("region", { name: "סיכום ההרצאה" });
+    await screen.findByRole("region", { name: SUMMARY });
     expect(screen.queryByText(/ניתוח ההרצאה נכשל/)).toBeNull();
   });
 
   it("asks before running the analysis again, naming what stays", async () => {
     const calls = serveLecture({ analysis: ANALYSIS });
     renderRoute(PAGE);
-    await userEvent.click(await screen.findByRole("button", { name: "ניתוח מחדש" }));
+    await openGear();
+    await userEvent.click(await screen.findByRole("menuitem", { name: "ניתוח מחדש" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/מה שכבר עבדתם עליו/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "ביטול" }));
     expect(calls.analyses).toBe(0);
 
-    await userEvent.click(screen.getByRole("button", { name: "ניתוח מחדש" }));
+    await openGear();
+    await userEvent.click(await screen.findByRole("menuitem", { name: "ניתוח מחדש" }));
     const again = await screen.findByRole("dialog");
     await userEvent.click(within(again).getByRole("button", { name: "ניתוח מחדש" }));
     await waitFor(() => expect(calls.analyses).toBe(1));
   });
 
-  it("shows extracted lecture tasks on the summary tab and lets the student dismiss one", async () => {
+  it("shows extracted lecture tasks in the summary mode and lets the student dismiss one", async () => {
     const task = {
       id: 77,
       course_id: 1,
@@ -346,7 +385,9 @@ describe("Lecture analysis job", () => {
     renderRoute(PAGE);
     const region = await screen.findByRole("region", { name: "משימות שזוהו בהרצאה" });
     expect(within(region).getByText("תרגיל בית 3")).toBeInTheDocument();
-    expect(within(region).getByText("תרגיל בית 3 להגשה")).toBeInTheDocument();
+    await userEvent.click(within(region).getByRole("button", { name: "מעבר לתמלול בדקה 1:11" }));
+    expect(await screen.findByRole("dialog", { name: "מתוך תמלול ההרצאה" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(within(region).getByRole("button", { name: "הסרת המשימה תרגיל בית 3" }));
     await waitFor(() => expect(deletedId).toBe(77));
     await waitFor(() =>

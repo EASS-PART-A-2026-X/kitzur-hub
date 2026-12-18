@@ -265,11 +265,13 @@ describe("Practice page", () => {
 });
 
 describe("Lecture page", () => {
-  it("links to practice on this lecture", async () => {
+  it("opens the lecture's exercise mode with a link to course practice when empty", async () => {
     serveFrame({ lectures: [LECTURE] });
+    servePractice([]);
     server.use(http.get(apiUrl("/lectures/5"), () => HttpResponse.json(LECTURE_DETAIL)));
     renderRoute("/courses/1/lectures/5");
-    expect(await screen.findByRole("link", { name: "תרגל הרצאה זו" })).toHaveAttribute(
+    await userEvent.click(await screen.findByRole("tab", { name: /תרגול/ }));
+    expect(await screen.findByRole("link", { name: "מעבר לתרגול הקורס" })).toHaveAttribute(
       "href",
       "/courses/1/practice?lectureId=5",
     );

@@ -186,8 +186,13 @@ export const TASK_KINDS: readonly TaskKind[] = [
   TASK_KIND.OTHER,
 ];
 
-/** The two views of a lecture page: its analysis (summary and exam radar) and its transcript. */
-export const LECTURE_TAB = { ANALYSIS: "analysis", TRANSCRIPT: "transcript" } as const;
+/** The views of a lecture page: summary, ask, exercise, and the tucked-away transcript. */
+export const LECTURE_TAB = {
+  ANALYSIS: "analysis",
+  ASK: "ask",
+  EXERCISE: "exercise",
+  TRANSCRIPT: "transcript",
+} as const;
 
 /** One lecture page view. */
 export type LectureTab = (typeof LECTURE_TAB)[keyof typeof LECTURE_TAB];

@@ -4,11 +4,28 @@
  */
 const lectureAnalysis = {
   tabs: {
-    analysis: "סיכום ורדאר",
-    transcript: "תמלול",
+    analysis: "סיכום ההרצאה",
+    ask: "יש לי שאלה",
+    exercise: "תרגול",
   },
-  tabsLabel: "תצוגת ההרצאה",
-  analyze: "ניתוח ההרצאה",
+  tabsLabel: "מצב תצוגה בהרצאה",
+  modes: {
+    summaryDesc: "עיקרי השיעור, משימות ורדאר למבחן",
+    askDesc: "שאלו שאלה על ההרצאה הזו",
+    exerciseDesc: "כרטיסיות ושאלות לתרגול ההרצאה",
+  },
+  summarizeHero: "סכמו את ההרצאה",
+  viewTranscript: "צפייה בתמלול המלא",
+  backToSummary: "חזרה לסיכום",
+  quoteModal: {
+    title: "מתוך תמלול ההרצאה",
+    openTranscript: "מעבר למיקום בתמלול המלא",
+  },
+  exercise: {
+    emptyTitle: "עוד אין תרגול להרצאה הזו",
+    emptyBody: "אפשר לתרגל שאלות מתוך מאגר הקורס או ליצור תרגול חדש להרצאה.",
+    openPractice: "מעבר לתרגול הקורס",
+  },
   reanalyze: "ניתוח מחדש",
   ctaTitle: "ההרצאה עוד לא נותחה",
   ctaBody:
@@ -19,9 +36,6 @@ const lectureAnalysis = {
   rerunTitle: "ניתוח מחדש של ההרצאה",
   rerunConfirm:
     "הסיכום, הרדאר, כרטיסיות שעוד לא תרגלתם ומשימות שעוד לא התחלתם יוחלפו בתוצאות חדשות. מה שכבר עבדתם עליו יישאר כמו שהוא.",
-  cards_one: "נוצרה כרטיסיית תרגול אחת להרצאה",
-  cards_two: "נוצרו שתי כרטיסיות תרגול להרצאה",
-  cards_other: "נוצרו {{count}} כרטיסיות תרגול להרצאה",
   summary: "סיכום ההרצאה",
   topics: "נושאי ההרצאה",
   why: "למה זה חשוב",

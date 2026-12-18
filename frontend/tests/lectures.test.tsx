@@ -1,5 +1,5 @@
 /**
- * The transcript viewer inside the course frame.
+ * The lecture page inside the course frame: the settings gear, the transcript and deep links.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -13,6 +13,24 @@ import { renderRoute } from "./render";
 
 const PAGE = "/courses/1/lectures/5";
 
+/**
+ * Open the lecture's settings gear menu.
+ */
+async function openGear() {
+  await userEvent.click(await screen.findByRole("button", { name: /פעולות להרצאה/ }));
+}
+
+/**
+ * Open the full transcript from the settings gear, as a student would.
+ *
+ * @returns The transcript list.
+ */
+async function openTranscript() {
+  await openGear();
+  await userEvent.click(await screen.findByRole("menuitem", { name: "צפייה בתמלול המלא" }));
+  return screen.findByRole("list", { name: "תמלול" });
+}
+
 describe("Lecture page", () => {
   /** Serve the course frame and the lecture detail. */
   const serveDetail = () => {
@@ -23,7 +41,7 @@ describe("Lecture page", () => {
   it("shows the transcript as timed rows, naming only voices other than the lecturer", async () => {
     serveDetail();
     renderRoute(PAGE);
-    const transcript = await screen.findByRole("list", { name: "תמלול" });
+    const transcript = await openTranscript();
     const rows = within(transcript).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent("0:00");
@@ -34,7 +52,7 @@ describe("Lecture page", () => {
   it("labels a student segment", async () => {
     serveDetail();
     renderRoute(PAGE);
-    const transcript = await screen.findByRole("list", { name: "תמלול" });
+    const transcript = await openTranscript();
     const rows = within(transcript).getAllByRole("listitem");
     expect(within(rows[1]).getByText("סטודנט/ית")).toBeInTheDocument();
   });
@@ -42,7 +60,7 @@ describe("Lecture page", () => {
   it("remembers the lecture as opened once it loads", async () => {
     serveDetail();
     renderRoute(PAGE);
-    await screen.findByText("היום נדבר על HTTP ועל קודי סטטוס.");
+    await screen.findByRole("heading", { level: 1, name: LECTURE.title });
     await waitFor(() =>
       expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.openedLectures) ?? "[]")).toEqual([5]),
     );
@@ -51,6 +69,7 @@ describe("Lecture page", () => {
   it("filters the transcript by search and counts the matches", async () => {
     serveDetail();
     renderRoute(PAGE);
+    await openTranscript();
     const search = await screen.findByRole("textbox", { name: "חיפוש בתמלול" });
     await userEvent.type(search, "patch");
     expect(await screen.findByText("נמצאו שני קטעים")).toBeInTheDocument();
@@ -73,17 +92,17 @@ describe("Lecture page", () => {
     await userEvent.click(within(nav).getByRole("link", { name: "הרצאות" }));
     await userEvent.click(await screen.findByRole("link", { name: /שיעור 2/ }));
     await screen.findByRole("heading", { level: 1, name: LECTURE.title });
-    // The tab opens once the lecture's analysis is known, so the search box can come later.
+    await openTranscript();
     await userEvent.type(await screen.findByRole("textbox", { name: "חיפוש בתמלול" }), "xyz");
     expect(await screen.findByText("לא נמצאו קטעים תואמים")).toBeInTheDocument();
 
     await userEvent.click(within(nav).getByRole("link", { name: "הרצאות" }));
     await userEvent.click(await screen.findByRole("link", { name: /הרצאה שנייה/ }));
     await screen.findByRole("heading", { level: 1, name: "הרצאה שנייה" });
+    expect(screen.queryByRole("list", { name: "תמלול" })).toBeNull();
+    const transcript = await openTranscript();
     expect(screen.getByRole("textbox", { name: "חיפוש בתמלול" })).toHaveValue("");
-    expect(
-      within(screen.getByRole("list", { name: "תמלול" })).getAllByRole("listitem"),
-    ).toHaveLength(3);
+    expect(within(transcript).getAllByRole("listitem")).toHaveLength(3);
   });
 
   it("renames the lecture", async () => {
@@ -96,7 +115,8 @@ describe("Lecture page", () => {
       }),
     );
     renderRoute(PAGE);
-    await userEvent.click(await screen.findByRole("button", { name: "עריכה" }));
+    await openGear();
+    await userEvent.click(await screen.findByRole("menuitem", { name: "עריכה" }));
     const title = screen.getByLabelText(/כותרת/);
     await userEvent.clear(title);
     await userEvent.type(title, "חדש");
@@ -108,7 +128,8 @@ describe("Lecture page", () => {
     serveDetail();
     server.use(http.delete(apiUrl("/lectures/5"), () => new HttpResponse(null, { status: 204 })));
     const { router } = renderRoute(PAGE);
-    await userEvent.click(await screen.findByRole("button", { name: "מחיקה" }));
+    await openGear();
+    await userEvent.click(await screen.findByRole("menuitem", { name: "מחיקה" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/courses/1"));
@@ -129,7 +150,8 @@ describe("Lecture page", () => {
   it("asks before deleting with a readable, non-filled confirm action", async () => {
     serveDetail();
     renderRoute(PAGE);
-    await userEvent.click(await screen.findByRole("button", { name: "מחיקה" }));
+    await openGear();
+    await userEvent.click(await screen.findByRole("menuitem", { name: "מחיקה" }));
     const dialog = await screen.findByRole("dialog");
     const buttons = within(dialog).getAllByRole("button", { name: /ביטול|מחיקה/ });
     const confirm = within(dialog).getByRole("button", { name: "מחיקה" });
@@ -138,13 +160,12 @@ describe("Lecture page", () => {
     expect(confirm).toHaveClass("kh-danger-action");
   });
 
-  it("links to asking about this lecture", async () => {
+  it("asks about this lecture only, from its ask mode box", async () => {
     serveDetail();
     renderRoute(PAGE);
-    expect(await screen.findByRole("link", { name: "שאלה על ההרצאה" })).toHaveAttribute(
-      "href",
-      "/courses/1/ask?lectureId=5",
-    );
+    await userEvent.click(await screen.findByRole("tab", { name: /^יש לי שאלה/ }));
+    expect(await screen.findByRole("button", { name: "שליחה" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "איפה לחפש" })).toBeNull();
   });
 
   it("opens a deep link past the first page and highlights the block", async () => {

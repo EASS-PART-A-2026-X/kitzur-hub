@@ -10,13 +10,13 @@ import { TimestampJump } from "./TimestampJump";
 
 interface LectureRadarListProps {
   hits: RadarHit[];
-  /** Open the transcript at a block. */
-  onJump: (segmentIndex: number) => void;
+  /** Show the transcript words at a block, highlighting a quote when given. */
+  onJump: (segmentIndex: number, quote?: string | null) => void;
 }
 
 /**
- * "This will be on the exam": each hit's kind of hint, topic, why it counts, the verbatim words
- * and where they were said. An explicit exam mention carries the one accent.
+ * "This will be on the exam": each hit's kind of hint, topic, why it counts and where it was
+ * said; the timestamp shows the verbatim words. An explicit exam mention carries the one accent.
  *
  * @param props The lecture's radar hits and the jump handler.
  * @returns The radar section.
@@ -42,7 +42,10 @@ export function LectureRadarList({ hits, onJump }: LectureRadarListProps) {
                 >
                   {t(`lectureAnalysis.signals.${hit.signal_kind}`)}
                 </span>
-                <TimestampJump seconds={hit.start_sec} onJump={() => onJump(hit.segment_index)} />
+                <TimestampJump
+                  seconds={hit.start_sec}
+                  onJump={() => onJump(hit.segment_index, hit.quote)}
+                />
               </div>
               <h4 className="kh-la-item-title" dir={dirOf(hit.topic)}>
                 {hit.topic}
@@ -50,9 +53,6 @@ export function LectureRadarList({ hits, onJump }: LectureRadarListProps) {
               <Text size="sm" className="kh-muted" dir={dirOf(hit.reason)}>
                 {hit.reason}
               </Text>
-              <blockquote className="kh-quote kh-la-quote" dir={dirOf(hit.quote)}>
-                {hit.quote}
-              </blockquote>
             </li>
           ))}
         </ol>
