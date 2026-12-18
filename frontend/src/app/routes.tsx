@@ -9,7 +9,7 @@ import { AskPage } from "../pages/AskPage";
 import { CourseLayout } from "../pages/CourseLayout";
 import { DeskPage } from "../pages/DeskPage";
 import { ExamsPage } from "../pages/ExamsPage";
-import { HomeRedirect } from "../pages/HomeRedirect";
+import { HomePage } from "../pages/HomePage";
 import { LecturePage } from "../pages/LecturePage";
 import { MaterialsPage } from "../pages/MaterialsPage";
 import { MockExamAttemptPage } from "../pages/MockExamAttemptPage";
@@ -33,7 +33,7 @@ export const routes: RouteObject[] = [
   {
     element: <Layout />,
     children: [
-      { path: ROUTE_PATTERNS.home, element: <HomeRedirect /> },
+      { path: ROUTE_PATTERNS.home, element: <HomePage /> },
       { path: ROUTES.zoomImport, element: <ZoomImportPage /> },
       {
         path: ROUTE_PATTERNS.status,

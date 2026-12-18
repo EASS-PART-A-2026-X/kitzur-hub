@@ -9,20 +9,22 @@ from app.agents.lecture_grounding import (
     GroundingDeps,
     grounded_quotes,
 )
-from app.offline import offline_model
+from app.mode import ModelPlan
 from app.offline_lecture import offline_radar_args
-from app.settings import LECTURE_RADAR_MAX_TOKENS, build_model_settings, get_settings
+from app.settings import LECTURE_RADAR_MAX_TOKENS
+
+RADAR_PLAN = ModelPlan(LECTURE_RADAR_MAX_TOKENS, offline_radar_args)
 
 # Developer note: PromptedOutput like the question agent: nested lists of objects come back as
 # plain JSON text more reliably than as output tool arguments on OpenRouter reasoning models.
 radar_agent = Agent(
-    offline_model(offline_radar_args),
+    RADAR_PLAN.model(),
     deps_type=GroundingDeps,
     output_type=PromptedOutput(RadarClassifyDraft),
     instructions=lecture_prompts.RADAR_INSTRUCTIONS,
     retries=LECTURE_ANALYSIS_RETRIES,
     defer_model_check=True,
-    model_settings=build_model_settings(get_settings().ai_model, LECTURE_RADAR_MAX_TOKENS),
+    model_settings=RADAR_PLAN.model_settings(),
 )
 
 

@@ -17,9 +17,9 @@ from pydantic_ai import Agent, ModelRetry, PromptedOutput, RunContext
 
 from app import exam_prompts
 from app.exam_shapes import part_shape, shapes_match
-from app.offline import offline_model
+from app.mode import ModelPlan
 from app.offline_exam_drafts import offline_generate_args
-from app.settings import EXAM_GENERATE_MAX_TOKENS, build_model_settings, get_settings
+from app.settings import EXAM_GENERATE_MAX_TOKENS
 
 # Two retries: a draft fixed here is far cheaper than a backend retry, which regenerates it all.
 GENERATE_RETRIES = 2
@@ -38,19 +38,20 @@ class GenerateAgentDeps:
     on_retry: Callable[[str], None]
 
 
+GENERATE_PLAN = ModelPlan(EXAM_GENERATE_MAX_TOKENS, offline_generate_args, exam=True)
+
 # Developer note: PromptedOutput (JSON in plain text) instead of the default output tool. On
 # OpenRouter GLM models the nested dict of discriminated unions (solver_bundles) made the model
 # double-encode it as a JSON string inside the tool arguments and burn the whole token budget
 # reasoning; as prompted text the same draft came back in one try.
-_EXAM_MODEL = get_settings().resolved_exam_model()
 generate_agent = Agent(
-    offline_model(offline_generate_args, _EXAM_MODEL),
+    GENERATE_PLAN.model(),
     deps_type=GenerateAgentDeps,
     output_type=PromptedOutput(GeneratedQuestionDraft),
     instructions=exam_prompts.GENERATE_INSTRUCTIONS,
     retries=GENERATE_RETRIES,
     defer_model_check=True,
-    model_settings=build_model_settings(_EXAM_MODEL, EXAM_GENERATE_MAX_TOKENS),
+    model_settings=GENERATE_PLAN.model_settings(),
 )
 
 

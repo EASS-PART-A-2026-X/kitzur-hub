@@ -1,7 +1,10 @@
 /* The course Desk (Night Studio). Logical properties only: the UI is RTL. */
+
+/* One column: the schedule lives in the course calendar rail beside every course page. */
 .kh-desk {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
   gap: var(--kh-space-40);
 }
 
@@ -37,22 +40,29 @@
   text-decoration: none;
 }
 
-.kh-text-link:focus-visible {
-  outline: var(--kh-border-2) solid var(--kh-accent);
-  outline-offset: var(--kh-border-2);
-}
-
 .kh-text-link:hover {
   color: var(--kh-text);
   text-decoration: underline;
 }
 
-.kh-desk-head {
+.kh-text-link:focus-visible,
+.kh-stat-link:focus-visible,
+.kh-tool:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+.kh-desk-head,
+.kh-next,
+.kh-section-head {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  gap: var(--kh-space-16) var(--kh-space-24);
+}
+
+.kh-desk-head {
   align-items: end;
-  gap: var(--kh-space-24);
 }
 
 .kh-desk-title {
@@ -64,6 +74,7 @@
 
 .kh-desk-actions {
   display: flex;
+  align-items: center;
   gap: var(--kh-space-16);
   margin-block-start: var(--kh-space-8);
 }
@@ -88,18 +99,19 @@
   font-size: var(--kh-font-15);
 }
 
-.kh-countdown-label .kh-num {
+.kh-countdown-label .kh-num,
+.kh-facts .kh-num {
   font-size: var(--kh-font-14);
 }
 
+/* Next step: a card with the gold accent bar on its start edge. */
 .kh-next {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
-  gap: var(--kh-space-20);
-  padding-block: var(--kh-space-28);
-  border-block: var(--kh-border-1) solid var(--kh-raised);
+  padding: var(--kh-space-24);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-raised);
+  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
+  border-radius: var(--kh-card-radius);
 }
 
 .kh-next-body {
@@ -129,35 +141,82 @@
   color: var(--kh-muted);
 }
 
-.kh-facts .kh-num {
-  font-size: var(--kh-font-14);
-}
-
-.kh-schedule {
-  display: flex;
-  flex-direction: column;
-  gap: var(--kh-space-8);
-}
-
 .kh-section-head {
-  display: flex;
-  justify-content: space-between;
   align-items: baseline;
-  gap: var(--kh-space-16);
 }
 
-.kh-section-head h2 {
+.kh-block-title {
   font-size: var(--kh-font-20);
   font-weight: 600;
 }
 
-.kh-table-scroll {
-  overflow-x: auto;
+.kh-desk-main,
+.kh-desk-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
 }
 
+.kh-desk-main {
+  gap: var(--kh-space-28);
+  min-inline-size: 0;
+}
+
+/* Stat strip and tools hub: tiles that wrap to as many columns as fit. */
+.kh-stats,
+.kh-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--kh-stat-min), 1fr));
+  gap: var(--kh-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kh-tools {
+  grid-template-columns: repeat(auto-fit, minmax(var(--kh-tool-min), 1fr));
+}
+
+.kh-stat-link,
+.kh-tool {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+  block-size: 100%;
+  box-sizing: border-box;
+  padding: var(--kh-space-16);
+  border: var(--kh-border-1) solid var(--kh-raised);
+  border-radius: var(--kh-card-radius);
+  color: var(--kh-text);
+  text-decoration: none;
+}
+
+.kh-tool {
+  background: var(--kh-ground);
+  font-size: var(--kh-font-15);
+}
+
+.kh-stat-link:hover,
+.kh-tool:hover {
+  border-color: var(--kh-line);
+}
+
+.kh-tool-icon {
+  color: var(--kh-accent);
+}
+
+.kh-stat-value {
+  font-size: var(--kh-font-18);
+  font-weight: 600;
+}
+
+.kh-stat-value .kh-num {
+  font-size: var(--kh-font-26);
+}
+
+/* Lecture table. */
 .kh-table {
   inline-size: 100%;
-  min-inline-size: var(--kh-main-min);
   border-collapse: collapse;
   font-size: var(--kh-font-15);
 }
@@ -174,17 +233,11 @@
   padding-block: var(--kh-space-14);
   padding-inline-end: var(--kh-space-12);
   border-block-start: var(--kh-border-1) solid var(--kh-raised);
-}
-
-.kh-table .kh-num {
-  font-size: var(--kh-font-15);
+  vertical-align: baseline;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 37.5em) {
-  .kh-desk {
-    gap: var(--kh-space-28);
-  }
-
   .kh-desk-title {
     font-size: var(--kh-font-32);
   }

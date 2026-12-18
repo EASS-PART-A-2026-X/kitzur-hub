@@ -39,7 +39,7 @@ test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 
 
   // Switch to the seeded "אלגוריתמים 1 (דמו)" course and open its Exams hub.
   const side = page.getByRole("navigation", { name: "הקורס" });
-  await side.getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
   await side.getByRole("link", { name: "מבחנים לדוגמה" }).click();
   await expect(page).toHaveURL(/\/courses\/\d+\/exams$/);
@@ -48,13 +48,13 @@ test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 
   await expectNoOverflow(page);
 
   // Generate a mock exam through the offline AI service and wait for its card.
-  await page.getByRole("button", { name: "צור מבחן לדוגמה" }).click();
+  await page.getByRole("button", { name: "יצירת מבחן לדוגמה" }).click();
   const examCard = page.getByRole("article").first();
   await expect(examCard).toBeVisible({ timeout: 30_000 });
   await expectNoOverflow(page);
 
   // Start an attempt, enter an answer on question 1, and confirm draft survives reload.
-  await examCard.getByRole("button", { name: "התחל מבחן" }).click();
+  await examCard.getByRole("button", { name: "התחלת מבחן" }).click();
   await expect(page).toHaveURL(/\/courses\/\d+\/exams\/\d+\/attempts\/\d+$/);
   await expect(page.getByRole("timer", { name: "זמן שנותר" })).toBeVisible();
 
@@ -67,7 +67,7 @@ test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 
   await expect(page.getByRole("textbox", { name: "התשובה שלך" }).first()).toHaveValue("42");
 
   // Submit the exam and verify results render.
-  await page.getByRole("button", { name: "הגש מבחן" }).click();
+  await page.getByRole("button", { name: "הגשת המבחן" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "הגשה" }).click();
@@ -89,16 +89,16 @@ test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 
   await expect(rewatchLink).toHaveAttribute("href", /\?seg=\d+/);
 
   // Save a top-level part to Practice and confirm it flips to a saved badge + link.
-  await page.getByRole("button", { name: "שמור לתרגול" }).first().click();
+  await page.getByRole("button", { name: "שמירה לתרגול" }).first().click();
   await expect(page.getByText("נשמר לתרגול").first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "לתרגול" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "מעבר לתרגול" }).first()).toBeVisible();
 
   await expectNoOverflow(page);
 
   // Navigate back to the hub and confirm "latest result" appears immediately (no stale cache).
   await page.getByRole("link", { name: "חזרה למבחנים" }).click();
   await expect(page).toHaveURL(/\/courses\/\d+\/exams$/);
-  await expect(page.getByRole("link", { name: "לתוצאה האחרונה" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "התוצאה האחרונה" }).first()).toBeVisible();
 
   expect(consoleErrors).toEqual([]);
 });

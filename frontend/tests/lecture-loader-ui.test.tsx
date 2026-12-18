@@ -85,8 +85,8 @@ describe("LectureAnalysisLoader", () => {
 
   it("shows the radar panel with the segment count first", () => {
     const loader = renderLoader(CHUNK_STEPS.slice(0, 2));
-    expect(within(loader).getByText("סורקים את ההרצאה לרמזים למבחן")).toBeInTheDocument();
-    expect(within(loader).getByText(/עוברים על 90 מקטעים/)).toBeInTheDocument();
+    expect(within(loader).getByText("מחפשים רמזים למבחן")).toBeInTheDocument();
+    expect(within(loader).getByText(/עוברים על 90 קטעים/)).toBeInTheDocument();
   });
 
   it("shows the chunk grid, then the final summary writing panel while merging", () => {
@@ -114,7 +114,7 @@ describe("LectureAnalysisLoader", () => {
 
   it("switches to the tasks panel in the last stage", () => {
     const loader = renderLoader(TASKS_STEPS);
-    expect(within(loader).getByText("מחלצים משימות מההרצאה")).toBeInTheDocument();
+    expect(within(loader).getByText("מחפשים משימות בהרצאה")).toBeInTheDocument();
     expect(within(loader).queryByText("יוצרים כרטיסיות תרגול")).toBeNull();
     const steps = railSteps(loader);
     expect(steps[3]).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);

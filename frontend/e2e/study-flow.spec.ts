@@ -16,16 +16,33 @@ const SAMPLE = path.resolve(import.meta.dirname, "../../samples/lecture-03.trans
  */
 const sideColumn = (page: Page) => page.getByRole("navigation", { name: "הקורס" });
 
+/** The seeded course's name. */
+const SEEDED = "Engineering of Advanced Software Solutions";
+
+/**
+ * Open the seeded course from its card in the Control Center on "/".
+ *
+ * @param page Playwright page.
+ */
+async function openSeededCourse(page: Page) {
+  await page.goto("/");
+  await page
+    .getByRole("region", { name: "הקורסים שלי" })
+    .getByRole("link", { name: new RegExp(SEEDED) })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: SEEDED })).toBeVisible();
+}
+
 /**
  * Create a course from the course switcher and wait for its desk to open.
- * Home opens the seeded course, so the switcher is always there.
+ * The Control Center on "/" has the course switcher in its side column.
  *
  * @param page Playwright page.
  * @param name Unique course name for this test.
  */
 async function createCourse(page: Page, name: string) {
   await page.goto("/");
-  await sideColumn(page).getByRole("button", { name: "החלפת קורס" }).click();
+  await page.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: "קורס חדש" }).click();
   await page.getByLabel(/שם הקורס/).fill(name);
   await page.getByLabel(/קוד קורס/).fill("E2E");
@@ -65,8 +82,8 @@ test("a task can be added, completed and deleted", async ({ page }) => {
   await expect(page.getByText("הגשת תרגיל 2")).toBeVisible();
 
   await page.getByRole("combobox", { name: "סטטוס: הגשת תרגיל 2" }).click();
-  await page.getByRole("option", { name: "הושלם" }).click();
-  await expect(page.getByRole("combobox", { name: "סטטוס: הגשת תרגיל 2" })).toHaveValue("הושלם");
+  await page.getByRole("option", { name: "בוצע" }).click();
+  await expect(page.getByRole("combobox", { name: "סטטוס: הגשת תרגיל 2" })).toHaveValue("בוצע");
 
   await page.getByRole("button", { name: "מחיקה: הגשת תרגיל 2" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "מחיקה" }).click();
@@ -74,11 +91,7 @@ test("a task can be added, completed and deleted", async ({ page }) => {
 });
 
 test("the seeded course can be practised and an answer is graded", async ({ page }) => {
-  // A fresh browser has no last course, so home opens the first (seeded) course.
-  await page.goto("/");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Engineering of Advanced Software Solutions" }),
-  ).toBeVisible();
+  await openSeededCourse(page);
   await sideColumn(page).getByRole("link", { name: "תרגול" }).click();
   await page.getByText("בחירה", { exact: true }).click();
   await page.getByRole("button", { name: "התחלת תרגול" }).click();
@@ -86,16 +99,16 @@ test("the seeded course can be practised and an answer is graded", async ({ page
 
   await page.getByRole("group", { name: "אפשרויות תשובה" }).getByRole("button").first().click();
   await page.getByRole("button", { name: "בדיקה", exact: true }).click();
-  await expect(page.getByText(/תשובה נכונה!|לא מדויק|קיבלתם \d+ מתוך \d+ נקודות/)).toBeVisible();
-  await expect(page.getByRole("button", { name: /לשאלה הבאה|לסיכום/ })).toBeVisible();
+  await expect(page.getByText(/תשובה נכונה!|לא בדיוק|קיבלתם \d+ מתוך \d+ נקודות/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /השאלה הבאה|סיכום/ })).toBeVisible();
 });
 
 test("a lecture links to a practice round on that lecture", async ({ page }) => {
-  await page.goto("/");
+  await openSeededCourse(page);
   await sideColumn(page)
     .getByRole("link", { name: /EASS שיעור 1/ })
     .click();
-  await page.getByRole("link", { name: "תרגל הרצאה זו" }).click();
+  await page.getByRole("link", { name: "תרגול ההרצאה" }).click();
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible();
   // The link is used once: a reload returns to the setup, not to another session.
   await expect(page).toHaveURL(/\/practice$/);

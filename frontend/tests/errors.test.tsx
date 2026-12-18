@@ -96,12 +96,12 @@ describe("queue and AI service errors", () => {
     const { result } = renderHook(() => useErrorMessage(), { wrapper: Wrapper });
     const message = (error: ApiError) => result.current(error).summary;
     expect(message(fromResponse(429, { detail: "full" }))).toBe(
-      "התור מלא כרגע. המתינו כמה שניות ונסו שוב.",
+      "יש עומס כרגע. חכו כמה שניות ונסו שוב.",
     );
     expect(message(fromResponse(503, { detail: "AI service unavailable" }))).toBe(
       "שירות ה-AI לא זמין כרגע. נסו שוב מאוחר יותר.",
     );
-    expect(message(fromResponse(503, undefined))).toBe("השרת לא זמין כרגע. בדקו שהוא רץ ונסו שוב.");
+    expect(message(fromResponse(503, undefined))).toBe("אין חיבור לשרת. בדקו שהוא פועל ונסו שוב.");
   });
 });
 

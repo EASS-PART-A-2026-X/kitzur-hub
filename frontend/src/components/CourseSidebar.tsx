@@ -1,19 +1,37 @@
 /**
- * Course side column: app name, course switcher, desk link, lecture list and section links.
+ * Course side column: app name, course switcher, desk and section links, lecture list, and the
+ * shared footer (Zoom import, AI mode, status).
  */
-import { Menu, UnstyledButton } from "@mantine/core";
+import { UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconChevronDown, IconPlus } from "@tabler/icons-react";
+import {
+  type Icon,
+  IconChevronDown,
+  IconCircleCheck,
+  IconFileText,
+  IconFolder,
+  IconLayoutGrid,
+  IconPencil,
+  IconSearch,
+} from "@tabler/icons-react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import type { Course, Lecture } from "../api/types";
-import { COURSE_SECTIONS, ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
+import {
+  COURSE_SECTIONS,
+  type CourseSection,
+  ICON_SIZE,
+  ROUTES,
+  SKELETON_ROWS,
+} from "../config/constants";
 import { dirOf } from "../lib/text";
 import { AddLectureModal } from "./AddLectureModal";
-import { CourseFormModal } from "./CourseFormModal";
+import { CourseSwitcher } from "./CourseSwitcher";
 import { QueryState } from "./QueryState";
+import { SidebarFoot } from "./SidebarFoot";
+import { SidebarHead } from "./SidebarHead";
 
 interface CourseSidebarProps {
   /** The open course. */
@@ -22,15 +40,26 @@ interface CourseSidebarProps {
   courses: Course[];
   /** The open course's lectures. */
   lectures: UseQueryResult<Lecture[]>;
+  /** A count shown beside a section link, such as open tasks. */
+  counts: Partial<Record<CourseSection, number>>;
 }
+
+/** One icon per course section, beside its link. */
+const SECTION_ICONS: Record<CourseSection, Icon> = {
+  ask: IconSearch,
+  tasks: IconCircleCheck,
+  materials: IconFolder,
+  practice: IconPencil,
+  exams: IconFileText,
+};
 
 /**
  * Render the side column of a course.
  *
- * @param props The open course, all courses and the lecture query.
+ * @param props The open course, all courses, the lecture query and section counts.
  * @returns The navigation column.
  */
-export function CourseSidebar({ course, courses, lectures }: CourseSidebarProps) {
+export function CourseSidebar({ course, courses, lectures, counts }: CourseSidebarProps) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const [adding, add] = useDisclosure(false);
@@ -46,14 +75,30 @@ export function CourseSidebar({ course, courses, lectures }: CourseSidebarProps)
 
   return (
     <nav className="kh-side" aria-label={t("nav.label")}>
-      <Link to={ROUTES.home} className="kh-app-name">
-        {t("app.name")}
-      </Link>
-      <p className="kh-side-label">{t("nav.myCourses")}</p>
+      <SidebarHead />
       <CourseSwitcher course={course} courses={courses} />
-      <NavLink to={ROUTES.course(course.id)} end className="kh-side-link">
-        {t("nav.desk")}
-      </NavLink>
+      <div className="kh-side-primary">
+        <NavLink to={ROUTES.course(course.id)} end className="kh-side-link kh-side-nav">
+          <IconLayoutGrid size={ICON_SIZE.TEXT} aria-hidden />
+          <span className="kh-truncate">{t("nav.desk")}</span>
+        </NavLink>
+        {COURSE_SECTIONS.map((section) => {
+          const SectionIcon = SECTION_ICONS[section];
+          return (
+            <NavLink
+              key={section}
+              to={ROUTES.section(course.id, section)}
+              className="kh-side-link kh-side-nav"
+            >
+              <SectionIcon size={ICON_SIZE.TEXT} aria-hidden />
+              <span className="kh-truncate">{t(`nav.sections.${section}`)}</span>
+              {Boolean(counts[section]) && (
+                <span className="kh-num kh-side-count">{counts[section]}</span>
+              )}
+            </NavLink>
+          );
+        })}
+      </div>
       <button
         type="button"
         className="kh-side-link kh-side-toggle"
@@ -65,9 +110,12 @@ export function CourseSidebar({ course, courses, lectures }: CourseSidebarProps)
         <IconChevronDown size={ICON_SIZE.MENU} aria-hidden />
       </button>
 
-      {/* On phones this part folds behind the toggle above, so the page is not pushed down. */}
+      {/* On phones the lecture list folds behind the toggle above, so the page is not pushed down. */}
       <div id={menuId} className="kh-side-more" data-open={menuOpen || undefined}>
-        <p className="kh-side-label">{t("nav.lectures")}</p>
+        <p className="kh-side-label kh-side-heading">
+          {t("nav.lectures")}
+          {lectures.data && <span className="kh-num">{lectures.data.length}</span>}
+        </p>
         <QueryState query={lectures} skeletonRows={SKELETON_ROWS.LIST} empty={t("lectures.empty")}>
           {(items) => (
             <ol className="kh-side-list">
@@ -90,79 +138,11 @@ export function CourseSidebar({ course, courses, lectures }: CourseSidebarProps)
         <UnstyledButton className="kh-side-link" onClick={add.open}>
           {t("nav.addLecture")}
         </UnstyledButton>
-        <NavLink to={ROUTES.zoomImport} className="kh-side-link">
-          {t("nav.importZoom")}
-        </NavLink>
 
-        <div className="kh-side-foot">
-          {COURSE_SECTIONS.map((section) => (
-            <NavLink key={section} to={ROUTES.section(course.id, section)} className="kh-side-link">
-              {t(`nav.sections.${section}`)}
-            </NavLink>
-          ))}
-          <NavLink to={ROUTES.status} className="kh-side-link">
-            {t("status.navLink")}
-          </NavLink>
-        </div>
+        <SidebarFoot />
       </div>
 
       <AddLectureModal courseId={course.id} opened={adding} onClose={add.close} />
     </nav>
-  );
-}
-
-/**
- * The open course as a menu button that lists the other courses and "new course".
- *
- * @param props The open course and every course.
- * @returns The switcher.
- */
-function CourseSwitcher({ course, courses }: { course: Course; courses: Course[] }) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const [creating, create] = useDisclosure(false);
-  const others = courses.filter((other) => other.id !== course.id);
-
-  return (
-    <>
-      <Menu position="bottom-start" width="target">
-        <Menu.Target>
-          <UnstyledButton className="kh-switcher" aria-label={t("nav.switchCourse")}>
-            <span className="kh-switcher-text">
-              <span className="kh-truncate kh-strong" dir={dirOf(course.name)}>
-                {course.name}
-              </span>
-              <span className="kh-switcher-code" dir={dirOf(course.code)}>
-                {course.code}
-              </span>
-            </span>
-            <IconChevronDown size={ICON_SIZE.TEXT} className="kh-switcher-chevron" aria-hidden />
-          </UnstyledButton>
-        </Menu.Target>
-        <Menu.Dropdown>
-          {others.map((other) => (
-            <Menu.Item
-              key={other.id}
-              component={Link}
-              to={ROUTES.course(other.id)}
-              classNames={{ itemLabel: "kh-shrink" }}
-            >
-              <span className="kh-truncate" dir={dirOf(other.name)}>
-                {other.name}
-              </span>
-            </Menu.Item>
-          ))}
-          {others.length > 0 && <Menu.Divider />}
-          <Menu.Item leftSection={<IconPlus size={ICON_SIZE.MENU} />} onClick={create.open}>
-            {t("nav.newCourse")}
-          </Menu.Item>
-        </Menu.Dropdown>
-      </Menu>
-      <CourseFormModal
-        opened={creating}
-        onClose={create.close}
-        onSaved={(saved) => navigate(ROUTES.course(saved.id))}
-      />
-    </>
   );
 }

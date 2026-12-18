@@ -9,8 +9,9 @@ from kitzur_contracts.quotes import clip_quote, grounded_quote
 from pydantic_ai import Agent, ModelRetry, RunContext
 
 from app import prompts
-from app.offline import offline_lecture_args, offline_model
-from app.settings import LECTURE_MAX_TOKENS, build_model_settings, get_settings
+from app.mode import ModelPlan
+from app.offline import offline_lecture_args
+from app.settings import LECTURE_MAX_TOKENS
 
 # One retry: a grounding miss is usually fixed at once, and each retry pays for a full answer.
 LECTURE_RETRIES = 1
@@ -30,14 +31,15 @@ class LectureAgentDeps:
     on_retry: Callable[[str], None]
 
 
+LECTURE_PLAN = ModelPlan(LECTURE_MAX_TOKENS, offline_lecture_args)
 lecture_agent = Agent(
-    offline_model(offline_lecture_args),
+    LECTURE_PLAN.model(),
     deps_type=LectureAgentDeps,
     output_type=LectureAnswerOutput,
     instructions=prompts.LECTURE_INSTRUCTIONS,
     retries=LECTURE_RETRIES,
     defer_model_check=True,
-    model_settings=build_model_settings(get_settings().ai_model, LECTURE_MAX_TOKENS),
+    model_settings=LECTURE_PLAN.model_settings(),
 )
 
 

@@ -4,9 +4,9 @@
 const tasks = {
   new: "משימה חדשה",
   edit: "עריכת משימה",
-  empty: "אין משימות כאן. הוסיפו את ההגשה הקרובה כדי לא לפספס אותה.",
+  empty: "אין כאן משימות. הוסיפו את ההגשה הקרובה כדי לא לפספס אותה.",
   emptyAction: "הוספת משימה",
-  listLabel: "רשימת המשימות",
+  listLabel: "המשימות",
   created: "המשימה נוספה.",
   saved: "המשימה נשמרה.",
   deleted: "המשימה נמחקה.",
@@ -18,7 +18,7 @@ const tasks = {
   weight: "{{weight}}% מהציון",
   fromLecture: "מההרצאה",
   jump: "▶ {{time}}",
-  jumpLabel: "מעבר לציטוט המשימה בדקה {{time}}",
+  jumpLabel: "מעבר לרגע שבו הוזכרה המשימה ({{time}})",
   fields: {
     title: "כותרת",
     kind: "סוג",
@@ -35,8 +35,8 @@ const tasks = {
   },
   statuses: {
     todo: "לביצוע",
-    doing: "בעבודה",
-    done: "הושלם",
+    doing: "בתהליך",
+    done: "בוצע",
   },
 } as const;
 

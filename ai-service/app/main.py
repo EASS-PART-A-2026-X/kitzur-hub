@@ -1,7 +1,10 @@
-"""FastAPI entry point: health, streamed agent runs, and search embeddings and reranking."""
+"""FastAPI entry point: health, the runtime AI mode, streamed agent runs, and search calls."""
 
-from fastapi import FastAPI
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import StreamingResponse
+from kitzur_contracts.ai_mode import AIModeStatus, AIModeUpdate
 from kitzur_contracts.ai_stream import (
     GeneralAnswerRequest,
     LectureAnswerRequest,
@@ -15,14 +18,14 @@ from kitzur_contracts.lecture_stream import (
 )
 from kitzur_contracts.template_stream import TemplateExtractRequest
 
-from app import retrieval
+from app import messages, mode, retrieval
 from app.lecture_streams import (
     lecture_summary_events,
     lecture_tasks_events,
     practice_cards_events,
     radar_classify_events,
 )
-from app.settings import APP_VERSION
+from app.settings import APP_VERSION, Settings, get_settings
 from app.streams import (
     NDJSON,
     general_answer_events,
@@ -35,6 +38,8 @@ from app.streams import (
 app = FastAPI(title="Kitzur Hub AI service", version=APP_VERSION)
 app.include_router(retrieval.router)
 
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
 
 @app.get("/health", tags=["health"])
 def health() -> dict[str, str]:
@@ -44,6 +49,41 @@ def health() -> dict[str, str]:
         A fixed status payload used by Docker and the backend.
     """
     return {"status": "ok"}
+
+
+@app.get("/mode", tags=["mode"])
+def get_mode(settings: SettingsDep) -> AIModeStatus:
+    """Report the mode new runs use and whether live mode can be switched on.
+
+    Args:
+        settings: Service settings.
+
+    Returns:
+        The current mode status.
+    """
+    return mode.mode_status(settings)
+
+
+@app.put("/mode", tags=["mode"])
+def put_mode(body: AIModeUpdate, settings: SettingsDep) -> AIModeStatus:
+    """Switch every new run to offline or live models, without a restart.
+
+    Args:
+        body: The mode to switch to.
+        settings: Service settings.
+
+    Returns:
+        The mode status after the switch.
+
+    Raises:
+        HTTPException: 400 when live mode is requested without an OpenRouter key.
+    """
+    try:
+        return mode.set_mode(body.mode, settings)
+    except mode.LiveModeUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=messages.LIVE_MODE_UNAVAILABLE
+        ) from exc
 
 
 @app.post("/answer/general", tags=["agents"])

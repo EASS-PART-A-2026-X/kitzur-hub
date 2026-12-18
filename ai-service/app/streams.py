@@ -21,16 +21,22 @@ from kitzur_contracts.exam_stream import (
 from kitzur_contracts.template_stream import TemplateExtractRequest, TemplateResult
 
 from app import messages
-from app.agents.exam_generate import GENERATE_RETRIES, GenerateAgentDeps, generate_agent
-from app.agents.exam_solve import SOLVE_RETRIES, SolveAgentDeps, solve_agent
-from app.agents.general import general_agent
-from app.agents.lecture import LECTURE_RETRIES, LectureAgentDeps, lecture_agent
-from app.agents.template import TEMPLATE_RETRIES, template_agent
+from app.agents.exam_generate import (
+    GENERATE_PLAN,
+    GENERATE_RETRIES,
+    GenerateAgentDeps,
+    generate_agent,
+)
+from app.agents.exam_solve import SOLVE_PLAN, SOLVE_RETRIES, SolveAgentDeps, solve_agent
+from app.agents.general import GENERAL_PLAN, general_agent
+from app.agents.lecture import LECTURE_PLAN, LECTURE_RETRIES, LectureAgentDeps, lecture_agent
+from app.agents.template import TEMPLATE_PLAN, TEMPLATE_RETRIES, template_agent
 from app.exam_prompts import generate_prompt, solve_prompt
+from app.mode import PlannedAgent, is_offline
 from app.offline_exam_drafts import GENERATE_REQUEST, SOLVE_REQUEST
 from app.prompts import lecture_prompt, template_prompt
 from app.run_events import ProgressThrottle, RetryLog, checked_run_events, line
-from app.settings import MS_PER_SECOND, OFFLINE_MODEL, get_settings
+from app.settings import MS_PER_SECOND, get_settings
 
 NDJSON = "application/x-ndjson"
 
@@ -50,11 +56,13 @@ async def general_answer_events(question: str) -> AsyncIterator[str]:
         NDJSON lines: ``started``, zero or more ``progress``, then ``result`` or ``error``.
     """
     settings = get_settings()
-    yield line(Started(model=settings.ai_model))
+    yield line(Started(model=GENERAL_PLAN.model_name()))
     progress = ProgressThrottle()
-    delay_ms = settings.offline_stream_delay_ms if settings.ai_model == OFFLINE_MODEL else 0
+    delay_ms = settings.offline_stream_delay_ms if is_offline(settings) else 0
     try:
-        async with general_agent.run_stream(question) as run:
+        async with general_agent.run_stream(
+            question, model=GENERAL_PLAN.model(), model_settings=GENERAL_PLAN.model_settings()
+        ) as run:
             first = True
             async for delta in run.stream_text(delta=True):
                 if not first and delay_ms > 0:
@@ -84,7 +92,7 @@ async def lecture_answer_events(body: LectureAnswerRequest) -> AsyncIterator[str
     log = RetryLog(LECTURE_RETRIES)
     deps = LectureAgentDeps(texts={s.ref: s.text for s in body.segments}, on_retry=log.add)
     async for event in checked_run_events(
-        lecture_agent,
+        PlannedAgent(lecture_agent, LECTURE_PLAN),
         lecture_prompt(body),
         deps,
         log,
@@ -103,7 +111,7 @@ async def template_extract_events(body: TemplateExtractRequest) -> AsyncIterator
         NDJSON ``TemplateStreamEvent`` lines.
     """
     async for event in checked_run_events(
-        template_agent,
+        PlannedAgent(template_agent, TEMPLATE_PLAN),
         template_prompt(body),
         None,
         RetryLog(TEMPLATE_RETRIES),
@@ -149,7 +157,7 @@ async def generate_question_events(body: GenerateQuestionRequest) -> AsyncIterat
     log = RetryLog(GENERATE_RETRIES)
     deps = GenerateAgentDeps(template_question=body.template_question, on_retry=log.add)
     run = checked_run_events(
-        generate_agent,
+        PlannedAgent(generate_agent, GENERATE_PLAN),
         generate_prompt(body),
         deps,
         log,
@@ -171,7 +179,7 @@ async def solve_parts_events(body: SolvePartsRequest) -> AsyncIterator[str]:
     log = RetryLog(SOLVE_RETRIES)
     deps = SolveAgentDeps(request=body, on_retry=log.add)
     run = checked_run_events(
-        solve_agent,
+        PlannedAgent(solve_agent, SOLVE_PLAN),
         solve_prompt(body),
         deps,
         log,

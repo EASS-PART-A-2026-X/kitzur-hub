@@ -12,7 +12,6 @@
 .kh-content {
   flex: 999 1 var(--kh-main-min);
   min-inline-size: 0;
-  max-inline-size: var(--kh-page-max);
   background: var(--kh-surface);
   border-radius: var(--kh-radius);
   padding-block: var(--kh-space-40) var(--kh-space-48);
@@ -20,7 +19,14 @@
   box-sizing: border-box;
 }
 
+/* On wide screens the column stays in view and scrolls on its own; its footer (Zoom import,
+   AI mode, status) is pinned to the bottom, so a long lecture list never hides it. */
 .kh-side {
+  position: sticky;
+  inset-block-start: var(--kh-space-8);
+  align-self: flex-start;
+  block-size: calc(100dvh - 2 * var(--kh-space-8));
+  overflow-y: auto;
   flex: 1 1 var(--kh-sidebar-basis);
   max-inline-size: var(--kh-sidebar-max);
   min-inline-size: 0;
@@ -43,6 +49,16 @@
   font-weight: 700;
   font-size: var(--kh-font-18);
   padding-inline: var(--kh-space-8);
+  text-align: center;
+}
+
+.kh-side .kh-side-home {
+  color: var(--kh-muted);
+}
+
+.kh-side .kh-side-home:hover,
+.kh-side .kh-side-home[aria-current="page"] {
+  color: var(--kh-accent);
 }
 
 .kh-switcher {
@@ -111,6 +127,7 @@
 }
 
 .kh-side-link:focus-visible,
+.kh-side-home:focus-visible,
 .kh-app-name:focus-visible,
 .kh-switcher:focus-visible {
   outline: var(--kh-border-2) solid var(--kh-accent);
@@ -138,6 +155,44 @@
   color: var(--kh-text);
 }
 
+.kh-side-primary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-2);
+}
+
+/* Every item keeps a transparent bar so the active one's gold bar does not shift its text. */
+.kh-side .kh-side-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-10);
+  border-inline-start: var(--kh-border-3) solid transparent;
+}
+
+.kh-side .kh-side-nav[aria-current="page"] {
+  border-inline-start-color: var(--kh-accent);
+}
+
+.kh-side-count {
+  margin-inline-start: auto;
+  color: var(--kh-muted);
+}
+
+.kh-side-heading {
+  display: flex;
+  justify-content: space-between;
+  padding-block-start: var(--kh-space-14);
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
+}
+
+.kh-status-dot {
+  flex-shrink: 0;
+  inline-size: var(--kh-space-6);
+  block-size: var(--kh-space-6);
+  border-radius: 50%;
+  background: var(--kh-ok);
+}
+
 .kh-side .kh-lecture-link {
   display: grid;
   grid-template-columns: var(--kh-index-column) minmax(0, 1fr);
@@ -156,6 +211,11 @@
 }
 
 .kh-side-foot {
+  position: sticky;
+  inset-block-end: 0;
+  padding-block-end: var(--kh-space-20);
+  margin-block-end: calc(-1 * var(--kh-space-20));
+  background: var(--kh-surface);
   margin-block-start: auto;
   border-block-start: var(--kh-border-1) solid var(--kh-raised);
   padding-block-start: var(--kh-space-14);
@@ -181,12 +241,25 @@
   }
 
   .kh-side {
+    position: static;
+    block-size: auto;
     max-inline-size: none;
     gap: var(--kh-space-8);
   }
 
   .kh-side .kh-side-toggle {
     display: flex;
+  }
+
+  /* Phones keep the sections one tap away as a scrolling row instead of a tall list. */
+  .kh-side-primary {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .kh-side .kh-side-primary .kh-side-nav {
+    inline-size: auto;
+    flex-shrink: 0;
   }
 
   .kh-side-more:not([data-open]) {
@@ -200,8 +273,11 @@
     padding-block-start: var(--kh-space-10);
   }
 
+  .kh-side-foot,
   .kh-side-more .kh-side-foot {
-    margin-block-start: 0;
+    position: static;
+    margin-block: 0;
+    padding-block-end: 0;
   }
 }
 

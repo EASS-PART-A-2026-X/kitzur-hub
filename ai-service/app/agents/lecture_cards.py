@@ -13,18 +13,19 @@ from app.agents.lecture_grounding import (
     grounded_quotes,
     reject,
 )
-from app.offline import offline_model
+from app.mode import ModelPlan
 from app.offline_lecture import offline_cards_args
-from app.settings import LECTURE_CARDS_MAX_TOKENS, build_model_settings, get_settings
+from app.settings import LECTURE_CARDS_MAX_TOKENS
 
+CARDS_PLAN = ModelPlan(LECTURE_CARDS_MAX_TOKENS, offline_cards_args)
 cards_agent = Agent(
-    offline_model(offline_cards_args),
+    CARDS_PLAN.model(),
     deps_type=GroundingDeps,
     output_type=PromptedOutput(PracticeCardsDraft),
     instructions=lecture_prompts.CARDS_INSTRUCTIONS,
     retries=LECTURE_ANALYSIS_RETRIES,
     defer_model_check=True,
-    model_settings=build_model_settings(get_settings().ai_model, LECTURE_CARDS_MAX_TOKENS),
+    model_settings=CARDS_PLAN.model_settings(),
 )
 
 

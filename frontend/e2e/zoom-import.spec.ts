@@ -10,7 +10,7 @@ const ZOOM_ORIGIN = "https://hit-ac-il.zoom.us";
 const RECORDING_PAGE = `${ZOOM_ORIGIN}/rec/play/e2e-recording`;
 const FILE_ID = "e2e-file";
 const TOPIC = "EASS שיעור Zoom";
-const BOOKMARKLET = "שלח ל-Kitzur Hub";
+const BOOKMARKLET = "שליחה ל-Kitzur Hub";
 const SCHEME = "javascript:";
 
 /** The play-info reply, with a signed video URL and user ids the bookmarklet must drop. */
@@ -135,7 +135,7 @@ test("the Zoom bookmarklet hands a recording's transcript to a course", async ({
   await again.getByRole("combobox", { name: "לאיזה קורס לייבא" }).click();
   await again.getByRole("option", { name: course.name }).click();
   await again.getByRole("button", { name: "ייבוא ההרצאה" }).click();
-  await expect(again.getByText("ההרצאה הזאת כבר קיימת בקורס, פתחתי אותה.")).toBeVisible();
+  await expect(again.getByText("ההרצאה כבר קיימת בקורס, אז פתחנו אותה.")).toBeVisible();
   await expect(again).toHaveURL(lectureUrl);
 });
 
@@ -153,6 +153,6 @@ test("the bookmarklet run outside Zoom explains where it works", async ({ page }
 
 test("a link without a readable transcript says so instead of the form", async ({ page }) => {
   await page.goto("/import/zoom#v1.not-a-transcript");
-  await expect(page.getByText(/הקישור לא מכיל תמלול שאפשר לקרוא/)).toBeVisible();
+  await expect(page.getByText(/בקישור אין תמלול שאפשר לקרוא/)).toBeVisible();
   await expect(page.getByRole("button", { name: "ייבוא ההרצאה" })).toHaveCount(0);
 });

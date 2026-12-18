@@ -1,0 +1,290 @@
+/* Month calendar, day agenda and the course calendar rail (Night Studio, white mode through
+   tokens). Logical properties only: the UI is RTL. */
+.kh-cal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-14);
+}
+
+.kh-cal[data-variant="wide"] {
+  inline-size: 100%;
+  max-inline-size: var(--kh-cal-wide-max);
+  margin-inline: auto;
+}
+
+.kh-cal-title {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-8);
+  margin: 0;
+  font-size: var(--kh-font-17);
+  font-weight: 600;
+  color: var(--kh-text);
+}
+
+.kh-cal-title svg {
+  color: var(--kh-accent);
+}
+
+.kh-cal-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-8);
+  padding-block: var(--kh-space-6);
+  padding-inline: var(--kh-space-8);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-raised);
+  border-radius: var(--kh-pill-radius);
+}
+
+.kh-cal-month {
+  flex: 1;
+  text-align: center;
+  font-weight: 600;
+  font-size: var(--kh-font-15);
+}
+
+.kh-cal-today {
+  padding-block: var(--kh-space-2);
+  padding-inline: var(--kh-space-10);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-pill-radius);
+  font-size: var(--kh-font-13);
+  color: var(--kh-accent);
+}
+
+/* Seven columns, one per weekday (DAYS_IN_WEEK). */
+.kh-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--kh-space-2);
+  justify-items: center;
+}
+
+.kh-cal-weekday {
+  padding-block: var(--kh-space-4);
+  font-size: var(--kh-font-12);
+  color: var(--kh-muted);
+  white-space: nowrap;
+}
+
+.kh-cal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--kh-cal-day);
+  block-size: var(--kh-cal-day);
+  padding: 0;
+  border: var(--kh-border-1) solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: var(--kh-text);
+  font: inherit;
+  font-size: var(--kh-font-14);
+  cursor: pointer;
+}
+
+.kh-cal-day:hover {
+  background: var(--kh-raised);
+}
+
+.kh-cal-day:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+.kh-cal-day[aria-current="date"] {
+  border-color: var(--kh-accent);
+  color: var(--kh-accent);
+  font-weight: 600;
+}
+
+.kh-cal-day[aria-pressed="true"] {
+  background: var(--kh-accent);
+  border-color: var(--kh-accent);
+  color: var(--kh-on-accent);
+  font-weight: 600;
+}
+
+.kh-cal-num {
+  font-family: var(--kh-font-mono);
+  line-height: 1;
+}
+
+/* The dot sits under the number; free days keep an invisible one so numbers never shift. */
+.kh-cal-dot {
+  inline-size: var(--kh-space-4);
+  block-size: var(--kh-space-4);
+  margin-block-start: var(--kh-space-2);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.kh-cal-day[data-marker="task"] .kh-cal-dot {
+  background: var(--kh-ok);
+}
+
+.kh-cal-day[data-marker="overdue"] .kh-cal-dot {
+  background: var(--kh-error);
+}
+
+.kh-cal-day[data-marker="exam"] .kh-cal-dot {
+  inline-size: var(--kh-space-6);
+  block-size: var(--kh-space-6);
+  background: var(--kh-accent);
+}
+
+.kh-cal-day[aria-pressed="true"][data-marker] .kh-cal-dot {
+  background: var(--kh-on-accent);
+}
+
+.kh-cal-agenda {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-10);
+  padding-block-start: var(--kh-space-12);
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
+}
+
+.kh-cal-agenda-title {
+  margin: 0;
+  font-size: var(--kh-font-15);
+  font-weight: 600;
+}
+
+.kh-cal-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+}
+
+.kh-cal-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kh-space-10);
+  padding: var(--kh-space-12);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-raised);
+  border-inline-start: var(--kh-border-3) solid var(--kh-ok);
+  border-radius: var(--kh-card-radius);
+  color: var(--kh-text);
+  text-decoration: none;
+}
+
+.kh-cal-item:hover {
+  border-color: var(--kh-line);
+}
+
+.kh-cal-item:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+.kh-cal-item[data-kind="exam"] {
+  border-inline-start-color: var(--kh-accent);
+}
+
+.kh-cal-item[data-overdue] {
+  border-inline-start-color: var(--kh-error);
+}
+
+.kh-cal-item-time {
+  flex-shrink: 0;
+  min-inline-size: var(--kh-index-column);
+  color: var(--kh-muted);
+}
+
+.kh-cal-item[data-kind="exam"] .kh-cal-item-time {
+  color: var(--kh-accent);
+}
+
+.kh-cal-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-4);
+  min-inline-size: 0;
+  flex: 1;
+}
+
+.kh-cal-item-title {
+  font-size: var(--kh-font-14);
+  overflow-wrap: anywhere;
+}
+
+.kh-cal-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kh-space-8);
+  font-size: var(--kh-font-12);
+  color: var(--kh-muted);
+}
+
+.kh-cal-course {
+  flex-shrink: 0;
+  padding-block: var(--kh-space-2);
+  padding-inline: var(--kh-space-8);
+  border-radius: var(--kh-pill-radius);
+  background: var(--kh-accent-soft);
+  color: var(--kh-accent);
+  font-family: var(--kh-font-mono);
+  font-size: var(--kh-font-12);
+}
+
+/* The rail comes after the content, so in RTL it is the leftmost column of the frame. */
+.kh-cal-rail {
+  position: sticky;
+  inset-block-start: var(--kh-space-8);
+  align-self: flex-start;
+  flex: 1 1 var(--kh-rail-width);
+  max-inline-size: var(--kh-rail-max);
+  max-block-size: calc(100dvh - 2 * var(--kh-space-8));
+  overflow-y: auto;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+  padding: var(--kh-space-16);
+  background: var(--kh-surface);
+  border-radius: var(--kh-radius);
+  box-sizing: border-box;
+}
+
+.kh-cal-rail:not([data-open]) {
+  flex: 0 0 auto;
+}
+
+.kh-cal-rail-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-8);
+  padding: var(--kh-space-8);
+  border-radius: var(--kh-radius);
+  font-size: var(--kh-font-13);
+  color: var(--kh-muted);
+}
+
+.kh-cal-rail-toggle:hover {
+  background: var(--kh-raised);
+  color: var(--kh-text);
+}
+
+.kh-cal-rail-toggle:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+/* Matches CALENDAR_RAIL_FOLD_QUERY: below it the rail wraps under the page at full width, so
+   it never squeezes the content column. */
+@media (max-width: 72em) {
+  .kh-cal-rail,
+  .kh-cal-rail:not([data-open]) {
+    position: static;
+    flex-basis: 100%;
+    max-inline-size: none;
+    max-block-size: none;
+  }
+}

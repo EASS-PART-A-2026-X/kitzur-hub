@@ -53,9 +53,14 @@
   --kh-main-min: 560px;
   --kh-sidebar-basis: 240px;
   --kh-sidebar-max: 280px;
-  /* Wide screens: the content panel stops growing here, and prose stops at a readable line length. */
+  /* Wide screens: prose stops at a readable line length; dashboard rail sits beside main. */
   --kh-page-max: 1100px;
   --kh-measure: 70ch;
+  --kh-rail-width: 300px;
+  --kh-card-radius: 10px;
+  --kh-badge-min: 20px;
+  --kh-stat-min: 150px;
+  --kh-tool-min: 140px;
   --kh-course-button-min: 56px;
   --kh-index-column: 28px;
   --kh-time-column: 70px;
@@ -103,6 +108,32 @@
   --kh-error-soft: rgba(255, 122, 107, 0.1);
   /* Zoom import page: narrowest step card before the two steps stack. */
   --kh-step-min: 280px;
+
+  /* Calendar: the course rail's widest size, a day circle, the wide Control Center calendar,
+     a pill badge and the ink on a gold fill. */
+  --kh-rail-max: 340px;
+  --kh-cal-day: 34px;
+  --kh-cal-wide-max: 760px;
+  --kh-pill-radius: 999px;
+  --kh-on-accent: #131416;
+  /* Control Center: narrowest course card before the grid drops a column. */
+  --kh-course-card-min: 220px;
+}
+
+/* White mode: the same roles on a light ground. The gold darkens so it still reads on white. */
+[data-mantine-color-scheme="light"] {
+  --kh-ground: #f4f2ee;
+  --kh-surface: #ffffff;
+  --kh-raised: #e9e6e0;
+  --kh-line: #d3cfc7;
+  --kh-text: #1b1c1f;
+  --kh-muted: #5e5b55;
+  --kh-accent: #8a6a00;
+  --kh-error: #b3261e;
+  --kh-ok: #2e7d4f;
+  --kh-on-accent: #ffffff;
+  --kh-accent-soft: rgba(138, 106, 0, 0.1);
+  --kh-error-soft: rgba(179, 38, 30, 0.1);
 }
 
 body {

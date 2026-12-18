@@ -26,7 +26,10 @@ describe("Course frame and Tasks page", () => {
     serveCourse([TASK]);
     renderRoute("/courses/1/tasks");
     expect(await screen.findByText(TASK.title)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "משימות" })).toHaveAttribute("aria-current", "page");
+    const tasksLink = screen.getByRole("link", { name: /^משימות/ });
+    expect(tasksLink).toHaveAttribute("aria-current", "page");
+    // The open-task badge beside the section counts the one open task.
+    expect(within(tasksLink).getByText("1")).toBeInTheDocument();
     expect(screen.getByText("20% מהציון")).toBeInTheDocument();
   });
 
@@ -60,7 +63,7 @@ describe("Course frame and Tasks page", () => {
     );
     renderRoute("/courses/1/tasks");
     await userEvent.click(await screen.findByRole("combobox", { name: `סטטוס: ${TASK.title}` }));
-    await userEvent.click(await screen.findByRole("option", { name: "הושלם" }));
+    await userEvent.click(await screen.findByRole("option", { name: "בוצע" }));
     await waitFor(() => expect(patched).toEqual({ status: "done" }));
   });
 
@@ -126,9 +129,8 @@ describe("Course frame and Tasks page", () => {
     renderRoute("/courses/1/tasks");
     expect(await screen.findByText("מההרצאה")).toBeInTheDocument();
     expect(screen.getByText("תרגיל בית 3 להגשה עד יום ראשון")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "מעבר לציטוט המשימה בדקה 1:11" })).toHaveAttribute(
-      "href",
-      "/courses/1/lectures/5?seg=2",
-    );
+    expect(
+      screen.getByRole("link", { name: "מעבר לרגע שבו הוזכרה המשימה (1:11)" }),
+    ).toHaveAttribute("href", "/courses/1/lectures/5?seg=2");
   });
 });

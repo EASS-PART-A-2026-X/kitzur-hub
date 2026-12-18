@@ -4,11 +4,15 @@
  */
 export const queryKeys = {
   health: ["health"] as const,
+  aiMode: ["ai-mode"] as const,
   courses: {
     all: ["courses"] as const,
     list: () => [...queryKeys.courses.all, "list"] as const,
     detail: (courseId: number) => [...queryKeys.courses.all, "detail", courseId] as const,
     radar: (courseId: number) => [...queryKeys.courses.all, courseId, "radar"] as const,
+    /** Under the course keys, so every course and task write refetches the calendar too. */
+    calendar: (courseId: number | null) =>
+      [...queryKeys.courses.all, "calendar", courseId ?? "all"] as const,
   },
   examTemplate: (courseId: number) =>
     [...queryKeys.courses.all, courseId, "exam-template"] as const,

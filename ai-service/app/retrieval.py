@@ -1,9 +1,9 @@
 """Search v2 endpoints (stage 3.8c): text embeddings and candidate reranking through OpenRouter.
 
-Developer note: both run only with a live model. With ``AI_MODEL=test`` (and for rerank, also with
-``RERANK_ENABLED=false``) they answer ``enabled=False`` without any network call, and the backend
-falls back to lexical search. The OpenRouter transport is a dependency so tests swap it without
-constructing an HTTP client on offline or disabled calls.
+Developer note: both run only in live mode. Offline (``AI_MODEL=test`` or switched by ``PUT /mode``,
+and for rerank also with ``RERANK_ENABLED=false``) they answer ``enabled=False`` without any
+network call, and the backend falls back to lexical search. The OpenRouter transport is a
+dependency so tests swap it without constructing an HTTP client on offline or disabled calls.
 """
 
 from enum import StrEnum
@@ -15,6 +15,7 @@ from kitzur_contracts.search import EmbedRequest, EmbedResponse, RerankRequest, 
 from pydantic import BaseModel, Field, ValidationError
 
 from app import messages
+from app.mode import is_offline
 from app.prompts import RERANK_INSTRUCTIONS, rerank_state
 from app.settings import OFFLINE_MODEL, Settings, get_settings
 
@@ -169,7 +170,7 @@ async def embeddings(
     Raises:
         HTTPException: 503 or 502 when OpenRouter fails (see ``_post``).
     """
-    if settings.ai_model == OFFLINE_MODEL:
+    if is_offline(settings):
         return EmbedResponse(enabled=False, model=OFFLINE_MODEL, vectors=[])
     request = _EmbeddingsRequest(model=settings.embedding_model, input=body.texts)
     reply = await _post(settings, transport, OPENROUTER_EMBEDDINGS_PATH, request, _EmbeddingsReply)
@@ -202,7 +203,7 @@ async def rerank(
     Raises:
         HTTPException: 503 or 502 when OpenRouter fails (see ``_post``).
     """
-    if settings.ai_model == OFFLINE_MODEL:
+    if is_offline(settings):
         return RerankResponse(enabled=False, model=OFFLINE_MODEL, scores=[])
     if not settings.rerank_enabled:
         return RerankResponse(enabled=False, model=settings.rerank_model, scores=[])

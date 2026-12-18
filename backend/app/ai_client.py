@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from typing import Annotated
 
 import httpx
-from fastapi import Depends
+from fastapi import Depends, status
 from kitzur_contracts.ai_stream import (
     Failed,
     GeneralAnswerRequest,
@@ -37,7 +37,9 @@ from kitzur_contracts.template_stream import (
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from app import messages
+from app.ai_errors import AIServiceBadOutput, AIServiceRejected, AIServiceUnavailable
 from app.ai_lecture import LECTURE_RESULT_EVENTS, LectureAnalysisCalls
+from app.ai_mode_calls import AIModeCalls
 from app.models.common import JsonObject
 from app.settings import get_settings
 
@@ -67,15 +69,7 @@ SOLVE_EVENTS: TypeAdapter[SolvePartsStreamEvent] = TypeAdapter(SolvePartsStreamE
 RESULT_EVENTS = (Result, LectureResult, TemplateResult, GenerateQuestionResult, SolvePartsResult)
 
 
-class AIServiceUnavailable(Exception):
-    """AI service unreachable, timing out, failing with a 5xx, or reporting a failed run."""
-
-
-class AIServiceBadOutput(Exception):
-    """AI service answered, but not with something the contract allows."""
-
-
-class AIClient(LectureAnalysisCalls):
+class AIClient(LectureAnalysisCalls, AIModeCalls):
     """Calls the AI service. One instance per request."""
 
     def __init__(
@@ -223,11 +217,13 @@ class AIClient(LectureAnalysisCalls):
             raise AIServiceBadOutput(messages.AI_REPLY_COUNT)
         return reply
 
-    def _call[R: BaseModel](self, path: str, body: BaseModel, reply: type[R]) -> R:
-        """POST a JSON request and validate the JSON reply, with the search timeout."""
+    def _call[R: BaseModel](
+        self, path: str, body: BaseModel | None, reply: type[R], method: str = HTTP_POST
+    ) -> R:
+        """Send a JSON request (POST by default) and validate the reply, with the search timeout."""
         with _mapped_errors():
-            payload = body.model_dump(mode="json")
-            response = self._http.post(path, json=payload, timeout=RETRIEVAL_TIMEOUT)
+            payload = None if body is None else body.model_dump(mode="json")
+            response = self._http.request(method, path, json=payload, timeout=RETRIEVAL_TIMEOUT)
             response.raise_for_status()
             return reply.model_validate_json(response.content)
 
@@ -274,6 +270,8 @@ def _mapped_errors() -> Iterator[None]:
         text = messages.AI_RETURNED_STATUS.format(code=code)
         if httpx.codes.is_server_error(code):
             raise AIServiceUnavailable(text) from exc
+        if code == status.HTTP_400_BAD_REQUEST:
+            raise AIServiceRejected(text) from exc
         raise AIServiceBadOutput(text) from exc
     except httpx.HTTPError as exc:
         raise AIServiceUnavailable(messages.AI_UNREACHABLE.format(error=exc)) from exc

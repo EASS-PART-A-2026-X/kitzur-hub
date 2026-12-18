@@ -990,10 +990,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Mode
+         * @description Return the AI service's mode and whether live mode can be switched on.
+         *
+         *     Args:
+         *         make_ai: Opens an AI service client.
+         *
+         *     Returns:
+         *         The AI service's mode status.
+         *
+         *     Raises:
+         *         HTTPException: 502 when the AI service answers outside the contract.
+         *         AIServiceUnavailable: The AI service is down (503).
+         */
+        get: operations["read_mode_ai_mode_get"];
+        /**
+         * Update Mode
+         * @description Switch every new AI run to offline or live models.
+         *
+         *     Args:
+         *         body: The mode to switch to.
+         *         make_ai: Opens an AI service client.
+         *
+         *     Returns:
+         *         The AI service's mode status after the switch.
+         *
+         *     Raises:
+         *         HTTPException: 400 live mode without an OpenRouter key, 502 a reply outside the contract.
+         *         AIServiceUnavailable: The AI service is down (503).
+         */
+        put: operations["update_mode_ai_mode_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Calendar
+         * @description List dated tasks and exam dates, earliest first.
+         *
+         *     Args:
+         *         session: Open session.
+         *         course_id: Only this course's items; None for every course.
+         *
+         *     Returns:
+         *         Task deadlines and course exams sorted by date and deadline time.
+         *
+         *     Raises:
+         *         HTTPException: 404 when ``course_id`` names no course.
+         */
+        get: operations["list_calendar_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AIMode
+         * @description Which models the AI service runs: the keyless offline ones or the live OpenRouter ones.
+         * @enum {string}
+         */
+        AIMode: "offline" | "live";
+        /**
+         * AIModeStatus
+         * @description The current mode and whether live mode can be switched on.
+         *
+         *     Attributes:
+         *         mode: The mode every new run uses.
+         *         can_go_live: True when an OpenRouter key is configured.
+         *         active_model: The model name new runs use (``"test"`` offline).
+         *         live_model: The model live mode would use, or None without a key or live model.
+         */
+        AIModeStatus: {
+            mode: components["schemas"]["AIMode"];
+            /** Can Go Live */
+            can_go_live: boolean;
+            /** Active Model */
+            active_model: string;
+            /** Live Model */
+            live_model?: string | null;
+        };
+        /**
+         * AIModeUpdate
+         * @description A request to switch the mode.
+         *
+         *     Attributes:
+         *         mode: The mode to switch to.
+         */
+        AIModeUpdate: {
+            mode: components["schemas"]["AIMode"];
+        };
         /**
          * AIRequestSent
          * @description The AI service started the model request.
@@ -1229,6 +1339,59 @@ export interface components {
             exam_year?: number | null;
             exam_term?: components["schemas"]["ExamTerm"] | null;
         };
+        /**
+         * CalendarItem
+         * @description One dated entry on the calendar.
+         *
+         *     The title is the stored value (the task title, or the course name for an exam); the
+         *     frontend labels exams by ``kind``.
+         *
+         *     Attributes:
+         *         id: Stable key, unique across kinds (``task-3``, ``exam-1``).
+         *         kind: Task deadline or course exam.
+         *         course_id: The course it belongs to.
+         *         course_name: The course's name.
+         *         course_code: The course's code.
+         *         title: The task title, or the course name for an exam.
+         *         date: The calendar day.
+         *         due_at: The task's wall-clock deadline; None for an exam.
+         *         task_id: The task, for task items.
+         *         task_kind: The task's kind, for task items.
+         *         task_status: The task's status, for task items.
+         *         weight_pct: The task's grade weight, when known.
+         */
+        CalendarItem: {
+            /** Id */
+            id: string;
+            kind: components["schemas"]["CalendarItemKind"];
+            /** Course Id */
+            course_id: number;
+            /** Course Name */
+            course_name: string;
+            /** Course Code */
+            course_code: string;
+            /** Title */
+            title: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Due At */
+            due_at?: string | null;
+            /** Task Id */
+            task_id?: number | null;
+            task_kind?: components["schemas"]["TaskKind"] | null;
+            task_status?: components["schemas"]["TaskStatus"] | null;
+            /** Weight Pct */
+            weight_pct?: number | null;
+        };
+        /**
+         * CalendarItemKind
+         * @description What a calendar item marks: a task deadline or a course exam.
+         * @enum {string}
+         */
+        CalendarItemKind: "task" | "exam";
         /**
          * CharsReceived
          * @description Characters of model output received so far (a measured count).
@@ -5220,6 +5383,132 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    read_mode_ai_mode_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIModeStatus"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_mode_ai_mode_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIModeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIModeStatus"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_calendar_calendar_get: {
+        parameters: {
+            query?: {
+                course_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarItem"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

@@ -2,12 +2,14 @@
  * System status: live health of the backend, the AI service and the job queue, and how the
  * system recovered from each outage. It only observes; nothing here can break the system.
  */
+import { Button } from "@mantine/core";
+import { IconArrowRight } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { JobsHealth } from "../api/types";
 import { RecoveryTimeline } from "../components/status/RecoveryTimeline";
 import { ServiceRow } from "../components/status/ServiceRow";
-import { ROUTES } from "../config/constants";
+import { ICON_SIZE, ROUTES } from "../config/constants";
 import { SERVICE_STATE, type ServiceState, STATUS_POLL_SECONDS } from "../config/status";
 import { useSystemStatus } from "../hooks/useSystemStatus";
 import { formatClockTime } from "../lib/dates";
@@ -78,9 +80,14 @@ export function StatusPage() {
               </span>
             )}
           </div>
-          <Link to={ROUTES.home} className="kh-text-link">
+          <Button
+            component={Link}
+            to={ROUTES.home}
+            variant="default"
+            leftSection={<IconArrowRight size={ICON_SIZE.TEXT} aria-hidden />}
+          >
             {t("status.back")}
-          </Link>
+          </Button>
         </div>
         <p className="kh-status-verdict" data-state={overall} role="status">
           {t(VERDICT_KEY[overall])}

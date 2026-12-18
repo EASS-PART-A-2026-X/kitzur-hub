@@ -15,8 +15,10 @@ from app.models.job import JobsHealth
 from app.queue.settings import Clock, QueueSettings, utcnow
 from app.queue.stats import stats as queue_stats
 from app.routers import (
+    ai_mode,
     ask,
     attempts,
+    calendar,
     courses,
     exam_templates,
     jobs,
@@ -163,6 +165,8 @@ def create_app(
     app.include_router(mock_exam_attempts.router)
     app.include_router(jobs.router)
     app.include_router(ask.router)
+    app.include_router(ai_mode.router)
+    app.include_router(calendar.router)
     return app
 
 

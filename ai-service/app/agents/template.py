@@ -4,8 +4,9 @@ from kitzur_contracts.templates import ExamTemplateSpec
 from pydantic_ai import Agent
 
 from app import prompts
-from app.offline import offline_model, offline_template_args
-from app.settings import TEMPLATE_MAX_TOKENS, build_model_settings, get_settings
+from app.mode import ModelPlan
+from app.offline import offline_template_args
+from app.settings import TEMPLATE_MAX_TOKENS
 
 # Developer note: the output type is the contract model itself, so every template invariant
 # (point sums, solver formats, shared stimulus order, the cap) is checked by Pydantic AI and a
@@ -14,11 +15,12 @@ from app.settings import TEMPLATE_MAX_TOKENS, build_model_settings, get_settings
 # Two retries: a long exam often breaks one point sum, and fixing it can break another.
 TEMPLATE_RETRIES = 2
 
+TEMPLATE_PLAN = ModelPlan(TEMPLATE_MAX_TOKENS, offline_template_args)
 template_agent = Agent(
-    offline_model(offline_template_args),
+    TEMPLATE_PLAN.model(),
     output_type=ExamTemplateSpec,
     instructions=prompts.TEMPLATE_INSTRUCTIONS,
     retries=TEMPLATE_RETRIES,
     defer_model_check=True,
-    model_settings=build_model_settings(get_settings().ai_model, TEMPLATE_MAX_TOKENS),
+    model_settings=TEMPLATE_PLAN.model_settings(),
 )

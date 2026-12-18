@@ -69,7 +69,7 @@ async function openStream(): Promise<FakeEventSource> {
   return FakeEventSource.instances[0];
 }
 
-const submitButton = () => screen.getByRole("button", { name: "שאלו" });
+const submitButton = () => screen.getByRole("button", { name: "שליחה" });
 
 beforeEach(() => {
   FakeEventSource.instances = [];
@@ -84,9 +84,9 @@ describe("Ask page", () => {
     expect(await screen.findByText(/עוד לא נשאלו שאלות/)).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "הקורס" });
     const sections = within(nav).getAllByRole("link", { name: /שאלו|משימות|חומרי|תרגול/ });
-    expect(sections[0]).toHaveTextContent("שאלו את ההרצאות");
+    expect(sections[0]).toHaveTextContent("שאלות על ההרצאות");
     expect(sections[0]).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("heading", { level: 1, name: "שאלו את ההרצאות" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "שאלות על ההרצאות" })).toBeInTheDocument();
     expect(submitButton()).toBeDisabled();
     expect(FakeEventSource.instances).toHaveLength(0);
   });
@@ -145,7 +145,7 @@ describe("Ask page", () => {
     stream.emit("chars_received", { chars: 50 });
     stream.emit("retry_scheduled", { attempt: 1, delay_seconds: 2, reason: "timeout" });
     const card = screen.getByTestId("job-progress");
-    expect(within(card).getByText("תקלה זמנית, מתזמן ניסיון נוסף...")).toBeInTheDocument();
+    expect(within(card).getByText("תקלה זמנית, ננסה שוב עוד רגע...")).toBeInTheDocument();
 
     stream.emit("attempt_started", { attempt: 2 });
     expect(within(card).getByText("ניסיון 2")).toBeInTheDocument();
@@ -182,7 +182,7 @@ describe("Ask page", () => {
     second.emit("chars_received", { chars: 90 });
     const card = screen.getByTestId("job-progress");
     expect(within(card).getByText("התקבלו 90 תווים...")).toBeInTheDocument();
-    expect(within(card).getAllByText("מתחיל עיבוד...")).toHaveLength(1);
+    expect(within(card).getAllByText("מתחילים...")).toHaveLength(1);
   });
 
   it("waits longer after each failed reopen, and resets once events arrive", async () => {
@@ -224,7 +224,7 @@ describe("Ask page", () => {
     await screen.findByText(/עוד לא נשאלו שאלות/);
     await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "שאלה");
     await userEvent.click(submitButton());
-    expect(await screen.findByText(/שאלה קודמת עדיין בעבודה/)).toBeInTheDocument();
+    expect(await screen.findByText(/השאלה הקודמת עוד בטיפול/)).toBeInTheDocument();
     expect(screen.queryByText("הפריט כבר קיים.")).not.toBeInTheDocument();
   });
 
@@ -237,7 +237,7 @@ describe("Ask page", () => {
     };
     serveAsk([job({ result: { ...result } })]);
     renderRoute("/courses/1/ask");
-    expect(await screen.findByText("לא נאמר בהרצאות")).toBeInTheDocument();
+    expect(await screen.findByText("לא הוזכר בהרצאות")).toBeInTheDocument();
     const general = screen.getByTestId("general-answer");
     expect(within(general).getByText(/לא מתוך ההרצאות/)).toBeInTheDocument();
     expect(within(general).getByText("Docker מריץ קונטיינרים.")).toBeInTheDocument();
@@ -291,9 +291,7 @@ describe("Ask page", () => {
     await screen.findByText(/עוד לא נשאלו שאלות/);
     await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "שאלה");
     await userEvent.click(submitButton());
-    expect(
-      await screen.findByText("התור מלא כרגע. המתינו כמה שניות ונסו שוב."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("יש עומס כרגע. חכו כמה שניות ונסו שוב.")).toBeInTheDocument();
 
     status = 503;
     await userEvent.click(submitButton());
@@ -313,7 +311,7 @@ describe("Ask page", () => {
     renderRoute("/courses/1/ask?lectureId=5");
     await screen.findByText(/עוד לא נשאלו שאלות/);
     await waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "לחפש ב" })).toHaveValue(LECTURE.title),
+      expect(screen.getByRole("combobox", { name: "איפה לחפש" })).toHaveValue(LECTURE.title),
     );
     await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "שאלה{Enter}");
     await waitFor(() => expect(sent).toEqual({ question: "שאלה", lecture_id: 5 }));

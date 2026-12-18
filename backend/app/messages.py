@@ -26,6 +26,7 @@ AI_UNREACHABLE = "AI service unreachable: {error!r}"
 AI_EVENT_BROKE_CONTRACT = "AI service event broke the contract"
 AI_STREAM_WITHOUT_RESULT = "AI service stream ended without a result"
 AI_REPLY_COUNT = "AI service reply does not have one item per request item"
+AI_LIVE_MODE_UNAVAILABLE = "Live AI mode needs an OpenRouter API key on the AI service"
 NON_FINITE_VECTOR = "Embedding vector contains non-finite values after float32 conversion"
 
 # Transcript import (shown as 415/422 details)

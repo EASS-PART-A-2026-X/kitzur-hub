@@ -10,18 +10,19 @@ from app.agents.lecture_grounding import (
     GroundingDeps,
     grounded_quotes,
 )
-from app.offline import offline_model
+from app.mode import ModelPlan
 from app.offline_lecture import offline_tasks_args
-from app.settings import LECTURE_TASKS_MAX_TOKENS, build_model_settings, get_settings
+from app.settings import LECTURE_TASKS_MAX_TOKENS
 
+TASKS_PLAN = ModelPlan(LECTURE_TASKS_MAX_TOKENS, offline_tasks_args)
 tasks_agent = Agent(
-    offline_model(offline_tasks_args),
+    TASKS_PLAN.model(),
     deps_type=GroundingDeps,
     output_type=PromptedOutput(LectureTasksDraft),
     instructions=lecture_prompts.TASKS_INSTRUCTIONS,
     retries=LECTURE_ANALYSIS_RETRIES,
     defer_model_check=True,
-    model_settings=build_model_settings(get_settings().ai_model, LECTURE_TASKS_MAX_TOKENS),
+    model_settings=TASKS_PLAN.model_settings(),
 )
 
 

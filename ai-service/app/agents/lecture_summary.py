@@ -9,18 +9,19 @@ from app.agents.lecture_grounding import (
     GroundingDeps,
     grounded_quotes,
 )
-from app.offline import offline_model
+from app.mode import ModelPlan
 from app.offline_lecture import offline_summary_args
-from app.settings import LECTURE_SUMMARY_MAX_TOKENS, build_model_settings, get_settings
+from app.settings import LECTURE_SUMMARY_MAX_TOKENS
 
+SUMMARY_PLAN = ModelPlan(LECTURE_SUMMARY_MAX_TOKENS, offline_summary_args)
 summary_agent = Agent(
-    offline_model(offline_summary_args),
+    SUMMARY_PLAN.model(),
     deps_type=GroundingDeps,
     output_type=PromptedOutput(LectureSummaryDraft),
     instructions=lecture_prompts.SUMMARY_INSTRUCTIONS,
     retries=LECTURE_ANALYSIS_RETRIES,
     defer_model_check=True,
-    model_settings=build_model_settings(get_settings().ai_model, LECTURE_SUMMARY_MAX_TOKENS),
+    model_settings=SUMMARY_PLAN.model_settings(),
 )
 
 

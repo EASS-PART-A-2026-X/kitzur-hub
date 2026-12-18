@@ -8,7 +8,6 @@ from kitzur_contracts.ai_stream import Failed, Progress, Started, ValidatorRetry
 from kitzur_contracts.enums import FailureCode
 from pydantic import BaseModel
 from pydantic_ai import (
-    Agent,
     AgentRunResultEvent,
     AgentStreamEvent,
     ModelResponseRejectedEvent,
@@ -29,8 +28,8 @@ from pydantic_ai.messages import (
 )
 
 from app import messages
+from app.mode import PlannedAgent
 from app.prompts import OUTPUT_ERROR_FORMAT, OUTPUT_ERROR_SEPARATOR, OUTPUT_LOC_SEPARATOR
-from app.settings import get_settings
 
 # Start of pydantic-ai's message once the output retries (schema or validator) are used up.
 # pydantic-ai exposes no structured field for this; a test runs a real exhaustion
@@ -237,7 +236,7 @@ class RetryLog:
 
 
 async def checked_run_events[D, O](
-    agent: Agent[D, O],
+    planned: PlannedAgent[D, O],
     prompt: str,
     deps: D,
     log: RetryLog,
@@ -248,11 +247,13 @@ async def checked_run_events[D, O](
     Developer note: ``run_stream()`` cannot retry after an output validator rejects the
     streamed output, so this uses ``run_stream_events()``, which streams the same deltas and
     runs the whole graph, retries included. Validators only queue their rejections in ``log``;
-    they are drained here between model events. Once the first line is sent the HTTP status is
-    already 200, so a failure can only be reported as a final ``error`` event.
+    they are drained here between model events. The model comes from the plan on every run, so
+    a mode switch applies to the next run without rebuilding the agent. Once the first line is
+    sent the HTTP status is already 200, so a failure can only be reported as a final ``error``
+    event.
 
     Args:
-        agent: The agent to run.
+        planned: The agent to run and its model plan.
         prompt: The user prompt.
         deps: The run's dependencies; their ``on_retry`` is ``log.add``.
         log: The run's rejections, drained between model events.
@@ -262,12 +263,14 @@ async def checked_run_events[D, O](
         NDJSON lines: ``started``, ``progress`` and ``validator_retry`` events, then ``result``
         or ``error`` (``code="validation"`` once the retries are used up).
     """
-    model_name = agent.model if isinstance(agent.model, str) else get_settings().ai_model
-    yield line(Started(model=model_name))
+    plan = planned.plan
+    yield line(Started(model=plan.model_name()))
     progress = ProgressThrottle()
     output: O | None = None
     try:
-        async with agent.run_stream_events(prompt, deps=deps) as stream:
+        async with planned.agent.run_stream_events(
+            prompt, deps=deps, model=plan.model(), model_settings=plan.model_settings()
+        ) as stream:
             async for event in stream:
                 for retry_line in log.flush_and_drain(progress):
                     yield retry_line

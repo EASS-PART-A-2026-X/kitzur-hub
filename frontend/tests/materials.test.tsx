@@ -36,7 +36,7 @@ describe("Materials page", () => {
   it("explains what materials are for when there are none", async () => {
     serveMaterials([]);
     renderRoute("/courses/1/materials");
-    expect(await screen.findByText(/העלו סילבוס ומבחנים קודמים/)).toBeInTheDocument();
+    expect(await screen.findByText(/העלו סילבוס ומבחני עבר/)).toBeInTheDocument();
   });
 
   it("uploads with the chosen kind", async () => {
@@ -53,8 +53,8 @@ describe("Materials page", () => {
     );
     renderRoute("/courses/1/materials");
     await screen.findByText(/העלו סילבוס/);
-    await userEvent.click(screen.getByText("מבחן קודם"));
-    expect(screen.getByText("גררו לכאן מבחנים קודמים")).toBeInTheDocument();
+    await userEvent.click(screen.getByText("מבחן עבר"));
+    expect(screen.getByText("גררו לכאן מבחני עבר")).toBeInTheDocument();
     await userEvent.upload(fileInput(), new File(["%PDF"], "exam.pdf"));
     expect(await screen.findByText("חולצו 10492 תווים מ-6 עמודים")).toBeInTheDocument();
     expect(kind).toBe("past_exam");
@@ -80,7 +80,7 @@ describe("Materials page", () => {
     await screen.findByText(/העלו סילבוס/);
     await userEvent.upload(fileInput(), [new File(["%PDF"], "a.pdf"), new File(["%PDF"], "b.pdf")]);
     await waitFor(() => expect(kinds).toHaveLength(1));
-    await userEvent.click(screen.getByText("מבחן קודם"));
+    await userEvent.click(screen.getByText("מבחן עבר"));
     releaseFirst();
     await waitFor(() => expect(kinds).toEqual(["syllabus", "syllabus"]));
   });
@@ -95,7 +95,7 @@ describe("Materials page", () => {
     renderRoute("/courses/1/materials");
     await screen.findByText(/העלו סילבוס/);
     await userEvent.upload(fileInput(), new File(["%PDF"], "scan.pdf"));
-    expect(await screen.findByText(/לא הצלחנו לעבד את התוכן/)).toBeInTheDocument();
+    expect(await screen.findByText(/לא הצלחנו לקרוא את התוכן/)).toBeInTheDocument();
   });
 
   it("previews the extracted text", async () => {
@@ -106,7 +106,7 @@ describe("Materials page", () => {
       ),
     );
     renderRoute("/courses/1/materials");
-    await userEvent.click(await screen.findByRole("button", { name: /הצגת הטקסט שחולץ/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /הטקסט שחולץ/ }));
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText(/שבוע 2: רגרסיה/)).toBeInTheDocument();
   });
@@ -122,7 +122,7 @@ describe("Materials page", () => {
     );
     renderRoute("/courses/1/materials");
     await userEvent.click(await screen.findByRole("combobox", { name: "סוג: syllabus.pdf" }));
-    await userEvent.click(await screen.findByRole("option", { name: "מבחן קודם" }));
+    await userEvent.click(await screen.findByRole("option", { name: "מבחן עבר" }));
     await waitFor(() => expect(patched).toEqual({ kind: "past_exam" }));
   });
 
@@ -138,7 +138,7 @@ describe("Materials page", () => {
     renderRoute("/courses/1/materials");
     await screen.findByText(/העלו סילבוס/);
     expect(screen.queryByLabelText("שנת המבחן")).toBeNull();
-    await userEvent.click(screen.getByText("מבחן קודם"));
+    await userEvent.click(screen.getByText("מבחן עבר"));
     await userEvent.type(screen.getByLabelText("שנת המבחן"), "2026");
     await userEvent.click(screen.getByRole("combobox", { name: "מועד" }));
     await userEvent.click(await screen.findByRole("option", { name: "סמסטר ב' · מועד א'" }));
@@ -161,7 +161,7 @@ describe("Materials page", () => {
     );
     renderRoute("/courses/1/materials");
     await screen.findByText(/העלו סילבוס/);
-    await userEvent.click(screen.getByText("מבחן קודם"));
+    await userEvent.click(screen.getByText("מבחן עבר"));
     await userEvent.type(screen.getByLabelText("שנת המבחן"), "2026");
     await userEvent.click(screen.getByText("סילבוס"));
     await userEvent.upload(fileInput(), new File(["%PDF"], "syllabus.pdf"));
@@ -182,7 +182,7 @@ describe("Materials page", () => {
     ]);
     renderRoute("/courses/1/materials");
     expect(await screen.findByText("2026 · סמסטר א' · מועד ב'")).toBeInTheDocument();
-    expect(screen.getByText(/זוהו 3 איורים ב-PDF/)).toBeInTheDocument();
+    expect(screen.getByText(/ב-PDF יש 3 איורים/)).toBeInTheDocument();
   });
 
   it("shows no date tag or image notice on a syllabus, even one with images", async () => {
@@ -203,9 +203,7 @@ describe("Materials page", () => {
       }),
     );
     renderRoute("/courses/1/materials");
-    await userEvent.click(
-      await screen.findByRole("button", { name: "עריכת מועד המבחן: exam.pdf" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: "עריכת המועד: exam.pdf" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText("שנת המבחן"), "2025");
     await userEvent.click(within(dialog).getByRole("button", { name: "שמירה" }));
@@ -233,9 +231,7 @@ describe("Materials page", () => {
       ),
     );
     renderRoute("/courses/1/materials");
-    await userEvent.click(
-      await screen.findByRole("button", { name: "עריכת מועד המבחן: exam.pdf" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: "עריכת המועד: exam.pdf" }));
     const dialog = await screen.findByRole("dialog");
     const year = within(dialog).getByLabelText("שנת המבחן");
     await userEvent.type(year, "2025");

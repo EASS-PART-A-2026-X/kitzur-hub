@@ -84,7 +84,7 @@ describe("Course radar on the exams page", () => {
     serveExams({ template: null, past_exam_count: 2 });
     serveRadar(RADAR);
     renderRoute("/courses/1/exams");
-    expect(await screen.findByRole("button", { name: "חלץ תבנית ממבחני עבר" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "חילוץ תבנית ממבחני העבר" })).toBeEnabled();
     const section = await radarSection();
     expect(within(section).getByText(/מקבלים משקל גבוה יותר במבחנים לדוגמה/)).toBeInTheDocument();
     expect(await within(section).findByText("ובמבחן זו נקודה שבודקים")).toBeInTheDocument();
@@ -114,9 +114,9 @@ describe("Course radar on the exams page", () => {
     expect(chips[0]).toHaveAttribute("aria-pressed", "true");
 
     expect(listedQuotes()).toHaveLength(3);
-    expect(within(section).getByText("מלכודת נפוצה")).toHaveClass("kh-tag");
-    expect(within(section).getByText("נאמר שיהיה במבחן")).toHaveClass("kh-tag-accent");
-    expect(within(section).getByText("הדגשה")).not.toHaveClass("kh-tag-accent");
+    expect(within(section).getByText("טעות נפוצה")).toHaveClass("kh-tag");
+    expect(within(section).getByText("נאמר שיופיע במבחן")).toHaveClass("kh-tag-accent");
+    expect(within(section).getByText("הודגש במיוחד")).not.toHaveClass("kh-tag-accent");
     expect(within(section).getByText("מלכודת קלאסית.")).toBeInTheDocument();
     expect(within(section).getByText("הרצאה 2: גרפים")).toBeInTheDocument();
   });
@@ -163,9 +163,7 @@ describe("Course radar on the exams page", () => {
     renderRoute("/courses/1/exams");
     const section = await radarSection();
     expect(
-      await within(section).findByText(
-        "עוד לא נותחו הרצאות בקורס. נתחו הרצאה כדי למלא את רדאר המבחן.",
-      ),
+      await within(section).findByText("עוד לא נותחו הרצאות בקורס. נתחו הרצאה והרדאר יתמלא."),
     ).toBeInTheDocument();
     expect(within(section).queryByRole("list")).toBeNull();
   });
@@ -176,12 +174,12 @@ describe("Course radar on the exams page", () => {
     renderRoute("/courses/1/exams");
     const section = await radarSection();
     await within(section).findByText("עכשיו מלכודת קלאסית");
-    const toggle = within(section).getByRole("button", { name: "הסתר רדאר" });
+    const toggle = within(section).getByRole("button", { name: "הסתרת הרדאר" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
 
     await userEvent.click(toggle);
     expect(within(section).queryByText("עכשיו מלכודת קלאסית")).toBeNull();
-    await userEvent.click(within(section).getByRole("button", { name: "הצג רדאר" }));
+    await userEvent.click(within(section).getByRole("button", { name: "הצגת הרדאר" }));
     await waitFor(() =>
       expect(within(section).getByText("עכשיו מלכודת קלאסית")).toBeInTheDocument(),
     );
