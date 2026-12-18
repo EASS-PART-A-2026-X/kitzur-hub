@@ -2,7 +2,7 @@
  * Unit tests for the pure lecture liquid-wave loader derivation and flashcard detection.
  */
 import { describe, expect, it } from "vitest";
-import { ANSWER_MODE, JOB_EVENT_TYPE } from "../src/api/generated";
+import { JOB_EVENT_TYPE } from "../src/api/generated";
 import { LOADER_STATUS } from "../src/config/constants";
 import type { JobProgress } from "../src/hooks/useJobEvents";
 import { deriveLectureLoader } from "../src/lib/lectureLoader";
@@ -22,12 +22,12 @@ function derive(steps: JobProgress["steps"]) {
 }
 
 describe("lectureLoader derivation", () => {
-  it("starts radar, summary and tasks together and keeps cards waiting", () => {
+  it("starts radar, summary and tasks together, with no cards lane", () => {
     const state = derive([STARTED]);
     expect(state.radar.status).toBe(LOADER_STATUS.ACTIVE);
     expect(state.summary.status).toBe(LOADER_STATUS.ACTIVE);
     expect(state.tasks.status).toBe(LOADER_STATUS.ACTIVE);
-    expect(state.cards.status).toBe(LOADER_STATUS.PENDING);
+    expect(state).not.toHaveProperty("cards");
   });
 
   it("keeps every lane pending while the job waits in the queue", () => {
@@ -83,20 +83,14 @@ describe("lectureLoader derivation", () => {
     });
   });
 
-  it("finishes summary, tasks and cards from their own events", () => {
-    const steps: JobProgress["steps"] = [
+  it("finishes summary and tasks from their own events", () => {
+    const state = derive([
       STARTED,
       { type: JOB_EVENT_TYPE.TASKS_EXTRACTED, candidates: 4, tasks: 2 },
-      { type: JOB_EVENT_TYPE.AI_REQUEST_SENT, model: "test", mode: ANSWER_MODE.LECTURE_CARDS },
       { type: JOB_EVENT_TYPE.SUMMARY_WRITTEN, sections: 8, terms: 14 },
-    ];
-    const state = derive(steps);
+    ]);
     expect(state.tasks).toMatchObject({ status: LOADER_STATUS.DONE, found: 2 });
-    expect(state.cards.status).toBe(LOADER_STATUS.ACTIVE);
     expect(state.summary).toMatchObject({ status: LOADER_STATUS.DONE, sections: 8, terms: 14 });
-
-    const done = derive([...steps, { type: JOB_EVENT_TYPE.CARDS_WRITTEN, cards: 6 }]);
-    expect(done.cards).toMatchObject({ status: LOADER_STATUS.DONE, made: 6 });
   });
 
   it("marks the whole summary lane done once all chunks are in but the overview is not", () => {

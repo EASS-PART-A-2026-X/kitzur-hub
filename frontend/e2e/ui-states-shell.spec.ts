@@ -124,3 +124,17 @@ test("a lecture card's settings gear opens edit and delete without navigating aw
   await expect(page).toHaveURL(/\/courses\/1\/lectures$/);
   await page.keyboard.press("Escape");
 });
+
+/** Timeout for an offline practice generation job to complete. */
+const GENERATE_TIMEOUT_MS = 30_000;
+
+test("the practice builder reveals steps progressively and generates flashcards live", async ({
+  page,
+}) => {
+  await page.goto("/courses/1/practice");
+  await page.getByRole("button", { name: "יצירת תרגול חדש" }).click();
+  await page.getByRole("button", { name: "בחירה", exact: true }).click();
+  await page.getByRole("button", { name: "5", exact: true }).click();
+  await page.getByRole("button", { name: "יצירה!" }).click();
+  await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible({ timeout: GENERATE_TIMEOUT_MS });
+});

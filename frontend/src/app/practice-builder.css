@@ -1,0 +1,116 @@
+/* Progressive exercise builder and on-demand practice generation view. */
+
+.kh-builder {
+  max-inline-size: var(--kh-flashcard-max);
+}
+
+.kh-builder-intro {
+  max-inline-size: var(--kh-measure);
+  color: var(--kh-muted);
+}
+
+.kh-builder-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+  padding-block-start: var(--kh-space-16);
+  border-block-start: var(--kh-border-1) solid var(--kh-line);
+}
+
+.kh-builder-question {
+  font-size: var(--kh-font-17);
+}
+
+.kh-builder-options,
+.kh-builder-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kh-space-10);
+}
+
+.kh-builder-option,
+.kh-builder-count {
+  padding: var(--kh-space-14) var(--kh-space-20);
+  background: var(--kh-surface);
+  color: var(--kh-text);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-card-radius);
+  font-family: var(--kh-font-ui);
+  font-size: var(--kh-font-15);
+  cursor: pointer;
+  transition:
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    background-color var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-builder-count {
+  min-inline-size: var(--kh-space-48);
+  font-family: var(--kh-font-mono);
+  font-size: var(--kh-font-18);
+  text-align: center;
+}
+
+.kh-builder-option:hover,
+.kh-builder-count:hover {
+  border-color: var(--kh-accent);
+}
+
+.kh-builder-option:focus-visible,
+.kh-builder-count:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-space-2);
+}
+
+.kh-builder-option[aria-pressed="true"],
+.kh-builder-count[aria-pressed="true"] {
+  background: var(--kh-accent-soft);
+  border-color: var(--kh-accent);
+  font-weight: 600;
+}
+
+.kh-gen-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--kh-space-16);
+  padding: var(--kh-space-48) var(--kh-space-24);
+  text-align: center;
+}
+
+.kh-gen-line {
+  max-inline-size: var(--kh-measure);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kh-builder-step {
+    animation: kh-step-in var(--kh-duration-med) var(--kh-ease-out) both;
+  }
+
+  .kh-gen-view {
+    animation: kh-step-in var(--kh-duration-med) var(--kh-ease-out) both;
+  }
+
+  .kh-gen-line {
+    animation: kh-gen-pulse 1.8s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-builder-option,
+  .kh-builder-count {
+    transition: none;
+  }
+}
+
+@keyframes kh-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--kh-space-8));
+  }
+}
+
+@keyframes kh-gen-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}

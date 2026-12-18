@@ -119,8 +119,8 @@ test("a rich question draws its stimuli with real CSS and grades every answer ty
   const { id } = await course.json();
   await page.request.post(`/api/courses/${id}/questions`, { data: RICH_QUESTION });
   await page.goto(`/courses/${id}/practice`);
+  await page.getByRole("button", { name: "תרגול שאלות קיימות" }).click();
   await page.getByRole("button", { name: "התחלת תרגול" }).click();
-
   const graph = page.getByRole("img", { name: /גרף עם 3 קודקודים/ });
   await expect(graph).toBeVisible();
   expect((await graph.boundingBox())?.width).toBeGreaterThan(0);
@@ -235,6 +235,7 @@ test("a lecture choice card renders in flashcard UI without exam points chrome",
   await page.getByRole("button", { name: "החלפת קורס" }).click();
   await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
   await side.getByRole("link", { name: "תרגול" }).click();
+  await page.getByRole("button", { name: "תרגול שאלות קיימות" }).click();
   await page.getByRole("combobox", { name: "הרצאה" }).click();
   await page.getByRole("option", { name: /אלגוריתמים 1 שיעור 1/ }).click();
   await page.getByRole("radiogroup", { name: "סוג תשובה" }).getByText("בחירה").click();
@@ -244,7 +245,6 @@ test("a lecture choice card renders in flashcard UI without exam points chrome",
   await expect(card).toBeVisible();
   await expect(card.locator(".kh-fc-badge").first()).toBeVisible();
   await expect(card.getByText(/נק׳/)).toHaveCount(0);
-
   const firstOption = card.locator(".kh-fc-option").first();
   await firstOption.click();
   await expect(firstOption).toHaveAttribute("data-state", "picked");

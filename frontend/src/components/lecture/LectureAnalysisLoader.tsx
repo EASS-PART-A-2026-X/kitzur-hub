@@ -1,6 +1,6 @@
 /**
- * Live progress of "analyze this lecture" as four lanes that run at once: the exam radar, the
- * summary chunks, the task search and, once the radar and the summary are in, the cards.
+ * Live progress of "analyze this lecture" as three lanes that run at once: the exam radar, the
+ * summary chunks and the task search.
  */
 import { Text } from "@mantine/core";
 import { IconFileText } from "@tabler/icons-react";
@@ -9,7 +9,6 @@ import { LOADER_STATUS } from "../../config/constants";
 import type { JobProgress } from "../../hooks/useJobEvents";
 import { deriveLectureLoader } from "../../lib/lectureLoader";
 import {
-  cardsLine,
   chunkAriaLabel,
   chunkLabel,
   headerLine,
@@ -18,7 +17,6 @@ import {
   tasksLine,
 } from "../../lib/lectureLoaderText";
 import { LiquidVessel } from "./LiquidVessel";
-import { CardDeck } from "./loader/CardDeck";
 import { LoaderLane } from "./loader/LoaderLane";
 import { RadarScope } from "./loader/RadarScope";
 import { RadarStrip } from "./loader/RadarStrip";
@@ -30,16 +28,6 @@ const SUMMARY_ICON_SIZE = 40;
 const SUMMARY_ICON_STROKE = 1.4;
 
 /**
- * Number the cards the lane shows, so each mini card has a stable key.
- *
- * @param made How many cards were written.
- * @returns 1..made.
- */
-function cardSlots(made: number): number[] {
-  return Array.from({ length: made }, (_, offset) => offset + 1);
-}
-
-/**
  * Lecture analysis progress card with one lane per step.
  *
  * @param props The live job progress.
@@ -48,9 +36,8 @@ function cardSlots(made: number): number[] {
 export function LectureAnalysisLoader({ progress }: { progress: JobProgress }) {
   const { t } = useTranslation();
   const state = deriveLectureLoader(progress);
-  const { radar, summary, tasks, cards } = state;
+  const { radar, summary, tasks } = state;
   const radarDone = radar.status === LOADER_STATUS.DONE;
-  const sectionsDone = summary.writingOverview || summary.status === LOADER_STATUS.DONE;
 
   return (
     <section className="kh-ll-card" aria-live="polite" data-testid="job-progress">
@@ -121,32 +108,6 @@ export function LectureAnalysisLoader({ progress }: { progress: JobProgress }) {
           name={t("lectureAnalysis.loader.lanes.tasks")}
           state={tasksLine(state, t)}
         />
-
-        <LoaderLane
-          status={cards.status}
-          icon={<CardDeck status={cards.status} />}
-          name={t("lectureAnalysis.loader.lanes.cards")}
-          state={cardsLine(state, t)}
-        >
-          {cards.status === LOADER_STATUS.PENDING && (
-            <span className="kh-deps">
-              {t("lectureAnalysis.loader.cards.waitsFor")}
-              <span className="kh-dep" data-done={radarDone}>
-                {t("lectureAnalysis.loader.lanes.radar")}
-              </span>
-              <span className="kh-dep" data-done={sectionsDone}>
-                {t("lectureAnalysis.loader.lanes.summary")}
-              </span>
-            </span>
-          )}
-          {cards.made !== null && (
-            <ul className="kh-minis" aria-label={t("lectureAnalysis.loader.cards.madeLabel")}>
-              {cardSlots(cards.made).map((slot) => (
-                <li key={slot} className="kh-mini" />
-              ))}
-            </ul>
-          )}
-        </LoaderLane>
       </ol>
     </section>
   );

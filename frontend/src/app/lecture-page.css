@@ -143,22 +143,6 @@
   border-radius: var(--kh-radius);
 }
 
-.kh-lecture-exercise-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--kh-space-12);
-  padding: var(--kh-space-40) var(--kh-space-24);
-  text-align: center;
-  border: var(--kh-border-1) dashed var(--kh-line);
-  border-radius: var(--kh-card-radius);
-}
-
-.kh-lecture-exercise-empty p {
-  max-inline-size: var(--kh-measure);
-  margin: 0;
-}
-
 @keyframes kh-panel-in {
   from {
     opacity: 0;

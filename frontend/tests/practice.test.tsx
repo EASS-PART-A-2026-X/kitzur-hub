@@ -1,6 +1,7 @@
 /**
- * Practice page: setup, a session of a choice and a rubric question (ticked after checking), a
- * grading error on its part, the score, the setup filters, and the deep link from a lecture.
+ * Practice page: the builder's "practice existing" path into the setup, a session of a choice and
+ * a rubric question (ticked after checking), a grading error on its part, the score, the setup
+ * filters, and the deep link from a lecture.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -129,6 +130,11 @@ function serveTicks(attemptId: number, result: AttemptResult, sent: unknown[]) {
   );
 }
 
+/** Leave the builder for the setup of the course's existing questions. */
+async function openSetup() {
+  await userEvent.click(await screen.findByRole("button", { name: "תרגול שאלות קיימות" }));
+}
+
 describe("Practice page", () => {
   it("runs a session: a checked choice, then a self-graded rubric, then the score", async () => {
     const seen = servePractice([CHOICE_Q, RUBRIC_Q]);
@@ -138,6 +144,7 @@ describe("Practice page", () => {
     serveTicks(2, RUBRIC_TICKED, sent);
     renderRoute("/courses/1/practice");
     expect(await screen.findByText(/עוד לא תרגלתם/)).toBeInTheDocument();
+    await openSetup();
     await userEvent.click(screen.getByRole("button", { name: "התחלת תרגול" }));
 
     expect(await screen.findByText(CHOICE_Q.prompt)).toBeInTheDocument();
@@ -187,6 +194,7 @@ describe("Practice page", () => {
       ),
     );
     renderRoute("/courses/1/practice");
+    await openSetup();
     await userEvent.click(await screen.findByRole("button", { name: "התחלת תרגול" }));
     const [first, second] = await screen.findAllByRole("textbox", { name: "התשובה שלך" });
     await userEvent.type(first, "4");
@@ -203,6 +211,7 @@ describe("Practice page", () => {
   it("sends the chosen lecture, answer type and size", async () => {
     const seen = servePractice([CHOICE_Q]);
     renderRoute("/courses/1/practice");
+    await openSetup();
     await userEvent.click(await screen.findByRole("combobox", { name: "הרצאה" }));
     await userEvent.click(await screen.findByRole("option", { name: LECTURE.title }));
     await userEvent.click(screen.getByText("הוכחה ומחוון"));
@@ -214,6 +223,7 @@ describe("Practice page", () => {
   it("offers every answer type in the setup", async () => {
     servePractice([]);
     renderRoute("/courses/1/practice");
+    await openSetup();
     for (const label of ["הכל", "בחירה", "תוצאה סופית", "הוכחה ומחוון"]) {
       expect(await screen.findByText(label)).toBeInTheDocument();
     }
@@ -232,6 +242,7 @@ describe("Practice page", () => {
   it.each(["abc", "999"])("shows the setup for lecture id %s in the URL", async (id) => {
     const seen = servePractice([CHOICE_Q]);
     renderRoute(`/courses/1/practice?lectureId=${id}`);
+    await openSetup();
     expect(await screen.findByRole("button", { name: "התחלת תרגול" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "הרצאה" })).toHaveValue("כל ההרצאות");
     expect(seen.query).toBe("");
@@ -253,27 +264,25 @@ describe("Practice page", () => {
       expect(screen.queryByRole("group", { name: label })).not.toBeInTheDocument();
       expect(screen.queryByText(label)).not.toBeInTheDocument();
     }
-    expect(screen.getByRole("button", { name: "התחלת תרגול" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "תרגול שאלות קיימות" })).toBeInTheDocument();
   });
 
   it("says when no questions match", async () => {
     servePractice([]);
     renderRoute("/courses/1/practice");
+    await openSetup();
     await userEvent.click(await screen.findByRole("button", { name: "התחלת תרגול" }));
     expect(await screen.findByText(/אין עדיין שאלות/)).toBeInTheDocument();
   });
 });
 
 describe("Lecture page", () => {
-  it("opens the lecture's exercise mode with a link to course practice when empty", async () => {
+  it("opens the lecture's exercise mode on the exercise builder when empty", async () => {
     serveFrame({ lectures: [LECTURE] });
     servePractice([]);
     server.use(http.get(apiUrl("/lectures/5"), () => HttpResponse.json(LECTURE_DETAIL)));
     renderRoute("/courses/1/lectures/5");
     await userEvent.click(await screen.findByRole("tab", { name: /תרגול/ }));
-    expect(await screen.findByRole("link", { name: "מעבר לתרגול הקורס" })).toHaveAttribute(
-      "href",
-      "/courses/1/practice?lectureId=5",
-    );
+    expect(await screen.findByRole("button", { name: "יצירת תרגול חדש" })).toBeInTheDocument();
   });
 });

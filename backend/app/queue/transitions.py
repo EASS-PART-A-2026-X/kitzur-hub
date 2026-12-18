@@ -17,6 +17,7 @@ from app.events import (
     JobFailed,
     LectureAnalyzed,
     MockExamSaved,
+    PracticeGenerated,
     RetryScheduled,
     TemplateSaved,
     stored_facts,
@@ -46,7 +47,7 @@ def append_events(
         )
 
 
-FinalEvent = AnswerSaved | TemplateSaved | MockExamSaved | LectureAnalyzed
+FinalEvent = AnswerSaved | TemplateSaved | MockExamSaved | LectureAnalyzed | PracticeGenerated
 
 
 @dataclass(frozen=True)

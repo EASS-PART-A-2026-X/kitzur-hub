@@ -6,11 +6,13 @@ from kitzur_contracts.enums import QuestionSource
 from kitzur_contracts.limits import (
     MAX_PARTS,
     MAX_STIMULI,
+    PRACTICE_GENERATE_MAX,
     QUESTION_PROMPT_MAX,
     SOURCE_QUOTE_MAX,
     TOPIC_MAX,
 )
 from kitzur_contracts.questions import (
+    AnswerType,
     ChoiceMode,
     PartPublic,
     PartSpec,
@@ -101,6 +103,16 @@ class QuestionCreate(QuestionBase):
         if self.shared_stimulus_from_id is None:
             check_refs(self.parts, {stimulus.id for stimulus in self.stimuli})
         return self
+
+
+class GeneratePracticeCreate(SQLModel):
+    """POST /courses/{id}/practice/generate body: no lecture means the newest with a transcript."""
+
+    model_config = STRICT
+
+    lecture_id: int | None = Field(default=None, ge=1)
+    answer_types: list[AnswerType] = Field(min_length=1, max_length=len(AnswerType))
+    count: int = Field(ge=1, le=PRACTICE_GENERATE_MAX)
 
 
 class QuestionOut(QuestionBase):

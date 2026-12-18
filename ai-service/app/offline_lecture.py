@@ -84,7 +84,8 @@ def _card_sources(request: PracticeCardsRequest) -> list[TranscriptSegmentInput]
     """Pick the card segments: radar hits first, then section starts, then the transcript.
 
     Developer note: small talk is skipped. A lecture that is all small talk still gets cards
-    on it, so the quality gate rejects them as it would a live model's.
+    on it, so the quality gate rejects them as it would a live model's. Segments repeat in turn
+    when the request asks for more cards than the lecture has segments.
     """
     content = [s for s in request.segments if not is_small_talk(s.text)]
     by_index = {s.segment_index: s for s in content or request.segments}
@@ -94,7 +95,8 @@ def _card_sources(request: PracticeCardsRequest) -> list[TranscriptSegmentInput]
         *by_index,
     ]
     unique = [by_index[i] for i in dict.fromkeys(preferred) if i in by_index]
-    return [unique[n % len(unique)] for n in range(LECTURE_CARDS_MIN)]
+    count = request.count or LECTURE_CARDS_MIN
+    return [unique[n % len(unique)] for n in range(count)]
 
 
 def _choice_part(segment: TranscriptSegmentInput, quotes: list[str], number: int) -> PartSpec:
@@ -124,7 +126,7 @@ def _choice_part(segment: TranscriptSegmentInput, quotes: list[str], number: int
 
 
 def offline_cards(request: PracticeCardsRequest) -> PracticeCardsDraft:
-    """Write ``LECTURE_CARDS_MIN`` multiple-choice flashcards on the most exam-flagged segments.
+    """Write the requested count (default ``LECTURE_CARDS_MIN``) of choice flashcards.
 
     Args:
         request: The cards request.

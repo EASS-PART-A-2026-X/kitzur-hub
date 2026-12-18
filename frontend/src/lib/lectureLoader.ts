@@ -1,8 +1,8 @@
 /**
  * Pure state derivation for the lecture analysis loader: one lane per step that runs at once.
- * Radar, summary and tasks start together; cards start once the radar and the sections are in.
+ * Radar, summary and tasks start together; practice cards are generated on demand, not here.
  */
-import { ANSWER_MODE, JOB_EVENT_TYPE } from "../api/generated";
+import { JOB_EVENT_TYPE } from "../api/generated";
 import { LOADER_STATUS, type LoaderStatus } from "../config/constants";
 import type { JobProgress, JobStep } from "../hooks/useJobEvents";
 
@@ -43,12 +43,6 @@ interface TasksLane {
   found: number | null;
 }
 
-/** The cards lane. */
-interface CardsLane {
-  status: LoaderStatus;
-  made: number | null;
-}
-
 /** Complete view model derived from a running `analyze_lecture` job's events. */
 export interface LectureLoaderState {
   attempt: number;
@@ -58,7 +52,6 @@ export interface LectureLoaderState {
   radar: RadarLane;
   summary: SummaryLane;
   tasks: TasksLane;
-  cards: CardsLane;
 }
 
 /** Mutable accumulator reduced over the job's measured event list. */
@@ -72,7 +65,6 @@ interface LoaderAcc {
   chunkStatus: Map<number, LoaderStatus>;
   summaryWritten: { sections: number; terms: number } | null;
   tasks: TasksLane;
-  cards: CardsLane;
 }
 
 /**
@@ -126,14 +118,6 @@ function applyLoaderStep(acc: LoaderAcc, step: JobStep): void {
     case JOB_EVENT_TYPE.TASKS_EXTRACTED:
       acc.tasks = { status: LOADER_STATUS.DONE, found: step.tasks };
       return;
-    case JOB_EVENT_TYPE.AI_REQUEST_SENT:
-      if (step.mode === ANSWER_MODE.LECTURE_CARDS && acc.cards.status === LOADER_STATUS.PENDING) {
-        acc.cards.status = LOADER_STATUS.ACTIVE;
-      }
-      return;
-    case JOB_EVENT_TYPE.CARDS_WRITTEN:
-      acc.cards = { status: LOADER_STATUS.DONE, made: step.cards };
-      return;
     case JOB_EVENT_TYPE.RETRY_SCHEDULED:
     case JOB_EVENT_TYPE.LEASE_EXPIRED:
       acc.retrying = true;
@@ -180,7 +164,7 @@ function summaryLane(acc: LoaderAcc): SummaryLane {
  * Derive the complete lane state of the lecture analysis loader from stored job steps.
  *
  * @param progress Live progress of an `analyze_lecture` job.
- * @returns The four lanes and the queue and retry state.
+ * @returns The three lanes and the queue and retry state.
  */
 export function deriveLectureLoader(progress: JobProgress): LectureLoaderState {
   const acc: LoaderAcc = {
@@ -199,7 +183,6 @@ export function deriveLectureLoader(progress: JobProgress): LectureLoaderState {
     chunkStatus: new Map<number, LoaderStatus>(),
     summaryWritten: null,
     tasks: { status: LOADER_STATUS.PENDING, found: null },
-    cards: { status: LOADER_STATUS.PENDING, made: null },
   };
   for (const step of progress.steps) applyLoaderStep(acc, step);
   const running = acc.started ? LOADER_STATUS.ACTIVE : LOADER_STATUS.PENDING;
@@ -216,6 +199,5 @@ export function deriveLectureLoader(progress: JobProgress): LectureLoaderState {
       ...acc.tasks,
       status: acc.tasks.status === LOADER_STATUS.DONE ? acc.tasks.status : running,
     },
-    cards: acc.cards,
   };
 }

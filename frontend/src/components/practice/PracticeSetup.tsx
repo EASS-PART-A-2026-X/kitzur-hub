@@ -5,9 +5,10 @@ import { Button, Group, SegmentedControl, Select, Stack, Text } from "@mantine/c
 import { useTranslation } from "react-i18next";
 import { AnswerTypeValues } from "../../api/generated";
 import type { Lecture, PracticeSummary } from "../../api/types";
-import { PERCENT, PRACTICE_COUNTS } from "../../config/constants";
+import { PRACTICE_COUNTS } from "../../config/constants";
 import type { PracticeOptions } from "../../hooks/usePractice";
 import { isAnswerType } from "../../lib/guards";
+import { PracticeSummaryLine } from "./PracticeSummaryLine";
 
 const ALL = "all";
 
@@ -35,17 +36,7 @@ export function PracticeSetup({
   const { t } = useTranslation();
   return (
     <Stack gap="lg">
-      {summary && (
-        <Text size="lg">
-          {summary.attempted_questions > 0 && summary.accuracy != null
-            ? t("practice.summary", {
-                attempted: summary.attempted_questions,
-                total: summary.questions,
-                accuracy: Math.round(summary.accuracy * PERCENT),
-              })
-            : t("practice.summaryFresh", { count: summary.questions })}
-        </Text>
-      )}
+      {summary && <PracticeSummaryLine summary={summary} />}
       <Stack className="kh-panel-line">
         <Select
           label={t("practice.lecture")}

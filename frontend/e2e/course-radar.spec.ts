@@ -65,6 +65,7 @@ test("the exams page radar filters by topic and opens the lecture moment", async
 test("a lecture practice card shows its origin and links back after checking", async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await openAlgorithmsSection(page, "תרגול");
+  await page.getByRole("button", { name: "תרגול שאלות קיימות" }).click();
   await page.getByRole("combobox", { name: "הרצאה" }).click();
   await page.getByRole("option", { name: /אלגוריתמים 1 שיעור 1/ }).click();
   await page.getByRole("radiogroup", { name: "סוג תשובה" }).getByText("בחירה").click();

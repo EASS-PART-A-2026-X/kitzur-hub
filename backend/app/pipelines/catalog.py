@@ -4,6 +4,7 @@ from app.models.job import JobKind
 from app.pipelines.ask_lecture import ask_lecture
 from app.pipelines.extract_template import extract_template
 from app.pipelines.general_answer import general_answer
+from app.pipelines.generate_practice import generate_practice
 from app.pipelines.lecture_analysis.pipeline import analyze_lecture
 from app.pipelines.mock_exam.pipeline import generate_mock_exam
 from app.pipelines.registry import Pipeline
@@ -31,5 +32,8 @@ PIPELINES: dict[JobKind, Pipeline] = {
     ),
     JobKind.ANALYZE_LECTURE: Pipeline(
         run=analyze_lecture, retry_safe=True, timeout_seconds=LECTURE_ANALYSIS_TIMEOUT_SECONDS
+    ),
+    JobKind.GENERATE_PRACTICE: Pipeline(
+        run=generate_practice, retry_safe=True, timeout_seconds=PIPELINE_TIMEOUT_SECONDS
     ),
 }

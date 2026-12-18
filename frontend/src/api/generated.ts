@@ -72,6 +72,7 @@ export const FailureReasonValues = [
   "ai_bad_output",
   "invalid_citation",
   "crash",
+  "no_lectures",
   "lease_expired",
   "max_attempts",
 ] as const;
@@ -81,6 +82,7 @@ export const FAILURE_REASON = {
   AI_BAD_OUTPUT: "ai_bad_output",
   INVALID_CITATION: "invalid_citation",
   CRASH: "crash",
+  NO_LECTURES: "no_lectures",
   LEASE_EXPIRED: "lease_expired",
   MAX_ATTEMPTS: "max_attempts",
 } as const;
@@ -119,6 +121,7 @@ export const JobKindValues = [
   "extract_template",
   "generate_mock_exam",
   "analyze_lecture",
+  "generate_practice",
 ] as const;
 export const JOB_KIND = {
   GENERAL_ANSWER: "general_answer",
@@ -126,6 +129,7 @@ export const JOB_KIND = {
   EXTRACT_TEMPLATE: "extract_template",
   GENERATE_MOCK_EXAM: "generate_mock_exam",
   ANALYZE_LECTURE: "analyze_lecture",
+  GENERATE_PRACTICE: "generate_practice",
 } as const;
 export const JobStatusValues = ["queued", "running", "done", "failed"] as const;
 export const JOB_STATUS = {
@@ -251,6 +255,7 @@ export const JobEventTypeValues = [
   "cards_written",
   "tasks_extracted",
   "lecture_analyzed",
+  "practice_generated",
   "failed",
 ] as const;
 export const JOB_EVENT_TYPE = {
@@ -280,6 +285,7 @@ export const JOB_EVENT_TYPE = {
   CARDS_WRITTEN: "cards_written",
   TASKS_EXTRACTED: "tasks_extracted",
   LECTURE_ANALYZED: "lecture_analyzed",
+  PRACTICE_GENERATED: "practice_generated",
   FAILED: "failed",
 } as const;
 
@@ -288,6 +294,7 @@ export const FieldLimits = {
   CourseCreate: { name: 80, code: 20, semester: 20 },
   CourseUpdate: { name: 80, code: 20, semester: 20 },
   GeneralAnswerCreate: { question: 500 },
+  GeneratePracticeCreate: { count: 20 },
   LectureUpdate: { title: 200 },
   MaterialUpdate: { filename: 200, exam_year: 2100 },
   QuestionCreate: { prompt: 500, topic: 80, source_quote: 300 },

@@ -570,6 +570,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/courses/{course_id}/practice/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate Practice
+         * @description Enqueue a job that writes new practice questions from a lecture of the course.
+         *
+         *     Raises:
+         *         HTTPException: 404 unknown course or a lecture outside it, 422 a lecture without
+         *             transcript segments.
+         *         JobActive: The course already generates practice questions (409).
+         *         AIServiceUnavailable: The AI service is down (503).
+         *         QueueFull: The queue is full (429).
+         */
+        post: operations["generate_practice_courses__course_id__practice_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/courses/{course_id}/practice/summary": {
         parameters: {
             query?: never;
@@ -1194,7 +1221,10 @@ export interface components {
             sections: number;
             /** Radar Hits */
             radar_hits: number;
-            /** Cards Saved */
+            /**
+             * Cards Saved
+             * @default 0
+             */
             cards_saved: number;
             /**
              * Tasks Saved
@@ -1822,7 +1852,7 @@ export interface components {
          * @description Why a job attempt failed, recorded on ``retry_scheduled`` and ``failed`` events.
          * @enum {string}
          */
-        FailureReason: "timeout" | "ai_unavailable" | "ai_bad_output" | "invalid_citation" | "crash" | "lease_expired" | "max_attempts";
+        FailureReason: "timeout" | "ai_unavailable" | "ai_bad_output" | "invalid_citation" | "crash" | "no_lectures" | "lease_expired" | "max_attempts";
         /**
          * FinalAnswer
          * @description The result the student typed, parsed by the part's final format when graded.
@@ -1943,6 +1973,71 @@ export interface components {
             mock_exam_id: number;
         };
         /**
+         * GeneratePracticeCreate
+         * @description POST /courses/{id}/practice/generate body: no lecture means the newest with a transcript.
+         */
+        GeneratePracticeCreate: {
+            /** Lecture Id */
+            lecture_id?: number | null;
+            /** Answer Types */
+            answer_types: components["schemas"]["AnswerType"][];
+            /** Count */
+            count: number;
+        };
+        /**
+         * GeneratePracticeInput
+         * @description What a practice generation job was asked: how many cards, of which answer types.
+         *
+         *     ``lecture_id`` None means the course's newest lecture with a transcript.
+         */
+        GeneratePracticeInput: {
+            /** Lecture Id */
+            lecture_id?: number | null;
+            /** Answer Types */
+            answer_types: components["schemas"]["AnswerType"][];
+            /** Count */
+            count: number;
+        };
+        /**
+         * GeneratePracticeJobPublic
+         * @description A practice generation job.
+         */
+        GeneratePracticeJobPublic: {
+            /** Id */
+            id: number;
+            status: components["schemas"]["JobStatus"];
+            /** Course Id */
+            course_id: number | null;
+            /** Attempt */
+            attempt: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "generate_practice";
+            input: components["schemas"]["GeneratePracticeInput"];
+            result: components["schemas"]["GeneratePracticeResult"] | null;
+        };
+        /**
+         * GeneratePracticeResult
+         * @description The practice questions a generation saved.
+         */
+        GeneratePracticeResult: {
+            /** Cards Saved */
+            cards_saved: number;
+            /** Question Ids */
+            question_ids?: number[];
+        };
+        /**
          * GlossaryTerm
          * @description A term the lecture uses and its short definition.
          */
@@ -2050,7 +2145,7 @@ export interface components {
              */
             at: string;
             /** Data */
-            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["MaterialsLoaded"] | components["schemas"]["TemplateSaved"] | components["schemas"]["ExamPlanBuilt"] | components["schemas"]["QuestionStarted"] | components["schemas"]["QuestionRetried"] | components["schemas"]["QuestionVerified"] | components["schemas"]["QuestionDropped"] | components["schemas"]["MockExamSaved"] | components["schemas"]["RadarScanned"] | components["schemas"]["RadarClassified"] | components["schemas"]["SummaryPlanBuilt"] | components["schemas"]["ChunkStarted"] | components["schemas"]["ChunkSummarized"] | components["schemas"]["SummaryWritten"] | components["schemas"]["CardsWritten"] | components["schemas"]["TasksExtracted"] | components["schemas"]["LectureAnalyzed"] | components["schemas"]["JobFailed"];
+            data: components["schemas"]["Queued"] | components["schemas"]["AttemptStarted"] | components["schemas"]["SegmentsRetrieved"] | components["schemas"]["AIRequestSent"] | components["schemas"]["CharsReceived"] | components["schemas"]["ValidatorRetried"] | components["schemas"]["RetryScheduled"] | components["schemas"]["LeaseExpired"] | components["schemas"]["AnswerSaved"] | components["schemas"]["MaterialsLoaded"] | components["schemas"]["TemplateSaved"] | components["schemas"]["ExamPlanBuilt"] | components["schemas"]["QuestionStarted"] | components["schemas"]["QuestionRetried"] | components["schemas"]["QuestionVerified"] | components["schemas"]["QuestionDropped"] | components["schemas"]["MockExamSaved"] | components["schemas"]["RadarScanned"] | components["schemas"]["RadarClassified"] | components["schemas"]["SummaryPlanBuilt"] | components["schemas"]["ChunkStarted"] | components["schemas"]["ChunkSummarized"] | components["schemas"]["SummaryWritten"] | components["schemas"]["CardsWritten"] | components["schemas"]["TasksExtracted"] | components["schemas"]["LectureAnalyzed"] | components["schemas"]["PracticeGenerated"] | components["schemas"]["JobFailed"];
         };
         /**
          * JobFailed
@@ -2069,7 +2164,7 @@ export interface components {
          * @description What a job runs.
          * @enum {string}
          */
-        JobKind: "general_answer" | "ask_lecture" | "extract_template" | "generate_mock_exam" | "analyze_lecture";
+        JobKind: "general_answer" | "ask_lecture" | "extract_template" | "generate_mock_exam" | "analyze_lecture" | "generate_practice";
         /**
          * JobStatus
          * @description Lifecycle of a job: queued, then running, then done or failed.
@@ -2140,7 +2235,10 @@ export interface components {
             sections: number;
             /** Radar Hits */
             radar_hits: number;
-            /** Cards Saved */
+            /**
+             * Cards Saved
+             * @default 0
+             */
             cards_saved: number;
             /**
              * Tasks Saved
@@ -2724,6 +2822,21 @@ export interface components {
             explanation?: string | null;
             /** Sub Parts */
             sub_parts?: components["schemas"]["PartSpec-Output"][];
+        };
+        /**
+         * PracticeGenerated
+         * @description ``cards_saved`` practice questions made on demand were saved for the lecture.
+         */
+        PracticeGenerated: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "practice_generated";
+            /** Lecture Id */
+            lecture_id: number;
+            /** Cards Saved */
+            cards_saved: number;
         };
         /**
          * PracticeSummary
@@ -4041,7 +4154,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"] | components["schemas"]["GeneratePracticeJobPublic"];
                 };
             };
             /** @description Not Found */
@@ -4666,7 +4779,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"] | components["schemas"]["GeneratePracticeJobPublic"];
                 };
             };
             /** @description Not Found */
@@ -4809,6 +4922,67 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    generate_practice_courses__course_id__practice_generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneratePracticeCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratePracticeJobPublic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -4994,7 +5168,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"] | components["schemas"]["GeneratePracticeJobPublic"];
                 };
             };
             /** @description Not Found */
@@ -5410,7 +5584,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"])[];
+                    "application/json": (components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"] | components["schemas"]["GeneratePracticeJobPublic"])[];
                 };
             };
             /** @description Validation Error */
@@ -5443,7 +5617,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"] | components["schemas"]["GeneratePracticeJobPublic"];
                 };
             };
             /** @description Validation Error */
@@ -5488,7 +5662,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"] | components["schemas"]["GeneratePracticeJobPublic"];
                 };
             };
             /** @description Validation Error */
@@ -5556,7 +5730,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"];
+                    "application/json": components["schemas"]["GeneralAnswerJobPublic"] | components["schemas"]["AskLectureJobPublic"] | components["schemas"]["ExtractTemplateJobPublic"] | components["schemas"]["GenerateMockExamJobPublic"] | components["schemas"]["AnalyzeLectureJobPublic"] | components["schemas"]["GeneratePracticeJobPublic"];
                 };
             };
             /** @description Not Found */

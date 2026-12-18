@@ -22,6 +22,7 @@ import "./app/home.css";
 import "./app/screens.css";
 import "./app/practice.css";
 import "./app/practice-flashcard.css";
+import "./app/practice-builder.css";
 import "./app/exams.css";
 import "./app/mock-exams.css";
 import "./app/lecture-analysis.css";

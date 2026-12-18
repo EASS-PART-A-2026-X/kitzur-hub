@@ -1,20 +1,19 @@
-"""Write grounded practice cards from the summary sections, key segments and radar hits."""
+"""Write grounded practice cards from a lecture's transcript, on demand."""
 
 from collections.abc import Iterable
 
 from kitzur_contracts.enums import AnswerMode
-from kitzur_contracts.lecture_analysis import RadarHitDraft
 from kitzur_contracts.lecture_stream import (
     PracticeCardsRequest,
     PracticeCardsResult,
     TranscriptSegmentInput,
 )
-from kitzur_contracts.lecture_summary import CardSummarySection, SummarySection
 from kitzur_contracts.limits import LECTURE_CHUNK_SEGMENTS_MAX
 
 from app import messages
 from app.ai_client import AIClient
 from app.events import CardsWritten, FailureReason
+from app.job_payloads import GeneratePracticeInput
 from app.models.lecture import Segment
 from app.models.question import QuestionCreate
 from app.pipelines.ai_stream import relay_ai_stream
@@ -64,8 +63,8 @@ def write_cards(
     ctx: Context,
     ai: AIClient,
     lecture: LectureSnapshot,
-    sections: list[SummarySection],
-    hits: list[RadarHitDraft],
+    practice: GeneratePracticeInput,
+    focus: list[int],
 ) -> list[QuestionCreate]:
     """Ask for practice cards and keep the valid, grounded ones.
 
@@ -73,8 +72,8 @@ def write_cards(
         ctx: Pipeline execution context.
         ai: Open AI client.
         lecture: The lecture snapshot.
-        sections: The summary sections; only their title, gist and segment are sent.
-        hits: The grounded radar hits.
+        practice: How many cards to ask for, and of which answer types.
+        focus: Segments to send first: the lecture's saved radar hits and summary sections.
 
     Returns:
         At least one practice question body.
@@ -84,16 +83,12 @@ def write_cards(
         AIServiceUnavailable: The AI service is down.
         AIServiceBadOutput: The AI broke the contract.
     """
-    focus = [hit.segment_index for hit in hits] + [s.segment_index for s in sections]
     body = PracticeCardsRequest(
         course_name=lecture.course_name,
         lecture_title=lecture.title,
-        sections=[
-            CardSummarySection(title=s.title, what=s.what, segment_index=s.segment_index)
-            for s in sections
-        ],
         segments=card_segments(lecture.segments, focus),
-        radar_hits=hits,
+        count=practice.count,
+        answer_types=practice.answer_types,
     )
     stream = ai.stream_practice_cards(body)
     draft = relay_ai_stream(ctx, stream, AnswerMode.LECTURE_CARDS, PracticeCardsResult).cards

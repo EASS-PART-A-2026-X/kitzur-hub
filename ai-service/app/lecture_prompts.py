@@ -43,6 +43,11 @@ SEGMENTS_SECTION = "מקטעי התמליל"
 WINDOWS_SECTION = "חלונות מועמדים"
 SUMMARY_SECTION = "נושאי ההרצאה בקצרה (JSON)"
 RADAR_HITS_SECTION = RADAR_SECTION
+PRACTICE_REQUEST_SECTION = "בקשת התרגול"
+PRACTICE_REQUEST_LINE = (
+    "כתבו עד {count} כרטיסיות (לפחות אחת), במקום הטווח הרגיל. סוגי התשובה שהסטודנט ביקש: "
+    "{answer_types}."
+)
 
 SEGMENT_LINE = "[segment_index={index} | {timestamp} | {speaker}] {text}"
 WINDOW_HEADER = "=== חלון {number} | מקטעים שנמצאו: {matched} ==="
@@ -201,8 +206,8 @@ def cards_prompt(body: PracticeCardsRequest) -> str:
         body: The validated cards request.
 
     Returns:
-        The course and lecture lines, the section gists, the radar hits when any, then the
-        segments.
+        The course and lecture lines, the section gists, the radar hits when any, the
+        on-demand count and answer types when requested, then the segments.
     """
     blocks = [
         lecture_header(body.course_name, body.lecture_title),
@@ -211,6 +216,10 @@ def cards_prompt(body: PracticeCardsRequest) -> str:
     if body.radar_hits:
         lines = "\n".join(_radar_hit_line(hit) for hit in body.radar_hits)
         blocks.append(section(RADAR_HITS_SECTION, lines))
+    if body.count is not None:
+        kinds = LIST_SEPARATOR.join(kind.value for kind in body.answer_types)
+        line = PRACTICE_REQUEST_LINE.format(count=body.count, answer_types=kinds)
+        blocks.append(section(PRACTICE_REQUEST_SECTION, line))
     blocks.append(segments_section(body.segments))
     return SECTION_SEPARATOR.join(blocks)
 

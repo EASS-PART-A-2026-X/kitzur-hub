@@ -17,6 +17,7 @@ from app.events_lecture import (
     EventDataBase,
     JobEventType,
     LectureAnalyzed,
+    PracticeGenerated,
     RadarClassified,
     RadarScanned,
     SummaryPlanBuilt,
@@ -42,6 +43,7 @@ __all__ = [
     "LectureAnalyzed",
     "MaterialsLoaded",
     "MockExamSaved",
+    "PracticeGenerated",
     "QuestionDropped",
     "QuestionRetried",
     "QuestionStarted",
@@ -68,6 +70,7 @@ class FailureReason(StrEnum):
     AI_BAD_OUTPUT = "ai_bad_output"
     INVALID_CITATION = "invalid_citation"
     CRASH = "crash"
+    NO_LECTURES = "no_lectures"
     LEASE_EXPIRED = "lease_expired"
     MAX_ATTEMPTS = "max_attempts"
 
@@ -251,6 +254,7 @@ JobEventData = Annotated[
     | CardsWritten
     | TasksExtracted
     | LectureAnalyzed
+    | PracticeGenerated
     | JobFailed,
     Field(discriminator="type"),
 ]

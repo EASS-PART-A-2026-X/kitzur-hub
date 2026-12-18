@@ -22,10 +22,13 @@ class GroundingDeps:
     Attributes:
         texts: The text each ``segment_index`` may be quoted from in this request.
         on_retry: Called with the reason before the validator asks for a retry.
+        target_count: Most cards an on-demand practice request asked for; ``None`` for the
+            lecture analysis card set.
     """
 
     texts: dict[int, str]
     on_retry: Callable[[str], None]
+    target_count: int | None = None
 
 
 def reject(deps: GroundingDeps, issues: list[str]) -> ModelRetry:

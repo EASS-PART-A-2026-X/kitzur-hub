@@ -1,15 +1,18 @@
 /**
- * Practice page: choose options, answer a session of questions, see the score.
+ * Practice page: practice existing questions or build new ones, answer a session, see the score.
  */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { PageTitle } from "../components/PageTitle";
+import { ExerciseBuilder } from "../components/practice/ExerciseBuilder";
+import { ExerciseGeneratingView } from "../components/practice/ExerciseGeneratingView";
 import { PracticeSession } from "../components/practice/PracticeSession";
 import { PracticeSetup } from "../components/practice/PracticeSetup";
 import { QueryState } from "../components/QueryState";
 import { DEFAULT_PRACTICE_COUNT, SEARCH_PARAMS, SKELETON_ROWS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
+import { type GeneratePracticeRequest, useGeneratePractice } from "../hooks/useGeneratePractice";
 import { useLectures } from "../hooks/useLectures";
 import { type PracticeOptions, usePracticeSession, usePracticeSummary } from "../hooks/usePractice";
 
@@ -25,8 +28,9 @@ function lectureFromUrl(raw: string | null): number | null {
 }
 
 /**
- * Switch between setup and an active session. Arriving with one of the course's lectures in the
- * URL starts a session on it once the lectures load; stopping leaves it chosen in the setup.
+ * Switch between the builder, the setup of existing questions, generation and a session.
+ * Arriving with one of the course's lectures in the URL starts a session on it once the lectures
+ * load; stopping leaves it chosen in the setup. Finished generation opens a session at once.
  *
  * @returns The page content.
  */
@@ -43,7 +47,20 @@ export function PracticePage() {
     answerType: null,
   });
   const [round, setRound] = useState<number | null>(null);
+  const [browsing, setBrowsing] = useState(false);
   const session = usePracticeSession(course.id, options, round);
+  const gen = useGeneratePractice(course.id, () => setRound(Date.now()));
+  const hasExisting = (summary.data?.questions ?? 0) > 0;
+
+  /**
+   * Start generation, and aim the session that opens afterwards at what was asked for.
+   *
+   * @param request The builder's choices.
+   */
+  const generate = (request: GeneratePracticeRequest) => {
+    setOptions({ count: request.count, lectureId: request.lecture_id, answerType: null });
+    gen.start.mutate(request);
+  };
 
   // Developer note: the link is used once and then removed from the URL, so a reload or a
   // return after "stop" does not start another session. An id that is not one of this course's
@@ -52,6 +69,7 @@ export function PracticePage() {
     if (linked === null || !lectures.data) return;
     if (lectures.data.some((lecture) => lecture.id === linked)) {
       setOptions((current) => ({ ...current, lectureId: linked }));
+      setBrowsing(true);
       setRound(Date.now());
     }
     setParams(
@@ -67,19 +85,34 @@ export function PracticePage() {
   return (
     <div className="kh-page">
       <PageTitle>{t("nav.sections.practice")}</PageTitle>
-      {round === null ? (
+      {gen.running ? (
+        <ExerciseGeneratingView progress={gen.progress} />
+      ) : round === null ? (
         // The lecture list is needed to choose a lecture, so it goes through the shared
         // states; the totals are a bonus and are simply hidden if they fail to load.
         <QueryState query={lectures} skeletonRows={SKELETON_ROWS.LIST}>
-          {(items) => (
-            <PracticeSetup
-              options={options}
-              onChange={setOptions}
-              onStart={() => setRound(Date.now())}
-              lectures={items}
-              summary={summary.data}
-            />
-          )}
+          {(items) =>
+            browsing ? (
+              <PracticeSetup
+                options={options}
+                onChange={setOptions}
+                onStart={() => setRound(Date.now())}
+                lectures={items}
+                summary={summary.data}
+              />
+            ) : (
+              <ExerciseBuilder
+                lectures={items}
+                hasExisting={hasExisting}
+                summary={summary.data}
+                onPracticeExisting={() => setBrowsing(true)}
+                onGenerate={generate}
+                starting={gen.start.isPending}
+                failed={gen.failed}
+                busy={gen.conflict}
+              />
+            )
+          }
         </QueryState>
       ) : (
         <QueryState query={session} skeletonRows={SKELETON_ROWS.DETAIL}>
