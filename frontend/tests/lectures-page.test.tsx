@@ -72,11 +72,10 @@ describe("Lectures page", () => {
   it("links to the Zoom import", async () => {
     serveFrame();
     renderRoute(ROUTES.lectures(1));
-    const main = await screen.findByRole("main");
-    expect(await within(main).findByRole("link", { name: "ייבוא מ-Zoom" })).toHaveAttribute(
-      "href",
-      ROUTES.zoomImport,
-    );
+    await screen.findByRole("heading", { level: 1 });
+    expect(
+      within(screen.getByRole("main")).getByRole("link", { name: "ייבוא מ-Zoom" }),
+    ).toHaveAttribute("href", ROUTES.zoomImport);
   });
 
   it("explains a course with no lectures yet and offers to add one", async () => {
