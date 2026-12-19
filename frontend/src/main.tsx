@@ -18,6 +18,7 @@ import "./app/breadcrumb.css";
 import "./app/sidebar-rail.css";
 import "./app/desk.css";
 import "./app/calendar.css";
+import "./app/calendar-rail.css";
 import "./app/home.css";
 import "./app/screens.css";
 import "./app/practice.css";

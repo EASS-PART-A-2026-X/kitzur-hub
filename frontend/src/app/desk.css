@@ -65,6 +65,13 @@
   align-items: end;
 }
 
+.kh-desk-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-8);
+  min-inline-size: 0;
+}
+
 .kh-desk-title {
   font-weight: 700;
   font-size: var(--kh-font-44);
@@ -104,13 +111,12 @@
   font-size: var(--kh-font-14);
 }
 
-/* Next step: a card with the gold accent bar on its start edge. */
+/* Next step: a tonal card; the accent dot on its eyebrow marks it, not a colored edge. */
 .kh-next {
   align-items: center;
   padding: var(--kh-space-24);
   background: var(--kh-ground);
-  border: var(--kh-border-1) solid var(--kh-raised);
-  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
+  border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-card-radius);
 }
 
@@ -125,6 +131,22 @@
   font-size: var(--kh-font-13);
   font-weight: 600;
   color: var(--kh-muted);
+}
+
+.kh-next .kh-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kh-space-6);
+  color: var(--kh-accent);
+}
+
+.kh-next .kh-eyebrow::before {
+  content: "";
+  inline-size: var(--kh-space-6);
+  block-size: var(--kh-space-6);
+  border-radius: 50%;
+  background: var(--kh-accent);
+  flex-shrink: 0;
 }
 
 .kh-next-title {
@@ -189,6 +211,9 @@
   border-radius: var(--kh-card-radius);
   color: var(--kh-text);
   text-decoration: none;
+  transition:
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    background-color var(--kh-duration-fast) var(--kh-ease-out);
 }
 
 .kh-tool {
@@ -198,7 +223,8 @@
 
 .kh-stat-link:hover,
 .kh-tool:hover {
-  border-color: var(--kh-line);
+  border-color: var(--kh-accent);
+  background: var(--kh-raised);
 }
 
 .kh-tool-icon {
@@ -244,5 +270,12 @@
 
   .kh-countdown .kh-countdown-number {
     font-size: var(--kh-font-64);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-stat-link,
+  .kh-tool {
+    transition: none;
   }
 }
