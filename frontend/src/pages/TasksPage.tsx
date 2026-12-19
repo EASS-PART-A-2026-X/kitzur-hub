@@ -3,6 +3,7 @@
  */
 import { Button, Group, SegmentedControl } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
+import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TaskStatusValues } from "../api/generated";
@@ -12,6 +13,7 @@ import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { TaskFormModal } from "../components/TaskFormModal";
 import { TaskRow } from "../components/TaskRow";
+import { ICON_SIZE } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useNotify } from "../hooks/useNotify";
 import { useDeleteTask, useTasks, useUpdateTask } from "../hooks/useTasks";
@@ -65,13 +67,24 @@ export function TasksPage() {
             ...TaskStatusValues.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) })),
           ]}
         />
-        <Button onClick={() => openForm()}>{t("tasks.new")}</Button>
+        <Button
+          leftSection={<IconPlus size={ICON_SIZE.TEXT} aria-hidden />}
+          onClick={() => openForm()}
+        >
+          {t("tasks.new")}
+        </Button>
       </Group>
 
       <QueryState
         query={tasks}
-        empty={t("tasks.empty")}
-        emptyAction={{ label: t("tasks.emptyAction"), onClick: () => openForm() }}
+        empty={
+          filter === ALL
+            ? t("tasks.empty")
+            : t("tasks.emptyFiltered", { status: t(`tasks.statuses.${filter}`) })
+        }
+        emptyAction={
+          filter === ALL ? undefined : { label: t("tasks.showAll"), onClick: () => setFilter(ALL) }
+        }
       >
         {(items) => (
           <ul className="kh-rows" aria-label={t("tasks.listLabel")}>

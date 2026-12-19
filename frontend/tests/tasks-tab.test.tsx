@@ -37,6 +37,31 @@ describe("Course frame and Tasks page", () => {
     expect(await screen.findByText(/הוסיפו את ההגשה הקרובה/)).toBeInTheDocument();
   });
 
+  it("offers only the toolbar button to add a task when the list is empty", async () => {
+    serveCourse([]);
+    renderRoute("/courses/1/tasks");
+    expect(await screen.findByText(/הוסיפו את ההגשה הקרובה/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "משימה חדשה" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "הוספת משימה" })).not.toBeInTheDocument();
+  });
+
+  it("says when a status filter matches nothing and resets to all tasks", async () => {
+    serveFrame();
+    server.use(
+      http.get(apiUrl("/courses/1/tasks"), ({ request }) => {
+        const status = new URL(request.url).searchParams.get("status");
+        return HttpResponse.json([TASK].filter((task) => !status || task.status === status));
+      }),
+    );
+    renderRoute("/courses/1/tasks");
+    expect(await screen.findByText(TASK.title)).toBeInTheDocument();
+    const filters = screen.getByRole("radiogroup", { name: "סינון לפי סטטוס" });
+    await userEvent.click(within(filters).getByText("בוצע"));
+    expect(await screen.findByText('אין משימות בסטטוס "בוצע".')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "הצגת כל המשימות" }));
+    expect(await screen.findByText(TASK.title)).toBeInTheDocument();
+  });
+
   it("shows not-found for a missing course and for a malformed id", async () => {
     server.use(
       http.get(apiUrl("/courses/9"), () =>
