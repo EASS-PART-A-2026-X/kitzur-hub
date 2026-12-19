@@ -148,19 +148,6 @@ describe("Lecture analysis tabs", () => {
     expect(await screen.findByRole("menuitem", { name: "ניתוח מחדש" })).toBeInTheDocument();
   });
 
-  it("opens the first summary topic and expands another on click", async () => {
-    serveLecture({ analysis: ANALYSIS });
-    renderRoute(PAGE);
-    const summary = await screen.findByRole("region", { name: "סיכום ההרצאה" });
-    const second = within(summary).getByRole("button", { name: "פתיחת הנושא PATCH מול PUT" });
-    expect(second).toHaveAttribute("aria-expanded", "false");
-    expect(within(summary).queryByText("עדכון משאב")).toBeNull();
-    await userEvent.click(second);
-    expect(second).toHaveAttribute("aria-expanded", "true");
-    expect(within(summary).getByText("עדכון משאב")).toBeInTheDocument();
-    expect(within(summary).getByText("שליחה")).toBeInTheDocument();
-  });
-
   it("keeps the radar and asks to analyze again when the old summary was removed", async () => {
     serveLecture({ analysis: { ...ANALYSIS, summary: null } });
     renderRoute(PAGE);

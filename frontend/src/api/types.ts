@@ -28,6 +28,9 @@ export type SummarySection = Schemas["SummarySection"];
 export type SummaryExample = Schemas["SummaryExample"];
 export type SummaryFlow = Schemas["SummaryFlow"];
 export type GlossaryTerm = Schemas["GlossaryTerm"];
+export type ClassQuestion = Schemas["ClassQuestion"];
+export type LecturerNoteGroup = Schemas["LecturerNoteGroup"];
+export type SelfCheckItem = Schemas["SelfCheckItem"];
 export type RadarHit = Schemas["RadarHitPublic"];
 
 export type Material = Schemas["MaterialPublic"];

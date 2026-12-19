@@ -1,0 +1,117 @@
+/* Lecture summary blocks after the topic cards: glossary table, class questions, lecturer notes
+   and the self-check. */
+
+/* Glossary table. */
+.kh-sum-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--kh-font-15);
+}
+
+.kh-sum-table th,
+.kh-sum-table td {
+  padding: var(--kh-space-8) var(--kh-space-10);
+  border-block-end: var(--kh-border-1) solid var(--kh-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.kh-sum-table thead th {
+  font-size: var(--kh-font-13);
+  font-weight: 600;
+  color: var(--kh-muted);
+}
+
+.kh-sum-table tbody tr:last-child > * {
+  border-block-end: 0;
+}
+
+.kh-sum-term {
+  inline-size: var(--kh-sum-term);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Class questions. */
+.kh-sum-qa {
+  margin: 0;
+  display: grid;
+  gap: var(--kh-space-12);
+}
+
+.kh-sum-qa-row + .kh-sum-qa-row {
+  padding-block-start: var(--kh-space-12);
+  border-block-start: var(--kh-border-1) solid var(--kh-line);
+}
+
+.kh-sum-qa dt {
+  font-weight: 600;
+}
+
+.kh-sum-qa dd {
+  margin: 0;
+  color: var(--kh-sum-soft-text);
+}
+
+/* Lecturer notes. */
+.kh-sum-note-group + .kh-sum-note-group {
+  margin-block-start: var(--kh-space-14);
+}
+
+.kh-sum-note-heading {
+  margin: 0 0 var(--kh-space-4);
+  font-size: var(--kh-font-15);
+  font-weight: 600;
+}
+
+/* Self-check: native details, a gold "?" that turns into a minus when open. */
+.kh-sum-checks {
+  display: grid;
+  gap: var(--kh-space-8);
+}
+
+.kh-sum-check {
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  background: var(--kh-ground);
+}
+
+.kh-sum-check[open] {
+  background: var(--kh-surface);
+}
+
+.kh-sum-check summary {
+  display: flex;
+  gap: var(--kh-space-10);
+  padding: var(--kh-space-10) var(--kh-space-14);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.kh-sum-check summary::-webkit-details-marker {
+  display: none;
+}
+
+.kh-sum-check summary::before {
+  content: "?";
+  flex: none;
+  color: var(--kh-accent);
+  font-weight: 700;
+}
+
+.kh-sum-check[open] summary::before {
+  content: "\2212";
+}
+
+.kh-sum-check-answer {
+  padding: var(--kh-space-10) var(--kh-space-14);
+  border-block-start: var(--kh-border-1) solid var(--kh-line);
+  color: var(--kh-sum-soft-text);
+}
+
+@media (max-width: 34rem) {
+  .kh-sum-term {
+    inline-size: auto;
+  }
+}

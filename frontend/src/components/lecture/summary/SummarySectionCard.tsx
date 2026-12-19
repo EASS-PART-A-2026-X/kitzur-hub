@@ -1,85 +1,61 @@
 /**
- * One topic of a lecture summary as a card: its time, title and gist up front; why it matters,
- * how it works, an example and a step flow one click away.
+ * One topic of a lecture summary as an open study card: number, title and time, the gist, why
+ * it matters, how it works, then an example and a step flow when the topic has them.
  */
-import { UnstyledButton } from "@mantine/core";
-import { IconChevronDown } from "@tabler/icons-react";
-import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SummarySection } from "../../../api/types";
-import { ICON_SIZE } from "../../../config/constants";
 import { dirOf } from "../../../lib/text";
 import { TimestampJump } from "../TimestampJump";
 import { SummaryExampleBlock } from "./SummaryExampleBlock";
 import { SummaryFlowSteps } from "./SummaryFlowSteps";
+import { summarySectionId } from "./sectionId";
 
 interface SummarySectionCardProps {
   section: SummarySection;
-  /** Whether the card starts open. */
-  initiallyOpen: boolean;
+  /** The card's 1-based place in the lecture, shown as its badge and used in its id. */
+  number: number;
   /** Open the transcript at the section's segment. */
   onJump: () => void;
 }
 
 /**
- * Collapsible topic card. The body mounts only while open (so closed topics stay out of the
- * page and the accessibility tree) and eases in through a CSS reveal on mount.
+ * Topic card, always fully open so the summary reads top to bottom like a study sheet.
  *
- * @param props The section, whether it starts open, and the jump handler.
+ * @param props The section, its number and the jump handler.
  * @returns The card.
  */
-export function SummarySectionCard({ section, initiallyOpen, onJump }: SummarySectionCardProps) {
+export function SummarySectionCard({ section, number, onJump }: SummarySectionCardProps) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(initiallyOpen);
-  const bodyId = useId();
   return (
-    <li className="kh-sum-card" data-open={open}>
-      <div className="kh-sum-top">
+    <li id={summarySectionId(number)} className="kh-sum-card">
+      <div className="kh-sum-head">
+        <span className="kh-sum-num" aria-hidden>
+          {number}
+        </span>
+        <h3 className="kh-sum-title" dir={dirOf(section.title)}>
+          {section.title}
+        </h3>
         <TimestampJump seconds={section.start_sec} onJump={onJump} />
-        <UnstyledButton
-          className="kh-sum-toggle"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          aria-label={t("lectureAnalysis.expand", { title: section.title })}
-          onClick={() => setOpen((value) => !value)}
-        >
-          <h4 className="kh-sum-title" dir={dirOf(section.title)}>
-            {section.title}
-          </h4>
-          <p className="kh-sum-what" dir={dirOf(section.what)}>
-            {section.what}
-          </p>
-          <span className="kh-sum-badges">
-            {section.example && (
-              <span className="kh-sum-badge">{t("lectureAnalysis.example.badge")}</span>
-            )}
-            {section.flow && (
-              <span className="kh-sum-badge">{t("lectureAnalysis.flow.badge")}</span>
-            )}
-          </span>
-        </UnstyledButton>
-        <IconChevronDown size={ICON_SIZE.TEXT} className="kh-sum-chevron" aria-hidden />
       </div>
-      {open && (
-        <div id={bodyId} className="kh-sum-body">
-          <div className="kh-sum-why">
-            <span className="kh-sum-label">{t("lectureAnalysis.why")}</span>
-            <p dir={dirOf(section.why)}>{section.why}</p>
-          </div>
-          <div>
-            <span className="kh-sum-label">{t("lectureAnalysis.how")}</span>
-            <ol className="kh-sum-how">
-              {section.how.map((step) => (
-                <li key={step} dir={dirOf(step)}>
-                  {step}
-                </li>
-              ))}
-            </ol>
-          </div>
-          {section.example && <SummaryExampleBlock example={section.example} />}
-          {section.flow && <SummaryFlowSteps flow={section.flow} />}
-        </div>
+      <p className="kh-sum-lead" dir={dirOf(section.what)}>
+        {section.what}
+      </p>
+      {section.why !== "" && (
+        <p className="kh-sum-why" dir={dirOf(section.why)}>
+          <strong>{t("lectureAnalysis.why")}</strong> {section.why}
+        </p>
       )}
+      {section.how.length > 0 && (
+        <ul className="kh-sum-bullets kh-sum-how" aria-label={t("lectureAnalysis.how")}>
+          {section.how.map((step) => (
+            <li key={step} dir={dirOf(step)}>
+              {step}
+            </li>
+          ))}
+        </ul>
+      )}
+      {section.example && <SummaryExampleBlock example={section.example} />}
+      {section.flow && <SummaryFlowSteps flow={section.flow} />}
     </li>
   );
 }
