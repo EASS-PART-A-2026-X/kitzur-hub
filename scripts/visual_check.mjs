@@ -24,11 +24,14 @@ const REPORT_FILE = "report.json";
 const DEFAULT_ROUTES = ["/", "/courses/1", "/courses/1/lectures", "/courses/1/tasks"];
 const DEFAULT_THEMES = ["light", "dark"];
 const JSON_INDENT = 2;
+// "full" captures the whole scrollable page; "viewport" keeps one screen per PNG.
+const CAPTURE_FULL = "full";
+const CAPTURE_MODES = [CAPTURE_FULL, "viewport"];
 
 /**
  * Parse CLI arguments into baseUrl, routes, themes, and outDir.
  * @param {string[]} argv Raw process arguments after the script path.
- * @returns {{ baseUrl: string, routes: string[], themes: string[], outDir: string }}
+ * @returns {{ baseUrl: string, routes: string[], themes: string[], outDir: string, capture: string, clip: string }}
  */
 function parseArgs(argv) {
   const args = {
@@ -36,6 +39,8 @@ function parseArgs(argv) {
     routes: DEFAULT_ROUTES,
     themes: DEFAULT_THEMES,
     outDir: "",
+    capture: CAPTURE_FULL,
+    clip: "",
   };
   for (let i = 0; i < argv.length; i += 2) {
     const flag = argv[i];
@@ -57,6 +62,13 @@ function parseArgs(argv) {
         .filter(Boolean);
     } else if (flag === "--out") {
       args.outDir = value;
+    } else if (flag === "--capture") {
+      if (!CAPTURE_MODES.includes(value)) {
+        throw new Error(`--capture must be one of ${CAPTURE_MODES.join(", ")}`);
+      }
+      args.capture = value;
+    } else if (flag === "--clip") {
+      args.clip = value;
     } else {
       throw new Error(`Unknown flag: ${flag}`);
     }
@@ -84,7 +96,7 @@ function slugForRoute(route) {
  * @returns {Promise<object>} Capture metrics and file path.
  */
 async function captureOne(browser, options) {
-  const { baseUrl, route, viewport, theme, outDir } = options;
+  const { baseUrl, route, viewport, theme, outDir, capture, clip } = options;
   const context = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
     locale: LOCALE,
@@ -132,7 +144,11 @@ async function captureOne(browser, options) {
   });
 
   const file = path.join(outDir, `${slugForRoute(normalizedRoute)}-${viewport.name}-${theme}.png`);
-  await page.screenshot({ path: file, fullPage: true });
+  if (clip) {
+    await page.locator(clip).first().screenshot({ path: file });
+  } else {
+    await page.screenshot({ path: file, fullPage: capture === CAPTURE_FULL });
+  }
   await context.close();
 
   return {
@@ -168,6 +184,8 @@ async function main() {
             viewport: DESKTOP,
             theme,
             outDir: args.outDir,
+            capture: args.capture,
+            clip: args.clip,
           }),
         );
       }
@@ -179,6 +197,8 @@ async function main() {
             viewport: PHONE,
             theme: phoneTheme,
             outDir: args.outDir,
+            capture: args.capture,
+            clip: args.clip,
           }),
         );
       }
