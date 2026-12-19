@@ -45,6 +45,7 @@
 }
 
 .kh-lane-icon {
+  position: relative;
   inline-size: var(--kh-lane-icon);
   block-size: var(--kh-lane-icon);
   display: grid;
@@ -75,6 +76,15 @@
   min-inline-size: 0;
 }
 
+/* A running lane waits for its result inside a gold dashed ring; a settled lane has none. */
+.kh-lane-running .kh-lane-icon::before {
+  content: "";
+  position: absolute;
+  inset: var(--kh-ll-ring-inset);
+  border: var(--kh-border-2) dashed var(--kh-accent);
+  border-radius: 50%;
+}
+
 .kh-lane-glyph {
   color: var(--kh-accent);
 }
@@ -101,6 +111,12 @@
 
 .kh-scope-beam-lead {
   fill: var(--kh-scope-beam);
+}
+
+.kh-scope-arm {
+  stroke: var(--kh-accent);
+  stroke-width: var(--kh-border-2);
+  vector-effect: non-scaling-stroke;
 }
 
 .kh-scope-beam-trail {
@@ -178,12 +194,29 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .kh-scope-beam {
-    animation: kh-ll-spin 2.6s linear infinite;
+    animation: kh-ll-spin var(--kh-ll-sweep) linear infinite;
+  }
+
+  .kh-lane-running .kh-lane-icon::before {
+    animation: kh-ll-spin var(--kh-ll-ring-turn) linear infinite;
   }
 
   .kh-scope-blip,
   .kh-strip-hit {
     animation: kh-ll-appear 0.5s ease-out both;
+  }
+}
+
+/* Reduced motion: nothing turns; a running lane breathes with a slow fade instead. */
+@media (prefers-reduced-motion: reduce) {
+  .kh-lane-running .kh-lane-icon {
+    animation: kh-ll-pulse var(--kh-ll-pulse) ease-in-out infinite;
+  }
+}
+
+@keyframes kh-ll-pulse {
+  50% {
+    opacity: var(--kh-ll-pulse-low);
   }
 }
 

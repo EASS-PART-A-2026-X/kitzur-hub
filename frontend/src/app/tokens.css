@@ -153,6 +153,15 @@
   --kh-readpage-inline: 44px;
   --kh-readpage-block: 56px;
   --kh-readpage-read: 10px;
+  /* Loader motion: every running lane keeps moving while its result is pending. The ring is a
+     brand gold dashed border turning around a running lane's icon (red stays for errors). */
+  --kh-ll-sweep: 2.6s;
+  --kh-ll-ring-turn: 7s;
+  --kh-ll-ring-inset: -3px;
+  --kh-ll-roll: 2.2s;
+  --kh-ll-roll-rise: 3px;
+  --kh-ll-pulse: 2.4s;
+  --kh-ll-pulse-low: 0.55;
   /* Summary topic cards. */
   --kh-sum-key: 96px;
   --kh-sum-term: 160px;
