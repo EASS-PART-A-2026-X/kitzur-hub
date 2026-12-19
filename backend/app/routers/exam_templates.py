@@ -19,6 +19,7 @@ from app.models.exam_template import (
 from app.models.job import JobKind
 from app.models.material import Material, MaterialKind
 from app.queue.enqueue import JobRequest, enqueue
+from app.queue.throttle import RateLimitBody
 from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
 
 router = APIRouter(prefix="/courses/{course_id}/exam-template", tags=["exam templates"])
@@ -122,7 +123,7 @@ def confirm_template(course_id: int, session: SessionDep, clock: ClockDep) -> Ex
         http_status.HTTP_404_NOT_FOUND: {},
         http_status.HTTP_409_CONFLICT: {},
         http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
-        http_status.HTTP_429_TOO_MANY_REQUESTS: {},
+        http_status.HTTP_429_TOO_MANY_REQUESTS: {"model": RateLimitBody},
         http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
     },
 )

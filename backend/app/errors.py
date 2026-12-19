@@ -1,6 +1,6 @@
 """Exception handlers for errors that several routes raise, registered once per app.
 
-Developer note: routes raise the domain error (``QueueFull``, ``JobActive``,
+Developer note: routes raise the domain error (``QueueFull``, ``RateLimitExceeded``, ``JobActive``,
 ``AIServiceUnavailable``, ``GradingError``, ``QuestionInvalid``) and these handlers turn it into
 the same HTTP answer everywhere, so a status, message or header cannot drift between two copies.
 """
@@ -15,11 +15,17 @@ from app.grading_errors import GradingError, GradingProblemBody
 from app.importers.common import LinkImportReason
 from app.models.job import JobKind
 from app.question_build import QuestionInvalid
-from app.queue.errors import JobActive, QueueFull
+from app.queue.errors import JobActive, QueueFull, RateLimitExceeded
+from app.queue.throttle import RateLimitBody
 
 # Long enough for a running answer to free a slot, short enough that a retry feels immediate.
 QUEUE_RETRY_AFTER_SECONDS = 5
 RETRY_AFTER = "Retry-After"
+RATE_LIMIT_LIMIT = "X-RateLimit-Limit"
+RATE_LIMIT_REMAINING = "X-RateLimit-Remaining"
+RATE_LIMIT_RESET = "X-RateLimit-Reset"
+# A 429 is only sent once the window is full, so nothing remains.
+RATE_LIMIT_REMAINING_ZERO = "0"
 
 # What the 409 says, per kind of job the course already has active.
 JOB_ACTIVE_BY_KIND: dict[JobKind, str] = {
@@ -73,6 +79,23 @@ def queue_full(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+def rate_limit_exceeded(request: Request, exc: Exception) -> JSONResponse:
+    """Answer a used-up hourly AI limit with 429, the limit that was hit and when to retry."""
+    if not isinstance(exc, RateLimitExceeded):
+        return queue_full(request, exc)
+    problem = exc.problem
+    return JSONResponse(
+        RateLimitBody(detail=problem).model_dump(mode="json"),
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        headers={
+            RETRY_AFTER: str(problem.retry_after_seconds),
+            RATE_LIMIT_LIMIT: str(problem.limit),
+            RATE_LIMIT_REMAINING: RATE_LIMIT_REMAINING_ZERO,
+            RATE_LIMIT_RESET: str(exc.reset_at),
+        },
+    )
+
+
 def job_active(request: Request, exc: Exception) -> JSONResponse:
     """Answer a second job of a kind the course already has active with 409, named by kind."""
     detail = messages.JOB_ACTIVE
@@ -115,6 +138,7 @@ def register_error_handlers(app: FastAPI) -> None:
         app: The app to register the handlers on.
     """
     app.add_exception_handler(QueueFull, queue_full)
+    app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded)
     app.add_exception_handler(JobActive, job_active)
     app.add_exception_handler(AIServiceUnavailable, ai_unavailable)
     app.add_exception_handler(GradingError, grading_failed)

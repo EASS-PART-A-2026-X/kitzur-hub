@@ -31,6 +31,7 @@ from app.models.question import (
 )
 from app.question_build import build_question, check_lecture, detach_dependents
 from app.queue.enqueue import JobRequest, enqueue
+from app.queue.throttle import RateLimitBody
 from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
 
 router = APIRouter(tags=["questions"])
@@ -147,7 +148,7 @@ def practice_session(
         http_status.HTTP_404_NOT_FOUND: {},
         http_status.HTTP_409_CONFLICT: {},
         http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
-        http_status.HTTP_429_TOO_MANY_REQUESTS: {},
+        http_status.HTTP_429_TOO_MANY_REQUESTS: {"model": RateLimitBody},
         http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
     },
 )

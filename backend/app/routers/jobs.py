@@ -15,6 +15,7 @@ from app.job_payloads import GeneralAnswerInput, JobPublic, job_public
 from app.models.job import GeneralAnswerCreate, Job, JobEvent, JobEventPublic, JobKind, JobStatus
 from app.queue.enqueue import JobRequest, enqueue
 from app.queue.settings import FINISHED
+from app.queue.throttle import RateLimitBody
 from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -73,7 +74,10 @@ def list_jobs(
     "/general-answer",
     status_code=http_status.HTTP_202_ACCEPTED,
     response_model=JobPublic,
-    responses={429: {}, 503: {}},
+    responses={
+        http_status.HTTP_429_TOO_MANY_REQUESTS: {"model": RateLimitBody},
+        http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
+    },
 )
 def create_general_answer(
     body: GeneralAnswerCreate,
