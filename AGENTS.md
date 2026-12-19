@@ -18,6 +18,7 @@ Read the folder `AGENTS.md` only for services you touch.
 | Source | Holds | How to use |
 |---|---|---|
 | `python3 scripts/progress.py` | Stage status (`next` for next stage) | Run the script; never read `docs/progress.json` directly |
+| `docs/map.md` | Which files own each feature, per service | Read before searching; `scripts/impact.sh <name>` before a contract change |
 | `docs/plan.md` | Next stages with "done when", backlog, open questions | Read only your stage's row |
 | `docs/decisions.md` | Append-only decision log | Search with grep; never read full file; append new decisions |
 | `docs/lessons.md` | Past mistakes behind rules | Append when adding a new rule; do not read at startup |
@@ -111,9 +112,11 @@ Code that breaks one of these is not done, even when tests pass.
 ## Workflow, git and PRs
 - **Sync before coding:** check `git fetch origin` against `origin/main` at session start; merge or
   rebase before editing or spawning workers so nothing is built against a stale shell or locale.
+  Before creating a branch, check its base PR with `gh pr list --state all`; the owner merges fast.
 - **Thin coordinator (<60k context):** locate files with `grep` instead of reading files workers
   will edit, full `docs/decisions.md`, or bulky assets. Filter large CLI `--json` outputs before
-  printing.
+  printing; print counts, not rows, and never Hebrew as `\u` escapes (`ensure_ascii=False`).
+  Status updates to the owner are short: what changed, result, next step.
 - **Parallelism and worker sizing:** run one wide wave of small workers (<= 5-8 files, ~90s max)
   from minute 0 using an agreed contract. Write concise briefs directly (no duplicate plan and
   spec prose), pass `--base-branch <current-branch>` for child worktrees atop local commits, and
@@ -124,9 +127,10 @@ Code that breaks one of these is not done, even when tests pass.
   labels, roles, or routes; never full `scripts/check_all.sh` or `e2e`. Before full verification,
   run `scripts/sync_api.sh` (when backend API changed) and `scripts/check_all.sh fast` (~3s), then
   run `scripts/check_all.sh` and `e2e` once (`npx playwright test <file>` to fix a single failure).
+  Run `scripts/check_all.sh fast` before each `git commit`, not after the hook rejects it.
 - **Visual checks:** run `scripts/visual_check.sh` for offline desktop/phone captures with overflow
-  and console-error JSON; inspect screenshots in a fresh subagent so PNGs stay out of coordinator
-  context.
+  and console-error JSON (`--analyze 1` fills a lecture first; `--capture viewport` or `--clip <css>`
+  keeps PNGs small); inspect screenshots in a fresh subagent so PNGs stay out of coordinator context.
 - **Context hygiene:** batch independent reads in parallel, run targeted tests while iterating, and
   run `/review` and `/finish-stage` in a fresh session (or after `/compact`).
 - **Guards:** every new guard gets a "break it on purpose" check (remove it once, confirm the
