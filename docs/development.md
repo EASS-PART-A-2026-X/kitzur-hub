@@ -51,6 +51,9 @@ docker run -d --name backend -p 127.0.0.1:8000:8000 -v backend-data:/app/data ki
 | `JOB_MAX_ATTEMPTS` | `3` | Maximum attempts for retry-safe jobs before failing with `max_attempts` |
 | `JOB_POLL_SECONDS` | `1.0` | Worker idle poll interval in seconds |
 | `JOB_RECOVER_ON_STARTUP` | `true` | Immediately recover prior-boot running jobs on backend startup |
+| `JOB_RATE_LIMIT_WINDOW_SECONDS` | `3600` | Sliding window duration in seconds for global AI throttling |
+| `JOB_AI_CALLS_PER_WINDOW` | `60` | Maximum AI jobs allowed across all routes per window (`429` `resource_exhausted`) |
+| `JOB_SUMMARIES_PER_WINDOW` | `5` | Maximum lecture summary jobs allowed per window (`429` `resource_exhausted`) |
 
 All settings are listed in [`.env.example`](../.env.example). With the default `AI_MODEL=test` no secret is needed. The AI service has no published port: only the backend calls it.
 
@@ -62,6 +65,9 @@ All CI checks in one command (quiet on pass; `VERBOSE=1` for full output):
 scripts/check_all.sh            # backend, ai-service, contracts, frontend, repo checks and offline evals
 scripts/check_all.sh e2e        # Playwright end-to-end run
 scripts/check_all.sh drills     # failure drills on a throwaway stack (see runbook.md)
+scripts/worktree_setup.sh       # fast worktree bootstrap (hooks, cloned node_modules, offline uv sync)
+scripts/sync_api.sh             # export openapi.json, regenerate frontend API types/constants, stage all 3
+scripts/visual_check.sh         # offline desktop/phone screenshots + overflow/console JSON report
 ```
 
 ## Backend
@@ -140,7 +146,8 @@ ai-service/     Pydantic AI agents behind a streaming NDJSON contract (app/), te
 evals/          offline-replay and live AI evaluation suites, datasets, recordings and tests
 compose.yaml    backend + frontend + ai-service with health checks and the data volume
 samples/        transcripts and a syllabus for upload demos
-scripts/        progress.py (stage tracker), check_all.sh, run_evals.sh, style/standards checks, hooks/
+scripts/        progress.py (stage tracker), check_all.sh, worktree_setup.sh, sync_api.sh, visual_check.sh, visual_check.mjs, run_evals.sh, style/standards checks, hooks/
+orca.yaml       Orca worktree setup hook running scripts/worktree_setup.sh
 docs/           plan.md (what is left), decisions.md (decision log), progress.json (stage status), progress.html (its dashboard)
 .claude/        Claude Code settings and commands (/stage, /finish-stage, /review)
 AGENTS.md       rules, workflow and lessons learned for AI coding agents working in this repo

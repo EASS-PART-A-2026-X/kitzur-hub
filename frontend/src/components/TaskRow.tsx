@@ -2,7 +2,7 @@
  * One task row in the task table, with inline status change; edit and delete sit in a row menu.
  */
 import { ActionIcon, Menu, Select, Text } from "@mantine/core";
-import { IconDots, IconPencil, IconTrash } from "@tabler/icons-react";
+import { IconPencil, IconSettings, IconTrash } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { TASK_ORIGIN, TASK_STATUS, TaskStatusValues } from "../api/generated";
@@ -14,8 +14,13 @@ import { isTaskStatus } from "../lib/guards";
 import { dirOf } from "../lib/text";
 import { DaysLeftBadge } from "./DaysLeftBadge";
 
-/** Fits the longest status label without truncating it. */
-const STATUS_SELECT_WIDTH = 110;
+/** Fits the longest status label inside the bordered pill padding without truncating it. */
+const STATUS_SELECT_WIDTH = 120;
+
+/** A short pop keeps the menu feeling attached to the gear without slowing the user down. */
+const MENU_TRANSITION_MS = 150;
+
+const MENU_TRANSITION = { transition: "pop", duration: MENU_TRANSITION_MS } as const;
 
 /** Status to text colour: work in progress is the current item, finished work steps back. */
 const STATUS_CLASS: Record<TaskStatus, string> = {
@@ -86,23 +91,24 @@ export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }
         <Select
           aria-label={`${t("tasks.fields.status")}: ${task.title}`}
           w={STATUS_SELECT_WIDTH}
-          variant="unstyled"
+          size="xs"
+          variant="default"
           value={task.status}
           disabled={busy}
           allowDeselect={false}
           data={TaskStatusValues.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) }))}
           onChange={(value) => isTaskStatus(value) && onStatusChange(value)}
-          classNames={{ input: `kh-strong ${STATUS_CLASS[task.status]}` }}
+          classNames={{ input: `kh-task-status kh-strong ${STATUS_CLASS[task.status]}` }}
         />
         {/* Edit and delete sit behind a menu so a stray click cannot start a delete. */}
-        <Menu position="bottom-end">
+        <Menu position="bottom-end" transitionProps={MENU_TRANSITION}>
           <Menu.Target>
             <ActionIcon
               variant="subtle"
               color="gray"
               aria-label={t("tasks.actions", { title: task.title })}
             >
-              <IconDots size={ICON_SIZE.TEXT} aria-hidden />
+              <IconSettings size={ICON_SIZE.TEXT} aria-hidden />
             </ActionIcon>
           </Menu.Target>
           <Menu.Dropdown>

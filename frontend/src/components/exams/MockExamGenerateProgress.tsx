@@ -2,11 +2,12 @@
  * Live progress of a mock exam generation, built only from its measured job events, or the
  * line that says the newest generation failed.
  */
-import { Group, Loader, Text } from "@mantine/core";
+import { Group, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { JOB_EVENT_TYPE } from "../../api/generated";
 import type { JobProgress, JobStep } from "../../hooks/useJobEvents";
 import { dirOf } from "../../lib/text";
+import { BRAND_LOADER_SIZE, BrandLoader } from "../BrandLoader";
 import { stepText } from "../JobProgressCard";
 
 /** What the generation's steps add up to. */
@@ -77,7 +78,7 @@ export function MockExamGenerateProgress({ progress, failed }: MockExamGenerateP
   return (
     <section className="kh-answer kh-generate" aria-live="polite" data-testid="mock-progress">
       <Group gap="xs">
-        <Loader size="xs" />
+        <BrandLoader size={BRAND_LOADER_SIZE.SM} />
         <Text fw={500}>{t("exams.mock.progress.title")}</Text>
         {progress.attempt > 1 && (
           <Text size="sm" className="kh-muted">

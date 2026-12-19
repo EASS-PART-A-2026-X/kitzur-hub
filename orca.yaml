@@ -1,0 +1,5 @@
+# Pre-warm new Orca worktrees via APFS node_modules clone, offline uv sync, and git hooks.
+scripts:
+  setup: ./scripts/worktree_setup.sh
+
+setupAgentStartupPolicy: wait-for-setup

@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from datetime import UTC, datetime
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.models.job import JobStatus
@@ -29,3 +30,9 @@ class QueueSettings(BaseSettings):
     max_attempts: int = 3
     poll_seconds: float = 1.0
     recover_on_startup: bool = True
+    # Sliding window for the AI limits below: one hour caps what abuse can cost.
+    rate_limit_window_seconds: int = Field(default=3600, ge=1)
+    # Most AI jobs of any kind queued per window, server-wide.
+    ai_calls_per_window: int = Field(default=60, ge=1)
+    # Most lecture analyses per window; each one runs several AI calls.
+    summaries_per_window: int = Field(default=5, ge=1)

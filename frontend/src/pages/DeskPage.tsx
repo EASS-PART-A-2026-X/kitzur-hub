@@ -3,10 +3,9 @@
  * every course tool and the lectures. The course calendar rail beside every course page holds
  * the schedule.
  */
-import { Button, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Button, Menu } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconBook } from "@tabler/icons-react";
-import { useId } from "react";
+import { IconBook, IconPencil, IconSettings, IconTrash } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -29,6 +28,11 @@ import { useNotify } from "../hooks/useNotify";
 import { useTasks } from "../hooks/useTasks";
 import { dirOf } from "../lib/text";
 
+/** A short pop keeps the menu feeling attached to the gear without slowing the user down. */
+const MENU_TRANSITION_MS = 150;
+
+const MENU_TRANSITION = { transition: "pop", duration: MENU_TRANSITION_MS } as const;
+
 /**
  * Show the open course's Desk with its edit and delete actions.
  *
@@ -45,7 +49,6 @@ export function DeskPage() {
   const lectures = useLectures(course.id);
   const materials = useMaterials(course.id);
   const mockExams = useMockExams(course.id);
-  const lecturesHeadingId = useId();
   // Only refines the next step, so it never holds back or replaces the Desk while it loads.
   const examState = useExamTemplate(course.id);
   const [editing, edit] = useDisclosure(false);
@@ -77,16 +80,33 @@ export function DeskPage() {
               </span>
               <bdi dir={dirOf(course.code)}>{course.code}</bdi>
             </p>
-            <h1 className="kh-desk-title" dir={dirOf(course.name)}>
-              {course.name}
-            </h1>
-            <div className="kh-desk-actions">
-              <UnstyledButton className="kh-text-link" onClick={edit.open}>
-                {t("common.edit")}
-              </UnstyledButton>
-              <UnstyledButton className="kh-text-link" onClick={confirm.open}>
-                {t("common.delete")}
-              </UnstyledButton>
+            <div className="kh-desk-title-row">
+              <h1 className="kh-desk-title" dir={dirOf(course.name)}>
+                {course.name}
+              </h1>
+              <Menu position="bottom-end" transitionProps={MENU_TRANSITION}>
+                <Menu.Target>
+                  <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    aria-label={t("courses.settingsLabel", { name: course.name })}
+                  >
+                    <IconSettings size={ICON_SIZE.NAV} aria-hidden />
+                  </ActionIcon>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Item leftSection={<IconPencil size={ICON_SIZE.MENU} />} onClick={edit.open}>
+                    {t("common.edit")}
+                  </Menu.Item>
+                  <Menu.Item
+                    color="red"
+                    leftSection={<IconTrash size={ICON_SIZE.MENU} />}
+                    onClick={confirm.open}
+                  >
+                    {t("common.delete")}
+                  </Menu.Item>
+                </Menu.Dropdown>
+              </Menu>
             </div>
             <Button
               component={Link}
@@ -117,14 +137,13 @@ export function DeskPage() {
         </QueryState>
         <DeskStats
           courseId={course.id}
-          lecturesHref={`#${lecturesHeadingId}`}
           lectures={lectures}
           tasks={tasks}
           materials={materials}
           mockExams={mockExams}
         />
         <DeskToolsHub courseId={course.id} />
-        <DeskLectures courseId={course.id} lectures={lectures} headingId={lecturesHeadingId} />
+        <DeskLectures courseId={course.id} lectures={lectures} />
       </div>
 
       <CourseFormModal opened={editing} onClose={edit.close} course={course} />

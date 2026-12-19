@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <title>Kitzur Hub</title>
+  <style>
+    :root {
+      --kh-ink: #0D1B2A;
+      --kh-lens-bg: #FFFFFF;
+      --kh-accent: #2E7CF6;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --kh-ink: #F8FAFC;
+        --kh-lens-bg: #131416;
+      }
+    }
+  </style>
+  <line x1="41" y1="79" x2="18" y2="102" stroke="var(--kh-ink)" stroke-width="13" stroke-linecap="round" />
+  <line x1="47" y1="73" x2="36" y2="84" stroke="var(--kh-ink)" stroke-width="8.5" stroke-linecap="round" />
+  <circle cx="68" cy="52" r="34" fill="var(--kh-lens-bg)" stroke="var(--kh-ink)" stroke-width="8" />
+  <rect x="49" y="37" width="32" height="5.5" rx="2.75" fill="var(--kh-ink)" />
+  <rect x="44" y="47.5" width="48" height="10" rx="5" fill="none" stroke="var(--kh-accent)" stroke-width="4.8" />
+  <rect x="49" y="63" width="22" height="5.5" rx="2.75" fill="var(--kh-ink)" />
+</svg>

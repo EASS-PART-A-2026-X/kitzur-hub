@@ -168,15 +168,18 @@
   gap: var(--kh-space-10);
   padding: var(--kh-space-12);
   background: var(--kh-ground);
-  border: var(--kh-border-1) solid var(--kh-raised);
-  border-inline-start: var(--kh-border-3) solid var(--kh-ok);
+  border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-card-radius);
   color: var(--kh-text);
   text-decoration: none;
+  transition:
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    background-color var(--kh-duration-fast) var(--kh-ease-out);
 }
 
-.kh-cal-item:hover {
-  border-color: var(--kh-line);
+/* Hover only on plain items, so exam and overdue keep their semantic border. */
+.kh-cal-item:not([data-kind="exam"]):not([data-overdue]):hover {
+  border-color: var(--kh-muted);
 }
 
 .kh-cal-item:focus-visible {
@@ -184,12 +187,31 @@
   outline-offset: var(--kh-border-2);
 }
 
+.kh-cal-item-dot {
+  flex-shrink: 0;
+  inline-size: var(--kh-space-8);
+  block-size: var(--kh-space-8);
+  margin-block-start: var(--kh-space-6);
+  border-radius: 50%;
+  background: var(--kh-ok);
+}
+
 .kh-cal-item[data-kind="exam"] {
-  border-inline-start-color: var(--kh-accent);
+  background: var(--kh-accent-soft);
+  border-color: var(--kh-scope-line);
+}
+
+.kh-cal-item[data-kind="exam"] .kh-cal-item-dot {
+  background: var(--kh-accent);
 }
 
 .kh-cal-item[data-overdue] {
-  border-inline-start-color: var(--kh-error);
+  background: var(--kh-error-soft);
+  border-color: var(--kh-error);
+}
+
+.kh-cal-item[data-overdue] .kh-cal-item-dot {
+  background: var(--kh-error);
 }
 
 .kh-cal-item-time {
@@ -234,57 +256,8 @@
   font-size: var(--kh-font-12);
 }
 
-/* The rail comes after the content, so in RTL it is the leftmost column of the frame. */
-.kh-cal-rail {
-  position: sticky;
-  inset-block-start: var(--kh-space-8);
-  align-self: flex-start;
-  flex: 1 1 var(--kh-cal-rail-width);
-  max-inline-size: var(--kh-rail-max);
-  max-block-size: calc(100dvh - 2 * var(--kh-space-8));
-  overflow-y: auto;
-  min-inline-size: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--kh-space-12);
-  padding: var(--kh-space-16);
-  background: var(--kh-surface);
-  border-radius: var(--kh-radius);
-  box-sizing: border-box;
-}
-
-.kh-cal-rail:not([data-open]) {
-  flex: 0 0 auto;
-}
-
-.kh-cal-rail-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--kh-space-8);
-  padding: var(--kh-space-8);
-  border-radius: var(--kh-radius);
-  font-size: var(--kh-font-13);
-  color: var(--kh-muted);
-}
-
-.kh-cal-rail-toggle:hover {
-  background: var(--kh-raised);
-  color: var(--kh-text);
-}
-
-.kh-cal-rail-toggle:focus-visible {
-  outline: var(--kh-border-2) solid var(--kh-accent);
-  outline-offset: var(--kh-border-2);
-}
-
-/* Matches CALENDAR_RAIL_FOLD_QUERY: below it the rail wraps under the page at full width, so
-   it never squeezes the content column. */
-@media (max-width: 72em) {
-  .kh-cal-rail,
-  .kh-cal-rail:not([data-open]) {
-    position: static;
-    flex-basis: 100%;
-    max-inline-size: none;
-    max-block-size: none;
+@media (prefers-reduced-motion: reduce) {
+  .kh-cal-item {
+    transition: none;
   }
 }

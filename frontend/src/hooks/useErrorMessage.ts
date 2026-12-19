@@ -6,7 +6,10 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, type FieldError } from "../api/errors";
 import he from "../i18n/locales/he";
-import { linkImportReason } from "../lib/guards";
+import { linkImportReason, rateLimitProblem } from "../lib/guards";
+
+/** Seconds per minute for rounding a rate-limit retry wait to display text. */
+const SECONDS_PER_MINUTE = 60;
 
 /** Translated messages for one failed request. */
 interface ErrorMessages {
@@ -35,7 +38,15 @@ export function useErrorMessage(): (error: unknown) => ErrorMessages {
       }
       // A failed lecture link says why (no captions, blocked...), which says more than its status.
       const reason = linkImportReason(error.detail);
-      const summary = reason ? t(`errors.link.${reason}`) : t(`errors.${error.kind}`);
+      const throttled = rateLimitProblem(error.detail);
+      const summary = reason
+        ? t(`errors.link.${reason}`)
+        : throttled !== null
+          ? t(`errors.throttle.${throttled.scope}`, {
+              limit: throttled.limit,
+              minutes: Math.max(1, Math.ceil(throttled.retry_after_seconds / SECONDS_PER_MINUTE)),
+            })
+          : t(`errors.${error.kind}`);
       return { summary, fields };
     },
     [t],

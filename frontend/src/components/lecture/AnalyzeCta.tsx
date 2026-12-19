@@ -3,6 +3,7 @@
  */
 import { Button, Text, Title } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { BrandMark } from "../BrandMark";
 
 interface AnalyzeCtaProps {
   /** Start the analysis. */
@@ -21,6 +22,7 @@ export function AnalyzeCta({ onAnalyze, starting }: AnalyzeCtaProps) {
   const { t } = useTranslation();
   return (
     <section className="kh-la-hero-cta" aria-label={t("lectureAnalysis.ctaTitle")}>
+      <BrandMark />
       <Title order={2}>{t("lectureAnalysis.ctaTitle")}</Title>
       <Text className="kh-muted">{t("lectureAnalysis.ctaBody")}</Text>
       <Button size="lg" onClick={onAnalyze} loading={starting}>

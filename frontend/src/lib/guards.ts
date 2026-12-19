@@ -9,6 +9,8 @@ import {
   GradingErrorCodeValues,
   LinkImportReasonValues,
   MaterialKindValues,
+  RateLimitCodeValues,
+  RateLimitScopeValues,
   SolverKindValues,
   StimulusKindValues,
   TaskStatusValues,
@@ -20,6 +22,7 @@ import type {
   GradingProblem,
   LinkImportReason,
   MaterialKind,
+  RateLimitProblem,
   SolverKind,
   StimulusKind,
   TaskStatus,
@@ -119,4 +122,30 @@ export function isGradingProblem(value: unknown): value is GradingProblem {
  */
 export function linkImportReason(value: unknown): LinkImportReason | null {
   return isRecord(value) && isOneOf(LinkImportReasonValues, value.reason) ? value.reason : null;
+}
+
+/**
+ * @param value The `detail` of an error response.
+ * @returns The rate limit problem of a throttled 429, or null for every other error.
+ */
+export function rateLimitProblem(value: unknown): RateLimitProblem | null {
+  if (
+    !isRecord(value) ||
+    !isOneOf(RateLimitCodeValues, value.code) ||
+    !isOneOf(RateLimitScopeValues, value.scope) ||
+    typeof value.limit !== "number" ||
+    typeof value.window_seconds !== "number" ||
+    typeof value.retry_after_seconds !== "number" ||
+    typeof value.message !== "string"
+  ) {
+    return null;
+  }
+  return {
+    code: value.code,
+    scope: value.scope,
+    limit: value.limit,
+    window_seconds: value.window_seconds,
+    retry_after_seconds: value.retry_after_seconds,
+    message: value.message,
+  };
 }

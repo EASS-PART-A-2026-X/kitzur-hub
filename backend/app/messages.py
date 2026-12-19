@@ -10,6 +10,13 @@ FILE_TOO_LARGE = "File is larger than {megabytes} MB"
 TRANSCRIPT_DUPLICATE = "This transcript is already imported"
 MATERIAL_DUPLICATE = "This document is already uploaded"
 QUEUE_FULL = "Job queue is full, try again soon"
+RATE_LIMIT_AI_CALLS = (
+    "Resource exhausted: hourly AI limit ({limit} calls per hour) reached. Try again later"
+)
+RATE_LIMIT_SUMMARIES = (
+    "Resource exhausted: hourly lecture summary limit ({limit} summaries per hour) reached."
+    " Try again later"
+)
 JOB_ACTIVE = "A job of this kind is already in progress for this course"
 JOB_ACTIVE_QUESTION = "A question in this course is still in progress"
 JOB_ACTIVE_TEMPLATE = "Template extraction for this course is already in progress"

@@ -16,6 +16,7 @@ import {
   summaryLine,
   tasksLine,
 } from "../../lib/lectureLoaderText";
+import { BRAND_LOADER_SIZE, BrandLoader } from "../BrandLoader";
 import { LiquidVessel } from "./LiquidVessel";
 import { LoaderLane } from "./loader/LoaderLane";
 import { RadarScope } from "./loader/RadarScope";
@@ -42,7 +43,7 @@ export function LectureAnalysisLoader({ progress }: { progress: JobProgress }) {
   return (
     <section className="kh-ll-card" aria-live="polite" data-testid="job-progress">
       <header className="kh-ll-head">
-        <span className="kh-ll-pulse" aria-hidden />
+        <BrandLoader size={BRAND_LOADER_SIZE.MD} />
         <div>
           <Text fw={600} size="md">
             {t("lectureAnalysis.progressTitle")}

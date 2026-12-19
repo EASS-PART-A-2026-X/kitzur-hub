@@ -45,6 +45,7 @@ export function CalendarAgendaItem({ item, today, showCourse }: CalendarAgendaIt
           </span>
         )}
       </span>
+      <span className="kh-cal-item-dot" aria-hidden />
       <span className="kh-cal-item-body">
         <span className="kh-cal-item-title" dir={dirOf(item.title)}>
           {exam ? t("tasks.kinds.exam") : item.title}

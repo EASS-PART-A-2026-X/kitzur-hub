@@ -19,7 +19,7 @@ Read the folder `AGENTS.md` only for services you touch.
 |---|---|---|
 | `python3 scripts/progress.py` | Stage status (`next` for next stage) | Run the script; never read `docs/progress.json` directly |
 | `docs/plan.md` | Next stages with "done when", backlog, open questions | Read only your stage's row |
-| `docs/decisions.md` | Append-only decision log | Read only when unsure of a design choice; append new decisions |
+| `docs/decisions.md` | Append-only decision log | Search with grep; never read full file; append new decisions |
 | `docs/lessons.md` | Past mistakes behind rules | Append when adding a new rule; do not read at startup |
 | `README.md` | Run/test guide, API, evidence for graders | Update when behavior or commands change; do not read at startup |
 
@@ -111,17 +111,22 @@ Code that breaks one of these is not done, even when tests pass.
 ## Workflow, git and PRs
 - **Sync before coding:** check `git fetch origin` against `origin/main` at session start; merge or
   rebase before editing or spawning workers so nothing is built against a stale shell or locale.
-- **Parallelism and worker sizing:** run one wide parallel wave of small, balanced workers (<= 5-8
-  files, ~90s max each) from minute 0 using an agreed API contract instead of serializing stages or
-  overloading one worker. Do small CSS/copy tweaks directly or on a fast model; save heavy models
-  for multi-file logic.
-- **Fast gate first, full suite once:** workers run only targeted checks (`pytest <file>`,
+- **Thin coordinator (<60k context):** locate files with `grep` instead of reading files workers
+  will edit, full `docs/decisions.md`, or bulky assets. Filter large CLI `--json` outputs before
+  printing.
+- **Parallelism and worker sizing:** run one wide wave of small workers (<= 5-8 files, ~90s max)
+  from minute 0 using an agreed contract. Write concise briefs directly (no duplicate plan and
+  spec prose), pass `--base-branch <current-branch>` for child worktrees atop local commits, and
+  use fast models for mechanical CSS/copy edits (heavy models for multi-file logic).
+- **Fast gate first, full suite once:** workers run targeted checks (`pytest <file>`,
   `vitest run <file> tests/hygiene.test.ts tests/ban-list.test.ts`, `npm run typecheck`,
-  `biome check`, `check_file_length.py`), never full `scripts/check_all.sh` or `e2e`. Before full
-  verification, coordinator stages generated files (`openapi.json`, `schema.d.ts`, `generated.ts`),
-  greps `frontend/e2e/` for changed labels/routes, and passes `scripts/check_all.sh fast` (~3s).
-  Then run `scripts/check_all.sh` and `e2e` once (use `npx playwright test <file>` to fix a single
-  E2E failure before the final full run).
+  `biome check`, `check_file_length.py`) and grep `frontend/tests/` and `frontend/e2e/` for changed
+  labels, roles, or routes; never full `scripts/check_all.sh` or `e2e`. Before full verification,
+  run `scripts/sync_api.sh` (when backend API changed) and `scripts/check_all.sh fast` (~3s), then
+  run `scripts/check_all.sh` and `e2e` once (`npx playwright test <file>` to fix a single failure).
+- **Visual checks:** run `scripts/visual_check.sh` for offline desktop/phone captures with overflow
+  and console-error JSON; inspect screenshots in a fresh subagent so PNGs stay out of coordinator
+  context.
 - **Context hygiene:** batch independent reads in parallel, run targeted tests while iterating, and
   run `/review` and `/finish-stage` in a fresh session (or after `/compact`).
 - **Guards:** every new guard gets a "break it on purpose" check (remove it once, confirm the
@@ -140,6 +145,7 @@ Code that breaks one of these is not done, even when tests pass.
 - All CI checks (quiet on pass locally; `VERBOSE=1` for full output): `scripts/check_all.sh`
   (about 25 s), one section with `scripts/check_all.sh backend|ai-service|contracts|frontend|repo|e2e`,
   or `scripts/check_all.sh fast` (scoped lint, types and repo checks; run by Stop and pre-commit hooks).
+- Helpers: `scripts/worktree_setup.sh` (wired in `orca.yaml`), `scripts/sync_api.sh`, `scripts/visual_check.sh`.
 - Service commands live in `backend/AGENTS.md`, `frontend/AGENTS.md` and `ai-service/AGENTS.md`.
 
 ## Before finishing any stage
