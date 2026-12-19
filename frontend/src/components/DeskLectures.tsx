@@ -5,6 +5,7 @@ import { Button, VisuallyHidden } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconPlus } from "@tabler/icons-react";
 import type { UseQueryResult } from "@tanstack/react-query";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { Lecture } from "../api/types";
@@ -20,18 +21,17 @@ interface DeskLecturesProps {
   courseId: number;
   /** The course's lectures. */
   lectures: UseQueryResult<Lecture[]>;
-  /** The heading's id, so the stat strip can link to this section. */
-  headingId: string;
 }
 
 /**
  * Render the lecture table with its "add lecture" and "import from Zoom" actions.
  *
- * @param props The course, its lectures and the heading id.
+ * @param props The course and its lectures.
  * @returns The lectures section.
  */
-export function DeskLectures({ courseId, lectures, headingId }: DeskLecturesProps) {
+export function DeskLectures({ courseId, lectures }: DeskLecturesProps) {
   const { t } = useTranslation();
+  const headingId = useId();
   const [adding, add] = useDisclosure(false);
 
   return (

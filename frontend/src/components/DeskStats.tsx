@@ -13,8 +13,6 @@ import { QueryState } from "./QueryState";
 interface DeskStatsProps {
   /** The open course. */
   courseId: number;
-  /** In-page link to the Desk's lecture list. */
-  lecturesHref: string;
   lectures: UseQueryResult<Lecture[]>;
   tasks: UseQueryResult<Task[]>;
   materials: UseQueryResult<Material[]>;
@@ -24,17 +22,10 @@ interface DeskStatsProps {
 /**
  * Four compact stat cards, each a link to where that count lives.
  *
- * @param props The course, the lecture list anchor and the four queries.
+ * @param props The course and the four queries.
  * @returns The stat strip.
  */
-export function DeskStats({
-  courseId,
-  lecturesHref,
-  lectures,
-  tasks,
-  materials,
-  mockExams,
-}: DeskStatsProps) {
+export function DeskStats({ courseId, lectures, tasks, materials, mockExams }: DeskStatsProps) {
   const { t } = useTranslation();
 
   /**
@@ -51,7 +42,7 @@ export function DeskStats({
 
   return (
     <ul className="kh-stats">
-      <StatCard label={t("desk.stats.lectures")} href={lecturesHref} query={lectures}>
+      <StatCard label={t("desk.stats.lectures")} href={ROUTES.lectures(courseId)} query={lectures}>
         {(items) => <span className="kh-num">{items.length}</span>}
       </StatCard>
       <StatCard

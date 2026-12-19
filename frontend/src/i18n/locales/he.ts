@@ -36,6 +36,7 @@ const he = {
     saved: "הקורס נשמר.",
     deleted: "הקורס נמחק.",
     deleteTitle: "מחיקת קורס",
+    settingsLabel: "פעולות לקורס {{name}}",
     deleteConfirm: 'למחוק את "{{name}}"? כל ההרצאות, המשימות והחומרים שלו יימחקו לצמיתות.',
     fields: {
       name: "שם הקורס",

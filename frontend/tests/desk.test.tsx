@@ -56,7 +56,7 @@ describe("Desk", () => {
     serveFrame({ courses: [{ ...COURSE, semester: "2027A", code: "CS-101" }] });
     renderRoute("/courses/1");
     const heading = await screen.findByRole("heading", { level: 1, name: COURSE.name });
-    const meta = heading.previousElementSibling as HTMLElement;
+    const meta = heading.parentElement?.previousElementSibling as HTMLElement;
     expect(within(meta).getByText("CS-101")).toHaveAttribute("dir", "ltr");
     expect(within(meta).getByText("2027A")).toHaveAttribute("dir", "ltr");
   });

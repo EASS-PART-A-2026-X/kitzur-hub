@@ -38,8 +38,7 @@ describe("Course Dashboard", () => {
     renderRoute(ROUTES.course(COURSE.id));
 
     const lectures = await statCard("הרצאות");
-    // An in-page link to the lecture table below.
-    expect(lectures.getAttribute("href")).toMatch(/#/);
+    expect(lectures).toHaveAttribute("href", ROUTES.lectures(COURSE.id));
     expect(await within(lectures).findByText("1")).toBeInTheDocument();
     const tasks = await statCard("משימות פתוחות");
     expect(tasks).toHaveAttribute("href", ROUTES.section(COURSE.id, "tasks"));
@@ -107,5 +106,16 @@ describe("Course Dashboard", () => {
     expect(await within(section).findByText("עוד אין הרצאות בקורס.")).toBeInTheDocument();
     await userEvent.click(within(section).getByRole("button", { name: "הוספת הרצאה" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("keeps the course edit and delete actions behind the settings gear", async () => {
+    serveFrame();
+    renderRoute(ROUTES.course(COURSE.id));
+    const gear = await screen.findByRole("button", { name: `פעולות לקורס ${COURSE.name}` });
+    expect(screen.queryByRole("button", { name: "עריכה" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "מחיקה" })).not.toBeInTheDocument();
+    await userEvent.click(gear);
+    expect(await screen.findByRole("menuitem", { name: "עריכה" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "מחיקה" })).toBeInTheDocument();
   });
 });
