@@ -18,6 +18,7 @@ from kitzur_contracts.lecture_summary import (
     CardSummarySection,
     ChunkSectionsDraft,
     GlossaryTerm,
+    LecturerNoteGroup,
     LectureSummaryDraft,
     SummaryExample,
     SummaryFlow,
@@ -29,6 +30,7 @@ from kitzur_contracts.limits import (
     LECTURE_CARDS_MIN,
     SUMMARY_FLOW_STEPS_MAX,
     SUMMARY_SECTIONS_MAX,
+    SUMMARY_WHAT_MAX,
 )
 
 COURSE = "אלגוריתמים 1"
@@ -161,3 +163,21 @@ def test_overview_mode_and_card_limits() -> None:
     """The overview call has its own answer mode, and a lecture gets 6 to 10 cards."""
     assert AnswerMode.LECTURE_SUMMARY_OVERVIEW == "lecture_summary_overview"
     assert (LECTURE_CARDS_MIN, LECTURE_CARDS_MAX) == (6, 10)
+
+
+def test_chunk_study_extras_default_empty() -> None:
+    """A chunk with only sections is valid; admin, class Q&A and notes default to empty."""
+    chunk = ChunkSectionsDraft(sections=[_section()])
+    assert (chunk.admin, chunk.class_qa, chunk.lecturer_notes) == ([], [], [])
+
+
+def test_what_is_one_lead_sentence() -> None:
+    """A "what" longer than the lead limit is rejected, so detail moves to "how"."""
+    with pytest.raises(ValidationError):
+        _section(what="א" * (SUMMARY_WHAT_MAX + 1))
+
+
+def test_note_group_needs_items() -> None:
+    """A lecturer note heading with no items is rejected."""
+    with pytest.raises(ValidationError):
+        LecturerNoteGroup(heading="כלים", items=[])
