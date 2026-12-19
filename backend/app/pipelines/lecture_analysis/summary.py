@@ -4,11 +4,14 @@ Developer note: a long lecture does not fit one prompt well, so it is split into
 each stay under ``AI_TEXT_BUDGET`` characters and ``LECTURE_CHUNK_SEGMENTS_MAX`` segments. The
 chunks do not depend on each other, so up to ``SUMMARY_PARALLEL_CALLS`` run at once; their
 sections are joined in lecture order, and one last call writes the overview and glossary from
-them. A section is not quoted, so it cannot be invented the way a quote can: it is only placed
-inside its own chunk.
+them. Each chunk also returns its admin lines, class questions and lecturer notes: questions
+are joined in lecture order and saved as they are, while admin lines and notes go to the overview
+call, which dedupes and groups them. A section is not quoted, so it cannot be invented the
+way a quote can: it is only placed inside its own chunk.
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from kitzur_contracts.enums import AnswerMode
 from kitzur_contracts.lecture_stream import (
@@ -19,11 +22,13 @@ from kitzur_contracts.lecture_stream import (
     TranscriptSegmentInput,
 )
 from kitzur_contracts.lecture_summary import (
+    ClassQuestion,
     SummaryOverviewDraft,
     SummarySection,
     SummarySectionDraft,
 )
 from kitzur_contracts.limits import (
+    CLASS_QA_MAX,
     LECTURE_CHUNK_SEGMENTS_MAX,
     SUMMARY_CHUNK_MAX,
     SUMMARY_SECTIONS_MAX,
@@ -49,7 +54,25 @@ from app.pipelines.registry import Context, JobError
 # stay inside the model provider's per-key rate limit alongside the radar and tasks calls.
 SUMMARY_PARALLEL_CALLS = 4
 
-type SummaryCall = Callable[[AIClient], list[SummarySection]]
+
+@dataclass(frozen=True)
+class SummaryParts:
+    """What the chunk calls produced, for one chunk or the whole lecture.
+
+    Attributes:
+        sections: The placed sections.
+        admin: Raw admin lines (dates, tasks, logistics), not yet deduped.
+        class_qa: Student questions with the lecturer's answers, in lecture order.
+        lecturer_notes: Raw lecturer notes, not yet grouped.
+    """
+
+    sections: list[SummarySection]
+    admin: list[str]
+    class_qa: list[ClassQuestion]
+    lecturer_notes: list[str]
+
+
+type SummaryCall = Callable[[AIClient], SummaryParts]
 type Chunk = list[TranscriptSegmentInput]
 
 
@@ -125,8 +148,8 @@ def _chunk_sections(
     total = len(chunks)
     share = section_share(total)
 
-    def call(ai: AIClient) -> list[SummarySection]:
-        """Stream one chunk's sections and place them, unless the job is already failing."""
+    def call(ai: AIClient) -> SummaryParts:
+        """Stream one chunk's sections and extras, unless the job is already failing."""
         ctx.event(ChunkStarted(index=index, total=total))
         body = LectureSummaryRequest(
             course_name=lecture.course_name,
@@ -137,7 +160,13 @@ def _chunk_sections(
         stream = ai.stream_lecture_summary(body)
         result = relay_ai_stream(ctx, stream, AnswerMode.LECTURE_SUMMARY, LectureSummaryResult)
         ctx.event(ChunkSummarized(index=index, total=total))
-        return place_sections(lecture.segments, chunk, result.sections.sections[:share])
+        draft = result.sections
+        return SummaryParts(
+            sections=place_sections(lecture.segments, chunk, draft.sections[:share]),
+            admin=draft.admin,
+            class_qa=draft.class_qa,
+            lecturer_notes=draft.lecturer_notes,
+        )
 
     return call
 
@@ -162,10 +191,8 @@ def plan_chunks(lecture: LectureSnapshot) -> list[Chunk]:
     return chunks
 
 
-def summarize_sections(
-    ctx: Context, lecture: LectureSnapshot, chunks: list[Chunk]
-) -> list[SummarySection]:
-    """Summarize every chunk of the lecture in parallel and join the sections in time order.
+def summarize_sections(ctx: Context, lecture: LectureSnapshot, chunks: list[Chunk]) -> SummaryParts:
+    """Summarize every chunk of the lecture in parallel and join the parts in lecture order.
 
     Args:
         ctx: Pipeline execution context.
@@ -174,7 +201,7 @@ def summarize_sections(
 
     Returns:
         At most ``SUMMARY_SECTIONS_MAX`` sections (each chunk keeps its share), sorted by
-        start time.
+        start time; the chunks' extras in chunk order, questions capped at ``CLASS_QA_MAX``.
 
     Raises:
         CallStopped: A call beside the summary failed (``ctx.stop``).
@@ -189,23 +216,28 @@ def summarize_sections(
         for index in range(1, len(chunks) + 1)
     ]
     per_chunk = run_all(calls, SUMMARY_PARALLEL_CALLS)
-    joined = [section for sections in per_chunk for section in sections]
-    return sorted(joined, key=lambda section: section.start_sec)
+    joined = [section for part in per_chunk for section in part.sections]
+    return SummaryParts(
+        sections=sorted(joined, key=lambda section: section.start_sec),
+        admin=[line for part in per_chunk for line in part.admin],
+        class_qa=[qa for part in per_chunk for qa in part.class_qa][:CLASS_QA_MAX],
+        lecturer_notes=[note for part in per_chunk for note in part.lecturer_notes],
+    )
 
 
 def write_overview(
-    ctx: Context, ai: AIClient, lecture: LectureSnapshot, sections: list[SummarySection]
+    ctx: Context, ai: AIClient, lecture: LectureSnapshot, parts: SummaryParts
 ) -> SummaryOverviewDraft:
-    """Ask for one overview paragraph and a glossary over the lecture's sections.
+    """Ask for the overview, glossary, merged admin and notes, and self-check questions.
 
     Args:
         ctx: Pipeline execution context.
         ai: Open AI client.
         lecture: The lecture snapshot.
-        sections: Every section, in lecture order.
+        parts: Every section, in lecture order, with the chunks' admin lines and notes.
 
     Returns:
-        The overview and glossary.
+        The overview, glossary, admin, grouped notes and self-check.
 
     Raises:
         AIServiceUnavailable: The AI service is down.
@@ -216,11 +248,13 @@ def write_overview(
         lecture_title=lecture.title,
         sections=[
             SummarySectionDraft.model_validate(s.model_dump(exclude={"start_sec"}))
-            for s in sections
+            for s in parts.sections
         ],
+        admin=parts.admin,
+        lecturer_notes=parts.lecturer_notes,
     )
     stream = ai.stream_summary_overview(body)
     mode = AnswerMode.LECTURE_SUMMARY_OVERVIEW
     overview = relay_ai_stream(ctx, stream, mode, SummaryOverviewResult).overview
-    ctx.event(SummaryWritten(sections=len(sections), terms=len(overview.glossary)))
+    ctx.event(SummaryWritten(sections=len(parts.sections), terms=len(overview.glossary)))
     return overview
