@@ -49,6 +49,9 @@ def test_summary_returns_kitzur_sections(client: TestClient) -> None:
         assert section["segment_index"] in sent
     assert sections[0]["example"] is not None
     assert any(section["flow"] is not None for section in sections)
+    assert result["sections"]["admin"]
+    assert result["sections"]["class_qa"]
+    assert result["sections"]["lecturer_notes"]
 
 
 def test_summary_has_no_quote_retry(client: TestClient) -> None:
@@ -69,6 +72,13 @@ def test_summary_prompt_shows_segments_and_rules() -> None:
     assert "segment_index=16" in prompt
     for field in ("what", "why", "how", "example", "flow"):
         assert field in summary_prompts.SUMMARY_INSTRUCTIONS
+
+
+def test_summary_instructions_keep_admin_questions_and_notes() -> None:
+    """Logistics, class questions and lecturer tips get their own lists instead of being dropped."""
+    for field in ("admin", "class_qa", "lecturer_notes"):
+        assert field in summary_prompts.SUMMARY_INSTRUCTIONS
+    assert "מלוגיסטיקה" not in summary_prompts.SUMMARY_INSTRUCTIONS
 
 
 def test_summary_prompt_asks_for_the_chunk_share() -> None:
