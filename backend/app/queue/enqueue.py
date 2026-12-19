@@ -14,9 +14,10 @@ from app.events import (
 )
 from app.models.common import UnsavedRowError, saved_id
 from app.models.job import Job, JobKind, JobStatus
-from app.queue.errors import JobActive, QueueFull
+from app.queue.errors import JobActive, QueueFull, RateLimitExceeded
 from app.queue.lease import Lease
 from app.queue.settings import Clock, QueueSettings
+from app.queue.throttle import check_rate_limit
 from app.queue.transitions import append_events
 from app.settings import SQLITE_DIALECT
 
@@ -64,6 +65,7 @@ def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock:
         QueueFull: If ``QUEUED`` jobs already meet or exceed ``settings.queue_max``.
         JobActive: If ``request.one_per_course`` and the course already has an active job
             of that kind, or ``request.one_per_lecture`` and that lecture has one.
+        RateLimitExceeded: If an hourly AI limit is used up.
     """
     kind, course_id = request.kind, request.course_id
     now = clock()
@@ -98,6 +100,11 @@ def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock:
             raise JobActive(
                 messages.LECTURE_JOB_ACTIVE.format(lecture_id=lecture_id, kind=kind), kind
             )
+        try:
+            check_rate_limit(session, kind, now, settings)
+        except RateLimitExceeded:
+            session.rollback()
+            raise
 
         job = Job(
             kind=kind,

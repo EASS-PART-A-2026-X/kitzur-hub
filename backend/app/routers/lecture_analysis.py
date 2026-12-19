@@ -24,6 +24,7 @@ from app.models.lecture_analysis import (
 from app.models.question import Question
 from app.models.task import Task, TaskPublic
 from app.queue.enqueue import JobRequest, active_lecture_job, enqueue
+from app.queue.throttle import RateLimitBody
 from app.radar_weights import course_radar_weights
 from app.search.excerpt import format_time
 from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
@@ -44,7 +45,7 @@ def _hit_public(hit: RadarHit) -> RadarHitPublic:
         http_status.HTTP_404_NOT_FOUND: {},
         http_status.HTTP_409_CONFLICT: {},
         http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
-        http_status.HTTP_429_TOO_MANY_REQUESTS: {},
+        http_status.HTTP_429_TOO_MANY_REQUESTS: {"model": RateLimitBody},
         http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
     },
 )

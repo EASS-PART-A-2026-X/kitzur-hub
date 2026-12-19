@@ -10,6 +10,7 @@ from app.models.course import Course
 from app.models.job import AskLectureCreate, JobKind
 from app.models.lecture import Lecture
 from app.queue.enqueue import JobRequest, enqueue
+from app.queue.throttle import RateLimitBody
 from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
 
 router = APIRouter(tags=["ask"])
@@ -19,7 +20,12 @@ router = APIRouter(tags=["ask"])
     "/courses/{course_id}/ask",
     status_code=http_status.HTTP_202_ACCEPTED,
     response_model=JobPublic,
-    responses={404: {}, 409: {}, 429: {}, 503: {}},
+    responses={
+        http_status.HTTP_404_NOT_FOUND: {},
+        http_status.HTTP_409_CONFLICT: {},
+        http_status.HTTP_429_TOO_MANY_REQUESTS: {"model": RateLimitBody},
+        http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
+    },
 )
 def ask_course(
     course_id: int,

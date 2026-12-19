@@ -23,6 +23,7 @@ from app.models.mock_exam_schemas import (
 from app.models.question import QuestionPublic, to_public
 from app.question_build import build_question
 from app.queue.enqueue import JobRequest, enqueue
+from app.queue.throttle import RateLimitBody
 from app.routers.exam_templates import find_template
 from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
 
@@ -65,7 +66,7 @@ def read_exam(session: Session, exam_id: int) -> tuple[MockExam, MockExamPublic]
         http_status.HTTP_404_NOT_FOUND: {},
         http_status.HTTP_409_CONFLICT: {},
         http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
-        http_status.HTTP_429_TOO_MANY_REQUESTS: {},
+        http_status.HTTP_429_TOO_MANY_REQUESTS: {"model": RateLimitBody},
         http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
     },
 )
