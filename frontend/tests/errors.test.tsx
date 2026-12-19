@@ -98,6 +98,34 @@ describe("queue and AI service errors", () => {
     expect(message(fromResponse(429, { detail: "full" }))).toBe(
       "יש עומס כרגע. חכו כמה שניות ונסו שוב.",
     );
+    expect(
+      message(
+        fromResponse(429, {
+          detail: {
+            code: "resource_exhausted",
+            scope: "ai_calls",
+            limit: 60,
+            window_seconds: 3600,
+            retry_after_seconds: 65,
+            message: "limit reached",
+          },
+        }),
+      ),
+    ).toBe("הגעתם למגבלת השימוש השעתית ב-AI (עד 60 בקשות בשעה). נסו שוב בעוד כ-2 דקות.");
+    expect(
+      message(
+        fromResponse(429, {
+          detail: {
+            code: "resource_exhausted",
+            scope: "lecture_summaries",
+            limit: 5,
+            window_seconds: 3600,
+            retry_after_seconds: 15,
+            message: "summary limit reached",
+          },
+        }),
+      ),
+    ).toBe("הגעתם למגבלת סיכומי ההרצאות השעתית (עד 5 סיכומים בשעה). נסו שוב בעוד כ-1 דקות.");
     expect(message(fromResponse(503, { detail: "AI service unavailable" }))).toBe(
       "שירות ה-AI לא זמין כרגע. נסו שוב מאוחר יותר.",
     );

@@ -64,6 +64,8 @@ export type AttemptRubricUpdate = Schemas["AttemptRubricUpdate"];
 export type RubricAnswer = Schemas["RubricAnswer"];
 /** Why the server could not grade one part's answer (the `detail` of a grading 422). */
 export type GradingProblem = Schemas["GradingProblem"];
+/** Why a job request was throttled (the `detail` of a 429 resource_exhausted response). */
+export type RateLimitProblem = Schemas["RateLimitProblem"];
 /**
  * A graded attempt as openapi-fetch returns it: its `Readable` mapping turns the edge tuples of
  * a final key into plain arrays, so the type is derived the same way.

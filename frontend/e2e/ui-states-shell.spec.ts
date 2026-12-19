@@ -138,3 +138,72 @@ test("the practice builder reveals steps progressively and generates flashcards 
   await page.getByRole("button", { name: "יצירה!" }).click();
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible({ timeout: GENERATE_TIMEOUT_MS });
 });
+
+test("the lectures stat card on the course dashboard navigates to the lectures page", async ({
+  page,
+}) => {
+  await page.goto("/courses/1");
+  const stats = page
+    .getByRole("main")
+    .getByRole("list")
+    .filter({ has: page.getByRole("link", { name: "משימות פתוחות" }) });
+  await stats.getByRole("link", { name: "הרצאות", exact: true }).click();
+  await expect(page).toHaveURL(/\/courses\/1\/lectures$/);
+});
+
+test("course edit and delete sit inside the settings gear menu next to the title", async ({
+  page,
+}) => {
+  await page.goto("/courses/1");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("button", { name: "עריכה" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "מחיקה" })).toHaveCount(0);
+  await main.getByRole("button", { name: /^פעולות לקורס / }).click();
+  await expect(page.getByRole("menuitem", { name: "עריכה" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "מחיקה" })).toBeVisible();
+  await page.keyboard.press("Escape");
+});
+
+test("tasks empty state has one add CTA and filtered-empty offers show all", async ({ page }) => {
+  await page.goto("/courses/2/tasks");
+  await expect(page.getByRole("button", { name: "משימה חדשה" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "הוספת משימה" })).toHaveCount(0);
+
+  await page.goto("/courses/1/tasks");
+  await page
+    .getByRole("radiogroup", { name: "סינון לפי סטטוס" })
+    .getByText("בוצע", { exact: true })
+    .click();
+  await expect(page.getByText('אין משימות בסטטוס "בוצע".')).toBeVisible();
+  await page.getByRole("button", { name: "הצגת כל המשימות" }).click();
+  await expect(page.getByRole("list", { name: "רשימת המשימות" })).toBeVisible();
+});
+
+test("dashboard next-step and calendar agenda cards use uniform hairline borders", async ({
+  page,
+}) => {
+  const courseRes = await page.request.post("/api/courses", {
+    data: { name: `קורס כרטיסים ${Date.now()}`, code: "CARD", semester: "2027A" },
+  });
+  const { id } = await courseRes.json();
+  const todayLocal = `${new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jerusalem" })}T23:59:00`;
+  await page.request.post(`/api/courses/${id}/tasks`, {
+    data: { title: "משימת היום", due_at: todayLocal },
+  });
+  await page.setViewportSize(DESKTOP);
+  await page.goto(`/courses/${id}`);
+  for (const selector of [".kh-next", ".kh-cal-item"]) {
+    const card = page.locator(selector).first();
+    await expect(card).toBeVisible();
+    const widths = await card.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        start: style.borderInlineStartWidth,
+        end: style.borderInlineEndWidth,
+        top: style.borderBlockStartWidth,
+        bottom: style.borderBlockEndWidth,
+      };
+    });
+    expect(widths).toEqual({ start: "1px", end: "1px", top: "1px", bottom: "1px" });
+  }
+});

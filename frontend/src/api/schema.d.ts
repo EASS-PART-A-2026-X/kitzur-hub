@@ -3149,6 +3149,42 @@ export interface components {
             quotes?: string[];
         };
         /**
+         * RateLimitBody
+         * @description 429 body when an hourly limit is used up.
+         */
+        RateLimitBody: {
+            detail: components["schemas"]["RateLimitProblem"];
+        };
+        /**
+         * RateLimitCode
+         * @description Machine-readable code of a 429 caused by a rate limit.
+         * @enum {string}
+         */
+        RateLimitCode: "resource_exhausted";
+        /**
+         * RateLimitProblem
+         * @description 429 detail when an hourly limit is used up.
+         */
+        RateLimitProblem: {
+            /** @default resource_exhausted */
+            code: components["schemas"]["RateLimitCode"];
+            scope: components["schemas"]["RateLimitScope"];
+            /** Limit */
+            limit: number;
+            /** Window Seconds */
+            window_seconds: number;
+            /** Retry After Seconds */
+            retry_after_seconds: number;
+            /** Message */
+            message: string;
+        };
+        /**
+         * RateLimitScope
+         * @description Which limit a request ran into.
+         * @enum {string}
+         */
+        RateLimitScope: "ai_calls" | "lecture_summaries";
+        /**
          * RetryScheduled
          * @description The attempt failed and the job waits ``delay_seconds`` before the next one.
          */
@@ -4183,7 +4219,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RateLimitBody"];
+                };
             };
             /** @description Service Unavailable */
             503: {
@@ -4808,7 +4846,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RateLimitBody"];
+                };
             };
             /** @description Service Unavailable */
             503: {
@@ -4975,7 +5015,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RateLimitBody"];
+                };
             };
             /** @description Service Unavailable */
             503: {
@@ -5197,7 +5239,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RateLimitBody"];
+                };
             };
             /** @description Service Unavailable */
             503: {
@@ -5634,7 +5678,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RateLimitBody"];
+                };
             };
             /** @description Service Unavailable */
             503: {
@@ -5761,7 +5807,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RateLimitBody"];
+                };
             };
             /** @description Service Unavailable */
             503: {

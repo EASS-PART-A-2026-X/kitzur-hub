@@ -172,6 +172,13 @@ export const RADAR_SIGNAL_KIND = {
   COMMON_TRAP: "common_trap",
   STUDENT_QA: "student_qa",
 } as const;
+export const RateLimitCodeValues = ["resource_exhausted"] as const;
+export const RATE_LIMIT_CODE = { RESOURCE_EXHAUSTED: "resource_exhausted" } as const;
+export const RateLimitScopeValues = ["ai_calls", "lecture_summaries"] as const;
+export const RATE_LIMIT_SCOPE = {
+  AI_CALLS: "ai_calls",
+  LECTURE_SUMMARIES: "lecture_summaries",
+} as const;
 export const SolverKindValues = [
   "none",
   "knapsack_01_value",

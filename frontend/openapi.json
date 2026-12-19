@@ -704,6 +704,13 @@
             "description": "Unprocessable Content"
           },
           "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitBody"
+                }
+              }
+            },
             "description": "Too Many Requests"
           },
           "503": {
@@ -1573,6 +1580,13 @@
             "description": "Unprocessable Content"
           },
           "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitBody"
+                }
+              }
+            },
             "description": "Too Many Requests"
           },
           "503": {
@@ -1875,6 +1889,13 @@
             "description": "Unprocessable Content"
           },
           "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitBody"
+                }
+              }
+            },
             "description": "Too Many Requests"
           },
           "503": {
@@ -2197,6 +2218,13 @@
             "description": "Unprocessable Content"
           },
           "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitBody"
+                }
+              }
+            },
             "description": "Too Many Requests"
           },
           "503": {
@@ -2850,7 +2878,14 @@
             }
           },
           "429": {
-            "description": "Too Many Requests"
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitBody"
+                }
+              }
+            }
           },
           "503": {
             "description": "Service Unavailable"
@@ -3075,6 +3110,13 @@
             "description": "Conflict"
           },
           "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitBody"
+                }
+              }
+            },
             "description": "Too Many Requests"
           },
           "503": {
@@ -8788,6 +8830,73 @@
         ],
         "title": "RadarTopicHint",
         "description": "Course-level exam emphasis aggregated from radar hits, fed into mock exam generation."
+      },
+      "RateLimitBody": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/RateLimitProblem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "RateLimitBody",
+        "description": "429 body when an hourly limit is used up."
+      },
+      "RateLimitCode": {
+        "type": "string",
+        "enum": [
+          "resource_exhausted"
+        ],
+        "title": "RateLimitCode",
+        "description": "Machine-readable code of a 429 caused by a rate limit."
+      },
+      "RateLimitProblem": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/RateLimitCode",
+            "default": "resource_exhausted"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RateLimitScope"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "window_seconds": {
+            "type": "integer",
+            "title": "Window Seconds"
+          },
+          "retry_after_seconds": {
+            "type": "integer",
+            "title": "Retry After Seconds"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope",
+          "limit",
+          "window_seconds",
+          "retry_after_seconds",
+          "message"
+        ],
+        "title": "RateLimitProblem",
+        "description": "429 detail when an hourly limit is used up."
+      },
+      "RateLimitScope": {
+        "type": "string",
+        "enum": [
+          "ai_calls",
+          "lecture_summaries"
+        ],
+        "title": "RateLimitScope",
+        "description": "Which limit a request ran into."
       },
       "RetryScheduled": {
         "properties": {

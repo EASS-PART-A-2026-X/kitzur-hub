@@ -287,7 +287,10 @@ describe("Course frame lifecycle", () => {
       }),
     );
     renderRoute("/courses/1");
-    await userEvent.click(await screen.findByRole("button", { name: "עריכה" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: `פעולות לקורס ${COURSE.name}` }),
+    );
+    await userEvent.click(await screen.findByRole("menuitem", { name: "עריכה" }));
     await userEvent.click(screen.getByRole("button", { name: "שמירה" }));
     // Wait for the invalidated course query to refetch and fail.
     await waitFor(() => expect(failedGets).toBeGreaterThan(0));
@@ -308,7 +311,10 @@ describe("Desk course actions", () => {
       }),
     );
     renderRoute("/courses/1");
-    await userEvent.click(await screen.findByRole("button", { name: "עריכה" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: `פעולות לקורס ${COURSE.name}` }),
+    );
+    await userEvent.click(await screen.findByRole("menuitem", { name: "עריכה" }));
     const name = screen.getByLabelText(/שם הקורס/);
     await userEvent.clear(name);
     await userEvent.type(name, "EASS");
@@ -327,7 +333,10 @@ describe("Desk course actions", () => {
       }),
     );
     const { router } = renderRoute("/courses/1");
-    await userEvent.click(await screen.findByRole("button", { name: "מחיקה" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: `פעולות לקורס ${COURSE.name}` }),
+    );
+    await userEvent.click(await screen.findByRole("menuitem", { name: "מחיקה" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
     expect(
