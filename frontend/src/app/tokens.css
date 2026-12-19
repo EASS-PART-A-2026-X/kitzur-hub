@@ -32,6 +32,9 @@
   --kh-scope-beam: rgba(214, 178, 24, 0.55);
   --kh-strip-candidate: #b5b0a5;
   --kh-sum-soft-text: #3a3a3e;
+  /* Summary admin box: a warm paper tone that stays apart from the white topic cards. */
+  --kh-sum-admin-bg: #fbf3dc;
+  --kh-sum-admin-line: #e6d3a0;
   --kh-on-accent: #ffffff;
 }
 
@@ -62,6 +65,9 @@
   --kh-scope-beam: rgba(242, 217, 78, 0.55);
   --kh-strip-candidate: #5b5a52;
   --kh-sum-soft-text: #d9d4cb;
+  /* Summary admin box: a warm paper tone that stays apart from the white topic cards. */
+  --kh-sum-admin-bg: #2a2414;
+  --kh-sum-admin-line: #4d3f1c;
   --kh-on-accent: #131416;
 }
 
@@ -156,6 +162,7 @@
   /* Summary topic cards. */
   --kh-sum-key: 96px;
   --kh-sum-term: 160px;
+  --kh-sum-num: 26px;
 
   /* Flashcard practice UI: elevated card surface and option letter badge. */
   --kh-flashcard-radius: 12px;
