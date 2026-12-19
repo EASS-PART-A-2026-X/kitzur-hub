@@ -107,8 +107,10 @@
 }
 
 .kh-sum-why {
-  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
-  padding-inline-start: var(--kh-space-16);
+  padding: var(--kh-space-12) var(--kh-space-16);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
   color: var(--kh-sum-soft-text);
 }
 
@@ -250,35 +252,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--kh-space-2);
   }
-}
-
-/* Quote popup: the transcript words behind a timestamp. */
-.kh-snippet {
-  display: grid;
-  gap: var(--kh-space-12);
-  line-height: 1.6;
-}
-
-.kh-snippet p {
-  margin: 0;
-}
-
-.kh-snippet-time {
-  justify-self: start;
-  color: var(--kh-muted);
-}
-
-.kh-snippet-context {
-  color: var(--kh-muted);
-  font-size: var(--kh-font-14);
-}
-
-.kh-snippet-focus {
-  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
-  padding-inline-start: var(--kh-space-12);
-  background: var(--kh-accent-soft);
-  border-radius: var(--kh-radius);
-  padding-block: var(--kh-space-6);
 }
 
 @media (prefers-reduced-motion: reduce) {

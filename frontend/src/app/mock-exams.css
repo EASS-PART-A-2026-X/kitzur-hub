@@ -1,5 +1,4 @@
 /* Mock exams: hub cards, live generation progress, timed runner and results. Logical properties only. */
-
 .kh-generate,
 .kh-mock-list,
 .kh-mock-card,
@@ -73,7 +72,9 @@
 
 .kh-generate {
   gap: var(--kh-space-8);
-  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-card-radius);
 }
 
 .kh-generate-count {
@@ -187,7 +188,9 @@
 .kh-exam-warnings {
   gap: var(--kh-space-8);
   padding: var(--kh-space-16);
-  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
+  background: var(--kh-accent-soft);
+  border: var(--kh-border-1) solid var(--kh-scope-line);
+  border-radius: var(--kh-card-radius);
 }
 
 .kh-exam-question {

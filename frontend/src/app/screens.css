@@ -272,6 +272,13 @@
   pointer-events: all;
 }
 
+.kh-task-status {
+  border-radius: var(--kh-pill-radius);
+  background: var(--kh-ground);
+  border-color: var(--kh-line);
+  font-size: var(--kh-font-13);
+}
+
 /* The [data-disabled] form matches Mantine's disabled input rule, so a status keeps its colour
    while its update is saving. */
 .kh-status-todo,

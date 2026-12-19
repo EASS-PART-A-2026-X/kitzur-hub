@@ -10,7 +10,6 @@
   padding: var(--kh-space-24);
   background: var(--kh-surface);
   border: var(--kh-border-1) solid var(--kh-line);
-  border-block-start: var(--kh-border-3) solid var(--kh-accent);
   border-radius: var(--kh-flashcard-radius);
 }
 
@@ -134,11 +133,13 @@
 }
 
 .kh-flashcard-feedback[data-correct="true"] {
-  border-inline-start: var(--kh-border-3) solid var(--kh-accent);
+  background: var(--kh-accent-soft);
+  border-color: var(--kh-scope-line);
 }
 
 .kh-flashcard-feedback[data-correct="false"] {
-  border-inline-start: var(--kh-border-3) solid var(--kh-error);
+  background: var(--kh-error-soft);
+  border-color: var(--kh-error);
 }
 
 .kh-fc-verdict {
