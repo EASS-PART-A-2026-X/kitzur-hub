@@ -114,6 +114,7 @@ describe("LectureAnalysisLoader", () => {
     for (const lane of lanes) {
       expect(lane).toHaveAttribute("data-state", LANE_STATE.RUNNING);
       expect(lane).toHaveClass("kh-lane-running");
+      expect(lane.querySelector(".kh-lane-trace")).not.toBeNull();
     }
     expect(lanes[0].querySelector(".kh-scope-arm")).not.toBeNull();
   });
@@ -126,6 +127,7 @@ describe("LectureAnalysisLoader", () => {
     const [radar, , tasks] = renderLanes(steps);
     expect(tasks).toHaveAttribute("data-state", LANE_STATE.SETTLED);
     expect(tasks).not.toHaveClass("kh-lane-running");
+    expect(tasks.querySelector(".kh-lane-trace")).toBeNull();
     expect(within(tasks).getByText("לא נמצאו משימות")).toBeInTheDocument();
     expect(radar).toHaveClass("kh-lane-running");
   });

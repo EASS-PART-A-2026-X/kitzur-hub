@@ -20,3 +20,9 @@ export const LANE_STATE_OF: Record<LoaderStatus, LaneState> = {
   [LOADER_STATUS.ACTIVE]: LANE_STATE.RUNNING,
   [LOADER_STATUS.DONE]: LANE_STATE.SETTLED,
 };
+
+/**
+ * Normalized perimeter of a running lane's traced border: the dash length and its travel in CSS
+ * are fractions of one lap, so they hold for any row size.
+ */
+export const LANE_TRACE_LENGTH = 1;

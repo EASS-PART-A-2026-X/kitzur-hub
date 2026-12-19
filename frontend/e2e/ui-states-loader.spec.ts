@@ -65,7 +65,7 @@ async function runningLoader(page: Page) {
 }
 
 /**
- * Read the animation running on an element or its `::before` ring.
+ * Read the animation running on an element or one of its pseudo elements.
  *
  * @param element The element.
  * @param pseudo The pseudo element, or null for the element itself.
@@ -85,14 +85,21 @@ test("running loader lanes keep moving and a lane that found nothing settles", a
   await expect(tasks).toHaveAttribute("data-state", "settled");
   await expect(tasks).toContainText("לא נמצאו משימות");
 
-  const ring = radar.locator(".kh-lane-icon");
-  expect(await ring.evaluate(animationOf, "::before")).toBe("kh-ll-spin");
-  expect(await tasks.locator(".kh-lane-icon").evaluate(animationOf, "::before")).toBe("none");
+  const trace = radar.locator(".kh-lane-trace-path");
+  expect(await trace.evaluate(animationOf, null)).toBe("kh-ll-trace");
+  await expect(tasks.locator(".kh-lane-trace")).toHaveCount(0);
+  const vessels = await summary.locator(".kh-vessels").evaluate((row) => {
+    const box = row.getBoundingClientRect();
+    const first = row.firstElementChild?.getBoundingClientRect();
+    const last = row.lastElementChild?.getBoundingClientRect();
+    return { start: (first?.left ?? 0) - box.left, end: box.right - (last?.right ?? 0) };
+  });
+  expect(Math.abs(vessels.start - vessels.end)).toBeLessThanOrEqual(1);
   await expect(radar.locator(".kh-scope-arm")).toBeVisible();
   const roll = summary.locator('.kh-vessel[data-status="active"] .kh-liquid-roll').first();
   expect(await roll.evaluate(animationOf, null)).toBe("kh-wave-roll");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await ring.evaluate(animationOf, null)).toBe("kh-ll-pulse");
-  expect(await ring.evaluate(animationOf, "::before")).toBe("none");
+  expect(await trace.evaluate(animationOf, null)).toBe("kh-ll-pulse");
+  expect(await radar.locator(".kh-lane-icon").evaluate(animationOf, null)).toBe("kh-ll-pulse");
 });

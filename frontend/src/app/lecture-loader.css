@@ -28,11 +28,12 @@
 }
 
 .kh-lane {
+  position: relative;
   display: grid;
   grid-template-columns: var(--kh-lane-icon) var(--kh-lane-text) minmax(0, 1fr);
   align-items: center;
   gap: var(--kh-space-20);
-  padding-block: var(--kh-space-16);
+  padding: var(--kh-space-16) var(--kh-space-12);
   border-block-start: var(--kh-border-1) solid var(--kh-line);
 }
 
@@ -76,13 +77,25 @@
   min-inline-size: 0;
 }
 
-/* A running lane waits for its result inside a gold dashed ring; a settled lane has none. */
-.kh-lane-running .kh-lane-icon::before {
-  content: "";
+/* A running lane waits for its result inside a gold border that travels around the row; a
+   settled lane has none. The base line stays visible so the dash reads as moving along it. */
+.kh-lane-trace {
   position: absolute;
-  inset: var(--kh-ll-ring-inset);
-  border: var(--kh-border-2) dashed var(--kh-accent);
-  border-radius: 50%;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.kh-lane-trace-path {
+  inline-size: 100%;
+  block-size: 100%;
+  rx: var(--kh-radius);
+  fill: none;
+  stroke: var(--kh-accent);
+  stroke-width: var(--kh-border-2);
+  stroke-dasharray: var(--kh-ll-trace-dash) var(--kh-ll-trace-gap);
 }
 
 .kh-lane-glyph {
@@ -169,6 +182,7 @@
 .kh-vessels {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: var(--kh-space-10);
 }
 
@@ -197,8 +211,8 @@
     animation: kh-ll-spin var(--kh-ll-sweep) linear infinite;
   }
 
-  .kh-lane-running .kh-lane-icon::before {
-    animation: kh-ll-spin var(--kh-ll-ring-turn) linear infinite;
+  .kh-lane-trace-path {
+    animation: kh-ll-trace var(--kh-ll-trace-lap) linear infinite;
   }
 
   .kh-scope-blip,
@@ -211,6 +225,17 @@
 @media (prefers-reduced-motion: reduce) {
   .kh-lane-running .kh-lane-icon {
     animation: kh-ll-pulse var(--kh-ll-pulse) ease-in-out infinite;
+  }
+
+  .kh-lane-trace-path {
+    stroke-dasharray: none;
+    animation: kh-ll-pulse var(--kh-ll-pulse) ease-in-out infinite;
+  }
+}
+
+@keyframes kh-ll-trace {
+  to {
+    stroke-dashoffset: -1;
   }
 }
 
