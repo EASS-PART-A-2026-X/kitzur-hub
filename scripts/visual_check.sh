@@ -6,11 +6,15 @@
 #
 # Usage:
 #   scripts/visual_check.sh [--routes csv] [--base-url url] [--out dir] [--themes csv]
+#                           [--analyze ids] [--capture full|viewport] [--clip selector]
 #
 # Defaults:
-#   --routes /,/courses/1,/courses/1/lectures,/courses/1/tasks
-#   --themes light,dark
-#   --out    temporary directory under /tmp/kh-visual-XXXXXX
+#   --routes  /,/courses/1,/courses/1/lectures,/courses/1/tasks
+#   --themes  light,dark
+#   --out     temporary directory under /tmp/kh-visual-XXXXXX
+#   --analyze none: lecture ids (csv) to analyze offline before capturing (throwaway stack only)
+#   --capture full: "viewport" keeps each PNG one screen tall (fewer image tiles to inspect)
+#   --clip    none: CSS selector of one element to capture instead of the page
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,18 +23,23 @@ API_PORT=8110
 WEB_PORT=5179
 WAIT_TIMEOUT_S=45
 POLL_INTERVAL_S=1
+# An offline analysis of a seeded lecture finishes in a few seconds; this is a generous cap.
+ANALYZE_TIMEOUT_S=90
 
 ROUTES="/,/courses/1,/courses/1/lectures,/courses/1/tasks"
 THEMES="light,dark"
 BASE_URL=""
 OUT_DIR=""
+ANALYZE=""
+CAPTURE="full"
+CLIP=""
 
 TMP_DB="/tmp/kh-visual-$$.db"
 LOG_DIR=""
 PIDS=()
 
 usage() {
-  sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 stop_tree() {
@@ -69,6 +78,23 @@ wait_for_url() {
   exit 1
 }
 
+# Start an offline analysis of each lecture and wait until no analysis job is active.
+analyze_lectures() {
+  local api="$1" id deadline
+  for id in ${ANALYZE//,/ }; do
+    curl -fsS -o /dev/null -X POST "$api/lectures/$id/analyze"
+    deadline=$((SECONDS + ANALYZE_TIMEOUT_S))
+    until curl -fsS "$api/lectures/$id/analysis" | grep -q '"active_job_id":null'; do
+      if ((SECONDS >= deadline)); then
+        printf 'visual-check: lecture %s analysis did not finish within %ss\n' \
+          "$id" "$ANALYZE_TIMEOUT_S" >&2
+        exit 1
+      fi
+      sleep "$POLL_INTERVAL_S"
+    done
+  done
+}
+
 while (($#)); do
   case "$1" in
     --routes)
@@ -87,6 +113,18 @@ while (($#)); do
       THEMES="$2"
       shift 2
       ;;
+    --analyze)
+      ANALYZE="$2"
+      shift 2
+      ;;
+    --capture)
+      CAPTURE="$2"
+      shift 2
+      ;;
+    --clip)
+      CLIP="$2"
+      shift 2
+      ;;
     -h | --help)
       usage
       exit 0
@@ -98,6 +136,11 @@ while (($#)); do
       ;;
   esac
 done
+
+if [[ -n "$ANALYZE" && -n "$BASE_URL" ]]; then
+  printf 'visual-check: --analyze needs the throwaway stack, drop --base-url\n' >&2
+  exit 2
+fi
 
 if [[ -z "$OUT_DIR" ]]; then
   OUT_DIR="$(mktemp -d /tmp/kh-visual-XXXXXX)"
@@ -134,10 +177,13 @@ if [[ -z "$BASE_URL" ]]; then
   wait_for_url "backend" "http://127.0.0.1:$API_PORT/health" "$LOG_DIR/backend.log"
   wait_for_url "frontend" "http://127.0.0.1:$WEB_PORT/" "$LOG_DIR/frontend.log"
   BASE_URL="http://127.0.0.1:$WEB_PORT"
+  [[ -n "$ANALYZE" ]] && analyze_lectures "http://127.0.0.1:$API_PORT"
 fi
 
 node "$ROOT/scripts/visual_check.mjs" \
   --base-url "$BASE_URL" \
   --routes "$ROUTES" \
   --themes "$THEMES" \
-  --out "$OUT_DIR"
+  --out "$OUT_DIR" \
+  --capture "$CAPTURE" \
+  ${CLIP:+--clip "$CLIP"}

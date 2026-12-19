@@ -1,5 +1,7 @@
 {
   "includeCoAuthoredBy": false,
+  "disableClaudeAiConnectors": true,
+  "deniedMcpServers": [{ "serverName": "figma" }, { "serverName": "cloudwatch" }],
   "permissions": {
     "allow": [
       "Bash(uv run pytest:*)",
@@ -20,6 +22,7 @@
       "Bash(scripts/worktree_setup.sh:*)",
       "Bash(scripts/sync_api.sh:*)",
       "Bash(scripts/visual_check.sh:*)",
+      "Bash(scripts/impact.sh:*)",
       "Bash(python3 scripts/check_agent_config.py:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
