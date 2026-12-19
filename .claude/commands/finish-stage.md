@@ -4,10 +4,10 @@ argument-hint: <stage id>
 ---
 Finish stage $ARGUMENTS. Report only failures in detail.
 
-1. Run `scripts/check_all.sh` (and `scripts/check_all.sh e2e` if `frontend/` changed). Quote its last
+1. If backend API schemas changed, run `scripts/sync_api.sh` first. Then run `scripts/check_all.sh` (and `scripts/check_all.sh e2e` if `frontend/` changed). Quote its last
    line in the summary. If it fails, fix the code; if a rule seems wrong, ask the owner (hard rule 10).
    Never substitute another command.
-2. If the UI changed, look at it in a browser (desktop and phone width).
+2. If the UI changed, run `scripts/visual_check.sh` and inspect the PNGs in a fresh subagent (desktop and phone width).
 3. New decision made? Append one line to `docs/decisions.md`. A new mistake worth a rule? Prefer a check (lint, test or `scripts/check_*.py`) over prose; a rule that stays prose goes in the right `AGENTS.md` with an `enforced-by` line, and the story goes in `docs/lessons.md`.
 4. If the stage changed what is left, update `docs/plan.md`. Update `README.md` only if behavior or commands changed.
 5. `python3 scripts/progress.py $ARGUMENTS done --agent claude --note "<one line>"`.

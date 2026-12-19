@@ -65,6 +65,9 @@ All CI checks in one command (quiet on pass; `VERBOSE=1` for full output):
 scripts/check_all.sh            # backend, ai-service, contracts, frontend, repo checks and offline evals
 scripts/check_all.sh e2e        # Playwright end-to-end run
 scripts/check_all.sh drills     # failure drills on a throwaway stack (see runbook.md)
+scripts/worktree_setup.sh       # fast worktree bootstrap (hooks, cloned node_modules, offline uv sync)
+scripts/sync_api.sh             # export openapi.json, regenerate frontend API types/constants, stage all 3
+scripts/visual_check.sh         # offline desktop/phone screenshots + overflow/console JSON report
 ```
 
 ## Backend
@@ -143,7 +146,8 @@ ai-service/     Pydantic AI agents behind a streaming NDJSON contract (app/), te
 evals/          offline-replay and live AI evaluation suites, datasets, recordings and tests
 compose.yaml    backend + frontend + ai-service with health checks and the data volume
 samples/        transcripts and a syllabus for upload demos
-scripts/        progress.py (stage tracker), check_all.sh, run_evals.sh, style/standards checks, hooks/
+scripts/        progress.py (stage tracker), check_all.sh, worktree_setup.sh, sync_api.sh, visual_check.sh, visual_check.mjs, run_evals.sh, style/standards checks, hooks/
+orca.yaml       Orca worktree setup hook running scripts/worktree_setup.sh
 docs/           plan.md (what is left), decisions.md (decision log), progress.json (stage status), progress.html (its dashboard)
 .claude/        Claude Code settings and commands (/stage, /finish-stage, /review)
 AGENTS.md       rules, workflow and lessons learned for AI coding agents working in this repo
