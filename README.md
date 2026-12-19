@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/media/kitzurhub-banner.svg" alt="KitzurHub: Your lectures, summarized." width="800">
+
 # Kitzur Hub
 
 **Your lecturer, searchable.**

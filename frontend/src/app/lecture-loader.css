@@ -21,16 +21,6 @@
   margin-inline-start: auto;
 }
 
-.kh-ll-pulse {
-  inline-size: var(--kh-step-dot);
-  block-size: var(--kh-step-dot);
-  border-radius: 50%;
-  background: var(--kh-accent);
-  outline: var(--kh-border-2) solid var(--kh-wave-glow);
-  outline-offset: var(--kh-space-2);
-  flex-shrink: 0;
-}
-
 .kh-lanes {
   list-style: none;
   margin: 0;
@@ -187,10 +177,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .kh-ll-pulse {
-    animation: kh-ll-breathe 1.8s ease-in-out infinite;
-  }
-
   .kh-scope-beam {
     animation: kh-ll-spin 2.6s linear infinite;
   }
@@ -198,13 +184,6 @@
   .kh-scope-blip,
   .kh-strip-hit {
     animation: kh-ll-appear 0.5s ease-out both;
-  }
-}
-
-@keyframes kh-ll-breathe {
-  50% {
-    opacity: 0.45;
-    transform: scale(0.92);
   }
 }
 

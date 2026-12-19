@@ -29,6 +29,7 @@ import "./app/lecture-analysis.css";
 import "./app/lecture-summary.css";
 import "./app/lecture-loader.css";
 import "./app/lecture-loader-art.css";
+import "./app/brand-loader.css";
 import "./app/liquid-vessel.css";
 import "./app/course-radar.css";
 import "./app/status.css";

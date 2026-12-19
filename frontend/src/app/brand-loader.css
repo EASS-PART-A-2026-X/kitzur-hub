@@ -1,0 +1,105 @@
+/* KitzurHub brand loader and static mark. The loader's track is four 33-unit transcript units,
+   so scrolling one unit up loops with no jump. All motion sits in the media query; without it
+   the middle unit stays centered under the highlight pill. */
+
+.kh-loader {
+  --kh-ink: var(--kh-text);
+  --kh-accent: var(--kh-brand-blue);
+  --kh-lens-bg: var(--kh-surface);
+  --kh-speed: 2.4s;
+  display: inline-block;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.kh-loader-sm {
+  inline-size: var(--kh-loader-sm);
+  block-size: var(--kh-loader-sm);
+}
+
+.kh-loader-md {
+  inline-size: var(--kh-loader-md);
+  block-size: var(--kh-loader-md);
+}
+
+.kh-loader-lg {
+  inline-size: var(--kh-loader-lg);
+  block-size: var(--kh-loader-lg);
+}
+
+.kh-brand-mark {
+  --kh-ink: var(--kh-text);
+  --kh-accent: var(--kh-brand-blue);
+  --kh-lens-bg: var(--kh-surface);
+  display: inline-block;
+  flex-shrink: 0;
+  inline-size: var(--kh-loader-lg);
+  block-size: var(--kh-loader-lg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kh-loader .kh-glass-nod {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: kh-nod var(--kh-speed) ease-in-out infinite;
+  }
+
+  .kh-loader .kh-scroll-track {
+    animation: kh-scroll-up var(--kh-speed) cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+
+  .kh-loader .kh-pill-overlay {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: kh-pill-morph var(--kh-speed) ease-in-out infinite;
+  }
+}
+
+@keyframes kh-scroll-up {
+  0% {
+    transform: translateY(0);
+  }
+  38%,
+  100% {
+    transform: translateY(var(--kh-loader-pitch));
+  }
+}
+
+@keyframes kh-pill-morph {
+  0%,
+  38% {
+    opacity: 0;
+    transform: scaleX(0.78) scaleY(0.55);
+  }
+  48% {
+    opacity: 1;
+    transform: scaleX(1.05) scaleY(1.07);
+  }
+  56%,
+  76% {
+    opacity: 1;
+    transform: scaleX(1) scaleY(1);
+  }
+  90%,
+  100% {
+    opacity: 0;
+    transform: scaleX(0.78) scaleY(0.55);
+  }
+}
+
+@keyframes kh-nod {
+  0%,
+  36% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  48% {
+    transform: translate(0, var(--kh-loader-nod-peak)) rotate(-2deg);
+  }
+  62% {
+    transform: translate(0, var(--kh-loader-nod-settle)) rotate(0deg);
+  }
+  88%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
