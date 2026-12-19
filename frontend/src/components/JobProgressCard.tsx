@@ -1,11 +1,12 @@
 /**
  * Live progress of any background job, built only from measured job events.
  */
-import { Group, Loader, Stack, Text } from "@mantine/core";
+import { Group, Stack, Text } from "@mantine/core";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { JOB_EVENT_TYPE } from "../api/generated";
 import type { JobProgress, JobStep } from "../hooks/useJobEvents";
+import { BRAND_LOADER_SIZE, BrandLoader } from "./BrandLoader";
 
 /** Translation function. */
 type Translate = TFunction<"translation", undefined>;
@@ -104,7 +105,7 @@ export function JobProgressCard({ progress, title, wordStep = stepText }: JobPro
     <section className="kh-answer" aria-live="polite" data-testid="job-progress">
       <Stack gap="xs">
         <Group gap="xs">
-          <Loader size="xs" />
+          <BrandLoader size={BRAND_LOADER_SIZE.SM} />
           <Text fw={500}>{title}</Text>
           {progress.attempt > 1 && (
             <Text size="sm" className="kh-muted">

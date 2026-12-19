@@ -1,7 +1,7 @@
 /**
  * Per-file outcome of an upload queue.
  */
-import { Anchor, Group, Loader, Stack, Text, UnstyledButton } from "@mantine/core";
+import { Anchor, Group, Stack, Text, UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -9,6 +9,7 @@ import { UPLOAD_STATUS } from "../config/constants";
 import { useErrorMessage } from "../hooks/useErrorMessage";
 import type { UploadRow } from "../hooks/useUploadQueue";
 import { dirOf } from "../lib/text";
+import { BRAND_LOADER_SIZE, BrandLoader } from "./BrandLoader";
 
 interface UploadResultsProps<T> {
   rows: UploadRow<T>[];
@@ -44,7 +45,7 @@ export function UploadResults<T>({
         return (
           <Group key={row.key} gap="sm" wrap="nowrap" align="baseline">
             {(row.status === UPLOAD_STATUS.WAITING || row.status === UPLOAD_STATUS.UPLOADING) && (
-              <Loader size="xs" />
+              <BrandLoader size={BRAND_LOADER_SIZE.SM} />
             )}
             <Text size="sm" fw={500} dir={dirOf(row.name)} className="kh-break-anywhere">
               {row.name}

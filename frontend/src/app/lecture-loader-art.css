@@ -1,4 +1,4 @@
-/* Lecture loader lane art for the tasks and cards lanes: a page being read and a deck being dealt.
+/* Lecture loader lane art for the tasks lane: a page being read.
    Shares the loader's tokens; all motion sits in the media query. */
 
 /* Tasks: a page of lines with a reading band. */
@@ -59,48 +59,9 @@
   background: var(--kh-scope-faint);
 }
 
-/* Cards: a deck of three, the top one deals while cards are written. */
-.kh-deck {
-  position: relative;
-  inline-size: var(--kh-deck-inline);
-  block-size: var(--kh-deck-block);
-}
-
-.kh-deck-card {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  inline-size: var(--kh-deck-card-inline);
-  block-size: var(--kh-deck-card-block);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
-  background: var(--kh-ground);
-}
-
-.kh-deck-card:nth-child(1) {
-  transform: translate(var(--kh-space-2), var(--kh-space-4)) rotate(-8deg);
-}
-
-.kh-deck-card:nth-child(2) {
-  transform: translate(var(--kh-space-6), var(--kh-space-2)) rotate(-2deg);
-}
-
-.kh-deck-card:nth-child(3) {
-  transform: translate(var(--kh-space-12), var(--kh-space-2)) rotate(5deg);
-}
-
-.kh-deck[data-status="active"] .kh-deck-card:nth-child(3),
-.kh-deck[data-status="done"] .kh-deck-card:nth-child(3) {
-  border-color: var(--kh-accent);
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .kh-readpage-read {
     animation: kh-ll-read 2.2s ease-in-out infinite;
-  }
-
-  .kh-deck[data-status="active"] .kh-deck-card:nth-child(3) {
-    animation: kh-ll-deal 1.6s ease-in-out infinite;
   }
 }
 
@@ -110,11 +71,5 @@
   }
   to {
     transform: translateY(var(--kh-readpage-block));
-  }
-}
-
-@keyframes kh-ll-deal {
-  50% {
-    transform: translate(var(--kh-space-6), calc(-1 * var(--kh-space-4))) rotate(12deg);
   }
 }
