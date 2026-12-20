@@ -7,7 +7,7 @@ from sqlalchemy import func
 from sqlmodel import col, select
 
 from app import messages
-from app.deps import RequireAI, SessionDep, get_or_404
+from app.deps import ItemId, RequireAI, SessionDep, get_or_404
 from app.job_payloads import AnalyzeLectureInput, JobPublic, job_public
 from app.models.course import Course
 from app.models.job import JobKind
@@ -50,7 +50,7 @@ def _hit_public(hit: RadarHit) -> RadarHitPublic:
     },
 )
 def analyze_lecture(
-    lecture_id: int,
+    lecture_id: ItemId,
     session: SessionDep,
     require_ai: RequireAI,
     engine: EngineDep,
@@ -93,7 +93,7 @@ def analyze_lecture(
     response_model=LectureAnalysisPublic,
     responses={http_status.HTTP_404_NOT_FOUND: {}},
 )
-def read_analysis(lecture_id: int, session: SessionDep) -> LectureAnalysisPublic:
+def read_analysis(lecture_id: ItemId, session: SessionDep) -> LectureAnalysisPublic:
     """Return the lecture's saved analysis (``summary`` is null before the first run)."""
     get_or_404(session, Lecture, lecture_id)
     summary = session.exec(
@@ -132,7 +132,7 @@ def read_analysis(lecture_id: int, session: SessionDep) -> LectureAnalysisPublic
     response_model=CourseRadarPublic,
     responses={http_status.HTTP_404_NOT_FOUND: {}},
 )
-def course_radar(course_id: int, session: SessionDep) -> CourseRadarPublic:
+def course_radar(course_id: ItemId, session: SessionDep) -> CourseRadarPublic:
     """Return every radar hit of the course in lecture order, and its topic weights."""
     get_or_404(session, Course, course_id)
     rows = session.exec(

@@ -10,7 +10,16 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import Engine
 from sqlmodel import Session, col, select
 
-from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, RequireAI, SessionDep, get_or_404
+from app.deps import (
+    PAGE_SIZE_DEFAULT,
+    ItemId,
+    ItemIdQuery,
+    Limit,
+    Offset,
+    RequireAI,
+    SessionDep,
+    get_or_404,
+)
 from app.job_payloads import GeneralAnswerInput, JobPublic, job_public
 from app.models.job import GeneralAnswerCreate, Job, JobEvent, JobEventPublic, JobKind, JobStatus
 from app.queue.enqueue import JobRequest, enqueue
@@ -40,7 +49,7 @@ SSE_HEADERS = {
 @router.get("", response_model=list[JobPublic])
 def list_jobs(
     session: SessionDep,
-    course_id: int | None = None,
+    course_id: ItemIdQuery = None,
     status: JobStatus | None = None,
     kind: JobKind | None = None,
     limit: Limit = PAGE_SIZE_DEFAULT,
@@ -118,7 +127,7 @@ def create_general_answer(
 
 
 @router.get("/{job_id}", response_model=JobPublic)
-def read_job(job_id: int, session: SessionDep) -> JobPublic:
+def read_job(job_id: ItemId, session: SessionDep) -> JobPublic:
     """Read a job's status and, once done, its result.
 
     Args:
@@ -201,7 +210,7 @@ async def event_stream(
     },
 )
 def follow_job(
-    job_id: int,
+    job_id: ItemId,
     session: SessionDep,
     engine: EngineDep,
     last_event_id: Annotated[int, Header(ge=0)] = 0,
