@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Find where a name lives in the code, in a few short lines instead of a raw grep dump.
 #
-# Searches tracked source files only: generated API files, lockfiles, eval recordings, seed
-# transcripts, media and old plans are left out, and every hit line is cut short, so one match in
-# a 14 KB JSON line cannot flood the screen (or an agent's context). Definitions come first.
+# Searches tracked source files only: whatever .ignore lists (generated API files, lockfiles,
+# eval recordings, seed transcripts, media, old plans) is left out, and every hit line is cut
+# short, so one match in a 14 KB JSON line cannot flood the screen (or an agent's context).
+# Definitions come first.
 #
 # Usage:
 #   scripts/where.sh <name> [<name> ...]        whole-word match, case-sensitive
@@ -16,14 +17,18 @@ MAX="${WHERE_MAX:-40}"
 LINE_CHARS=160
 # A line that defines the name (Python, TypeScript or a module constant) rather than uses it.
 KEYWORD='(export[[:space:]]+)?(default[[:space:]]+)?(async[[:space:]]+)?(def|class|function|const|let|type|interface|enum)'
-NOISE=(
-  ':!frontend/openapi.json' ':!frontend/src/api/schema.d.ts' ':!*.lock' ':!frontend/package-lock.json'
-  ':!evals/recordings' ':!backend/app/seed_data' ':!samples' ':!docs/superpowers' ':!docs/media'
-  ':!ai-service/app/offline_exams.json' ':!ai-service/app/offline_template.json'
-)
+# Skip what code search skips: the patterns in .ignore (one list for ripgrep, the agent's Grep
+# tool and this script), as git "exclude" pathspecs. A folder pattern ("evals/recordings/")
+# covers everything under it.
+NOISE=()
+while IFS= read -r pattern; do
+  [[ -z "$pattern" || "$pattern" == \#* ]] && continue
+  [[ "$pattern" == */ ]] && pattern="${pattern}**"
+  NOISE+=(":(exclude,glob)${pattern}")
+done <"$ROOT/.ignore"
 
 if (($# == 0)) || [[ "$1" == "-h" || "$1" == "--help" ]]; then
-  sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit $(($# == 0 ? 2 : 0))
 fi
 

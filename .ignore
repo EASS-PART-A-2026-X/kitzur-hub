@@ -7,8 +7,13 @@ frontend/src/api/schema.d.ts
 frontend/package-lock.json
 **/uv.lock
 evals/recordings/
-backend/app/seed_data/*.transcript.md
+backend/app/seed_data/**/*.transcript.md
+backend/app/seed_data/**/*.analysis.json
 samples/
 docs/media/
 docs/superpowers/
 ai-service/app/offline_exams.json
+ai-service/app/offline_template.json
+# Stage tracker data and its rendered page: read them through `python3 scripts/progress.py`.
+docs/progress.json
+docs/progress.html
