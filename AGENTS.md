@@ -113,36 +113,20 @@ Code that breaks one of these is not done, even when tests pass.
 - **Sync before coding:** check `git fetch origin` against `origin/main` at session start; merge or
   rebase before editing or spawning workers so nothing is built against a stale shell or locale.
   Before creating a branch, check its base PR with `gh pr list --state all`; the owner merges fast.
-- **Thin coordinator (<60k context):** locate files with `grep` instead of reading files workers
-  will edit, full `docs/decisions.md`, or bulky assets. Filter large CLI `--json` outputs before
-  printing; print counts, not rows, and never Hebrew as `\u` escapes (`ensure_ascii=False`).
-  Status updates to the owner are short: what changed, result, next step.
-- **Parallelism and worker sizing:** run one wide wave of small workers (<= 5-8 files, ~90s max)
-  from minute 0 using an agreed contract. Write concise briefs directly (no duplicate plan and
-  spec prose), pass `--base-branch <current-branch>` for child worktrees atop local commits, and
-  use fast models for mechanical CSS/copy edits (heavy models for multi-file logic).
-- **Fast gate first, full suite once:** workers run targeted checks (`pytest <file>`,
-  `vitest run <file> tests/hygiene.test.ts tests/ban-list.test.ts`, `npm run typecheck`,
-  `biome check`, `check_file_length.py`) and grep `frontend/tests/` and `frontend/e2e/` for changed
-  labels, roles, or routes; never full `scripts/check_all.sh` or `e2e`. Before full verification,
-  run `scripts/sync_api.sh` (when backend API changed) and `scripts/check_all.sh fast` (~3s), then
-  run `scripts/check_all.sh` and `e2e` once (`npx playwright test <file>` to fix a single failure).
-  Run `scripts/check_all.sh fast` before each `git commit`, not after the hook rejects it.
-- **Visual checks:** run `scripts/visual_check.sh` for offline desktop/phone captures with overflow
-  and console-error JSON (`--analyze 1` fills a lecture first; `--capture viewport` or `--clip <css>`
-  keeps PNGs small); inspect screenshots in a fresh subagent so PNGs stay out of coordinator context.
-- **Context hygiene:** batch independent reads in parallel, run targeted tests while iterating, and
-  run `/review` and `/finish-stage` in a fresh session (or after `/compact`).
+- **Iterate with targeted tests:** `scripts/test.sh <test files>` picks the runner and folder, prints
+  one line on pass and a trimmed report on fail. Grep `frontend/tests/` and `frontend/e2e/` for
+  changed labels, roles or routes. Run `scripts/check_all.sh fast` before each `git commit`, the full
+  `scripts/check_all.sh` (and `e2e`) once at the end.
 - **Guards:** every new guard gets a "break it on purpose" check (remove it once, confirm the
   targeted test fails, restore it) and is proven on the old code it should catch.
-- **Git and PRs:** one stage = one branch (`ex<N>/<stage>-<topic>`) = one small PR. One `git worktree`
-  per task; claim the stage in the tracker first and verify `git status` before staging. Merge stacked
-  PRs oldest first with merge commits (`gh pr merge <branch> --merge --delete-branch`); check that a
-  stacked PR's base is still open before merging (retarget to `main` if not), merge `main` down the
-  stack when needed, and never commit with conflict markers.
+- **Git and PRs:** one stage = one branch (`ex<N>/<stage>-<topic>`) = one small PR, one `git worktree`
+  per task; never commit with conflict markers.
 - **Commit and push:** done by the owner unless he asks otherwise. Standing request (2026-12-06):
   `/finish-stage` commits, pushes the stage branch and opens its PR.
-- **Claude Code commands:** `/stage <id>`, `/review`, `/finish-stage <id>`. Other agents follow the same steps.
+- **Coordinating workers** (parallel subagents, worktrees, visual checks, stacked PRs): read
+  `.claude/skills/coordinate-workers/SKILL.md` first.
+- **Claude Code commands:** `/stage <id>`, `/review`, `/finish-stage <id>`. Other agents follow the same
+  steps; finishing a stage means the steps in `.claude/commands/finish-stage.md`.
 
 ## Commands
 - Whole stack: `AI_MODEL=test docker compose up --build --wait` (http://localhost:8501, API on :8000).
@@ -151,14 +135,8 @@ Code that breaks one of these is not done, even when tests pass.
   or `scripts/check_all.sh fast` (scoped lint, types and repo checks; run by Stop and pre-commit hooks).
 - Helpers: `scripts/worktree_setup.sh` (wired in `orca.yaml`), `scripts/sync_api.sh`, `scripts/visual_check.sh`.
 - Lookups (short output, use before grep or reading big files): `scripts/where.sh <name>` (definition
-  first, generated and recorded files skipped), `scripts/api_shape.py <Schema|/path>` (one API model or
-  route from `openapi.json`; never read `openapi.json` or `schema.d.ts` whole), `scripts/impact.sh <name>`.
+  first, generated and recorded files skipped), `python3 scripts/outline.py <folder|file>` (files with
+  their first doc line, or symbols with line ranges: read only the range you need),
+  `scripts/api_shape.py <Schema|/path>` (one API model or route from `openapi.json`; never read
+  `openapi.json` or `schema.d.ts` whole), `scripts/impact.sh <name>` (every file a contract change hits).
 - Service commands live in `backend/AGENTS.md`, `frontend/AGENTS.md` and `ai-service/AGENTS.md`.
-
-## Before finishing any stage
-1. `scripts/check_all.sh` passes (quote its last line). If `frontend/` changed, also
-   `scripts/check_all.sh e2e`, and a visible state change adds a test in `e2e/ui-states.spec.ts`.
-2. UI changes were looked at in a real browser (desktop and phone width), not only in tests.
-3. The stage summary says what was done, how, what to understand, and what was not verified.
-4. `python3 scripts/progress.py <id> done --note "..."`; append new decisions to `docs/decisions.md`
-   (and new lessons to `docs/lessons.md`), and update `docs/plan.md` if what is left changed.
