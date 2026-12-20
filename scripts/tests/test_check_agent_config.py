@@ -9,6 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import agent_budgets as budgets
 import check_agent_config as checker
 
 # Git hook environments export these; clear them so tmp_path runs as its own repository.
@@ -129,10 +130,10 @@ def test_copied_root_sentence_fails(repo: Path) -> None:
 
 def test_over_budget_fails_but_comments_are_free(repo: Path) -> None:
     """Lines the model sees count; HTML comments, which Claude Code strips, do not."""
-    comments = "<!-- note -->\n" * (checker.FOLDER_BUDGET + 1)
+    comments = "<!-- note -->\n" * (budgets.FOLDER_BUDGET + 1)
     write(repo, "backend/AGENTS.md", "# Backend\n" + comments)
     assert checks(repo) == set()
-    lines = "".join(f"Rule number {n}.\n" for n in range(checker.FOLDER_BUDGET + 1))
+    lines = "".join(f"Rule number {n}.\n" for n in range(budgets.FOLDER_BUDGET + 1))
     write(repo, "backend/AGENTS.md", lines)
     assert checks(repo) == {"budget"}
 
@@ -153,9 +154,28 @@ def test_hook_to_missing_file_fails(repo: Path) -> None:
 
 def test_command_over_budget_fails(repo: Path) -> None:
     """Slash commands get a tighter budget than folder rules."""
-    budget = checker.BUDGETS[checker.COMMANDS]
+    budget = budgets.BUDGETS[budgets.COMMANDS]
     write(repo, ".claude/commands/stage.md", "".join(f"Step {n}.\n" for n in range(budget + 1)))
     assert checks(repo) == {"budget"}
+
+
+def test_long_lines_over_byte_budget_fail(repo: Path) -> None:
+    """A few very long lines fit the line budget but not the byte budget."""
+    line = "word " * (budgets.FOLDER_BYTES // 10) + "\n"
+    write(repo, "backend/AGENTS.md", "# Backend\n" + line * 3)
+    assert checks(repo) == {"budget"}
+
+
+def test_skill_needs_a_short_description(repo: Path) -> None:
+    """A skill with no description never loads; a long one costs every session."""
+    skill = ".claude/skills/demo/SKILL.md"
+    write(repo, skill, "# Demo\nSteps.\n")
+    assert checks(repo) == {"skill"}
+    long = "x" * (budgets.SKILL_DESCRIPTION_CHARS + 1)
+    write(repo, skill, f"---\nname: demo\ndescription: {long}\n---\n# Demo\n")
+    assert checks(repo) == {"skill"}
+    write(repo, skill, "---\nname: demo\ndescription: Use when demoing.\n---\n# Demo\n")
+    assert checks(repo) == set()
 
 
 def test_real_repository_passes() -> None:
