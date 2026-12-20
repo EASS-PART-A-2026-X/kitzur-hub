@@ -143,6 +143,33 @@ describe("ExerciseBuilder in a lecture", () => {
     });
   });
 
+  it("scrolls each new step into view as it appears", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    renderWithProviders(
+      <ExerciseBuilder
+        lectures={[LECTURE]}
+        fixedLectureId={LECTURE.id}
+        hasExisting={false}
+        onGenerate={() => {}}
+        starting={false}
+        failed={false}
+        busy={false}
+        initiallyExpanded
+      />,
+    );
+    // Opened on mount: the first step does not pull the page down to it.
+    expect(scroll).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "בחירה" }));
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.contexts[0]).toHaveTextContent("כמה שאלות ליצור?");
+    await userEvent.click(screen.getByRole("button", { name: "5" }));
+    expect(scroll).toHaveBeenCalledTimes(2);
+    expect(scroll.mock.contexts[1]).toContainElement(
+      screen.getByRole("button", { name: "יצירה!" }),
+    );
+    scroll.mockRestore();
+  });
+
   it("opens new questions in the lecture's exercise panel once generated", async () => {
     const questions = { current: [] as unknown[] };
     const { sent, job } = serveGenerate(questions);

@@ -4,7 +4,7 @@
  */
 import { UnstyledButton } from "@mantine/core";
 import { IconChevronDown } from "@tabler/icons-react";
-import { useId, useState } from "react";
+import { type Ref, useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { SummarySection } from "../../../api/types";
 import { ICON_SIZE } from "../../../config/constants";
@@ -15,25 +15,33 @@ import { SummaryFlowSteps } from "./SummaryFlowSteps";
 
 interface SummarySectionCardProps {
   section: SummarySection;
-  /** Whether the card starts open. */
-  initiallyOpen: boolean;
+  open: boolean;
+  onToggle: () => void;
+  /** The card's list item, so the topic map can follow and scroll to it. */
+  ref?: Ref<HTMLLIElement>;
   /** Open the transcript at the section's segment. */
   onJump: () => void;
 }
 
 /**
- * Collapsible topic card. The body mounts only while open (so closed topics stay out of the
- * page and the accessibility tree) and eases in through a CSS reveal on mount.
+ * Collapsible topic card, opened and closed by its parent. The body mounts only while open (so
+ * closed topics stay out of the page and the accessibility tree) and eases in through a CSS
+ * reveal on mount.
  *
- * @param props The section, whether it starts open, and the jump handler.
+ * @param props The section, its open state, the toggle and jump handlers, and its ref.
  * @returns The card.
  */
-export function SummarySectionCard({ section, initiallyOpen, onJump }: SummarySectionCardProps) {
+export function SummarySectionCard({
+  section,
+  open,
+  onToggle,
+  onJump,
+  ref,
+}: SummarySectionCardProps) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(initiallyOpen);
   const bodyId = useId();
   return (
-    <li className="kh-sum-card" data-open={open}>
+    <li className="kh-sum-card" data-open={open} ref={ref}>
       <div className="kh-sum-top">
         <TimestampJump seconds={section.start_sec} onJump={onJump} />
         <UnstyledButton
@@ -41,7 +49,7 @@ export function SummarySectionCard({ section, initiallyOpen, onJump }: SummarySe
           aria-expanded={open}
           aria-controls={bodyId}
           aria-label={t("lectureAnalysis.expand", { title: section.title })}
-          onClick={() => setOpen((value) => !value)}
+          onClick={onToggle}
         >
           <h4 className="kh-sum-title" dir={dirOf(section.title)}>
             {section.title}

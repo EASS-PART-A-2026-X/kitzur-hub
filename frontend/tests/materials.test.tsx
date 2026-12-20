@@ -1,5 +1,5 @@
 /**
- * Materials page: upload with a kind, list, text preview, kind change.
+ * Materials page: stepped upload (drop, kind, date, upload), list, text preview, kind change.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -21,9 +21,45 @@ function serveMaterials(materials: Material[]) {
   server.use(http.get(apiUrl("/courses/1/materials"), () => HttpResponse.json(materials)));
 }
 
-/** The hidden file input inside the drop zone. */
-const fileInput = () =>
-  document.querySelector<HTMLInputElement>('input[type="file"]') as HTMLInputElement;
+/**
+ * The hidden file input inside the drop zone.
+ *
+ * @returns The input.
+ */
+function fileInput(): HTMLInputElement {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!input) throw new Error("no file input");
+  return input;
+}
+
+/**
+ * Drop files on the form, pick their kind and wait until they are held.
+ *
+ * @param files Files to drop.
+ * @param kind The kind button label.
+ */
+async function holdAs(files: File[], kind: string) {
+  await userEvent.upload(fileInput(), files);
+  await userEvent.click(await screen.findByRole("button", { name: kind }));
+}
+
+/** Click the form's final "upload" button. */
+const clickUpload = () => userEvent.click(screen.getByRole("button", { name: "העלאה" }));
+
+/**
+ * Serve an upload endpoint that records each request's form data.
+ *
+ * @param forms Receives each upload's form data.
+ * @param created The material returned for every upload.
+ */
+function recordUploads(forms: FormData[], created: Material = MATERIAL) {
+  server.use(
+    http.post(apiUrl("/courses/1/materials"), async ({ request }) => {
+      forms.push(await request.formData());
+      return HttpResponse.json(created, { status: 201 });
+    }),
+  );
+}
 
 describe("Materials page", () => {
   it("lists materials with their size", async () => {
@@ -39,13 +75,13 @@ describe("Materials page", () => {
     expect(await screen.findByText(/העלו סילבוס ומבחני עבר/)).toBeInTheDocument();
   });
 
-  it("uploads with the chosen kind", async () => {
+  it("holds dropped files and uploads them with the chosen kind only on the final click", async () => {
     const materials: Material[] = [];
-    let kind: FormDataEntryValue | null = null;
+    const forms: FormData[] = [];
     serveMaterials(materials);
     server.use(
       http.post(apiUrl("/courses/1/materials"), async ({ request }) => {
-        kind = (await request.formData()).get("kind");
+        forms.push(await request.formData());
         const created = { ...MATERIAL, kind: "past_exam" as const, filename: "exam.pdf" };
         materials.push(created);
         return HttpResponse.json(created, { status: 201 });
@@ -53,16 +89,39 @@ describe("Materials page", () => {
     );
     renderRoute("/courses/1/materials");
     await screen.findByText(/העלו סילבוס/);
-    await userEvent.click(screen.getByText("מבחן עבר"));
-    expect(screen.getByText("גררו לכאן מבחני עבר")).toBeInTheDocument();
+    expect(screen.queryByText("מה העליתם?")).toBeNull();
     await userEvent.upload(fileInput(), new File(["%PDF"], "exam.pdf"));
+    const held = await screen.findByRole("list", { name: "קבצים שמוכנים להעלאה" });
+    expect(within(held).getByText("exam.pdf")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "העלאה" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "מבחן עבר" }));
+    expect(screen.getByRole("button", { name: "מבחן עבר" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(forms).toHaveLength(0);
+    await clickUpload();
     expect(await screen.findByText("חולצו 10492 תווים מ-6 עמודים")).toBeInTheDocument();
-    expect(kind).toBe("past_exam");
-    // Once in the upload results and once in the refreshed list.
+    expect(forms.map((form) => form.get("kind"))).toEqual(["past_exam"]);
+    // Once in the upload results and once in the refreshed list; the form is back at its first step.
     expect(await screen.findAllByText("exam.pdf")).toHaveLength(2);
+    expect(screen.queryByText("מה העליתם?")).toBeNull();
   });
 
-  it("keeps the kind each file was dropped with while earlier uploads run", async () => {
+  it("clears the held files without uploading", async () => {
+    const forms: FormData[] = [];
+    serveMaterials([]);
+    recordUploads(forms);
+    renderRoute("/courses/1/materials");
+    await screen.findByText(/העלו סילבוס/);
+    await userEvent.upload(fileInput(), [new File(["%PDF"], "a.pdf"), new File(["%PDF"], "b.pdf")]);
+    expect(await screen.findByText("שני קבצים מוכנים להעלאה")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "ניקוי הרשימה" }));
+    expect(screen.queryByText("a.pdf")).toBeNull();
+    expect(forms).toHaveLength(0);
+  });
+
+  it("keeps the kind bound at the upload click while earlier uploads run", async () => {
     const kinds: (FormDataEntryValue | null)[] = [];
     let releaseFirst: () => void = () => {};
     const firstHeld = new Promise<void>((resolve) => {
@@ -78,11 +137,14 @@ describe("Materials page", () => {
     );
     renderRoute("/courses/1/materials");
     await screen.findByText(/העלו סילבוס/);
-    await userEvent.upload(fileInput(), [new File(["%PDF"], "a.pdf"), new File(["%PDF"], "b.pdf")]);
+    await holdAs([new File(["%PDF"], "a.pdf"), new File(["%PDF"], "b.pdf")], "סילבוס");
+    await clickUpload();
     await waitFor(() => expect(kinds).toHaveLength(1));
-    await userEvent.click(screen.getByText("מבחן עבר"));
+    await holdAs([new File(["%PDF"], "c.pdf")], "מבחן עבר");
+    await clickUpload();
     releaseFirst();
-    await waitFor(() => expect(kinds).toEqual(["syllabus", "syllabus"]));
+    // Each click starts its own sequential run, so the second batch may overtake the held file.
+    await waitFor(() => expect([...kinds].sort()).toEqual(["past_exam", "syllabus", "syllabus"]));
   });
 
   it("shows the server's reason for an unreadable PDF", async () => {
@@ -94,7 +156,8 @@ describe("Materials page", () => {
     );
     renderRoute("/courses/1/materials");
     await screen.findByText(/העלו סילבוס/);
-    await userEvent.upload(fileInput(), new File(["%PDF"], "scan.pdf"));
+    await holdAs([new File(["%PDF"], "scan.pdf")], "סילבוס");
+    await clickUpload();
     expect(await screen.findByText(/לא הצלחנו לקרוא את התוכן/)).toBeInTheDocument();
   });
 
@@ -127,46 +190,54 @@ describe("Materials page", () => {
   });
 
   it("uploads a past exam with its year and term", async () => {
-    let form: FormData | null = null;
+    const forms: FormData[] = [];
     serveMaterials([]);
-    server.use(
-      http.post(apiUrl("/courses/1/materials"), async ({ request }) => {
-        form = await request.formData();
-        return HttpResponse.json({ ...MATERIAL, kind: "past_exam" }, { status: 201 });
-      }),
-    );
+    recordUploads(forms, { ...MATERIAL, kind: "past_exam" });
     renderRoute("/courses/1/materials");
     await screen.findByText(/העלו סילבוס/);
+    await userEvent.upload(fileInput(), new File(["%PDF"], "exam.pdf"));
+    await screen.findByText("מה העליתם?");
     expect(screen.queryByLabelText("שנת המבחן")).toBeNull();
-    await userEvent.click(screen.getByText("מבחן עבר"));
+    await userEvent.click(screen.getByRole("button", { name: "מבחן עבר" }));
     await userEvent.type(screen.getByLabelText("שנת המבחן"), "2026");
     await userEvent.click(screen.getByRole("combobox", { name: "מועד" }));
     await userEvent.click(await screen.findByRole("option", { name: "סמסטר ב' · מועד א'" }));
-    await userEvent.upload(fileInput(), new File(["%PDF"], "exam.pdf"));
-    await waitFor(() => expect(form).not.toBeNull());
-    const sent = form as unknown as FormData;
-    expect(sent.get("kind")).toBe("past_exam");
-    expect(sent.get("exam_year")).toBe("2026");
-    expect(sent.get("exam_term")).toBe("sem_b_moed_a");
+    expect(forms).toHaveLength(0);
+    await clickUpload();
+    await waitFor(() => expect(forms).toHaveLength(1));
+    expect(forms[0]?.get("kind")).toBe("past_exam");
+    expect(forms[0]?.get("exam_year")).toBe("2026");
+    expect(forms[0]?.get("exam_term")).toBe("sem_b_moed_a");
+    expect(screen.queryByLabelText("שנת המבחן")).toBeNull();
   });
 
   it("sends no exam date with a syllabus", async () => {
-    let form: FormData | null = null;
+    const forms: FormData[] = [];
     serveMaterials([]);
-    server.use(
-      http.post(apiUrl("/courses/1/materials"), async ({ request }) => {
-        form = await request.formData();
-        return HttpResponse.json(MATERIAL, { status: 201 });
-      }),
-    );
+    recordUploads(forms);
     renderRoute("/courses/1/materials");
     await screen.findByText(/העלו סילבוס/);
-    await userEvent.click(screen.getByText("מבחן עבר"));
+    await holdAs([new File(["%PDF"], "syllabus.pdf")], "מבחן עבר");
     await userEvent.type(screen.getByLabelText("שנת המבחן"), "2026");
-    await userEvent.click(screen.getByText("סילבוס"));
-    await userEvent.upload(fileInput(), new File(["%PDF"], "syllabus.pdf"));
-    await waitFor(() => expect(form).not.toBeNull());
-    expect((form as unknown as FormData).has("exam_year")).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "סילבוס" }));
+    await clickUpload();
+    await waitFor(() => expect(forms).toHaveLength(1));
+    expect(forms[0]?.get("kind")).toBe("syllabus");
+    expect(forms[0]?.has("exam_year")).toBe(false);
+  });
+
+  it("keeps the typed year on a repeated kind click and empties it after a kind switch", async () => {
+    serveMaterials([]);
+    renderRoute("/courses/1/materials");
+    await screen.findByText(/העלו סילבוס/);
+    await holdAs([new File(["%PDF"], "exam.pdf")], "מבחן עבר");
+    expect(screen.getByRole("group", { name: "מה העליתם?" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("שנת המבחן"), "2026");
+    await userEvent.click(screen.getByRole("button", { name: "מבחן עבר" }));
+    expect(screen.getByLabelText("שנת המבחן")).toHaveValue("2026");
+    await userEvent.click(screen.getByRole("button", { name: "סילבוס" }));
+    await userEvent.click(screen.getByRole("button", { name: "מבחן עבר" }));
+    expect(screen.getByLabelText("שנת המבחן")).toHaveValue("");
   });
 
   it("tags a past exam with its date and notes the images in its PDF", async () => {

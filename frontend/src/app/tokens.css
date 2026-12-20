@@ -177,6 +177,8 @@
   --kh-lecture-card-min: 220px;
   /* Tasks page: the list and its controls stay this wide, centered, so nothing drifts to the edge. */
   --kh-page-narrow: 760px;
+  /* Lecture summary: the sticky topic map column beside the topic cards. */
+  --kh-topic-map-width: 220px;
 
   /* Motion tokens shared across UI transitions (sidebar, panels, progressive steps, menus). */
   --kh-ease-out: cubic-bezier(0.22, 1, 0.36, 1);

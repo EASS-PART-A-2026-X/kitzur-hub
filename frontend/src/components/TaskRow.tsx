@@ -8,19 +8,16 @@ import { Link } from "react-router";
 import { TASK_ORIGIN, TASK_STATUS, TaskStatusValues } from "../api/generated";
 import type { Task, TaskStatus } from "../api/types";
 import { ICON_SIZE, ROUTES } from "../config/constants";
+import { MENU_TRANSITION } from "../config/menu";
 import { formatLocal } from "../lib/dates";
 import { formatClock } from "../lib/format";
 import { isTaskStatus } from "../lib/guards";
 import { dirOf } from "../lib/text";
 import { DaysLeftBadge } from "./DaysLeftBadge";
+import { TaskCalendarMenu } from "./TaskCalendarMenu";
 
 /** Fits the longest status label inside the bordered pill padding without truncating it. */
 const STATUS_SELECT_WIDTH = 120;
-
-/** A short pop keeps the menu feeling attached to the gear without slowing the user down. */
-const MENU_TRANSITION_MS = 150;
-
-const MENU_TRANSITION = { transition: "pop", duration: MENU_TRANSITION_MS } as const;
 
 /** Status to text colour: work in progress is the current item, finished work steps back. */
 const STATUS_CLASS: Record<TaskStatus, string> = {
@@ -100,6 +97,7 @@ export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }
           onChange={(value) => isTaskStatus(value) && onStatusChange(value)}
           classNames={{ input: `kh-task-status kh-strong ${STATUS_CLASS[task.status]}` }}
         />
+        {task.due_at && !done && <TaskCalendarMenu task={task} dueAt={task.due_at} />}
         {/* Edit and delete sit behind a menu so a stray click cannot start a delete. */}
         <Menu position="bottom-end" transitionProps={MENU_TRANSITION}>
           <Menu.Target>

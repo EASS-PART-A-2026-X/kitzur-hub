@@ -1,0 +1,131 @@
+/* Lecture summary layout with its sticky topic map in the inline-end column (left in RTL).
+   The map shows only when the summary's own box is wide enough for both columns. */
+
+.kh-sum-layout {
+  container-type: inline-size;
+}
+
+.kh-sum-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+  min-inline-size: 0;
+}
+
+.kh-sum-card {
+  scroll-margin-block-start: var(--kh-space-24);
+}
+
+.kh-sum-aside {
+  display: none;
+}
+
+/* A container query styles descendants only, so the grid sits one level inside the container. */
+/* 46rem: room for readable cards beside the map column, also next to the course calendar rail on
+   a laptop. A container query cannot read a custom property, so this width is written here. */
+@container (min-width: 46rem) {
+  .kh-sum-grid {
+    display: grid;
+    grid-template-columns: minmax(0, var(--kh-measure)) var(--kh-topic-map-width);
+    justify-content: space-between;
+    align-items: start;
+    gap: var(--kh-space-24);
+  }
+
+  .kh-sum-aside {
+    display: block;
+    position: sticky;
+    inset-block-start: var(--kh-space-24);
+    max-block-size: calc(100dvh - 2 * var(--kh-space-24));
+    overflow-y: auto;
+  }
+}
+
+.kh-topic-map {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+  padding: var(--kh-space-16);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-card-radius);
+}
+
+.kh-topic-map-title {
+  margin: 0;
+  font-size: var(--kh-font-15);
+  font-weight: 600;
+  color: var(--kh-text);
+}
+
+.kh-topic-map-count {
+  margin: 0;
+  font-size: var(--kh-font-12);
+  color: var(--kh-muted);
+}
+
+.kh-topic-map-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-2);
+}
+
+.kh-topic-map-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kh-space-8);
+  inline-size: 100%;
+  padding: var(--kh-space-6) var(--kh-space-8);
+  font: inherit;
+  font-size: var(--kh-font-14);
+  text-align: start;
+  color: var(--kh-muted);
+  background: none;
+  border: 0;
+  border-inline-start: var(--kh-border-2) solid transparent;
+  border-radius: var(--kh-radius);
+  cursor: pointer;
+  transition:
+    background var(--kh-duration-fast) var(--kh-ease-out),
+    color var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-topic-map-item:hover {
+  color: var(--kh-text);
+  background: var(--kh-raised);
+}
+
+.kh-topic-map-item:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-space-2);
+}
+
+.kh-topic-map-item[aria-current="location"] {
+  color: var(--kh-text);
+  font-weight: 600;
+  background: var(--kh-accent-soft);
+  border-inline-start-color: var(--kh-accent);
+}
+
+.kh-topic-map-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--kh-space-18);
+  margin-block-start: var(--kh-space-2);
+  font-size: var(--kh-font-12);
+}
+
+.kh-topic-map-item[data-read="true"] .kh-topic-map-mark {
+  color: var(--kh-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-topic-map-item {
+    transition: none;
+  }
+}

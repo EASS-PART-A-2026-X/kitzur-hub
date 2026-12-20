@@ -15,6 +15,7 @@ import { SummaryFormatNote } from "./summary/SummaryFormatNote";
 
 interface LectureAnalysisPanelProps {
   courseId: number;
+  lectureId: number;
   /** The lecture's saved analysis. */
   analysis: UseQueryResult<LectureAnalysis>;
   /** An analysis is running; its progress shows above the tabs. */
@@ -38,6 +39,7 @@ interface LectureAnalysisPanelProps {
  */
 export function LectureAnalysisPanel({
   courseId,
+  lectureId,
   analysis,
   running,
   starting,
@@ -63,7 +65,14 @@ export function LectureAnalysisPanel({
               onJump={onJump}
             />
             {summary !== null ? (
-              <LectureSummaryView summary={summary} onJump={onJump} />
+              // A new summary or lecture remounts the view, so its open topics and scroll-spy
+              // targets start over instead of pointing at the replaced cards.
+              <LectureSummaryView
+                key={`${lectureId}-${summary.updated_at}`}
+                lectureId={lectureId}
+                summary={summary}
+                onJump={onJump}
+              />
             ) : (
               !running && <SummaryFormatNote onAnalyze={onAnalyze} starting={starting} />
             )}

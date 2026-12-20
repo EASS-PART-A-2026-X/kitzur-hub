@@ -28,3 +28,47 @@ export const CALENDAR_RAIL_FOLD_QUERY = "(max-width: 72em)";
 
 /** Character range of "HH:mm" inside a "YYYY-MM-DDTHH:mm:ss" deadline. */
 export const TIME_SLICE = { START: 11, END: 16 } as const;
+
+/** Google Calendar's event template endpoint: it prefills a new event from query params. */
+export const GOOGLE_CALENDAR_URL = "https://calendar.google.com/calendar/render";
+
+/** Query values Google Calendar's template endpoint expects. */
+export const GOOGLE_CALENDAR_ACTION = "TEMPLATE";
+
+/** MIME type of an iCalendar file, UTF-8 so Hebrew titles survive the download. */
+export const ICS_MIME = "text/calendar;charset=utf-8";
+
+/** File extension of an iCalendar download. */
+export const ICS_EXTENSION = ".ics";
+
+/** Identifies this app as the producer of exported iCalendar files (RFC 5545 PRODID). */
+export const ICS_PRODID = "-//KitzurHub//Tasks//HE";
+
+/** Domain part of exported event UIDs, so a re-import updates the same event instead of duplicating it. */
+export const ICS_UID_DOMAIN = "kitzurhub";
+
+/** Prefix of task export file names and event UIDs ("task-10.ics", "task-10@kitzurhub"). */
+export const TASK_EXPORT_PREFIX = "task-";
+
+/** RFC 5545 protocol tokens of a one-event iCalendar file. */
+export const ICS = {
+  BEGIN_CALENDAR: "BEGIN:VCALENDAR",
+  END_CALENDAR: "END:VCALENDAR",
+  BEGIN_EVENT: "BEGIN:VEVENT",
+  END_EVENT: "END:VEVENT",
+  VERSION: "VERSION:2.0",
+  CALSCALE: "CALSCALE:GREGORIAN",
+  PRODID: "PRODID:",
+  UID: "UID:",
+  DTSTAMP: "DTSTAMP:",
+  DTSTART_DATE: "DTSTART;VALUE=DATE:",
+  DTEND_DATE: "DTEND;VALUE=DATE:",
+  SUMMARY: "SUMMARY:",
+  /** Content lines are separated by CRLF. */
+  CRLF: "\r\n",
+  /** A folded continuation line starts with one space. */
+  FOLD_INDENT: " ",
+} as const;
+
+/** RFC 5545 folds content lines longer than 75 octets. */
+export const ICS_LINE_OCTETS = 75;

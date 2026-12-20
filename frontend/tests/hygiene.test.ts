@@ -36,9 +36,8 @@ const DYNAMIC_LOCALE_PREFIXES: readonly string[] = [
   // Task kinds and statuses: `tasks.kinds.${k}`, `tasks.statuses.${s}`
   "tasks.kinds.",
   "tasks.statuses.",
-  // Material kinds and dropzone titles: `materials.kinds.${k}`, `materials.dropTitle.${k}`
+  // Material kinds: `materials.kinds.${k}`
   "materials.kinds.",
-  "materials.dropTitle.",
   // Transcript speaker roles: `lectures.speakers.${role}`
   "lectures.speakers.",
   // Status page states and timeline steps: `status.state.${state}`, `status.step.${step.kind}`

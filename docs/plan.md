@@ -92,7 +92,7 @@ talk as wrong options, garbled task titles taken from the raw transcript, and go
 
 Runtime Hebrew foreign-script guard (shared Arabic/CJK/Cyrillic detector in `contracts/`, `ai-service` output validator retry on leak, and structured warning log events ready for Datadog / OpenTelemetry alerting), Readiness score, Daily 10 with streak heatmap and topic map (formerly 3.11), Cmd+K search (Mantine Spotlight, formerly 3.12), Zoom deep links (the 3.0 spike could not open HIT's player at a time), Send to Hub from the Kitzur
 extension, fresh-question mock exam mode, solvers for more course domains, course-agnostic sandboxed code/CAS verifier for math and science courses, route code splitting
-(bundle over 500 KB), calendar export, English locale, task board drag and drop.
+(bundle over 500 KB), calendar export beyond single tasks (a subscribable feed), English locale, task board drag and drop.
 
 ## Open questions
 - For the lecturer: real anonymized lecture text in the repo. (Resolved: submission channel confirmed, React frontend approved, Kitzur extension integration left out of EX3.)

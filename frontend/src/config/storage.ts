@@ -9,6 +9,8 @@ export const STORAGE_KEYS = {
   openedLectures: "kh.openedLectures",
   /** Prefix of one mock exam attempt's unsent answers; the attempt id follows a dot. */
   examDraft: "kh.examDraft",
+  /** Prefix of one lecture's read summary topics; the lecture id follows a dot. */
+  summaryRead: "kh.summaryRead",
   colorScheme: "kh.colorScheme",
   sidebarCollapsed: "kh.sidebarCollapsed",
 } as const;
