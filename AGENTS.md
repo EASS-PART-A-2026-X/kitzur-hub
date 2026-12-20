@@ -150,6 +150,9 @@ Code that breaks one of these is not done, even when tests pass.
   (about 25 s), one section with `scripts/check_all.sh backend|ai-service|contracts|frontend|repo|e2e`,
   or `scripts/check_all.sh fast` (scoped lint, types and repo checks; run by Stop and pre-commit hooks).
 - Helpers: `scripts/worktree_setup.sh` (wired in `orca.yaml`), `scripts/sync_api.sh`, `scripts/visual_check.sh`.
+- Lookups (short output, use before grep or reading big files): `scripts/where.sh <name>` (definition
+  first, generated and recorded files skipped), `scripts/api_shape.py <Schema|/path>` (one API model or
+  route from `openapi.json`; never read `openapi.json` or `schema.d.ts` whole), `scripts/impact.sh <name>`.
 - Service commands live in `backend/AGENTS.md`, `frontend/AGENTS.md` and `ai-service/AGENTS.md`.
 
 ## Before finishing any stage
