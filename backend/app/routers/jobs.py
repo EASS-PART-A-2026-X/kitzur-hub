@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header
 from fastapi import status as http_status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from sqlalchemy import Engine
 from sqlmodel import Session, col, select
@@ -154,6 +155,33 @@ def sse(event: JobEvent) -> str:
     return f"id: {event.seq}\nevent: {event.type}\ndata: {body}\n\n"
 
 
+def read_events(engine: Engine, job_id: int, after: int) -> tuple[bool, bool, list[JobEvent]]:
+    """Read a job's state and its stored events after ``after`` in one short session.
+
+    Developer note: the status is read before the events. The final event is committed with
+    the final status, so once the status says finished, the events read next are complete.
+
+    Args:
+        engine: Database engine.
+        job_id: Job id.
+        after: Last ``seq`` the caller already has.
+
+    Returns:
+        Whether the job is gone, whether it is finished, and the new events oldest first.
+    """
+    with Session(engine) as session:
+        job = session.get(Job, job_id)
+        finished = job is not None and job.status in FINISHED
+        rows = list(
+            session.exec(
+                select(JobEvent)
+                .where(JobEvent.job_id == job_id, col(JobEvent.seq) > after)
+                .order_by(col(JobEvent.seq))
+            ).all()
+        )
+    return job is None, finished, rows
+
+
 async def event_stream(
     engine: Engine,
     job_id: int,
@@ -162,10 +190,6 @@ async def event_stream(
     heartbeat: float = HEARTBEAT_SECONDS,
 ) -> AsyncGenerator[str]:
     """Replay a job's stored events after ``after``, then follow new ones until it ends.
-
-    Developer note: the job status is read before the events. The final event is
-    committed with the final status, so once the status says finished, the events
-    read next are complete and the stream can end without losing the last one.
 
     Args:
         engine: Database engine.
@@ -179,18 +203,13 @@ async def event_stream(
     """
     idle = 0.0
     while True:
-        with Session(engine) as session:
-            job = session.get(Job, job_id)
-            finished = job is not None and job.status in FINISHED
-            rows = session.exec(
-                select(JobEvent)
-                .where(JobEvent.job_id == job_id, col(JobEvent.seq) > after)
-                .order_by(col(JobEvent.seq))
-            ).all()
+        # The read is synchronous SQLite; in a thread it never stalls the event loop that
+        # serves every other request and stream.
+        gone, finished, rows = await run_in_threadpool(read_events, engine, job_id, after)
         for row in rows:
             yield sse(row)
             after = row.seq
-        if finished or job is None:
+        if finished or gone:
             return
         idle = 0.0 if rows else idle + poll
         if idle >= heartbeat:

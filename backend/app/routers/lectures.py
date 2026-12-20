@@ -123,7 +123,7 @@ def list_lectures(
     status_code=http_status.HTTP_201_CREATED,
     responses={409: {}, 413: {}, 415: {}, 422: {}},
 )
-async def import_lecture(
+def import_lecture(
     course_id: ItemId,
     file: UploadFile,
     session: SessionDep,
@@ -136,8 +136,11 @@ async def import_lecture(
     Accepted: Kitzur ``.transcript.md``, raw Zoom ``.json``, ``.vtt`` and ``.txt``.
     Speakers are anonymized before anything is stored.
 
-    Developer note: the body is read with a cap of MAX_UPLOAD_BYTES + 1 so an
-    oversized upload is detected without loading the whole file into memory.
+    Developer note: a plain ``def``, so FastAPI runs it in the thread pool. Parsing, speaker
+    anonymization and the search index insert are synchronous and take a noticeable moment on
+    a long transcript; inside an ``async def`` they would stall every other request, including
+    the live job streams. Only MAX_UPLOAD_BYTES + 1 bytes are read, so an oversized upload is
+    a 413 without copying the whole spooled file into memory.
 
     Raises:
         HTTPException: 404 unknown course, 409 same transcript already in this
@@ -145,7 +148,7 @@ async def import_lecture(
     """
     get_or_404(session, Course, course_id)
 
-    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(
             http_status.HTTP_413_CONTENT_TOO_LARGE,
