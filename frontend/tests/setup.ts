@@ -4,7 +4,7 @@
 import "@testing-library/jest-dom/vitest";
 import { File as NodeFile } from "node:buffer";
 import { createRequire } from "node:module";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure, prettyDOM } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll } from "vitest";
 import { server } from "./msw/server";
 
@@ -80,6 +80,46 @@ globalThis.ResizeObserver ??= class {
   /** No-op. */
   disconnect() {}
 };
+
+/**
+ * Characters of DOM a failed query prints. The library default (7,000, in color, from the top of
+ * the body) is mostly Mantine's six empty notification roots, so one failed query cost about
+ * 16 KB of test output. The excerpt shows the page's <main> when it has one. Set
+ * DEBUG_PRINT_LIMIT to see more of it.
+ */
+const FAILED_QUERY_DOM_CHARS = Number(process.env.DEBUG_PRINT_LIMIT ?? 2500);
+/** Nodes left out of that excerpt: icon paths and empty roots never hold what a query looks for. */
+const DUMP_NOISE = "script, style, svg, .mantine-Notifications-root";
+
+/**
+ * Keep a node in the failed-query DOM excerpt unless it is a comment or page chrome.
+ *
+ * @param node - A node of the rendered page.
+ * @returns Whether the excerpt prints it.
+ */
+function keepInDump(node: Node) {
+  if (node.nodeType === Node.COMMENT_NODE) return false;
+  return !(node instanceof Element && node.matches(DUMP_NOISE));
+}
+
+/** The page's own content; the side navigation around it is the same in every test. */
+const PAGE_CONTENT = "main";
+
+configure({
+  getElementError: (message, container) => {
+    const dom = prettyDOM(
+      container.querySelector(PAGE_CONTENT) ?? container,
+      FAILED_QUERY_DOM_CHARS,
+      {
+        filterNode: keepInDump,
+        highlight: false,
+      },
+    );
+    const error = new Error([message, dom].filter(Boolean).join("\n\n"));
+    error.name = "TestingLibraryElementError";
+    return error;
+  },
+});
 
 // Unhandled requests fail the test, so every call a test makes is deliberate.
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
