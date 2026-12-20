@@ -69,8 +69,6 @@ describe("summary topic map", () => {
 
   it("opens a topic from the map, marks it read and remembers it for that lecture", async () => {
     const { unmount } = renderSummary();
-    // Close the first topic, so jumping past it does not count it as read too.
-    await userEvent.click(cardToggle(SUMMARY.sections[0].title));
     expect(cardToggle(SECOND)).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(mapItem(SECOND));
     expect(cardToggle(SECOND)).toHaveAttribute("aria-expanded", "true");
@@ -176,7 +174,7 @@ function observer(): FakeObserver {
 }
 
 describe("summary scroll-spy", () => {
-  it("moves the current topic as cards scroll by and marks an open topic read once passed", () => {
+  it("moves the current topic as cards scroll by without marking anything read", () => {
     FakeObserver.last = null;
     vi.stubGlobal("IntersectionObserver", FakeObserver);
     renderSummary();
@@ -184,10 +182,13 @@ describe("summary scroll-spy", () => {
     expect(observer().targets).toHaveLength(SUMMARY.sections.length);
     expect(mapItem(firstTitle)).toHaveAttribute("aria-current", "location");
 
-    // The first report is the page as it loaded: it moves the highlight but reads nothing.
-    observer().fire([[1, true]]);
+    observer().fire([
+      [0, false],
+      [1, true],
+    ]);
     expect(mapItem(SECOND)).toHaveAttribute("aria-current", "location");
-    expect(within(topicMap()).getByText(progress(0))).toBeInTheDocument();
+    expect(mapItem(firstTitle)).not.toHaveAttribute("aria-current");
+    // A layout shift after load moves the open first card back through the band and out again.
     observer().fire([
       [1, false],
       [0, true],
@@ -196,17 +197,13 @@ describe("summary scroll-spy", () => {
       [0, false],
       [1, true],
     ]);
-    expect(mapItem(SECOND)).toHaveAttribute("aria-current", "location");
-    expect(mapItem(firstTitle)).not.toHaveAttribute("aria-current");
-    expect(mapItem(firstTitle)).toHaveAccessibleName(/נקרא/);
-    expect(within(topicMap()).getByText(progress(1))).toBeInTheDocument();
-
     observer().fire([
       [1, false],
       [2, true],
     ]);
     expect(mapItem(THIRD)).toHaveAttribute("aria-current", "location");
-    expect(within(topicMap()).getByText(progress(1))).toBeInTheDocument();
+    // Scrolling (or a layout shift that looks like one) never reads: the open first topic stays unread.
+    expect(within(topicMap()).getByText(progress(0))).toBeInTheDocument();
   });
 
   it("keeps a map jump's target current while the cards glide past", async () => {
@@ -220,7 +217,7 @@ describe("summary scroll-spy", () => {
       [1, true],
     ]);
     expect(mapItem(THIRD)).toHaveAttribute("aria-current", "location");
-    // Only the jump target is read: the open first topic was jumped over, not read on past.
+    // Only the jump target is read.
     expect(within(topicMap()).getByText(progress(1))).toBeInTheDocument();
   });
 

@@ -3,7 +3,6 @@
  * a sticky topic map beside them on wide screens.
  */
 import { Text } from "@mantine/core";
-import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { LectureSummary } from "../../api/types";
 import { useActiveSection } from "../../hooks/useActiveSection";
@@ -25,8 +24,9 @@ interface LectureSummaryViewProps {
 /**
  * Overview paragraph, topic cards (the first one open), the lecture's terms and the topic map.
  *
- * Developer note: a topic counts as read when the user opens it, or when it was open while the
- * user scrolled on past it; that also covers the first topic, which starts open.
+ * Developer note: a topic counts as read only when the user opens it (its card or the map), never
+ * from scrolling: layout shifts after load move cards through the reading band with no user
+ * action, so a scroll-based mark would be set by the page itself.
  *
  * @param props The lecture id, the saved summary and the jump handler.
  * @returns The summary section.
@@ -36,15 +36,6 @@ export function LectureSummaryView({ lectureId, summary, onJump }: LectureSummar
   const { sections } = summary;
   const progress = useSummaryProgress(lectureId, summary.updated_at);
   const spy = useActiveSection(sections.length);
-  const previous = useRef(spy.active);
-  const { open, markRead } = progress;
-
-  useEffect(() => {
-    if (previous.current === spy.active) return;
-    const left = previous.current;
-    previous.current = spy.active;
-    if (spy.scrolled && open.has(left)) markRead(left);
-  }, [spy.active, spy.scrolled, open, markRead]);
 
   /** Open a topic from the map and bring it into view. */
   const select = (index: number) => {
@@ -66,7 +57,7 @@ export function LectureSummaryView({ lectureId, summary, onJump }: LectureSummar
                 key={sectionKey(section)}
                 ref={spy.register(index)}
                 section={section}
-                open={open.has(index)}
+                open={progress.open.has(index)}
                 onToggle={() => progress.toggle(index)}
                 onJump={() => onJump(section.segment_index)}
               />

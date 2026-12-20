@@ -19,15 +19,13 @@ const JUMP_MAX_MS = 1000;
  * Developer note: the observer reports only changes, so the visible set is kept between calls
  * and the current element is its lowest index; when nothing crosses the band, the last one stays.
  * During a jump the cards glide past the band, so updates pause until the scroll ends and the
- * jump's target stays current. The observer's first report describes the page as it loaded, so
- * `scrolled` stays false until a later report: only those come from the user reading on.
+ * jump's target stays current.
  *
  * @param count How many elements are registered; the observer restarts when it changes.
- * @returns The current index, whether the user scrolled to it, a stable ref callback per element,
- *   and a scroll-to action.
+ * @returns The current index, a stable ref callback per element, and a scroll-to action.
  */
 export function useActiveSection(count: number) {
-  const [{ active, scrolled }, setCurrent] = useState({ active: 0, scrolled: false });
+  const [active, setActive] = useState(0);
   const elements = useRef<(Element | null)[]>([]);
   const refs = useRef(new Map<number, (element: Element | null) => void>());
   const jumping = useRef(false);
@@ -35,7 +33,6 @@ export function useActiveSection(count: number) {
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
     const visible = new Set<number>();
-    let first = true;
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -43,10 +40,7 @@ export function useActiveSection(count: number) {
           if (entry.isIntersecting) visible.add(index);
           else visible.delete(index);
         }
-        if (!jumping.current && visible.size > 0) {
-          setCurrent({ active: Math.min(...visible), scrolled: !first });
-        }
-        first = false;
+        if (!jumping.current && visible.size > 0) setActive(Math.min(...visible));
       },
       { rootMargin: READING_BAND },
     );
@@ -75,7 +69,7 @@ export function useActiveSection(count: number) {
   const scrollTo = useCallback((index: number) => {
     const element = elements.current[index];
     if (!element) return;
-    setCurrent({ active: index, scrolled: false });
+    setActive(index);
     jumping.current = true;
     const done = () => {
       jumping.current = false;
@@ -85,5 +79,5 @@ export function useActiveSection(count: number) {
     scrollToElement(element, "start");
   }, []);
 
-  return { active, scrolled, register, scrollTo };
+  return { active, register, scrollTo };
 }

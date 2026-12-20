@@ -62,10 +62,13 @@ test("materials upload grows step by step and sends only on the Upload click", a
   page.on("request", (request) => {
     if (request.method() === "POST" && request.url().includes("/materials")) posted = true;
   });
+  // Unique content: the backend refuses a file it already holds, so a rerun on the same database
+  // must not resend the same bytes.
+  const stamp = Date.now();
   await page.locator('input[type="file"]').setInputFiles({
-    name: `syllabus-${Date.now()}.txt`,
+    name: `syllabus-${stamp}.txt`,
     mimeType: "text/plain",
-    buffer: Buffer.from("שבוע 1: מבוא\nשבוע 2: FastAPI"),
+    buffer: Buffer.from(`שבוע 1: מבוא\nשבוע 2: FastAPI\nגרסה ${stamp}`),
   });
   await expect(page.getByText("מה העליתם?")).toBeInViewport();
   await page.getByRole("button", { name: "מבחן עבר", exact: true }).click();

@@ -142,6 +142,9 @@ Code that breaks one of these is not done, even when tests pass.
   stack when needed, and never commit with conflict markers.
 - **Commit and push:** done by the owner unless he asks otherwise. Standing request (2026-12-06):
   `/finish-stage` commits, pushes the stage branch and opens its PR.
+- **CI is the finish line:** after a push, wait for `gh pr checks <n> --watch`; report a PR only when
+  every check is green. A local pass after a fix is not proof of a flake fix: name the root cause,
+  add a unit test that fails on the old code, and let the e2e flake guard repeat the spec.
 - **Claude Code commands:** `/stage <id>`, `/review`, `/finish-stage <id>`. Other agents follow the same steps.
 
 ## Commands

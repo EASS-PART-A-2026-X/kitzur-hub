@@ -96,5 +96,5 @@ export function useSummaryProgress(lectureId: number, version: string) {
     [open, openTopic],
   );
 
-  return { open, read, markRead, openTopic, toggle };
+  return { open, read, openTopic, toggle };
 }

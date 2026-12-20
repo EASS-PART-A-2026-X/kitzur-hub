@@ -15,6 +15,9 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FAILED=()
 CHANGED_FILES=""
+# Runs in a row each new or changed e2e spec must pass locally: ten catches a race that fails
+# about one run in three, as the 2026-12-20 topic map test did.
+E2E_REPEAT=10
 
 step() {
   # Run one named command from a folder and record a failure without stopping.
@@ -128,6 +131,20 @@ repo() {
 e2e() {
   # Real browser against a fresh backend; AI_MODEL=test so no paid model is called (hard rule 6).
   step frontend "e2e (playwright)" env AI_MODEL=test npm run e2e
+  # A new or changed spec that passes once can still hang on timing and fail on the slower CI
+  # runner (docs/lessons.md, 2026-12-20), so locally each one must also pass E2E_REPEAT runs in a
+  # row on the same database. CI checks out one commit, finds no base, and skips this step.
+  local base spec specs=()
+  base="$(git -C "$ROOT" merge-base HEAD origin/main 2>/dev/null)" || return 0
+  while IFS= read -r spec; do
+    specs+=("$spec")
+  done < <({
+    git -C "$ROOT" diff --name-only "$base" -- frontend/e2e
+    git -C "$ROOT" ls-files --others --exclude-standard -- frontend/e2e
+  } | grep '\.spec\.ts$' | sed 's#^frontend/##' | sort -u)
+  ((${#specs[@]})) || return 0
+  step frontend "changed e2e specs x${E2E_REPEAT} (flake guard)" \
+    env AI_MODEL=test npx playwright test "${specs[@]}" --repeat-each="$E2E_REPEAT"
 }
 
 drills() {
