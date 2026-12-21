@@ -11,9 +11,24 @@ from pydantic import BaseModel, Field, model_validator
 
 from kitzur_contracts import messages
 from kitzur_contracts.limits import (
+    CHUNK_ADMIN_MAX,
+    CHUNK_CLASS_QA_MAX,
+    CHUNK_NOTES_MAX,
+    CLASS_QA_ANSWER_MAX,
+    CLASS_QA_MAX,
+    CLASS_QA_QUESTION_MAX,
     GLOSSARY_DEFINITION_MAX,
     GLOSSARY_TERM_MAX,
     GLOSSARY_TERMS_MAX,
+    NOTE_GROUP_ITEMS_MAX,
+    NOTE_GROUPS_MAX,
+    NOTE_HEADING_MAX,
+    NOTE_ITEM_MAX,
+    SELF_CHECK_ANSWER_MAX,
+    SELF_CHECK_MAX,
+    SELF_CHECK_QUESTION_MAX,
+    SUMMARY_ADMIN_ITEM_MAX,
+    SUMMARY_ADMIN_MAX,
     SUMMARY_EXAMPLE_FIELD_MAX,
     SUMMARY_FLOW_LABEL_MAX,
     SUMMARY_FLOW_STEP_MAX,
@@ -32,6 +47,8 @@ from kitzur_contracts.stimuli import FORBID
 HowStep = Annotated[str, Field(min_length=1, max_length=SUMMARY_HOW_ITEM_MAX)]
 FlowStep = Annotated[str, Field(min_length=1, max_length=SUMMARY_FLOW_STEP_MAX)]
 ExampleField = Annotated[str, Field(max_length=SUMMARY_EXAMPLE_FIELD_MAX)]
+AdminItem = Annotated[str, Field(min_length=1, max_length=SUMMARY_ADMIN_ITEM_MAX)]
+NoteItem = Annotated[str, Field(min_length=1, max_length=NOTE_ITEM_MAX)]
 
 
 class SummaryExample(BaseModel):
@@ -101,12 +118,42 @@ class GlossaryTerm(BaseModel):
 Glossary = Annotated[list[GlossaryTerm], Field(max_length=GLOSSARY_TERMS_MAX)]
 
 
+class ClassQuestion(BaseModel):
+    """A real question a student asked in class and the lecturer's answer."""
+
+    model_config = FORBID
+
+    question: str = Field(min_length=1, max_length=CLASS_QA_QUESTION_MAX)
+    answer: str = Field(min_length=1, max_length=CLASS_QA_ANSWER_MAX)
+
+
+class LecturerNoteGroup(BaseModel):
+    """Lecturer tips and warnings that are not topic content, under one short heading."""
+
+    model_config = FORBID
+
+    heading: str = Field(min_length=1, max_length=NOTE_HEADING_MAX)
+    items: list[NoteItem] = Field(min_length=1, max_length=NOTE_GROUP_ITEMS_MAX)
+
+
+class SelfCheckItem(BaseModel):
+    """One click-to-reveal question that tests understanding of the summary."""
+
+    model_config = FORBID
+
+    question: str = Field(min_length=1, max_length=SELF_CHECK_QUESTION_MAX)
+    answer: str = Field(min_length=1, max_length=SELF_CHECK_ANSWER_MAX)
+
+
 class ChunkSectionsDraft(BaseModel):
     """The sections one transcript chunk produced."""
 
     model_config = FORBID
 
     sections: list[SummarySectionDraft] = Field(min_length=1, max_length=SUMMARY_SECTIONS_MAX)
+    admin: list[AdminItem] = Field(default_factory=list, max_length=CHUNK_ADMIN_MAX)
+    class_qa: list[ClassQuestion] = Field(default_factory=list, max_length=CHUNK_CLASS_QA_MAX)
+    lecturer_notes: list[NoteItem] = Field(default_factory=list, max_length=CHUNK_NOTES_MAX)
 
 
 class SummaryOverviewDraft(BaseModel):
@@ -116,6 +163,11 @@ class SummaryOverviewDraft(BaseModel):
 
     overview: str = Field(min_length=1, max_length=SUMMARY_OVERVIEW_MAX)
     glossary: Glossary = Field(default_factory=list)
+    admin: list[AdminItem] = Field(default_factory=list, max_length=SUMMARY_ADMIN_MAX)
+    lecturer_notes: list[LecturerNoteGroup] = Field(
+        default_factory=list, max_length=NOTE_GROUPS_MAX
+    )
+    self_check: list[SelfCheckItem] = Field(default_factory=list, max_length=SELF_CHECK_MAX)
 
 
 class LectureSummaryDraft(BaseModel):
@@ -126,6 +178,12 @@ class LectureSummaryDraft(BaseModel):
     overview: str = Field(min_length=1, max_length=SUMMARY_OVERVIEW_MAX)
     sections: list[SummarySectionDraft] = Field(min_length=1, max_length=SUMMARY_SECTIONS_MAX)
     glossary: Glossary = Field(default_factory=list)
+    admin: list[AdminItem] = Field(default_factory=list, max_length=SUMMARY_ADMIN_MAX)
+    class_qa: list[ClassQuestion] = Field(default_factory=list, max_length=CLASS_QA_MAX)
+    lecturer_notes: list[LecturerNoteGroup] = Field(
+        default_factory=list, max_length=NOTE_GROUPS_MAX
+    )
+    self_check: list[SelfCheckItem] = Field(default_factory=list, max_length=SELF_CHECK_MAX)
 
 
 class CardSummarySection(BaseModel):

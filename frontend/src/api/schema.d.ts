@@ -1550,6 +1550,16 @@ export interface components {
             quote: string;
         };
         /**
+         * ClassQuestion
+         * @description A real question a student asked in class and the lecturer's answer.
+         */
+        ClassQuestion: {
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+        };
+        /**
          * CourseCreate
          * @description POST /courses body.
          */
@@ -2318,6 +2328,14 @@ export interface components {
             sections: components["schemas"]["SummarySection"][];
             /** Glossary */
             glossary: components["schemas"]["GlossaryTerm"][];
+            /** Admin */
+            admin: string[];
+            /** Class Qa */
+            class_qa: components["schemas"]["ClassQuestion"][];
+            /** Lecturer Notes */
+            lecturer_notes: components["schemas"]["LecturerNoteGroup"][];
+            /** Self Check */
+            self_check: components["schemas"]["SelfCheckItem"][];
             /**
              * Updated At
              * Format: date-time
@@ -2333,6 +2351,16 @@ export interface components {
             title?: string | null;
             /** Held On */
             held_on?: string | null;
+        };
+        /**
+         * LecturerNoteGroup
+         * @description Lecturer tips and warnings that are not topic content, under one short heading.
+         */
+        LecturerNoteGroup: {
+            /** Heading */
+            heading: string;
+            /** Items */
+            items: string[];
         };
         /**
          * LinkImportFailure
@@ -3260,6 +3288,16 @@ export interface components {
             segments: number;
             /** Lectures */
             lectures: number;
+        };
+        /**
+         * SelfCheckItem
+         * @description One click-to-reveal question that tests understanding of the summary.
+         */
+        SelfCheckItem: {
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
         };
         /**
          * SequenceFinalKey

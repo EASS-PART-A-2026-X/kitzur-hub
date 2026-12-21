@@ -19,7 +19,7 @@ export function SummaryExampleBlock({ example }: { example: SummaryExample }) {
     { key: "takeaway", label: t("lectureAnalysis.example.takeaway"), text: example.takeaway },
   ] as const;
   return (
-    <dl className="kh-sum-example">
+    <dl className="kh-sum-example" aria-label={t("lectureAnalysis.example.title")}>
       {rows
         .filter((row) => row.text !== "")
         .map((row) => (

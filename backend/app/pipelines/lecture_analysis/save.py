@@ -5,7 +5,7 @@ from datetime import datetime
 
 from kitzur_contracts.enums import QuestionSource
 from kitzur_contracts.lecture_analysis import LectureTaskDraft, RadarHitDraft
-from kitzur_contracts.lecture_summary import SummaryOverviewDraft, SummarySection
+from kitzur_contracts.lecture_summary import ClassQuestion, SummaryOverviewDraft, SummarySection
 from sqlalchemy import delete, exists
 from sqlmodel import Session, col, select
 
@@ -27,7 +27,8 @@ class LectureAnalysis:
 
     Attributes:
         sections: The summary sections, placed on their segments, in lecture order.
-        overview: The summary's overview paragraph and glossary.
+        overview: The summary's overview, glossary, admin, grouped notes and self-check.
+        class_qa: Class questions with the lecturer's answers, in lecture order.
         hits: The grounded radar hits.
         cards: The grounded practice question bodies; empty from the job, set by the seed.
         tasks: The grounded student tasks extracted from the lecture.
@@ -35,6 +36,7 @@ class LectureAnalysis:
 
     sections: list[SummarySection]
     overview: SummaryOverviewDraft
+    class_qa: list[ClassQuestion]
     hits: list[RadarHitDraft]
     cards: list[QuestionCreate]
     tasks: list[LectureTaskDraft] = field(default_factory=list)
@@ -154,6 +156,10 @@ def write_analysis(
     row.overview = analysis.overview.overview
     row.sections = sections
     row.glossary = analysis.overview.glossary
+    row.admin = analysis.overview.admin
+    row.class_qa = analysis.class_qa
+    row.lecturer_notes = analysis.overview.lecturer_notes
+    row.self_check = analysis.overview.self_check
     row.updated_at = now
     session.add(row)
     session.exec(delete(RadarHit).where(col(RadarHit.lecture_id) == lecture.lecture_id))

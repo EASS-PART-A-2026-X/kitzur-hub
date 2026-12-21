@@ -52,6 +52,10 @@ export const ANALYSIS: LectureAnalysis = {
       },
     ],
     glossary: [{ term: "Idempotent", definition: "בקשה שאפשר לשלוח שוב בלי לשנות את התוצאה." }],
+    admin: [],
+    class_qa: [],
+    lecturer_notes: [],
+    self_check: [],
     updated_at: "2026-12-15T12:00:00Z",
   },
   radar_hits: [

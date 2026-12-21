@@ -171,9 +171,9 @@ SUMMARY_OVERVIEW_MAX = 1500
 SUMMARY_SECTIONS_MAX = 30
 # One section heading in the lecture timeline.
 SUMMARY_SECTION_TITLE_MAX = 160
-# A section's "what" and "why" paragraphs: a short paragraph each, as in Kitzur.
-SUMMARY_WHAT_MAX = 800
-SUMMARY_WHY_MAX = 800
+# A section's "what" is one lead sentence and "why" one line; detail lives in the "how" bullets.
+SUMMARY_WHAT_MAX = 300
+SUMMARY_WHY_MAX = 400
 # Steps in a section's "how" list; more than twelve is a transcript dump.
 SUMMARY_HOW_MAX = 12
 # One "how" step.
@@ -190,6 +190,25 @@ SUMMARY_FLOW_LABEL_MAX = 120
 GLOSSARY_TERMS_MAX = 40
 GLOSSARY_TERM_MAX = 80
 GLOSSARY_DEFINITION_MAX = 400
+# Course logistics bullets (the Kitzur "admin" box): per chunk, and merged for the lecture.
+CHUNK_ADMIN_MAX = 8
+SUMMARY_ADMIN_MAX = 15
+SUMMARY_ADMIN_ITEM_MAX = 300
+# Real student questions with the lecturer's answer: per chunk, and kept for the lecture.
+CHUNK_CLASS_QA_MAX = 6
+CLASS_QA_MAX = 12
+CLASS_QA_QUESTION_MAX = 300
+CLASS_QA_ANSWER_MAX = 800
+# Lecturer tips and warnings: flat per chunk, then grouped under a few short headings.
+CHUNK_NOTES_MAX = 8
+NOTE_ITEM_MAX = 300
+NOTE_GROUPS_MAX = 6
+NOTE_GROUP_ITEMS_MAX = 8
+NOTE_HEADING_MAX = 80
+# Click-to-reveal self-check questions written with the overview, as in Kitzur.
+SELF_CHECK_MAX = 12
+SELF_CHECK_QUESTION_MAX = 300
+SELF_CHECK_ANSWER_MAX = 600
 # Max regex-filtered candidate windows sent to the radar classifier per lecture.
 RADAR_CANDIDATES_MAX = 40
 # Segments in one merged candidate window (prev + matched + next).

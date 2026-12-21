@@ -4,7 +4,13 @@ from datetime import datetime
 
 from kitzur_contracts.enums import RadarSignalKind
 from kitzur_contracts.lecture_analysis import RadarTopicHint
-from kitzur_contracts.lecture_summary import GlossaryTerm, SummarySection
+from kitzur_contracts.lecture_summary import (
+    ClassQuestion,
+    GlossaryTerm,
+    LecturerNoteGroup,
+    SelfCheckItem,
+    SummarySection,
+)
 from kitzur_contracts.limits import GROUNDING_QUOTE_MAX, RADAR_REASON_MAX, TOPIC_MAX
 from pydantic import TypeAdapter
 from sqlalchemy import Column, Text
@@ -15,6 +21,10 @@ from app.models.task import TaskPublic
 
 SUMMARY_SECTIONS = TypeAdapter(list[SummarySection])
 GLOSSARY = TypeAdapter(list[GlossaryTerm])
+ADMIN = TypeAdapter(list[str])
+CLASS_QA = TypeAdapter(list[ClassQuestion])
+LECTURER_NOTES = TypeAdapter(list[LecturerNoteGroup])
+SELF_CHECK = TypeAdapter(list[SelfCheckItem])
 # Longest RadarSignalKind value plus room to grow without a migration.
 SIGNAL_KIND_LENGTH = 40
 
@@ -32,6 +42,18 @@ class LectureSummary(SQLModel, table=True):
     )
     glossary: list[GlossaryTerm] = Field(
         default_factory=list, sa_column=Column(TypedJson(GLOSSARY), nullable=False)
+    )
+    admin: list[str] = Field(
+        default_factory=list, sa_column=Column(TypedJson(ADMIN), nullable=False)
+    )
+    class_qa: list[ClassQuestion] = Field(
+        default_factory=list, sa_column=Column(TypedJson(CLASS_QA), nullable=False)
+    )
+    lecturer_notes: list[LecturerNoteGroup] = Field(
+        default_factory=list, sa_column=Column(TypedJson(LECTURER_NOTES), nullable=False)
+    )
+    self_check: list[SelfCheckItem] = Field(
+        default_factory=list, sa_column=Column(TypedJson(SELF_CHECK), nullable=False)
     )
     updated_at: datetime = Field(sa_type=UTCDateTime)
 
@@ -65,6 +87,10 @@ class LectureSummaryPublic(SQLModel):
     overview: str
     sections: list[SummarySection]
     glossary: list[GlossaryTerm]
+    admin: list[str]
+    class_qa: list[ClassQuestion]
+    lecturer_notes: list[LecturerNoteGroup]
+    self_check: list[SelfCheckItem]
     updated_at: datetime
 
 

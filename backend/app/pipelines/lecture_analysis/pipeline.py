@@ -132,19 +132,20 @@ def _run_calls(
     found = side.submit(with_client(ctx, lambda ai: extract_tasks(ctx, ai, lecture)))
     _stop_on_failure(ctx, radar, found)
     try:
-        sections = summarize_sections(ctx, lecture, chunks)
+        parts = summarize_sections(ctx, lecture, chunks)
     except CallStopped:
         _raise_root_failure(radar, found)
         raise
     _raise_root_failure(radar, found)
-    overview = side.submit(with_client(ctx, lambda ai: write_overview(ctx, ai, lecture, sections)))
+    overview = side.submit(with_client(ctx, lambda ai: write_overview(ctx, ai, lecture, parts)))
     _stop_on_failure(ctx, overview)
     last = (radar, found, overview)
     wait(last, return_when=FIRST_EXCEPTION)
     _raise_root_failure(*last)
     return LectureAnalysis(
-        sections=sections,
+        sections=parts.sections,
         overview=overview.result(),
+        class_qa=parts.class_qa,
         hits=radar.result(),
         cards=[],
         tasks=found.result(),
