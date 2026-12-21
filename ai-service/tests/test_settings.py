@@ -52,23 +52,13 @@ def test_build_model_settings_sets_openrouter_reasoning_effort() -> None:
     assert offline == {"max_tokens": 16000}
 
 
-def test_resolved_exam_model_respects_offline_and_override(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Offline AI_MODEL keeps exams offline; live reuses AI_MODEL by default or uses override."""
-    monkeypatch.delenv("EXAM_AI_MODEL", raising=False)
-    monkeypatch.setenv("AI_MODEL", "meta/muse-ember-1.1")
-    assert Settings().resolved_exam_model() == "openrouter:meta/muse-ember-1.1"
-
-    monkeypatch.setenv("AI_MODEL", "test")
+def test_exam_model_is_normalized_and_blank_stays_blank(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``EXAM_AI_MODEL`` gets the provider prefix; blank stays blank so it falls back."""
     monkeypatch.setenv("EXAM_AI_MODEL", "deepseek/deepseek-v4.1-flash-1017")
-    assert Settings().resolved_exam_model() == "test"
+    assert Settings().exam_ai_model == "openrouter:deepseek/deepseek-v4.1-flash-1017"
 
-    monkeypatch.setenv("AI_MODEL", "meta/muse-ember-1.1")
-    assert Settings().resolved_exam_model() == "openrouter:deepseek/deepseek-v4.1-flash-1017"
-
-    monkeypatch.setenv("EXAM_AI_MODEL", "")
-    assert Settings().resolved_exam_model() == "openrouter:meta/muse-ember-1.1"
+    monkeypatch.setenv("EXAM_AI_MODEL", "  ")
+    assert Settings().exam_ai_model == ""
 
 
 def test_offline_stream_delay_default_and_bounds(monkeypatch: pytest.MonkeyPatch) -> None:

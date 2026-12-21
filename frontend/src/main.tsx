@@ -29,6 +29,7 @@ import "./app/exams.css";
 import "./app/mock-exams.css";
 import "./app/lecture-analysis.css";
 import "./app/lecture-summary.css";
+import "./app/lecture-summary-blocks.css";
 import "./app/topic-map.css";
 import "./app/lecture-loader.css";
 import "./app/lecture-loader-art.css";

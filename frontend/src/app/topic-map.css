@@ -58,12 +58,6 @@
   color: var(--kh-text);
 }
 
-.kh-topic-map-count {
-  margin: 0;
-  font-size: var(--kh-font-12);
-  color: var(--kh-muted);
-}
-
 .kh-topic-map-list {
   list-style: none;
   margin: 0;
@@ -120,8 +114,17 @@
   font-size: var(--kh-font-12);
 }
 
-.kh-topic-map-item[data-read="true"] .kh-topic-map-mark {
-  color: var(--kh-accent);
+.kh-topic-map-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.kh-topic-map-time {
+  flex: none;
+  margin-block-start: var(--kh-space-2);
+  font-size: var(--kh-font-12);
+  color: var(--kh-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {

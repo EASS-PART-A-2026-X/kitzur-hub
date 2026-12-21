@@ -27,22 +27,16 @@ async function openDemoSummary(page: Page) {
   return page.getByRole("region", { name: "סיכום ההרצאה" });
 }
 
-test("on a wide screen the summary's topic map jumps to a topic and counts it read", async ({
-  page,
-}) => {
+test("on a wide screen the summary's sticky topic map jumps to a topic", async ({ page }) => {
   await page.setViewportSize(WIDE_SCREEN);
   const summary = await openDemoSummary(page);
-  const map = summary.getByRole("navigation", { name: "מפת הנושאים" });
+  const map = summary.getByRole("navigation", { name: "מפת נושאים" });
   await expect(map).toBeVisible();
   await expect(summary.locator("aside")).toHaveCSS("position", "sticky");
-  await expect(map.getByText(/קראתם 0 מתוך/)).toBeVisible();
   const second = map.getByRole("button").nth(1);
   await second.click();
   await expect(second).toHaveAttribute("aria-current", "location");
-  await expect(map.getByText(/קראתם 1 מתוך/)).toBeVisible();
-  const toggles = summary.getByRole("button", { name: /פתיחת הנושא/ });
-  await expect(toggles.nth(1)).toHaveAttribute("aria-expanded", "true");
-  await expect(toggles.nth(1)).toBeInViewport();
+  await expect(page.locator("#kh-sum-s2")).toBeInViewport();
 });
 
 test("on a phone the summary hides its topic map", async ({ page }) => {
@@ -50,8 +44,8 @@ test("on a phone the summary hides its topic map", async ({ page }) => {
   await page.setViewportSize(WIDE_SCREEN);
   const summary = await openDemoSummary(page);
   await page.setViewportSize(PHONE);
-  await expect(summary.getByRole("button", { name: /פתיחת הנושא/ }).first()).toBeVisible();
-  await expect(summary.getByRole("navigation", { name: "מפת הנושאים" })).toBeHidden();
+  await expect(summary.locator(".kh-sum-card").first()).toBeVisible();
+  await expect(summary.getByRole("navigation", { name: "מפת נושאים" })).toBeHidden();
 });
 
 test("materials upload grows step by step and sends only on the Upload click", async ({ page }) => {

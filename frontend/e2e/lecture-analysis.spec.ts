@@ -56,10 +56,8 @@ test("an analyzed lecture opens on its summary and previews a quote before openi
     "true",
   );
   const summary = page.getByRole("region", { name: "סיכום ההרצאה" });
-  const second = summary.getByRole("button", { name: /פתיחת הנושא/ }).nth(1);
-  await expect(second).toHaveAttribute("aria-expanded", "false");
-  await second.click();
-  await expect(second).toHaveAttribute("aria-expanded", "true");
+  await summary.getByRole("navigation", { name: "מפת נושאים" }).getByRole("button").nth(1).click();
+  await expect(page.locator("#kh-sum-s2")).toBeInViewport();
   await expect(summary.getByRole("region", { name: "מונחים" })).toBeVisible();
   const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
   await expect(radar.getByText("נאמר שיופיע במבחן").first()).toBeVisible();

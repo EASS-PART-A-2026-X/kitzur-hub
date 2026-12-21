@@ -107,7 +107,6 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
         {tab === LECTURE_TAB.ANALYSIS && (
           <LectureAnalysisPanel
             courseId={lecture.course_id}
-            lectureId={lecture.id}
             analysis={lab.analysis}
             running={running}
             starting={starting}

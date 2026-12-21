@@ -102,6 +102,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -191,6 +192,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -232,6 +235,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -283,6 +288,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -319,6 +326,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           },
@@ -340,6 +349,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -380,7 +390,7 @@
           "lectures"
         ],
         "summary": "Import Lecture",
-        "description": "Create a lecture from an uploaded transcript file.\n\nAccepted: Kitzur ``.transcript.md``, raw Zoom ``.json``, ``.vtt`` and ``.txt``.\nSpeakers are anonymized before anything is stored.\n\nDeveloper note: the body is read with a cap of MAX_UPLOAD_BYTES + 1 so an\noversized upload is detected without loading the whole file into memory.\n\nRaises:\n    HTTPException: 404 unknown course, 409 same transcript already in this\n        course, 413 file too large, 415 unsupported format, 422 unusable content.",
+        "description": "Create a lecture from an uploaded transcript file.\n\nAccepted: Kitzur ``.transcript.md``, raw Zoom ``.json``, ``.vtt`` and ``.txt``.\nSpeakers are anonymized before anything is stored.\n\nDeveloper note: a plain ``def``, so FastAPI runs it in the thread pool. Parsing, speaker\nanonymization and the search index insert are synchronous and take a noticeable moment on\na long transcript; inside an ``async def`` they would stall every other request, including\nthe live job streams. Only MAX_UPLOAD_BYTES + 1 bytes are read, so an oversized upload is\na 413 without copying the whole spooled file into memory.\n\nRaises:\n    HTTPException: 404 unknown course, 409 same transcript already in this\n        course, 413 file too large, 415 unsupported format, 422 unusable content.",
         "operationId": "import_lecture_courses__course_id__lectures_import_post",
         "parameters": [
           {
@@ -389,6 +399,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -444,6 +456,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Lecture Id"
             }
           }
@@ -485,6 +499,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Lecture Id"
             }
           }
@@ -536,6 +552,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Lecture Id"
             }
           }
@@ -572,6 +590,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -648,6 +668,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Lecture Id"
             }
           }
@@ -734,6 +756,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Lecture Id"
             }
           }
@@ -780,6 +804,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -826,6 +852,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           },
@@ -863,6 +891,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -910,6 +939,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -963,6 +994,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Task Id"
             }
           }
@@ -1004,6 +1037,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Task Id"
             }
           }
@@ -1055,6 +1090,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Task Id"
             }
           }
@@ -1091,6 +1128,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -1144,6 +1183,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           },
@@ -1181,6 +1222,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -1230,6 +1272,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Material Id"
             }
           }
@@ -1271,6 +1315,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Material Id"
             }
           }
@@ -1315,6 +1361,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Material Id"
             }
           }
@@ -1351,6 +1399,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -1392,6 +1442,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -1439,6 +1491,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -1478,6 +1532,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -1524,6 +1580,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -1610,6 +1668,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -1661,6 +1721,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           },
@@ -1714,6 +1776,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -1763,6 +1826,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           },
@@ -1854,6 +1919,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -1919,6 +1986,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -1962,6 +2031,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Question Id"
             }
           }
@@ -2003,6 +2074,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Question Id"
             }
           }
@@ -2039,6 +2112,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Question Id"
             }
           }
@@ -2092,6 +2167,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Attempt Id"
             }
           }
@@ -2145,6 +2222,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -2248,6 +2327,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -2295,6 +2376,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Exam Id"
             }
           }
@@ -2339,6 +2422,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Exam Id"
             }
           }
@@ -2378,6 +2463,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Exam Id"
             }
           },
@@ -2387,6 +2474,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Question Id"
             }
           },
@@ -2435,6 +2524,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Exam Id"
             }
           }
@@ -2479,6 +2570,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Exam Id"
             }
           }
@@ -2529,6 +2622,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Attempt Id"
             }
           }
@@ -2575,6 +2670,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Attempt Id"
             }
           }
@@ -2634,6 +2731,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Attempt Id"
             }
           }
@@ -2694,7 +2793,9 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "type": "integer",
+                  "maximum": 9223372036854775807,
+                  "minimum": 1
                 },
                 {
                   "type": "null"
@@ -2753,6 +2854,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -2918,6 +3020,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Job Id"
             }
           }
@@ -2992,6 +3096,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Job Id"
             }
           },
@@ -3047,6 +3153,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Course Id"
             }
           }
@@ -3228,7 +3336,9 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "type": "integer",
+                  "maximum": 9223372036854775807,
+                  "minimum": 1
                 },
                 {
                   "type": "null"
@@ -4230,6 +4340,30 @@
         ],
         "title": "CitationPublic",
         "description": "A citation resolved to a stored transcript segment."
+      },
+      "ClassQuestion": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "maxLength": 800,
+            "minLength": 1,
+            "title": "Answer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "ClassQuestion",
+        "description": "A real question a student asked in class and the lecturer's answer."
       },
       "CourseCreate": {
         "properties": {
@@ -6231,6 +6365,34 @@
             "type": "array",
             "title": "Glossary"
           },
+          "admin": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Admin"
+          },
+          "class_qa": {
+            "items": {
+              "$ref": "#/components/schemas/ClassQuestion"
+            },
+            "type": "array",
+            "title": "Class Qa"
+          },
+          "lecturer_notes": {
+            "items": {
+              "$ref": "#/components/schemas/LecturerNoteGroup"
+            },
+            "type": "array",
+            "title": "Lecturer Notes"
+          },
+          "self_check": {
+            "items": {
+              "$ref": "#/components/schemas/SelfCheckItem"
+            },
+            "type": "array",
+            "title": "Self Check"
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -6242,6 +6404,10 @@
           "overview",
           "sections",
           "glossary",
+          "admin",
+          "class_qa",
+          "lecturer_notes",
+          "self_check",
           "updated_at"
         ],
         "title": "LectureSummaryPublic",
@@ -6279,6 +6445,35 @@
         "type": "object",
         "title": "LectureUpdate",
         "description": "PATCH /lectures/{id} body. The transcript itself is immutable."
+      },
+      "LecturerNoteGroup": {
+        "properties": {
+          "heading": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Heading"
+          },
+          "items": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "heading",
+          "items"
+        ],
+        "title": "LecturerNoteGroup",
+        "description": "Lecturer tips and warnings that are not topic content, under one short heading."
       },
       "LinkImportFailure": {
         "properties": {
@@ -9055,6 +9250,30 @@
         "title": "SegmentsRetrieved",
         "description": "Search found ``segments`` excerpts in ``lectures`` lectures."
       },
+      "SelfCheckItem": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Answer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "SelfCheckItem",
+        "description": "One click-to-reveal question that tests understanding of the summary."
+      },
       "SequenceFinalKey": {
         "properties": {
           "format": {
@@ -9323,13 +9542,13 @@
           },
           "what": {
             "type": "string",
-            "maxLength": 800,
+            "maxLength": 300,
             "minLength": 1,
             "title": "What"
           },
           "why": {
             "type": "string",
-            "maxLength": 800,
+            "maxLength": 400,
             "minLength": 1,
             "title": "Why"
           },

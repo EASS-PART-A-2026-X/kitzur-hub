@@ -1,102 +1,109 @@
-/* Lecture summary: one collapsible card per topic, then the glossary. */
+/* Lecture summary as a study sheet: white hairline panels, gold accents, everything open. */
 
-.kh-sum-cards,
-.kh-sum-glossary {
+.kh-sum {
   max-inline-size: var(--kh-measure);
 }
 
+.kh-sum-panel,
+.kh-sum-card {
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  padding: var(--kh-space-18) var(--kh-space-20);
+  line-height: 1.7;
+}
+
+.kh-sum-panel-title {
+  margin: 0 0 var(--kh-space-10);
+  font-size: var(--kh-font-13);
+  font-weight: 600;
+  color: var(--kh-muted);
+}
+
+.kh-sum p {
+  margin: 0;
+}
+
+.kh-sum-bullets {
+  margin: 0;
+  padding-inline-start: var(--kh-space-20);
+}
+
+.kh-sum-bullets li + li {
+  margin-block-start: var(--kh-space-4);
+}
+
+.kh-sum-bullets li::marker {
+  color: var(--kh-accent);
+}
+
+/* Admin: a warm paper box so logistics never blend into the topics. */
+.kh-sum-admin {
+  background: var(--kh-sum-admin-bg);
+  border-color: var(--kh-sum-admin-line);
+}
+
+.kh-sum-admin .kh-sum-panel-title {
+  color: var(--kh-accent);
+}
+
+/* Topic cards. */
 .kh-sum-cards {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--kh-space-10);
+  gap: var(--kh-space-14);
 }
 
 .kh-sum-card {
-  background: var(--kh-raised);
-  border: var(--kh-border-1) solid transparent;
-  border-radius: var(--kh-radius);
-}
-
-.kh-sum-card[data-open="true"] {
-  border-color: var(--kh-scope-line);
-}
-
-.kh-sum-top {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--kh-space-16);
-  padding: var(--kh-space-16) var(--kh-space-18);
+  gap: var(--kh-space-12);
+  scroll-margin-block-start: var(--kh-space-24);
 }
 
-.kh-sum-toggle {
-  display: block;
-  text-align: start;
-  color: inherit;
+.kh-sum-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--kh-space-10);
+}
+
+.kh-sum-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--kh-sum-num);
+  block-size: var(--kh-sum-num);
+  border-radius: var(--kh-radius);
+  background: var(--kh-accent-soft);
+  color: var(--kh-accent);
+  font-size: var(--kh-font-13);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .kh-sum-title {
-  margin: 0 0 var(--kh-space-4);
-  font-size: var(--kh-font-17);
+  flex: 1 1 0;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--kh-font-18);
   font-weight: 600;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
-.kh-sum-what {
-  margin: 0;
-  color: var(--kh-muted);
-  line-height: 1.55;
+.kh-sum-lead {
+  font-size: var(--kh-font-17);
 }
 
-.kh-sum-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--kh-space-6);
-  margin-block-start: var(--kh-space-8);
+.kh-sum-why {
+  color: var(--kh-sum-soft-text);
 }
 
-.kh-sum-badges:empty {
-  display: none;
-}
-
-.kh-sum-badge {
-  font-size: var(--kh-font-12);
-  color: var(--kh-muted);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
-  padding-inline: var(--kh-space-6);
-}
-
-.kh-sum-chevron {
-  color: var(--kh-muted);
-  margin-block-start: var(--kh-space-4);
-  transition: transform var(--kh-duration-med) var(--kh-ease-out);
-}
-
-.kh-sum-card[data-open="true"] .kh-sum-chevron {
-  transform: rotate(180deg);
-}
-
-.kh-sum-body {
-  display: grid;
-  gap: var(--kh-space-18);
-  padding: var(--kh-space-16) var(--kh-space-18) var(--kh-space-18);
-  border-block-start: var(--kh-border-1) solid var(--kh-line);
-  line-height: 1.6;
-  animation: kh-sum-reveal var(--kh-duration-med) var(--kh-ease-out);
-}
-
-@keyframes kh-sum-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(calc(var(--kh-space-6) * -1));
-  }
-}
-
-.kh-sum-body p {
-  margin: 0;
+.kh-sum-why strong {
+  color: var(--kh-accent);
+  font-weight: 600;
 }
 
 .kh-sum-label {
@@ -106,93 +113,19 @@
   margin-block-end: var(--kh-space-6);
 }
 
-.kh-sum-why {
-  padding: var(--kh-space-12) var(--kh-space-16);
-  background: var(--kh-ground);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
-  color: var(--kh-sum-soft-text);
-}
-
-.kh-sum-why .kh-sum-label {
-  color: var(--kh-accent);
-}
-
-.kh-sum-how {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  counter-reset: how;
-}
-
-.kh-sum-how li {
-  counter-increment: how;
-  display: flex;
-  gap: var(--kh-space-12);
-  padding-block: var(--kh-space-4);
-}
-
-.kh-sum-how li::before {
-  content: counter(how);
-  font-family: var(--kh-font-mono);
-  font-size: var(--kh-font-13);
-  color: var(--kh-accent);
-  min-inline-size: var(--kh-space-18);
-  padding-block-start: var(--kh-space-2);
-}
-
-.kh-sum-glossary {
-  border-block-start: var(--kh-border-1) solid var(--kh-line);
-  padding-block-start: var(--kh-space-20);
-}
-
-.kh-sum-glossary-title {
-  margin: 0 0 var(--kh-space-12);
-  font-size: var(--kh-font-17);
-  font-weight: 600;
-}
-
-.kh-sum-glossary dl {
-  margin: 0;
-  display: grid;
-  gap: var(--kh-space-10);
-}
-
-.kh-sum-term {
-  display: grid;
-  grid-template-columns: var(--kh-sum-term) minmax(0, 1fr);
-  gap: var(--kh-space-18);
-}
-
-.kh-sum-term dt {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.kh-sum-term dd {
-  margin: 0;
-  color: var(--kh-sum-soft-text);
-}
-
+/* Example: labelled rows under a hairline, the takeaway in the accent. */
 .kh-sum-example {
   display: grid;
-  gap: var(--kh-space-12);
+  gap: var(--kh-space-10);
   margin: 0;
-  padding: var(--kh-space-16) var(--kh-space-18);
-  background: var(--kh-ground);
-  border-radius: var(--kh-radius);
-}
-
-.kh-sum-example-row {
-  display: grid;
-  grid-template-columns: var(--kh-sum-key) minmax(0, 1fr);
-  gap: var(--kh-space-12);
+  padding-block-start: var(--kh-space-12);
+  border-block-start: var(--kh-border-1) solid var(--kh-line);
 }
 
 .kh-sum-example dt {
   font-size: var(--kh-font-13);
-  color: var(--kh-muted);
-  padding-block-start: var(--kh-space-2);
+  font-weight: 600;
+  color: var(--kh-accent);
 }
 
 .kh-sum-example dd {
@@ -200,16 +133,16 @@
 }
 
 .kh-sum-example-row[data-part="takeaway"] dd {
-  color: var(--kh-accent);
+  font-weight: 600;
 }
 
+/* Flow steps. */
 .kh-sum-flow-steps {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--kh-space-8);
   counter-reset: flow;
 }
@@ -220,7 +153,7 @@
   align-items: center;
   gap: var(--kh-space-8);
   padding: var(--kh-space-6) var(--kh-space-12);
-  background: var(--kh-ground);
+  background: var(--kh-accent-soft);
   border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);
   font-size: var(--kh-font-14);
@@ -238,28 +171,8 @@
 }
 
 @media (max-width: 34rem) {
-  .kh-sum-top {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .kh-sum-panel,
+  .kh-sum-card {
     padding: var(--kh-space-14);
-  }
-
-  .kh-sum-top > :first-child {
-    grid-column: 1 / -1;
-  }
-
-  .kh-sum-example-row,
-  .kh-sum-term {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--kh-space-2);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .kh-sum-chevron {
-    transition: none;
-  }
-
-  .kh-sum-body {
-    animation: none;
   }
 }

@@ -167,8 +167,20 @@ def _seed_analysis(session: Session, course: Course, lecture: Lecture) -> None:
         SummarySection(**section.model_dump(), start_sec=segments[section.segment_index].start_sec)
         for section in data.summary.sections
     ]
-    overview = SummaryOverviewDraft(overview=data.summary.overview, glossary=data.summary.glossary)
-    analysis = LectureAnalysis(sections=sections, overview=overview, hits=hits, cards=cards)
+    overview = SummaryOverviewDraft(
+        overview=data.summary.overview,
+        glossary=data.summary.glossary,
+        admin=data.summary.admin,
+        lecturer_notes=data.summary.lecturer_notes,
+        self_check=data.summary.self_check,
+    )
+    analysis = LectureAnalysis(
+        sections=sections,
+        overview=overview,
+        class_qa=data.summary.class_qa,
+        hits=hits,
+        cards=cards,
+    )
     write_analysis(session, snapshot, analysis, utcnow())
 
 

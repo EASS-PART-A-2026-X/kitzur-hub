@@ -4,9 +4,10 @@
 import { useTranslation } from "react-i18next";
 import type { GlossaryTerm } from "../../../api/types";
 import { dirOf } from "../../../lib/text";
+import { SummaryPanel } from "./SummaryPanel";
 
 /**
- * Glossary list; nothing when the lecture has no terms.
+ * Glossary as a two-column table; nothing when the lecture has no terms.
  *
  * @param props The terms.
  * @returns The glossary, or null.
@@ -15,16 +16,25 @@ export function SummaryGlossary({ terms }: { terms: GlossaryTerm[] }) {
   const { t } = useTranslation();
   if (terms.length === 0) return null;
   return (
-    <section className="kh-sum-glossary" aria-label={t("lectureAnalysis.glossary")}>
-      <h3 className="kh-sum-glossary-title">{t("lectureAnalysis.glossary")}</h3>
-      <dl>
-        {terms.map((term) => (
-          <div key={term.term} className="kh-sum-term">
-            <dt dir={dirOf(term.term)}>{term.term}</dt>
-            <dd dir={dirOf(term.definition)}>{term.definition}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <SummaryPanel title={t("lectureAnalysis.glossary")}>
+      <table className="kh-sum-table">
+        <thead>
+          <tr>
+            <th scope="col">{t("lectureAnalysis.term")}</th>
+            <th scope="col">{t("lectureAnalysis.definition")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {terms.map((term) => (
+            <tr key={term.term}>
+              <th scope="row" className="kh-sum-term" dir={dirOf(term.term)}>
+                {term.term}
+              </th>
+              <td dir={dirOf(term.definition)}>{term.definition}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </SummaryPanel>
   );
 }

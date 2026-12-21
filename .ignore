@@ -1,0 +1,19 @@
+# Read by ripgrep (and the editor and agent search tools built on it), not by git.
+# Files a code search should not return: generated API types, lockfiles, recorded model replies,
+# seed transcripts and media. One recorded reply line can be 14 KB, so a single search hit there
+# costs more context than the code being looked for. `rg --no-ignore` still searches them.
+frontend/openapi.json
+frontend/src/api/schema.d.ts
+frontend/package-lock.json
+**/uv.lock
+evals/recordings/
+backend/app/seed_data/**/*.transcript.md
+backend/app/seed_data/**/*.analysis.json
+samples/
+docs/media/
+docs/superpowers/
+ai-service/app/offline_exams.json
+ai-service/app/offline_template.json
+# Stage tracker data and its rendered page: read them through `python3 scripts/progress.py`.
+docs/progress.json
+docs/progress.html

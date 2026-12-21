@@ -6,7 +6,7 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 
 from app import messages
-from app.deps import RequireAI, SessionDep, get_or_404
+from app.deps import ItemId, RequireAI, SessionDep, get_or_404
 from app.job_payloads import ExtractTemplateInput, JobPublic, job_public
 from app.models.course import Course
 from app.models.exam_template import (
@@ -62,7 +62,7 @@ def template_or_404(session: Session, course_id: int) -> ExamTemplate:
 
 
 @router.get("", response_model=ExamTemplateState)
-def read_template(course_id: int, session: SessionDep) -> ExamTemplateState:
+def read_template(course_id: ItemId, session: SessionDep) -> ExamTemplateState:
     """Return the course's template (or null) and its past exam count, in one 200 answer."""
     get_or_404(session, Course, course_id)
     row = find_template(session, course_id)
@@ -78,7 +78,7 @@ def read_template(course_id: int, session: SessionDep) -> ExamTemplateState:
     responses={http_status.HTTP_404_NOT_FOUND: {}, http_status.HTTP_422_UNPROCESSABLE_CONTENT: {}},
 )
 def save_template(
-    course_id: int, body: ExamTemplatePut, session: SessionDep, clock: ClockDep
+    course_id: ItemId, body: ExamTemplatePut, session: SessionDep, clock: ClockDep
 ) -> ExamTemplatePublic:
     """Create or replace the course's template.
 
@@ -103,7 +103,7 @@ def save_template(
 @router.post(
     "/confirm", response_model=ExamTemplatePublic, responses={http_status.HTTP_404_NOT_FOUND: {}}
 )
-def confirm_template(course_id: int, session: SessionDep, clock: ClockDep) -> ExamTemplatePublic:
+def confirm_template(course_id: ItemId, session: SessionDep, clock: ClockDep) -> ExamTemplatePublic:
     """Mark the course's template as reviewed, so mock exams can be generated from it."""
     row = template_or_404(session, course_id)
     now = clock()
@@ -128,7 +128,7 @@ def confirm_template(course_id: int, session: SessionDep, clock: ClockDep) -> Ex
     },
 )
 def extract_template(
-    course_id: int,
+    course_id: ItemId,
     session: SessionDep,
     require_ai: RequireAI,
     engine: EngineDep,
@@ -180,7 +180,7 @@ def extract_template(
 @router.delete(
     "", status_code=http_status.HTTP_204_NO_CONTENT, responses={http_status.HTTP_404_NOT_FOUND: {}}
 )
-def delete_template(course_id: int, session: SessionDep) -> Response:
+def delete_template(course_id: ItemId, session: SessionDep) -> Response:
     """Delete the course's template."""
     session.delete(template_or_404(session, course_id))
     session.commit()

@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi import status as http_status
 
 from app.ai_client import AIFactoryDep
-from app.deps import SessionDep, get_or_404
+from app.deps import ItemId, SessionDep, get_or_404
 from app.errors import LinkImportFailure
 from app.importers import TranscriptError, to_lecture
 from app.importers.common import LinkImportError, LinkImportReason
@@ -51,7 +51,7 @@ def get_title_fetcher() -> TitleFetcher:
     },
 )
 def import_lecture_link(
-    course_id: int,
+    course_id: ItemId,
     body: LectureLinkImport,
     session: SessionDep,
     background: BackgroundTasks,

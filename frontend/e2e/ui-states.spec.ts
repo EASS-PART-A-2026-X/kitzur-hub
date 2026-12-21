@@ -182,7 +182,7 @@ test("a hand-built exam template saves, confirms and fits a phone screen", async
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("a summary opens on its first topic and jumps to a marked block", async ({ page }) => {
+test("a summary lists open topics and jumps to a marked block", async ({ page }) => {
   await page.goto("/");
   const side = page.getByRole("navigation", { name: "הקורס" });
   await page.getByRole("button", { name: "החלפת קורס" }).click();
@@ -190,8 +190,8 @@ test("a summary opens on its first topic and jumps to a marked block", async ({ 
   await side.getByRole("link", { name: "הרצאות", exact: true }).click();
   await page.getByRole("link", { name: /שיעור 1: תכנות דינמי/ }).click();
   const summary = page.getByRole("region", { name: "סיכום ההרצאה" });
-  const first = summary.getByRole("button", { name: /פתיחת הנושא/ }).first();
-  await expect(first).toHaveAttribute("aria-expanded", "true");
+  const map = summary.getByRole("navigation", { name: "מפת נושאים" });
+  await expect(map.getByRole("button")).toHaveCount(await summary.locator(".kh-sum-card").count());
   await summary
     .getByRole("button", { name: /מעבר לתמלול/ })
     .first()

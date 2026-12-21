@@ -19,6 +19,11 @@ CHANGED_FILES=""
 # Runs in a row each new or changed e2e spec must pass locally: ten catches a race that fails
 # about one run in three, as the 2026-12-20 topic map test did.
 E2E_REPEAT=10
+if [[ -z "${CI:-}" && -z "${VERBOSE:-}" ]]; then
+  # Local output is read by people and agents: short pytest tracebacks, and summary lines wide
+  # enough to keep the error message (pytest cuts them to 80 columns when not on a terminal).
+  export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:---tb=short}" COLUMNS="${COLUMNS:-200}"
+fi
 
 step() {
   # Run one named command from a folder and record a failure without stopping.
@@ -40,11 +45,23 @@ step() {
   else
     elapsed=$((SECONDS - started))
     printf 'FAIL  %s: %s (%ds)\n' "$dir" "$name" "$elapsed"
-    cat "$log"
+    show_failure "$log" "$dir: $name"
     printf '\n'
     FAILED+=("$dir: $name")
   fi
   rm -f "$log"
+}
+
+show_failure() {
+  # Print a failed step's log without color codes, progress lines or passing files, bounded in
+  # length (scripts/trim_log.py), and keep the full log under .git/check-logs for a closer look.
+  local log="$1" label="$2" logs full
+  logs="$(git -C "$ROOT" rev-parse --path-format=absolute --git-path check-logs 2>/dev/null || true)"
+  if [[ -n "$logs" ]] && mkdir -p "$logs"; then
+    full="$logs/$(printf '%s' "$label" | tr -c 'A-Za-z0-9.-' '_').log"
+    cp "$log" "$full"
+  fi
+  python3 "$ROOT/scripts/trim_log.py" "$log" "${full:-}" || cat "$log"
 }
 
 needs_uv_sync() {

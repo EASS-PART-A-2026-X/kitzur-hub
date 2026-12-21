@@ -1,6 +1,5 @@
 /**
- * The summary's topic map: reading progress, jumping to a topic, saved read marks and the
- * scroll-spy that follows the topic on screen.
+ * The summary's topic map: jumping to a topic and the scroll-spy that follows the topic on screen.
  */
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,8 +9,7 @@ import { LectureSummaryView } from "../src/components/lecture/LectureSummaryView
 import { ANALYSIS } from "./lectureAnalysisFixtures";
 import { renderWithProviders } from "./render";
 
-const LECTURE_ID = 5;
-const MAP = "מפת הנושאים";
+const MAP = "מפת נושאים";
 const SECOND = "PATCH מול PUT";
 const THIRD = "שיטות בטוחות";
 
@@ -33,15 +31,12 @@ function threeTopicSummary(): LectureSummary {
 const SUMMARY = threeTopicSummary();
 
 /**
- * Render the summary view for a lecture.
+ * Render the summary view.
  *
- * @param lectureId The lecture whose read marks are used.
  * @returns Testing Library's render result.
  */
-function renderSummary(lectureId = LECTURE_ID) {
-  return renderWithProviders(
-    <LectureSummaryView lectureId={lectureId} summary={SUMMARY} onJump={() => {}} />,
-  );
+function renderSummary() {
+  return renderWithProviders(<LectureSummaryView summary={SUMMARY} onJump={() => {}} />);
 }
 
 /** The topic map navigation. @returns The nav element. */
@@ -51,54 +46,27 @@ const topicMap = () => screen.getByRole("navigation", { name: MAP });
 const mapItem = (title: string) =>
   within(topicMap()).getByRole("button", { name: new RegExp(title) });
 
-/** A topic card's own toggle by its title. @param title The topic title. @returns The toggle. */
-const cardToggle = (title: string) => screen.getByRole("button", { name: `פתיחת הנושא ${title}` });
-
-/** The progress line for a read count. @param read Topics read. @returns The expected text. */
-const progress = (read: number) => `קראתם ${read} מתוך ${SUMMARY.sections.length} נושאים`;
-
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("summary topic map", () => {
-  it("lists every topic and starts with nothing read", () => {
+  it("lists every topic with its number and time, the first one current", () => {
     renderSummary();
-    expect(within(topicMap()).getAllByRole("listitem")).toHaveLength(SUMMARY.sections.length);
-    expect(within(topicMap()).getByText(progress(0))).toBeInTheDocument();
-    expect(within(topicMap()).queryByText("נקרא")).toBeNull();
+    const items = within(topicMap()).getAllByRole("listitem");
+    expect(items).toHaveLength(SUMMARY.sections.length);
+    expect(within(items[2]).getByText("3")).toBeInTheDocument();
+    expect(within(items[2]).getByText("2:00")).toBeInTheDocument();
+    expect(mapItem(SUMMARY.sections[0].title)).toHaveAttribute("aria-current", "location");
   });
 
-  it("opens a topic from the map, marks it read and remembers it for that lecture", async () => {
-    const { unmount } = renderSummary();
-    expect(cardToggle(SECOND)).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(mapItem(SECOND));
-    expect(cardToggle(SECOND)).toHaveAttribute("aria-expanded", "true");
-    expect(within(topicMap()).getByText(progress(1))).toBeInTheDocument();
-    expect(mapItem(SECOND)).toHaveAccessibleName(new RegExp(`${SECOND}.*נקרא`));
-    expect(JSON.parse(localStorage.getItem(`kh.summaryRead.${LECTURE_ID}`) ?? "null")).toEqual({
-      version: SUMMARY.updated_at,
-      read: [1],
-    });
-
-    unmount();
+  it("scrolls to a topic's card and makes it current", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
     renderSummary();
-    expect(within(topicMap()).getByText(progress(1))).toBeInTheDocument();
-    expect(mapItem(SECOND)).toHaveAccessibleName(/נקרא/);
-  });
-
-  it("keeps read marks per lecture", async () => {
-    const { unmount } = renderSummary();
-    await userEvent.click(mapItem(SECOND));
-    unmount();
-    renderSummary(LECTURE_ID + 1);
-    expect(within(topicMap()).getByText(progress(0))).toBeInTheDocument();
-  });
-
-  it("marks a topic read when its own toggle opens it", async () => {
-    renderSummary();
-    await userEvent.click(cardToggle(THIRD));
-    expect(cardToggle(THIRD)).toHaveAttribute("aria-expanded", "true");
-    expect(within(topicMap()).getByText(progress(1))).toBeInTheDocument();
-    expect(mapItem(THIRD)).toHaveAccessibleName(/נקרא/);
+    await userEvent.click(mapItem(THIRD));
+    expect(scroll.mock.contexts.at(-1)).toBe(document.getElementById("kh-sum-s3"));
+    expect(mapItem(THIRD)).toHaveAttribute("aria-current", "location");
   });
 });
 
@@ -174,7 +142,7 @@ function observer(): FakeObserver {
 }
 
 describe("summary scroll-spy", () => {
-  it("moves the current topic as cards scroll by without marking anything read", () => {
+  it("moves the current topic as cards scroll by", () => {
     FakeObserver.last = null;
     vi.stubGlobal("IntersectionObserver", FakeObserver);
     renderSummary();
@@ -188,7 +156,6 @@ describe("summary scroll-spy", () => {
     ]);
     expect(mapItem(SECOND)).toHaveAttribute("aria-current", "location");
     expect(mapItem(firstTitle)).not.toHaveAttribute("aria-current");
-    // A layout shift after load moves the open first card back through the band and out again.
     observer().fire([
       [1, false],
       [0, true],
@@ -202,8 +169,6 @@ describe("summary scroll-spy", () => {
       [2, true],
     ]);
     expect(mapItem(THIRD)).toHaveAttribute("aria-current", "location");
-    // Scrolling (or a layout shift that looks like one) never reads: the open first topic stays unread.
-    expect(within(topicMap()).getByText(progress(0))).toBeInTheDocument();
   });
 
   it("keeps a map jump's target current while the cards glide past", async () => {
@@ -217,21 +182,5 @@ describe("summary scroll-spy", () => {
       [1, true],
     ]);
     expect(mapItem(THIRD)).toHaveAttribute("aria-current", "location");
-    // Only the jump target is read.
-    expect(within(topicMap()).getByText(progress(1))).toBeInTheDocument();
-  });
-
-  it("forgets read marks when the summary is rewritten", async () => {
-    const { unmount } = renderSummary();
-    await userEvent.click(mapItem(SECOND));
-    unmount();
-    renderWithProviders(
-      <LectureSummaryView
-        lectureId={LECTURE_ID}
-        summary={{ ...SUMMARY, updated_at: "2027-01-01T00:00:00" }}
-        onJump={() => {}}
-      />,
-    );
-    expect(within(topicMap()).getByText(progress(0))).toBeInTheDocument();
   });
 });

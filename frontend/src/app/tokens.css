@@ -32,6 +32,9 @@
   --kh-scope-beam: rgba(214, 178, 24, 0.55);
   --kh-strip-candidate: #b5b0a5;
   --kh-sum-soft-text: #3a3a3e;
+  /* Summary admin box: a warm paper tone that stays apart from the white topic cards. */
+  --kh-sum-admin-bg: #fbf3dc;
+  --kh-sum-admin-line: #e6d3a0;
   --kh-on-accent: #ffffff;
 }
 
@@ -62,6 +65,9 @@
   --kh-scope-beam: rgba(242, 217, 78, 0.55);
   --kh-strip-candidate: #5b5a52;
   --kh-sum-soft-text: #d9d4cb;
+  /* Summary admin box: a warm paper tone that stays apart from the white topic cards. */
+  --kh-sum-admin-bg: #2a2414;
+  --kh-sum-admin-line: #4d3f1c;
   --kh-on-accent: #131416;
 }
 
@@ -153,9 +159,21 @@
   --kh-readpage-inline: 44px;
   --kh-readpage-block: 56px;
   --kh-readpage-read: 10px;
+  /* Loader motion: every running lane keeps moving while its result is pending. The trace is a
+     brand gold dash travelling around a running lane's row (red stays for errors); its dash is
+     a fraction of one lap. */
+  --kh-ll-sweep: 2.6s;
+  --kh-ll-trace-lap: 3.2s;
+  --kh-ll-trace-dash: 0.24;
+  --kh-ll-trace-gap: 0.76;
+  --kh-ll-roll: 2.2s;
+  --kh-ll-roll-rise: 3px;
+  --kh-ll-pulse: 2.4s;
+  --kh-ll-pulse-low: 0.55;
   /* Summary topic cards. */
   --kh-sum-key: 96px;
   --kh-sum-term: 160px;
+  --kh-sum-num: 26px;
 
   /* Flashcard practice UI: elevated card surface and option letter badge. */
   --kh-flashcard-radius: 12px;

@@ -14,7 +14,7 @@ from sqlmodel import Session, col, select
 
 from app import messages
 from app.ai_client import AIClient, AIFactoryDep
-from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
+from app.deps import PAGE_SIZE_DEFAULT, ItemId, Limit, Offset, SessionDep, get_or_404
 from app.errors import DuplicateLecture
 from app.importers import TranscriptError, UnsupportedFormatError, build_lecture
 from app.models.common import saved_id
@@ -102,7 +102,7 @@ def save_imported(
 
 @router.get("/courses/{course_id}/lectures", response_model=list[LecturePublic])
 def list_lectures(
-    course_id: int, session: SessionDep, limit: Limit = PAGE_SIZE_DEFAULT, offset: Offset = 0
+    course_id: ItemId, session: SessionDep, limit: Limit = PAGE_SIZE_DEFAULT, offset: Offset = 0
 ) -> list[LecturePublic]:
     """List a course's lectures ordered by date, undated lectures last."""
     get_or_404(session, Course, course_id)
@@ -123,8 +123,8 @@ def list_lectures(
     status_code=http_status.HTTP_201_CREATED,
     responses={409: {}, 413: {}, 415: {}, 422: {}},
 )
-async def import_lecture(
-    course_id: int,
+def import_lecture(
+    course_id: ItemId,
     file: UploadFile,
     session: SessionDep,
     background: BackgroundTasks,
@@ -136,8 +136,11 @@ async def import_lecture(
     Accepted: Kitzur ``.transcript.md``, raw Zoom ``.json``, ``.vtt`` and ``.txt``.
     Speakers are anonymized before anything is stored.
 
-    Developer note: the body is read with a cap of MAX_UPLOAD_BYTES + 1 so an
-    oversized upload is detected without loading the whole file into memory.
+    Developer note: a plain ``def``, so FastAPI runs it in the thread pool. Parsing, speaker
+    anonymization and the search index insert are synchronous and take a noticeable moment on
+    a long transcript; inside an ``async def`` they would stall every other request, including
+    the live job streams. Only MAX_UPLOAD_BYTES + 1 bytes are read, so an oversized upload is
+    a 413 without copying the whole spooled file into memory.
 
     Raises:
         HTTPException: 404 unknown course, 409 same transcript already in this
@@ -145,7 +148,7 @@ async def import_lecture(
     """
     get_or_404(session, Course, course_id)
 
-    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(
             http_status.HTTP_413_CONTENT_TOO_LARGE,
@@ -163,13 +166,13 @@ async def import_lecture(
 
 
 @router.get("/lectures/{lecture_id}", response_model=LectureDetail)
-def read_lecture(lecture_id: int, session: SessionDep) -> LectureDetail:
+def read_lecture(lecture_id: ItemId, session: SessionDep) -> LectureDetail:
     """Return one lecture with its transcript."""
     return to_detail(get_or_404(session, Lecture, lecture_id))
 
 
 @router.patch("/lectures/{lecture_id}", response_model=LecturePublic)
-def update_lecture(lecture_id: int, body: LectureUpdate, session: SessionDep) -> LecturePublic:
+def update_lecture(lecture_id: ItemId, body: LectureUpdate, session: SessionDep) -> LecturePublic:
     """Rename or re-date a lecture. The transcript cannot be edited."""
     lecture = get_or_404(session, Lecture, lecture_id)
 
@@ -182,7 +185,7 @@ def update_lecture(lecture_id: int, body: LectureUpdate, session: SessionDep) ->
 
 
 @router.delete("/lectures/{lecture_id}", status_code=http_status.HTTP_204_NO_CONTENT)
-def delete_lecture(lecture_id: int, session: SessionDep) -> Response:
+def delete_lecture(lecture_id: ItemId, session: SessionDep) -> Response:
     """Delete a lecture and its search index rows."""
     session.delete(get_or_404(session, Lecture, lecture_id))
     delete_lecture_index(session, lecture_id)

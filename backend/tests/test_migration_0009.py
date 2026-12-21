@@ -69,6 +69,6 @@ def test_0009_keeps_new_summaries_when_the_glossary_column_exists(tmp_path: Path
         _fill_at_0008(engine)
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE lecture_summary ADD COLUMN glossary JSON DEFAULT '[]'"))
-        upgrade_database(engine)
-        assert current_revision(engine) == head_revision()
+        migrate_to(engine, "0009")
+        assert current_revision(engine) == "0009"
         assert _count(engine, "lecture_summary") == 1

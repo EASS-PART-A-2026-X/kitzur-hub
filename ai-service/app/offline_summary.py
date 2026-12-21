@@ -1,8 +1,9 @@
 """The keyless offline models of the summary agents: Kitzur-shaped sections from the real request.
 
 Every section opens at a real ``segment_index`` of its chunk and is written from that chunk's own
-text, so ``AI_MODEL=test`` shows the full shape (what, why, how, example, flow, glossary) with no
-network. The streams set the typed request of each run in a context variable read here.
+text, so ``AI_MODEL=test`` shows the full shape (what, why, how, example, flow, glossary, admin,
+class Q&A, lecturer notes and self-check) with no network. The streams set the typed request of
+each run in a context variable read here.
 """
 
 import math
@@ -15,7 +16,10 @@ from kitzur_contracts.lecture_stream import (
 )
 from kitzur_contracts.lecture_summary import (
     ChunkSectionsDraft,
+    ClassQuestion,
     GlossaryTerm,
+    LecturerNoteGroup,
+    SelfCheckItem,
     SummaryExample,
     SummaryFlow,
     SummaryOverviewDraft,
@@ -24,6 +28,10 @@ from kitzur_contracts.lecture_summary import (
 from kitzur_contracts.limits import (
     GLOSSARY_TERM_MAX,
     GLOSSARY_TERMS_MAX,
+    NOTE_GROUP_ITEMS_MAX,
+    SELF_CHECK_ANSWER_MAX,
+    SELF_CHECK_MAX,
+    SUMMARY_ADMIN_MAX,
     SUMMARY_FLOW_STEPS_MAX,
     SUMMARY_FLOW_STEPS_MIN,
     SUMMARY_HOW_MAX,
@@ -79,7 +87,7 @@ def _section(number: int, group: list[TranscriptSegmentInput]) -> SummarySection
         flow = SummaryFlow(label=summary_prompts.OFFLINE_FLOW_LABEL, steps=steps)
     return SummarySectionDraft(
         title=summary_prompts.OFFLINE_SECTION_TITLE.format(number=number),
-        what=" ".join(lines)[:SUMMARY_WHAT_MAX],
+        what=lines[0][:SUMMARY_WHAT_MAX],
         why=summary_prompts.OFFLINE_WHY.format(timestamp=first.timestamp),
         how=lines[:OFFLINE_HOW_LINES][:SUMMARY_HOW_MAX],
         example=example,
@@ -100,17 +108,29 @@ def offline_summary(request: LectureSummaryRequest) -> ChunkSectionsDraft:
     """
     groups = _buckets(request.segments, min(OFFLINE_SUMMARY_SECTIONS, request.max_sections))
     sections = [_section(number, group) for number, group in enumerate(groups, start=1)]
-    return ChunkSectionsDraft(sections=sections)
+    first = request.segments[0]
+    question = ClassQuestion(
+        question=summary_prompts.OFFLINE_CLASS_QUESTION.format(timestamp=first.timestamp),
+        answer=segment_quote(first),
+    )
+    return ChunkSectionsDraft(
+        sections=sections,
+        admin=[summary_prompts.OFFLINE_ADMIN.format(timestamp=first.timestamp)],
+        class_qa=[question],
+        lecturer_notes=[summary_prompts.OFFLINE_NOTE.format(timestamp=first.timestamp)],
+    )
 
 
 def offline_overview(request: SummaryOverviewRequest) -> SummaryOverviewDraft:
-    """Write a demo overview and one glossary entry per section title.
+    """Write a demo overview, glossary, merged admin, grouped notes and self-check.
 
     Args:
         request: The overview request.
 
     Returns:
-        An overview naming the lecture, and a glossary of the section titles.
+        An overview naming the lecture, a glossary of the section titles, the chunks' admin
+        lines deduplicated in order, their notes under one heading, and one self-check pair
+        per section.
     """
     overview = summary_prompts.OFFLINE_OVERVIEW.format(
         title=request.lecture_title, count=len(request.sections)
@@ -122,7 +142,27 @@ def offline_overview(request: SummaryOverviewRequest) -> SummaryOverviewDraft:
         )
         for section in request.sections[:GLOSSARY_TERMS_MAX]
     ]
-    return SummaryOverviewDraft(overview=overview, glossary=glossary)
+    admin = list(dict.fromkeys(request.admin))[:SUMMARY_ADMIN_MAX]
+    notes = list(dict.fromkeys(request.lecturer_notes))[:NOTE_GROUP_ITEMS_MAX]
+    groups = (
+        [LecturerNoteGroup(heading=summary_prompts.OFFLINE_NOTES_HEADING, items=notes)]
+        if notes
+        else []
+    )
+    self_check = [
+        SelfCheckItem(
+            question=summary_prompts.OFFLINE_SELF_CHECK_QUESTION.format(title=section.title),
+            answer=section.what[:SELF_CHECK_ANSWER_MAX],
+        )
+        for section in request.sections[:SELF_CHECK_MAX]
+    ]
+    return SummaryOverviewDraft(
+        overview=overview,
+        glossary=glossary,
+        admin=admin,
+        lecturer_notes=groups,
+        self_check=self_check,
+    )
 
 
 def offline_summary_args(_messages: list[ModelMessage]) -> str:

@@ -33,7 +33,7 @@ Applies when editing `frontend/`. Root rules and Code standards in `../AGENTS.md
 
 - Component tests: Vitest + Testing Library, backend mocked with MSW (`tests/msw/server.ts`). Render
   through `tests/render.tsx` (Mantine test env, setup polyfills; let mocks tell uploaded files apart by content).
-- Run targeted tests while iterating (`npx vitest run tests/<file>`).
+- Run targeted tests while iterating (`scripts/test.sh frontend/tests/<file>` from the repo root).
 - End to end: Playwright (`frontend/e2e`) against a fresh real backend. Any visible state change adds
   a test in `e2e/ui-states.spec.ts`.
 - Look at every UI change in a real browser (desktop and phone width) once before finishing.

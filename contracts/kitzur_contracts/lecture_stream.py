@@ -14,12 +14,16 @@ from kitzur_contracts.lecture_analysis import (
     RadarHitDraft,
 )
 from kitzur_contracts.lecture_summary import (
+    AdminItem,
     CardSummarySection,
     ChunkSectionsDraft,
+    NoteItem,
     SummaryOverviewDraft,
     SummarySectionDraft,
 )
 from kitzur_contracts.limits import (
+    CHUNK_ADMIN_MAX,
+    CHUNK_NOTES_MAX,
     COURSE_NAME_MAX,
     LECTURE_CHUNK_SEGMENTS_MAX,
     LECTURE_TITLE_MAX,
@@ -29,6 +33,7 @@ from kitzur_contracts.limits import (
     RADAR_WINDOW_SEGMENTS_MAX,
     SEGMENT_TEXT_MAX,
     SEGMENT_TIME_MAX,
+    SUMMARY_CHUNK_MAX,
     SUMMARY_SECTIONS_MAX,
 )
 from kitzur_contracts.questions import AnswerType
@@ -121,6 +126,13 @@ class SummaryOverviewRequest(BaseModel):
     course_name: str = Field(min_length=1, max_length=COURSE_NAME_MAX)
     lecture_title: str = Field(min_length=1, max_length=LECTURE_TITLE_MAX)
     sections: list[SummarySectionDraft] = Field(min_length=1, max_length=SUMMARY_SECTIONS_MAX)
+    # Raw per-chunk lists; the overview call merges, dedupes and groups them.
+    admin: list[AdminItem] = Field(
+        default_factory=list, max_length=CHUNK_ADMIN_MAX * SUMMARY_CHUNK_MAX
+    )
+    lecturer_notes: list[NoteItem] = Field(
+        default_factory=list, max_length=CHUNK_NOTES_MAX * SUMMARY_CHUNK_MAX
+    )
 
 
 class SummaryOverviewResult(BaseModel):
