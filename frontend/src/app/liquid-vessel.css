@@ -101,9 +101,27 @@
   }
 }
 
+/* A chunk being written: the surface rolls up and down at its measured level. */
+@media (prefers-reduced-motion: no-preference) {
+  .kh-vessel[data-status="active"] .kh-liquid-roll {
+    animation: kh-wave-roll var(--kh-ll-roll) ease-in-out infinite;
+  }
+}
+
+@keyframes kh-wave-roll {
+  50% {
+    transform: translateY(var(--kh-ll-roll-rise));
+  }
+}
+
+/* Reduced motion: the waves hold still and a vessel being written fades slowly instead. */
 @media (prefers-reduced-motion: reduce) {
   .kh-liquid-wave-front,
   .kh-liquid-wave-back {
     animation: none;
+  }
+
+  .kh-vessel[data-status="active"] .kh-liquid-roll {
+    animation: kh-ll-pulse var(--kh-ll-pulse) ease-in-out infinite;
   }
 }

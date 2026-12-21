@@ -1,7 +1,10 @@
 /**
- * One liquid-wave vessel for a lecture summary chunk. A chunk being written holds a steady,
- * drifting level; the liquid rises to the top when the backend records the chunk as done.
+ * One liquid-wave vessel for a lecture summary chunk. A chunk being written holds its level while
+ * the surface rolls; the liquid rises to the top when the backend records the chunk as done.
  * Uses native SVG geometry transforms (no inline style props).
+ *
+ * Developer note: the roll sits on its own group because a CSS transform on `.kh-liquid-level`
+ * would replace that group's measured `transform` attribute.
  */
 import { IconCheck } from "@tabler/icons-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -117,10 +120,12 @@ export function LiquidVessel({ label, ariaLabel, status }: LiquidVesselProps) {
         </defs>
         <g clipPath={`url(#${clipId})`}>
           <g className="kh-liquid-level" transform={`translate(0 ${yOffset})`}>
-            <g transform={`translate(0 -${LIQUID_LOADER.WAVE_BACK_OFFSET})`}>
-              <path className="kh-liquid-wave-back" d={BACK_WAVE_PATH} />
+            <g className="kh-liquid-roll">
+              <g transform={`translate(0 -${LIQUID_LOADER.WAVE_BACK_OFFSET})`}>
+                <path className="kh-liquid-wave-back" d={BACK_WAVE_PATH} />
+              </g>
+              <path className="kh-liquid-wave-front" d={FRONT_WAVE_PATH} />
             </g>
-            <path className="kh-liquid-wave-front" d={FRONT_WAVE_PATH} />
           </g>
         </g>
       </svg>
