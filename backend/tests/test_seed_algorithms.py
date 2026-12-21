@@ -1,6 +1,7 @@
 """Stage 3.7: the seeded, fully synthetic Algorithms 1 demo course."""
 
 import json
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -11,8 +12,9 @@ from sqlmodel import Session
 
 from app.main import create_app
 from app.models.exam_template import ExamTemplateSpec
+from app.queue.settings import utcnow
 from app.search.retrieve import search_segments
-from app.seed import ALG_COURSE, ALG_LECTURES, seed
+from app.seed import ALG_COURSE, ALG_EXAM_IN_DAYS, ALG_LECTURES, seed
 from tests.template_helpers import SPEC, SPEC_TOTAL
 
 # The AI service's offline model returns the same demo template; the two copies must not drift.
@@ -48,7 +50,7 @@ def test_seed_adds_algorithms_next_to_eass_once(db_url: str) -> None:
     assert (courses[1]["name"], courses[1]["semester"], courses[1]["exam_date"]) == (
         ALG_COURSE.name,
         ALG_COURSE.semester,
-        "2027-02-15",
+        (utcnow().date() + timedelta(days=ALG_EXAM_IN_DAYS)).isoformat(),
     )
 
 

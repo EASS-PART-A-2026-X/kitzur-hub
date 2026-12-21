@@ -25,8 +25,21 @@ export default defineConfig({
     trace: "retain-on-failure",
     // Fail fast on missing/renamed selectors instead of hanging for the full 30s test timeout.
     actionTimeout: 10_000,
+    // Animations and smooth scrolls finish at once, so no assertion races a transition.
+    reducedMotion: "reduce",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        // Every host but this machine fails to resolve, so no test reaches the network (hard rule 6).
+        launchOptions: {
+          args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"],
+        },
+      },
+    },
+  ],
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : [

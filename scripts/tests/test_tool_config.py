@@ -13,6 +13,7 @@ import check_file_length
 ROOT = Path(__file__).resolve().parents[2]
 SERVICES = ("backend", "ai-service", "contracts")
 CI = ROOT / ".github" / "workflows" / "ci.yml"
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 CHECK_ALL = "scripts/check_all.sh"
 # Setup commands CI may run besides check_all.sh; anything else would be a second check list.
 CI_SETUP = frozenset({"uv sync --locked", "npm ci && npx playwright install --with-deps chromium"})
@@ -62,16 +63,28 @@ def test_ruff_version_matches_across_services() -> None:
 
 def test_ci_runs_only_check_all() -> None:
     """Every CI step is either setup or ``scripts/check_all.sh <section>``: one list of checks."""
-    runs = re.findall(r"^[ \t]*(?:-[ \t]*)?run:[ \t]*(\S.*)$", CI.read_text(), flags=re.MULTILINE)
-    assert runs
-    for command in runs:
-        assert command.startswith(CHECK_ALL) or command in CI_SETUP, command
+    for workflow in WORKFLOWS:
+        runs = re.findall(
+            r"^[ \t]*(?:-[ \t]*)?run:[ \t]*(\S.*)$", workflow.read_text(), flags=re.MULTILINE
+        )
+        assert runs, workflow.name
+        for command in runs:
+            assert command.startswith(CHECK_ALL) or command in CI_SETUP, command
 
 
 def test_ci_has_no_unpinned_tools() -> None:
     """``uvx``/``pipx run``/``npx pkg@latest`` fetch whatever is newest; tools come from locks."""
-    text = CI.read_text()
-    assert not re.search(r"\buvx\b|pipx run|pip install|@latest", text)
+    for workflow in WORKFLOWS:
+        assert not re.search(r"\buvx\b|pipx run|pip install|@latest", workflow.read_text())
+
+
+def test_node_version_is_one_number() -> None:
+    """CI reads ``frontend/.nvmrc``, and the Docker build uses the same Node major."""
+    want = (ROOT / "frontend" / ".nvmrc").read_text().strip()
+    assert "node-version-file: frontend/.nvmrc" in CI.read_text()
+    assert "node-version:" not in CI.read_text()
+    dockerfile = (ROOT / "frontend" / "Dockerfile").read_text()
+    assert re.findall(r"^FROM node:(\d+)", dockerfile, flags=re.MULTILINE) == [want]
 
 
 def test_generated_files_are_skipped_by_every_tool() -> None:
