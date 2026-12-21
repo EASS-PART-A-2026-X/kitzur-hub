@@ -3,7 +3,10 @@
 Agent-facing text costs context in every session, so this keeps it small, loaded on purpose and
 honest about what enforces it:
 
-- ``budget``: a file is over its line budget. HTML comments are free: Claude Code strips them.
+- ``budget``: a file is over its line or byte budget. HTML comments are free: Claude Code strips
+  them. Bytes matter as much as lines: one long line costs as many tokens as several short ones.
+- ``skill``: a skill has no ``description`` in its front matter (Claude Code would never load it on
+  demand), or a description longer than ``SKILL_DESCRIPTION_CHARS`` (every session pays for it).
 - ``shim``: a ``CLAUDE.md`` is anything but the one line ``@AGENTS.md``, or an ``AGENTS.md`` has
   no ``CLAUDE.md`` beside it (Claude Code would never load that folder's rules).
 - ``import``: an ``@path`` import outside the shims (it loads in every session, hiding size).
@@ -28,18 +31,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check_doc_refs
+from agent_budgets import (
+    AGENTS,
+    BUDGETS,
+    COMMENT,
+    model_bytes,
+    model_lines,
+    over_budget,
+    skill_problem,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
-AGENTS = "AGENTS.md"
 CLAUDE = "CLAUDE.md"
 SHIM = "@AGENTS.md"
 SETTINGS = Path(".claude/settings.json")
-# Line budgets, HTML comments excluded. Lower a budget when a file shrinks; raising one is the
-# owner's call (AGENTS.md hard rule 10).
-ROOT_BUDGET = 130
-FOLDER_BUDGET = 60
-COMMANDS = ".claude/commands/"
-BUDGETS = {COMMANDS: 40, ".claude/skills/": 300, ".claude/agents/": 150}
 # The root sections whose every numbered rule must name what enforces it.
 OWNED_SECTIONS = ("## Hard rules", "## Code standards")
 SECTION = "## "
@@ -47,7 +52,6 @@ RULE = re.compile(r"^\d+\. ")
 OWNER = re.compile(r"^\s*<!-- enforced-by: (.+?) -->\s*$")
 MANUAL = "manual:"
 PARTIAL = ";"
-COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 FENCE = re.compile(r"```.*?```", re.DOTALL)
 CODE_SPAN = re.compile(r"`[^`\n]*`")
 IMPORT = re.compile(r"(?:^|\s)@[\w.~-]*/?[\w.-]+\.md\b")
@@ -93,18 +97,6 @@ def agent_files(root: Path) -> list[str]:
         for p in out
         if p.rsplit("/", 1)[-1] in names or (p.startswith(dirs) and p.endswith(".md"))
     )
-
-
-def budget_for(rel: str) -> int:
-    """Return how many lines the model may see of the agent file at ``rel``."""
-    if rel == AGENTS:
-        return ROOT_BUDGET
-    return next((n for folder, n in BUDGETS.items() if rel.startswith(folder)), FOLDER_BUDGET)
-
-
-def model_lines(text: str) -> list[str]:
-    """Return the non-blank lines of ``text`` that the model sees (HTML comments removed)."""
-    return [line for line in COMMENT.sub("", text).splitlines() if line.strip()]
 
 
 def check_shims(root: Path, files: list[str]) -> list[Finding]:
@@ -220,11 +212,9 @@ def check_file(root: Path, rel: str, root_sentences: set[str]) -> list[Finding]:
         Findings.
     """
     text = (root / rel).read_text(encoding="utf-8")
-    found: list[Finding] = []
-    seen = len(model_lines(text))
-    if seen > budget_for(rel):
-        msg = f"{seen} lines > budget {budget_for(rel)}: move text to a rule, skill or check"
-        found.append(Finding(rel, "budget", msg))
+    found = [Finding(rel, "budget", message) for message in over_budget(rel, text)]
+    if problem := skill_problem(rel, text):
+        found.append(Finding(rel, "skill", problem))
     if not rel.endswith(CLAUDE):
         prose = CODE_SPAN.sub("", FENCE.sub("", COMMENT.sub("", text)))
         found += [
@@ -283,7 +273,8 @@ def main() -> int:
     partly = sum(PARTIAL in o and not o.startswith(MANUAL) for o in owners)
     rules = f"{len(owners) - manual - partly} enforced, {partly} partly, {manual} manual"
     size = len(model_lines(text))
-    print(f"agent-config: {size} always-loaded lines; rules: {rules}; {len(found)} findings")
+    loaded = f"{size} always-loaded lines ({model_bytes(text)} bytes)"
+    print(f"agent-config: {loaded}; rules: {rules}; {len(found)} findings")
     return 1 if found else 0
 
 

@@ -4,6 +4,8 @@ import { defineConfig } from "vite";
 
 /** Backend address used by the dev server proxy. Docker builds use nginx instead. */
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:8000";
+/** Path segment of installed packages, whose stack frames test output leaves out. */
+const DEPENDENCY_DIR = "/node_modules/";
 
 export default defineConfig({
   plugins: [react()],
@@ -24,5 +26,8 @@ export default defineConfig({
     setupFiles: ["./tests/setup.ts"],
     include: ["tests/**/*.test.{ts,tsx}"],
     css: false,
+    // Stack frames inside node_modules (Testing Library's waitFor, React internals) say nothing
+    // about the failing test and repeat for every failure; only the repository's own frames print.
+    onStackTrace: (_error, frame) => !frame.file.includes(DEPENDENCY_DIR),
   },
 });

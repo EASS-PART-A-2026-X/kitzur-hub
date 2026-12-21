@@ -18,7 +18,8 @@ Applies when editing `backend/`. Root rules and Code standards in `../AGENTS.md`
 8. Parsers: test heuristics on every real sample in `private/`, not only the one that motivated the rule.
 
 ## Tests and commands (from `backend/`)
-- pytest, one temporary SQLite file per test. Run targeted tests while iterating (`uv run pytest tests/test_<name>.py -k <case>`).
+- pytest, one temporary SQLite file per test. Run targeted tests while iterating
+  (`scripts/test.sh backend/tests/test_<name>.py -- -k <case>` from the repo root).
 ```bash
 uv sync                      # install
 uv run fastapi dev           # run on :8000
