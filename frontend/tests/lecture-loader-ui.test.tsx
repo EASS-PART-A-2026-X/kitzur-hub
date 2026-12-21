@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { JOB_EVENT_TYPE } from "../src/api/generated";
 import { LectureAnalysisLoader } from "../src/components/lecture/LectureAnalysisLoader";
 import { LOADER_STATUS } from "../src/config/constants";
+import { LANE_STATE } from "../src/config/loader";
 import type { JobProgress, JobStep } from "../src/hooks/useJobEvents";
 import { renderWithProviders } from "./render";
 
@@ -101,6 +102,34 @@ describe("LectureAnalysisLoader", () => {
     const [radar] = renderLanes(steps);
     expect(within(radar).getByText("רמז אחד למבחן · נבדקו: 1")).toBeInTheDocument();
     expect(screen.getByText("שלב אחד רץ")).toBeInTheDocument();
+  });
+
+  it("keeps every running lane moving, with the summary lane in the middle", () => {
+    const lanes = renderLanes(RUNNING_STEPS);
+    expect(lanes.map((lane) => within(lane).getAllByText(/./)[0].textContent)).toEqual([
+      "רדאר למבחן",
+      "סיכום",
+      "משימות",
+    ]);
+    for (const lane of lanes) {
+      expect(lane).toHaveAttribute("data-state", LANE_STATE.RUNNING);
+      expect(lane).toHaveClass("kh-lane-running");
+      expect(lane.querySelector(".kh-lane-trace")).not.toBeNull();
+    }
+    expect(lanes[0].querySelector(".kh-scope-arm")).not.toBeNull();
+  });
+
+  it("settles a finished lane that found nothing to a still row with its label", () => {
+    const steps: JobStep[] = [
+      ...RUNNING_STEPS,
+      { type: JOB_EVENT_TYPE.TASKS_EXTRACTED, candidates: 0, tasks: 0 },
+    ];
+    const [radar, , tasks] = renderLanes(steps);
+    expect(tasks).toHaveAttribute("data-state", LANE_STATE.SETTLED);
+    expect(tasks).not.toHaveClass("kh-lane-running");
+    expect(tasks.querySelector(".kh-lane-trace")).toBeNull();
+    expect(within(tasks).getByText("לא נמצאו משימות")).toBeInTheDocument();
+    expect(radar).toHaveClass("kh-lane-running");
   });
 
   it("never shows a streamed character count", () => {

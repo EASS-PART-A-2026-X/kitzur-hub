@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Query, status
+from fastapi import Depends, HTTPException, Path, Query, status
 from sqlmodel import Session
 
 from app import messages
@@ -15,7 +15,14 @@ SessionDep = Annotated[Session, Depends(get_session)]
 PAGE_SIZE_MAX = 100
 PAGE_SIZE_DEFAULT = 50
 Limit = Annotated[int, Query(ge=1, le=PAGE_SIZE_MAX)]
-Offset = Annotated[int, Query(ge=0)]
+# SQLite stores an integer in at most 8 bytes, and binding a larger Python int raises
+# OverflowError (a 500), so ids and offsets stop at the largest signed 64-bit integer.
+SQLITE_INT_MAX = 2**63 - 1
+Offset = Annotated[int, Query(ge=0, le=SQLITE_INT_MAX)]
+# A row id in a path: ids start at 1, so anything else is a 422 before the database is asked.
+ItemId = Annotated[int, Path(ge=1, le=SQLITE_INT_MAX)]
+# An optional row id filter in a query string, with the same bounds.
+ItemIdQuery = Annotated[int | None, Query(ge=1, le=SQLITE_INT_MAX)]
 
 
 def get_or_404[T](session: Session, model: type[T], item_id: int) -> T:

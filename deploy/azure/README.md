@@ -41,7 +41,8 @@ bash deploy/azure/setup-vm.sh kitzur-hub.<region>.cloudapp.azure.com
 The first build takes a few minutes. The script prints `BACKEND_ORIGIN` and `PROXY_SECRET`.
 
 Real AI answers: edit `.env` (`nano .env`), set
-`AI_MODEL=openrouter:z-ai/glm-5.3-flash` and `OPENROUTER_API_KEY=...`, then run the script again.
+`AI_MODEL=openrouter:meta/muse-ember-1.1` (the model the recorded evals passed on) and
+`OPENROUTER_API_KEY=...`, then run the script again.
 Set a credit limit on the OpenRouter key first, since the whole class uses it.
 
 Check: `curl https://kitzur-hub.<region>.cloudapp.azure.com/health` -> 200.

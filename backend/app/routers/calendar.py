@@ -5,7 +5,7 @@ from datetime import datetime, time
 from fastapi import APIRouter
 from sqlmodel import Session, col, select
 
-from app.deps import SessionDep, get_or_404
+from app.deps import ItemIdQuery, SessionDep, get_or_404
 from app.models.calendar import CalendarItem, CalendarItemKind
 from app.models.course import Course
 from app.models.task import Task
@@ -67,7 +67,7 @@ def _sort_key(item: CalendarItem) -> tuple[datetime, str]:
 
 
 @router.get("/calendar", response_model=list[CalendarItem], responses={404: {}})
-def list_calendar(session: SessionDep, course_id: int | None = None) -> list[CalendarItem]:
+def list_calendar(session: SessionDep, course_id: ItemIdQuery = None) -> list[CalendarItem]:
     """List dated tasks and exam dates, earliest first.
 
     Args:

@@ -28,11 +28,12 @@
 }
 
 .kh-lane {
+  position: relative;
   display: grid;
   grid-template-columns: var(--kh-lane-icon) var(--kh-lane-text) minmax(0, 1fr);
   align-items: center;
   gap: var(--kh-space-20);
-  padding-block: var(--kh-space-16);
+  padding: var(--kh-space-16) var(--kh-space-12);
   border-block-start: var(--kh-border-1) solid var(--kh-line);
 }
 
@@ -45,6 +46,7 @@
 }
 
 .kh-lane-icon {
+  position: relative;
   inline-size: var(--kh-lane-icon);
   block-size: var(--kh-lane-icon);
   display: grid;
@@ -75,6 +77,27 @@
   min-inline-size: 0;
 }
 
+/* A running lane waits for its result inside a gold border that travels around the row; a
+   settled lane has none. The base line stays visible so the dash reads as moving along it. */
+.kh-lane-trace {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.kh-lane-trace-path {
+  inline-size: 100%;
+  block-size: 100%;
+  rx: var(--kh-radius);
+  fill: none;
+  stroke: var(--kh-accent);
+  stroke-width: var(--kh-border-2);
+  stroke-dasharray: var(--kh-ll-trace-dash) var(--kh-ll-trace-gap);
+}
+
 .kh-lane-glyph {
   color: var(--kh-accent);
 }
@@ -101,6 +124,12 @@
 
 .kh-scope-beam-lead {
   fill: var(--kh-scope-beam);
+}
+
+.kh-scope-arm {
+  stroke: var(--kh-accent);
+  stroke-width: var(--kh-border-2);
+  vector-effect: non-scaling-stroke;
 }
 
 .kh-scope-beam-trail {
@@ -153,6 +182,7 @@
 .kh-vessels {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: var(--kh-space-10);
 }
 
@@ -178,12 +208,40 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .kh-scope-beam {
-    animation: kh-ll-spin 2.6s linear infinite;
+    animation: kh-ll-spin var(--kh-ll-sweep) linear infinite;
+  }
+
+  .kh-lane-trace-path {
+    animation: kh-ll-trace var(--kh-ll-trace-lap) linear infinite;
   }
 
   .kh-scope-blip,
   .kh-strip-hit {
     animation: kh-ll-appear 0.5s ease-out both;
+  }
+}
+
+/* Reduced motion: nothing turns; a running lane breathes with a slow fade instead. */
+@media (prefers-reduced-motion: reduce) {
+  .kh-lane-running .kh-lane-icon {
+    animation: kh-ll-pulse var(--kh-ll-pulse) ease-in-out infinite;
+  }
+
+  .kh-lane-trace-path {
+    stroke-dasharray: none;
+    animation: kh-ll-pulse var(--kh-ll-pulse) ease-in-out infinite;
+  }
+}
+
+@keyframes kh-ll-trace {
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+
+@keyframes kh-ll-pulse {
+  50% {
+    opacity: var(--kh-ll-pulse-low);
   }
 }
 

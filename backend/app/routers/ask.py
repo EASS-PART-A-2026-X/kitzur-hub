@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi import status as http_status
 
 from app import messages
-from app.deps import RequireAI, SessionDep, get_or_404
+from app.deps import ItemId, RequireAI, SessionDep, get_or_404
 from app.job_payloads import AskLectureInput, JobPublic, job_public
 from app.models.course import Course
 from app.models.job import AskLectureCreate, JobKind
@@ -28,7 +28,7 @@ router = APIRouter(tags=["ask"])
     },
 )
 def ask_course(
-    course_id: int,
+    course_id: ItemId,
     body: AskLectureCreate,
     session: SessionDep,
     require_ai: RequireAI,

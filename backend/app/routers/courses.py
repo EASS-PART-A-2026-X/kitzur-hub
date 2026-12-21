@@ -11,7 +11,7 @@ from fastapi import status as http_status
 from sqlalchemy import case, func
 from sqlmodel import Session, col, select
 
-from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
+from app.deps import PAGE_SIZE_DEFAULT, ItemId, Limit, Offset, SessionDep, get_or_404
 from app.models.course import Course, CourseCreate, CoursePublic, CourseUpdate
 from app.models.lecture import Lecture
 from app.models.task import Task, TaskStatus
@@ -93,13 +93,13 @@ def create_course(body: CourseCreate, session: SessionDep) -> Course:
 
 
 @router.get("/{course_id}", response_model=CoursePublic)
-def read_course(course_id: int, session: SessionDep) -> CoursePublic:
+def read_course(course_id: ItemId, session: SessionDep) -> CoursePublic:
     """Return one course."""
     return with_counts(session, [get_or_404(session, Course, course_id)])[0]
 
 
 @router.patch("/{course_id}", response_model=CoursePublic)
-def update_course(course_id: int, body: CourseUpdate, session: SessionDep) -> Course:
+def update_course(course_id: ItemId, body: CourseUpdate, session: SessionDep) -> Course:
     """Apply only the fields present in the body."""
     course = get_or_404(session, Course, course_id)
 
@@ -113,7 +113,7 @@ def update_course(course_id: int, body: CourseUpdate, session: SessionDep) -> Co
 
 
 @router.delete("/{course_id}", status_code=http_status.HTTP_204_NO_CONTENT)
-def delete_course(course_id: int, session: SessionDep) -> Response:
+def delete_course(course_id: ItemId, session: SessionDep) -> Response:
     """Delete a course together with its lectures, tasks and search index rows."""
     session.delete(get_or_404(session, Course, course_id))
     delete_course_index(session, course_id)

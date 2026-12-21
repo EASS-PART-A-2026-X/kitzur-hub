@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter
 from fastapi import status as http_status
 
-from app.deps import SessionDep, get_or_404
+from app.deps import ItemId, SessionDep, get_or_404
 from app.grading import Graded, grade
 from app.grading_errors import GradingProblemBody
 from app.models.attempt import (
@@ -61,7 +61,7 @@ def store(session: SessionDep, attempt: Attempt, graded: Graded) -> AttemptResul
     status_code=http_status.HTTP_201_CREATED,
     responses=GRADING_RESPONSES,
 )
-def answer_question(question_id: int, body: AttemptCreate, session: SessionDep) -> AttemptResult:
+def answer_question(question_id: ItemId, body: AttemptCreate, session: SessionDep) -> AttemptResult:
     """Grade and store the choice and final answers, then reveal every part's key.
 
     Rubric parts earn 0 until their ticks are saved with ``PATCH /attempts/{id}/rubric``.
@@ -90,7 +90,9 @@ def answer_question(question_id: int, body: AttemptCreate, session: SessionDep) 
     response_model=AttemptResult,
     responses=GRADING_RESPONSES,
 )
-def tick_rubric(attempt_id: int, body: AttemptRubricUpdate, session: SessionDep) -> AttemptResult:
+def tick_rubric(
+    attempt_id: ItemId, body: AttemptRubricUpdate, session: SessionDep
+) -> AttemptResult:
     """Save the rubric items the student ticked after reading the solution, and regrade.
 
     Raises:
