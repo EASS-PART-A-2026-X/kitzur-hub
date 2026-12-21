@@ -93,8 +93,10 @@ for path in "${PATHS[@]}"; do
 done
 # One run per runner and folder, in a stable order, with all of its paths.
 while read -r runner dir; do
-  mapfile -t rels < <(awk -v r="$runner" -v d="$dir" '$1 == r && $2 == d { print $3 }' "$GROUPS_FILE")
-  run_group "$runner" "$dir" "${rels[@]}"
+  # A read loop, not mapfile: macOS ships bash 3.2, which has no mapfile.
+  rels=()
+  while read -r rel; do rels+=("$rel"); done < <(awk -v r="$runner" -v d="$dir" '$1 == r && $2 == d { print $3 }' "$GROUPS_FILE")
+  run_group "$runner" "$dir" "${rels[@]}" </dev/null
 done < <(awk '{ print $1, $2 }' "$GROUPS_FILE" | sort -u)
 rm -f "$GROUPS_FILE"
 exit "$FAILED"
