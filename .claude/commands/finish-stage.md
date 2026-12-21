@@ -15,5 +15,5 @@ Finish stage $ARGUMENTS. Report only failures in detail.
    previous stage's branch while it is unmerged, else `main`; title starts with `[MAIN] - `).
 7. Wait for `gh pr checks <pr> --watch`. If a check fails, fix it, rerun step 1 and push again;
    never report the PR while a check is red or pending. A local pass is no proof of a flake fix: name
-   the root cause, add a unit test that fails on the old code, and let the e2e flake guard repeat the spec.
+   the root cause and add a unit test that fails on the old code.
 8. Reply with: what was done, how, what to understand, what was not verified, and the PR link.

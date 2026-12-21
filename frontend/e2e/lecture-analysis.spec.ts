@@ -38,8 +38,8 @@ async function openAlgorithmsLecture(page: Page, title: RegExp) {
 }
 
 /**
- * Import Lecture 2 into a new course and open it, so every run (the flake guard repeats this spec
- * on one database) starts from an unanalyzed lecture.
+ * Import Lecture 2 into a new course and open it, so the test starts from an unanalyzed lecture
+ * even on a stack where an earlier run (E2E_BASE_URL) already analyzed the seeded one.
  *
  * @param page Playwright page.
  */

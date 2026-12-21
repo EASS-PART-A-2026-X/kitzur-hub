@@ -80,9 +80,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-        with:
-          # Full history, so the e2e flake guard finds origin/main and repeats the changed specs.
-          fetch-depth: 0
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
