@@ -30,7 +30,7 @@ Read the folder `AGENTS.md` only for services you touch.
 1. Clean, minimal code. No filler comments, no speculative abstractions, no unused exports or props.
    <!-- enforced-by: manual: judgment, checked in /review -->
 2. No em dashes anywhere (code, comments, docs, commit messages). Use a colon, comma or hyphen.
-   <!-- enforced-by: scripts/check_no_em_dash.py, scripts/hooks/commit-msg -->
+   <!-- enforced-by: scripts/check_no_em_dash.py, scripts/hooks/commit-msg, scripts/check_pr.py -->
 3. Every function, method, component and module has a short docstring (Google style in Python,
    JSDoc in TypeScript). Ruff rule set `D` enforces it in Python.
    <!-- enforced-by: backend/pyproject.toml; manual: Ruff D covers Python, JSDoc in TypeScript is not checked -->
@@ -39,7 +39,7 @@ Read the folder `AGENTS.md` only for services you touch.
 5. Anything not already in `docs/decisions.md` or `docs/plan.md` must be asked to the owner (Gitam) before implementing.
    <!-- enforced-by: manual: judgment -->
 6. Tests never call a paid API or the network.
-   <!-- enforced-by: ai-service/tests/conftest.py; manual: it forces AI_MODEL=test, nothing blocks a socket -->
+   <!-- enforced-by: ai-service/tests/conftest.py, backend/pyproject.toml, frontend/playwright.config.ts; manual: Playwright's `request` fixture is not blocked -->
 7. Never commit secrets, real course PDFs or `.db` files. A real transcript is committed only after
    `backend/scripts/anonymize_transcript.py` (speaker roles, names in text, contact details).
    Raw files and the names list stay in `private/` (gitignored).
@@ -50,7 +50,7 @@ Read the folder `AGENTS.md` only for services you touch.
 9. No AI attribution anywhere in Git: no co-author lines, session links or "generated with" footers in
    commits or PRs. The `commit-msg` hook rejects them (enable once per clone:
    `git config core.hooksPath scripts/hooks`).
-   <!-- enforced-by: scripts/hooks/commit-msg; manual: PR text is not checked -->
+   <!-- enforced-by: scripts/hooks/commit-msg, scripts/check_pr.py -->
 10. Standards belong to the owner. An agent never relaxes, narrows or reinterprets a rule in this
     file, a lint config, a Biome plugin, a check script or the suppression budget, and never declares
     an exception on its own ("local unions may stay literals", "tests are exempt", "this cast is
@@ -58,7 +58,7 @@ Read the folder `AGENTS.md` only for services you touch.
     the options. Until he answers, the code follows the rule. Edits to gate files, to these Hard rules
     or the Code standards, and every new suppression go through the owner's permission prompt (the
     PreToolUse hook in `.claude/hooks/guard_tool_use.py` asks).
-    <!-- enforced-by: .claude/hooks/guard_tool_use.py -->
+    <!-- enforced-by: .claude/hooks/guard_tool_use.py; manual: scripts/check_pr.py lists changed gate files on the PR, it does not fail -->
 11. "Done" means `scripts/check_all.sh` passed, run exactly as written (plus `scripts/check_all.sh e2e`
     when `frontend/` changed). A different command (`tsc -p`, one test file, `uvx ...`) is not a
     check. The stage summary quotes the script's last line.
@@ -131,7 +131,7 @@ Code that breaks one of these is not done, even when tests pass.
 ## Commands
 - Whole stack: `AI_MODEL=test docker compose up --build --wait` (http://localhost:8501, API on :8000).
 - All CI checks (quiet on pass locally; `VERBOSE=1` for full output): `scripts/check_all.sh`
-  (about 25 s), one section with `scripts/check_all.sh backend|ai-service|contracts|frontend|repo|e2e`,
+  (about 25 s), one section with `scripts/check_all.sh backend|ai-service|contracts|frontend|repo|e2e|pr`,
   or `scripts/check_all.sh fast` (scoped lint, types and repo checks; run by Stop and pre-commit hooks).
 - Helpers: `scripts/worktree_setup.sh` (wired in `orca.yaml`), `scripts/sync_api.sh`, `scripts/visual_check.sh`.
 - Lookups (short output, use before grep or reading big files): `scripts/where.sh <name>` (definition

@@ -47,36 +47,6 @@
   color: var(--kh-accent);
 }
 
-/* Topic map. */
-.kh-sum-toc {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.kh-sum-toc-item {
-  display: flex;
-  gap: var(--kh-space-12);
-  inline-size: 100%;
-  padding: var(--kh-space-6) var(--kh-space-8);
-  border-radius: var(--kh-radius);
-  color: inherit;
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-
-.kh-sum-toc-item:hover {
-  background: var(--kh-accent-soft);
-}
-
-.kh-sum-toc-time {
-  flex: none;
-  min-inline-size: var(--kh-space-48);
-  color: var(--kh-muted);
-  font-size: var(--kh-font-14);
-  font-variant-numeric: tabular-nums;
-}
-
 /* Topic cards. */
 .kh-sum-cards {
   list-style: none;

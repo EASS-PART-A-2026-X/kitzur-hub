@@ -8,6 +8,7 @@ import { AnswerTypeValues } from "../../api/generated";
 import type { AnswerType, Lecture, PracticeSummary } from "../../api/types";
 import { PRACTICE_COUNTS } from "../../config/constants";
 import type { GeneratePracticeRequest } from "../../hooks/useGeneratePractice";
+import { revealOnMount } from "../../lib/motion";
 import { PracticeSummaryLine } from "./PracticeSummaryLine";
 
 /** Select value for "every lecture of the course". */
@@ -84,7 +85,8 @@ export function ExerciseBuilder({
       )}
 
       {expanded && (
-        <section className="kh-builder-step">
+        // Opened on mount, the first step is where the page already is: only a click reveals it.
+        <section className="kh-builder-step" ref={initiallyExpanded ? undefined : revealOnMount}>
           {fixedLectureId === undefined && (
             <Select
               label={t("practice.builder.stepLecture")}
@@ -117,7 +119,7 @@ export function ExerciseBuilder({
       )}
 
       {expanded && types.length > 0 && (
-        <section className="kh-builder-step">
+        <section className="kh-builder-step" ref={revealOnMount}>
           <Text fw={600} className="kh-builder-question">
             {t("practice.builder.stepCount")}
           </Text>
@@ -138,7 +140,7 @@ export function ExerciseBuilder({
       )}
 
       {expanded && types.length > 0 && count !== null && (
-        <section className="kh-builder-step">
+        <section className="kh-builder-step" ref={revealOnMount}>
           <Button
             size="lg"
             className="kh-self-start"

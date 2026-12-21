@@ -26,6 +26,9 @@ export default defineConfig({
     setupFiles: ["./tests/setup.ts"],
     include: ["tests/**/*.test.{ts,tsx}"],
     css: false,
+    // One fixed zone for date tests, the one users and e2e run in: CI machines run in UTC and
+    // laptops in Israel, so a day-boundary test could pass on one and fail on the other.
+    env: { TZ: "Asia/Jerusalem" },
     // Stack frames inside node_modules (Testing Library's waitFor, React internals) say nothing
     // about the failing test and repeat for every failure; only the repository's own frames print.
     onStackTrace: (_error, frame) => !frame.file.includes(DEPENDENCY_DIR),

@@ -89,3 +89,10 @@ Each guard below was removed once to confirm that a test fails without it. The t
 | Claude Code hooks: wrong check commands are blocked, a gate or standard edit asks the owner, the edited file is linted, and a turn cannot end on failing fast checks (`.claude/hooks/`) | `test_guard_tool_use.py`; the pre-commit hook exits 1 on a failing fast check |
 | Agent instruction files stay small and honest: line budgets, `CLAUDE.md` shims beside every `AGENTS.md`, no `@` imports, no root rule copied into a folder file, and every Hard rule and Code standard names what enforces it (`scripts/check_agent_config.py`; deleting an `enforced-by` line was tried) | `scripts/tests/test_check_agent_config.py` |
 | A commit message with an em dash is rejected (`scripts/hooks/commit-msg`; a message with one was tried) | manual: `sh scripts/hooks/commit-msg <file>` exits 1 |
+| A changed e2e spec runs 10 times in CI too, and a missing base fails instead of skipping (`check_all.sh` `e2e`, `fetch-depth: 0`) | the PR #65 topic map spec failed 2 of 10 runs on the old code |
+| Seed deadlines are relative to the seed date (`backend/app/seed.py` `demo_tasks`, `ALG_EXAM_IN_DAYS`) | `test_seed_algorithms.py` (`test_seed_adds_algorithms_next_to_eass_once`) |
+| Unit tests run in Israel time on any machine (`vite.config.ts` `test.env.TZ`) | a probe asserting the Israeli offset failed under `TZ=UTC` without it and passed with it |
+| No test reaches the network: pytest-socket in the three Python projects, a localhost-only resolver in Playwright | a probe test opening `example.com` failed with `SocketBlockedError`; `page.goto` to it failed as a name that does not resolve |
+| Shell writes to gate files ask the owner; `commit -n` and hooks-path changes are blocked (`.claude/hooks/guard_tool_use.py`) | `test_guard_tool_use.py` (the new cases failed before the change) |
+| Commit messages, PR title and body; changed gate files listed in the job summary, not failed (`scripts/check_pr.py`, `.github/workflows/pr.yml`) | `test_check_pr.py` |
+| CI and Docker use the Node major in `frontend/.nvmrc` | `test_tool_config.py` (`test_node_version_is_one_number`) |

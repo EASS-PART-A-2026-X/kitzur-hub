@@ -59,7 +59,7 @@ describe("LectureSummaryView", () => {
 
   it("lists one topic map item per section and scrolls to its card on click", async () => {
     const summary = renderSummary(FULL);
-    const map = within(summary).getByRole("region", { name: "מפת נושאים" });
+    const map = within(summary).getByRole("navigation", { name: "מפת נושאים" });
     const items = within(map).getAllByRole("button");
     expect(items).toHaveLength(BASE.sections.length);
     const card = document.getElementById("kh-sum-s2");

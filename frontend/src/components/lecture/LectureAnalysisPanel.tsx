@@ -63,7 +63,9 @@ export function LectureAnalysisPanel({
               onJump={onJump}
             />
             {summary !== null ? (
-              <LectureSummaryView summary={summary} onJump={onJump} />
+              // A new summary remounts the view, so its scroll-spy targets start over instead of
+              // pointing at the replaced cards.
+              <LectureSummaryView key={summary.updated_at} summary={summary} onJump={onJump} />
             ) : (
               !running && <SummaryFormatNote onAnalyze={onAnalyze} starting={starting} />
             )}

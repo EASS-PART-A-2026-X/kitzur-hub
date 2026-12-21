@@ -1,45 +1,55 @@
 /**
- * Table of contents for a lecture summary: each topic's time and title, linked to its card.
+ * The summary's sticky topic map: each topic's number, time and title, the topic on screen
+ * highlighted, and a jump to any topic.
  */
-import { UnstyledButton } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import type { SummarySection } from "../../../api/types";
 import { formatClock } from "../../../lib/format";
+import { sectionKey } from "../../../lib/lectureAnalysis";
 import { dirOf } from "../../../lib/text";
-import { SummaryPanel } from "./SummaryPanel";
-import { summarySectionId } from "./sectionId";
 
-/**
- * Scroll a topic card into view.
- *
- * @param number The card's 1-based number.
- */
-function scrollToSection(number: number) {
-  document.getElementById(summarySectionId(number))?.scrollIntoView({ block: "start" });
+interface SummaryTopicMapProps {
+  sections: SummarySection[];
+  /** Index of the topic the user is reading now. */
+  active: number;
+  /** Scroll to a topic. */
+  onSelect: (index: number) => void;
 }
 
 /**
- * Topic map; buttons instead of hash links so the app's URL stays untouched.
+ * A numbered topic list with a highlight on the current topic; buttons instead of hash links so
+ * the app's URL stays untouched.
  *
- * @param props The summary sections in lecture order.
- * @returns The map.
+ * @param props The topics, the current index and the select handler.
+ * @returns The topic map navigation.
  */
-export function SummaryTopicMap({ sections }: { sections: SummarySection[] }) {
+export function SummaryTopicMap({ sections, active, onSelect }: SummaryTopicMapProps) {
   const { t } = useTranslation();
   return (
-    <SummaryPanel title={t("lectureAnalysis.topicMap")}>
-      <ol className="kh-sum-toc">
+    <nav className="kh-topic-map" aria-label={t("lectureAnalysis.topicMap")}>
+      <p className="kh-topic-map-title">{t("lectureAnalysis.topicMap")}</p>
+      <ol className="kh-topic-map-list">
         {sections.map((section, index) => (
-          <li key={`${section.segment_index}-${section.title}`}>
-            <UnstyledButton className="kh-sum-toc-item" onClick={() => scrollToSection(index + 1)}>
-              <span className="kh-sum-toc-time" dir="ltr">
+          <li key={sectionKey(section)}>
+            <button
+              type="button"
+              className="kh-topic-map-item"
+              aria-current={index === active ? "location" : undefined}
+              onClick={() => onSelect(index)}
+            >
+              <span className="kh-topic-map-mark kh-figures" aria-hidden>
+                {index + 1}
+              </span>
+              <span className="kh-topic-map-name" dir={dirOf(section.title)}>
+                {section.title}
+              </span>
+              <span className="kh-topic-map-time kh-figures" dir="ltr">
                 {formatClock(section.start_sec)}
               </span>
-              <span dir={dirOf(section.title)}>{section.title}</span>
-            </UnstyledButton>
+            </button>
           </li>
         ))}
       </ol>
-    </SummaryPanel>
+    </nav>
   );
 }

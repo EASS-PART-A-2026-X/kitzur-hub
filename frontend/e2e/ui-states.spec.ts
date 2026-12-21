@@ -190,7 +190,7 @@ test("a summary lists open topics and jumps to a marked block", async ({ page })
   await side.getByRole("link", { name: "הרצאות", exact: true }).click();
   await page.getByRole("link", { name: /שיעור 1: תכנות דינמי/ }).click();
   const summary = page.getByRole("region", { name: "סיכום ההרצאה" });
-  const map = summary.getByRole("region", { name: "מפת נושאים" });
+  const map = summary.getByRole("navigation", { name: "מפת נושאים" });
   await expect(map.getByRole("button")).toHaveCount(await summary.locator(".kh-sum-card").count());
   await summary
     .getByRole("button", { name: /מעבר לתמלול/ })
@@ -371,19 +371,17 @@ test("a course that does not exist shows the not-found page instead of a retry",
 /** A phone screen, narrower than the calendar rail's fold point. */
 const PHONE = { width: 390, height: 844 };
 
-test("home is the Control Center: course cards over a centered calendar", async ({ page }) => {
+test("home is the Control Center: course cards over a right-aligned calendar", async ({ page }) => {
   await page.setViewportSize(WIDE_SCREEN);
   await page.goto("/");
   await expect(page).toHaveURL("/");
   const cards = page.getByRole("region", { name: "הקורסים שלי" });
   await expect(cards.getByRole("link").first()).toHaveCSS("border-radius", /^[1-9]/);
   const calendar = await page.getByRole("region", { name: "לוח שנה ומשימות" }).boundingBox();
-  const main = await page.getByRole("main").boundingBox();
-  if (!calendar || !main) throw new Error("layout boxes missing");
-  // Centered: the space on both sides of the calendar differs by at most a pixel.
-  const start = calendar.x - main.x;
-  const end = main.x + main.width - (calendar.x + calendar.width);
-  expect(Math.abs(start - end)).toBeLessThanOrEqual(1);
+  const grid = await cards.boundingBox();
+  if (!calendar || !grid) throw new Error("layout boxes missing");
+  // RTL start edge: the calendar's right edge lines up with the course cards above it.
+  expect(Math.abs(calendar.x + calendar.width - (grid.x + grid.width))).toBeLessThanOrEqual(1);
 });
 
 test("on a phone the course calendar starts folded and opens below the page", async ({ page }) => {

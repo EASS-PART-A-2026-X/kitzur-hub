@@ -61,3 +61,48 @@ def test_non_guarded_agents_and_lessons_edits_are_free() -> None:
         "new_string": "x",
     }
     assert decide("Edit", lessons_edit) == (0, "")
+
+
+def test_hook_bypasses_are_blocked() -> None:
+    """Skipping hooks with ``commit -n`` or a new hooks path is blocked, like ``--no-verify``."""
+    for command in (
+        "git commit -n -m x",
+        "git commit -anm x",
+        "git -c core.hooksPath=/dev/null commit -m x",
+        "git config core.hooksPath /tmp/none",
+        "git config --unset core.hooksPath",
+    ):
+        assert decide("Bash", {"command": command})[0] == BLOCKED, command
+
+
+def test_hook_setup_and_plain_commits_pass() -> None:
+    """The documented hooks setup and ordinary commits stay allowed."""
+    for command in (
+        "git config core.hooksPath scripts/hooks",
+        "git config --get core.hooksPath",
+        "git commit -m 'fix the -n flag'",
+        "git commit --no-edit",
+    ):
+        assert decide("Bash", {"command": command}) == (0, ""), command
+
+
+def test_shell_write_to_gate_file_asks_owner() -> None:
+    """A redirect, in-place edit, copy or script write to a gate file asks, as an Edit does."""
+    for command in (
+        "sed -i '' s/a/b/ frontend/biome.json",
+        "echo x >> scripts/check_all.sh",
+        "cp /tmp/ci.yml .github/workflows/ci.yml",
+        "python3 -c \"open('backend/pyproject.toml', 'w')\"",
+        "git checkout main -- .claude/hooks/guard_tool_use.py",
+    ):
+        assert decide("Bash", {"command": command}) == (0, ASK), command
+
+
+def test_reading_gate_files_is_free() -> None:
+    """Reading or diffing a gate file, even with a stderr redirect, needs no prompt."""
+    for command in (
+        "cat frontend/biome.json",
+        "grep -n rules frontend/biome.json 2>/dev/null",
+        "git diff scripts/check_all.sh",
+    ):
+        assert decide("Bash", {"command": command}) == (0, ""), command

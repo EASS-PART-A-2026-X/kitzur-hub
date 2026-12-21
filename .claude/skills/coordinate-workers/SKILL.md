@@ -34,6 +34,7 @@ JSON (`--analyze 1` fills a lecture first; `--capture viewport` or `--clip <css>
 inspect screenshots in a fresh subagent so PNGs stay out of coordinator context.
 
 ## Stacked PRs
+PR size is a goal, not a gate: one feature, about 400 non-test lines, 20 files, stacks <= 2.
 Claim the stage in the tracker first and verify `git status` before staging. Merge stacked PRs
 oldest first with merge commits (`gh pr merge <branch> --merge --delete-branch`); check that a
 stacked PR's base is still open before merging (retarget to `main` if not), and merge `main` down

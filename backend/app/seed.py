@@ -1,7 +1,7 @@
 """Idempotent demo data for a fresh database: the EASS course and the Algorithms 1 demo."""
 
 import json
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from kitzur_contracts.enums import ExamTerm
@@ -49,22 +49,17 @@ DEMO_COURSE = CourseCreate(
     semester="2027A",
 )
 
-DEMO_TASKS = [
-    TaskCreate(title="EX1: Backend", kind=TaskKind.HOMEWORK, due_at=datetime(2026, 11, 9, 23, 59)),
-    TaskCreate(
-        title="EX2: Frontend + backend",
-        kind=TaskKind.HOMEWORK,
-        due_at=datetime(2026, 11, 30, 23, 59),
-    ),
-    TaskCreate(
-        title="EX3: Complete product", kind=TaskKind.PROJECT, due_at=datetime(2027, 1, 11, 23, 59)
-    ),
-    TaskCreate(
-        title="Open-source evidence: 3 merged PRs",
-        kind=TaskKind.OTHER,
-        due_at=datetime(2027, 1, 11, 23, 59),
-    ),
-]
+# Demo deadlines are days from the seed date, not fixed dates: with fixed dates every e2e test
+# that needs an upcoming task or exam starts failing on its own once that date passes.
+DEMO_DUE_TIME = time(23, 59)
+DEMO_TASKS = (
+    ("EX1: Backend", TaskKind.HOMEWORK, -42),
+    ("EX2: Frontend + backend", TaskKind.HOMEWORK, -21),
+    ("EX3: Complete product", TaskKind.PROJECT, 21),
+    ("Open-source evidence: 3 merged PRs", TaskKind.OTHER, 21),
+)
+# The Algorithms 1 exam is after every demo deadline, as in a real semester.
+ALG_EXAM_IN_DAYS = 56
 
 
 # A fully synthetic Algorithms 1 course: lectures, one past exam and its confirmed template, so
@@ -74,7 +69,6 @@ ALG_COURSE = CourseCreate(
     name="אלגוריתמים 1 (דמו)",
     code="ALG-101",
     semester="2026B",
-    exam_date=date(2027, 2, 15),
 )
 ALG_LECTURES = (
     "alg-lecture-01.transcript.md",
@@ -88,6 +82,25 @@ ALG_TEMPLATE = ALG_DIR / "alg-template.json"
 # A ready analysis of Lecture 1 only, so the radar shows at once and Lectures 2 and 3 stay
 # for a live "Analyze" click.
 ALG_ANALYSIS = ALG_DIR / "alg-lecture-01.analysis.json"
+
+
+def demo_tasks(today: date) -> list[TaskCreate]:
+    """Build the EASS demo tasks with deadlines counted from a given day.
+
+    Args:
+        today: The seed date.
+
+    Returns:
+        The tasks, due at the end of their day.
+    """
+    return [
+        TaskCreate(
+            title=title,
+            kind=kind,
+            due_at=datetime.combine(today + timedelta(days=days), DEMO_DUE_TIME),
+        )
+        for title, kind, days in DEMO_TASKS
+    ]
 
 
 class SeedDataInvalid(RuntimeError):
@@ -123,7 +136,7 @@ def _seed_eass(session: Session) -> None:
         lecture_id = None if index is None else lectures[index - 1].id
         body = QuestionCreate.model_validate({**item, "lecture_id": lecture_id})
         session.add(build_question(session, course.id, body))
-    for task in DEMO_TASKS:
+    for task in demo_tasks(utcnow().date()):
         session.add(Task.model_validate(task, update={"course_id": course.id}))
 
 
@@ -177,7 +190,8 @@ def _seed_algorithms(session: Session) -> None:
     Args:
         session: Open session; the caller commits.
     """
-    course = Course.model_validate(ALG_COURSE)
+    exam_date = utcnow().date() + timedelta(days=ALG_EXAM_IN_DAYS)
+    course = Course.model_validate(ALG_COURSE, update={"exam_date": exam_date})
     session.add(course)
     session.flush()  # assigns course.id for the rows below
     course_id = saved_id(course.id, "course")

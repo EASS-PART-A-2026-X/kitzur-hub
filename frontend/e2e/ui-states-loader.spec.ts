@@ -76,6 +76,8 @@ function animationOf(element: Element, pseudo: string | null): string {
 }
 
 test("running loader lanes keep moving and a lane that found nothing settles", async ({ page }) => {
+  // The suite runs with reduced motion; this test checks the full motion, so it turns it back on.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const lanes = await runningLoader(page);
   await expect(lanes).toHaveCount(3);
   const [radar, summary, tasks] = [lanes.nth(0), lanes.nth(1), lanes.nth(2)];

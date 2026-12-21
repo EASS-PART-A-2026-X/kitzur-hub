@@ -2,14 +2,20 @@
 /**
  * Lecture analysis against the real offline stack (backend + AI_MODEL=test + Vite) on the seeded
  * Algorithms 1 demo course: the pre-analyzed Lecture 1 opens on its summary and radar and jumps
- * into the transcript; the unanalyzed Lecture 2 opens on its transcript and is analyzed live.
+ * into the transcript; a fresh copy of Lecture 2 in its own course is analyzed live.
  */
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 /** The offline analysis runs three AI stages; give it room on a slow machine. */
 const ANALYSIS_TIMEOUT_MS = 60_000;
+/** The seeded Algorithms 1 Lecture 2 transcript, which the demo course leaves unanalyzed. */
+const LECTURE_2 = new URL(
+  "../../backend/app/seed_data/algorithms1/alg-lecture-02.transcript.md",
+  import.meta.url,
+);
 
 /**
  * Open one lecture of the seeded Algorithms 1 course from its lectures page.
@@ -29,6 +35,32 @@ async function openAlgorithmsLecture(page: Page, title: RegExp) {
     .getByRole("link", { name: title })
     .click();
   await expect(page).toHaveURL(/\/courses\/\d+\/lectures\/\d+$/);
+}
+
+/**
+ * Import Lecture 2 into a new course and open it, so the test starts from an unanalyzed lecture
+ * even on a stack where an earlier run (E2E_BASE_URL) already analyzed the seeded one.
+ *
+ * @param page Playwright page.
+ */
+async function openFreshLecture(page: Page) {
+  const course = await page.request.post("/api/courses", {
+    data: { name: `ניתוח חי ${Date.now()}`, code: "LIVE", semester: "2027A" },
+  });
+  const { id: courseId } = await course.json();
+  const lecture = await page.request.post(`/api/courses/${courseId}/lectures/import`, {
+    multipart: {
+      file: {
+        name: "alg-lecture-02.transcript.md",
+        mimeType: "text/markdown",
+        buffer: readFileSync(LECTURE_2),
+      },
+    },
+  });
+  expect(lecture.ok()).toBe(true);
+  const { id: lectureId } = await lecture.json();
+  await page.setViewportSize(DESKTOP);
+  await page.goto(`/courses/${courseId}/lectures/${lectureId}`);
 }
 
 /**
@@ -56,7 +88,7 @@ test("an analyzed lecture opens on its summary and previews a quote before openi
     "true",
   );
   const summary = page.getByRole("region", { name: "סיכום ההרצאה" });
-  await summary.getByRole("region", { name: "מפת נושאים" }).getByRole("button").nth(1).click();
+  await summary.getByRole("navigation", { name: "מפת נושאים" }).getByRole("button").nth(1).click();
   await expect(page.locator("#kh-sum-s2")).toBeInViewport();
   await expect(summary.getByRole("region", { name: "מונחים" })).toBeVisible();
   const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
@@ -77,7 +109,7 @@ test("an analyzed lecture opens on its summary and previews a quote before openi
 });
 
 test("an unanalyzed lecture defaults to summary CTA and is analyzed live", async ({ page }) => {
-  await openAlgorithmsLecture(page, /שיעור 2: גרפים/);
+  await openFreshLecture(page);
   await expect(page.getByRole("tab", { name: /סיכום ההרצאה/ })).toHaveAttribute(
     "aria-selected",
     "true",

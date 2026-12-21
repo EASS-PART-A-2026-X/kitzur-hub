@@ -9,7 +9,6 @@
 .kh-cal[data-variant="wide"] {
   inline-size: 100%;
   max-inline-size: var(--kh-cal-wide-max);
-  margin-inline: auto;
 }
 
 .kh-cal-title {

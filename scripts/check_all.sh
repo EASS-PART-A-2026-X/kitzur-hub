@@ -5,6 +5,7 @@
 #   scripts/check_all.sh              every section (what /finish-stage requires)
 #   scripts/check_all.sh fast         scoped lint, types and repo scripts (Stop and pre-commit hooks)
 #   scripts/check_all.sh backend      one section: backend | ai-service | contracts | frontend | repo | e2e
+#   scripts/check_all.sh pr           commit messages; in CI also PR title and body, and gate files listed
 #   scripts/check_all.sh drills       failure drills on a throwaway Compose stack (not part of "all")
 #
 # Local runs stay quiet on pass (one line per step) and print full output on failure.
@@ -110,8 +111,28 @@ backend() {
     bash -c 'uv run python -m scripts.export_openapi && git diff --exit-code ../frontend/openapi.json'
 }
 
+node_modules_stale() {
+  # npm writes node_modules/.package-lock.json on install; an older copy means the lock changed
+  # since (a pull or a merge), and checks would run against packages CI does not use.
+  local installed="$ROOT/frontend/node_modules/.package-lock.json"
+  [[ ! -f "$installed" || "$ROOT/frontend/package-lock.json" -nt "$installed" ]]
+}
+
+warn_node_version() {
+  # CI and the Docker image use the Node major in frontend/.nvmrc; another one locally can pass
+  # here and fail there, so say so (a warning: switching Node is the owner's call).
+  local want have
+  want="$(<"$ROOT/frontend/.nvmrc")"
+  have="$(node --version 2>/dev/null)"
+  have="${have#v}"
+  [[ "${have%%.*}" == "$want" ]] || printf 'WARN  frontend: Node %s here, CI uses %s (frontend/.nvmrc)\n' "$have" "$want"
+}
+
 frontend() {
-  [[ -n "${CI:-}" ]] && step frontend "npm ci" npm ci
+  [[ -n "${CI:-}" ]] || warn_node_version
+  if [[ -n "${CI:-}" ]] || node_modules_stale; then
+    step frontend "npm ci" npm ci
+  fi
   step frontend "lint (biome check)" npm run lint
   step frontend "typecheck (tsc -b)" npm run typecheck
   [[ "$MODE" == fast ]] && return
@@ -145,6 +166,12 @@ repo() {
 e2e() {
   # Real browser against a fresh backend; AI_MODEL=test so no paid model is called (hard rule 6).
   step frontend "e2e (playwright)" env AI_MODEL=test npm run e2e
+}
+
+pr() {
+  # Commit messages since origin/main; in CI (.github/workflows/pr.yml) also the PR title, body
+  # and a list of changed gate files. Standard library only, so no uv sync is needed.
+  step . "commit messages and PR title" python3 scripts/check_pr.py
 }
 
 drills() {
@@ -240,6 +267,7 @@ case "$MODE" in
   frontend) frontend ;;
   repo) repo ;;
   e2e) e2e ;;
+  pr) pr ;;
   drills) drills ;;
   *) echo "unknown section: $MODE" >&2; exit 2 ;;
 esac

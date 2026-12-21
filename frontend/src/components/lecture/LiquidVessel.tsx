@@ -9,6 +9,7 @@
 import { IconCheck } from "@tabler/icons-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { ICON_SIZE, LIQUID_LOADER, LOADER_STATUS, type LoaderStatus } from "../../config/constants";
+import { prefersReducedMotion } from "../../lib/motion";
 
 /** Two-period seamless wave path (width 200, period 100) for infinite horizontal drift. */
 const FRONT_WAVE_PATH = "M 0 8 Q 25 1 50 8 T 100 8 T 150 8 T 200 8 L 200 140 L 0 140 Z";
@@ -18,8 +19,6 @@ const BACK_WAVE_PATH = "M 0 10 Q 25 16 50 10 T 100 10 T 150 10 T 200 10 L 200 14
 const LEVEL_SMOOTHING_MS = 260;
 /** Fill gap below which the level snaps to its target, so the rAF loop stops instead of crawling forever. */
 const LEVEL_SNAP_EPSILON = 0.0005;
-/** Media query for users who asked the system to minimize motion. */
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 /** Wave travel span: from fully hidden below the vessel to fully covering it, with crest margin on both ends. */
 const LEVEL_SPAN = LIQUID_LOADER.VIEW + 2 * LIQUID_LOADER.WAVE_Y_EXTRA;
 
@@ -30,7 +29,7 @@ const LEVEL_SPAN = LIQUID_LOADER.VIEW + 2 * LIQUID_LOADER.WAVE_Y_EXTRA;
  */
 function shouldSnapLevel(): boolean {
   if (typeof requestAnimationFrame === "undefined") return true;
-  return typeof window.matchMedia === "function" && window.matchMedia(REDUCED_MOTION_QUERY).matches;
+  return prefersReducedMotion();
 }
 
 /**

@@ -1,7 +1,7 @@
 /**
  * Facts about a lecture's saved analysis.
  */
-import type { LectureAnalysis } from "../api/types";
+import type { LectureAnalysis, SummarySection } from "../api/types";
 
 /**
  * Whether the lecture has any saved analysis output.
@@ -19,4 +19,14 @@ export function hasAnalysis(analysis: LectureAnalysis): boolean {
     analysis.card_count > 0 ||
     (analysis.tasks ?? []).length > 0
   );
+}
+
+/**
+ * A summary topic's React key: its segment and title, unique within one summary.
+ *
+ * @param section The summary topic.
+ * @returns The key, such as `12-Binary search`.
+ */
+export function sectionKey(section: SummarySection): string {
+  return `${section.segment_index}-${section.title}`;
 }
