@@ -1,7 +1,9 @@
 """PreToolUse hook: stop wrong commands, and send standard-relaxing edits to the owner.
 
 - Bash: a hand-picked check command that differs from CI (``tsc -p``, bare ``npx tsc``, ``uvx``)
-  or a bypass (``--no-verify``) is blocked with the right command to use instead.
+  or a bypass (``--no-verify``, ``commit -n``, a changed ``core.hooksPath``) is blocked with the
+  right command to use instead. A shell write to a gate file (redirect, ``sed -i``, ``cp``) asks,
+  as an Edit would. CI's ``owner-approved-gates`` label check catches what this heuristic misses.
 - Edit/Write: a change that relaxes a standard (lint config, plugin, suppression budget, the
   Hard rules and Code standards in AGENTS.md, this hook's settings) or adds a suppression
   comment is not decided by the agent: the hook answers "ask", so the owner approves it in the
@@ -13,6 +15,10 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+
+from gates import AGENTS, GUARDED_FILES, GUARDED_SECTIONS, SECTION
+
 BLOCK = 2
 BASH = "Bash"
 WRONG_COMMANDS = (
@@ -20,16 +26,23 @@ WRONG_COMMANDS = (
     (re.compile(r"\buvx\b"), "Use the locked tool: `uv run <tool>` inside the service folder."),
     (re.compile(r"--no-verify\b"), "Hooks are project rules; fix the failure instead."),
     (re.compile(r"\bbiome\s+\S*\s*--(?:skip|only)\b"), "Run every rule: `npm run lint`."),
+    (
+        re.compile(
+            r"core\.hooksPath(?:=|\s+(?!scripts/hooks\b)\S)|--unset\b[^;&|]*core\.hooksPath"
+        ),
+        "The hooks path stays `scripts/hooks`.",
+    ),
 )
-GUARDED_FILES = re.compile(
-    r"(?:^|/)(?:pyproject\.toml|ruff\.toml|biome\.json|tsconfig[\w.]*\.json)$"
-    r"|\.grit$|(?:^|/)scripts/check_\w+\.(?:py|sh)$"
-    r"|(?:^|/)(?:scripts/hooks|\.claude/hooks|\.github/workflows)/|(?:^|/)\.claude/settings[\w.]*\.json$"
+# Shell writes: an in-place edit, a copy, move or delete, a git restore, or a script that writes.
+SHELL_WRITE = re.compile(
+    r"\b(?:sed|perl|ruby)\b[^;&|]*\s-i|(?:^|[\s;&|(])(?:tee|cp|mv|rm|ln|install|truncate|dd)\s"
+    r"|\bgit\s+(?:checkout|restore|apply|am|mv|rm)\b|\bwrite_text\b|\bopen\("
 )
-AGENTS = "AGENTS.md"
-# The AGENTS.md sections that hold standards; the rest (lessons, commands) may change freely.
-GUARDED_SECTIONS = ("## Hard rules", "## Code standards")
-SECTION = "\n## "
+REDIRECT_TARGET = re.compile(r">>?\s*([^\s;&|)]+)")
+PATH_WORD = re.compile(r"[\w./-]+")
+# `git commit -n` skips the hooks; matched with quoted text removed, so a message with "-n" passes.
+COMMIT_NO_HOOKS = re.compile(r"\bgit\s+commit\b[^;&|]*\s-(?!-)[a-zA-Z]*n[a-zA-Z]*(?=\s|$)")
+QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 SUPPRESSION = re.compile(
     r"noqa|biome-ignore|@ts-(?:ignore|expect-error|nocheck)|type:\s*ignore|standards: allow"
 )
@@ -53,6 +66,21 @@ def ask(reason: str) -> int:
     }
     print(json.dumps(decision))
     return 0
+
+
+def shell_writes_gate(command: str) -> bool:
+    """Return True when a shell command looks like it writes a gate file.
+
+    Args:
+        command: The Bash command.
+
+    Returns:
+        Whether the owner must approve, as for an Edit of the same file.
+    """
+    if any(GUARDED_FILES.search(target) for target in REDIRECT_TARGET.findall(command)):
+        return True
+    words = PATH_WORD.findall(command)
+    return bool(SHELL_WRITE.search(command)) and any(GUARDED_FILES.search(w) for w in words)
 
 
 def touches_standards(path: str, data: dict[str, str]) -> bool:
@@ -94,6 +122,11 @@ def main() -> int:
                     f"Blocked `{command}`: {advice} Or run scripts/check_all.sh.", file=sys.stderr
                 )
                 return BLOCK
+        if COMMIT_NO_HOOKS.search(QUOTED.sub("", command)):
+            print(f"Blocked `{command}`: `-n` skips the hooks; fix the failure.", file=sys.stderr)
+            return BLOCK
+        if shell_writes_gate(command):
+            return ask("This command writes a gate file. Changing it needs the owner's OK.")
         return 0
     path = data.get("file_path", "")
     added = data.get("new_string", "") + data.get("content", "")

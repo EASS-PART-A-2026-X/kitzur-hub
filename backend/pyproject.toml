@@ -17,6 +17,8 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
+    "pytest-socket>=0.8.1",
+    "pytest-timeout>=2.4.0",
     "pytest-xdist>=3.9.0",
     "ruff>=0.17.7",
 ]
@@ -28,7 +30,10 @@ entrypoint = "app.main:app"
 pythonpath = ["."]
 testpaths = ["tests"]
 filterwarnings = ["error"]
-addopts = ["-n", "auto"]
+# No test reaches the network (hard rule 6): sockets are off except the local ones asyncio
+# uses. A test that hangs fails after a minute instead of stalling CI.
+addopts = ["-n", "auto", "--disable-socket", "--allow-unix-socket"]
+timeout = 60
 
 [tool.ruff]
 line-length = 100

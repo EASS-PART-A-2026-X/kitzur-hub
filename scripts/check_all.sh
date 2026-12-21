@@ -5,6 +5,7 @@
 #   scripts/check_all.sh              every section (what /finish-stage requires)
 #   scripts/check_all.sh fast         scoped lint, types and repo scripts (Stop and pre-commit hooks)
 #   scripts/check_all.sh backend      one section: backend | ai-service | contracts | frontend | repo | e2e
+#   scripts/check_all.sh pr           commit messages; in CI also PR title, body and gate label
 #   scripts/check_all.sh drills       failure drills on a throwaway Compose stack (not part of "all")
 #
 # Local runs stay quiet on pass (one line per step) and print full output on failure.
@@ -96,8 +97,28 @@ backend() {
     bash -c 'uv run python -m scripts.export_openapi && git diff --exit-code ../frontend/openapi.json'
 }
 
+node_modules_stale() {
+  # npm writes node_modules/.package-lock.json on install; an older copy means the lock changed
+  # since (a pull or a merge), and checks would run against packages CI does not use.
+  local installed="$ROOT/frontend/node_modules/.package-lock.json"
+  [[ ! -f "$installed" || "$ROOT/frontend/package-lock.json" -nt "$installed" ]]
+}
+
+warn_node_version() {
+  # CI and the Docker image use the Node major in frontend/.nvmrc; another one locally can pass
+  # here and fail there, so say so (a warning: switching Node is the owner's call).
+  local want have
+  want="$(<"$ROOT/frontend/.nvmrc")"
+  have="$(node --version 2>/dev/null)"
+  have="${have#v}"
+  [[ "${have%%.*}" == "$want" ]] || printf 'WARN  frontend: Node %s here, CI uses %s (frontend/.nvmrc)\n' "$have" "$want"
+}
+
 frontend() {
-  [[ -n "${CI:-}" ]] && step frontend "npm ci" npm ci
+  [[ -n "${CI:-}" ]] || warn_node_version
+  if [[ -n "${CI:-}" ]] || node_modules_stale; then
+    step frontend "npm ci" npm ci
+  fi
   step frontend "lint (biome check)" npm run lint
   step frontend "typecheck (tsc -b)" npm run typecheck
   [[ "$MODE" == fast ]] && return
@@ -133,9 +154,13 @@ e2e() {
   step frontend "e2e (playwright)" env AI_MODEL=test npm run e2e
   # A new or changed spec that passes once can still hang on timing and fail on the slower CI
   # runner (docs/lessons.md, 2026-12-20), so locally each one must also pass E2E_REPEAT runs in a
-  # row on the same database. CI checks out one commit, finds no base, and skips this step.
+  # row on the same database. CI checks out full history (fetch-depth: 0) so it runs there too; a
+  # missing base in CI is a failure, never a silent skip.
   local base spec specs=()
-  base="$(git -C "$ROOT" merge-base HEAD origin/main 2>/dev/null)" || return 0
+  if ! base="$(git -C "$ROOT" merge-base HEAD origin/main 2>/dev/null)"; then
+    [[ -n "${CI:-}" ]] && FAILED+=("frontend: e2e flake guard found no origin/main (CI needs fetch-depth: 0)")
+    return 0
+  fi
   while IFS= read -r spec; do
     specs+=("$spec")
   done < <({
@@ -145,6 +170,12 @@ e2e() {
   ((${#specs[@]})) || return 0
   step frontend "changed e2e specs x${E2E_REPEAT} (flake guard)" \
     env AI_MODEL=test npx playwright test "${specs[@]}" --repeat-each="$E2E_REPEAT"
+}
+
+pr() {
+  # Commit messages since origin/main; in CI (.github/workflows/pr.yml) also the PR title, body
+  # and the owner's label on gate changes. Standard library only, so no uv sync is needed.
+  step . "commit messages, PR title and gate label" python3 scripts/check_pr.py
 }
 
 drills() {
@@ -240,6 +271,7 @@ case "$MODE" in
   frontend) frontend ;;
   repo) repo ;;
   e2e) e2e ;;
+  pr) pr ;;
   drills) drills ;;
   *) echo "unknown section: $MODE" >&2; exit 2 ;;
 esac

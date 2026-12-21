@@ -1,12 +1,5 @@
 #!/bin/sh
 # Reject AI attribution (hard rule 9) and em dashes (hard rule 2) in commit messages. Enable once per clone:
 #   git config core.hooksPath scripts/hooks
-if grep -Eiq 'co-authored-by:.*(claude|anthropic|openai|copilot|cursor)|generated with \[?(claude|chatgpt|cursor|copilot)|claude-session|noreply@anthropic\.com' "$1"; then
-  echo "commit-msg: remove the AI attribution line from the commit message (see AGENTS.md)." >&2
-  exit 1
-fi
-# The em dash is written as octal UTF-8 bytes so this file passes its own repo check.
-if grep -q "$(printf '\342\200\224')" "$1"; then
-  echo "commit-msg: replace the em dash with a colon, comma or hyphen (AGENTS.md hard rule 2)." >&2
-  exit 1
-fi
+# The patterns live in scripts/gates.py, shared with the CI pull request check.
+exec python3 "$(git rev-parse --show-toplevel)/scripts/check_pr.py" --message-file "$1"

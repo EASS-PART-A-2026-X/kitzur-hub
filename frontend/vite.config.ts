@@ -24,5 +24,8 @@ export default defineConfig({
     setupFiles: ["./tests/setup.ts"],
     include: ["tests/**/*.test.{ts,tsx}"],
     css: false,
+    // One fixed zone for date tests, the one users and e2e run in: CI machines run in UTC and
+    // laptops in Israel, so a day-boundary test could pass on one and fail on the other.
+    env: { TZ: "Asia/Jerusalem" },
   },
 });

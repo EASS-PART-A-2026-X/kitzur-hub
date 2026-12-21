@@ -1,0 +1,31 @@
+# Pull request rules a local hook can skip (AGENTS.md hard rules 2, 9 and 10): commit messages, the
+# title prefix, the body, and the owner's label on gate changes. Its own workflow so a title,
+# body or label change reruns only this job, not the whole of ci.yml.
+name: pr
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+concurrency:
+  group: pr-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # Full history: commit messages and gate changes are read from the merge base.
+          fetch-depth: 0
+      # PR text goes through the environment, never into the script, so it cannot inject commands.
+      - run: scripts/check_all.sh pr
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BASE: ${{ github.base_ref }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
