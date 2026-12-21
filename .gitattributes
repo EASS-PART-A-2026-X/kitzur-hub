@@ -1,0 +1,11 @@
+# Generated, locked and recorded files. "-diff" makes `git diff` and `git show` print one
+# "Binary files differ" line for them, so a review (by a person or an agent) reads the code that
+# changed instead of hundreds of KB of regenerated JSON; `git diff --text` still shows them.
+# "linguist-generated" collapses them in GitHub pull requests. Drift checks are unaffected:
+# `git diff --exit-code` still fails when such a file changed.
+frontend/openapi.json -diff linguist-generated
+frontend/src/api/schema.d.ts -diff linguist-generated
+frontend/src/api/generated.ts linguist-generated
+frontend/package-lock.json -diff linguist-generated
+*/uv.lock -diff linguist-generated
+evals/recordings/** -diff linguist-generated

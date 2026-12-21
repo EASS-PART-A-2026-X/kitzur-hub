@@ -10,7 +10,7 @@ from fastapi import status as http_status
 from sqlmodel import col, select
 
 from app import messages
-from app.deps import SessionDep, get_or_404
+from app.deps import ItemId, SessionDep, get_or_404
 from app.mock_exams.grading import apply_results, grade_question
 from app.models.attempt import PartAnswer, with_ticks
 from app.models.common import saved_id
@@ -50,7 +50,7 @@ def _unknown_question(exam_id: int, question_id: int) -> HTTPException:
     response_model=MockExamAttemptDetail,
     responses={http_status.HTTP_404_NOT_FOUND: {}},
 )
-def start_attempt(exam_id: int, session: SessionDep, clock: ClockDep) -> MockExamAttemptDetail:
+def start_attempt(exam_id: ItemId, session: SessionDep, clock: ClockDep) -> MockExamAttemptDetail:
     """Start an attempt: the server records when it began, and the exam comes back without keys."""
     exam, public = read_exam(session, exam_id)
     attempt = MockExamAttempt(mock_exam_id=exam_id, started_at=clock(), max_points=exam.cap_points)
@@ -65,7 +65,7 @@ def start_attempt(exam_id: int, session: SessionDep, clock: ClockDep) -> MockExa
     response_model=list[MockExamAttemptSummary],
     responses={http_status.HTTP_404_NOT_FOUND: {}},
 )
-def list_attempts(exam_id: int, session: SessionDep) -> list[MockExamAttemptSummary]:
+def list_attempts(exam_id: ItemId, session: SessionDep) -> list[MockExamAttemptSummary]:
     """List a mock exam's attempts newest first."""
     get_or_404(session, MockExam, exam_id)
     attempts = session.exec(
@@ -81,7 +81,7 @@ def list_attempts(exam_id: int, session: SessionDep) -> list[MockExamAttemptSumm
     response_model=MockExamAttemptDetail,
     responses={http_status.HTTP_404_NOT_FOUND: {}},
 )
-def read_attempt(attempt_id: int, session: SessionDep) -> MockExamAttemptDetail:
+def read_attempt(attempt_id: ItemId, session: SessionDep) -> MockExamAttemptDetail:
     """Return an attempt; its results, with every key, only once it is submitted."""
     return _detail(session, get_or_404(session, MockExamAttempt, attempt_id))
 
@@ -96,7 +96,7 @@ def read_attempt(attempt_id: int, session: SessionDep) -> MockExamAttemptDetail:
     },
 )
 def submit_attempt(
-    attempt_id: int, body: MockExamSubmitBody, session: SessionDep, clock: ClockDep
+    attempt_id: ItemId, body: MockExamSubmitBody, session: SessionDep, clock: ClockDep
 ) -> MockExamAttemptDetail:
     """Grade every question, cap the total, and reveal every key.
 
@@ -141,7 +141,7 @@ def submit_attempt(
     },
 )
 def tick_rubric(
-    attempt_id: int, body: MockExamRubricBody, session: SessionDep
+    attempt_id: ItemId, body: MockExamRubricBody, session: SessionDep
 ) -> MockExamAttemptDetail:
     """Save one question's ticked rubric items, regrade it and recompute the scores.
 

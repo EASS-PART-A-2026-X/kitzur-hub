@@ -12,7 +12,7 @@ from sqlalchemy.sql.elements import Label
 from sqlmodel import Session, col, select
 
 from app import messages
-from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, RequireAI, SessionDep, get_or_404
+from app.deps import PAGE_SIZE_DEFAULT, ItemId, Limit, Offset, RequireAI, SessionDep, get_or_404
 from app.job_payloads import GeneratePracticeInput, GeneratePracticeJobPublic
 from app.models.attempt import Attempt
 from app.models.common import saved_id
@@ -87,7 +87,7 @@ def stimuli_of(session: Session, questions: Sequence[Question]) -> dict[int, lis
     response_model=QuestionDetail,
     status_code=http_status.HTTP_201_CREATED,
 )
-def create_question(course_id: int, body: QuestionCreate, session: SessionDep) -> QuestionDetail:
+def create_question(course_id: ItemId, body: QuestionCreate, session: SessionDep) -> QuestionDetail:
     """Add a question to a course, optionally linked to one of its lectures."""
     get_or_404(session, Course, course_id)
     question = build_question(session, course_id, body)
@@ -99,7 +99,7 @@ def create_question(course_id: int, body: QuestionCreate, session: SessionDep) -
 
 @router.get("/courses/{course_id}/questions", response_model=list[QuestionDetail])
 def list_questions(
-    course_id: int,
+    course_id: ItemId,
     session: SessionDep,
     lecture_id: int | None = None,
     answer_type: AnswerType | None = None,
@@ -117,7 +117,7 @@ def list_questions(
 
 @router.get("/courses/{course_id}/practice", response_model=list[QuestionPublic])
 def practice_session(
-    course_id: int,
+    course_id: ItemId,
     session: SessionDep,
     count: PracticeCount = PRACTICE_COUNT_DEFAULT,
     lecture_id: int | None = None,
@@ -153,7 +153,7 @@ def practice_session(
     },
 )
 def generate_practice(
-    course_id: int,
+    course_id: ItemId,
     body: GeneratePracticeCreate,
     session: SessionDep,
     require_ai: RequireAI,
@@ -203,7 +203,7 @@ def generate_practice(
 
 
 @router.get("/courses/{course_id}/practice/summary", response_model=PracticeSummary)
-def practice_summary(course_id: int, session: SessionDep) -> PracticeSummary:
+def practice_summary(course_id: ItemId, session: SessionDep) -> PracticeSummary:
     """Totals over every attempt in a course."""
     get_or_404(session, Course, course_id)
     questions = session.exec(
@@ -228,7 +228,7 @@ def practice_summary(course_id: int, session: SessionDep) -> PracticeSummary:
 
 
 @router.get("/questions/{question_id}", response_model=QuestionDetail)
-def read_question(question_id: int, session: SessionDep) -> QuestionDetail:
+def read_question(question_id: ItemId, session: SessionDep) -> QuestionDetail:
     """Return one question with its keys."""
     question = get_or_404(session, Question, question_id)
     count = session.exec(
@@ -238,7 +238,7 @@ def read_question(question_id: int, session: SessionDep) -> QuestionDetail:
 
 
 @router.delete("/questions/{question_id}", status_code=http_status.HTTP_204_NO_CONTENT)
-def delete_question(question_id: int, session: SessionDep) -> Response:
+def delete_question(question_id: ItemId, session: SessionDep) -> Response:
     """Delete a question and its attempts; questions sharing its stimuli get copies of them."""
     question = get_or_404(session, Question, question_id)
     detach_dependents(session, question)

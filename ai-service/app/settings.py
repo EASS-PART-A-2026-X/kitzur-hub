@@ -150,12 +150,6 @@ class Settings(BaseSettings):
         cleaned = (raw or "").strip()
         return resolve_model_name(cleaned) if cleaned else ""
 
-    def resolved_exam_model(self) -> str:
-        """Return the model for mock exam agents, staying offline whenever ``ai_model`` is."""
-        if self.ai_model == OFFLINE_MODEL:
-            return OFFLINE_MODEL
-        return self.exam_ai_model or self.ai_model
-
 
 @cache
 def get_settings() -> Settings:

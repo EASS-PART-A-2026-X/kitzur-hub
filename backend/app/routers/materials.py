@@ -11,7 +11,7 @@ from kitzur_contracts.limits import EXAM_YEAR_MAX, EXAM_YEAR_MIN, FILENAME_MAX
 from sqlmodel import col, select
 
 from app import messages
-from app.deps import PAGE_SIZE_DEFAULT, Limit, Offset, SessionDep, get_or_404
+from app.deps import PAGE_SIZE_DEFAULT, ItemId, Limit, Offset, SessionDep, get_or_404
 from app.errors import DuplicateMaterial
 from app.materials import (
     MaterialError,
@@ -76,7 +76,7 @@ def to_public(material: Material) -> MaterialPublic:
     },
 )
 async def upload_material(
-    course_id: int,
+    course_id: ItemId,
     file: UploadFile,
     kind: Annotated[MaterialKind, Form()],
     session: SessionDep,
@@ -141,7 +141,7 @@ async def upload_material(
 
 @router.get("/courses/{course_id}/materials", response_model=list[MaterialPublic])
 def list_materials(
-    course_id: int,
+    course_id: ItemId,
     session: SessionDep,
     kind: MaterialKind | None = None,
     limit: Limit = PAGE_SIZE_DEFAULT,
@@ -157,7 +157,7 @@ def list_materials(
 
 
 @router.get("/materials/{material_id}", response_model=MaterialDetail)
-def read_material(material_id: int, session: SessionDep) -> MaterialDetail:
+def read_material(material_id: ItemId, session: SessionDep) -> MaterialDetail:
     """Return one material with its extracted text."""
     material = get_or_404(session, Material, material_id)
     return MaterialDetail.model_validate(material, update={"char_count": len(material.text)})
@@ -168,7 +168,9 @@ def read_material(material_id: int, session: SessionDep) -> MaterialDetail:
     response_model=MaterialPublic,
     responses={http_status.HTTP_422_UNPROCESSABLE_CONTENT: {}},
 )
-def update_material(material_id: int, body: MaterialUpdate, session: SessionDep) -> MaterialPublic:
+def update_material(
+    material_id: ItemId, body: MaterialUpdate, session: SessionDep
+) -> MaterialPublic:
     """Change the kind, display name or exam date. The extracted text cannot be edited.
 
     Turning a past exam into a syllabus clears its exam year and term.
@@ -189,7 +191,7 @@ def update_material(material_id: int, body: MaterialUpdate, session: SessionDep)
 
 
 @router.delete("/materials/{material_id}", status_code=http_status.HTTP_204_NO_CONTENT)
-def delete_material(material_id: int, session: SessionDep) -> Response:
+def delete_material(material_id: ItemId, session: SessionDep) -> Response:
     """Delete a material."""
     session.delete(get_or_404(session, Material, material_id))
     session.commit()

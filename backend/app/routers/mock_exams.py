@@ -7,7 +7,7 @@ from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from app import messages
-from app.deps import RequireAI, SessionDep, get_or_404
+from app.deps import ItemId, RequireAI, SessionDep, get_or_404
 from app.job_payloads import GenerateMockExamInput, JobPublic, job_public
 from app.mock_exams.practice import practice_copy
 from app.models.common import saved_id
@@ -71,7 +71,7 @@ def read_exam(session: Session, exam_id: int) -> tuple[MockExam, MockExamPublic]
     },
 )
 def generate_mock_exam(
-    course_id: int,
+    course_id: ItemId,
     session: SessionDep,
     require_ai: RequireAI,
     engine: EngineDep,
@@ -111,7 +111,7 @@ def generate_mock_exam(
 
 
 @router.get("/courses/{course_id}/mock-exams", response_model=list[MockExamSummary])
-def list_mock_exams(course_id: int, session: SessionDep) -> list[MockExamSummary]:
+def list_mock_exams(course_id: ItemId, session: SessionDep) -> list[MockExamSummary]:
     """List a course's mock exams newest first, with their attempt history in numbers."""
     get_or_404(session, Course, course_id)
     exams = session.exec(
@@ -172,7 +172,7 @@ def list_mock_exams(course_id: int, session: SessionDep) -> list[MockExamSummary
     response_model=MockExamPublic,
     responses={http_status.HTTP_404_NOT_FOUND: {}},
 )
-def read_mock_exam(exam_id: int, session: SessionDep) -> MockExamPublic:
+def read_mock_exam(exam_id: ItemId, session: SessionDep) -> MockExamPublic:
     """Return a mock exam as shown while taking it: no key, solution or rubric."""
     return read_exam(session, exam_id)[1]
 
@@ -182,7 +182,7 @@ def read_mock_exam(exam_id: int, session: SessionDep) -> MockExamPublic:
     status_code=http_status.HTTP_204_NO_CONTENT,
     responses={http_status.HTTP_404_NOT_FOUND: {}},
 )
-def delete_mock_exam(exam_id: int, session: SessionDep) -> Response:
+def delete_mock_exam(exam_id: ItemId, session: SessionDep) -> Response:
     """Delete a mock exam with its questions and attempts."""
     session.delete(get_or_404(session, MockExam, exam_id))
     session.commit()
@@ -196,7 +196,7 @@ def delete_mock_exam(exam_id: int, session: SessionDep) -> Response:
     responses={http_status.HTTP_404_NOT_FOUND: {}, http_status.HTTP_422_UNPROCESSABLE_CONTENT: {}},
 )
 def save_part_to_practice(
-    exam_id: int, question_id: int, part_id: str, session: SessionDep
+    exam_id: ItemId, question_id: ItemId, part_id: str, session: SessionDep
 ) -> QuestionPublic:
     """Copy one top-level part of a mock exam question into the course's practice questions.
 

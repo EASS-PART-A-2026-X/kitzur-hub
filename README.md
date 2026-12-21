@@ -119,7 +119,7 @@ something that actually happened in the pipeline, never from a timer.
 
 | | |
 | --- | --- |
-| **Tests** | About 1,100 automated tests: pytest (backend, AI service, contracts, evals, repo scripts), Vitest with Testing Library, and Playwright end to end. None calls a paid API. |
+| **Tests** | About 1,800 automated tests: pytest (backend, AI service, contracts, evals, repo scripts), Vitest with Testing Library, and Playwright end to end. None calls a paid API. |
 | **CI** | [GitHub Actions](.github/workflows/ci.yml) runs [`scripts/check_all.sh`](scripts/check_all.sh) on every PR: tests, Ruff, Biome, typecheck, OpenAPI drift, offline evals, e2e. |
 | **AI evals** | 23 cases over 4 suites, all 21 metrics pass. Recorded live, replayed offline in CI. [Results](evals/README.md#recorded-results-2026-12-16), [model benchmark](docs/benchmarks/2026-12-16-openrouter-model-eval.md). |
 | **Failure drills** | 6 of 6 pass: AI down, backend down, backend crash with job recovery, queue full, slow AI, backup and restore. [Runbook](docs/runbook.md). |
