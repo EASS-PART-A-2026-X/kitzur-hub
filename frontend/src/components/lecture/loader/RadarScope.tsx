@@ -1,5 +1,6 @@
 /**
- * The radar lane's icon: a round scope whose beam sweeps while the radar runs. Each confirmed
+ * The radar lane's icon: a round scope whose beam and arm sweep while the radar runs, even before
+ * any hint is confirmed. Each confirmed
  * exam hint lights a blip at the angle of its place in the lecture.
  */
 import { LOADER_STATUS, type LoaderStatus, RADAR_SCOPE } from "../../../config/constants";
@@ -48,7 +49,7 @@ function blipAt(mark: number, index: number): { id: number; x: number; y: number
 }
 
 /**
- * Radar scope with a sweeping beam, rings, a cross and one blip per confirmed hint.
+ * Radar scope with a sweeping beam and arm, rings, a cross and one blip per confirmed hint.
  *
  * @param props The lane status and the hints' marks.
  * @returns The scope.
@@ -65,6 +66,13 @@ export function RadarScope({ status, hitMarks }: { status: LoaderStatus; hitMark
           <g className="kh-scope-beam">
             <path className="kh-scope-beam-trail" d={BEAM_TRAIL} />
             <path className="kh-scope-beam-lead" d={BEAM_LEAD} />
+            <line
+              className="kh-scope-arm"
+              x1={CENTER}
+              y1={CENTER}
+              x2={CENTER}
+              y2={CENTER - RADAR_SCOPE.RING}
+            />
           </g>
         )}
         <circle className="kh-scope-ring" cx={CENTER} cy={CENTER} r={RADAR_SCOPE.RING} />
