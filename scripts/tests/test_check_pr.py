@@ -80,12 +80,16 @@ def test_changed_gates_lists_configs_and_guarded_agents_sections(repo: Path) -> 
     assert check_pr.changed_gates(base) == ["frontend/biome.json", "AGENTS.md"]
 
 
-def test_gate_change_needs_the_owner_label(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A PR that edits a gate fails until the owner adds the label."""
+def test_gate_change_is_listed_not_failed(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A PR that edits a gate passes, and the gate shows in a notice and the job summary."""
     base = check_pr.git("rev-parse", "HEAD").strip()
     commit(repo, {"scripts/check_all.sh": "echo\n"})
+    summary = repo / "summary.md"
     monkeypatch.setenv("PR_TITLE", "[MAIN] - Gates")
-    monkeypatch.setenv("PR_LABELS", "[]")
-    assert check_pr.pr_problems(base, "main")
-    monkeypatch.setenv("PR_LABELS", f'["{check_pr.GATE_LABEL}"]')
+    monkeypatch.setenv(check_pr.STEP_SUMMARY, str(summary))
     assert check_pr.pr_problems(base, "main") == []
+    check_pr.report_gates(base)
+    assert "::notice title=Gate files changed::scripts/check_all.sh" in capsys.readouterr().out
+    assert "`scripts/check_all.sh`" in summary.read_text(encoding="utf-8")

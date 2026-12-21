@@ -1,11 +1,11 @@
-# Pull request rules a local hook can skip (AGENTS.md hard rules 2, 9 and 10): commit messages, the
-# title prefix, the body, and the owner's label on gate changes. Its own workflow so a title,
-# body or label change reruns only this job, not the whole of ci.yml.
+# Pull request rules a local hook can skip (AGENTS.md hard rules 2 and 9): commit messages, the
+# title prefix and the body; gate file changes are listed for review (hard rule 10), never failed.
+# Its own workflow so a title or body change reruns only this job, not the whole of ci.yml.
 name: pr
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+    types: [opened, synchronize, reopened, edited]
 
 concurrency:
   group: pr-${{ github.ref }}
@@ -28,4 +28,3 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_BASE: ${{ github.base_ref }}
-          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}

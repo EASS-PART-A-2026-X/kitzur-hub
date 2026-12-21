@@ -5,7 +5,7 @@
 #   scripts/check_all.sh              every section (what /finish-stage requires)
 #   scripts/check_all.sh fast         scoped lint, types and repo scripts (Stop and pre-commit hooks)
 #   scripts/check_all.sh backend      one section: backend | ai-service | contracts | frontend | repo | e2e
-#   scripts/check_all.sh pr           commit messages; in CI also PR title, body and gate label
+#   scripts/check_all.sh pr           commit messages; in CI also PR title and body, and gate files listed
 #   scripts/check_all.sh drills       failure drills on a throwaway Compose stack (not part of "all")
 #
 # Local runs stay quiet on pass (one line per step) and print full output on failure.
@@ -191,8 +191,8 @@ e2e() {
 
 pr() {
   # Commit messages since origin/main; in CI (.github/workflows/pr.yml) also the PR title, body
-  # and the owner's label on gate changes. Standard library only, so no uv sync is needed.
-  step . "commit messages, PR title and gate label" python3 scripts/check_pr.py
+  # and a list of changed gate files. Standard library only, so no uv sync is needed.
+  step . "commit messages and PR title" python3 scripts/check_pr.py
 }
 
 drills() {

@@ -1,14 +1,16 @@
-"""Check what local hooks can skip: commit messages, the PR title and body, and gate changes.
+"""Check what local hooks can skip: commit messages and the PR title and body; list gate changes.
 
-CI (``.github/workflows/pr.yml``) sets ``PR_TITLE``, ``PR_BODY``, ``PR_BASE`` and ``PR_LABELS`` (a
-JSON list). Without them (a local run) only the branch's commit messages are checked. With
-``--message-file`` it checks one commit message, as the ``commit-msg`` hook does.
+CI (``.github/workflows/pr.yml``) sets ``PR_TITLE``, ``PR_BODY`` and ``PR_BASE``. Without them (a
+local run) only the branch's commit messages are checked. With ``--message-file`` it checks one
+commit message, as the ``commit-msg`` hook does.
+
+Gate files a PR changes are listed for the owner's review (a notice and the job summary), never
+failed: the owner reviews his own PRs, and a label step only made CI red.
 
 Exit code 1 lists every problem; 0 means clean.
 """
 
 import argparse
-import json
 import os
 import subprocess
 import sys
@@ -20,8 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BASE = "main"
 # A stacked PR's base is another stage branch, but it lands on main, so it takes main's prefix.
 TITLE_PREFIXES = {"main": "[MAIN] - ", "staging": "[STAGING] - "}
-# The label the owner adds after reviewing a gate change (AGENTS.md hard rule 10).
-GATE_LABEL = "owner-approved-gates"
+# GitHub Actions appends Markdown written to this file to the job's summary page.
+STEP_SUMMARY = "GITHUB_STEP_SUMMARY"
 
 
 def git(*args: str) -> str:
@@ -88,7 +90,7 @@ def changed_gates(base: str) -> list[str]:
 
 
 def pr_problems(base: str, base_branch: str) -> list[str]:
-    """Check the PR title, body and gate label that CI passes in the environment.
+    """Check the PR title and body that CI passes in the environment.
 
     Args:
         base: The merge base with the target branch.
@@ -103,14 +105,25 @@ def pr_problems(base: str, base_branch: str) -> list[str]:
     problems = title_problems(title, base_branch)
     problems += text_problems("PR title", title)
     problems += text_problems("PR body", os.environ.get("PR_BODY", ""))
-    labels = json.loads(os.environ.get("PR_LABELS") or "[]")
-    gates = [] if GATE_LABEL in labels else changed_gates(base)
-    if gates:
-        problems.append(
-            f"Gate files changed ({', '.join(gates)}): the owner reviews them and adds the "
-            f"`{GATE_LABEL}` label (AGENTS.md hard rule 10)."
-        )
     return problems
+
+
+def report_gates(base: str) -> None:
+    """Print the gate files a PR changes as a notice and in the job summary, without failing.
+
+    Args:
+        base: The merge base with the target branch.
+    """
+    gates = changed_gates(base)
+    if not gates:
+        return
+    listed = ", ".join(gates)
+    print(f"::notice title=Gate files changed::{listed} (review them: AGENTS.md hard rule 10)")
+    summary = os.environ.get(STEP_SUMMARY)
+    if summary:
+        lines = "".join(f"- `{gate}`\n" for gate in gates)
+        with Path(summary).open("a", encoding="utf-8") as out:
+            out.write(f"### Gate files changed (AGENTS.md hard rule 10)\n\n{lines}")
 
 
 def main() -> int:
@@ -128,6 +141,8 @@ def main() -> int:
         base_branch = os.environ.get("PR_BASE") or DEFAULT_BASE
         base = git("merge-base", f"origin/{base_branch}", "HEAD").strip()
         problems = commit_problems(base) + pr_problems(base, base_branch)
+        if os.environ.get("PR_TITLE") is not None:
+            report_gates(base)
     for problem in problems:
         print(problem, file=sys.stderr)
     return 1 if problems else 0

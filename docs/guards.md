@@ -94,5 +94,5 @@ Each guard below was removed once to confirm that a test fails without it. The t
 | Unit tests run in Israel time on any machine (`vite.config.ts` `test.env.TZ`) | a probe asserting the Israeli offset failed under `TZ=UTC` without it and passed with it |
 | No test reaches the network: pytest-socket in the three Python projects, a localhost-only resolver in Playwright | a probe test opening `example.com` failed with `SocketBlockedError`; `page.goto` to it failed as a name that does not resolve |
 | Shell writes to gate files ask the owner; `commit -n` and hooks-path changes are blocked (`.claude/hooks/guard_tool_use.py`) | `test_guard_tool_use.py` (the new cases failed before the change) |
-| Commit messages, PR title and body, and the owner's label on gate changes (`scripts/check_pr.py`, `.github/workflows/pr.yml`) | `test_check_pr.py` |
+| Commit messages, PR title and body; changed gate files listed in the job summary, not failed (`scripts/check_pr.py`, `.github/workflows/pr.yml`) | `test_check_pr.py` |
 | CI and Docker use the Node major in `frontend/.nvmrc` | `test_tool_config.py` (`test_node_version_is_one_number`) |

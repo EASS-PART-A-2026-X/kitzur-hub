@@ -58,7 +58,7 @@ Read the folder `AGENTS.md` only for services you touch.
     the options. Until he answers, the code follows the rule. Edits to gate files, to these Hard rules
     or the Code standards, and every new suppression go through the owner's permission prompt (the
     PreToolUse hook in `.claude/hooks/guard_tool_use.py` asks).
-    <!-- enforced-by: .claude/hooks/guard_tool_use.py, scripts/check_pr.py -->
+    <!-- enforced-by: .claude/hooks/guard_tool_use.py; manual: scripts/check_pr.py lists changed gate files on the PR, it does not fail -->
 11. "Done" means `scripts/check_all.sh` passed, run exactly as written (plus `scripts/check_all.sh e2e`
     when `frontend/` changed). A different command (`tsc -p`, one test file, `uvx ...`) is not a
     check. The stage summary quotes the script's last line.

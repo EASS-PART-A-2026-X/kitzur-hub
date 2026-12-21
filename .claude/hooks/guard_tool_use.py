@@ -3,7 +3,7 @@
 - Bash: a hand-picked check command that differs from CI (``tsc -p``, bare ``npx tsc``, ``uvx``)
   or a bypass (``--no-verify``, ``commit -n``, a changed ``core.hooksPath``) is blocked with the
   right command to use instead. A shell write to a gate file (redirect, ``sed -i``, ``cp``) asks,
-  as an Edit would. CI's ``owner-approved-gates`` label check catches what this heuristic misses.
+  as an Edit would. CI lists every changed gate file on the PR for the owner's review.
 - Edit/Write: a change that relaxes a standard (lint config, plugin, suppression budget, the
   Hard rules and Code standards in AGENTS.md, this hook's settings) or adds a suppression
   comment is not decided by the agent: the hook answers "ask", so the owner approves it in the
