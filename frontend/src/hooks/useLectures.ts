@@ -6,6 +6,8 @@ import { api, postMultipart, request } from "../api/client";
 import { queryKeys } from "../api/keys";
 import type { Lecture, LectureDetail, LectureUpdate } from "../api/types";
 import { HTTP_METHOD, LIST_PAGE_SIZE } from "../config/constants";
+import { useDropOnLeave } from "./useDropOnLeave";
+import { forgetOpenedLectures } from "./useLocalMemory";
 
 /**
  * List a course's lectures by date.
@@ -108,7 +110,8 @@ export function useUpdateLecture(lectureId: number) {
 }
 
 /**
- * Delete a lecture.
+ * Delete a lecture, and drop what this device kept about it: the database may give its id to
+ * the next lecture.
  *
  * @param lectureId Lecture to delete.
  * @returns The mutation; call `mutate()`.
@@ -116,12 +119,21 @@ export function useUpdateLecture(lectureId: number) {
 export function useDeleteLecture(lectureId: number) {
   const client = useQueryClient();
   const invalidate = useInvalidateLectures();
+  const dropOnLeave = useDropOnLeave();
   return useMutation({
     mutationFn: (): Promise<void> =>
       request(HTTP_METHOD.DELETE, () =>
         api.DELETE("/lectures/{lecture_id}", { params: { path: { lecture_id: lectureId } } }),
       ),
-    onSuccess: () => client.removeQueries({ queryKey: queryKeys.lectures.detail(lectureId) }),
+    onSuccess: () => {
+      forgetOpenedLectures([lectureId]);
+      client.removeQueries({ queryKey: queryKeys.lectures.detail(lectureId) });
+      dropOnLeave([
+        queryKeys.lectures.detail(lectureId),
+        queryKeys.lectures.analysis(lectureId),
+        queryKeys.jobs.analyzeLectures(),
+      ]);
+    },
     onSettled: invalidate,
   });
 }

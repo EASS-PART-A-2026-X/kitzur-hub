@@ -3,9 +3,11 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, request } from "../api/client";
-import { queryKeys } from "../api/keys";
-import type { Course, CourseCreate, CourseUpdate } from "../api/types";
+import { courseDataKeys, queryKeys } from "../api/keys";
+import type { Course, CourseCreate, CourseUpdate, Lecture } from "../api/types";
 import { HTTP_METHOD, LIST_PAGE_SIZE } from "../config/constants";
+import { useDropOnLeave } from "./useDropOnLeave";
+import { forgetOpenedLectures } from "./useLocalMemory";
 
 /**
  * List all courses.
@@ -83,19 +85,24 @@ export function useUpdateCourse(courseId: number) {
 }
 
 /**
- * Delete a course with everything in it.
+ * Delete a course with everything in it, and drop what this device kept about it: the database
+ * may give its id, and its lectures' ids, to the next ones.
  *
  * @param courseId Course to delete.
  * @returns The mutation; call `mutate()`.
  */
 export function useDeleteCourse(courseId: number) {
   const client = useQueryClient();
+  const dropOnLeave = useDropOnLeave();
   return useMutation({
     mutationFn: (): Promise<void> =>
       request(HTTP_METHOD.DELETE, () =>
         api.DELETE("/courses/{course_id}", { params: { path: { course_id: courseId } } }),
       ),
     onSuccess: () => {
+      const lectures = client.getQueryData<Lecture[]>(queryKeys.lectures.byCourse(courseId));
+      forgetOpenedLectures(lectures?.map((lecture) => lecture.id) ?? []);
+      dropOnLeave(courseDataKeys(courseId));
       client.removeQueries({ queryKey: queryKeys.courses.detail(courseId) });
       // Drop it from the cached list too, so home never redirects to it if the refetch fails.
       client.setQueryData<Course[]>(queryKeys.courses.list(), (list) =>

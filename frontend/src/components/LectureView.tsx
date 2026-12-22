@@ -43,7 +43,7 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
   const notify = useNotify();
   const remove = useDeleteLecture(lecture.id);
   const dismissTask = useDeleteTask(lecture.course_id);
-  const lab = useLectureAnalysis(lecture.course_id, lecture.id);
+  const lab = useLectureAnalysis(lecture);
   const [editing, edit] = useDisclosure(false);
   const [confirming, confirm] = useDisclosure(false);
   const [rerunning, rerun] = useDisclosure(false);

@@ -7,7 +7,13 @@ import { useEffect, useRef } from "react";
 import { api, request } from "../api/client";
 import { JOB_KIND, JOB_STATUS } from "../api/generated";
 import { queryKeys } from "../api/keys";
-import type { AnalyzeLectureJob, Job, LectureAnalysis, LectureSummary } from "../api/types";
+import type {
+  AnalyzeLectureJob,
+  Job,
+  Lecture,
+  LectureAnalysis,
+  LectureSummary,
+} from "../api/types";
 import { HTTP_METHOD, LIST_PAGE_SIZE } from "../config/constants";
 import { useBusyStart } from "./useBusyStart";
 import { useCourseJob } from "./useCourseJob";
@@ -43,14 +49,16 @@ function failedSinceSave(job: AnalyzeLectureJob | null, summary: LectureSummary 
  * one is this lecture's job. The analysis also names the running job: when it names one the job
  * list does not start with (it was started from another tab after the list loaded), the list is
  * refetched once for that id so the page follows it. A finished job refetches the analysis, the
- * practice cards it wrote and the course radar.
+ * practice cards it wrote and the course radar. A job older than the lecture is not its own: it
+ * analyzed a deleted lecture that had the same id.
  *
- * @param courseId The lecture's course.
- * @param lectureId Lecture id.
+ * @param lecture The lecture.
  * @returns The analysis query, the newest job, live progress, whether the newest job failed,
  *   the start mutation, the busy flag (409) and the start function.
  */
-export function useLectureAnalysis(courseId: number, lectureId: number) {
+export function useLectureAnalysis(lecture: Lecture) {
+  const { id: lectureId, course_id: courseId } = lecture;
+  const importedAt = Date.parse(lecture.created_at);
   const client = useQueryClient();
   const analysis = useQuery({
     queryKey: queryKeys.lectures.analysis(lectureId),
@@ -67,7 +75,9 @@ export function useLectureAnalysis(courseId: number, lectureId: number) {
     kind: JOB_KIND.ANALYZE_LECTURE,
     jobsKey,
     isKind: (item): item is AnalyzeLectureJob =>
-      isAnalyzeLectureJob(item) && item.input.lecture_id === lectureId,
+      isAnalyzeLectureJob(item) &&
+      item.input.lecture_id === lectureId &&
+      Date.parse(item.created_at) >= importedAt,
     startJob: (): Promise<Job> =>
       request(HTTP_METHOD.POST, () =>
         api.POST("/lectures/{lecture_id}/analyze", {
