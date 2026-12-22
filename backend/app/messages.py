@@ -205,6 +205,8 @@ QUESTION_SKIPPED_PARENT = (
     "Question {question_id!r} shares stimuli with {parent!r}, which was dropped"
 )
 QUESTION_DROPPED_DETAIL = "Dropped after {attempts} attempts: {reason}"
+QUESTION_NOT_WRITTEN_OUTAGE = "Not written: the AI service stopped responding"
+QUESTION_NOT_WRITTEN_TIMEOUT = "Not written: the job reached its time limit"
 PART_DROPPED_DETAIL = "Part {part_id!r} was dropped: an independent solver did not confirm its key"
 CAP_ADJUSTED_DETAIL = (
     "The cap was lowered from {old} to {new} points because questions or parts were dropped"

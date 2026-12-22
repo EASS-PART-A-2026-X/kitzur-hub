@@ -3,6 +3,7 @@
 import hashlib
 import json
 import threading
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -35,6 +36,9 @@ TRANSCRIPT = [
 QUIET = [(LECTURER, "היום נלמד תכנות דינמי"), (LECTURER, "להתראות בשבוע הבא")]
 STARTED = {"type": "started", "model": "test"}
 SEGMENT_SECONDS = 60.0
+# How long to wait for the calls a failed job left running, and how often to look.
+THREADS_WAIT_SECONDS = 2.0
+THREADS_POLL_SECONDS = 0.05
 
 
 def add_transcript(
@@ -211,3 +215,14 @@ def analyze(client: TestClient, lecture_id: int, ai: LectureAI) -> dict[str, Any
     assert isinstance(client.app, FastAPI)
     assert client.app.state.services.workers.run_once("test-w1") is True
     return client.get(f"/jobs/{response.json()['id']}").json()
+
+
+def wait_for_threads(baseline: int) -> None:
+    """Wait for calls a failed job left running to end, so they never outlive the test.
+
+    A call that outlives its test holds a database connection past the engine's disposal, which
+    a later test then reports as an unclosed database.
+    """
+    deadline = time.monotonic() + THREADS_WAIT_SECONDS
+    while threading.active_count() > baseline and time.monotonic() < deadline:
+        time.sleep(THREADS_POLL_SECONDS)

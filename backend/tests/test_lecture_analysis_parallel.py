@@ -44,6 +44,7 @@ from tests.lecture_analysis_helpers import (
     radar,
     section,
     summary,
+    wait_for_threads,
 )
 from tests.queue_helpers import job_events
 from tests.test_search import engine_of
@@ -64,13 +65,6 @@ SLOW_CHUNK_SECONDS = 0.3
 EVENTS_PER_THREAD = 10
 THREADS = 8
 TIMEOUT_SECONDS = 600
-
-
-def _wait_for_threads(baseline: int) -> None:
-    """Wait for calls a failed job left running to end, so they never outlive the test."""
-    deadline = time.monotonic() + WAIT_SECONDS
-    while threading.active_count() > baseline and time.monotonic() < deadline:
-        time.sleep(HOLD_SECONDS)
 
 
 def _long_rows(count: int) -> list:
@@ -207,8 +201,10 @@ def test_chunk_failure_fails_job_without_saving(client: TestClient, course_id: i
     broken = b'{"type": "error", "detail": "bad", "code": "validation"}\n'
     by_first = {0: summary([section(0)]), 9: broken, 18: summary([section(18)])}
     ai = LectureAI([], by_first, [])
+    threads = threading.active_count()
 
     job = analyze(client, lecture_id, ai)
+    wait_for_threads(threads)
 
     assert job["status"] == "failed"
     assert job_events(engine, job["id"])[-1][1:] == ("failed", {"reason": "ai_bad_output"})
@@ -314,7 +310,7 @@ def test_a_radar_failure_skips_the_chunks_not_yet_started(
     threads = threading.active_count()
 
     job = analyze(client, lecture_id, ai)
-    _wait_for_threads(threads)
+    wait_for_threads(threads)
 
     assert job["status"] == "failed"
     assert job_events(engine, job["id"])[-1][1:] == ("failed", {"reason": "ai_bad_output"})
@@ -355,7 +351,7 @@ def test_a_late_tasks_failure_fails_the_job_without_waiting_for_the_overview(
     started = time.monotonic()
     job = analyze(client, lecture_id, ai)
     elapsed = time.monotonic() - started
-    _wait_for_threads(threads)
+    wait_for_threads(threads)
 
     assert job["status"] == "failed"
     assert elapsed < WAIT_SECONDS

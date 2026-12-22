@@ -69,6 +69,17 @@ def test_invented_task_quote_triggers_retry(client: TestClient) -> None:
     assert events[-1]["tasks"]["tasks"][0]["title"] == VALID_TASK["title"]
 
 
+def test_tasks_still_ungrounded_after_the_retry_are_dropped(client: TestClient) -> None:
+    """After the one retry an invented quote costs its own task and the grounded one is kept."""
+    invented = {**VALID_TASK, "title": "פרויקט", "quote": "הגשת פרויקט סיום"}
+    output = {"tasks": [invented, VALID_TASK]}
+    with tasks_agent.override(model=scripted(output, output)):
+        events = extract_tasks(client, body())
+
+    assert kinds(events) == ["started", "validator_retry", "result"]
+    assert [task["title"] for task in events[-1]["tasks"]["tasks"]] == [VALID_TASK["title"]]
+
+
 def test_tasks_prompt_includes_held_on_only_when_given() -> None:
     """The lecture date line appears when held_on is set and is omitted otherwise."""
     with_date = tasks_prompt(LectureTasksRequest.model_validate(body(held_on="2026-11-10")))

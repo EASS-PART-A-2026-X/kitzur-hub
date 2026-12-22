@@ -56,9 +56,9 @@ Instead, the `job` table in SQLite **is** the queue. Three parts split the work 
 1. **Enqueue (`POST` -> `202`):**
    We ping `ai-service` first (`503` if down, no job created). Then `enqueue()` starts a SQLite `BEGIN IMMEDIATE` write transaction, checks if `queued >= JOB_QUEUE_MAX` (returns `429` with `Retry-After: 5` if full), inserts the `queued` job plus its first `queued` event, and wakes a sleeping worker.
 2. **Claim:**
-   A worker grabs the oldest `queued` job whose `available_at <= now` using one atomic `UPDATE ... RETURNING`. Two workers can never grab the same job. Claiming bumps `attempt`, writes the worker's name, and sets a 60s `lease_until` deadline.
+   A worker grabs the oldest `queued` job whose `available_at <= now` using one atomic `UPDATE ... RETURNING`. Two workers can never grab the same job. Claiming bumps `attempt`, writes the worker's name, and sets a 90s `lease_until` deadline.
 3. **Progress + lease renewal:**
-   Every real pipeline step (`ai_request_sent`, `chars_received`, etc.) calls `ctx.event(...)`, which checks the per-job timeout, writes a `JobEvent` row, and extends `lease_until` by another 60s. `GET /jobs/{id}/events` streams these rows over SSE and supports `Last-Event-ID` reconnects.
+   Every real pipeline step (`ai_request_sent`, `chars_received`, etc.) calls `ctx.event(...)`, which checks the per-job timeout, writes a `JobEvent` row, and extends `lease_until` by another 90s. `GET /jobs/{id}/events` streams these rows over SSE and supports `Last-Event-ID` reconnects.
 4. **Fencing (stopping zombie workers):**
    Before writing an event, finishing, or failing, `queue.py` runs `UPDATE job ... WHERE id=:id AND status='running' AND worker=:worker AND attempt=:attempt` first. If `rowcount == 0`, another worker already took over; `queue.py` raises `LeaseLost` and the stale worker backs off without corrupting the job.
 5. **Finish (`complete`):**
@@ -68,7 +68,7 @@ Instead, the `job` table in SQLite **is** the queue. Three parts split the work 
    - Non-retryable error (bad output, timeout), unexpected crash, or out of attempts: marked `failed`. The worker logs the crash and keeps running for the next job.
 7. **Hangs and restarts (`sweep_expired` + startup recovery):**
    - If a worker hangs for more than `JOB_LEASE_SECONDS`, the next sweep marks `lease_expired` and requeues it (or fails it if not `retry_safe`).
-   - Each backend boot gives its workers a fresh random `boot_id` prefix. On startup, if `JOB_RECOVER_ON_STARTUP=true` (default for single-node SQLite), any `running` job from a previous boot is requeued immediately with `delay_seconds=0` instead of waiting 60s for its lease to expire.
+   - Each backend boot gives its workers a fresh random `boot_id` prefix. On startup, if `JOB_RECOVER_ON_STARTUP=true` (default for single-node SQLite), any `running` job from a previous boot is requeued immediately with `delay_seconds=0` instead of waiting 90s for its lease to expire.
 
 ### Why a few specific choices were made
 

@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from kitzur_contracts.lecture_stream import RadarClassifyRequest, RadarStreamEvent
 from pydantic import TypeAdapter
 
-from app import lecture_prompts, messages
+from app import lecture_prompts
 from app.agents.lecture_radar import radar_agent
 from app.lecture_prompts import radar_prompt
 from tests.helpers import kinds, retry_reasons, scripted, stream_events
@@ -83,18 +83,26 @@ def test_segment_outside_the_windows_is_retried(client: TestClient) -> None:
     assert retry_reasons(events)[0].startswith("unknown segment_index 99")
 
 
-def test_second_invented_quote_ends_with_validation_error(client: TestClient) -> None:
-    """One retry only: a second ungrounded output is a validation error, not a result."""
+def test_hits_still_ungrounded_after_the_retry_are_dropped(client: TestClient) -> None:
+    """One retry only: then an invented quote or unknown segment costs its hit, not the rest."""
+    invented = {**HIT, "segment_index": 13, "quote": "לא נאמר"}
+    unknown = {**HIT, "segment_index": 99}
+    output = {"hits": [invented, HIT, unknown]}
+    with radar_agent.override(model=scripted(output, output)):
+        events = radar(client, body())
+
+    assert kinds(events) == ["started", "validator_retry", "result"]
+    assert events[-1]["radar"]["hits"] == [HIT]
+
+
+def test_radar_with_only_invented_quotes_is_empty_after_the_retry(client: TestClient) -> None:
+    """When no hit is grounded after the retry, the radar is empty instead of failing."""
     invented = {"hits": [{**HIT, "quote": "לא נאמר"}]}
     with radar_agent.override(model=scripted(invented, invented)):
         events = radar(client, body())
 
-    assert kinds(events) == ["started", "validator_retry", "error"]
-    assert events[-1] == {
-        "type": "error",
-        "detail": messages.OUTPUT_VALIDATION_FAILED,
-        "code": "validation",
-    }
+    assert kinds(events) == ["started", "validator_retry", "result"]
+    assert events[-1]["radar"]["hits"] == []
 
 
 def test_radar_prompt_shows_windows_with_real_indices() -> None:

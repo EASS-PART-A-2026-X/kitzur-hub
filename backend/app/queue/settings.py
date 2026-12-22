@@ -26,7 +26,8 @@ class QueueSettings(BaseSettings):
 
     workers: int = 2
     queue_max: int = 20
-    lease_seconds: int = 60
+    # Longer than a silent AI call can last (`ai_client.TIMEOUT`), so a hang never loses the job.
+    lease_seconds: int = 90
     max_attempts: int = 3
     poll_seconds: float = 1.0
     recover_on_startup: bool = True

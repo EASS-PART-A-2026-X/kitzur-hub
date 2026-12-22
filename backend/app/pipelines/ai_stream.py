@@ -1,12 +1,12 @@
 """Relay one AI stream into job events and hand back its result, shared by every pipeline."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from kitzur_contracts.ai_stream import Progress, Started, ValidatorRetry
 from kitzur_contracts.enums import AnswerMode
 
 from app import messages
-from app.ai_client import AIServiceBadOutput
+from app.ai_client import AIServiceBadOutput, AIServiceUnavailable
 from app.events import AIRequestSent, CharsReceived, ValidatorRetried
 from app.pipelines.registry import Context
 
@@ -68,3 +68,42 @@ def relay_ai_stream[R](
         raise AIStreamBadOutput(last_retry or messages.AI_INVALID_OUTPUT) from error
     # The AI client already raises on a stream without a result; this keeps the type honest.
     raise AIStreamBadOutput(messages.AI_NO_RESULT)
+
+
+def relay_with_outage_retries[R](
+    ctx: Context,
+    open_stream: Callable[[], Iterable[Started | Progress | ValidatorRetry | R]],
+    mode: AnswerMode,
+    result_type: type[R],
+) -> R:
+    """Relay an AI stream, repeating the call after an outage while the attempt's budget lasts.
+
+    Developer note: for a job of many calls, so one failed call does not throw away the finished
+    ones. ``ctx.outages`` decides whether a retry is worth it and bounds how many there are.
+
+    Args:
+        ctx: Pipeline execution context.
+        open_stream: Makes the call; called again for each retry.
+        mode: What the AI was asked for.
+        result_type: The stream's result event type.
+
+    Returns:
+        The result event.
+
+    Raises:
+        AIStreamBadOutput: As in ``relay_ai_stream``; never retried here.
+        AIServiceUnavailable: The AI service is down and no retry is left.
+        JobError: The job's time limit passed before a retry.
+        CallStopped: Another call of the job failed before a retry.
+    """
+    while True:
+        try:
+            result = relay_ai_stream(ctx, open_stream(), mode, result_type)
+        except AIServiceUnavailable:
+            delay = ctx.outages.next_delay()
+            if delay is None:
+                raise
+            ctx.wait(delay)
+        else:
+            ctx.outages.call_finished()
+            return result

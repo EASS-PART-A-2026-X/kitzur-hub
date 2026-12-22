@@ -7,7 +7,7 @@ from app import lecture_prompts
 from app.agents.lecture_grounding import (
     LECTURE_ANALYSIS_RETRIES,
     GroundingDeps,
-    grounded_quotes,
+    grounded_or_dropped,
 )
 from app.mode import ModelPlan
 from app.offline_lecture import offline_radar_args
@@ -34,16 +34,22 @@ def radar_grounded(
 ) -> RadarClassifyDraft:
     """Accept hits only on provided window segments, quoting them word for word.
 
+    Hits still ungrounded after the retry are dropped and the rest are kept.
+
     Args:
         ctx: The run context, holding the window segments' texts.
         output: The validated hits.
 
     Returns:
-        The hits with normalized quotes.
+        The grounded hits with normalized quotes.
 
     Raises:
-        ModelRetry: A hit names an unknown segment or invents its quote.
+        ModelRetry: A hit names an unknown segment or invents its quote, before the last attempt.
     """
-    quotes = grounded_quotes(ctx.deps, [(hit.segment_index, hit.quote) for hit in output.hits])
-    hits = [hit.model_copy(update={"quote": q}) for hit, q in zip(output.hits, quotes, strict=True)]
+    quotes = grounded_or_dropped(ctx, [(hit.segment_index, hit.quote) for hit in output.hits])
+    hits = [
+        hit.model_copy(update={"quote": quote})
+        for hit, quote in zip(output.hits, quotes, strict=True)
+        if quote is not None
+    ]
     return RadarClassifyDraft(hits=hits)
