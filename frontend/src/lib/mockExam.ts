@@ -103,6 +103,7 @@ function problemMatchesLeaf(leaf: PracticePart, code: GradingProblem["code"]): b
     case GRADING_ERROR_CODE.EDGE_INVALID:
       return leaf.answer_type === ANSWER_TYPE.FINAL && leaf.final_format === FINAL_FORMAT.EDGE_LIST;
     case GRADING_ERROR_CODE.SEQUENCE_EMPTY:
+    case GRADING_ERROR_CODE.SEQUENCE_UNCLEAR:
       return leaf.answer_type === ANSWER_TYPE.FINAL && leaf.final_format === FINAL_FORMAT.SEQUENCE;
     case GRADING_ERROR_CODE.CHOICE_OUT_OF_RANGE:
       return leaf.answer_type === ANSWER_TYPE.CHOICE;

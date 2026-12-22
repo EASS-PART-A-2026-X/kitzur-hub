@@ -1,7 +1,8 @@
 """Characterization: search returns the same hits, order and excerpts over the real demo lectures.
 
 The expected values were recorded from the search code before the R3 rewrite of its SQL,
-constants and helpers. Excerpts are compared by digest to keep the file short.
+constants and helpers. Excerpts are compared by digest to keep the file short. The fourth query was
+recorded again when "ואימג'", which no segment holds, began to match "אימג'" (segments 304, 262).
 """
 
 import hashlib
@@ -77,7 +78,7 @@ EXPECTED: list[object] = [
     [[(1, 176), (1, 746), (1, 740), (1, 85), (1, 627)], "00a38fb835b0218d"],
     [[(0, 219), (0, 222), (1, 581), (1, 1029), (0, 29)], "65f4861375db7039"],
     [[(0, 3), (0, 4), (0, 5), (0, 16), (0, 17)], "bf149a0660a97a37"],
-    [[(0, 251), (0, 290), (0, 294), (0, 304), (0, 300)], "231332e736782277"],
+    [[(0, 251), (0, 304), (0, 290), (0, 262), (0, 294)], "759e95f4bf7d9568"],
     [[(1, 582), (0, 309), (1, 250), (1, 59), (0, 45)], "b6867aecb954fd3d"],
     [[(1, 534), (0, 320), (1, 535), (0, 321), (1, 89)], "c746fecf1b0c09b3"],
 ]

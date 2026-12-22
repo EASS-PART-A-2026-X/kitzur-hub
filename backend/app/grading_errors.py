@@ -17,6 +17,7 @@ class GradingErrorCode(StrEnum):
     CHOICE_OUT_OF_RANGE = "choice_out_of_range"
     NUMBER_INVALID = "number_invalid"
     SEQUENCE_EMPTY = "sequence_empty"
+    SEQUENCE_UNCLEAR = "sequence_unclear"
     EDGE_INVALID = "edge_invalid"
     UNKNOWN_RUBRIC_ITEMS = "unknown_rubric_items"
     DUPLICATE_TICKS = "duplicate_ticks"
