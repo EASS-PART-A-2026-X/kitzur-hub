@@ -9,10 +9,7 @@ from sqlmodel import Session, col, select
 
 from app.models.lecture import Lecture
 from app.models.lecture_analysis import RadarHit
-from app.search.tokenize import HEBREW_PREFIX, tokenize
-
-# A Hebrew word this long or longer may carry a one-letter prefix ("בתרמיל" -> "תרמיל").
-PREFIXED_WORD_MIN = 4
+from app.search.tokenize import bare_forms, tokenize
 
 
 @dataclass(frozen=True)
@@ -41,10 +38,8 @@ def _topic_key(topic: str) -> str:
 
 def _stems(text: str) -> set[str]:
     """Return a text's search words, each also without a leading Hebrew prefix letter."""
-    words = set(tokenize(text))
-    return words | {
-        word[1:] for word in words if len(word) >= PREFIXED_WORD_MIN and word[0] in HEBREW_PREFIX
-    }
+    words = tokenize(text)
+    return {*words, *bare_forms(words)}
 
 
 def course_radar_weights(session: Session, course_id: int) -> list[RadarTopicHint]:
