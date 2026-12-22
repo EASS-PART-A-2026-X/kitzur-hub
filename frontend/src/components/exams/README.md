@@ -5,6 +5,7 @@ Night Studio RTL UI for exam templates and timed mock exams. Composed by `src/pa
 ## Template Editor (Stage 3.7)
 
 - `ExamsEmptyState.tsx`: empty state before a template exists (extract from past exams or start a manual blueprint).
+- `OfflineExamsNotice.tsx`: notice above every template state while the AI mode is offline: extraction and generation return a fixed example.
 - `TemplateExtractProgress.tsx`: live SSE extraction progress card using `JobProgressCard`.
 - `TemplateWorkspace.tsx`: draft editing state, dirty tracking, validation issues, and Save / Confirm / Discard / Re-extract / Delete actions.
 - `TemplateStatusBar.tsx`: status strip (confirmed vs draft badge, duration, points, question count) and actions.

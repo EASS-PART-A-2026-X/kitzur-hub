@@ -115,12 +115,12 @@ class ModelPlan:
 
     Attributes:
         max_tokens: Maximum combined output tokens per run.
-        build_args: Builds the offline output from the messages; None uses the plain test model.
+        build_args: Builds the offline output from the messages.
         exam: Use the mock exam model (``EXAM_AI_MODEL``) when live.
     """
 
     max_tokens: int
-    build_args: Callable[[list[ModelMessage]], str] | None = None
+    build_args: Callable[[list[ModelMessage]], str]
     exam: bool = False
 
     def model_name(self) -> str:
@@ -130,10 +130,7 @@ class ModelPlan:
 
     def model(self) -> Model | str:
         """Return the model to pass to a run: the keyless function model offline, else a name."""
-        name = self.model_name()
-        if self.build_args is None:
-            return name
-        return offline_model(self.build_args, name)
+        return offline_model(self.build_args, self.model_name())
 
     def model_settings(self) -> ModelSettings:
         """Return the run's model settings, capping reasoning effort on OpenRouter."""

@@ -78,7 +78,9 @@ export function DeskPage() {
               <span>
                 {t("desk.semester")} <bdi dir={dirOf(course.semester)}>{course.semester}</bdi>
               </span>
-              <bdi dir={dirOf(course.code)}>{course.code}</bdi>
+              <span>
+                <bdi dir={dirOf(course.code)}>{course.code}</bdi>
+              </span>
             </p>
             <div className="kh-desk-title-row">
               <h1 className="kh-desk-title" dir={dirOf(course.name)}>

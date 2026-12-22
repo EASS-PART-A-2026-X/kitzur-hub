@@ -18,8 +18,9 @@ from app.search.rank import (
     prune_weak_tail,
     scan_hits,
     token_weights,
+    unmatched_words,
 )
-from app.search.tokenize import tokenize
+from app.search.tokenize import bare_forms, tokenize
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,11 @@ def search_segments(
 ) -> list[RetrievedSegment]:
     """Find the transcript segments most relevant to a question, sized for a prompt.
 
+    Developer note: the trigram index finds "הנגזרת" from "נגזרת" but not the other way round.
+    A question word found nowhere is searched without its prefix letter like any other word. For
+    a word that was found, the bare form only fills places left empty, after every exact match:
+    stripping a letter that is not a prefix ("שלום") would otherwise add noise to good results.
+
     Args:
         session: Open session.
         course_id: Course to search in.
@@ -75,9 +81,16 @@ def search_segments(
     tokens = tokenize(query)
     if not tokens:
         return []
+    bare = bare_forms(tokens)
+    tokens += bare_forms(unmatched_words(session, course_id, tokens, lecture_id))
     extras = expand(query, tokens)
     hits, lectures = _candidates(session, course_id, tokens, lecture_id)
     ranked: list[Key] = [(lec, idx) for lec, idx, _ in hits]
+    if bare and len(ranked) < RESULT_LIMIT:
+        bare_hits, bare_lectures = _candidates(session, course_id, bare, lecture_id)
+        lectures.update(bare_lectures)
+        ranked = list(dict.fromkeys([*ranked, *((lec, idx) for lec, idx, _ in bare_hits)]))
+        tokens = list(dict.fromkeys([*tokens, *bare]))
     if extras:
         extra_hits, extra_lectures = _candidates(session, course_id, extras, lecture_id)
         lectures.update(extra_lectures)
