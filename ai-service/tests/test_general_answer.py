@@ -13,6 +13,7 @@ from pydantic_ai.models.test import TestModel
 
 from app import messages
 from app.agents.general import general_agent
+from app.prompts import OFFLINE_GENERAL_ANSWER
 
 EVENTS = TypeAdapter(StreamEvent)
 ANSWER = "רקורסיה היא פונקציה שקוראת לעצמה."
@@ -53,6 +54,14 @@ def test_stream_ends_with_the_answer(client: TestClient) -> None:
     assert progress, "at least one progress event"
     assert progress == sorted(progress)
     assert progress[-1] == len(ANSWER)
+
+
+def test_offline_answer_is_the_demo_text(client: TestClient) -> None:
+    """Without a key the answer says it is a demo, never the test model's default text."""
+    stream = events(client, "מי ניצח במונדיאל 2022?")
+
+    assert stream[0] == {"type": "started", "model": "test"}
+    assert stream[-1] == {"type": "result", "answer": OFFLINE_GENERAL_ANSWER}
 
 
 def test_model_failure_is_a_final_error_event(client: TestClient) -> None:
