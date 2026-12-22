@@ -28,21 +28,29 @@ interface LectureExercisePanelProps {
  * more; a lecture without questions opens the builder directly. Finished generation starts a new
  * round, so the new questions show up at once.
  *
+ * Developer note: every mount is a new round, so returning to the tab never shows questions cached
+ * before a generation finished. The round opens only once the job list is known, because a
+ * generation found running then takes the round's place.
+ *
  * @param props The course and lecture ids.
  * @returns The exercise panel.
  */
 export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePanelProps) {
   const { t } = useTranslation();
-  const [round, setRound] = useState(1);
+  const [round, setRound] = useState(() => Date.now());
   const [building, setBuilding] = useState(false);
   const options: PracticeOptions = { count: LECTURE_PRACTICE_LIMIT, lectureId, answerType: null };
-  const session = usePracticeSession(courseId, options, round);
   /** Start a fresh round, which refetches the questions and remounts the session. */
-  const nextRound = () => setRound((current) => current + 1);
-  const gen = useGeneratePractice(courseId, () => {
-    setBuilding(false);
-    nextRound();
+  const nextRound = () => setRound(Date.now());
+  const gen = useGeneratePractice({
+    courseId,
+    lectureId,
+    onGenerated: () => {
+      setBuilding(false);
+      nextRound();
+    },
   });
+  const session = usePracticeSession(courseId, options, gen.loaded ? round : null);
 
   if (gen.running) return <ExerciseGeneratingView progress={gen.progress} />;
 
@@ -57,10 +65,10 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
       lectures={NO_LECTURES}
       fixedLectureId={lectureId}
       hasExisting={false}
-      onGenerate={(request) => gen.start.mutate(request)}
-      starting={gen.start.isPending}
+      onGenerate={gen.generate}
+      starting={gen.starting}
       failed={gen.failed}
-      busy={gen.conflict}
+      busy={gen.busy}
       initiallyExpanded={initiallyExpanded}
     />
   );
@@ -77,7 +85,7 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
               onRestart={nextRound}
               onExit={nextRound}
             />
-            {building ? (
+            {building || gen.failed ? (
               builder(true)
             ) : (
               <Button variant="subtle" className="kh-self-start" onClick={() => setBuilding(true)}>

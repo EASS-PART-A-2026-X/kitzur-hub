@@ -100,13 +100,14 @@ export type AskJob = Schemas["AskLectureJobPublic"];
 export type ExtractTemplateJob = Schemas["ExtractTemplateJobPublic"];
 export type GenerateMockExamJob = Schemas["GenerateMockExamJobPublic"];
 export type AnalyzeLectureJob = Schemas["AnalyzeLectureJobPublic"];
+export type GeneratePracticeJob = Schemas["GeneratePracticeJobPublic"];
 export type Job =
   | Schemas["GeneralAnswerJobPublic"]
   | AskJob
   | ExtractTemplateJob
   | GenerateMockExamJob
   | AnalyzeLectureJob
-  | Schemas["GeneratePracticeJobPublic"];
+  | GeneratePracticeJob;
 export type JobStatus = Schemas["JobStatus"];
 export type JobKind = Schemas["JobKind"];
 export type AskLectureCreate = Schemas["AskLectureCreate"];
