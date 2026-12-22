@@ -12,7 +12,7 @@ import { PracticeSetup } from "../components/practice/PracticeSetup";
 import { QueryState } from "../components/QueryState";
 import { DEFAULT_PRACTICE_COUNT, SEARCH_PARAMS, SKELETON_ROWS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
-import { type GeneratePracticeRequest, useGeneratePractice } from "../hooks/useGeneratePractice";
+import { useGeneratePractice } from "../hooks/useGeneratePractice";
 import { useLectures } from "../hooks/useLectures";
 import { type PracticeOptions, usePracticeSession, usePracticeSummary } from "../hooks/usePractice";
 
@@ -30,7 +30,8 @@ function lectureFromUrl(raw: string | null): number | null {
 /**
  * Switch between the builder, the setup of existing questions, generation and a session.
  * Arriving with one of the course's lectures in the URL starts a session on it once the lectures
- * load; stopping leaves it chosen in the setup. Finished generation opens a session at once.
+ * load; stopping leaves it chosen in the setup. Finished generation opens a session on what
+ * was asked for, unless one is already open.
  *
  * @returns The page content.
  */
@@ -49,18 +50,17 @@ export function PracticePage() {
   const [round, setRound] = useState<number | null>(null);
   const [browsing, setBrowsing] = useState(false);
   const session = usePracticeSession(course.id, options, round);
-  const gen = useGeneratePractice(course.id, () => setRound(Date.now()));
+  const gen = useGeneratePractice({
+    courseId: course.id,
+    lectureId: null,
+    onGenerated: ({ input }) => {
+      // A session opened meanwhile (from a lecture's link) is not replaced.
+      if (round !== null) return;
+      setOptions({ count: input.count, lectureId: input.lecture_id ?? null, answerType: null });
+      setRound(Date.now());
+    },
+  });
   const hasExisting = (summary.data?.questions ?? 0) > 0;
-
-  /**
-   * Start generation, and aim the session that opens afterwards at what was asked for.
-   *
-   * @param request The builder's choices.
-   */
-  const generate = (request: GeneratePracticeRequest) => {
-    setOptions({ count: request.count, lectureId: request.lecture_id, answerType: null });
-    gen.start.mutate(request);
-  };
 
   // Developer note: the link is used once and then removed from the URL, so a reload or a
   // return after "stop" does not start another session. An id that is not one of this course's
@@ -85,7 +85,7 @@ export function PracticePage() {
   return (
     <div className="kh-page">
       <PageTitle>{t("nav.sections.practice")}</PageTitle>
-      {gen.running ? (
+      {gen.running && round === null ? (
         <ExerciseGeneratingView progress={gen.progress} />
       ) : round === null ? (
         // The lecture list is needed to choose a lecture, so it goes through the shared
@@ -106,10 +106,10 @@ export function PracticePage() {
                 hasExisting={hasExisting}
                 summary={summary.data}
                 onPracticeExisting={() => setBrowsing(true)}
-                onGenerate={generate}
-                starting={gen.start.isPending}
+                onGenerate={gen.generate}
+                starting={gen.starting}
                 failed={gen.failed}
-                busy={gen.conflict}
+                busy={gen.busy}
               />
             )
           }

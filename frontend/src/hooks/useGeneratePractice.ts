@@ -1,20 +1,15 @@
 /**
- * On-demand practice generation: start a `generate_practice` job, follow it, and refresh the
- * practice queries once its questions are saved.
+ * On-demand practice generation: start a `generate_practice` job and follow the course's newest
+ * one across tab changes, reloads and 409 conflicts.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, request } from "../api/client";
-import { isConflict } from "../api/errors";
-import { JOB_STATUS } from "../api/generated";
+import { JOB_KIND, JOB_STATUS } from "../api/generated";
 import { queryKeys } from "../api/keys";
-import type { AnswerType } from "../api/types";
+import type { AnswerType, GeneratePracticeJob, Job } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
-import { useJobEvents } from "./useJobEvents";
-import { useNotify } from "./useNotify";
-
-/** How often the running job is re-read to pick up its terminal status. */
-const JOB_POLL_MS = 2000;
+import { useBusyStart } from "./useBusyStart";
+import { useCourseJob } from "./useCourseJob";
 
 /** What the student asked to generate. */
 export interface GeneratePracticeRequest {
@@ -23,70 +18,82 @@ export interface GeneratePracticeRequest {
   count: number;
 }
 
-/**
- * Start practice generation for a course and follow the job until it ends.
- *
- * Developer note: the job is followed by id rather than through `/jobs`, because only a job this
- * page started should open the new questions. A 409 means one is already running for the
- * course; it is shown inline as `conflict`, every other start error as a toast.
- *
- * @param courseId Course to generate practice for.
- * @param onGenerated Called once the job is done and the practice queries were invalidated.
- * @returns The start mutation, live progress, and the running, failed and conflict flags.
- */
-export function useGeneratePractice(courseId: number, onGenerated: () => void) {
-  const client = useQueryClient();
-  const notify = useNotify();
-  const [activeJobId, setActiveJobId] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false);
-  const onGeneratedRef = useRef(onGenerated);
-  onGeneratedRef.current = onGenerated;
+/** Where a generation is followed from. */
+interface GeneratePracticeOptions {
+  courseId: number;
+  /** Show only this lecture's generation as running or failed; null shows any of the course. */
+  lectureId: number | null;
+  /** Called when a generation the student waited for here is done, to open its questions. */
+  onGenerated: (job: GeneratePracticeJob) => void;
+}
 
-  const start = useMutation({
-    mutationFn: async (body: GeneratePracticeRequest): Promise<number> => {
-      const created = await request(HTTP_METHOD.POST, () =>
+/**
+ * Whether a job is a practice generation.
+ *
+ * @param job Any job.
+ * @returns True for generate_practice jobs, narrowing the type.
+ */
+function isGeneratePracticeJob(job: Job): job is GeneratePracticeJob {
+  return job.kind === JOB_KIND.GENERATE_PRACTICE;
+}
+
+/**
+ * Start practice generation for a course and follow its newest generation.
+ *
+ * Developer note: the backend runs one generation per course, so the course's newest job is
+ * followed and `lectureId` only decides whether it is shown here. `waiting` keeps a generation
+ * from replacing a round the student is answering: it holds from the first read of the job list
+ * (a running job found then is reconnected to) and from every start, and ends once there is
+ * nothing to wait for. A job that shows up later, from another window, stays in the background
+ * and its questions come with the next round.
+ *
+ * @param options The course, the lecture filter and the handler for finished questions.
+ * @returns Whether the job list was read, whether to show progress, the live progress, the
+ *   failure, starting and conflict flags, and the start function.
+ */
+export function useGeneratePractice({ courseId, lectureId, onGenerated }: GeneratePracticeOptions) {
+  const [waiting, setWaiting] = useState(true);
+  /** Whether a generation belongs to what this page shows. @param job The generation. */
+  const isShown = (job: GeneratePracticeJob) =>
+    lectureId === null || job.input.lecture_id === lectureId;
+
+  const { latest, loaded, progress, start, conflictSettled } = useCourseJob({
+    courseId,
+    kind: JOB_KIND.GENERATE_PRACTICE,
+    jobsKey: queryKeys.jobs.generatePractice(courseId),
+    isKind: isGeneratePracticeJob,
+    startJob: (body: GeneratePracticeRequest): Promise<Job> =>
+      request(HTTP_METHOD.POST, () =>
         api.POST("/courses/{course_id}/practice/generate", {
           params: { path: { course_id: courseId } },
           body,
         }),
-      );
-      return created.id;
-    },
-    onMutate: () => setFailed(false),
-    onSuccess: (jobId) => setActiveJobId(jobId),
-    onError: (error) => {
-      if (!isConflict(error)) notify.error(error);
-    },
-  });
-
-  const progress = useJobEvents(activeJobId);
-  const job = useQuery({
-    queryKey: queryKeys.jobs.generatePractice(activeJobId ?? 0),
-    enabled: activeJobId !== null,
-    refetchInterval: JOB_POLL_MS,
-    queryFn: () =>
-      request(HTTP_METHOD.GET, () =>
-        api.GET("/jobs/{job_id}", { params: { path: { job_id: activeJobId ?? 0 } } }),
       ),
+    doneKey: queryKeys.practice.all,
+    onDone: (job) => {
+      if (waiting && isShown(job)) onGenerated(job);
+    },
   });
-  const status = activeJobId !== null && job.data?.id === activeJobId ? job.data.status : null;
+  const { busy, run } = useBusyStart(start, progress !== null, conflictSettled);
+  const shown = latest !== null && isShown(latest) ? latest : null;
+  const active = shown !== null && progress !== null;
+  const starting = start.isPending;
 
   useEffect(() => {
-    if (status === JOB_STATUS.DONE) {
-      setActiveJobId(null);
-      void client.invalidateQueries({ queryKey: queryKeys.practice.all });
-      onGeneratedRef.current();
-    } else if (status === JOB_STATUS.FAILED) {
-      setActiveJobId(null);
-      setFailed(true);
-    }
-  }, [status, client]);
+    if (loaded && !active && !starting) setWaiting(false);
+  }, [loaded, active, starting]);
 
   return {
-    start,
+    loaded,
+    running: active && waiting,
     progress,
-    running: activeJobId !== null || start.isPending,
-    failed,
-    conflict: isConflict(start.error),
+    failed: shown?.status === JOB_STATUS.FAILED && !starting,
+    starting,
+    busy,
+    /** Start a generation and wait for it here. @param body What to generate. */
+    generate: (body: GeneratePracticeRequest) => {
+      setWaiting(true);
+      run(body);
+    },
   };
 }

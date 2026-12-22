@@ -8,19 +8,17 @@ import { HttpResponse, http } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JOB_EVENT_TYPE, JOB_STATUS } from "../src/api/generated";
-import type { JobStatus, PracticeSummary } from "../src/api/types";
+import type { GeneratePracticeJob, JobStatus, PracticeSummary } from "../src/api/types";
 import { LectureExercisePanel } from "../src/components/lecture/LectureExercisePanel";
 import { ExerciseBuilder } from "../src/components/practice/ExerciseBuilder";
 import { FakeEventSource } from "./fakeEventSource";
 import { LECTURE } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
-import { CHOICE_Q } from "./practiceFixtures";
+import { CHOICE_Q, practiceJob } from "./practiceFixtures";
 import { renderRoute, renderWithProviders } from "./render";
 
 const JOB_ID = 7;
-/** Longer than one job poll, so the next read of the job is awaited. */
-const POLL_WAIT_MS = 4000;
 
 const EMPTY_SUMMARY: PracticeSummary = {
   questions: 0,
@@ -34,22 +32,28 @@ const EMPTY_SUMMARY: PracticeSummary = {
  * Serve the generate endpoint and the job it starts, whose status the test moves on.
  *
  * @param questions What the practice session endpoint returns.
- * @returns The bodies sent to the generate endpoint and a setter for the job's status.
+ * @returns The bodies sent to the generate endpoint and a function that ends the job.
  */
 function serveGenerate(questions: { current: unknown[] }) {
   const sent: unknown[] = [];
-  const job: { status: JobStatus } = { status: JOB_STATUS.RUNNING };
+  let jobs: GeneratePracticeJob[] = [];
+  /** End the job in the backend and tell the page. @param status How. @param event Its event. */
+  const end = async (status: JobStatus, event: string) => {
+    await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
+    jobs = jobs.map((job) => ({ ...job, status }));
+    FakeEventSource.instances[0].emit(event);
+  };
   server.use(
     http.get(apiUrl("/courses/1/practice"), () => HttpResponse.json(questions.current)),
     http.post(apiUrl("/courses/1/practice/generate"), async ({ request }) => {
-      sent.push(await request.json());
-      return HttpResponse.json({ id: JOB_ID, status: JOB_STATUS.QUEUED }, { status: 202 });
+      const input = (await request.json()) as GeneratePracticeJob["input"];
+      sent.push(input);
+      jobs = [practiceJob({ id: JOB_ID, input })];
+      return HttpResponse.json(jobs[0], { status: 202 });
     }),
-    http.get(apiUrl(`/jobs/${JOB_ID}`), () =>
-      HttpResponse.json({ id: JOB_ID, status: job.status }),
-    ),
+    http.get(apiUrl("/jobs"), () => HttpResponse.json(jobs)),
   );
-  return { sent, job };
+  return { sent, end };
 }
 
 /** Walk the builder from "create new" to "generate", choosing choice and final, 5 questions. */
@@ -75,8 +79,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe("ExerciseBuilder on the practice page", () => {
   it("reveals each step, generates, shows the animation and opens the new session", async () => {
     const questions = { current: [] as unknown[] };
-    const { sent, job } = serveGenerate(questions);
     serveFrame({ lectures: [LECTURE] });
+    const { sent, end } = serveGenerate(questions);
     server.use(
       http.get(apiUrl("/courses/1/practice/summary"), () => HttpResponse.json(EMPTY_SUMMARY)),
     );
@@ -94,26 +98,22 @@ describe("ExerciseBuilder on the practice page", () => {
     expect(screen.getByText("התקבלו 320 תווים...")).toBeInTheDocument();
 
     questions.current = [CHOICE_Q];
-    job.status = JOB_STATUS.DONE;
-    expect(
-      await screen.findByText(CHOICE_Q.prompt, {}, { timeout: POLL_WAIT_MS }),
-    ).toBeInTheDocument();
+    await end(JOB_STATUS.DONE, JOB_EVENT_TYPE.PRACTICE_GENERATED);
+    expect(await screen.findByText(CHOICE_Q.prompt)).toBeInTheDocument();
     expect(screen.queryByTestId("practice-generating")).toBeNull();
   });
 
   it("says so when the generation job fails", async () => {
-    const { job } = serveGenerate({ current: [] });
     serveFrame({ lectures: [LECTURE] });
+    const { end } = serveGenerate({ current: [] });
     server.use(
       http.get(apiUrl("/courses/1/practice/summary"), () => HttpResponse.json(EMPTY_SUMMARY)),
     );
     renderRoute("/courses/1/practice");
     await buildAndGenerate();
     expect(await screen.findByTestId("practice-generating")).toBeInTheDocument();
-    job.status = JOB_STATUS.FAILED;
-    expect(
-      await screen.findByText("יצירת התרגול נכשלה. אפשר לנסות שוב.", {}, { timeout: POLL_WAIT_MS }),
-    ).toBeInTheDocument();
+    await end(JOB_STATUS.FAILED, JOB_EVENT_TYPE.FAILED);
+    expect(await screen.findByText("יצירת התרגול נכשלה. אפשר לנסות שוב.")).toBeInTheDocument();
   });
 });
 
@@ -172,7 +172,7 @@ describe("ExerciseBuilder in a lecture", () => {
 
   it("opens new questions in the lecture's exercise panel once generated", async () => {
     const questions = { current: [] as unknown[] };
-    const { sent, job } = serveGenerate(questions);
+    const { sent, end } = serveGenerate(questions);
     renderWithProviders(
       <MemoryRouter>
         <LectureExercisePanel courseId={1} lectureId={LECTURE.id} />
@@ -182,10 +182,8 @@ describe("ExerciseBuilder in a lecture", () => {
     expect(await screen.findByTestId("practice-generating")).toBeInTheDocument();
     expect(sent).toEqual([{ lecture_id: LECTURE.id, answer_types: ["choice", "final"], count: 5 }]);
     questions.current = [CHOICE_Q];
-    job.status = JOB_STATUS.DONE;
-    expect(
-      await screen.findByText(CHOICE_Q.prompt, {}, { timeout: POLL_WAIT_MS }),
-    ).toBeInTheDocument();
+    await end(JOB_STATUS.DONE, JOB_EVENT_TYPE.PRACTICE_GENERATED);
+    expect(await screen.findByText(CHOICE_Q.prompt)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "יצירת תרגול נוסף" })).toBeInTheDocument();
   });
 });

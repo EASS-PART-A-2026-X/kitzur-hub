@@ -2,7 +2,7 @@
  * Practice questions in the v2 shape: a one-part choice, a one-part rubric, and a rich
  * question with every stimulus kind, sub-parts and every answer type.
  */
-import type { AttemptResult, PracticeQuestion } from "../src/api/types";
+import type { AttemptResult, GeneratePracticeJob, PracticeQuestion } from "../src/api/types";
 
 const BASE: Omit<PracticeQuestion, "id" | "prompt" | "points" | "parts"> = {
   course_id: 1,
@@ -208,3 +208,25 @@ export const RICH_SUBMITTED: AttemptResult = {
       : part,
   ),
 };
+
+/**
+ * A practice generation job for lecture 5 of course 1.
+ *
+ * @param overrides Fields to change.
+ * @returns The job, running unless changed.
+ */
+export function practiceJob(overrides: Partial<GeneratePracticeJob> = {}): GeneratePracticeJob {
+  return {
+    id: 77,
+    kind: "generate_practice",
+    status: "running",
+    course_id: 1,
+    attempt: 1,
+    input: { lecture_id: 5, answer_types: ["choice"], count: 5 },
+    result: null,
+    error: null,
+    created_at: "2026-12-16T10:00:00Z",
+    finished_at: null,
+    ...overrides,
+  };
+}
