@@ -57,6 +57,7 @@ const mock = {
       part_dropped_double_solve: "סעיף הושמט כי פתרון בדיקה נפרד לא אישר את התשובה שלו.",
       question_dropped_verification: "שאלה הושמטה כי לא עברה את הבדיקות.",
       question_skipped_parent_failed: "שאלה הושמטה כי השאלה שהיא מבוססת עליה הושמטה.",
+      question_not_written: "שאלה לא נכתבה כי שירות ה-AI הפסיק לענות או שנגמר הזמן ליצירת המבחן.",
       cap_adjusted: "הציון המרבי הותאם לסך הנקודות שנשארו במבחן.",
     },
     confirmTitle: "הגשת המבחן",

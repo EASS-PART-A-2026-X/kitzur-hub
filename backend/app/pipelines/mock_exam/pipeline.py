@@ -2,7 +2,8 @@
 
 Questions are written in dependency order, each checked before the next starts. The exam is
 saved if at least half of the template's questions survive, with its points and cap recomputed
-and every change from the template recorded as a warning.
+and every change from the template recorded as a warning. An outage or the time limit ends the
+writing early: the questions verified so far are saved when they are enough for an exam.
 """
 
 from dataclasses import dataclass
@@ -28,7 +29,7 @@ from app.models.common import saved_id
 from app.models.course import Course
 from app.models.exam_template import ExamTemplate
 from app.models.material import list_past_exams
-from app.pipelines.mock_exam.assembly import assemble, save_exam
+from app.pipelines.mock_exam.assembly import assemble, required_questions, save_exam
 from app.pipelines.mock_exam.checks import Phrases, phrases
 from app.pipelines.mock_exam.question import QuestionTask, VerifiedExamQuestion, write_question
 from app.pipelines.registry import Context, JobError, PipelineResult
@@ -131,20 +132,27 @@ def _excerpts(
 
 
 def _write_all(
-    ctx: Context, course_id: int, sources: ExamSources, warnings: list[ExamWarning]
-) -> dict[str, VerifiedExamQuestion]:
+    ctx: Context,
+    course_id: int,
+    sources: ExamSources,
+    verified: dict[str, VerifiedExamQuestion],
+    warnings: list[ExamWarning],
+) -> None:
     """Write every question in template order, skipping those whose parent was dropped.
+
+    Each question is added to ``verified`` as soon as it passes, so the caller still has the
+    finished ones when this raises.
 
     Developer note: the template contract puts a shared-stimulus parent before its dependents
     (``ExamTemplateSpec``), so template order is already dependency order.
 
     Raises:
         AIServiceUnavailable: The AI service is down.
+        JobError: The job reached its time limit.
     """
     order = sources.spec.questions
     total = len(order)
     ctx.event(ExamPlanBuilt(total_questions=total, template_id=sources.template_id))
-    verified: dict[str, VerifiedExamQuestion] = {}
     ai = ctx.make_ai()
     try:
         for index, question in enumerate(order, start=1):
@@ -187,6 +195,45 @@ def _write_all(
                 verified[question.id] = written
     finally:
         ai.close()
+
+
+def _write_what_fits(
+    ctx: Context, course_id: int, sources: ExamSources, warnings: list[ExamWarning]
+) -> dict[str, VerifiedExamQuestion]:
+    """Write the questions, keeping the verified ones if an outage or the time limit cuts in.
+
+    Developer note: ``ctx.event`` raises for good once the time limit has passed, so nothing is
+    recorded after a cut. Saving still works: completing the job checks the lease, not the limit.
+
+    Returns:
+        The verified questions, by template question id.
+
+    Raises:
+        AIServiceUnavailable: The AI service is down and too few questions are verified.
+        JobError: The time limit passed and too few questions are verified.
+    """
+    verified: dict[str, VerifiedExamQuestion] = {}
+    enough = required_questions(sources.spec)
+    try:
+        _write_all(ctx, course_id, sources, verified, warnings)
+    except AIServiceUnavailable:
+        if len(verified) < enough:
+            raise
+        detail = messages.QUESTION_NOT_WRITTEN_OUTAGE
+    except JobError as error:
+        if error.reason is not FailureReason.TIMEOUT or len(verified) < enough:
+            raise
+        detail = messages.QUESTION_NOT_WRITTEN_TIMEOUT
+    else:
+        return verified
+    explained = verified.keys() | {warning.question_id for warning in warnings}
+    warnings.extend(
+        ExamWarning(
+            code=ExamWarningCode.QUESTION_NOT_WRITTEN, question_id=question.id, detail=detail
+        )
+        for question in sources.spec.questions
+        if question.id not in explained
+    )
     return verified
 
 
@@ -205,7 +252,8 @@ def generate_mock_exam(ctx: Context) -> PipelineResult:
 
     Raises:
         JobError: The job has no course or confirmed template (not retryable), the AI service
-            is down (retryable), or fewer than half the questions survived (not retryable).
+            is down or the time limit passed before half the questions were verified (only the
+            outage is retryable), or fewer than half survived the checks (not retryable).
     """
     course_id = ctx.lease.course_id
     if course_id is None:
@@ -214,7 +262,7 @@ def generate_mock_exam(ctx: Context) -> PipelineResult:
     sources = _load(ctx, course_id)
     warnings: list[ExamWarning] = []
     try:
-        verified = _write_all(ctx, course_id, sources, warnings)
+        verified = _write_what_fits(ctx, course_id, sources, warnings)
     except AIServiceUnavailable as exc:
         raise JobError(
             FailureReason.AI_UNAVAILABLE, messages.AI_UNAVAILABLE, retryable=True

@@ -1817,7 +1817,7 @@ export interface components {
          * @description Why a mock exam differs from its template.
          * @enum {string}
          */
-        ExamWarningCode: "part_dropped_double_solve" | "question_dropped_verification" | "question_skipped_parent_failed" | "cap_adjusted";
+        ExamWarningCode: "part_dropped_double_solve" | "question_dropped_verification" | "question_skipped_parent_failed" | "question_not_written" | "cap_adjusted";
         /**
          * ExtractTemplateInput
          * @description What an extract-template job was asked. The course is the job's own ``course_id``.

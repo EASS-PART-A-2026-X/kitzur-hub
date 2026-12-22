@@ -32,6 +32,7 @@ class ExamWarningCode(StrEnum):
     PART_DROPPED_DOUBLE_SOLVE = "part_dropped_double_solve"
     QUESTION_DROPPED_VERIFICATION = "question_dropped_verification"
     QUESTION_SKIPPED_PARENT_FAILED = "question_skipped_parent_failed"
+    QUESTION_NOT_WRITTEN = "question_not_written"
     CAP_ADJUSTED = "cap_adjusted"
 
 

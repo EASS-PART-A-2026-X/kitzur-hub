@@ -58,12 +58,14 @@ export const ExamWarningCodeValues = [
   "part_dropped_double_solve",
   "question_dropped_verification",
   "question_skipped_parent_failed",
+  "question_not_written",
   "cap_adjusted",
 ] as const;
 export const EXAM_WARNING_CODE = {
   PART_DROPPED_DOUBLE_SOLVE: "part_dropped_double_solve",
   QUESTION_DROPPED_VERIFICATION: "question_dropped_verification",
   QUESTION_SKIPPED_PARENT_FAILED: "question_skipped_parent_failed",
+  QUESTION_NOT_WRITTEN: "question_not_written",
   CAP_ADJUSTED: "cap_adjusted",
 } as const;
 export const FailureReasonValues = [
