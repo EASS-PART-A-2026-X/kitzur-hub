@@ -20,9 +20,10 @@ from app.importers import TranscriptError, UnsupportedFormatError, build_lecture
 from app.models.common import saved_id
 from app.models.course import Course
 from app.models.lecture import Lecture, LectureDetail, LecturePublic, LectureUpdate
+from app.queue.cancel import end_lecture_jobs
 from app.search.embeddings import embed_lecture
 from app.search.index import delete_lecture_index, index_lecture
-from app.state import EngineDep
+from app.state import ClockDep, EngineDep
 
 # Real transcripts and course PDFs stay well under this; larger files are almost always a mistake.
 MAX_UPLOAD_MEGABYTES = 5
@@ -185,9 +186,11 @@ def update_lecture(lecture_id: ItemId, body: LectureUpdate, session: SessionDep)
 
 
 @router.delete("/lectures/{lecture_id}", status_code=http_status.HTTP_204_NO_CONTENT)
-def delete_lecture(lecture_id: ItemId, session: SessionDep) -> Response:
-    """Delete a lecture and its search index rows."""
-    session.delete(get_or_404(session, Lecture, lecture_id))
+def delete_lecture(lecture_id: ItemId, session: SessionDep, clock: ClockDep) -> Response:
+    """Delete a lecture and its search index rows, and end its queued and running jobs."""
+    lecture = get_or_404(session, Lecture, lecture_id)
+    end_lecture_jobs(session, lecture_id, clock())
+    session.delete(lecture)
     delete_lecture_index(session, lecture_id)
     session.commit()
 

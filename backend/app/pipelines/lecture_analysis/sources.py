@@ -23,6 +23,7 @@ class LectureSnapshot:
         course_name: The course's display name.
         title: The lecture's title.
         segments: Its transcript; a segment's index is its position.
+        sha256: The transcript's hash, to recognize the same lecture when saving.
         held_on: Optional calendar date when the lecture took place.
     """
 
@@ -31,6 +32,7 @@ class LectureSnapshot:
     course_name: str
     title: str
     segments: list[Segment]
+    sha256: str
     held_on: date | None = None
 
 
@@ -62,5 +64,25 @@ def load_lecture(ctx: Context, lecture_id: int) -> LectureSnapshot:
             course_name=course.name[:COURSE_NAME_MAX],
             title=lecture.title[:LECTURE_TITLE_MAX],
             segments=list(lecture.segments),
+            sha256=lecture.sha256,
             held_on=lecture.held_on,
         )
+
+
+def require_same_lecture(session: Session, lecture: LectureSnapshot) -> None:
+    """Make sure the snapshot's id still names the lecture it was read from.
+
+    Developer note: SQLite reuses a deleted lecture's id, and a job that chose its lecture
+    itself (practice from the newest one) is not ended by the delete, so its lease is still valid.
+
+    Args:
+        session: The job's completing session.
+        lecture: The snapshot the results were made from.
+
+    Raises:
+        JobError: The lecture is gone, or its id now belongs to another one (not retryable).
+    """
+    found = session.get(Lecture, lecture.lecture_id)
+    if found is None or found.course_id != lecture.course_id or found.sha256 != lecture.sha256:
+        error = messages.LECTURE_JOB_NO_LECTURE.format(lecture_id=lecture.lecture_id)
+        raise JobError(FailureReason.CRASH, error, retryable=False)
