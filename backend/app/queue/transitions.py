@@ -146,6 +146,35 @@ def failure_transition(
     return values, JobFailed(reason=fail_reason)
 
 
+def _renew(session: Session, lease: Lease, now: datetime, settings: QueueSettings) -> None:
+    """Extend the lease inside the active transaction, or roll back and raise ``LeaseLost``."""
+    res = session.exec(
+        update(Job)
+        .where(*lease_fence(lease))
+        .values(lease_until=now + timedelta(seconds=settings.lease_seconds))
+    )
+    if res.rowcount != 1:
+        session.rollback()
+        raise LeaseLost(messages.LEASE_LOST.format(job_id=lease.job_id))
+
+
+def renew(engine: Engine, lease: Lease, settings: QueueSettings, clock: Clock) -> None:
+    """Renew the job's lease when there is no progress to record.
+
+    Args:
+        engine: Database engine.
+        lease: Active worker lease.
+        settings: Queue configuration (supplies ``lease_seconds``).
+        clock: Aware-UTC clock.
+
+    Raises:
+        LeaseLost: If the lease is no longer active on this job.
+    """
+    with Session(engine) as session:
+        _renew(session, lease, clock(), settings)
+        session.commit()
+
+
 def event(
     engine: Engine,
     lease: Lease,
@@ -167,14 +196,7 @@ def event(
     """
     now = clock()
     with Session(engine) as session:
-        res = session.exec(
-            update(Job)
-            .where(*lease_fence(lease))
-            .values(lease_until=now + timedelta(seconds=settings.lease_seconds))
-        )
-        if res.rowcount != 1:
-            session.rollback()
-            raise LeaseLost(messages.LEASE_LOST.format(job_id=lease.job_id))
+        _renew(session, lease, now, settings)
         append_events(session, lease.job_id, now, data)
         session.commit()
 

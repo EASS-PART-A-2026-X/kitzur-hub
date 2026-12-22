@@ -44,7 +44,7 @@ from app.events import (
     SummaryWritten,
 )
 from app.models.lecture import Segment
-from app.pipelines.ai_stream import relay_ai_stream
+from app.pipelines.ai_stream import relay_with_outage_retries
 from app.pipelines.lecture_analysis.segments import AI_TEXT_BUDGET, segment_input, text_size
 from app.pipelines.lecture_analysis.sources import LectureSnapshot
 from app.pipelines.parallel import run_all, with_client
@@ -157,8 +157,12 @@ def _chunk_sections(
             segments=chunk,
             max_sections=share,
         )
-        stream = ai.stream_lecture_summary(body)
-        result = relay_ai_stream(ctx, stream, AnswerMode.LECTURE_SUMMARY, LectureSummaryResult)
+        result = relay_with_outage_retries(
+            ctx,
+            lambda: ai.stream_lecture_summary(body),
+            AnswerMode.LECTURE_SUMMARY,
+            LectureSummaryResult,
+        )
         ctx.event(ChunkSummarized(index=index, total=total))
         draft = result.sections
         return SummaryParts(
@@ -253,8 +257,11 @@ def write_overview(
         admin=parts.admin,
         lecturer_notes=parts.lecturer_notes,
     )
-    stream = ai.stream_summary_overview(body)
-    mode = AnswerMode.LECTURE_SUMMARY_OVERVIEW
-    overview = relay_ai_stream(ctx, stream, mode, SummaryOverviewResult).overview
+    overview = relay_with_outage_retries(
+        ctx,
+        lambda: ai.stream_summary_overview(body),
+        AnswerMode.LECTURE_SUMMARY_OVERVIEW,
+        SummaryOverviewResult,
+    ).overview
     ctx.event(SummaryWritten(sections=len(parts.sections), terms=len(overview.glossary)))
     return overview

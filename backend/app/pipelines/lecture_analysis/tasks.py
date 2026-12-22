@@ -14,7 +14,7 @@ from kitzur_contracts.limits import LECTURE_CHUNK_SEGMENTS_MAX
 from app.ai_client import AIClient
 from app.events import TasksExtracted
 from app.models.lecture import Segment
-from app.pipelines.ai_stream import relay_ai_stream
+from app.pipelines.ai_stream import relay_with_outage_retries
 from app.pipelines.lecture_analysis.grounding import grounded_tasks
 from app.pipelines.lecture_analysis.segments import AI_TEXT_BUDGET, segment_input, text_size
 from app.pipelines.lecture_analysis.sources import LectureSnapshot
@@ -100,8 +100,9 @@ def extract_tasks(ctx: Context, ai: AIClient, lecture: LectureSnapshot) -> list[
         held_on=lecture.held_on,
         segments=candidates,
     )
-    stream = ai.stream_lecture_tasks(body)
-    draft = relay_ai_stream(ctx, stream, AnswerMode.LECTURE_TASKS, LectureTasksResult).tasks
+    draft = relay_with_outage_retries(
+        ctx, lambda: ai.stream_lecture_tasks(body), AnswerMode.LECTURE_TASKS, LectureTasksResult
+    ).tasks
     sent = {item.segment_index for item in candidates}
     tasks = grounded_tasks(lecture.segments, draft.tasks, sent)
     ctx.event(TasksExtracted(candidates=len(candidates), tasks=len(tasks)))

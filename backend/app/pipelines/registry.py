@@ -21,9 +21,10 @@ from app.job_payloads import (
     GenerateMockExamResult,
     GeneratePracticeResult,
 )
+from app.pipelines.outage import OutageRetries
 from app.queue.lease import Lease
 from app.queue.settings import Clock, QueueSettings
-from app.queue.transitions import Completion
+from app.queue.transitions import Completion, renew
 from app.queue.transitions import event as record_event
 
 
@@ -74,6 +75,7 @@ class Context:
 
     ``stop`` is set when one of the job's parallel calls fails; every other call then stops at
     its next event, so a job that will fail anyway stops paying for AI calls.
+    ``outages`` is the attempt's budget for repeating a call that hit an outage.
     """
 
     engine: Engine
@@ -83,6 +85,14 @@ class Context:
     clock: Clock
     timeout_seconds: int
     stop: threading.Event = field(default_factory=threading.Event)
+    outages: OutageRetries = field(default_factory=OutageRetries)
+
+    def _check_running(self) -> None:
+        """Raise ``CallStopped`` or the timeout ``JobError`` when the job must not go on."""
+        if self.stop.is_set():
+            raise CallStopped
+        if self.clock() > self.lease.started_at + timedelta(seconds=self.timeout_seconds):
+            raise JobError(FailureReason.TIMEOUT, messages.JOB_TIMED_OUT, retryable=False)
 
     def event(self, data: JobEventData) -> None:
         """Enforce the per-job timeout, renew the lease, and append a progress event.
@@ -99,11 +109,26 @@ class Context:
             LeaseLost: If the worker's lease is no longer active.
             CallStopped: Another call of this job already failed.
         """
-        if self.stop.is_set():
-            raise CallStopped
-        if self.clock() > self.lease.started_at + timedelta(seconds=self.timeout_seconds):
-            raise JobError(FailureReason.TIMEOUT, messages.JOB_TIMED_OUT, retryable=False)
+        self._check_running()
         record_event(self.engine, self.lease, data, self.settings, self.clock)
+
+    def wait(self, seconds: float) -> None:
+        """Wait before repeating a call, holding the lease and waking when the job stops.
+
+        Developer note: the failed call may have used up most of the lease, so it is renewed
+        before the wait, which is short next to it.
+
+        Args:
+            seconds: How long to wait.
+
+        Raises:
+            JobError: Non-retryable timeout error if the time limit has passed.
+            LeaseLost: If the worker's lease is no longer active.
+            CallStopped: Another call of this job already failed.
+        """
+        renew(self.engine, self.lease, self.settings, self.clock)
+        self.stop.wait(seconds)
+        self._check_running()
 
 
 @dataclass(frozen=True)

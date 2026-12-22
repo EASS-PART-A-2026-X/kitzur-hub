@@ -10,7 +10,7 @@ from app import messages
 from app.ai_client import AIClient, AIServiceBadOutput, AIServiceUnavailable
 from app.events import FailureReason, RadarClassified, RadarScanned
 from app.job_payloads import AnalyzeLectureInput
-from app.pipelines.ai_stream import relay_ai_stream
+from app.pipelines.ai_stream import relay_with_outage_retries
 from app.pipelines.lecture_analysis.grounding import grounded_hits
 from app.pipelines.lecture_analysis.radar import scan_radar_candidates
 from app.pipelines.lecture_analysis.save import LectureAnalysis, save_analysis
@@ -74,8 +74,9 @@ def classify_radar(ctx: Context, ai: AIClient, lecture: LectureSnapshot) -> list
     body = RadarClassifyRequest(
         course_name=lecture.course_name, lecture_title=lecture.title, candidates=candidates
     )
-    stream = ai.stream_radar(body)
-    draft = relay_ai_stream(ctx, stream, AnswerMode.LECTURE_RADAR, RadarClassifyResult).radar
+    draft = relay_with_outage_retries(
+        ctx, lambda: ai.stream_radar(body), AnswerMode.LECTURE_RADAR, RadarClassifyResult
+    ).radar
     sent = {item.segment_index for window in candidates for item in window.segments}
     hits = grounded_hits(lecture.segments, draft.hits, sent)
     hit_marks = [mark(lecture, hit.segment_index) for hit in hits]
@@ -172,7 +173,7 @@ def analyze_lecture(ctx: Context) -> PipelineResult:
 
     Raises:
         JobError: The lecture is gone or empty, an AI output is ungrounded (not retryable), or
-            the AI service is down (retryable).
+            the AI service is still down after the attempt's outage retries (retryable).
     """
     job = AnalyzeLectureInput.model_validate(ctx.lease.input)
     lecture = load_lecture(ctx, job.lecture_id)
