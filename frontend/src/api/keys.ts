@@ -23,8 +23,9 @@ export const queryKeys = {
       [...queryKeys.jobs.all, "extract-template", courseId] as const,
     generateMockExam: (courseId: number) =>
       [...queryKeys.jobs.all, "generate-mock-exam", courseId] as const,
+    analyzeLectures: () => [...queryKeys.jobs.all, "analyze-lecture"] as const,
     analyzeLecture: (courseId: number, lectureId: number) =>
-      [...queryKeys.jobs.all, "analyze-lecture", courseId, lectureId] as const,
+      [...queryKeys.jobs.analyzeLectures(), courseId, lectureId] as const,
     generatePractice: (courseId: number) =>
       [...queryKeys.jobs.all, "generate-practice", courseId] as const,
   },
@@ -62,3 +63,25 @@ export const queryKeys = {
     fragment: (fragment: string) => [...queryKeys.zoomHandoff.all, fragment] as const,
   },
 } as const;
+
+/**
+ * Every key that may hold data of one course, for dropping it when the course is deleted.
+ * Records inside a course are cached by their own id, so their whole groups are named.
+ *
+ * @param courseId The deleted course.
+ * @returns The keys, without the course list.
+ */
+export function courseDataKeys(courseId: number): ReadonlyArray<readonly unknown[]> {
+  return [
+    queryKeys.courses.detail(courseId),
+    queryKeys.courses.radar(courseId),
+    queryKeys.courses.calendar(courseId),
+    queryKeys.examTemplate(courseId),
+    queryKeys.tasks.byCourse(courseId),
+    queryKeys.jobs.all,
+    queryKeys.lectures.all,
+    queryKeys.materials.all,
+    queryKeys.mockExams.all,
+    queryKeys.practice.all,
+  ];
+}

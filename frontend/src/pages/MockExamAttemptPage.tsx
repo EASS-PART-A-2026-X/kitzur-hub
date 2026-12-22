@@ -41,7 +41,7 @@ function LoadedAttempt({ examId, attemptId }: { examId: number; attemptId: numbe
       return <NotFoundPage />;
     }
     return data.status === EXAM_ATTEMPT_STATUS.IN_PROGRESS ? (
-      <ExamRunner key={data.id} attempt={data} courseId={course.id} />
+      <ExamRunner key={data.started_at} attempt={data} courseId={course.id} />
     ) : (
       <ExamResults attempt={data} courseId={course.id} />
     );

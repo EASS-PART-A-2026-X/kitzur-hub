@@ -174,29 +174,34 @@ describe("questionOfProblem", () => {
 });
 
 describe("examDraft storage validation", () => {
+  const STARTED_AT = "2026-12-15T12:00:00Z";
+
   it("drops negative, float chosen values and __proto__ / non-numeric question keys", () => {
     window.localStorage.setItem(
       examDraftKey(77),
       JSON.stringify({
-        __proto__: { p1: { chosen: 0, value: "", ticked: [] } },
-        garbage: { p1: { chosen: 0, value: "", ticked: [] } },
-        101: {
-          neg: { chosen: -1, value: "", ticked: [] },
-          flt: { chosen: 1.5, value: "", ticked: [] },
-          ok: { chosen: 2, value: "", ticked: [] },
+        startedAt: STARTED_AT,
+        answers: {
+          __proto__: { p1: { chosen: 0, value: "", ticked: [] } },
+          garbage: { p1: { chosen: 0, value: "", ticked: [] } },
+          101: {
+            neg: { chosen: -1, value: "", ticked: [] },
+            flt: { chosen: 1.5, value: "", ticked: [] },
+            ok: { chosen: 2, value: "", ticked: [] },
+          },
         },
       }),
     );
-    const drafts = readExamDraft(77);
+    const drafts = readExamDraft(77, STARTED_AT);
     expect(Object.keys(drafts)).toEqual(["101"]);
     expect(drafts["101"]).toEqual({ ok: { chosen: 2, value: "", ticked: [] } });
   });
 
   it("removes the localStorage key instead of storing {} when all drafts are empty", () => {
-    writeExamDraft(77, { 101: { p1: { chosen: null, value: "42", ticked: [] } } });
+    writeExamDraft(77, STARTED_AT, { 101: { p1: { chosen: null, value: "42", ticked: [] } } });
     expect(window.localStorage.getItem(examDraftKey(77))).not.toBeNull();
 
-    writeExamDraft(77, { 101: { p1: { chosen: null, value: "", ticked: [] } } });
+    writeExamDraft(77, STARTED_AT, { 101: { p1: { chosen: null, value: "", ticked: [] } } });
     expect(window.localStorage.getItem(examDraftKey(77))).toBeNull();
   });
 });

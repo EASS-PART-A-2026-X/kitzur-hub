@@ -15,7 +15,7 @@ from app.models.attempt import Attempt
 from app.models.lecture_analysis import LectureSummary, RadarHit
 from app.models.question import Question, QuestionCreate
 from app.models.task import Task, TaskOrigin, TaskStatus
-from app.pipelines.lecture_analysis.sources import LectureSnapshot
+from app.pipelines.lecture_analysis.sources import LectureSnapshot, require_same_lecture
 from app.pipelines.registry import Context
 from app.question_build import build_question, detach_dependents
 from app.queue.transitions import OnCommit, SavedCompletion
@@ -203,6 +203,7 @@ def save_analysis(ctx: Context, lecture: LectureSnapshot, analysis: LectureAnaly
 
     def save(session: Session) -> SavedCompletion:
         """Write every row in the completing transaction, so a lost lease writes nothing."""
+        require_same_lecture(session, lecture)
         result = write_analysis(session, lecture, analysis, ctx.clock())
         return SavedCompletion(result=result, final=LectureAnalyzed(**result.model_dump()))
 

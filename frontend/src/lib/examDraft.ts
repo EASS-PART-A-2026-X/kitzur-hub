@@ -1,6 +1,9 @@
 /**
  * A mock exam attempt's unsent answers in localStorage, so a reload or a closed tab does not
  * lose them. Stored per attempt, by question id and then by part id.
+ *
+ * Developer note: the database gives a deleted attempt's id to the next one, so the attempt's
+ * start time is stored with its answers, and a draft from another start is ignored.
  */
 import { STORAGE_KEYS } from "../config/storage";
 import { isRecord } from "./guards";
@@ -54,13 +57,15 @@ function isEmptyPartDraft(draft: PartDraft): boolean {
  * Read an attempt's saved draft, keeping only well-formed part drafts.
  *
  * @param attemptId Attempt id.
- * @returns The drafts, empty when none are stored or the stored value is corrupt.
+ * @param startedAt When the attempt began, as the server sent it.
+ * @returns The drafts, empty when none are stored, they belong to an earlier attempt with this
+ *   id, or the stored value is corrupt.
  */
-export function readExamDraft(attemptId: number): ExamDrafts {
+export function readExamDraft(attemptId: number, startedAt: string): ExamDrafts {
   const stored = readJson(examDraftKey(attemptId), null);
-  if (!isRecord(stored)) return {};
+  if (!isRecord(stored) || stored.startedAt !== startedAt || !isRecord(stored.answers)) return {};
   const drafts: ExamDrafts = {};
-  for (const [questionId, parts] of Object.entries(stored)) {
+  for (const [questionId, parts] of Object.entries(stored.answers)) {
     if (!QUESTION_ID_PATTERN.test(questionId) || !isRecord(parts)) continue;
     const validParts = Object.entries(parts).filter((entry): entry is [string, PartDraft] =>
       isPartDraft(entry[1]),
@@ -74,9 +79,10 @@ export function readExamDraft(attemptId: number): ExamDrafts {
  * Save an attempt's draft, or remove the key when every part draft is empty.
  *
  * @param attemptId Attempt id.
+ * @param startedAt When the attempt began, as the server sent it.
  * @param drafts The drafts to keep.
  */
-export function writeExamDraft(attemptId: number, drafts: ExamDrafts): void {
+export function writeExamDraft(attemptId: number, startedAt: string, drafts: ExamDrafts): void {
   const nonEmpty: ExamDrafts = {};
   for (const [questionId, parts] of Object.entries(drafts)) {
     if (!QUESTION_ID_PATTERN.test(questionId)) continue;
@@ -87,7 +93,7 @@ export function writeExamDraft(attemptId: number, drafts: ExamDrafts): void {
     removeKey(examDraftKey(attemptId));
     return;
   }
-  writeJson(examDraftKey(attemptId), nonEmpty);
+  writeJson(examDraftKey(attemptId), { startedAt, answers: nonEmpty });
 }
 
 /**
