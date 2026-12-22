@@ -8,8 +8,10 @@ import { JOB_KIND, JOB_STATUS } from "../api/generated";
 import { queryKeys } from "../api/keys";
 import type { AnswerType, GeneratePracticeJob, Job } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
+import { isJobOfLecture } from "../lib/lectureJobs";
 import { useBusyStart } from "./useBusyStart";
 import { useCourseJob } from "./useCourseJob";
+import { useLectures } from "./useLectures";
 
 /** What the student asked to generate. */
 export interface GeneratePracticeRequest {
@@ -45,17 +47,24 @@ function isGeneratePracticeJob(job: Job): job is GeneratePracticeJob {
  * from replacing a round the student is answering: it holds from the first read of the job list
  * (a running job found then is reconnected to) and from every start, and ends once there is
  * nothing to wait for. A job that shows up later, from another window, stays in the background
- * and its questions come with the next round.
+ * and its questions come with the next round. Deleting a lecture ends its generation as failed;
+ * that is not a failure to retry, so one that names a lecture no longer in the course is not shown.
  *
  * @param options The course, the lecture filter and the handler for finished questions.
  * @returns Whether the job list was read, whether to show progress, the live progress, the
  *   failure, starting and conflict flags, and the start function.
  */
 export function useGeneratePractice({ courseId, lectureId, onGenerated }: GeneratePracticeOptions) {
+  const lectures = useLectures(courseId);
   const [waiting, setWaiting] = useState(true);
   /** Whether a generation belongs to what this page shows. @param job The generation. */
   const isShown = (job: GeneratePracticeJob) =>
     lectureId === null || job.input.lecture_id === lectureId;
+  /** Whether the lecture a generation names was deleted. @param job The generation. */
+  const lostLecture = (job: GeneratePracticeJob) =>
+    job.input.lecture_id != null &&
+    lectures.data !== undefined &&
+    !lectures.data.some((lecture) => isJobOfLecture(job, lecture));
 
   const { latest, loaded, progress, start, conflictSettled } = useCourseJob({
     courseId,
@@ -87,7 +96,7 @@ export function useGeneratePractice({ courseId, lectureId, onGenerated }: Genera
     loaded,
     running: active && waiting,
     progress,
-    failed: shown?.status === JOB_STATUS.FAILED && !starting,
+    failed: shown?.status === JOB_STATUS.FAILED && !starting && !lostLecture(shown),
     starting,
     busy,
     /** Start a generation and wait for it here. @param body What to generate. */

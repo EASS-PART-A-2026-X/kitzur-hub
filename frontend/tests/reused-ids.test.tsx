@@ -6,17 +6,20 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Course, Job, Lecture } from "../src/api/types";
+import { JOB_EVENT_TYPE, JOB_STATUS } from "../src/api/generated";
+import type { Course, Job, Lecture, PracticeSummary } from "../src/api/types";
 import { QUERY_STALE_MS } from "../src/config/constants";
 import { STORAGE_KEYS } from "../src/config/storage";
 import { examDraftKey } from "../src/lib/examDraft";
 import { readJson } from "../src/lib/storage";
+import { FakeEventSource } from "./fakeEventSource";
 import { COURSE, LECTURE, LECTURE_DETAIL } from "./fixtures";
 import { ANALYSIS, analyzeJob, emptyAnalysis } from "./lectureAnalysisFixtures";
 import { inProgressAttempt, MOCK_EXAM_PUBLIC } from "./mockExamFixtures";
 import { serveFrame } from "./msw/frame";
 import { serveMockExamAttempt } from "./msw/mockExams";
 import { apiUrl, server } from "./msw/server";
+import { practiceJob } from "./practiceFixtures";
 import { renderRoute } from "./render";
 
 const ATTEMPT_ROUTE = "/courses/1/exams/50/attempts/90";
@@ -26,9 +29,18 @@ const NEXT_LECTURE: Lecture = {
   title: "ההקלטה הנכונה",
   created_at: "2026-12-20T10:00:00Z",
 };
+/** Totals of a course nobody practiced in yet. */
+const NO_PRACTICE: PracticeSummary = {
+  questions: 0,
+  attempted_questions: 0,
+  attempts: 0,
+  correct_attempts: 0,
+  accuracy: null,
+};
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   window.localStorage.clear();
 });
 
@@ -173,5 +185,31 @@ describe("Reused ids", () => {
     expect(await screen.findByText("ההרצאה עוד לא נותחה")).toBeInTheDocument();
     expect(jobReads).toBeGreaterThan(1);
     expect(screen.queryByText("ניתוח ההרצאה נכשל. אפשר לנסות שוב.")).toBeNull();
+  });
+
+  it.each([
+    { name: "of a deleted lecture", lectures: [], failure: false },
+    { name: "older than the lecture with its id", lectures: [NEXT_LECTURE], failure: false },
+    { name: "of a lecture that still exists", lectures: [LECTURE], failure: true },
+  ])("shows a failed generation $name as a failure: $failure", async ({ lectures, failure }) => {
+    FakeEventSource.instances = [];
+    vi.stubGlobal("EventSource", FakeEventSource);
+    let job = practiceJob();
+    serveFrame({ lectures });
+    server.use(
+      http.get(apiUrl("/jobs"), () => HttpResponse.json([job])),
+      http.get(apiUrl("/courses/1/practice/summary"), () => HttpResponse.json(NO_PRACTICE)),
+    );
+    renderRoute("/courses/1/practice");
+    await screen.findByTestId("practice-generating");
+    await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
+
+    job = practiceJob({ status: JOB_STATUS.FAILED });
+    FakeEventSource.instances[0].emit(JOB_EVENT_TYPE.FAILED);
+
+    await screen.findByRole("button", { name: "יצירת תרגול חדש" });
+    expect(screen.queryAllByText("יצירת התרגול נכשלה. אפשר לנסות שוב.")).toHaveLength(
+      failure ? 1 : 0,
+    );
   });
 });
