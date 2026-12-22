@@ -543,7 +543,7 @@
           "lectures"
         ],
         "summary": "Delete Lecture",
-        "description": "Delete a lecture and its search index rows.",
+        "description": "Delete a lecture and its search index rows, and end its queued and running jobs.",
         "operationId": "delete_lecture_lectures__lecture_id__delete",
         "parameters": [
           {
@@ -2454,7 +2454,7 @@
           "mock exams"
         ],
         "summary": "Save Part To Practice",
-        "description": "Copy one top-level part of a mock exam question into the course's practice questions.\n\nRaises:\n    HTTPException: 404 unknown exam, a question of another exam, or an unknown part.\n    QuestionInvalid: 422 when a grounding names a lecture outside the course.",
+        "description": "Copy one top-level part of a mock exam question into the course's practice questions.\n\nRaises:\n    HTTPException: 404 unknown exam, a question of another exam, or an unknown part.\n    QuestionInvalid: 422 when the part shows more stimuli than a practice question holds.",
         "operationId": "save_part_to_practice_mock_exams__exam_id__questions__question_id__parts__part_id__save_to_practice_post",
         "parameters": [
           {

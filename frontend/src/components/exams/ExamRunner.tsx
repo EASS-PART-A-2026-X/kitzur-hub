@@ -41,7 +41,9 @@ export function ExamRunner({ attempt, courseId }: ExamRunnerProps) {
   const { t } = useTranslation();
   const notify = useNotify();
   const { exam } = attempt;
-  const [drafts, setDrafts] = useState<ExamDrafts>(() => readExamDraft(attempt.id));
+  const [drafts, setDrafts] = useState<ExamDrafts>(() =>
+    readExamDraft(attempt.id, attempt.started_at),
+  );
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
   const [active, setActive] = useState(0);
@@ -70,7 +72,7 @@ export function ExamRunner({ attempt, courseId }: ExamRunnerProps) {
     const next = { ...all, [question.id]: { ...own, [partId]: part } };
     draftsRef.current = next;
     setDrafts(next);
-    writeExamDraft(attempt.id, next);
+    writeExamDraft(attempt.id, attempt.started_at, next);
   };
 
   /** Send the answers; a grading error closes the dialog and opens its question. */

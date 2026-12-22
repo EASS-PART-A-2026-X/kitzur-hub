@@ -153,6 +153,7 @@ def _seed_analysis(session: Session, course: Course, lecture: Lecture) -> None:
         course_name=course.name,
         title=lecture.title,
         segments=lecture.segments,
+        sha256=lecture.sha256,
     )
     segments = snapshot.segments
     hits = grounded_hits(segments, data.radar_hits, set(range(len(segments))))

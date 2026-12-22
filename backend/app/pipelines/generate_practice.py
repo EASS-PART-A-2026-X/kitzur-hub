@@ -12,7 +12,11 @@ from app.models.lecture_analysis import LectureSummary, RadarHit
 from app.models.question import QuestionCreate
 from app.pipelines.lecture_analysis.cards import write_cards
 from app.pipelines.lecture_analysis.save import add_cards
-from app.pipelines.lecture_analysis.sources import LectureSnapshot, load_lecture
+from app.pipelines.lecture_analysis.sources import (
+    LectureSnapshot,
+    load_lecture,
+    require_same_lecture,
+)
 from app.pipelines.parallel import with_client
 from app.pipelines.registry import Context, JobError, PipelineResult
 from app.queue.transitions import OnCommit, SavedCompletion
@@ -77,6 +81,7 @@ def save_practice(ctx: Context, lecture: LectureSnapshot, cards: list[QuestionCr
 
     def save(session: Session) -> SavedCompletion:
         """Add the cards in the completing transaction, so a lost lease writes nothing."""
+        require_same_lecture(session, lecture)
         rows = add_cards(session, lecture.course_id, cards)
         session.flush()
         ids = [saved_id(row.id, "Question") for row in rows]

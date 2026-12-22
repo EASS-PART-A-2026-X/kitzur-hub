@@ -10,7 +10,6 @@ from kitzur_contracts.stimuli import TextStimulus
 from sqlmodel import Session
 
 from app.mock_exams.practice import practice_copy
-from app.models.lecture import Lecture
 from app.models.mock_exam import MockExamQuestion
 from app.question_build import QuestionInvalid
 from tests.test_search import add_lecture, engine_of
@@ -65,19 +64,8 @@ def test_container_grounding_links_the_lecture(client: TestClient, course_id: in
     lecture_id = add_lecture(engine_of(client), course_id, ["q"])
     question = _question(_container(lecture_id))
     with Session(engine_of(client)) as session:
-        body = practice_copy(session, question, None, question.parts[0])
+        body = practice_copy(session, course_id, question, None, question.parts[0])
     assert body.lecture_id == lecture_id
-
-
-def test_deleted_lecture_is_not_linked(client: TestClient, course_id: int) -> None:
-    """A lecture deleted since generation leaves the copy unlinked instead of failing."""
-    lecture_id = add_lecture(engine_of(client), course_id, ["q"])
-    question = _question(_container(lecture_id))
-    with Session(engine_of(client)) as session:
-        session.delete(session.get(Lecture, lecture_id))
-        session.commit()
-        body = practice_copy(session, question, None, question.parts[0])
-    assert body.lecture_id is None
 
 
 def test_too_many_shown_stimuli_is_a_clean_error(client: TestClient) -> None:
@@ -89,4 +77,4 @@ def test_too_many_shown_stimuli_is_a_clean_error(client: TestClient) -> None:
     part["sub_parts"] = [{**SUB, "stimulus_refs": refs[half:]}]
     question = _question(part, stimuli=count)
     with Session(engine_of(client)) as session, pytest.raises(QuestionInvalid, match="at most"):
-        practice_copy(session, question, None, question.parts[0])
+        practice_copy(session, 1, question, None, question.parts[0])

@@ -210,7 +210,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Lecture
-         * @description Delete a lecture and its search index rows.
+         * @description Delete a lecture and its search index rows, and end its queued and running jobs.
          */
         delete: operations["delete_lecture_lectures__lecture_id__delete"];
         options?: never;
@@ -779,7 +779,7 @@ export interface paths {
          *
          *     Raises:
          *         HTTPException: 404 unknown exam, a question of another exam, or an unknown part.
-         *         QuestionInvalid: 422 when a grounding names a lecture outside the course.
+         *         QuestionInvalid: 422 when the part shows more stimuli than a practice question holds.
          */
         post: operations["save_part_to_practice_mock_exams__exam_id__questions__question_id__parts__part_id__save_to_practice_post"];
         delete?: never;

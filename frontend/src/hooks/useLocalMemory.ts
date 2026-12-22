@@ -27,6 +27,16 @@ function readOpened(): ReadonlySet<number> {
 }
 
 /**
+ * Forget that deleted lectures were opened, since a new lecture may get one of their ids.
+ *
+ * @param lectureIds The deleted lectures.
+ */
+export function forgetOpenedLectures(lectureIds: readonly number[]): void {
+  const kept = [...readOpened()].filter((id) => !lectureIds.includes(id));
+  writeJson(STORAGE_KEYS.openedLectures, kept);
+}
+
+/**
  * The course the user last opened on this device.
  *
  * @returns The stored id, plus functions to remember or forget it.
