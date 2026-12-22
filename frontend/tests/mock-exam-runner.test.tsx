@@ -160,8 +160,9 @@ describe("Mock exam runner", () => {
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "הגשה" }));
 
-    const partA = await screen.findByRole("region", { name: "סעיף א" });
-    expect(within(partA).getByText(/לא הצלחנו לקרוא מספר/)).toBeInTheDocument();
+    // Question 2 has a part א too, so wait for the message, not for a region with that name.
+    const problem = await screen.findByText(/לא הצלחנו לקרוא מספר/);
+    expect(screen.getByRole("region", { name: "סעיף א" })).toContainElement(problem);
   });
 
   it("sets dir via dirOf on both RTL and LTR exam titles and topics", async () => {

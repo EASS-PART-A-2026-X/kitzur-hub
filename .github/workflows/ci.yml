@@ -9,8 +9,10 @@ on:
   # Every PR, including stacked ones whose base is another stage branch.
   pull_request:
 
+# A new push cancels a PR's older run. On main every commit is its own group, so each merge gets a
+# verdict: in a shared group GitHub drops a waiting run even with cancel-in-progress off.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:

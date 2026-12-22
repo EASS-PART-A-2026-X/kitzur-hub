@@ -172,6 +172,28 @@ def merge_short_hits(
     return combined[:limit]
 
 
+def unmatched_words(
+    session: Session, course_id: int, tokens: list[str], lecture_id: int | None
+) -> list[str]:
+    """Return the trigram-sized words that no segment in scope holds.
+
+    Args:
+        session: Open session.
+        course_id: Course to search in.
+        tokens: Query words.
+        lecture_id: Optional single lecture scope.
+
+    Returns:
+        The unmatched words, in the order given.
+    """
+    return [
+        token
+        for token in tokens
+        if len(token) >= TRIGRAM_MIN
+        and not fts_hits(session, course_id, [token], lecture_id, limit=1)
+    ]
+
+
 def token_weights(
     session: Session, course_id: int, tokens: list[str], lecture_id: int | None
 ) -> dict[str, float]:

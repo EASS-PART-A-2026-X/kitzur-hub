@@ -2067,7 +2067,7 @@ export interface components {
          * @description What is wrong with one part's answer.
          * @enum {string}
          */
-        GradingErrorCode: "unknown_part" | "wrong_answer_type" | "choice_out_of_range" | "number_invalid" | "sequence_empty" | "edge_invalid" | "unknown_rubric_items" | "duplicate_ticks";
+        GradingErrorCode: "unknown_part" | "wrong_answer_type" | "choice_out_of_range" | "number_invalid" | "sequence_empty" | "sequence_unclear" | "edge_invalid" | "unknown_rubric_items" | "duplicate_ticks";
         /**
          * GradingProblem
          * @description The ``detail`` of a 422 for an answer that does not fit its part.

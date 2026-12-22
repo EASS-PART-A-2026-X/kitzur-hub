@@ -5642,6 +5642,7 @@
           "choice_out_of_range",
           "number_invalid",
           "sequence_empty",
+          "sequence_unclear",
           "edge_invalid",
           "unknown_rubric_items",
           "duplicate_ticks"

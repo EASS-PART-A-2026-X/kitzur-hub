@@ -59,8 +59,9 @@ solve, and grading is done by the server, never by AI.
 <td valign="top">
 
 **Exam radar and lecture analysis**<br>
-Each lecture gets a summary by topic (what, why, how, a worked example and a glossary), practice
-cards and deadlines it mentions, written in parallel while a live loader shows each step. The radar
+Each lecture gets a summary by topic (what, why, how, a worked example and a glossary) and
+the deadlines it mentions, written in parallel while a live loader shows each step. Practice cards
+are written separately, when you ask for them. The radar
 collects every "this will be on the exam" moment, each linked to its timestamp.
 
 </td>
