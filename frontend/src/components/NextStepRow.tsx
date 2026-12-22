@@ -89,7 +89,11 @@ function describeStep(
           <span className={days < 0 ? "kh-overdue" : undefined}>
             <span className="kh-num">{formatNumericDate(due)}</span> {relativeDays(t, days)}
           </span>
-          {task.weight_pct != null && <span className="kh-num">{task.weight_pct}%</span>}
+          {task.weight_pct != null && (
+            <span>
+              <span className="kh-num">{task.weight_pct}%</span>
+            </span>
+          )}
         </>
       ),
       action: t("desk.openTask"),
@@ -103,11 +107,15 @@ function describeStep(
       facts: (
         <>
           {lecture.held_on ? (
-            <span className="kh-num">{formatNumericDate(lecture.held_on, true)}</span>
+            <span>
+              <span className="kh-num">{formatNumericDate(lecture.held_on, true)}</span>
+            </span>
           ) : (
             <span>{t("lectures.noDate")}</span>
           )}
-          <span className="kh-num">{formatClock(lecture.duration_sec)}</span>
+          <span>
+            <span className="kh-num">{formatClock(lecture.duration_sec)}</span>
+          </span>
           <span className="kh-text">{t("desk.notOpened")}</span>
         </>
       ),
