@@ -53,9 +53,18 @@ scripts/backup_db.sh restore backups/<file>.db    # asks for yes, saves the curr
 ```
 
 `backup` uses SQLite's online backup, so nothing in the WAL is lost, and prints the new file's path.
-`restore` checks that the file is a SQLite database, asks for `yes`, saves the current database to
-`backups/` first, stops the backend, puts the copy back (always starting the backend again, even when
-the copy fails) and waits until `/health` answers. Backups are never committed (`*.db` is ignored).
+It needs a running backend. `restore` works with the backend up, stopped, crash looping or removed:
+
+1. Asks for `yes`.
+2. Copies the file onto the volume and checks it there. A damaged file, or one made by a newer
+   version of the app, is refused while the backend keeps running.
+3. Stops the backend and saves the current database to `backups/`. If that fails, nothing is
+   replaced and the backend starts again. A damaged current database is kept as raw bytes (with its
+   `-wal` file, if there is one); an empty volume has nothing to save, and the script says so.
+4. Replaces the database, starts the backend and waits until `/health` answers.
+
+To undo a restore, restore the file named in "Saved the current database to". Backups are never
+committed (`*.db` is ignored).
 
 ## Troubleshooting
 
