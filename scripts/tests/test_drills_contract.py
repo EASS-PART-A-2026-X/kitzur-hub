@@ -28,6 +28,13 @@ def test_services_match_compose() -> None:
         assert f"\n  {service.value}:\n" in compose
 
 
+def test_backend_does_not_run_as_pid_one() -> None:
+    """As PID 1 the server ignores its own final SIGTERM and outlives Docker's grace period."""
+    compose = (ROOT / "compose.yaml").read_text()
+    backend = compose.split("\n  backend:\n")[1].split("\n  frontend:\n")[0]
+    assert "\n    init: true\n" in backend
+
+
 OPENAPI = json.loads((ROOT / "frontend" / "openapi.json").read_text())
 SCHEMAS = OPENAPI["components"]["schemas"]
 FRONTEND_ONLY = {ApiPath.API_HEALTH, ApiPath.HOME}
