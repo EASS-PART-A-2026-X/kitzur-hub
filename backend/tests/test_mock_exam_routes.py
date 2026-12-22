@@ -260,3 +260,25 @@ def test_save_part_copies_it_with_shared_stimulus_and_grounding(
     assert stored["parts"][0]["sub_parts"][0]["final_key"]["value"] == 7
     assert client.post(url.replace("/parts/d/", "/parts/d1/")).status_code == 404
     assert client.post(url.replace(f"/{q2}/", "/999/")).status_code == 404
+
+
+@pytest.mark.parametrize("reuse", ["none", "same_course", "other_course"])
+def test_save_part_works_after_its_lecture_is_deleted(
+    client: TestClient, course_id: int, exam: tuple[int, int, int], reuse: str
+) -> None:
+    """The copy keeps the part without its link, even when another lecture took the old id."""
+    exam_id, _, q2 = exam
+    [lecture] = client.get(f"/courses/{course_id}/lectures").json()
+    assert client.delete(f"/lectures/{lecture['id']}").status_code == 204
+    if reuse != "none":
+        body = {"name": "B", "code": "B", "semester": "2027A"}
+        other = client.post("/courses", json=body).json()["id"]
+        target = course_id if reuse == "same_course" else other
+        assert add_lecture(engine_of(client), target, ["unrelated"]) == lecture["id"]
+
+    response = client.post(f"/mock-exams/{exam_id}/questions/{q2}/parts/d/save-to-practice")
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["lecture_id"] is None
+    assert [sub["grounding"] for sub in body["parts"][0]["sub_parts"]] == [None, None]

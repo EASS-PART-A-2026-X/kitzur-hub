@@ -202,7 +202,7 @@ def save_part_to_practice(
 
     Raises:
         HTTPException: 404 unknown exam, a question of another exam, or an unknown part.
-        QuestionInvalid: 422 when a grounding names a lecture outside the course.
+        QuestionInvalid: 422 when the part shows more stimuli than a practice question holds.
     """
     exam = get_or_404(session, MockExam, exam_id)
     question = session.get(MockExamQuestion, question_id)
@@ -219,7 +219,8 @@ def save_part_to_practice(
         )
     source = question.shared_stimulus_from_id
     parent = None if source is None else session.get(MockExamQuestion, source)
-    row = build_question(session, exam.course_id, practice_copy(session, question, parent, part))
+    copied = practice_copy(session, exam.course_id, question, parent, part)
+    row = build_question(session, exam.course_id, copied)
     row.source = QuestionSource.MOCK_EXAM
     session.add(row)
     session.commit()
