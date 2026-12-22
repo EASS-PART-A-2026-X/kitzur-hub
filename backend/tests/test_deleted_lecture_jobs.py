@@ -1,5 +1,6 @@
 """Deleting a lecture ends its jobs, so nothing late lands on a lecture that reuses its id."""
 
+import threading
 from collections.abc import Callable
 from functools import partial
 from typing import Any
@@ -16,19 +17,27 @@ from app.models.lecture import Lecture
 from app.models.lecture_analysis import LectureSummary, RadarHit
 from app.models.question import Question
 from app.models.task import Task
+from app.pipelines import outage, registry
 from tests.fake_ai import use_ai
 from tests.lecture_analysis_helpers import (
     CARDS,
+    HITS,
     QUIET,
+    SECTIONS,
     TRANSCRIPT,
     LectureAI,
     add_transcript,
     cards,
     happy_ai,
+    overview,
+    radar,
+    summary,
+    wait_for_threads,
 )
 from tests.queue_helpers import job_events
 from tests.test_search import engine_of
 
+DOWN = b'{"type": "error", "detail": "down"}\n'
 GONE = "Lecture {} no longer exists"
 PRACTICE = {"answer_types": ["choice"], "count": 2}
 
@@ -132,6 +141,41 @@ def test_a_late_analysis_is_not_saved_on_the_next_lecture(
     assert (job["status"], job["error"]) == ("failed", GONE.format(wrong))
     assert [kind for _, kind, _ in job_events(engine, job_id)].count("failed") == 1
     assert _saved_rows(engine) == []
+
+
+def test_a_job_waiting_to_repeat_a_call_ends_with_its_lecture(
+    client: TestClient, course_id: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Delete during the wait after an outage: the call is not repeated and nothing is saved."""
+    engine = engine_of(client)
+    wrong = add_transcript(engine, course_id, TRANSCRIPT)
+    start = partial(client.post, f"/lectures/{wrong}/analyze")
+    swap = _swap_by_api(client, course_id, wrong, start)
+    ai = LectureAI([radar(HITS)], [summary(SECTIONS)], [], overviews=[DOWN, overview()])
+    renewals: list[int] = []
+    renew = registry.renew
+
+    def renew_then_swap(*args: Any) -> None:
+        """Swap the lecture right after the renewal that starts the wait."""
+        renew(*args)
+        renewals.append(1)
+        swap()
+
+    monkeypatch.setattr(outage, "OUTAGE_BACKOFF_SECONDS", 0)
+    monkeypatch.setattr(registry, "renew", renew_then_swap)
+    use_ai(client, ai)
+    job_id = start().json()["id"]
+    threads = threading.active_count()
+
+    _run_worker(client)
+    wait_for_threads(threads)
+
+    job = client.get(f"/jobs/{job_id}").json()
+    assert renewals == [1]
+    assert (job["status"], job["error"]) == ("failed", GONE.format(wrong))
+    assert [kind for _, kind, _ in job_events(engine, job_id)][-1] == "failed"
+    assert _saved_rows(engine) == []
+    assert len(ai.bodies(LECTURE_OVERVIEW_PATH)) == 1
 
 
 def test_late_practice_cards_are_not_saved_on_the_next_lecture(

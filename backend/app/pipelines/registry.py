@@ -116,7 +116,8 @@ class Context:
         """Wait before repeating a call, holding the lease and waking when the job stops.
 
         Developer note: the failed call may have used up most of the lease, so it is renewed
-        before the wait, which is short next to it.
+        before the wait, which is short next to it. The renewal after the wait stops a job that
+        ended meanwhile (its lecture was deleted) before it pays for another call.
 
         Args:
             seconds: How long to wait.
@@ -129,6 +130,7 @@ class Context:
         renew(self.engine, self.lease, self.settings, self.clock)
         self.stop.wait(seconds)
         self._check_running()
+        renew(self.engine, self.lease, self.settings, self.clock)
 
 
 @dataclass(frozen=True)
