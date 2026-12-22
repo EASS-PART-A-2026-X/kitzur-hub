@@ -47,7 +47,7 @@ docker run -d --name backend -p 127.0.0.1:8000:8000 -v backend-data:/app/data ki
 | `OPENROUTER_API_KEY` | empty | Only for a real OpenRouter model; keep it in the git-ignored `.env` |
 | `JOB_WORKERS` | `2` | Number of background job worker threads in the backend |
 | `JOB_QUEUE_MAX` | `20` | Maximum queued jobs before `POST` returns `429` |
-| `JOB_LEASE_SECONDS` | `60` | Seconds before an idle running job's lease expires |
+| `JOB_LEASE_SECONDS` | `90` | Seconds before an idle running job's lease expires |
 | `JOB_MAX_ATTEMPTS` | `3` | Maximum attempts for retry-safe jobs before failing with `max_attempts` |
 | `JOB_POLL_SECONDS` | `1.0` | Worker idle poll interval in seconds |
 | `JOB_RECOVER_ON_STARTUP` | `true` | Immediately recover prior-boot running jobs on backend startup |

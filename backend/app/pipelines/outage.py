@@ -5,7 +5,7 @@ import threading
 # Enough to ride out a short outage on the last call, few enough that an attempt whose AI service
 # stays down pays for at most two more calls.
 OUTAGE_RETRIES_MAX = 2
-# Retry n waits n times this: 2 then 4 seconds, short next to the 60 second lease.
+# Retry n waits n times this: 2 then 4 seconds, short next to the job lease.
 OUTAGE_BACKOFF_SECONDS = 2
 
 

@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlmodel import Session, select
 
+from app.ai_client import TIMEOUT
 from app.ai_lecture import (
     LECTURE_OVERVIEW_PATH,
     LECTURE_RADAR_PATH,
@@ -19,13 +20,15 @@ from app.ai_lecture import (
 )
 from app.events import FailureReason
 from app.job_payloads import AnalyzeLectureInput
-from app.models.job import Job, JobKind
+from app.models.job import Job, JobKind, JobStatus
 from app.models.lecture_analysis import LectureSummary
 from app.pipelines import outage
 from app.pipelines.lecture_analysis.pipeline import analyze_lecture
 from app.pipelines.registry import Context, JobError
 from app.queue.enqueue import JobRequest, claim, enqueue
+from app.queue.recovery import sweep_expired
 from app.queue.settings import QueueSettings
+from app.queue.transitions import complete
 from tests.conftest import FakeClock
 from tests.fake_ai import fake
 from tests.lecture_analysis_helpers import (
@@ -204,3 +207,34 @@ def test_the_lease_is_renewed_before_a_retry(client: TestClient, course_id: int)
 
     assert _paths(ai)[LECTURE_OVERVIEW_PATH] == 2 and _paths(ai)[LECTURE_RADAR_PATH] == 1
     assert leases[-1] == timedelta(seconds=settings.lease_seconds)
+
+
+def test_a_call_that_hangs_until_its_timeout_keeps_the_job(
+    client: TestClient, course_id: int
+) -> None:
+    """Recovery running as the hung call times out leaves the job and its finished chunks alone."""
+    engine = engine_of(client)
+    lecture_id = _long_lecture(engine, course_id)
+    clock, settings = FakeClock(), QueueSettings()
+    ai = LectureAI([], _chunks(), [], overviews=[overview()])
+    ctx = _context(client, lecture_id, course_id, clock, ai)
+    swept: list[int] = []
+
+    def hanging(request: httpx.Request) -> httpx.Response:
+        """Let the first overview call hang for as long as the client allows."""
+        if request.url.path == LECTURE_OVERVIEW_PATH and not swept:
+            assert TIMEOUT.connect is not None and TIMEOUT.read is not None
+            clock.advance(TIMEOUT.connect + TIMEOUT.read)
+            swept.append(sweep_expired(engine, settings, clock, lambda _: True))
+            raise httpx.ReadTimeout("hung", request=request)
+        return ai(request)
+
+    done = analyze_lecture(replace(ctx, make_ai=lambda: fake(hanging)))
+    complete(engine, ctx.lease, done, clock)
+
+    assert swept == [0]
+    assert _paths(ai) == {LECTURE_SUMMARY_PATH: 3, LECTURE_OVERVIEW_PATH: 1}
+    assert _summaries(engine) == 1
+    with Session(engine) as session:
+        job = session.get(Job, ctx.lease.job_id)
+        assert job is not None and job.status == JobStatus.DONE and job.attempt == 1

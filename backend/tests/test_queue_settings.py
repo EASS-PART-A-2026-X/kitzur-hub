@@ -2,15 +2,20 @@
 
 import json
 from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import StatementError
 from sqlmodel import Session
 
+from app.ai_client import TIMEOUT
 from app.job_payloads import job_public
 from app.models.job import Job, JobEvent, JobKind
 from app.queue.settings import QueueSettings
+
+ROOT = Path(__file__).resolve().parents[2]
+LEASE_DEFAULT = QueueSettings.model_fields["lease_seconds"].default
 
 
 def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -29,11 +34,30 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings == QueueSettings(
         workers=2,
         queue_max=20,
-        lease_seconds=60,
+        lease_seconds=90,
         max_attempts=3,
         poll_seconds=1.0,
         recover_on_startup=True,
     )
+
+
+def test_the_lease_outlasts_a_silent_ai_call() -> None:
+    """A call that hangs until its timeout must not cost the job its lease."""
+    assert TIMEOUT.connect is not None and TIMEOUT.read is not None
+    assert TIMEOUT.connect + TIMEOUT.read < LEASE_DEFAULT
+
+
+@pytest.mark.parametrize(
+    ("file", "line"),
+    [
+        ("compose.yaml", "JOB_LEASE_SECONDS: ${JOB_LEASE_SECONDS:-%d}"),
+        (".env.example", "JOB_LEASE_SECONDS=%d"),
+    ],
+)
+def test_deployment_files_use_the_default_lease(file: str, line: str) -> None:
+    """Both files override the code's default, so a stale copy would undo it."""
+    lines = (ROOT / file).read_text(encoding="utf-8").splitlines()
+    assert line % LEASE_DEFAULT in [text.strip() for text in lines]
 
 
 def test_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
