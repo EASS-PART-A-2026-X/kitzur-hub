@@ -8,7 +8,7 @@ from app import lecture_prompts
 from app.agents.lecture_grounding import (
     LECTURE_ANALYSIS_RETRIES,
     GroundingDeps,
-    grounded_quotes,
+    grounded_or_dropped,
 )
 from app.mode import ModelPlan
 from app.offline_lecture import offline_tasks_args
@@ -30,20 +30,23 @@ tasks_agent = Agent(
 def tasks_grounded(ctx: RunContext[GroundingDeps], output: LectureTasksDraft) -> LectureTasksDraft:
     """Accept only tasks whose quote appears verbatim in their named transcript segment.
 
+    Tasks still ungrounded after the retry are dropped and the rest are kept.
+
     Args:
         ctx: The run context, holding the segments' texts.
         output: The extracted tasks.
 
     Returns:
-        The tasks with normalized verbatim quotes.
+        The grounded tasks with normalized verbatim quotes.
 
     Raises:
-        ModelRetry: Any task cites an unknown segment or an invented quote.
+        ModelRetry: A task cites an unknown segment or an invented quote, before the last attempt.
     """
     refs = [(task.segment_index, task.quote) for task in output.tasks]
-    quotes = grounded_quotes(ctx.deps, refs, GROUNDING_QUOTE_MAX)
+    quotes = grounded_or_dropped(ctx, refs, GROUNDING_QUOTE_MAX)
     tasks = [
         task.model_copy(update={"quote": quote})
         for task, quote in zip(output.tasks, quotes, strict=True)
+        if quote is not None
     ]
     return LectureTasksDraft(tasks=tasks)
