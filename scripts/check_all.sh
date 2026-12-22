@@ -154,11 +154,13 @@ repo() {
   step . "agent instructions fit budgets and name their enforcers" "${py[@]}" scripts/check_agent_config.py
   step backend "ruff on scripts/ and hooks" uv run ruff check ../scripts ../.claude/hooks
   step backend "ruff format on scripts/ and hooks" uv run ruff format --check ../scripts ../.claude/hooks
-  step backend "tests of scripts/" uv run pytest ../scripts/tests -p no:cacheprovider -W error
+  # -c: pytest looks for its config beside the tests, so outside backend/ it would silently drop
+  # the network ban (hard rule 6) and the timeout.
+  step backend "tests of scripts/" uv run pytest -c pyproject.toml ../scripts/tests -p no:cacheprovider -W error
   step backend "ruff on evals/" uv run ruff check ../evals
   step backend "ruff format on evals/" uv run ruff format --check ../evals
   [[ "$MODE" == fast ]] && return
-  step backend "tests of evals/" uv run pytest ../evals/tests -p no:cacheprovider -W error
+  step backend "tests of evals/" uv run pytest -c pyproject.toml ../evals/tests -p no:cacheprovider -W error
   # Offline replay of the recorded model outputs: no key, no network (hard rule 6).
   step . "offline evals meet their thresholds" "${py[@]}" -m evals --mode offline
 }
