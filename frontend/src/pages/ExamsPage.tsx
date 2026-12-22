@@ -5,16 +5,18 @@
 import { Text } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { JOB_STATUS } from "../api/generated";
+import { AIMODE, JOB_STATUS } from "../api/generated";
 import type { ExamTemplatePublic, ExtractTemplateJob } from "../api/types";
 import { CourseRadarSection } from "../components/exams/CourseRadarSection";
 import { ExamsEmptyState } from "../components/exams/ExamsEmptyState";
 import { MockExamHub } from "../components/exams/MockExamHub";
+import { OfflineExamsNotice } from "../components/exams/OfflineExamsNotice";
 import { TemplateExtractProgress } from "../components/exams/TemplateExtractProgress";
 import { TemplateWorkspace } from "../components/exams/TemplateWorkspace";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { SKELETON_ROWS } from "../config/constants";
+import { useAIMode } from "../hooks/useAIMode";
 import { useBusyStart } from "../hooks/useBusyStart";
 import { useCourseRadar } from "../hooks/useCourseRadar";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
@@ -50,6 +52,7 @@ export function ExamsPage() {
   const state = useExamTemplate(course.id);
   const extraction = useTemplateExtraction(course.id);
   const radar = useCourseRadar(course.id);
+  const aiMode = useAIMode();
   const [manual, setManual] = useState(false);
   const extracting = extraction.progress !== null;
   const { start } = extraction;
@@ -62,6 +65,7 @@ export function ExamsPage() {
   return (
     <div className="kh-page">
       <PageTitle>{t("nav.sections.exams")}</PageTitle>
+      {aiMode.data?.mode === AIMODE.OFFLINE && <OfflineExamsNotice />}
       <TemplateExtractProgress
         progress={extraction.progress}
         failed={!extracting && failedSinceSave(extraction.latest, state.data?.template ?? null)}

@@ -230,7 +230,6 @@ async def event_stream(
 )
 def follow_job(
     job_id: ItemId,
-    session: SessionDep,
     engine: EngineDep,
     last_event_id: Annotated[int, Header(ge=0)] = 0,
 ) -> EventStreamResponse:
@@ -240,16 +239,19 @@ def follow_job(
     streams new events as the pipeline writes them. A reconnecting browser sends
     ``Last-Event-ID`` and receives only the events after it.
 
+    Developer note: no ``SessionDep`` here. FastAPI closes it only after the response has been
+    sent, so every open stream would hold a database connection until its job ends.
+
     Args:
         job_id: Job id.
-        session: Open session.
-        engine: The app's database engine, read by the stream after this session closes.
+        engine: The app's database engine; the check and each poll open their own short session.
         last_event_id: ``seq`` of the last event the client already has.
 
     Returns:
         A ``text/event-stream`` response.
     """
-    get_or_404(session, Job, job_id)
+    with Session(engine) as session:
+        get_or_404(session, Job, job_id)
     return EventStreamResponse(
         event_stream(engine, job_id, last_event_id),
         headers=SSE_HEADERS,

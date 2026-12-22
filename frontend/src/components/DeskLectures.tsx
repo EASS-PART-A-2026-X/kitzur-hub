@@ -73,16 +73,22 @@ export function DeskLectures({ courseId, lectures }: DeskLecturesProps) {
             <tbody>
               {items.map((lecture, index) => (
                 <tr key={lecture.id}>
-                  <td className="kh-num kh-muted">{String(index + 1).padStart(2, "0")}</td>
+                  <td>
+                    <span className="kh-num kh-muted">{String(index + 1).padStart(2, "0")}</span>
+                  </td>
                   <td>
                     <span className="kh-lecture-title" dir={dirOf(lecture.title)}>
                       {lecture.title}
                     </span>
                     <span className="kh-facts kh-muted kh-small">
                       {lecture.held_on && (
-                        <span className="kh-num">{formatNumericDate(lecture.held_on, true)}</span>
+                        <span>
+                          <span className="kh-num">{formatNumericDate(lecture.held_on, true)}</span>
+                        </span>
                       )}
-                      <span className="kh-num">{formatClock(lecture.duration_sec)}</span>
+                      <span>
+                        <span className="kh-num">{formatClock(lecture.duration_sec)}</span>
+                      </span>
                     </span>
                   </td>
                   <td>

@@ -72,6 +72,12 @@ def test_ci_runs_only_check_all() -> None:
             assert command.startswith(CHECK_ALL) or command in CI_SETUP, command
 
 
+def test_ci_on_main_is_never_cancelled() -> None:
+    """Each commit on main has its own concurrency group; a PR has one, so a new push cancels."""
+    group = "ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}"
+    assert f"group: {group}\n  cancel-in-progress: true\n" in CI.read_text()
+
+
 def test_ci_has_no_unpinned_tools() -> None:
     """``uvx``/``pipx run``/``npx pkg@latest`` fetch whatever is newest; tools come from locks."""
     for workflow in WORKFLOWS:

@@ -145,6 +145,13 @@ describe("questionOfProblem", () => {
     expect(
       questionOfProblem(
         questions,
+        { code: "sequence_unclear", part_id: "shared", message: "" },
+        allAnswered,
+      ),
+    ).toBe(304);
+    expect(
+      questionOfProblem(
+        questions,
         { code: "choice_out_of_range", part_id: "shared", message: "" },
         allAnswered,
       ),

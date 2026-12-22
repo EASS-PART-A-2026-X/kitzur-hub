@@ -43,8 +43,10 @@ export function usePracticeSummary(courseId: number) {
  * Questions for one practice session, fetched once when the session starts.
  *
  * Developer note: the backend picks least-practiced questions with random
- * tie-breaks, so a refetch would swap questions mid-session. The query is
- * therefore never refetched on its own; `round` changes to start a new one.
+ * tie-breaks, so a refetch would swap questions mid-session. A round that has
+ * questions is therefore static, which also shields it from invalidation when a
+ * job finishes; an empty round still refetches, so its first questions show up.
+ * `round` changes to start a new one.
  *
  * @param courseId Course id.
  * @param options Session options.
@@ -59,7 +61,7 @@ export function usePracticeSession(
   return useQuery({
     queryKey: queryKeys.practice.session(courseId, options, round ?? 0),
     enabled: round !== null,
-    staleTime: Number.POSITIVE_INFINITY,
+    staleTime: (query) => (query.state.data?.length ? "static" : Number.POSITIVE_INFINITY),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     queryFn: (): Promise<PracticeQuestion[]> =>

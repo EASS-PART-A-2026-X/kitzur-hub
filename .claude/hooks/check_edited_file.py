@@ -12,7 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from checkout import checkout_of
+
 EM_DASH = chr(0x2014)
 BLOCK = 2
 PY_PROJECTS = {"backend": "backend", "ai-service": "ai-service", "contracts": "contracts"}
@@ -51,33 +52,34 @@ def run(cwd: Path, *command: str) -> str:
     return "" if result.returncode == 0 else (result.stdout + result.stderr).strip()
 
 
-def checks_for(rel: str) -> list[str]:
+def checks_for(root: Path, rel: str) -> list[str]:
     """Run every fast check that applies to one repository file.
 
     Args:
-        rel: Path relative to the repository root.
+        root: The checkout that holds the file.
+        rel: Path relative to that checkout.
 
     Returns:
         Failure outputs (empty when clean).
     """
-    path = ROOT / rel
+    path = root / rel
     failures: list[str] = []
     top = rel.split("/", 1)[0]
     if rel.endswith(PY) and (top in PY_PROJECTS or top == SCRIPTS):
-        project = ROOT / PY_PROJECTS.get(top, "backend")
+        project = root / PY_PROJECTS.get(top, "backend")
         failures.append(run(project, "uv", "run", "--quiet", "ruff", "check", str(path)))
         failures.append(
             run(project, "uv", "run", "--quiet", "ruff", "format", "--check", str(path))
         )
         if rel.startswith(APP_DIRS):
-            failures.append(run(ROOT, "python3", "scripts/check_python_standards.py", str(path)))
+            failures.append(run(root, "python3", "scripts/check_python_standards.py", str(path)))
     if top == FRONTEND and rel.endswith(BIOME_SUFFIXES):
-        biome = ROOT / FRONTEND / "node_modules" / ".bin" / "biome"
-        failures.append(run(ROOT / FRONTEND, str(biome), "check", str(path)))
+        biome = root / FRONTEND / "node_modules" / ".bin" / "biome"
+        failures.append(run(root / FRONTEND, str(biome), "check", str(path)))
     if rel in DOCS:
-        failures.append(run(ROOT, "python3", "scripts/check_doc_refs.py", rel))
+        failures.append(run(root, "python3", "scripts/check_doc_refs.py", rel))
     if rel.rsplit("/", 1)[-1] in AGENT_FILES or rel.startswith(AGENT_DIRS):
-        failures.append(run(ROOT, "python3", "scripts/check_agent_config.py"))
+        failures.append(run(root, "python3", "scripts/check_agent_config.py"))
     text = path.read_text(encoding="utf-8", errors="ignore") if path.is_file() else ""
     lines = text.splitlines()
     dashes = [f"{rel}:{n}: em dash" for n, line in enumerate(lines, 1) if EM_DASH in line]
@@ -96,10 +98,12 @@ def main() -> int:
     if not file_path:
         return 0
     try:
-        rel = Path(file_path).resolve().relative_to(ROOT).as_posix()
+        path = Path(file_path).resolve()
+        root = checkout_of(path.parent)
+        rel = path.relative_to(root).as_posix()
     except ValueError:
         return 0
-    failures = checks_for(rel)
+    failures = checks_for(root, rel)
     if not failures:
         return 0
     print(f"{rel} breaks a project check. Fix it now (AGENTS.md Code standards):", file=sys.stderr)

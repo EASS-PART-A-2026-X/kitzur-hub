@@ -156,7 +156,8 @@
   overflow-wrap: anywhere;
 }
 
-/* Facts are separate spans; the dot between them is decoration, not text. */
+/* Facts are separate spans; the dot between them is decoration, not text. It sits at the fact's
+   own inline start, so left-to-right values (.kh-num, bdi) go inside a plain span. */
 .kh-facts > * + *::before {
   content: "·";
   margin-inline: var(--kh-space-6);
@@ -260,7 +261,16 @@
   padding-inline-end: var(--kh-space-12);
   border-block-start: var(--kh-border-1) solid var(--kh-raised);
   vertical-align: baseline;
+}
+
+/* Only the title may break inside a word: in the narrow cells it would split "01" on a phone. */
+.kh-lecture-title {
   overflow-wrap: anywhere;
+}
+
+/* A line of its own: the title before it may run left to right. */
+.kh-table .kh-facts {
+  display: block;
 }
 
 @media (max-width: 37.5em) {

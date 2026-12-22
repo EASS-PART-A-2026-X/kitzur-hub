@@ -105,6 +105,9 @@ WRONG_ANSWER_TYPE = "Part {part_id!r} is answered as {expected}, not {got}"
 CHOICE_OUT_OF_RANGE = "Part {part_id!r} has no option {index}"
 NUMBER_INVALID = "Part {part_id!r} expects a finite number, got {value!r}"
 SEQUENCE_EMPTY = "Part {part_id!r} expects at least one item"
+SEQUENCE_UNCLEAR = (
+    "Part {part_id!r} expects items separated by commas or spaces, without dashes, got {value!r}"
+)
 EDGE_INVALID = "Part {part_id!r} expects edges like A-B or (A,B), got {value!r}"
 UNKNOWN_RUBRIC_ITEMS = "Part {part_id!r} has no rubric items {ids}"
 DUPLICATE_TICKS = "Part {part_id!r} ticks a rubric item twice"

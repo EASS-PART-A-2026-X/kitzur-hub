@@ -1,12 +1,16 @@
 """Job listing, queue health and the SSE stream (heartbeat, retries, OpenAPI body)."""
 
 import asyncio
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
+from sqlalchemy.pool import QueuePool
 from sqlmodel import Session
 
 from app.job_payloads import GeneralAnswerInput
@@ -14,6 +18,7 @@ from app.main import create_app
 from app.models.job import Job, JobKind, JobStatus
 from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.settings import QueueSettings
+from app.routers import jobs as jobs_router
 from app.routers.jobs import event_stream
 from tests.conftest import COURSE, FakeClock
 from tests.fake_ai import FAILED_RUN, GOOD, ndjson, use_ai
@@ -217,6 +222,26 @@ def test_stream_follows_a_retry_to_the_end(db_url: str) -> None:
             (8, "chars_received", {"chars": 9}),
             (9, "answer_saved", {"chars": len("תשובה כללית")}),
         ]
+
+
+def test_open_stream_holds_no_database_connection(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """While the response body is being sent, the request has given its connection back."""
+    held: list[int] = []
+
+    async def stream(engine: Engine, _job_id: int, _after: int) -> AsyncGenerator[str]:
+        """Count the connections in use from inside the open response."""
+        assert isinstance(engine.pool, QueuePool)
+        held.append(engine.pool.checkedout())
+        yield "event: heartbeat\ndata: {}\n\n"
+
+    monkeypatch.setattr(jobs_router, "event_stream", stream)
+    use_ai(client, ai_service(GOOD))
+    job_id = client.post("/jobs/general-answer", json=QUESTION).json()["id"]
+
+    assert client.get(f"/jobs/{job_id}/events").status_code == 200
+    assert held == [0]
 
 
 def test_openapi_documents_event_body(client: TestClient) -> None:
