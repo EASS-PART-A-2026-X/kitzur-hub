@@ -6,6 +6,11 @@ import { defineConfig } from "vite";
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:8000";
 /** Path segment of installed packages, whose stack frames test output leaves out. */
 const DEPENDENCY_DIR = "/node_modules/";
+/**
+ * Limit for one unit test. "asks before re-extracting" takes 0.9 s on a laptop but 2.6 and 3.8 s in
+ * passing CI runs, and hit Vitest's default 5 s on a slow runner (5.1 s, CI run 51031430990).
+ */
+const TEST_TIMEOUT_MS = 15_000;
 
 export default defineConfig({
   plugins: [react()],
@@ -26,6 +31,7 @@ export default defineConfig({
     setupFiles: ["./tests/setup.ts"],
     include: ["tests/**/*.test.{ts,tsx}"],
     css: false,
+    testTimeout: TEST_TIMEOUT_MS,
     // One fixed zone for date tests, the one users and e2e run in: CI machines run in UTC and
     // laptops in Israel, so a day-boundary test could pass on one and fail on the other.
     env: { TZ: "Asia/Jerusalem" },

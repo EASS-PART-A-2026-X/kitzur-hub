@@ -5,6 +5,8 @@ when the tree has uncommitted changes. On failure it exits 2, so Claude keeps wo
 failure list instead of reporting "done". Loop guard: when Claude was already sent back once
 (``stop_hook_active``) and the failures are exactly the same, it may stop, and the message tells
 it to report the failing checks to the owner instead of claiming success.
+
+The tree is the one the session works in (the payload's ``cwd``), which may be a linked worktree.
 """
 
 import hashlib
@@ -13,21 +15,25 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from checkout import checkout_of, git_path
+
 BLOCK = 2
 TAIL_LINES = 60
-LAST_FAILURE = ROOT / ".git" / "claude-stop-last-failure"
+LAST_FAILURE = "claude-stop-last-failure"
 FAILED_MARKER = "FAILED ("
 
 
-def tree_changed() -> bool:
+def tree_changed(root: Path) -> bool:
     """Return True when git shows uncommitted or untracked changes.
+
+    Args:
+        root: The checkout to look at.
 
     Returns:
         Whether there is anything this turn could have broken.
     """
     status = subprocess.run(
-        ["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=False
+        ["git", "status", "--porcelain"], cwd=root, capture_output=True, text=True, check=False
     )
     return bool(status.stdout.strip())
 
@@ -39,24 +45,27 @@ def main() -> int:
         0 to allow stopping, 2 to send Claude back with the failures.
     """
     payload = json.load(sys.stdin)
-    if not tree_changed():
+    root = checkout_of(Path(payload.get("cwd", "")))
+    if not tree_changed(root):
         return 0
+    # Asked from git: in a linked worktree `.git` is a file, not a folder.
+    last_failure = Path(git_path(root, "--git-path", LAST_FAILURE))
     result = subprocess.run(
         ["scripts/check_all.sh", "fast"],
-        cwd=ROOT,
+        cwd=root,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
         check=False,
     )
     if result.returncode == 0:
-        LAST_FAILURE.unlink(missing_ok=True)
+        last_failure.unlink(missing_ok=True)
         return 0
     output = result.stdout
     summary = output[output.rfind(FAILED_MARKER) :] if FAILED_MARKER in output else output
     digest = hashlib.sha256(summary.encode()).hexdigest()
-    repeated = LAST_FAILURE.is_file() and LAST_FAILURE.read_text() == digest
-    LAST_FAILURE.write_text(digest)
+    repeated = last_failure.is_file() and last_failure.read_text() == digest
+    last_failure.write_text(digest)
     tail = "\n".join(output.splitlines()[-TAIL_LINES:])
     if payload.get("stop_hook_active") and repeated:
         print(
