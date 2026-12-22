@@ -127,8 +127,10 @@ def _unclear(items: list[str], expected: list[str]) -> bool:
 
     Developer note: only the shape is compared, never the value, so a readable wrong answer is
     still graded wrong. A sign that some key item also holds is part of an item, not a typo.
+    One item longer than every key item is several typed together (``ABCD``); a shorter one is
+    a readable, incomplete answer.
     """
-    if len(items) == 1 < len(expected):
+    if len(items) == 1 < len(expected) and len(items[0]) > max(map(len, expected)):
         return True
     return any(
         any(looks_wrong(item) for item in items) and not any(looks_wrong(item) for item in expected)
