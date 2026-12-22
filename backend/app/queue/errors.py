@@ -1,11 +1,19 @@
-"""Errors the queue raises."""
+"""Errors the queue raises, and which database errors are worth another try."""
 
+import sqlite3
 from typing import TYPE_CHECKING
+
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from app.models.job import JobKind
 
 if TYPE_CHECKING:
     from app.queue.throttle import RateLimitProblem
+
+# The low byte of an extended SQLite result code is its primary code (BUSY, LOCKED, ...).
+SQLITE_PRIMARY_CODE_MASK = 0xFF
+LOCK_CODES = (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
 
 class QueueFull(Exception):
@@ -43,3 +51,20 @@ class RateLimitExceeded(Exception):
 
 class LeaseLost(Exception):
     """Raised when a worker's lease was expired, reclaimed, or otherwise replaced."""
+
+
+def is_database_busy(error: Exception) -> bool:
+    """Tell a database that was only busy from one that is broken.
+
+    Args:
+        error: Any exception raised by a database call.
+
+    Returns:
+        True for a pool timeout or an SQLite lock, which pass on their own. False for
+        everything else, such as a missing table or a full disk.
+    """
+    if isinstance(error, PoolTimeoutError):
+        return True
+    if not isinstance(error, OperationalError) or not isinstance(error.orig, sqlite3.Error):
+        return False
+    return error.orig.sqlite_errorcode & SQLITE_PRIMARY_CODE_MASK in LOCK_CODES

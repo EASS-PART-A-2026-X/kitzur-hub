@@ -5,7 +5,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Response, UploadFile
 from fastapi import status as http_status
-from fastapi.concurrency import run_in_threadpool
 from kitzur_contracts.enums import ExamTerm
 from kitzur_contracts.limits import EXAM_YEAR_MAX, EXAM_YEAR_MIN, FILENAME_MAX
 from sqlmodel import col, select
@@ -75,7 +74,7 @@ def to_public(material: Material) -> MaterialPublic:
         http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
     },
 )
-async def upload_material(
+def upload_material(
     course_id: ItemId,
     file: UploadFile,
     kind: Annotated[MaterialKind, Form()],
@@ -87,9 +86,9 @@ async def upload_material(
 
     A past exam may carry its year and term, which order past exams newest first.
 
-    Developer note: PDF parsing is CPU-bound and synchronous, so it runs in the
-    thread pool; calling it directly would block every other request while a
-    large PDF is parsed.
+    Developer note: a plain ``def``, so FastAPI runs it in the thread pool. PDF parsing and
+    the database calls are synchronous; inside an ``async def`` they would block every other
+    request while a large PDF is parsed or a write waits for the database lock.
 
     Raises:
         HTTPException: 404 unknown course, 409 same text already in this course,
@@ -98,7 +97,7 @@ async def upload_material(
     """
     get_or_404(session, Course, course_id)
     check_exam_meta(kind, exam_year, exam_term)
-    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(
             http_status.HTTP_413_CONTENT_TOO_LARGE,
@@ -106,7 +105,7 @@ async def upload_material(
         )
     filename = (file.filename or DEFAULT_FILENAME)[:FILENAME_MAX]
     try:
-        extracted = await run_in_threadpool(extract_material, filename, data)
+        extracted = extract_material(filename, data)
     except UnsupportedMaterialError as exc:
         raise HTTPException(http_status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from None
     except MaterialError as exc:

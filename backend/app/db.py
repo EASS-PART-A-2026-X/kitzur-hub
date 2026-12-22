@@ -11,6 +11,8 @@ from app.state import EngineDep
 
 # How long a writer waits for the SQLite lock before failing; covers a worker commit burst.
 BUSY_TIMEOUT_MS = 5000
+# SQLAlchemy's "no limit": a checkout never waits. See ``make_engine`` for why a cap deadlocks.
+UNLIMITED_OVERFLOW = -1
 
 
 def make_engine(url: str) -> Engine:
@@ -22,6 +24,13 @@ def make_engine(url: str) -> Engine:
     ``PRAGMA synchronous=NORMAL`` trades unneeded fsyncs in WAL mode for speed.
     ``check_same_thread=False`` lets FastAPI sync endpoints and worker threads
     share the engine while each keeps its own session.
+
+    The pool has no upper limit. A request keeps its connection from its first query until
+    its response is validated, and FastAPI validates in the same 40-thread pool that runs the
+    endpoints. With a cap, finished requests hold every connection while they wait for a
+    thread, and every thread waits for a connection: a deadlock until the pool timeout, at any
+    cap that enough requests can fill. A SQLite connection is only a few file handles, and the
+    server's ``--limit-concurrency`` (``Dockerfile``) bounds how many can be open.
 
     Args:
         url: SQLAlchemy database URL.
@@ -37,7 +46,9 @@ def make_engine(url: str) -> Engine:
     if is_file:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
 
-    engine = create_engine(url, connect_args={"check_same_thread": False})
+    engine = create_engine(
+        url, connect_args={"check_same_thread": False}, max_overflow=UNLIMITED_OVERFLOW
+    )
 
     @event.listens_for(engine, "connect")
     def configure_sqlite(dbapi_connection, _record) -> None:

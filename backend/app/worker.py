@@ -15,16 +15,18 @@ from app.models.job import JobKind
 from app.pipelines.catalog import PIPELINES
 from app.pipelines.registry import Context, JobError
 from app.queue.enqueue import claim
-from app.queue.errors import LeaseLost
+from app.queue.errors import LeaseLost, is_database_busy
 from app.queue.lease import Lease
 from app.queue.recovery import recover_previous_boots, sweep_expired
 from app.queue.settings import Clock, QueueSettings, utcnow
-from app.queue.transitions import Failure, complete, retry_or_fail
+from app.queue.transitions import Completion, Failure, complete, retry_or_fail
 
 # 8 hex characters tell boots apart in worker names without making them long.
 BOOT_ID_BYTES = 4
 # Long enough for an idle worker to wake and exit, short enough not to stall shutdown.
 STOP_TIMEOUT_SECONDS = 5.0
+# Each try already waits ``BUSY_TIMEOUT_MS``; three stay well inside the 60 s lease.
+COMPLETE_TRIES = 3
 
 logger = logging.getLogger(__name__)
 
@@ -138,6 +140,26 @@ class WorkerPool:
                 self.engine, lease, Failure(reason, error, retryable), self.settings, self.clock
             )
 
+    def _complete(self, lease: Lease, done: Completion) -> None:
+        """Save a finished attempt, trying again while the database is locked.
+
+        Developer note: the answer is already paid for, so a lock should cost another write
+        and not another AI run. Trying again is safe because ``complete`` takes the write lock
+        with its first statement, before ``on_commit`` runs: a locked try has done nothing.
+
+        Args:
+            lease: Active worker lease.
+            done: The result, final event and optional domain row writer.
+        """
+        for _ in range(COMPLETE_TRIES - 1):
+            try:
+                return complete(self.engine, lease, done, self.clock)
+            except Exception as exc:
+                if not is_database_busy(exc):
+                    raise
+                logger.warning("Database busy while saving job %s, trying again", lease.job_id)
+        return complete(self.engine, lease, done, self.clock)
+
     def run_once(self, worker: str) -> bool:
         """Sweep expired leases, claim at most one available job, and run its pipeline.
 
@@ -167,14 +189,15 @@ class WorkerPool:
             timeout_seconds=pipeline.timeout_seconds,
         )
         try:
-            complete(self.engine, lease, pipeline.run(ctx), self.clock)
+            self._complete(lease, pipeline.run(ctx))
         except JobError as exc:
             self._finish_error(lease, exc.reason, exc.error, exc.retryable and pipeline.retry_safe)
         except LeaseLost:
             pass
-        except Exception:
+        except Exception as exc:
             logger.exception("Unhandled error running job %s (%s)", lease.job_id, lease.kind)
-            self._finish_error(lease, FailureReason.CRASH, "Unexpected job error", False)
+            retryable = is_database_busy(exc) and pipeline.retry_safe
+            self._finish_error(lease, FailureReason.CRASH, "Unexpected job error", retryable)
         return True
 
     def _loop(self, worker: str) -> None:

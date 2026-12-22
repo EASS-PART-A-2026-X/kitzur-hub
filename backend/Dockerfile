@@ -33,4 +33,11 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
 
-CMD ["fastapi", "run", "--host", "0.0.0.0", "--port", "8000"]
+# Uvicorn directly: "fastapi run" has neither flag.
+# --timeout-graceful-shutdown: an open progress stream lasts as long as its job, so SIGTERM cuts it
+#   after 2 s and the browser reconnects. With the 5 s the workers get, that is inside the 10 s
+#   Docker waits before SIGKILL.
+# --limit-concurrency: past 250 open connections or unfinished requests, the next one gets a quick
+#   503. Each holds at most four file handles (socket, database, WAL), which fits the common limit
+#   of 1024 per process.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "2", "--limit-concurrency", "250"]
