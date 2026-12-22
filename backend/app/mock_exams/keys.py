@@ -28,7 +28,8 @@ from kitzur_contracts.solver_inputs import (
 from kitzur_contracts.templates import SolverKind
 
 from app import messages
-from app.final_answers import BIDI_MARKS, DASH, match_final
+from app.final_answers import match_final
+from app.final_text import DASH
 from app.grading_errors import GradingError
 from app.mock_exams.stimuli import ExamSolverError
 from app.solvers.huffman import solve_huffman
@@ -202,24 +203,6 @@ def solve_part(solver_kind: SolverKind, solver_input: SolverInput) -> FinalKey:
         ) from error
 
 
-def _unmarked(text: str) -> str:
-    """Remove the invisible direction marks a Hebrew editor may leave in a key."""
-    return BIDI_MARKS.sub("", text)
-
-
-def _without_marks(key: FinalKey) -> FinalKey:
-    """Return a key whose texts hold no direction marks."""
-    match key:
-        case SequenceFinalKey():
-            return key.model_copy(update={"items": [_unmarked(item) for item in key.items]})
-        case EdgeListFinalKey():
-            edges = [(_unmarked(u), _unmarked(v)) for u, v in key.edges]
-            return key.model_copy(update={"edges": edges})
-        case ExactStringFinalKey():
-            return key.model_copy(update={"value": _unmarked(key.value)})
-    return key
-
-
 def _typed(key: SequenceFinalKey | EdgeListFinalKey | ExactStringFinalKey) -> str:
     """Write a key out as a student would type it."""
     match key:
@@ -239,7 +222,7 @@ def keys_agree(expected: FinalKey, proposed: FinalKey) -> bool:
     absolute only. Other keys are typed out and graded against the expected key with
     ``match_final``, so "agree" means exactly "a student writing it would be marked right".
     Their items cannot hold a separator (the key formats forbid them), so the typed text reads
-    back; direction marks are removed from both keys first.
+    back; ``match_final`` removes invisible marks from both.
 
     Args:
         expected: The trusted key, whose rules (tolerance, order, case, direction) apply.
@@ -258,7 +241,7 @@ def keys_agree(expected: FinalKey, proposed: FinalKey) -> bool:
             | (ExactStringFinalKey(), ExactStringFinalKey())
         ):
             try:
-                return match_final(NO_PART, _typed(proposed), _without_marks(expected))
+                return match_final(NO_PART, _typed(proposed), expected)
             except GradingError:
                 return False
     return False

@@ -52,7 +52,9 @@ run_group() {
   shift 2
   local cmd=()
   case "$runner" in
-    pytest) cmd=(uv run --quiet pytest -q --tb=short -p no:cacheprovider "$@") ;;
+    # -c: scripts/ and evals/ tests sit outside backend/, where pytest would not find its config
+    # and would drop the network ban and the timeout.
+    pytest) cmd=(uv run --quiet pytest -c pyproject.toml -q --tb=short -p no:cacheprovider "$@") ;;
     vitest) cmd=(npx vitest run "$@") ;;
     playwright) cmd=(env AI_MODEL=test npx playwright test --reporter=line "$@") ;;
   esac

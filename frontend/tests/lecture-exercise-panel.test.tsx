@@ -51,12 +51,15 @@ async function clickMenuItem(name: string) {
 }
 
 /**
- * Serve the lecture's practice questions.
+ * Serve the lecture's practice questions and no generation jobs.
  *
  * @param questions What the practice endpoint returns.
  */
 function servePractice(questions: unknown[]) {
-  server.use(http.get(apiUrl("/courses/1/practice"), () => HttpResponse.json(questions)));
+  server.use(
+    http.get(apiUrl("/courses/1/practice"), () => HttpResponse.json(questions)),
+    http.get(apiUrl("/jobs"), () => HttpResponse.json([])),
+  );
 }
 
 describe("LectureHeader", () => {

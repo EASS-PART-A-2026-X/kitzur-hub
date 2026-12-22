@@ -89,6 +89,18 @@ def offline_lecture_args(messages: list[ModelMessage]) -> str:
     return _offline_output(first_user_prompt(messages)).model_dump_json()
 
 
+def offline_general_args(_messages: list[ModelMessage]) -> str:
+    """Return the labelled demo answer as the general agent's plain text output.
+
+    Args:
+        _messages: The messages sent to the model so far (the demo ignores the question).
+
+    Returns:
+        The demo answer.
+    """
+    return OFFLINE_GENERAL_ANSWER
+
+
 def offline_template_args(_messages: list[ModelMessage]) -> str:
     """Return the demo template as output tool arguments.
 

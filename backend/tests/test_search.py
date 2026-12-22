@@ -3,6 +3,7 @@
 import hashlib
 from datetime import UTC, datetime
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from kitzur_contracts.enums import SpeakerRole
@@ -15,7 +16,7 @@ from app.models.lecture import Lecture, Segment, SourceFormat
 from app.search.excerpt import format_time
 from app.search.index import index_lecture
 from app.search.retrieve import search_segments
-from app.search.tokenize import tokenize
+from app.search.tokenize import bare_forms, tokenize
 from tests.conftest import COURSE
 
 
@@ -112,6 +113,59 @@ def test_trigram_matches_hebrew_prefixes_and_plurals(client: TestClient, course_
     )
 
     assert sorted(search(engine, course_id, "מה זה דוקר?")) == [(lec, 0), (lec, 2)]
+
+
+@pytest.mark.parametrize(
+    "query", ["מה זה הנגזרת?", "מה קורה בנגזרת?", "מה קרה לנגזרת", "אמרו שנגזרת", "ומה עם הנגזרת?"]
+)
+def test_prefixed_question_word_finds_the_bare_word(
+    client: TestClient, course_id: int, query: str
+) -> None:
+    """A question word with an attached prefix letter finds the word without it."""
+    engine = engine_of(client)
+    lec = add_lecture(engine, course_id, ["שיעור על גיט", "נגזרת היא קצב השינוי של פונקציה"])
+
+    assert search(engine, course_id, query) == [(lec, 1)]
+
+
+def test_exact_word_ranks_above_its_bare_form(client: TestClient, course_id: int) -> None:
+    """The word as typed wins, even in a long segment against short ones with the bare word."""
+    engine = engine_of(client)
+    long_exact = "היום נדבר על הנגזרת " + "ועוד כמה דברים אחרים " * 20
+    lec = add_lecture(
+        engine, course_id, ["נגזרת", "נגזרת ועוד נגזרת", long_exact, "שיעור על גיט", "עוד גיט"]
+    )
+
+    hits = search(engine, course_id, "מה זה הנגזרת?")
+    assert hits[0] == (lec, 2)
+    assert sorted(hits) == [(lec, 0), (lec, 1), (lec, 2)]
+
+
+def test_unmatched_prefixed_word_counts_next_to_a_common_word(
+    client: TestClient, course_id: int
+) -> None:
+    """The bare form of a word found nowhere ranks with the other words, not after them."""
+    engine = engine_of(client)
+    common = [f"פונקציה מספר {n}" for n in range(8)]
+    lec = add_lecture(engine, course_id, [*common, "נגזרת היא קצב השינוי", "שיעור על גיט"])
+
+    assert search(engine, course_id, "איך הנגזרת קשורה לכל פונקציה?")[0] == (lec, 8)
+
+
+def test_bare_form_never_displaces_a_full_page_of_exact_matches(
+    client: TestClient, course_id: int
+) -> None:
+    """A stripped letter that was no prefix adds nothing once the word itself fills the results."""
+    engine = engine_of(client)
+    lec = add_lecture(engine, course_id, [*["שלום לכולם"] * 5, "לום", "חלומות", "גיט"])
+
+    hits = search(engine, course_id, "שלום")
+    assert sorted(hits) == [(lec, n) for n in range(5)]
+
+
+def test_bare_forms_skip_short_words_and_stop_words() -> None:
+    """Only a word of four letters or more loses a prefix, and never down to a stop word."""
+    assert bare_forms(["הנגזרת", "בגב", "docker", "שאבל", "הגרף", "גרף"]) == ["נגזרת"]
 
 
 def test_stop_words_are_dropped_and_more_matched_words_rank_first(

@@ -387,9 +387,9 @@ export interface paths {
          *
          *     A past exam may carry its year and term, which order past exams newest first.
          *
-         *     Developer note: PDF parsing is CPU-bound and synchronous, so it runs in the
-         *     thread pool; calling it directly would block every other request while a
-         *     large PDF is parsed.
+         *     Developer note: a plain ``def``, so FastAPI runs it in the thread pool. PDF parsing and
+         *     the database calls are synchronous; inside an ``async def`` they would block every other
+         *     request while a large PDF is parsed or a write waits for the database lock.
          *
          *     Raises:
          *         HTTPException: 404 unknown course, 409 same text already in this course,
@@ -990,10 +990,12 @@ export interface paths {
          *     streams new events as the pipeline writes them. A reconnecting browser sends
          *     ``Last-Event-ID`` and receives only the events after it.
          *
+         *     Developer note: no ``SessionDep`` here. FastAPI closes it only after the response has been
+         *     sent, so every open stream would hold a database connection until its job ends.
+         *
          *     Args:
          *         job_id: Job id.
-         *         session: Open session.
-         *         engine: The app's database engine, read by the stream after this session closes.
+         *         engine: The app's database engine; the check and each poll open their own short session.
          *         last_event_id: ``seq`` of the last event the client already has.
          *
          *     Returns:
@@ -2065,7 +2067,7 @@ export interface components {
          * @description What is wrong with one part's answer.
          * @enum {string}
          */
-        GradingErrorCode: "unknown_part" | "wrong_answer_type" | "choice_out_of_range" | "number_invalid" | "sequence_empty" | "edge_invalid" | "unknown_rubric_items" | "duplicate_ticks";
+        GradingErrorCode: "unknown_part" | "wrong_answer_type" | "choice_out_of_range" | "number_invalid" | "sequence_empty" | "sequence_unclear" | "edge_invalid" | "unknown_rubric_items" | "duplicate_ticks";
         /**
          * GradingProblem
          * @description The ``detail`` of a 422 for an answer that does not fit its part.

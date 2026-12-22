@@ -23,11 +23,15 @@ export const OFFLINE_WITH_KEY: AIModeStatus = {
   live_model: "openrouter:demo",
 };
 
+/** Job kinds the course pages follow on load, served as an empty list. */
+const FRAME_JOB_KINDS: (string | null)[] = [JOB_KIND.ANALYZE_LECTURE, JOB_KIND.GENERATE_PRACTICE];
+
 /**
  * Serve the course list, each course, each course's lectures and tasks, an empty exam
  * template state (the Desk reads it for its next step), an empty exam radar, no materials and
  * no mock exams (the Desk's stat cards), and for every
- * lecture an empty analysis with no analyze jobs (the lecture page reads both), the given
+ * lecture an empty analysis with no analyze or practice jobs (the lecture and practice pages
+ * follow them), the given
  * calendar items (the course rail and the Control Center), and the AI mode of the side column
  * footer (offline, with a key so live mode can be switched on; a PUT switches it).
  *
@@ -78,7 +82,7 @@ export function serveFrame({
     ),
     // Other job kinds fall through to the test's own `/jobs` handler.
     http.get(apiUrl("/jobs"), ({ request }) =>
-      new URL(request.url).searchParams.get("kind") === JOB_KIND.ANALYZE_LECTURE
+      FRAME_JOB_KINDS.includes(new URL(request.url).searchParams.get("kind"))
         ? HttpResponse.json([])
         : undefined,
     ),

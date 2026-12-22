@@ -22,8 +22,7 @@ After cloning, enable the commit message guard once: `git config core.hooksPath 
 ## Backend container alone
 
 ```bash
-cd backend
-docker build -t kitzur-hub-backend .
+docker build -f backend/Dockerfile -t kitzur-hub-backend .   # from the repo root
 docker run -d --name backend -p 127.0.0.1:8000:8000 -v backend-data:/app/data kitzur-hub-backend
 ```
 
@@ -43,7 +42,7 @@ docker run -d --name backend -p 127.0.0.1:8000:8000 -v backend-data:/app/data ki
 | `FRONTEND_PORT` | `8501` | Host port of the app in Compose |
 | `BACKEND_URL` | `http://localhost:8000` | Where the Vite dev server proxies `/api` (local development only) |
 | `AI_SERVICE_URL` | `http://localhost:8001` (Compose: `http://ai-service:8001`) | Where the backend reaches the AI service |
-| `AI_MODEL` | `test` | Model of the AI service. `test` = TestModel (no key, no network); a real run uses e.g. `openrouter:meta/muse-ember-1.1` |
+| `AI_MODEL` | `test` | Model of the AI service. `test` = offline demo answers (no key, no network); a real run uses e.g. `openrouter:meta/muse-ember-1.1` |
 | `OPENROUTER_API_KEY` | empty | Only for a real OpenRouter model; keep it in the git-ignored `.env` |
 | `JOB_WORKERS` | `2` | Number of background job worker threads in the backend |
 | `JOB_QUEUE_MAX` | `20` | Maximum queued jobs before `POST` returns `429` |
