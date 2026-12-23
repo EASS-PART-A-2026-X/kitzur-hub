@@ -61,7 +61,17 @@ export const theme = createTheme({
   white: "#ECE8E1",
   fontFamily: "var(--kh-font-ui)",
   fontFamilyMonospace: "var(--kh-font-mono)",
-  headings: { fontFamily: "var(--kh-font-ui)" },
+  headings: {
+    fontFamily: "var(--kh-font-ui)",
+    sizes: {
+      h1: { fontSize: "var(--kh-font-44)", lineHeight: "1.15" },
+      h2: { fontSize: "var(--kh-font-28)", lineHeight: "1.25" },
+      h3: { fontSize: "var(--kh-font-20)", lineHeight: "1.35" },
+      h4: { fontSize: "var(--kh-font-16)", lineHeight: "1.45" },
+      h5: { fontSize: "var(--kh-font-16)", lineHeight: "1.5" },
+      h6: { fontSize: "var(--kh-font-14)", lineHeight: "1.5" },
+    },
+  },
   radius: { xs: radius, sm: radius, md: radius, lg: radius, xl: radius },
   defaultRadius: "xs",
   fontSizes: {
@@ -81,26 +91,41 @@ export const theme = createTheme({
   },
 });
 
-/** Light-scheme `--kh-surface` and `--kh-accent` (tokens.css). */
+/** Light-scheme `--kh-surface`, `--kh-accent`, and shared `--kh-error` reference (tokens.css). */
 const LIGHT_SURFACE = "#FFFFFF";
 const LIGHT_ACCENT_TEXT = "#7A6000";
+const ERROR_TOKEN = "var(--kh-error)";
+
+/** Error and red text variables mapped to `--kh-error` in both schemes. */
+const ERROR_VARS = {
+  "--mantine-color-error": ERROR_TOKEN,
+  "--mantine-color-red-text": ERROR_TOKEN,
+  "--mantine-color-red-6": ERROR_TOKEN,
+  "--mantine-color-red-light-color": ERROR_TOKEN,
+  "--mantine-color-red-outline": ERROR_TOKEN,
+};
 
 /**
- * Light-scheme Mantine variables. Mantine paints bodies, default buttons, links and accent text
- * from `theme.white` and accent shade 6; both are tuned for the dark scheme (a beige page, yellow
- * text on white), so the light scheme takes the light tokens instead.
+ * Scheme-specific Mantine variables. Mantine paints bodies, default buttons, inputs, links and
+ * accent text from `theme.white` and accent shade 6; both are tuned for the dark scheme (a beige
+ * surface, yellow text on white), so the light scheme overrides them. Error and red text colours
+ * point at `--kh-error` in both schemes for >= 4.5:1 contrast.
  *
  * @returns Variables to merge over Mantine's defaults.
  */
 export const cssVariablesResolver: CSSVariablesResolver = () => ({
   variables: {},
   light: {
+    "--mantine-color-white": LIGHT_SURFACE,
     "--mantine-color-body": LIGHT_SURFACE,
     "--mantine-color-default": LIGHT_SURFACE,
     "--mantine-color-anchor": LIGHT_ACCENT_TEXT,
     "--mantine-color-accent-text": LIGHT_ACCENT_TEXT,
     "--mantine-color-accent-light-color": LIGHT_ACCENT_TEXT,
     "--mantine-color-accent-outline": LIGHT_ACCENT_TEXT,
+    ...ERROR_VARS,
   },
-  dark: {},
+  dark: {
+    ...ERROR_VARS,
+  },
 });

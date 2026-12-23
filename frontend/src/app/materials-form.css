@@ -11,7 +11,11 @@
     background-color var(--kh-duration-fast) var(--kh-ease-out);
 }
 
-.kh-dropzone-large:hover,
+.kh-dropzone-large:hover {
+  border-color: var(--kh-muted);
+  background: var(--kh-raised);
+}
+
 .kh-dropzone-large[data-accept] {
   border-color: var(--kh-accent);
   background: var(--kh-accent-soft);
@@ -23,7 +27,7 @@
 }
 
 .kh-dropzone-icon {
-  color: var(--kh-accent);
+  color: var(--kh-muted);
 }
 
 .kh-dropzone-title {

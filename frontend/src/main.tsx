@@ -16,6 +16,7 @@ import "./app/tokens.css";
 import "./app/frame.css";
 import "./app/breadcrumb.css";
 import "./app/sidebar-rail.css";
+import "./app/theme-shell.css";
 import "./app/desk.css";
 import "./app/calendar.css";
 import "./app/calendar-rail.css";

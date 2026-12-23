@@ -1,5 +1,6 @@
 /**
- * Control Center side column: centered logo, "my courses", the course switcher and the shared footer.
+ * Control Center side column: centered logo, "my courses", the course switcher and the shared
+ * footer. On phones a sticky 56px bar with the product name opens the same navigation in a Drawer.
  */
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
@@ -7,28 +8,53 @@ import type { Course } from "../api/types";
 import { ROUTES } from "../config/constants";
 import { CourseSwitcher } from "./CourseSwitcher";
 import { SidebarFoot } from "./SidebarFoot";
+import { MobileNavBar } from "./sidebar/MobileNavBar";
 import { SidebarLogo } from "./sidebar/SidebarLogo";
 
 /**
- * Render the side column of the Control Center.
+ * Shared Control Center navigation content for both desktop column and phone Drawer.
  *
- * @param props Every course, for the switcher.
- * @returns The navigation column.
+ * @param props All courses and an optional callback invoked when a link is clicked.
+ * @returns The navigation items.
  */
-export function HomeSidebar({ courses }: { courses: Course[] }) {
+function HomeNavBody({ courses, onNavigate }: { courses: Course[]; onNavigate?: () => void }) {
   const { t } = useTranslation();
   return (
-    <nav className="kh-side" aria-label={t("home.navLabel")}>
+    <>
       <div className="kh-side-head">
-        <SidebarLogo />
+        <SidebarLogo onNavigate={onNavigate} />
       </div>
       <div className="kh-side-course">
-        <NavLink to={ROUTES.home} end className="kh-side-label kh-side-home">
+        <NavLink to={ROUTES.home} end className="kh-side-label kh-side-home" onClick={onNavigate}>
           {t("nav.myCourses")}
         </NavLink>
         <CourseSwitcher courses={courses} />
       </div>
-      <SidebarFoot />
-    </nav>
+      <SidebarFoot onNavigate={onNavigate} />
+    </>
+  );
+}
+
+/**
+ * Render the side column of the Control Center (desktop) and its sticky bar + Drawer (phones).
+ *
+ * @param props Every course, for the switcher.
+ * @returns The phone bar, Drawer and desktop navigation column.
+ */
+export function HomeSidebar({ courses }: { courses: Course[] }) {
+  const { t } = useTranslation();
+  const navLabel = t("home.navLabel");
+  return (
+    <>
+      <MobileNavBar
+        title={t("app.name")}
+        menuLabel={navLabel}
+        navLabel={navLabel}
+        renderNav={(onNavigate) => <HomeNavBody courses={courses} onNavigate={onNavigate} />}
+      />
+      <nav className="kh-side" aria-label={navLabel}>
+        <HomeNavBody courses={courses} />
+      </nav>
+    </>
   );
 }
