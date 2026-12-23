@@ -1,5 +1,5 @@
-/* Lecture page analysis: the Summary & Radar tab, the Analyze invitation and the practice cards
-   strip. Logical properties only. */
+/* Lecture page analysis: exam hints (radar) with direct quotes, extracted tasks, and overview.
+   Logical properties only. */
 
 .kh-la-transcript {
   display: flex;
@@ -51,9 +51,13 @@
 .kh-la-item {
   display: flex;
   flex-direction: column;
-  gap: var(--kh-space-6);
+  gap: var(--kh-space-8);
   padding-block: var(--kh-space-16);
-  border-block-end: var(--kh-border-1) solid var(--kh-raised);
+  border-block-end: var(--kh-border-1) solid var(--kh-line);
+}
+
+.kh-la-item:last-child {
+  border-block-end: 0;
 }
 
 .kh-la-item-head {
@@ -68,6 +72,19 @@
   font-size: var(--kh-font-16);
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.kh-radar-quote {
+  padding-inline-start: var(--kh-space-12);
+  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
+  color: var(--kh-text);
+}
+
+.kh-radar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kh-space-10);
 }
 
 .kh-la-quote {
@@ -106,4 +123,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--kh-space-8);
+}
+
+@media (pointer: coarse), (max-width: 37.5em) {
+  .kh-radar-meta .kh-text-action,
+  .kh-la-task-item .kh-text-action {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: calc(var(--kh-space-40) + var(--kh-space-4));
+  }
 }

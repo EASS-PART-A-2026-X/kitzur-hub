@@ -1,0 +1,93 @@
+/**
+ * Phone header bar and start-side navigation Drawer for both course pages and the home page.
+ */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import type { Course } from "../src/api/types";
+import { ROUTES } from "../src/config/constants";
+import { COURSE } from "./fixtures";
+import { serveFrame } from "./msw/frame";
+import { renderRoute } from "./render";
+
+const OTHER: Course = { ...COURSE, id: 2, name: "אלגוריתמים 1", code: "ALG1" };
+
+describe("Phone header and navigation drawer", () => {
+  it("shows the course name in the sticky bar and opens all course navigation in a drawer", async () => {
+    serveFrame({ courses: [COURSE, OTHER] });
+    const { router } = renderRoute("/courses/1");
+
+    const menuButton = await screen.findByRole("button", { name: "תפריט הקורס" });
+    const bar = menuButton.closest("header");
+    if (!bar) throw new Error("phone header bar missing");
+    expect(within(bar).getByText(COURSE.name)).toBeInTheDocument();
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await userEvent.click(menuButton);
+    expect(menuButton).toHaveAttribute("aria-expanded", "true");
+
+    const dialog = await screen.findByRole("dialog", { name: "תפריט הקורס" });
+    expect(within(dialog).getByRole("button", { name: "החלפת קורס" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "דאשבורד הקורס" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "הרצאות" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "יש לי שאלה" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "תרגול" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "הכנה למבחן" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "המשימות שלי" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "חומרי הקורס" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "ייבוא מ-Zoom" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "מצב המערכת" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "מצב כהה" })).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole("link", { name: "הרצאות" }));
+    expect(router.state.location.pathname).toBe(ROUTES.lectures(COURSE.id));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("closes the course drawer on Escape and returns focus to the menu button", async () => {
+    serveFrame({ courses: [COURSE] });
+    renderRoute("/courses/1");
+
+    const menuButton = await screen.findByRole("button", { name: "תפריט הקורס" });
+    await userEvent.click(menuButton);
+    expect(await screen.findByRole("dialog", { name: "תפריט הקורס" })).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(menuButton).toHaveFocus());
+  });
+
+  it("shows the product name outside a course and opens the home navigation in a drawer", async () => {
+    serveFrame({ courses: [COURSE, OTHER] });
+    const { router } = renderRoute("/");
+
+    const menuButton = await screen.findByRole("button", { name: "ניווט ראשי" });
+    const bar = menuButton.closest("header");
+    if (!bar) throw new Error("phone header bar missing");
+    expect(within(bar).getByText("Kitzur Hub")).toBeInTheDocument();
+    await userEvent.click(menuButton);
+
+    const dialog = await screen.findByRole("dialog", { name: "ניווט ראשי" });
+    expect(within(dialog).getByRole("link", { name: "הקורסים שלי" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "החלפת קורס" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "ייבוא מ-Zoom" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "מצב המערכת" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "מצב כהה" })).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(menuButton).toHaveFocus());
+
+    await userEvent.click(menuButton);
+    const reopened = await screen.findByRole("dialog", { name: "ניווט ראשי" });
+    await userEvent.click(within(reopened).getByRole("link", { name: "הקורסים שלי" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await userEvent.click(menuButton);
+    const secondOpen = await screen.findByRole("dialog", { name: "ניווט ראשי" });
+    await userEvent.click(within(secondOpen).getByRole("link", { name: "מצב המערכת" }));
+    expect(router.state.location.pathname).toBe(ROUTES.status);
+  });
+});

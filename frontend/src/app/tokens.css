@@ -9,13 +9,14 @@
   --kh-surface: #ffffff;
   --kh-raised: #ebe7df;
   --kh-line: #d9d4ca;
+  --kh-field-border: #7d7970;
   --kh-text: #1b1c1f;
   --kh-muted: #625f59;
   --kh-accent: #7a6000;
-  --kh-error: #c2412f;
+  --kh-error: #b53826;
   --kh-ok: #2f7d43;
   --kh-accent-soft: rgba(122, 96, 0, 0.1);
-  --kh-error-soft: rgba(194, 65, 47, 0.08);
+  --kh-error-soft: rgba(181, 56, 38, 0.08);
   --kh-ok-soft: rgba(47, 125, 67, 0.1);
   /* Backdrop behind the loader's readout, so the figures stay readable over the wave. */
   --kh-scrim: rgba(255, 255, 255, 0.72);
@@ -43,6 +44,7 @@
   --kh-surface: #1b1c1f;
   --kh-raised: #2a2b2f;
   --kh-line: #3a3b40;
+  --kh-field-border: #3a3b40;
   --kh-text: #ece8e1;
   --kh-muted: #a3a09a;
   --kh-accent: #f2d94e;
@@ -112,6 +114,9 @@
   /* Collapsed sidebar: one icon plus its padding. */
   --kh-rail-width: 64px;
   --kh-logo-height: 32px;
+  /* Phone sticky header bar height and minimum touch target size. */
+  --kh-phone-bar-height: 56px;
+  --kh-touch-min: 44px;
   /* Wide screens: the content panel stops growing here, and prose stops at a readable line length. */
   --kh-page-max: 1100px;
   --kh-measure: 70ch;

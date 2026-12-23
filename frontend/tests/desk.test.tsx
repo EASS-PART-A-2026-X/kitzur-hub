@@ -150,4 +150,39 @@ describe("Desk", () => {
     const next = await screen.findByRole("region", { name: "הצעד הבא" });
     expect(await within(next).findByRole("link", { name: "התחלת תרגול" })).toBeInTheDocument();
   });
+
+  it("prioritizes an unopened lecture with exam hints during exam week", async () => {
+    serveFrame({
+      courses: [{ ...COURSE, exam_date: "2026-12-14" }],
+      lectures: [
+        LECTURE,
+        { ...LECTURE, id: 6, title: "הרצאה חדשה בלי רמזים", held_on: "2026-12-09" },
+      ],
+    });
+    server.use(
+      http.get(apiUrl("/courses/1/radar"), () =>
+        HttpResponse.json({
+          hits: [
+            {
+              id: 1,
+              lecture_id: LECTURE.id,
+              lecture_title: LECTURE.title,
+              segment_index: 0,
+              start_sec: 10,
+              timestamp: "00:10",
+              quote: "יופיע במבחן",
+              topic: "HTTP",
+              reason: "דגש",
+              signal_kind: "explicit_exam",
+            },
+          ],
+          topic_weights: [],
+        }),
+      ),
+    );
+    renderRoute("/courses/1");
+    const next = await screen.findByRole("region", { name: "הצעד הבא" });
+    expect(await within(next).findByText(LECTURE.title)).toBeInTheDocument();
+    expect(within(next).getByText("רמז מבחן אחד")).toHaveClass("kh-on-exam");
+  });
 });

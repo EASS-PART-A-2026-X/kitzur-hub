@@ -141,10 +141,6 @@
     font-size: var(--kh-font-44);
   }
 
-  .kh-result-question-toggle {
-    min-block-size: var(--kh-space-48);
-  }
-
   .kh-result-question-score {
     margin-inline-start: 0;
   }

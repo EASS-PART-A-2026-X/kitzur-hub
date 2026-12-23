@@ -179,7 +179,6 @@
   }
 
   .kh-template-question-toggle {
-    min-block-size: var(--kh-space-48);
     align-items: center;
   }
 

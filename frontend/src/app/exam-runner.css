@@ -220,22 +220,12 @@
 
   .kh-runner-pill {
     flex-shrink: 0;
-    min-block-size: var(--kh-space-48);
-    min-inline-size: var(--kh-space-48);
   }
 
   .kh-runner-actions {
     margin-inline-start: 0;
     inline-size: 100%;
     justify-content: flex-end;
-  }
-
-  .kh-runner-exit,
-  .kh-part-stimulus-btn,
-  .kh-paper-done-check {
-    min-block-size: var(--kh-space-48);
-    display: inline-flex;
-    align-items: center;
   }
 
   .kh-exam-question {

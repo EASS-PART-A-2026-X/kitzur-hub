@@ -28,7 +28,7 @@
 }
 
 .kh-lecture-card:hover {
-  border-color: var(--kh-accent);
+  border-color: var(--kh-muted);
   transform: translateY(calc(-1 * var(--kh-space-2)));
 }
 
@@ -69,7 +69,7 @@
 }
 
 .kh-lecture-card-num {
-  color: var(--kh-accent);
+  color: var(--kh-muted);
 }
 
 /* Pushed to the card's foot so dates line up across a row of cards with different title lengths. */

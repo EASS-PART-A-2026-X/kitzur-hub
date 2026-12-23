@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { Lecture } from "../api/types";
 import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
+import { LECTURE_INDEX_DIGITS } from "../config/desk";
 import { formatNumericDate } from "../lib/dates";
 import { formatClock } from "../lib/format";
 import { dirOf } from "../lib/text";
@@ -74,7 +75,9 @@ export function DeskLectures({ courseId, lectures }: DeskLecturesProps) {
               {items.map((lecture, index) => (
                 <tr key={lecture.id}>
                   <td>
-                    <span className="kh-num kh-muted">{String(index + 1).padStart(2, "0")}</span>
+                    <span className="kh-num kh-muted">
+                      {String(index + 1).padStart(LECTURE_INDEX_DIGITS, "0")}
+                    </span>
                   </td>
                   <td>
                     <span className="kh-lecture-title" dir={dirOf(lecture.title)}>

@@ -1,75 +1,123 @@
 /**
- * The Course Dashboard on the Desk: stat strip, tools hub, syllabus button and lecture table.
+ * The course Desk layout and sections: syllabus button, upcoming deadlines (next three, including
+ * overdue tasks and exam date), lecture table, and no stat cards, tools hub or calendar rail.
  */
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
-import { COURSE_SECTIONS, ROUTES } from "../src/config/constants";
-import { COURSE, LECTURE, MATERIAL, TASK } from "./fixtures";
-import { MOCK_EXAM_SUMMARY } from "./mockExamFixtures";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ROUTES } from "../src/config/constants";
+import { COURSE, LECTURE, TASK } from "./fixtures";
 import { serveFrame } from "./msw/frame";
-import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 
-/**
- * Find one stat card link by its label.
- *
- * @param label The card's small label, which names the link.
- * @returns The card link.
- */
-async function statCard(label: string) {
-  const strip = (await screen.findByRole("link", { name: "משימות פתוחות" })).closest("ul");
-  if (!strip) throw new Error("the stat cards sit outside a list");
-  return within(strip).getByRole("link", { name: label });
-}
+// 2026-12-10 12:00 in Israel (UTC+2 in December).
+const NOW = new Date("2026-12-10T10:00:00Z");
 
-describe("Course Dashboard", () => {
-  it("counts lectures, open tasks, materials and mock exams, each card a link", async () => {
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => vi.useRealTimers());
+
+describe("Course Desk", () => {
+  it("drops the stat cards, tools hub and calendar rail from the course page", async () => {
+    serveFrame({ lectures: [LECTURE], tasks: [TASK] });
+    renderRoute(ROUTES.course(COURSE.id));
+    await screen.findByRole("region", { name: "הרצאות" });
+    expect(screen.queryByRole("region", { name: "כלים" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "משימות פתוחות" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "לוח שנה ומשימות" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "הסתרת לוח השנה" })).not.toBeInTheDocument();
+  });
+
+  it("orders the Desk as header, next step, next deadlines, lectures", async () => {
     serveFrame({
+      courses: [{ ...COURSE, exam_date: "2026-12-22" }],
       lectures: [LECTURE],
-      tasks: [TASK, { ...TASK, id: 2, title: "הגשה שהסתיימה", status: "done" }],
+      tasks: [{ ...TASK, id: 1, title: "מטלה 1", due_at: "2026-12-15T23:59:00" }],
     });
-    server.use(
-      http.get(apiUrl("/courses/1/materials"), () =>
-        HttpResponse.json([MATERIAL, { ...MATERIAL, id: 4, filename: "exam.pdf" }]),
-      ),
-    );
     renderRoute(ROUTES.course(COURSE.id));
+    const heading = await screen.findByRole("heading", { level: 1, name: COURSE.name });
+    const next = await screen.findByRole("region", { name: "הצעד הבא" });
+    const deadlines = await screen.findByRole("region", { name: "מועדים קרובים" });
+    const lectures = await screen.findByRole("region", { name: "הרצאות" });
 
-    const lectures = await statCard("הרצאות");
-    expect(lectures).toHaveAttribute("href", ROUTES.lectures(COURSE.id));
-    expect(await within(lectures).findByText("1")).toBeInTheDocument();
-    const tasks = await statCard("משימות פתוחות");
-    expect(tasks).toHaveAttribute("href", ROUTES.section(COURSE.id, "tasks"));
-    expect(await within(tasks).findByText("1")).toBeInTheDocument();
-    const materials = await statCard("חומרי קורס");
-    expect(materials).toHaveAttribute("href", ROUTES.section(COURSE.id, "materials"));
-    expect(await within(materials).findByText("2 קבצים")).toBeInTheDocument();
-    const exams = await statCard("מבחנים לדוגמה");
-    expect(exams).toHaveAttribute("href", ROUTES.section(COURSE.id, "exams"));
-    expect(await within(exams).findByText("עוד אין")).toBeInTheDocument();
+    expect(heading.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(next.compareDocumentPosition(deadlines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      deadlines.compareDocumentPosition(lectures) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
-  it("counts the mock exams that are ready", async () => {
-    serveFrame();
-    server.use(
-      http.get(apiUrl("/courses/1/mock-exams"), () => HttpResponse.json([MOCK_EXAM_SUMMARY])),
-    );
+  it("shows the next three deadlines (overdue marked, exam date included), linking to Tasks", async () => {
+    serveFrame({
+      courses: [{ ...COURSE, exam_date: "2026-12-20" }],
+      tasks: [
+        { ...TASK, id: 1, title: "הגשה באיחור", due_at: "2026-12-08T23:59:00", status: "todo" },
+        { ...TASK, id: 2, title: "הגשה שהושלמה", due_at: "2026-12-11T23:59:00", status: "done" },
+        { ...TASK, id: 3, title: "הגשה קרובה", due_at: "2026-12-14T23:59:00", status: "doing" },
+        { ...TASK, id: 4, title: "הגשה רחוקה", due_at: "2026-12-28T23:59:00", status: "todo" },
+        { ...TASK, id: 5, title: "משימה בלי תאריך", due_at: null, status: "todo" },
+      ],
+    });
     renderRoute(ROUTES.course(COURSE.id));
-    const exams = await statCard("מבחנים לדוגמה");
-    expect(await within(exams).findByText("1 מוכנים")).toBeInTheDocument();
+    const section = await screen.findByRole("region", { name: "מועדים קרובים" });
+    const rows = within(section).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+
+    // 1. Overdue task, marked as overdue.
+    const firstLink = within(rows[0]).getByRole("link");
+    expect(firstLink).toHaveAttribute("href", ROUTES.section(COURSE.id, "tasks"));
+    expect(within(rows[0]).getByText("הגשה באיחור")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("08.12")).toHaveClass("kh-num");
+    expect(within(rows[0]).getByText("באיחור של יומיים")).toHaveClass("kh-overdue");
+
+    // 2. Upcoming open task.
+    expect(within(rows[1]).getByRole("link")).toHaveAttribute(
+      "href",
+      ROUTES.section(COURSE.id, "tasks"),
+    );
+    expect(within(rows[1]).getByText("הגשה קרובה")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("14.12")).toHaveClass("kh-num");
+    expect(within(rows[1]).getByText("בעוד 4 ימים")).toBeInTheDocument();
+
+    // 3. Exam date.
+    expect(within(rows[2]).getByRole("link")).toHaveAttribute(
+      "href",
+      ROUTES.section(COURSE.id, "tasks"),
+    );
+    expect(within(rows[2]).getByText("מבחן הקורס")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("20.12")).toHaveClass("kh-num");
+    expect(within(rows[2]).getByText("בעוד 10 ימים")).toBeInTheDocument();
+
+    // Done, undated, and 4th deadline are omitted.
+    expect(within(section).queryByText("הגשה שהושלמה")).not.toBeInTheDocument();
+    expect(within(section).queryByText("הגשה רחוקה")).not.toBeInTheDocument();
+    expect(within(section).queryByText("משימה בלי תאריך")).not.toBeInTheDocument();
   });
 
-  it("links every course section from the tools hub", async () => {
-    serveFrame();
+  it("shows no deadlines section when there are no dated open tasks and no upcoming exam", async () => {
+    serveFrame({
+      courses: [{ ...COURSE, exam_date: null }],
+      tasks: [
+        { ...TASK, id: 1, due_at: null, status: "todo" },
+        { ...TASK, id: 2, due_at: "2026-12-15T23:59:00", status: "done" },
+      ],
+    });
     renderRoute(ROUTES.course(COURSE.id));
-    const tools = await screen.findByRole("region", { name: "כלים" });
-    const links = within(tools).getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(
-      COURSE_SECTIONS.map((section) => ROUTES.section(COURSE.id, section)),
-    );
-    expect(within(tools).getByRole("link", { name: "יש לי שאלה" })).toBeInTheDocument();
+    await screen.findByRole("region", { name: "הצעד הבא" });
+    expect(screen.queryByRole("region", { name: "מועדים קרובים" })).not.toBeInTheDocument();
+  });
+
+  it("omits a passed exam date from upcoming deadlines", async () => {
+    serveFrame({
+      courses: [{ ...COURSE, exam_date: "2026-12-09" }],
+      tasks: [],
+    });
+    renderRoute(ROUTES.course(COURSE.id));
+    await screen.findByRole("region", { name: "הצעד הבא" });
+    expect(screen.queryByRole("region", { name: "מועדים קרובים" })).not.toBeInTheDocument();
   });
 
   it("opens the course materials from the syllabus button", async () => {

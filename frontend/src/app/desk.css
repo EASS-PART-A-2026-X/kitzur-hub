@@ -1,11 +1,13 @@
 /* The course Desk (Night Studio). Logical properties only: the UI is RTL. */
 
-/* One column: the schedule lives in the course calendar rail beside every course page. */
+/* One symmetric column capped to the narrow page width so titles and actions stay close together. */
 .kh-desk {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: var(--kh-space-40);
+  inline-size: 100%;
+  max-inline-size: var(--kh-page-narrow);
+  margin-inline: auto;
 }
 
 .kh-desk h1,
@@ -46,8 +48,7 @@
 }
 
 .kh-text-link:focus-visible,
-.kh-stat-link:focus-visible,
-.kh-tool:focus-visible {
+.kh-deadline-row:focus-visible {
   outline: var(--kh-border-2) solid var(--kh-accent);
   outline-offset: var(--kh-border-2);
 }
@@ -185,60 +186,47 @@
   min-inline-size: 0;
 }
 
-/* Stat strip and tools hub: tiles that wrap to as many columns as fit. */
-.kh-stats,
-.kh-tools {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(var(--kh-stat-min), 1fr));
-  gap: var(--kh-space-12);
+/* Upcoming deadlines: plain hairline rows linking to Tasks. */
+.kh-deadlines {
+  list-style: none;
   margin: 0;
   padding: 0;
-  list-style: none;
 }
 
-.kh-tools {
-  grid-template-columns: repeat(auto-fit, minmax(var(--kh-tool-min), 1fr));
+.kh-deadlines li {
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
 }
 
-.kh-stat-link,
-.kh-tool {
+.kh-deadline-row {
   display: flex;
-  flex-direction: column;
-  gap: var(--kh-space-8);
-  block-size: 100%;
-  box-sizing: border-box;
-  padding: var(--kh-space-16);
-  border: var(--kh-border-1) solid var(--kh-raised);
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--kh-space-6) var(--kh-space-16);
+  padding-block: var(--kh-space-12);
+  padding-inline: var(--kh-space-4);
   border-radius: var(--kh-radius);
   color: var(--kh-text);
-  text-decoration: none;
-  transition:
-    border-color var(--kh-duration-fast) var(--kh-ease-out),
-    background-color var(--kh-duration-fast) var(--kh-ease-out);
-}
-
-.kh-tool {
-  background: var(--kh-ground);
   font-size: var(--kh-font-16);
+  text-decoration: none;
+  transition: background-color var(--kh-duration-fast) var(--kh-ease-out);
 }
 
-.kh-stat-link:hover,
-.kh-tool:hover {
-  border-color: var(--kh-accent);
+.kh-deadline-row:hover {
   background: var(--kh-raised);
 }
 
-.kh-tool-icon {
-  color: var(--kh-accent);
+.kh-deadline-title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
-.kh-stat-value {
-  font-size: var(--kh-font-20);
-  font-weight: 600;
-}
-
-.kh-stat-value .kh-num {
-  font-size: var(--kh-font-28);
+.kh-deadline-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--kh-space-12);
+  font-size: var(--kh-font-14);
+  white-space: nowrap;
 }
 
 /* Lecture table. */
@@ -263,6 +251,12 @@
   vertical-align: baseline;
 }
 
+.kh-table td:last-child {
+  padding-inline-end: 0;
+  text-align: end;
+  white-space: nowrap;
+}
+
 /* Only the title may break inside a word: in the narrow cells it would split "01" on a phone. */
 .kh-lecture-title {
   overflow-wrap: anywhere;
@@ -281,11 +275,17 @@
   .kh-countdown .kh-countdown-number {
     font-size: var(--kh-font-44);
   }
+
+  .kh-table .kh-text-link {
+    display: inline-flex;
+    align-items: center;
+    padding-block: var(--kh-space-12);
+    padding-inline: var(--kh-space-4);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kh-stat-link,
-  .kh-tool {
+  .kh-deadline-row {
     transition: none;
   }
 }

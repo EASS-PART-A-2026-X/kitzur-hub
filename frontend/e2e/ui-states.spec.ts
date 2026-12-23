@@ -286,33 +286,29 @@ test("on a wide screen the page fills the width next to the course column", asyn
   expect(form.width).toBeLessThanOrEqual(FORM_MAX_PX);
 });
 
-test("the course dashboard shows its tools and lectures, and a sub-page leads back to it", async ({
-  page,
-}) => {
+test("course Desk shows next step and lectures, and a sub-page leads back", async ({ page }) => {
+  await page.setViewportSize(WIDE_SCREEN);
   await page.goto("/courses/1");
   const main = page.getByRole("main");
   const breadcrumb = page.getByRole("navigation", { name: "נתיב ניווט" });
   await expect(breadcrumb).toHaveCount(0);
   await expect(main.getByRole("link", { name: "סילבוס" })).toBeVisible();
-  // The stat strip is the list whose links include the open task count.
-  const stats = main
-    .getByRole("list")
-    .filter({ has: page.getByRole("link", { name: "משימות פתוחות" }) });
-  for (const stat of ["הרצאות", "משימות פתוחות", "חומרי קורס", "מבחנים לדוגמה"]) {
-    await expect(stats.getByRole("link", { name: stat, exact: true })).toBeVisible();
-  }
-  const tools = main.getByRole("region", { name: "כלים" });
-  await expect(tools.getByRole("link")).toHaveCount(5);
+  await expect(main.getByRole("region", { name: "כלים" })).toHaveCount(0);
+  await expect(main.getByRole("link", { name: "משימות פתוחות" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "לוח שנה ומשימות" })).toHaveCount(0);
+  await expect(main.getByRole("region", { name: "הצעד הבא" })).toBeVisible();
+  const desk = await main.locator(".kh-desk").boundingBox();
+  if (!desk) throw new Error("desk box missing");
+  expect(desk.width).toBeLessThanOrEqual(FORM_MAX_PX);
   const lectures = main.getByRole("region", { name: "הרצאות" });
   await expect(lectures.getByRole("row").nth(1)).toBeVisible();
-
   await lectures.getByRole("link", { name: "פתיחה" }).first().click();
   await expect(page).toHaveURL(/\/courses\/1\/lectures\/\d+$/);
   await expect(breadcrumb.getByText("הרצאות")).toHaveAttribute("aria-current", "page");
   await breadcrumb.getByRole("link").click();
   await expect(page).toHaveURL(/\/courses\/1$/);
-
-  await tools.getByRole("link", { name: "המשימות שלי" }).click();
+  const nav = page.getByRole("navigation", { name: "הקורס" });
+  await nav.getByRole("link", { name: "המשימות שלי" }).click();
   await expect(breadcrumb.getByText("המשימות שלי")).toHaveAttribute("aria-current", "page");
   await breadcrumb.getByRole("link").click();
   await expect(breadcrumb).toHaveCount(0);
@@ -368,7 +364,7 @@ test("a course that does not exist shows the not-found page instead of a retry",
   await expect(page.getByRole("button", { name: "נסו שוב" })).toHaveCount(0);
 });
 
-/** A phone screen, narrower than the calendar rail's fold point. */
+/** A phone screen width. */
 const PHONE = { width: 390, height: 844 };
 
 test("home is the Control Center: course cards over a right-aligned calendar", async ({ page }) => {
@@ -384,13 +380,11 @@ test("home is the Control Center: course cards over a right-aligned calendar", a
   expect(Math.abs(calendar.x + calendar.width - (grid.x + grid.width))).toBeLessThanOrEqual(1);
 });
 
-test("on a phone the course calendar starts folded and opens below the page", async ({ page }) => {
+test("on a phone the course Desk fits with no calendar rail", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await page.goto("/courses/1");
-  const show = page.getByRole("button", { name: "הצגת לוח השנה" });
-  await expect(show).toHaveAttribute("aria-expanded", "false");
-  await show.click();
-  await expect(page.getByRole("region", { name: "לוח שנה ומשימות" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "הצעד הבא" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "לוח שנה ומשימות" })).toHaveCount(0);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
