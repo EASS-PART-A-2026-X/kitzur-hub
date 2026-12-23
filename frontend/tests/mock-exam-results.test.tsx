@@ -138,7 +138,7 @@ describe("Mock exam results", () => {
     expect(rows[0]).toHaveTextContent("חסרות 35 נק׳");
     expect(rows[1]).toHaveTextContent("Dynamic Programming Proofs");
     expect(rows[1]).toHaveTextContent("חסרות 25 נק׳");
-    expect(within(rows[1]).getByRole("link", { name: "צפייה בהרצאה ב-08:30" })).toHaveAttribute(
+    expect(within(rows[1]).getByRole("link", { name: "לקטע בתמלול ב-08:30" })).toHaveAttribute(
       "href",
       "/courses/1/lectures/10?seg=12",
     );
@@ -243,7 +243,7 @@ describe("Mock exam results", () => {
 
     // Expanding Q1 shows rewatch link and one single Save to Practice button for the question.
     await userEvent.click(within(q1).getByRole("button", { name: "פתיחת שאלה 1" }));
-    const rewatch = within(q1).getByRole("link", { name: "צפייה בהרצאה ב-04:15" });
+    const rewatch = within(q1).getByRole("link", { name: "לקטע בתמלול ב-04:15" });
     expect(rewatch).toHaveTextContent("▶ 04:15");
     expect(rewatch).toHaveAttribute("dir", "ltr");
     expect(rewatch).toHaveAttribute("href", "/courses/1/lectures/10?seg=7");

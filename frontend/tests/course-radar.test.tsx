@@ -148,13 +148,13 @@ describe("Course radar on the exams page", () => {
     renderRoute("/courses/1/exams");
     const section = await radarSection();
     const link = await within(section).findByRole("link", {
-      name: "צפייה בהרצאה 2: גרפים ב-01:05",
+      name: "לקטע בתמלול של הרצאה 2: גרפים ב-01:05",
     });
     expect(link).toHaveAttribute("href", "/courses/1/lectures/8?seg=2");
     expect(link).toHaveAttribute("dir", "ltr");
     expect(link).toHaveTextContent("▶ 01:05");
     expect(
-      within(section).getByRole("link", { name: "צפייה בהרצאה 1: תכנות דינמי ב-03:10" }),
+      within(section).getByRole("link", { name: "לקטע בתמלול של הרצאה 1: תכנות דינמי ב-03:10" }),
     ).toHaveAttribute("href", "/courses/1/lectures/7?seg=8");
   });
 

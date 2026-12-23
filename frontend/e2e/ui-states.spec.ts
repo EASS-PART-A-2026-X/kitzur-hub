@@ -223,7 +223,7 @@ test("the course radar renders Frank Ruhl quotes and LTR timestamps", async ({ p
   const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
   const quote = radar.locator(".kh-quote").first();
   await expect(quote).toHaveCSS("font-family", /Frank Ruhl Libre/);
-  const ts = radar.getByRole("link", { name: /^צפייה ב/ }).first();
+  const ts = radar.getByRole("link", { name: /^לקטע בתמלול של / }).first();
   await expect(ts).toHaveAttribute("dir", "ltr");
 });
 

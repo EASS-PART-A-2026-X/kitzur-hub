@@ -57,7 +57,7 @@ test("the exams page radar filters by topic and opens the lecture moment", async
 
   const first = hits.first();
   await expect(first.getByText(/אלגוריתמים 1 שיעור 1/)).toBeVisible();
-  await first.getByRole("link", { name: /^צפייה ב/ }).click();
+  await first.getByRole("link", { name: /^לקטע בתמלול של / }).click();
   await expect(page).toHaveURL(/\/courses\/\d+\/lectures\/\d+\?seg=8$/);
   await expect(page.locator("[data-highlighted]")).toBeVisible();
 });

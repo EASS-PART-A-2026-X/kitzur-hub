@@ -16,7 +16,7 @@ const radar = {
   hitCount_other: "{{count}} רגעים",
   hits: "רגעים מההרצאות",
   rewatch: "▶ {{time}}",
-  rewatchLabel: "צפייה ב{{lecture}} ב-{{time}}",
+  rewatchLabel: "לקטע בתמלול של {{lecture}} ב-{{time}}",
   signals: {
     explicit_exam: "נאמר שיופיע במבחן",
     emphasis: "הודגש במיוחד",

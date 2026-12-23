@@ -92,7 +92,7 @@ test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 
   await expect(score).not.toHaveText(scoreBefore ?? "");
 
   // Verify rewatch link targets a lecture segment and keeps LTR directionality.
-  const rewatchLink = page.getByRole("link", { name: /צפייה בהרצאה/ }).first();
+  const rewatchLink = page.getByRole("link", { name: /לקטע בתמלול/ }).first();
   await expect(rewatchLink).toBeVisible();
   await expect(rewatchLink).toHaveAttribute("dir", "ltr");
   await expect(rewatchLink).toHaveAttribute("href", /\?seg=\d+/);

@@ -115,7 +115,7 @@ const mock = {
     collapseQuestion: "סגירת שאלה {{n}}",
     finishQuestionGrading: "סיום סימון השאלה",
     rewatch: "▶ {{time}}",
-    rewatchLabel: "צפייה בהרצאה ב-{{time}}",
+    rewatchLabel: "לקטע בתמלול ב-{{time}}",
     saveToPractice: "שמירה לתרגול",
     savedToPractice: "נשמר לתרגול",
     openPractice: "מעבר לתרגול",
