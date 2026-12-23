@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { QUESTION_SOURCE } from "../../api/generated";
 import type { AttemptResult, GradingProblem, PracticeQuestion } from "../../api/types";
 import { FLASHCARD_LETTERS, ICON_SIZE } from "../../config/constants";
-import { FLASHCARD_OPTION_STATE } from "../../config/practice";
+import { ARIA_ATTR, FLASHCARD_OPTION_STATE } from "../../config/practice";
 import { dirOf } from "../../lib/text";
 import { FormulaText } from "../FormulaText";
 import { PartRewatch } from "./PartRewatch";
@@ -66,7 +66,7 @@ export function FlashcardQuestion({
         <FormulaText>{question.prompt}</FormulaText>
       </Text>
 
-      <fieldset className="kh-flashcard-options">
+      <fieldset className="kh-flashcard-options" data-choice-part-id={part.id}>
         <VisuallyHidden component="legend">{t("practice.options")}</VisuallyHidden>
         {options.map((option, index) => {
           const isCorrect = partResult?.correct_index === index;
@@ -86,6 +86,8 @@ export function FlashcardQuestion({
               type="button"
               className="kh-fc-option"
               data-state={state}
+              data-practice-option={ARIA_ATTR.TRUE}
+              data-option-index={index}
               aria-pressed={picked}
               disabled={locked}
               onClick={() => onChoose(index)}

@@ -17,6 +17,10 @@
   );
 }
 
+.kh-practice-question-frame:focus {
+  outline: none;
+}
+
 .kh-practice-bar {
   position: fixed;
   inset-block-end: 0;
