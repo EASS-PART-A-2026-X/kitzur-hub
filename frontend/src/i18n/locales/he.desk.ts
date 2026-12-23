@@ -35,6 +35,8 @@ const desk = {
   examDeadline: "מבחן הקורס",
   lecturesHeading: "הרצאות",
   lecturesEmpty: "עוד אין הרצאות בקורס.",
+  analyzed: "סוכמה",
+  notAnalyzed: "טרם סוכמה",
   openLectureShort: "פתיחה",
   lectureColumns: {
     index: "#",

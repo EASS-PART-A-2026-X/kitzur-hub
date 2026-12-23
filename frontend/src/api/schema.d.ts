@@ -2282,6 +2282,8 @@ export interface components {
             duration_sec: number;
             /** Segment Count */
             segment_count: number;
+            /** Analyzed */
+            analyzed: boolean;
             /**
              * Created At
              * Format: date-time
@@ -2316,6 +2318,8 @@ export interface components {
             duration_sec: number;
             /** Segment Count */
             segment_count: number;
+            /** Analyzed */
+            analyzed: boolean;
             /**
              * Created At
              * Format: date-time

@@ -71,6 +71,19 @@ describe("Lectures page", () => {
     expect(cards[1]).toHaveTextContent("ללא תאריך");
   });
 
+  it("shows plain analyzed text on each lecture card", async () => {
+    serveFrame({
+      lectures: [
+        { ...SEVEN, analyzed: true },
+        { ...EIGHT, analyzed: false },
+      ],
+    });
+    renderRoute(ROUTES.lectures(1));
+    const cards = within(await cardList()).getAllByRole("listitem");
+    expect(within(cards[0]).getByText("סוכמה")).toBeInTheDocument();
+    expect(within(cards[1]).getByText("טרם סוכמה")).toBeInTheDocument();
+  });
+
   it("sets dir on lecture titles", async () => {
     serveFrame({ lectures: [SEVEN, EIGHT] });
     renderRoute(ROUTES.lectures(1));

@@ -76,12 +76,15 @@ export function LectureCard({ lecture, number, onEdit, onDelete }: LectureCardPr
           </Menu.Dropdown>
         </Menu>
       </div>
-      <span className="kh-lecture-card-date">
-        {lecture.held_on ? (
-          <span className="kh-num">{formatNumericDate(lecture.held_on, true)}</span>
-        ) : (
-          t("lectures.noDate")
-        )}
+      <span className="kh-lecture-card-date kh-facts">
+        <span>
+          {lecture.held_on ? (
+            <span className="kh-num">{formatNumericDate(lecture.held_on, true)}</span>
+          ) : (
+            t("lectures.noDate")
+          )}
+        </span>
+        <span>{t(lecture.analyzed ? "desk.analyzed" : "desk.notAnalyzed")}</span>
       </span>
     </article>
   );

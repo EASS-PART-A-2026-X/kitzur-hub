@@ -9,7 +9,7 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, UploadFile
 from fastapi import status as http_status
-from sqlalchemy import Engine
+from sqlalchemy import Engine, union
 from sqlmodel import Session, col, select
 
 from app import messages
@@ -20,6 +20,8 @@ from app.importers import TranscriptError, UnsupportedFormatError, build_lecture
 from app.models.common import saved_id
 from app.models.course import Course
 from app.models.lecture import Lecture, LectureDetail, LecturePublic, LectureUpdate
+from app.models.lecture_analysis import LectureSummary, RadarHit
+from app.models.task import Task
 from app.queue.cancel import end_lecture_jobs
 from app.search.embeddings import embed_lecture
 from app.search.index import delete_lecture_index, index_lecture
@@ -33,28 +35,60 @@ MAX_UPLOAD_BYTES = MAX_UPLOAD_MEGABYTES * BYTES_PER_MEGABYTE
 router = APIRouter(tags=["lectures"])
 
 
-def to_public(lecture: Lecture) -> LecturePublic:
+def _analyzed_lecture_ids(session: Session, lecture_ids: list[int]) -> set[int]:
+    """Return the subset of ``lecture_ids`` that have saved analysis output.
+
+    Developer note: mirrors ``hasAnalysis`` in the frontend (summary, radar hit, or
+    lecture-linked task). Practice cards alone do not count because students can generate
+    them without analyzing the lecture. Runs one UNION query across the whole batch.
+
+    Args:
+        session: Open database session.
+        lecture_ids: Lecture ids to check.
+
+    Returns:
+        Ids of lectures that have been analyzed.
+    """
+    if not lecture_ids:
+        return set()
+    query = union(
+        select(col(LectureSummary.lecture_id)).where(
+            col(LectureSummary.lecture_id).in_(lecture_ids)
+        ),
+        select(col(RadarHit.lecture_id)).where(col(RadarHit.lecture_id).in_(lecture_ids)),
+        select(col(Task.lecture_id)).where(col(Task.lecture_id).in_(lecture_ids)),
+    )
+    return {lecture_id for lecture_id in session.scalars(query).all() if lecture_id is not None}
+
+
+def to_public(lecture: Lecture, *, analyzed: bool = False) -> LecturePublic:
     """Build the list view of a lecture without its transcript.
 
     Args:
         lecture: Table row.
+        analyzed: Whether the lecture has saved analysis output.
 
     Returns:
-        Metadata plus the number of transcript segments.
+        Metadata plus the number of transcript segments and analyzed flag.
     """
-    return LecturePublic.model_validate(lecture, update={"segment_count": len(lecture.segments)})
+    return LecturePublic.model_validate(
+        lecture, update={"segment_count": len(lecture.segments), "analyzed": analyzed}
+    )
 
 
-def to_detail(lecture: Lecture) -> LectureDetail:
+def to_detail(lecture: Lecture, *, analyzed: bool = False) -> LectureDetail:
     """Build the single-item view of a lecture, including its transcript.
 
     Args:
         lecture: Table row.
+        analyzed: Whether the lecture has saved analysis output.
 
     Returns:
-        Metadata plus validated segments.
+        Metadata plus validated segments and analyzed flag.
     """
-    return LectureDetail.model_validate(lecture, update={"segment_count": len(lecture.segments)})
+    return LectureDetail.model_validate(
+        lecture, update={"segment_count": len(lecture.segments), "analyzed": analyzed}
+    )
 
 
 def save_imported(
@@ -114,8 +148,10 @@ def list_lectures(
         .where(Lecture.course_id == course_id)
         .order_by(col(Lecture.held_on).is_(None), col(Lecture.held_on), col(Lecture.id))
     )
+    lectures = list(session.exec(query.offset(offset).limit(limit)))
+    analyzed = _analyzed_lecture_ids(session, [saved_id(lec.id, "lecture") for lec in lectures])
 
-    return [to_public(lec) for lec in session.exec(query.offset(offset).limit(limit))]
+    return [to_public(lec, analyzed=saved_id(lec.id, "lecture") in analyzed) for lec in lectures]
 
 
 @router.post(
@@ -169,7 +205,8 @@ def import_lecture(
 @router.get("/lectures/{lecture_id}", response_model=LectureDetail)
 def read_lecture(lecture_id: ItemId, session: SessionDep) -> LectureDetail:
     """Return one lecture with its transcript."""
-    return to_detail(get_or_404(session, Lecture, lecture_id))
+    lecture = get_or_404(session, Lecture, lecture_id)
+    return to_detail(lecture, analyzed=lecture_id in _analyzed_lecture_ids(session, [lecture_id]))
 
 
 @router.patch("/lectures/{lecture_id}", response_model=LecturePublic)
@@ -182,7 +219,7 @@ def update_lecture(lecture_id: ItemId, body: LectureUpdate, session: SessionDep)
     session.commit()
     session.refresh(lecture)
 
-    return to_public(lecture)
+    return to_public(lecture, analyzed=lecture_id in _analyzed_lecture_ids(session, [lecture_id]))
 
 
 @router.delete("/lectures/{lecture_id}", status_code=http_status.HTTP_204_NO_CONTENT)

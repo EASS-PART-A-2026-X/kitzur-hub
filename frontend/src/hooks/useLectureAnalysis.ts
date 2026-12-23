@@ -86,6 +86,7 @@ export function useLectureAnalysis(lecture: Lecture) {
       queryKeys.practice.all,
       queryKeys.courses.radar(courseId),
       queryKeys.tasks.byCourse(courseId),
+      queryKeys.lectures.byCourse(courseId),
       queryKeys.courses.all,
     ],
     limit: LIST_PAGE_SIZE,

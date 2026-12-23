@@ -6267,6 +6267,10 @@
             "type": "integer",
             "title": "Segment Count"
           },
+          "analyzed": {
+            "type": "boolean",
+            "title": "Analyzed"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -6288,6 +6292,7 @@
           "source_format",
           "duration_sec",
           "segment_count",
+          "analyzed",
           "created_at",
           "segments"
         ],
@@ -6350,6 +6355,10 @@
             "type": "integer",
             "title": "Segment Count"
           },
+          "analyzed": {
+            "type": "boolean",
+            "title": "Analyzed"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -6364,6 +6373,7 @@
           "source_format",
           "duration_sec",
           "segment_count",
+          "analyzed",
           "created_at"
         ],
         "title": "LecturePublic",

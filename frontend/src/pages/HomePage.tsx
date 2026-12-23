@@ -13,7 +13,6 @@ import { CourseFormModal } from "../components/CourseFormModal";
 import { CourseGrid } from "../components/CourseGrid";
 import { HomeSidebar } from "../components/HomeSidebar";
 import { QueryState } from "../components/QueryState";
-import { CALENDAR_VARIANT } from "../config/calendar";
 import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
 import { useCalendar } from "../hooks/useCalendar";
 import { useCourses } from "../hooks/useCourses";
@@ -69,7 +68,7 @@ function ControlCenter({ courses, onNew }: { courses: Course[]; onNew: () => voi
   return (
     <div className="kh-home">
       <CourseGrid courses={courses} onNew={onNew} />
-      <CalendarPanel calendar={calendar} variant={CALENDAR_VARIANT.WIDE} />
+      <CalendarPanel calendar={calendar} />
     </div>
   );
 }

@@ -1,13 +1,12 @@
 /* The course Desk (Night Studio). Logical properties only: the UI is RTL. */
 
-/* One symmetric column capped to the narrow page width so titles and actions stay close together. */
+/* Start-aligned column capped to the narrow page width so titles and actions stay close together. */
 .kh-desk {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   inline-size: 100%;
   max-inline-size: var(--kh-page-narrow);
-  margin-inline: auto;
 }
 
 .kh-desk h1,
@@ -75,7 +74,7 @@
 
 .kh-desk-title {
   font-weight: 700;
-  font-size: var(--kh-font-44);
+  font-size: var(--kh-font-28);
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
@@ -268,10 +267,6 @@
 }
 
 @media (max-width: 37.5em) {
-  .kh-desk-title {
-    font-size: var(--kh-font-28);
-  }
-
   .kh-countdown .kh-countdown-number {
     font-size: var(--kh-font-44);
   }

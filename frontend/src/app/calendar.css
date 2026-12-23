@@ -1,12 +1,9 @@
-/* Month calendar, day agenda and the course calendar rail (Night Studio, white mode through
-   tokens). Logical properties only: the UI is RTL. */
+/* Month calendar and day agenda (Night Studio, white mode through tokens). Logical properties
+   only: the UI is RTL. */
 .kh-cal {
   display: flex;
   flex-direction: column;
   gap: var(--kh-space-14);
-}
-
-.kh-cal[data-variant="wide"] {
   inline-size: 100%;
   max-inline-size: var(--kh-cal-wide-max);
 }

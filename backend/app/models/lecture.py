@@ -133,6 +133,7 @@ class LecturePublic(LectureBase):
     source_format: SourceFormat
     duration_sec: float
     segment_count: int
+    analyzed: bool
     created_at: datetime
 
 

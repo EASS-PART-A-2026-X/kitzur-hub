@@ -6,6 +6,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ROUTES } from "../src/config/constants";
+import { upcomingDeadlines } from "../src/lib/desk";
 import { COURSE, LECTURE, TASK } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { renderRoute } from "./render";
@@ -118,6 +119,70 @@ describe("Course Desk", () => {
     renderRoute(ROUTES.course(COURSE.id));
     await screen.findByRole("region", { name: "הצעד הבא" });
     expect(screen.queryByRole("region", { name: "מועדים קרובים" })).not.toBeInTheDocument();
+  });
+
+  it("shows at most one overdue task first (most recently overdue), then upcoming deadlines", async () => {
+    serveFrame({
+      courses: [{ ...COURSE, exam_date: "2026-12-20" }],
+      tasks: [
+        { ...TASK, id: 1, title: "איחור ישן מאוד", due_at: "2026-12-01T23:59:00", status: "todo" },
+        { ...TASK, id: 2, title: "איחור ישן", due_at: "2026-12-05T23:59:00", status: "todo" },
+        { ...TASK, id: 3, title: "איחור בינוני", due_at: "2026-12-08T23:59:00", status: "todo" },
+        { ...TASK, id: 4, title: "איחור אחרון", due_at: "2026-12-09T23:59:00", status: "todo" },
+        { ...TASK, id: 5, title: "מטלה קרובה", due_at: "2026-12-14T23:59:00", status: "todo" },
+        { ...TASK, id: 6, title: "מטלה רחוקה", due_at: "2026-12-28T23:59:00", status: "todo" },
+      ],
+    });
+    renderRoute(ROUTES.course(COURSE.id));
+    const section = await screen.findByRole("region", { name: "מועדים קרובים" });
+    const rows = within(section).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[0]).getByText("איחור אחרון")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("מטלה קרובה")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("מבחן הקורס")).toBeInTheDocument();
+  });
+
+  it("fills remaining deadline rows with further overdue tasks when fewer than two are upcoming", () => {
+    const overdue = [
+      { ...TASK, id: 1, title: "איחור 1", due_at: "2026-12-01T23:59:00", status: "todo" as const },
+      { ...TASK, id: 2, title: "איחור 2", due_at: "2026-12-05T23:59:00", status: "todo" as const },
+      { ...TASK, id: 3, title: "איחור 3", due_at: "2026-12-08T23:59:00", status: "todo" as const },
+      { ...TASK, id: 4, title: "איחור 4", due_at: "2026-12-09T23:59:00", status: "todo" as const },
+    ];
+    const oneUpcoming = [
+      ...overdue,
+      {
+        ...TASK,
+        id: 5,
+        title: "מטלה קרובה",
+        due_at: "2026-12-14T23:59:00",
+        status: "todo" as const,
+      },
+    ];
+    expect(upcomingDeadlines(oneUpcoming, null, NOW).map((item) => item.id)).toEqual([
+      "task-4",
+      "task-5",
+      "task-3",
+    ]);
+    expect(upcomingDeadlines(overdue, null, NOW).map((item) => item.id)).toEqual([
+      "task-4",
+      "task-3",
+      "task-2",
+    ]);
+  });
+
+  it("shows plain analyzed state on each Desk lecture row", async () => {
+    const analyzed = { ...LECTURE, id: 5, title: "הרצאה מסוכמת", analyzed: true };
+    const unanalyzed = { ...LECTURE, id: 6, title: "הרצאה חדשה", analyzed: false };
+    serveFrame({ lectures: [analyzed, unanalyzed] });
+    renderRoute(ROUTES.course(COURSE.id));
+    const table = await within(await screen.findByRole("region", { name: "הרצאות" })).findByRole(
+      "table",
+    );
+    const analyzedRow = within(table).getByRole("row", { name: /הרצאה מסוכמת/ });
+    const unanalyzedRow = within(table).getByRole("row", { name: /הרצאה חדשה/ });
+    expect(within(analyzedRow).getByText("סוכמה")).toBeInTheDocument();
+    expect(within(unanalyzedRow).getByText("טרם סוכמה")).toBeInTheDocument();
   });
 
   it("opens the course materials from the syllabus button", async () => {

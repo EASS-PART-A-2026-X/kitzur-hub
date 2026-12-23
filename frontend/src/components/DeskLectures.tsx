@@ -92,6 +92,7 @@ export function DeskLectures({ courseId, lectures }: DeskLecturesProps) {
                       <span>
                         <span className="kh-num">{formatClock(lecture.duration_sec)}</span>
                       </span>
+                      <span>{t(lecture.analyzed ? "desk.analyzed" : "desk.notAnalyzed")}</span>
                     </span>
                   </td>
                   <td>
