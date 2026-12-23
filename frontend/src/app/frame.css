@@ -208,6 +208,7 @@
 
   .kh-content {
     flex-basis: 100%;
+    min-block-size: calc(100dvh - var(--kh-phone-bar-height));
     border-radius: 0;
   }
 }

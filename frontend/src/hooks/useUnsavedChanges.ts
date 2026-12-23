@@ -1,7 +1,7 @@
 /**
  * Shared guard for form dialogs: untouched or saved forms close at once; filled ones ask first.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /** Controls returned by `useUnsavedChanges`. */
 interface UnsavedChangesGuard {
@@ -32,8 +32,11 @@ export function useUnsavedChanges(
 ): UnsavedChangesGuard {
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  const askTimer = useRef<number | undefined>(undefined);
+
   useEffect(() => {
     if (!opened) setConfirmOpen(false);
+    return () => window.clearTimeout(askTimer.current);
   }, [opened]);
 
   const requestClose = useCallback(() => {
@@ -42,7 +45,10 @@ export function useUnsavedChanges(
       onClose();
       return;
     }
-    setConfirmOpen(true);
+    // Both dialogs listen for Escape on the window. Opened inside the same key press, the discard
+    // dialog would hear that Escape too and close at once, so it opens after the event is over.
+    window.clearTimeout(askTimer.current);
+    askTimer.current = window.setTimeout(() => setConfirmOpen(true), 0);
   }, [dirty, onClose]);
 
   const closeClean = useCallback(() => {

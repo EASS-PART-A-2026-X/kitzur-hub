@@ -72,7 +72,7 @@ const he = {
   desk,
   materials: {
     dropTitle: "גררו לכאן סילבוס או מבחני עבר",
-    dropHint: "קבצים נתמכים: {{formats}}. אין תמיכה ב-PDF סרוק.",
+    dropHint: "קבצים נתמכים: \u2066{{formats}}\u2069. אין תמיכה ב-PDF סרוק.",
     heldFiles_one: "קובץ אחד מוכן להעלאה",
     heldFiles_two: "שני קבצים מוכנים להעלאה",
     heldFiles_other: "{{count}} קבצים מוכנים להעלאה",
@@ -180,7 +180,7 @@ const he = {
   lectures: {
     listLabel: "רשימת ההרצאות",
     dropTitle: "גררו לכאן תמלולי הרצאות",
-    dropHint: "קבצים נתמכים: {{formats}} (כולל ההורדה מ-Kitzur)",
+    dropHint: "קבצים נתמכים: \u2066{{formats}}\u2069 (כולל ההורדה מ-Kitzur)",
     fromZoom: "יש לכם הקלטה ב-Zoom? ייבוא בלי קובץ",
     linkLabel: "קישור לסרטון ב-YouTube",
     linkPlaceholder: "https://www.youtube.com/watch?v=...",

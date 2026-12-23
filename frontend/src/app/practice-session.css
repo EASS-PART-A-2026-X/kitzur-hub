@@ -118,3 +118,22 @@
     flex: 1;
   }
 }
+
+/* Beside the side column a full-width bar would cover the column's footer, so the bar sticks to the
+   bottom of the content instead. The session height keeps it in one place on short questions. */
+@media (min-width: 52.5625em) {
+  .kh-practice-session {
+    min-block-size: calc(100dvh - 5 * var(--kh-space-48));
+    padding-block-end: 0;
+  }
+
+  .kh-practice-bar {
+    position: sticky;
+    margin-block-start: auto;
+    padding-inline: 0;
+  }
+
+  .kh-practice-bar-inner {
+    margin-inline: 0;
+  }
+}

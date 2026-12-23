@@ -30,7 +30,7 @@ test("the status page turns red when the backend stops answering and green after
 
   backend = FAKE_BACKEND.DOWN;
   await expect(tile.getByText("לא זמין")).toBeVisible();
-  await expect(page.getByText("השרת לא עונה")).toBeVisible();
+  await expect(page.getByText("השרת לא עונה", { exact: true })).toBeVisible();
   await expect(tile.getByText("לא זמין")).toHaveCSS("color", "rgb(181, 56, 38)"); // --kh-error, light scheme
   await expect(page.getByRole("status")).toHaveText("חלק מהמערכת לא זמין כרגע");
 

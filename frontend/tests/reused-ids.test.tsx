@@ -44,9 +44,10 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-/** Confirm the open delete dialog. */
-async function confirmDelete() {
+/** Confirm the open delete dialog, first typing the course code when the dialog asks for it. */
+async function confirmDelete(code?: string) {
   const dialog = await screen.findByRole("dialog");
+  if (code) await userEvent.type(within(dialog).getByRole("textbox"), code);
   await userEvent.click(within(dialog).getByRole("button", { name: /מחיקה/ }));
 }
 
@@ -119,7 +120,7 @@ describe("Reused ids", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: /פעולות לקורס|הגדרות/ }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "מחיקה" }));
-    await confirmDelete();
+    await confirmDelete(COURSE.code);
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     await userEvent.click((await screen.findAllByRole("button", { name: /קורס חדש/ }))[0]);
     const dialog = await screen.findByRole("dialog");

@@ -95,8 +95,12 @@ function PhoneCourseUpload({ courses }: { courses: Course[] }) {
       <FileDropZone
         title={t("lectures.dropTitle")}
         hint={t("lectures.dropHint", { formats: TRANSCRIPT_EXTENSIONS.join(" ") })}
+        extensions={TRANSCRIPT_EXTENSIONS}
         onFiles={(files) => void queue.add(files)}
         onTooLarge={(names) => queue.reject(names, new ApiError(API_ERROR_KIND.TOO_LARGE, null))}
+        onUnsupported={(names) =>
+          queue.reject(names, new ApiError(API_ERROR_KIND.UNSUPPORTED, null))
+        }
       />
       <UploadResults
         rows={queue.rows}
@@ -104,6 +108,8 @@ function PhoneCourseUpload({ courses }: { courses: Course[] }) {
         describeSuccess={(lecture) =>
           t("lectures.imported", { count: lecture.segment_count, title: lecture.title })
         }
+        onRetry={(key) => void queue.retry(key)}
+        onRetryFailed={() => void queue.retryFailed()}
         onClear={queue.clearFinished}
       />
     </Stack>
