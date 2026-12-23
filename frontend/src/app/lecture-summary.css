@@ -15,7 +15,7 @@
 
 .kh-sum-panel-title {
   margin: 0 0 var(--kh-space-10);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   font-weight: 600;
   color: var(--kh-muted);
 }
@@ -78,7 +78,7 @@
   border-radius: var(--kh-radius);
   background: var(--kh-accent-soft);
   color: var(--kh-accent);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -87,14 +87,14 @@
   flex: 1 1 0;
   min-inline-size: 0;
   margin: 0;
-  font-size: var(--kh-font-18);
+  font-size: var(--kh-font-20);
   font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .kh-sum-lead {
-  font-size: var(--kh-font-17);
+  font-size: var(--kh-font-16);
 }
 
 .kh-sum-why {
@@ -108,7 +108,7 @@
 
 .kh-sum-label {
   display: block;
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   color: var(--kh-muted);
   margin-block-end: var(--kh-space-6);
 }
@@ -123,7 +123,7 @@
 }
 
 .kh-sum-example dt {
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   font-weight: 600;
   color: var(--kh-accent);
 }
@@ -162,7 +162,7 @@
 .kh-sum-step::before {
   content: counter(flow);
   font-family: var(--kh-font-mono);
-  font-size: var(--kh-font-12);
+  font-size: var(--kh-font-14);
   color: var(--kh-accent);
 }
 

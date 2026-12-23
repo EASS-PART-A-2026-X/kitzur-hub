@@ -5,7 +5,7 @@
 .kh-sum-table {
   inline-size: 100%;
   border-collapse: collapse;
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
 }
 
 .kh-sum-table th,
@@ -17,7 +17,7 @@
 }
 
 .kh-sum-table thead th {
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   font-weight: 600;
   color: var(--kh-muted);
 }
@@ -60,7 +60,7 @@
 
 .kh-sum-note-heading {
   margin: 0 0 var(--kh-space-4);
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
   font-weight: 600;
 }
 

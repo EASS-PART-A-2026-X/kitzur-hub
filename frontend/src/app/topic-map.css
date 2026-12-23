@@ -48,12 +48,12 @@
   padding: var(--kh-space-16);
   background: var(--kh-ground);
   border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-card-radius);
+  border-radius: var(--kh-radius);
 }
 
 .kh-topic-map-title {
   margin: 0;
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
   font-weight: 600;
   color: var(--kh-text);
 }
@@ -111,7 +111,7 @@
   justify-content: center;
   inline-size: var(--kh-space-18);
   margin-block-start: var(--kh-space-2);
-  font-size: var(--kh-font-12);
+  font-size: var(--kh-font-14);
 }
 
 .kh-topic-map-name {
@@ -123,7 +123,7 @@
 .kh-topic-map-time {
   flex: none;
   margin-block-start: var(--kh-space-2);
-  font-size: var(--kh-font-12);
+  font-size: var(--kh-font-14);
   color: var(--kh-muted);
 }
 

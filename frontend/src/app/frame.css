@@ -91,14 +91,14 @@
 
 .kh-switcher-code {
   font-family: var(--kh-font-mono);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   color: var(--kh-muted);
 }
 
 .kh-side-label {
   padding-inline: var(--kh-space-8);
   margin-block: 0 calc(-1 * var(--kh-space-10));
-  font-size: var(--kh-font-12);
+  font-size: var(--kh-font-14);
   color: var(--kh-muted);
 }
 
@@ -188,7 +188,7 @@
 
 .kh-num {
   font-family: var(--kh-font-mono);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   direction: ltr;
   unicode-bidi: isolate;
 }

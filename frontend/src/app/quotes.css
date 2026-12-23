@@ -2,7 +2,7 @@
 /* Words from a lecture, the lecturer's by default. */
 .kh-quote {
   font-family: var(--kh-font-quote);
-  font-size: var(--kh-font-17);
+  font-size: var(--kh-font-16);
   line-height: 1.5;
 }
 
@@ -19,7 +19,7 @@
 .kh-speaker {
   display: block;
   font-family: var(--kh-font-ui);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   color: var(--kh-muted);
 }
 

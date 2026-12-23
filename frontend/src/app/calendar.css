@@ -16,7 +16,7 @@
   align-items: center;
   gap: var(--kh-space-8);
   margin: 0;
-  font-size: var(--kh-font-17);
+  font-size: var(--kh-font-16);
   font-weight: 600;
   color: var(--kh-text);
 }
@@ -33,22 +33,22 @@
   padding-inline: var(--kh-space-8);
   background: var(--kh-ground);
   border: var(--kh-border-1) solid var(--kh-raised);
-  border-radius: var(--kh-pill-radius);
+  border-radius: var(--kh-radius);
 }
 
 .kh-cal-month {
   flex: 1;
   text-align: center;
   font-weight: 600;
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
 }
 
 .kh-cal-today {
   padding-block: var(--kh-space-2);
   padding-inline: var(--kh-space-10);
   border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-pill-radius);
-  font-size: var(--kh-font-13);
+  border-radius: var(--kh-radius);
+  font-size: var(--kh-font-14);
   color: var(--kh-accent);
 }
 
@@ -62,7 +62,7 @@
 
 .kh-cal-weekday {
   padding-block: var(--kh-space-4);
-  font-size: var(--kh-font-12);
+  font-size: var(--kh-font-14);
   color: var(--kh-muted);
   white-space: nowrap;
 }
@@ -148,7 +148,7 @@
 
 .kh-cal-agenda-title {
   margin: 0;
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
   font-weight: 600;
 }
 
@@ -168,7 +168,7 @@
   padding: var(--kh-space-12);
   background: var(--kh-ground);
   border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-card-radius);
+  border-radius: var(--kh-radius);
   color: var(--kh-text);
   text-decoration: none;
   transition:
@@ -240,7 +240,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--kh-space-8);
-  font-size: var(--kh-font-12);
+  font-size: var(--kh-font-14);
   color: var(--kh-muted);
 }
 
@@ -248,11 +248,11 @@
   flex-shrink: 0;
   padding-block: var(--kh-space-2);
   padding-inline: var(--kh-space-8);
-  border-radius: var(--kh-pill-radius);
+  border-radius: var(--kh-radius);
   background: var(--kh-accent-soft);
   color: var(--kh-accent);
   font-family: var(--kh-font-mono);
-  font-size: var(--kh-font-12);
+  font-size: var(--kh-font-14);
 }
 
 @media (prefers-reduced-motion: reduce) {

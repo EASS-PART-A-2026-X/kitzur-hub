@@ -18,7 +18,7 @@
   padding: var(--kh-space-20);
   background: var(--kh-ground);
   border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-flashcard-radius);
+  border-radius: var(--kh-radius);
   color: var(--kh-text);
   box-sizing: border-box;
   transition:
@@ -45,7 +45,7 @@
 }
 
 .kh-lecture-card-link {
-  font-size: var(--kh-font-17);
+  font-size: var(--kh-font-16);
   font-weight: 600;
   color: inherit;
   text-decoration: none;
@@ -75,7 +75,7 @@
 /* Pushed to the card's foot so dates line up across a row of cards with different title lengths. */
 .kh-lecture-card-date {
   margin-block-start: auto;
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   color: var(--kh-muted);
 }
 

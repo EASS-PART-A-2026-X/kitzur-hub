@@ -93,19 +93,13 @@
   --kh-space-40: 40px;
   --kh-space-48: 48px;
 
-  /* Type scale for the hand-styled screens (Mantine components use the theme). */
-  --kh-font-12: 12px;
-  --kh-font-13: 13px;
+  /* Type scale for the hand-styled screens (Mantine components use the theme). Five sizes only:
+     small text, body, section title, page title, display number. */
   --kh-font-14: 14px;
-  --kh-font-15: 15px;
-  --kh-font-17: 17px;
-  --kh-font-18: 18px;
+  --kh-font-16: 16px;
   --kh-font-20: 20px;
-  --kh-font-26: 26px;
-  --kh-font-32: 32px;
+  --kh-font-28: 28px;
   --kh-font-44: 44px;
-  --kh-font-64: 64px;
-  --kh-font-88: 88px;
 
   /* Hairlines, and the thicker accent rules and focus rings. */
   --kh-border-1: 1px;
@@ -122,7 +116,6 @@
   --kh-page-max: 1100px;
   --kh-measure: 70ch;
   --kh-cal-rail-width: 300px;
-  --kh-card-radius: 10px;
   --kh-badge-min: 20px;
   --kh-stat-min: 150px;
   --kh-tool-min: 140px;
@@ -148,6 +141,7 @@
   /* Lecture analysis liquid-wave loader sizes (its colours sit in the scheme blocks above). */
   --kh-step-dot: 10px;
   --kh-loader-radius: 10px;
+  --kh-loader-font: 13px;
   /* Lecture analysis loader lanes (stage 3.10d). */
   --kh-lane-icon: 64px;
   --kh-lane-text: 150px;
@@ -156,6 +150,7 @@
   --kh-vessel-size: 64px;
   --kh-vessel-size-sm: 48px;
   --kh-vessel-radius: 10px;
+  --kh-vessel-font: 12px;
   --kh-readpage-inline: 44px;
   --kh-readpage-block: 56px;
   --kh-readpage-read: 10px;
@@ -176,19 +171,15 @@
   --kh-sum-num: 26px;
 
   /* Flashcard practice UI: elevated card surface and option letter badge. */
-  --kh-flashcard-radius: 12px;
-  --kh-flashcard-option-radius: 8px;
   --kh-flashcard-max: 720px;
   --kh-letter-badge: 28px;
   --kh-border-3: 3px;
   /* Zoom import page: narrowest step card before the two steps stack. */
   --kh-step-min: 280px;
-  /* Calendar: the course rail's widest size, a day circle, the wide Control Center calendar,
-     and a pill badge. */
+  /* Calendar: the course rail's widest size, a day circle, the wide Control Center calendar. */
   --kh-rail-max: 340px;
   --kh-cal-day: 34px;
   --kh-cal-wide-max: 760px;
-  --kh-pill-radius: 999px;
   /* Control Center: narrowest course card before the grid drops a column. */
   --kh-course-card-min: 220px;
   /* Lectures page: narrowest card before the grid drops a column. */

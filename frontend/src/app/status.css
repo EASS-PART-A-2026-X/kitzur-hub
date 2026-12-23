@@ -83,14 +83,14 @@
 .kh-service-name {
   grid-area: name;
   margin: 0;
-  font-size: var(--kh-font-17);
+  font-size: var(--kh-font-16);
   font-weight: 600;
 }
 
 .kh-service-state {
   grid-area: state;
   margin: 0;
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
   font-weight: 600;
   color: var(--kh-state);
   transition: color 0.3s ease;
@@ -132,7 +132,7 @@
 
 .kh-incident-head {
   margin: 0;
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   font-weight: 600;
   color: var(--kh-muted);
 }
@@ -174,7 +174,7 @@
   padding-block: var(--kh-space-6);
   padding-inline-start: var(--kh-space-20);
   border-inline-start: var(--kh-border-1) solid var(--kh-line);
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
   color: var(--kh-tone);
 }
 

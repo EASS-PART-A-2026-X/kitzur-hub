@@ -67,7 +67,7 @@
   inset-block-end: var(--kh-space-4);
   text-align: center;
   font-family: var(--kh-font-mono);
-  font-size: var(--kh-font-12);
+  font-size: var(--kh-vessel-font);
   color: var(--kh-muted);
 }
 

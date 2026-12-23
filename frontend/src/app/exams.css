@@ -7,7 +7,7 @@
   border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);
   color: var(--kh-text);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
 }
 
 /* "Confirmed" is the template's current, usable state: the one accent. */
@@ -111,7 +111,7 @@
 }
 
 .kh-template-question-head h3 {
-  font-size: var(--kh-font-18);
+  font-size: var(--kh-font-20);
   font-weight: 600;
 }
 

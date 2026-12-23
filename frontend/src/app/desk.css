@@ -93,7 +93,7 @@
 }
 
 .kh-countdown .kh-countdown-number {
-  font-size: var(--kh-font-88);
+  font-size: var(--kh-font-44);
   font-weight: 500;
   line-height: 0.9;
   color: var(--kh-accent);
@@ -103,7 +103,7 @@
   display: flex;
   flex-direction: column;
   align-items: start;
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
 }
 
 .kh-countdown-label .kh-num,
@@ -117,7 +117,7 @@
   padding: var(--kh-space-24);
   background: var(--kh-ground);
   border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-card-radius);
+  border-radius: var(--kh-radius);
 }
 
 .kh-next-body {
@@ -128,7 +128,7 @@
 }
 
 .kh-eyebrow {
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   font-weight: 600;
   color: var(--kh-muted);
 }
@@ -150,7 +150,7 @@
 }
 
 .kh-next-title {
-  font-size: var(--kh-font-26);
+  font-size: var(--kh-font-28);
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -209,7 +209,7 @@
   box-sizing: border-box;
   padding: var(--kh-space-16);
   border: var(--kh-border-1) solid var(--kh-raised);
-  border-radius: var(--kh-card-radius);
+  border-radius: var(--kh-radius);
   color: var(--kh-text);
   text-decoration: none;
   transition:
@@ -219,7 +219,7 @@
 
 .kh-tool {
   background: var(--kh-ground);
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
 }
 
 .kh-stat-link:hover,
@@ -233,24 +233,24 @@
 }
 
 .kh-stat-value {
-  font-size: var(--kh-font-18);
+  font-size: var(--kh-font-20);
   font-weight: 600;
 }
 
 .kh-stat-value .kh-num {
-  font-size: var(--kh-font-26);
+  font-size: var(--kh-font-28);
 }
 
 /* Lecture table. */
 .kh-table {
   inline-size: 100%;
   border-collapse: collapse;
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
 }
 
 .kh-table th {
   padding-block: var(--kh-space-8);
-  font-size: var(--kh-font-12);
+  font-size: var(--kh-font-14);
   font-weight: 500;
   color: var(--kh-muted);
   text-align: start;
@@ -275,11 +275,11 @@
 
 @media (max-width: 37.5em) {
   .kh-desk-title {
-    font-size: var(--kh-font-32);
+    font-size: var(--kh-font-28);
   }
 
   .kh-countdown .kh-countdown-number {
-    font-size: var(--kh-font-64);
+    font-size: var(--kh-font-44);
   }
 }
 

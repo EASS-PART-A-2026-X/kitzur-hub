@@ -64,6 +64,13 @@ export const theme = createTheme({
   headings: { fontFamily: "var(--kh-font-ui)" },
   radius: { xs: radius, sm: radius, md: radius, lg: radius, xl: radius },
   defaultRadius: "xs",
+  fontSizes: {
+    xs: "var(--kh-font-14)",
+    sm: "var(--kh-font-14)",
+    md: "var(--kh-font-16)",
+    lg: "var(--kh-font-20)",
+    xl: "var(--kh-font-28)",
+  },
   shadows: { xs: "none", sm: "none", md: "none", lg: "none", xl: "none" },
   components: {
     Paper: noShadow,

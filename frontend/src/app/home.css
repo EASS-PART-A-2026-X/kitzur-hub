@@ -10,7 +10,7 @@
 
 .kh-home-title {
   margin-block: 0 var(--kh-space-6);
-  font-size: var(--kh-font-32);
+  font-size: var(--kh-font-28);
   font-weight: 700;
 }
 
@@ -48,7 +48,7 @@
   padding: var(--kh-space-18);
   background: var(--kh-ground);
   border: var(--kh-border-1) solid var(--kh-raised);
-  border-radius: var(--kh-card-radius);
+  border-radius: var(--kh-radius);
   color: var(--kh-text);
   text-decoration: none;
 }
@@ -63,7 +63,7 @@
 }
 
 .kh-course-card-name {
-  font-size: var(--kh-font-18);
+  font-size: var(--kh-font-20);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -78,10 +78,10 @@
   align-self: flex-start;
   padding-block: var(--kh-space-2);
   padding-inline: var(--kh-space-10);
-  border-radius: var(--kh-pill-radius);
+  border-radius: var(--kh-radius);
   background: var(--kh-accent-soft);
   color: var(--kh-accent);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
 }
 
 .kh-course-card-exam[data-soon] {
@@ -95,7 +95,7 @@
   justify-content: center;
   border-style: dashed;
   color: var(--kh-muted);
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
 }
 
 .kh-course-new:hover {
@@ -137,7 +137,7 @@
 }
 
 .kh-ai-label {
-  font-size: var(--kh-font-12);
+  font-size: var(--kh-font-14);
   color: var(--kh-muted);
 }
 

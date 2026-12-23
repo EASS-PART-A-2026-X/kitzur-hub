@@ -32,7 +32,7 @@
 /* A text action: the next step without a second filled button. */
 .kh-text-action {
   color: var(--kh-text);
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
   font-weight: 500;
   text-decoration: underline;
   text-decoration-color: var(--kh-line);
@@ -186,7 +186,7 @@
 
 @media (max-width: 37.5em) {
   .kh-title-block h1 {
-    font-size: var(--kh-font-32);
+    font-size: var(--kh-font-28);
   }
 
   .kh-rows > li {
@@ -268,10 +268,10 @@
 }
 
 .kh-task-status {
-  border-radius: var(--kh-pill-radius);
+  border-radius: var(--kh-radius);
   background: var(--kh-ground);
   border-color: var(--kh-line);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
 }
 
 /* The [data-disabled] form matches Mantine's disabled input rule, so a status keeps its colour

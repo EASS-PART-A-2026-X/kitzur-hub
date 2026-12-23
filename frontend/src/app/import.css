@@ -61,13 +61,13 @@
 
 .kh-step-phase {
   color: var(--kh-accent);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   font-weight: 600;
 }
 
 .kh-step-title {
   margin: 0;
-  font-size: var(--kh-font-17);
+  font-size: var(--kh-font-16);
   font-weight: 600;
   line-height: 1.3;
 }
