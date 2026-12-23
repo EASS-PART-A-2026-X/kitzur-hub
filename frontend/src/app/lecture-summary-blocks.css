@@ -1,5 +1,5 @@
-/* Lecture summary blocks after the topic cards: glossary table, class questions, lecturer notes
-   and the self-check. */
+/* Lecture summary blocks after the topics: glossary table, class questions, lecturer notes
+   and self-check, separated by hairlines without nested boxes. */
 
 /* Glossary table. */
 .kh-sum-table {
@@ -64,26 +64,25 @@
   font-weight: 600;
 }
 
-/* Self-check: native details, a gold "?" that turns into a minus when open. */
+/* Self-check: native details separated by hairlines, no nested boxes. */
 .kh-sum-checks {
   display: grid;
-  gap: var(--kh-space-8);
 }
 
 .kh-sum-check {
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
-  background: var(--kh-ground);
+  border-block-end: var(--kh-border-1) solid var(--kh-line);
 }
 
-.kh-sum-check[open] {
-  background: var(--kh-surface);
+.kh-sum-check:last-child {
+  border-block-end: 0;
 }
 
 .kh-sum-check summary {
   display: flex;
+  align-items: center;
   gap: var(--kh-space-10);
-  padding: var(--kh-space-10) var(--kh-space-14);
+  min-block-size: var(--kh-space-40);
+  padding-block: var(--kh-space-10);
   font-weight: 600;
   cursor: pointer;
   list-style: none;
@@ -96,7 +95,7 @@
 .kh-sum-check summary::before {
   content: "?";
   flex: none;
-  color: var(--kh-accent);
+  color: var(--kh-muted);
   font-weight: 700;
 }
 
@@ -105,13 +104,19 @@
 }
 
 .kh-sum-check-answer {
-  padding: var(--kh-space-10) var(--kh-space-14);
-  border-block-start: var(--kh-border-1) solid var(--kh-line);
+  padding-block: 0 var(--kh-space-12);
+  padding-inline-start: var(--kh-space-20);
   color: var(--kh-sum-soft-text);
 }
 
 @media (max-width: 34rem) {
   .kh-sum-term {
     inline-size: auto;
+  }
+}
+
+@media (pointer: coarse), (max-width: 37.5em) {
+  .kh-sum-check summary {
+    min-block-size: calc(var(--kh-space-40) + var(--kh-space-4));
   }
 }

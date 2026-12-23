@@ -1,30 +1,14 @@
 /**
- * Three clickable mode boxes on a lecture page: Summary, Ask, and Exercise.
+ * One row of text tabs on a lecture page: Summary, Ask, and Exercise.
  */
-import { IconCards, IconMessageQuestion, IconNotes } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { LECTURE_TAB, type LectureTab } from "../../config/constants";
 
-/** The three mode boxes, in page order. The transcript opens from the gear or a quote. */
+/** The three lecture modes, in page order. The transcript stays in the settings gear. */
 const MODES = [
-  {
-    tab: LECTURE_TAB.ANALYSIS,
-    Icon: IconNotes,
-    label: "lectureAnalysis.tabs.analysis",
-    desc: "lectureAnalysis.modes.summaryDesc",
-  },
-  {
-    tab: LECTURE_TAB.ASK,
-    Icon: IconMessageQuestion,
-    label: "lectureAnalysis.tabs.ask",
-    desc: "lectureAnalysis.modes.askDesc",
-  },
-  {
-    tab: LECTURE_TAB.EXERCISE,
-    Icon: IconCards,
-    label: "lectureAnalysis.tabs.exercise",
-    desc: "lectureAnalysis.modes.exerciseDesc",
-  },
+  { tab: LECTURE_TAB.ANALYSIS, label: "lectureAnalysis.tabs.analysis" },
+  { tab: LECTURE_TAB.ASK, label: "lectureAnalysis.tabs.ask" },
+  { tab: LECTURE_TAB.EXERCISE, label: "lectureAnalysis.tabs.exercise" },
 ] as const;
 
 interface LectureModeBoxesProps {
@@ -35,16 +19,16 @@ interface LectureModeBoxesProps {
 }
 
 /**
- * Clickable mode selector cards for a lecture.
+ * Single row of text tabs for a lecture, with a gold underline on the active tab.
  *
  * @param props Active mode and selection callback.
- * @returns The tablist of mode cards.
+ * @returns The tablist of lecture modes.
  */
 export function LectureModeBoxes({ activeTab, onSelect }: LectureModeBoxesProps) {
   const { t } = useTranslation();
   return (
-    <div className="kh-lecture-modes" role="tablist" aria-label={t("lectureAnalysis.tabsLabel")}>
-      {MODES.map(({ tab: mode, Icon, label, desc }) => {
+    <div className="kh-lecture-tabs" role="tablist" aria-label={t("lectureAnalysis.tabsLabel")}>
+      {MODES.map(({ tab: mode, label }) => {
         const active = activeTab === mode;
         return (
           <button
@@ -53,12 +37,10 @@ export function LectureModeBoxes({ activeTab, onSelect }: LectureModeBoxesProps)
             role="tab"
             aria-selected={active}
             data-active={active || undefined}
-            className="kh-lecture-mode-card"
+            className="kh-lecture-tab"
             onClick={() => onSelect(mode)}
           >
-            <Icon aria-hidden className="kh-lecture-mode-icon" />
-            <span className="kh-lecture-mode-title">{t(label)}</span>
-            <span className="kh-lecture-mode-desc">{t(desc)}</span>
+            {t(label)}
           </button>
         );
       })}

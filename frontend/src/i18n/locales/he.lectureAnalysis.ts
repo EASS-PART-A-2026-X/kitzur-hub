@@ -9,10 +9,12 @@ const lectureAnalysis = {
     exercise: "תרגול",
   },
   tabsLabel: "מצב תצוגה בהרצאה",
-  modes: {
-    summaryDesc: "עיקרי השיעור, משימות ורדאר למבחן",
-    askDesc: "שאלו שאלה על ההרצאה הזו",
-    exerciseDesc: "כרטיסיות ושאלות לתרגול ההרצאה",
+  timeline: {
+    label: "ציר הזמן של ההרצאה",
+    topicLabel: "נושא: {{title}} ({{time}})",
+    markLabel: "רמז למבחן: {{topic}} ({{time}})",
+    groupLabel_two: "שני רמזים למבחן סביב {{time}}",
+    groupLabel_other: "{{count}} רמזים למבחן סביב {{time}}",
   },
   summarizeHero: "סכמו את ההרצאה",
   viewTranscript: "צפייה בתמלול המלא",
@@ -113,7 +115,7 @@ const lectureAnalysis = {
     common_trap: "טעות נפוצה",
     student_qa: "שאלה מהכיתה",
   },
-  jump: "▶ {{time}}",
+  jump: "{{time}}",
   jumpLabel: "מעבר לתמלול בדקה {{time}}",
 } as const;
 
