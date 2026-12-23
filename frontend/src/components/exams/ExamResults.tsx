@@ -71,7 +71,10 @@ export function ExamResults({ attempt, courseId, titleRef }: ExamResultsProps) {
       </Title>
       <ExamScoreHero attempt={attempt} />
       <ExamStudyNext attempt={attempt} courseId={courseId} />
-      <ExamTopicBreakdown topics={attempt.topic_scores} />
+      <ExamTopicBreakdown
+        topics={attempt.topic_scores}
+        questionResults={attempt.question_results}
+      />
       {exam.questions.map((question) => {
         const graded = attempt.question_results.find((item) => item.question_id === question.id);
         return (

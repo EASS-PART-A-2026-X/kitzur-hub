@@ -249,25 +249,64 @@ describe("examResults helpers", () => {
     expect(questionNeedsGrading(attempt.question_results[1])).toBe(true);
   });
 
-  it("ranks up to 3 biggest topic gaps by lost points and attaches groundings", () => {
+  it("ranks up to 3 biggest topic gaps by really-lost points, excluding ungraded rubric headroom", () => {
     const base = submittedAttempt();
-    const attempt = {
+    // In submittedAttempt(), Dynamic Programming Proofs has 30/55 with q2c (30pt rubric) ungraded
+    // -> headroom cap is 25, so 0 points are really lost yet and it must not appear as a gap.
+    expect(studyNextGaps(base)).toEqual([]);
+
+    // Adding a question with both a really-lost MCQ (20pts) and an ungraded rubric (30pts)
+    // counts only the 20 really-lost points.
+    const mixedAttempt = {
       ...base,
+      question_results: [
+        ...base.question_results,
+        {
+          question_id: 201,
+          position: 3,
+          topic: "Graphs",
+          correct: false,
+          earned_points: 0,
+          max_points: 50,
+          part_results: [
+            {
+              part_id: "g_mcq",
+              answer_type: "choice" as const,
+              answered: true,
+              counted: true,
+              correct: false,
+              earned: 0,
+              points: 20,
+              correct_index: 0,
+            },
+            {
+              part_id: "g_rubric",
+              answer_type: "rubric" as const,
+              answered: false,
+              counted: true,
+              correct: false,
+              earned: 0,
+              points: 30,
+              ticked: [],
+            },
+          ],
+        },
+      ],
       topic_scores: [
         { topic: "תכנון דינמי", earned_points: 50, max_points: 50 },
-        { topic: "Topic Small", earned_points: 18, max_points: 20 },
+        { topic: "Small Gap", earned_points: 18, max_points: 20 },
         { topic: "Dynamic Programming Proofs", earned_points: 30, max_points: 55 },
-        { topic: "Graphs", earned_points: 5, max_points: 40 },
+        { topic: "Graphs", earned_points: 0, max_points: 50 },
         { topic: "Greedy", earned_points: 10, max_points: 20 },
+        { topic: "Trees", earned_points: 5, max_points: 20 },
       ],
     };
-    const gaps = studyNextGaps(attempt);
+    const gaps = studyNextGaps(mixedAttempt);
     expect(gaps.map((g) => [g.topic, g.lostPoints])).toEqual([
-      ["Graphs", 35],
-      ["Dynamic Programming Proofs", 25],
+      ["Graphs", 20],
+      ["Trees", 15],
       ["Greedy", 10],
     ]);
-    expect(gaps[1].grounding?.timestamp).toBe("08:30");
   });
 
   it("resolves referenced stimuli for a part and falls back to all question stimuli", () => {

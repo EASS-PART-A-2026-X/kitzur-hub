@@ -63,11 +63,24 @@ export function questionNeedsGrading(result: QuestionGradeResult | undefined): b
 }
 
 /**
- * Count ungraded rubric parts and compute how many points remain open across them.
+ * Count ungraded rubric parts and open points for one question, capped by its remaining
+ * headroom (`max_points - earned_points`) so choose-k rubric parts never over-count.
  *
- * Developer note: a choose-k question with multiple ungraded rubric parts cannot award more
- * than its remaining headroom (`max_points - earned_points`), so each question's open points
- * are capped by that headroom.
+ * @param question One graded question result.
+ * @returns Count and open points for that question.
+ */
+function questionUngraded(question: QuestionGradeResult): UngradedSummary {
+  const ungraded = question.part_results.filter(
+    (part) => part.answer_type === ANSWER_TYPE.RUBRIC && !part.answered,
+  );
+  if (ungraded.length === 0) return { count: 0, openPoints: 0 };
+  const rawOpen = ungraded.reduce((sum, part) => sum + part.points, 0);
+  const headroom = Math.max(0, question.max_points - question.earned_points);
+  return { count: ungraded.length, openPoints: Math.min(rawOpen, headroom) };
+}
+
+/**
+ * Count ungraded rubric parts and compute how many points remain open across them.
  *
  * @param results All graded question results of an attempt.
  * @returns Total ungraded count and open points.
@@ -76,16 +89,33 @@ export function ungradedSummary(results: readonly QuestionGradeResult[]): Ungrad
   let count = 0;
   let openPoints = 0;
   for (const question of results) {
-    const ungraded = question.part_results.filter(
-      (part) => part.answer_type === ANSWER_TYPE.RUBRIC && !part.answered,
-    );
-    if (ungraded.length === 0) continue;
-    count += ungraded.length;
-    const rawOpen = ungraded.reduce((sum, part) => sum + part.points, 0);
-    const headroom = Math.max(0, question.max_points - question.earned_points);
-    openPoints += Math.min(rawOpen, headroom);
+    const item = questionUngraded(question);
+    count += item.count;
+    openPoints += item.openPoints;
   }
   return { count, openPoints: roundPoints(openPoints) };
+}
+
+/**
+ * Aggregate ungraded rubric counts and headroom-capped open points per topic.
+ *
+ * @param results All graded question results of an attempt.
+ * @returns Map from topic name to its ungraded count and open points.
+ */
+export function ungradedByTopic(
+  results: readonly QuestionGradeResult[],
+): Map<string, UngradedSummary> {
+  const map = new Map<string, UngradedSummary>();
+  for (const question of results) {
+    const item = questionUngraded(question);
+    if (item.count === 0) continue;
+    const prev = map.get(question.topic) ?? { count: 0, openPoints: 0 };
+    map.set(question.topic, {
+      count: prev.count + item.count,
+      openPoints: roundPoints(prev.openPoints + item.openPoints),
+    });
+  }
+  return map;
 }
 
 /**
@@ -124,7 +154,8 @@ function topicGrounding(attempt: MockExamAttemptDetail, topic: string): PartGrou
       for (const candidate of candidates) {
         if (!hasLectureMoment(candidate.grounding)) continue;
         const result = partResults?.get(candidate.id);
-        if (result && result.earned < result.points) return candidate.grounding;
+        const awaiting = result?.answer_type === ANSWER_TYPE.RUBRIC && !result.answered;
+        if (result && !awaiting && result.earned < result.points) return candidate.grounding;
         if (!fallback) fallback = candidate.grounding;
       }
     }
@@ -133,7 +164,8 @@ function topicGrounding(attempt: MockExamAttemptDetail, topic: string): PartGrou
 }
 
 /**
- * Compute up to `limit` biggest topic gaps ordered by lost points descending.
+ * Compute up to `limit` biggest topic gaps ordered by really-lost points descending,
+ * excluding open points of ungraded rubric parts.
  *
  * @param attempt The submitted attempt.
  * @param limit Maximum gaps to return.
@@ -143,14 +175,18 @@ export function studyNextGaps(
   attempt: MockExamAttemptDetail,
   limit: number = STUDY_NEXT_MAX_GAPS,
 ): StudyGap[] {
+  const openByTopic = ungradedByTopic(attempt.question_results);
   return attempt.topic_scores
-    .map((score) => ({
-      topic: score.topic,
-      lostPoints: roundPoints(Math.max(0, score.max_points - score.earned_points)),
-      earnedPoints: score.earned_points,
-      maxPoints: score.max_points,
-      grounding: topicGrounding(attempt, score.topic),
-    }))
+    .map((score) => {
+      const openPoints = openByTopic.get(score.topic)?.openPoints ?? 0;
+      return {
+        topic: score.topic,
+        lostPoints: roundPoints(Math.max(0, score.max_points - score.earned_points - openPoints)),
+        earnedPoints: score.earned_points,
+        maxPoints: score.max_points,
+        grounding: topicGrounding(attempt, score.topic),
+      };
+    })
     .filter((gap) => gap.lostPoints > 0)
     .sort((a, b) => b.lostPoints - a.lostPoints)
     .slice(0, limit);
