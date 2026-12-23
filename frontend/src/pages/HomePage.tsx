@@ -17,6 +17,7 @@ import { CALENDAR_VARIANT } from "../config/calendar";
 import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
 import { useCalendar } from "../hooks/useCalendar";
 import { useCourses } from "../hooks/useCourses";
+import { usePageTitle } from "../hooks/usePageTitle";
 
 /**
  * Render the side column and the Control Center.
@@ -25,6 +26,7 @@ import { useCourses } from "../hooks/useCourses";
  */
 export function HomePage() {
   const { t } = useTranslation();
+  usePageTitle(t("home.title"));
   const navigate = useNavigate();
   const courses = useCourses();
   const [creating, create] = useDisclosure(false);

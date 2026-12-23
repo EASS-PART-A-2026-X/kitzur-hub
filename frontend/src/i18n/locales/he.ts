@@ -48,7 +48,7 @@ const he = {
   },
   nav: {
     label: "הקורס",
-    desk: "דאשבורד הקורס",
+    desk: "ראשי",
     lectures: "הרצאות",
     addLecture: "הוספת הרצאה",
     importZoom: "ייבוא מ-Zoom",
@@ -118,7 +118,7 @@ const he = {
     unsupported: "לא הוזכר בהרצאות",
     generalLabel: "תשובה כללית של מודל AI, לא מתוך ההרצאות ובלי מקורות.",
     sources: "מקורות מההרצאות",
-    playAt: "▶ {{time}}",
+    playAt: "לקטע בתמלול",
     progress: {
       title: "מחפשים תשובה",
       validatorRetry: "בדיקת הציטוטים נכשלה, מנסים שוב (ניסיון {{retry}})...",

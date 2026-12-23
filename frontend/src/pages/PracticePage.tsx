@@ -14,6 +14,7 @@ import { DEFAULT_PRACTICE_COUNT, SEARCH_PARAMS, SKELETON_ROWS } from "../config/
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useGeneratePractice } from "../hooks/useGeneratePractice";
 import { useLectures } from "../hooks/useLectures";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { type PracticeOptions, usePracticeSession, usePracticeSummary } from "../hooks/usePractice";
 
 /**
@@ -38,6 +39,7 @@ function lectureFromUrl(raw: string | null): number | null {
 export function PracticePage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
+  usePageTitle(t("nav.sections.practice"), course.name);
   const [params, setParams] = useSearchParams();
   const linked = lectureFromUrl(params.get(SEARCH_PARAMS.lecture));
   const lectures = useLectures(course.id);

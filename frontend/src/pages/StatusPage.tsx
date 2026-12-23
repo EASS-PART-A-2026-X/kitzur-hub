@@ -11,6 +11,7 @@ import { RecoveryTimeline } from "../components/status/RecoveryTimeline";
 import { ServiceRow } from "../components/status/ServiceRow";
 import { ICON_SIZE, ROUTES } from "../config/constants";
 import { SERVICE_STATE, type ServiceState, STATUS_POLL_SECONDS } from "../config/status";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { useSystemStatus } from "../hooks/useSystemStatus";
 import { formatClockTime } from "../lib/dates";
 import { overallState } from "../lib/incidents";
@@ -22,6 +23,36 @@ const VERDICT_KEY = {
   [SERVICE_STATE.DOWN]: "status.verdict.down",
   [SERVICE_STATE.UNKNOWN]: "status.verdict.unknown",
 } as const satisfies Record<ServiceState, string>;
+
+/** Plain-Hebrew student guidance per state; literal keys so the locale file type-checks them. */
+const GUIDE_KEY = {
+  up: "status.guide.up",
+  degraded: "status.guide.degraded",
+  aiDown: "status.guide.aiDown",
+  down: "status.guide.down",
+  unknown: "status.guide.unknown",
+} as const;
+
+/**
+ * Pick the plain-Hebrew student guidance for the current system state.
+ *
+ * @param overall Overall system state.
+ * @param states Individual service states, if polled.
+ * @returns The locale key describing what the state means and what a student can do.
+ */
+function guideKeyFor(
+  overall: ServiceState,
+  states: { backend: ServiceState; ai: ServiceState } | null,
+) {
+  if (
+    overall === SERVICE_STATE.DOWN &&
+    states?.backend === SERVICE_STATE.UP &&
+    states.ai === SERVICE_STATE.DOWN
+  ) {
+    return GUIDE_KEY.aiDown;
+  }
+  return GUIDE_KEY[overall];
+}
 
 /**
  * Render the queue facts: depth against the limit, running jobs, workers, and the oldest wait
@@ -62,6 +93,7 @@ function QueueFacts({ jobs }: { jobs: JobsHealth }) {
  */
 export function StatusPage() {
   const { t, i18n } = useTranslation();
+  usePageTitle(t("status.title"));
   const { latest, states, timeline } = useSystemStatus();
   const overall = overallState(states);
   const unknown = SERVICE_STATE.UNKNOWN;
@@ -92,6 +124,7 @@ export function StatusPage() {
         <p className="kh-status-verdict" data-state={overall} role="status">
           {t(VERDICT_KEY[overall])}
         </p>
+        <p className="kh-status-guide">{t(guideKeyFor(overall, states))}</p>
         <p className="kh-status-intro">{t("status.intro", { seconds: STATUS_POLL_SECONDS })}</p>
       </header>
       <div className="kh-services">

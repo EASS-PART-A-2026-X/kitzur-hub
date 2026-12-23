@@ -1,10 +1,10 @@
 /**
  * The Zoom import page: install help without a transcript, and the import with one.
  */
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ROUTES } from "../src/config/constants";
 import { ZOOM_HANDOFF } from "../src/config/zoomHandoff";
 import { captureZoomTranscript } from "../src/lib/zoomBookmarklet";
@@ -13,6 +13,8 @@ import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 import { fakeZoomPage, ZOOM_INFO } from "./zoom";
+
+afterEach(() => vi.restoreAllMocks());
 
 const NO_MESSAGES = { notZoom: "", noId: "", failed: "", noTranscript: "", tooLong: "" };
 
@@ -31,8 +33,14 @@ async function handoffPath(): Promise<string> {
 
 describe("Zoom import page", () => {
   it("explains the bookmark and offers it to drag when no transcript arrived", async () => {
+    serveFrame();
     renderRoute(ROUTES.zoomImport);
     await screen.findByRole("heading", { level: 1, name: "ייבוא תמלולים מ-Zoom" });
+    const nav = screen.getByRole("navigation", { name: "ניווט ראשי" });
+    expect(within(nav).getByRole("link", { name: "Kitzur Hub" })).toHaveAttribute(
+      "href",
+      ROUTES.home,
+    );
     const bookmark = await screen.findByRole("link", { name: "שליחה ל-Kitzur Hub" });
     expect(bookmark.getAttribute("href")?.startsWith(ZOOM_HANDOFF.SCHEME)).toBe(true);
     expect(screen.getByText("התקנה, פעם אחת")).toBeInTheDocument();
@@ -40,6 +48,44 @@ describe("Zoom import page", () => {
     expect(screen.getByRole("link", { name: "חזרה לדף הבית" })).toHaveAttribute(
       "href",
       ROUTES.home,
+    );
+  });
+
+  it("replaces desktop bookmark steps with file upload and a computer note on touch or phone width", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) =>
+        ({
+          matches: query.includes("pointer: coarse") || query.includes("max-width: 52.5em"),
+          media: query,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+        }) as MediaQueryList,
+    );
+    const imported = { ...LECTURE, id: 12 };
+    serveFrame();
+    server.use(
+      http.post(apiUrl("/courses/1/lectures/import"), () =>
+        HttpResponse.json(imported, { status: 201 }),
+      ),
+    );
+
+    renderRoute(ROUTES.zoomImport);
+    await screen.findByRole("heading", { level: 1, name: "ייבוא תמלולים מ-Zoom" });
+    expect(screen.queryByText(/Ctrl\+Shift\+B/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "שליחה ל-Kitzur Hub" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/זמין ממחשב/)).toBeInTheDocument();
+
+    const input = document.querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    await userEvent.upload(input, new File(["00:00:01 שלום"], "lec.md", { type: "text/plain" }));
+    expect(await screen.findByRole("link", { name: "פתיחה" })).toHaveAttribute(
+      "href",
+      ROUTES.lecture(1, 12),
     );
   });
 
@@ -76,6 +122,7 @@ describe("Zoom import page", () => {
   });
 
   it("says so when the link holds no transcript", async () => {
+    serveFrame();
     renderRoute(`${ROUTES.zoomImport}#${ZOOM_HANDOFF.PREFIX}garbage`);
     expect(await screen.findByText(/בקישור אין תמלול/)).toBeInTheDocument();
   });

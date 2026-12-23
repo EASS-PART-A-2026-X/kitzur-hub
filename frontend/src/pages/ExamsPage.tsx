@@ -21,6 +21,7 @@ import { useBusyStart } from "../hooks/useBusyStart";
 import { useCourseRadar } from "../hooks/useCourseRadar";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useExamTemplate, useTemplateExtraction } from "../hooks/useExamTemplate";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { newTemplate } from "../lib/templateEditor";
 
 /**
@@ -49,6 +50,7 @@ function failedSinceSave(
 export function ExamsPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
+  usePageTitle(t("nav.sections.exams"), course.name);
   const state = useExamTemplate(course.id);
   const extraction = useTemplateExtraction(course.id);
   const radar = useCourseRadar(course.id);

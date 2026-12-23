@@ -3,7 +3,7 @@
  */
 import type { ReactElement } from "react";
 import type { RouteObject } from "react-router";
-import { ContentPanel } from "../components/ContentPanel";
+import { HomeFrame } from "../components/HomeFrame";
 import { COURSE_SECTIONS, type CourseSection, ROUTE_PATTERNS, ROUTES } from "../config/constants";
 import { AskPage } from "../pages/AskPage";
 import { CourseLayout } from "../pages/CourseLayout";
@@ -35,14 +35,12 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       { path: ROUTE_PATTERNS.home, element: <HomePage /> },
-      { path: ROUTES.zoomImport, element: <ZoomImportPage /> },
       {
-        path: ROUTE_PATTERNS.status,
-        element: (
-          <ContentPanel>
-            <StatusPage />
-          </ContentPanel>
-        ),
+        element: <HomeFrame />,
+        children: [
+          { path: ROUTES.zoomImport, element: <ZoomImportPage /> },
+          { path: ROUTE_PATTERNS.status, element: <StatusPage /> },
+        ],
       },
       {
         path: ROUTE_PATTERNS.course,
@@ -62,9 +60,9 @@ export const routes: RouteObject[] = [
       {
         path: "*",
         element: (
-          <ContentPanel>
+          <HomeFrame>
             <NotFoundPage />
-          </ContentPanel>
+          </HomeFrame>
         ),
       },
     ],

@@ -16,6 +16,7 @@ import { TaskRow } from "../components/TaskRow";
 import { ICON_SIZE } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useNotify } from "../hooks/useNotify";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { useDeleteTask, useTasks, useUpdateTask } from "../hooks/useTasks";
 import { isTaskStatus } from "../lib/guards";
 
@@ -29,6 +30,7 @@ const ALL = "all";
 export function TasksPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
+  usePageTitle(t("nav.sections.tasks"), course.name);
   const notify = useNotify();
   const [filter, setFilter] = useState<TaskStatus | typeof ALL>(ALL);
   const tasks = useTasks(course.id, filter === ALL ? null : filter);

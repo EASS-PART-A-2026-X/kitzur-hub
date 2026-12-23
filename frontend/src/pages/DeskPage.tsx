@@ -22,6 +22,7 @@ import { useLectures } from "../hooks/useLectures";
 import { useLastCourse } from "../hooks/useLocalMemory";
 import { useMockExams } from "../hooks/useMockExams";
 import { useNotify } from "../hooks/useNotify";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { useTasks } from "../hooks/useTasks";
 import { dirOf } from "../lib/text";
 
@@ -38,6 +39,7 @@ const MENU_TRANSITION = { transition: "pop", duration: MENU_TRANSITION_MS } as c
 export function DeskPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
+  usePageTitle(t("nav.desk"), course.name);
   const navigate = useNavigate();
   const notify = useNotify();
   const { forget } = useLastCourse();

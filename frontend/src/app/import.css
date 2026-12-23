@@ -51,16 +51,17 @@
   flex: none;
   inline-size: var(--kh-space-40);
   block-size: var(--kh-space-40);
+  border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);
-  background: var(--kh-accent);
-  color: var(--kh-ground);
+  background: var(--kh-raised);
+  color: var(--kh-text);
   font-family: var(--kh-font-mono);
   font-size: var(--kh-font-20);
   font-weight: 500;
 }
 
 .kh-step-phase {
-  color: var(--kh-accent);
+  color: var(--kh-muted);
   font-size: var(--kh-font-14);
   font-weight: 600;
 }
@@ -103,7 +104,7 @@
   align-items: center;
   gap: var(--kh-space-6);
   padding: var(--kh-space-4) var(--kh-space-10);
-  border: var(--kh-border-1) solid var(--kh-accent);
+  border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);
   color: var(--kh-text);
 }
@@ -136,4 +137,8 @@
 
 .kh-arrived-field {
   align-self: stretch;
+}
+
+.kh-zoom-phone {
+  max-inline-size: var(--kh-main-min);
 }

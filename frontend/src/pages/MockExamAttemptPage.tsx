@@ -1,6 +1,7 @@
 /**
  * Mock exam attempt route: the timed runner while it is in progress, the results once submitted.
  */
+import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import { EXAM_ATTEMPT_STATUS } from "../api/generated";
 import type { MockExamAttemptDetail } from "../api/types";
@@ -10,6 +11,7 @@ import { QueryState } from "../components/QueryState";
 import { SKELETON_ROWS } from "../config/constants";
 import { parseRouteId, useCurrentCourse } from "../hooks/useCourseRoute";
 import { useMockExamAttempt } from "../hooks/useMockExamAttempt";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { useTopOnChange } from "../hooks/useTopOnChange";
 import { NotFoundPage } from "./NotFoundPage";
 
@@ -33,8 +35,16 @@ export function MockExamAttemptPage() {
  * @returns The runner, the results, or not found for an attempt of another exam or course.
  */
 function LoadedAttempt({ examId, attemptId }: { examId: number; attemptId: number }) {
+  const { t } = useTranslation();
   const course = useCurrentCourse();
   const attempt = useMockExamAttempt(attemptId);
+  const wrongTarget =
+    attempt.data !== undefined &&
+    (attempt.data.mock_exam_id !== examId || attempt.data.exam.course_id !== course.id);
+  usePageTitle(
+    wrongTarget ? null : (attempt.data?.exam.title ?? t("nav.sections.exams")),
+    course.name,
+  );
   const resultsRef = useTopOnChange<HTMLHeadingElement>(attempt.data?.status);
 
   /** Render the loaded attempt, or not found if it belongs to another exam or course. */
