@@ -1,15 +1,14 @@
 /**
  * Course side column: centered logo, clickable "my courses", course switcher, desk and lectures
  * links, grouped section links, and the shared footer (Zoom import, AI mode, status, theme switch).
- * On desktop it collapses to an icon rail; on phones everything below the desk folds behind a toggle.
+ * On desktop it collapses to an icon rail; on phones a sticky 56px bar opens it in a start Drawer.
  */
 import { Tooltip } from "@mantine/core";
-import { useDisclosure, useMediaQuery } from "@mantine/hooks";
+import { useMediaQuery } from "@mantine/hooks";
 import {
   type Icon,
   IconCards,
   IconChecklist,
-  IconChevronDown,
   IconFileCertificate,
   IconFiles,
   IconLayoutDashboard,
@@ -18,15 +17,16 @@ import {
   IconMessageQuestion,
   IconPresentation,
 } from "@tabler/icons-react";
-import { Fragment, useEffect, useId } from "react";
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, useLocation } from "react-router";
+import { NavLink } from "react-router";
 import type { Course } from "../api/types";
 import { type CourseSection, ICON_SIZE, ROUTES } from "../config/constants";
 import { RAIL_MEDIA_QUERY, RAIL_TOOLTIP_POSITION, SIDEBAR_SECTION_GROUPS } from "../config/shell";
 import { useSidebarCollapsed } from "../hooks/useLocalMemory";
 import { SidebarFoot } from "./SidebarFoot";
 import { CourseSwitcher } from "./sidebar/CourseSwitcher";
+import { MobileNavBar } from "./sidebar/MobileNavBar";
 import { SidebarLogo } from "./sidebar/SidebarLogo";
 import { SideLink } from "./sidebar/SideLink";
 
@@ -46,48 +46,25 @@ interface CourseSidebarProps {
   courses: Course[];
 }
 
+interface CourseNavBodyProps extends CourseSidebarProps {
+  /** Whether links are shown as an icon-only rail. */
+  rail: boolean;
+  /** Close the phone Drawer when a link is activated. */
+  onNavigate?: () => void;
+}
+
 /**
- * Render the side column of a course.
+ * Shared course navigation links and footer, rendered in the desktop column and the phone Drawer.
  *
- * @param props The open course and all courses.
- * @returns The navigation column.
+ * @param props Course list, rail mode and optional navigation callback.
+ * @returns The navigation items.
  */
-export function CourseSidebar({ course, courses }: CourseSidebarProps) {
+function CourseNavBody({ course, courses, rail, onNavigate }: CourseNavBodyProps) {
   const { t } = useTranslation();
-  const { pathname } = useLocation();
-  const [menuOpen, menu] = useDisclosure(false);
-  const { collapsed, toggle } = useSidebarCollapsed();
-  // The stored choice outlives a switch to a phone, where the CSS ignores it; only a real rail
-  // hides the labels, so only then do tooltips repeat them.
-  const desktop = useMediaQuery(RAIL_MEDIA_QUERY);
-  const rail = collapsed && desktop === true;
-  const menuId = useId();
-  const railLabel = collapsed ? t("nav.expand") : t("nav.collapse");
-  const RailIcon = collapsed ? IconLayoutSidebarRightExpand : IconLayoutSidebarRightCollapse;
-
-  // A link in the folded menu navigates away; the menu should not stay open.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: close only when the URL changes
-  useEffect(() => {
-    menu.close();
-  }, [pathname]);
-
   return (
-    <nav className="kh-side" aria-label={t("nav.label")} data-collapsed={collapsed || undefined}>
-      <div className="kh-side-head">
-        <SidebarLogo />
-        <Tooltip label={railLabel} position={RAIL_TOOLTIP_POSITION} disabled={!rail}>
-          <button
-            type="button"
-            className="kh-side-rail-toggle"
-            aria-label={railLabel}
-            onClick={toggle}
-          >
-            <RailIcon size={ICON_SIZE.NAV} aria-hidden />
-          </button>
-        </Tooltip>
-      </div>
+    <>
       <div className="kh-side-course">
-        <NavLink to={ROUTES.home} end className="kh-side-label kh-side-home">
+        <NavLink to={ROUTES.home} end className="kh-side-label kh-side-home" onClick={onNavigate}>
           {t("nav.myCourses")}
         </NavLink>
         <CourseSwitcher course={course} courses={courses} rail={rail} />
@@ -98,46 +75,82 @@ export function CourseSidebar({ course, courses }: CourseSidebarProps) {
         icon={IconLayoutDashboard}
         label={t("nav.desk")}
         collapsed={rail}
+        onNavigate={onNavigate}
       />
-      <button
-        type="button"
-        className="kh-side-link kh-side-toggle"
-        aria-expanded={menuOpen}
-        aria-controls={menuId}
-        onClick={menu.toggle}
-      >
-        {t("nav.menu")}
-        <IconChevronDown size={ICON_SIZE.MENU} aria-hidden />
-      </button>
-
-      {/* On phones the section links fold behind the toggle above, so the page is not pushed down.
-          The inner wrapper is the grid row that animates open; on desktop both add no box. */}
-      <div id={menuId} className="kh-side-more" data-open={menuOpen || undefined}>
-        <div className="kh-side-more-inner">
-          <SideLink
-            to={ROUTES.lectures(course.id)}
-            icon={IconPresentation}
-            label={t("nav.lectures")}
-            collapsed={rail}
-          />
-          {SIDEBAR_SECTION_GROUPS.map((group, index) => (
-            <Fragment key={group.join()}>
-              {index > 0 && <hr className="kh-side-divider" />}
-              {group.map((section) => (
-                <SideLink
-                  key={section}
-                  to={ROUTES.section(course.id, section)}
-                  icon={SECTION_ICONS[section]}
-                  label={t(`nav.sections.${section}`)}
-                  collapsed={rail}
-                />
-              ))}
-            </Fragment>
+      <SideLink
+        to={ROUTES.lectures(course.id)}
+        icon={IconPresentation}
+        label={t("nav.lectures")}
+        collapsed={rail}
+        onNavigate={onNavigate}
+      />
+      {SIDEBAR_SECTION_GROUPS.map((group, index) => (
+        <Fragment key={group.join()}>
+          {index > 0 && <hr className="kh-side-divider" />}
+          {group.map((section) => (
+            <SideLink
+              key={section}
+              to={ROUTES.section(course.id, section)}
+              icon={SECTION_ICONS[section]}
+              label={t(`nav.sections.${section}`)}
+              collapsed={rail}
+              onNavigate={onNavigate}
+            />
           ))}
+        </Fragment>
+      ))}
+      <SidebarFoot collapsed={rail} onNavigate={onNavigate} />
+    </>
+  );
+}
 
-          <SidebarFoot collapsed={rail} />
+/**
+ * Render the side column of a course (desktop) and its sticky bar + Drawer (phones).
+ *
+ * @param props The open course and all courses.
+ * @returns The phone bar, Drawer and desktop navigation column.
+ */
+export function CourseSidebar({ course, courses }: CourseSidebarProps) {
+  const { t } = useTranslation();
+  const { collapsed, toggle } = useSidebarCollapsed();
+  // The stored choice outlives a switch to a phone, where the CSS ignores it; only a real rail
+  // hides the labels, so only then do tooltips repeat them.
+  const desktop = useMediaQuery(RAIL_MEDIA_QUERY);
+  const rail = collapsed && desktop === true;
+  const railLabel = collapsed ? t("nav.expand") : t("nav.collapse");
+  const RailIcon = collapsed ? IconLayoutSidebarRightExpand : IconLayoutSidebarRightCollapse;
+
+  return (
+    <>
+      <MobileNavBar
+        title={course.name}
+        menuLabel={t("nav.menu")}
+        navLabel={t("nav.label")}
+        renderNav={(onNavigate) => (
+          <>
+            <div className="kh-side-head">
+              <SidebarLogo onNavigate={onNavigate} />
+            </div>
+            <CourseNavBody course={course} courses={courses} rail={false} onNavigate={onNavigate} />
+          </>
+        )}
+      />
+      <nav className="kh-side" aria-label={t("nav.label")} data-collapsed={collapsed || undefined}>
+        <div className="kh-side-head">
+          <SidebarLogo />
+          <Tooltip label={railLabel} position={RAIL_TOOLTIP_POSITION} disabled={!rail}>
+            <button
+              type="button"
+              className="kh-side-rail-toggle"
+              aria-label={railLabel}
+              onClick={toggle}
+            >
+              <RailIcon size={ICON_SIZE.NAV} aria-hidden />
+            </button>
+          </Tooltip>
         </div>
-      </div>
-    </nav>
+        <CourseNavBody course={course} courses={courses} rail={rail} />
+      </nav>
+    </>
   );
 }

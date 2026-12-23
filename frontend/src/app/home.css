@@ -54,7 +54,7 @@
 }
 
 .kh-course-card:hover {
-  border-color: var(--kh-accent);
+  border-color: var(--kh-muted);
 }
 
 .kh-course-card:focus-visible {
@@ -99,7 +99,7 @@
 }
 
 .kh-course-new:hover {
-  color: var(--kh-accent);
+  color: var(--kh-text);
 }
 
 .kh-ai-mode {
@@ -123,7 +123,7 @@
 }
 
 .kh-ai-mode[data-mode="offline"] .kh-ai-dot {
-  background: var(--kh-accent);
+  background: var(--kh-muted);
 }
 
 .kh-ai-mode[data-down] .kh-ai-dot {

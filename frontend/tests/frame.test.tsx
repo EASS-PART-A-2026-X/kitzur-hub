@@ -200,23 +200,19 @@ describe("Course side column", () => {
     );
   });
 
-  it("folds the lectures and sections behind one menu toggle on narrow screens", async () => {
+  it("opens the course navigation in a drawer from the phone header bar and closes on navigation", async () => {
     serveFrame();
     renderRoute("/courses/1");
-    const nav = await sideColumn();
-    const toggle = within(nav).getByRole("button", { name: "תפריט הקורס" });
+    const toggle = await screen.findByRole("button", { name: "תפריט הקורס" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    const panel = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
-    if (!panel) throw new Error("the menu toggle controls no panel");
-    expect(panel).not.toHaveAttribute("data-open");
-    // The course switcher and desk link stay outside the folded part.
-    expect(panel).not.toContainElement(within(nav).getByRole("link", { name: "דאשבורד הקורס" }));
-    expect(within(panel).getByRole("link", { name: "מצב המערכת" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(panel).toHaveAttribute("data-open");
-    await userEvent.click(within(panel).getByRole("link", { name: "הרצאות" }));
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const dialog = await screen.findByRole("dialog", { name: "תפריט הקורס" });
+    expect(within(dialog).getByRole("link", { name: "דאשבורד הקורס" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "מצב המערכת" })).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("link", { name: "הרצאות" }));
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", "false"));
   });
 
   it("switches to another course from the course menu", async () => {
