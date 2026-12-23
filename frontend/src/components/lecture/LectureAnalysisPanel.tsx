@@ -1,9 +1,9 @@
 /**
- * The Summary & Radar tab of a lecture: its tasks, its summary and its radar.
+ * The Summary & Radar tab of a lecture: exam hints first, then tasks and the summary.
  */
 import { Stack } from "@mantine/core";
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { LectureAnalysis } from "../../api/types";
+import type { LectureAnalysis, Segment } from "../../api/types";
 import { SKELETON_ROWS } from "../../config/constants";
 import { hasAnalysis } from "../../lib/lectureAnalysis";
 import { QueryState } from "../QueryState";
@@ -15,6 +15,8 @@ import { SummaryFormatNote } from "./summary/SummaryFormatNote";
 
 interface LectureAnalysisPanelProps {
   courseId: number;
+  /** The lecture's transcript blocks, used to name the speaker of each exam hint quote. */
+  segments: readonly Segment[];
   /** The lecture's saved analysis. */
   analysis: UseQueryResult<LectureAnalysis>;
   /** An analysis is running; its progress shows above the tabs. */
@@ -30,14 +32,16 @@ interface LectureAnalysisPanelProps {
 }
 
 /**
- * The saved analysis, or the invitation to analyze when there is none and none is running.
- * An analysis whose summary was removed shows its other parts and a note to analyze again.
+ * The saved analysis (exam hints above the summary), or the invitation to analyze when there is
+ * none and none is running. An analysis whose summary was removed shows its radar and tasks
+ * alongside a note to analyze again.
  *
- * @param props The lecture, its analysis query, the job state and the handlers.
+ * @param props The lecture segments, its analysis query, the job state and the handlers.
  * @returns The panel content.
  */
 export function LectureAnalysisPanel({
   courseId,
+  segments,
   analysis,
   running,
   starting,
@@ -55,6 +59,7 @@ export function LectureAnalysisPanel({
         }
         return (
           <Stack gap="xl">
+            <LectureRadarList hits={radar_hits} segments={segments} onJump={onJump} />
             <LectureTasksList
               courseId={courseId}
               tasks={tasks ?? []}
@@ -64,12 +69,11 @@ export function LectureAnalysisPanel({
             />
             {summary !== null ? (
               // A new summary remounts the view, so its scroll-spy targets start over instead of
-              // pointing at the replaced cards.
+              // pointing at the replaced topic sections.
               <LectureSummaryView key={summary.updated_at} summary={summary} onJump={onJump} />
             ) : (
               !running && <SummaryFormatNote onAnalyze={onAnalyze} starting={starting} />
             )}
-            <LectureRadarList hits={radar_hits} onJump={onJump} />
           </Stack>
         );
       }}

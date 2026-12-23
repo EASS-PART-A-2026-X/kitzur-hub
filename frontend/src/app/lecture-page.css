@@ -1,5 +1,5 @@
-/* Lecture page: header gear, 3 mode boxes, quote snippet popup and exercise panel.
-   Logical properties only. */
+/* Lecture page: header gear, lecture timeline bar, text tabs, featured linked transcript row,
+   quote snippet popup and hero CTA. Logical properties only. */
 
 .kh-lecture-title-row {
   display: flex;
@@ -13,74 +13,147 @@
   overflow-wrap: anywhere;
 }
 
-.kh-lecture-modes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--kh-space-12);
+/* Lecture timeline bar above the tabs. Time runs left to right inside dir="ltr". */
+.kh-lbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-4);
 }
 
-.kh-lecture-mode-card {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-areas:
-    "icon title"
-    "icon desc";
-  align-items: center;
-  gap: var(--kh-space-2) var(--kh-space-12);
-  padding: var(--kh-space-14) var(--kh-space-16);
-  font: inherit;
-  color: var(--kh-text);
-  text-align: start;
-  cursor: pointer;
-  background: var(--kh-surface);
-  border: var(--kh-border-1) solid var(--kh-line);
+.kh-lbar-track {
+  position: relative;
+  block-size: var(--kh-space-28);
+}
+
+.kh-lbar-rail {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  block-size: var(--kh-space-12);
+  background: var(--kh-raised);
   border-radius: var(--kh-radius);
+}
+
+.kh-lbar-topic {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.kh-lbar-topic-fill {
+  display: block;
+  inline-size: 100%;
+  block-size: var(--kh-space-12);
+  background: var(--kh-raised);
+  border-inline-end: var(--kh-border-2) solid var(--kh-ground);
+  border-radius: var(--kh-radius);
+  transition: background-color var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-lbar-topic:last-of-type .kh-lbar-topic-fill {
+  border-inline-end: 0;
+}
+
+.kh-lbar-topic:hover .kh-lbar-topic-fill {
+  background: var(--kh-line);
+}
+
+.kh-lbar-topic:focus-visible,
+.kh-lbar-mark:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-space-2);
+  border-radius: var(--kh-radius);
+}
+
+.kh-lbar-mark {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--kh-space-20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transform: translateX(-50%);
+}
+
+.kh-lbar-mark-tick {
+  display: block;
+  inline-size: var(--kh-space-4);
+  block-size: var(--kh-space-18);
+  background: var(--kh-accent);
+  border-radius: var(--kh-radius);
+  transition: transform var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-lbar-mark[data-grouped="true"] .kh-lbar-mark-tick {
+  inline-size: var(--kh-space-6);
+}
+
+.kh-lbar-mark:hover .kh-lbar-mark-tick {
+  transform: scaleY(1.15);
+}
+
+.kh-lbar-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
+}
+
+/* Single row of text tabs with a gold underline on the active mode. */
+.kh-lecture-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: var(--kh-space-20);
+  border-block-end: var(--kh-border-1) solid var(--kh-line);
+  overflow-x: auto;
+}
+
+.kh-lecture-tab {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--kh-space-40);
+  padding-block: var(--kh-space-8);
+  padding-inline: var(--kh-space-4);
+  margin-block-end: calc(-1 * var(--kh-border-1));
+  font: inherit;
+  font-size: var(--kh-font-16);
+  font-weight: 500;
+  color: var(--kh-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-block-end: var(--kh-border-2) solid transparent;
   transition:
-    border-color var(--kh-duration-fast) var(--kh-ease-out),
-    background-color var(--kh-duration-fast) var(--kh-ease-out),
-    transform var(--kh-duration-fast) var(--kh-ease-out);
+    color var(--kh-duration-fast) var(--kh-ease-out),
+    border-color var(--kh-duration-fast) var(--kh-ease-out);
 }
 
-.kh-lecture-mode-card:hover {
-  border-color: var(--kh-accent);
+.kh-lecture-tab:hover {
+  color: var(--kh-text);
 }
 
-.kh-lecture-mode-card:active {
-  transform: translateY(var(--kh-space-2));
-}
-
-.kh-lecture-mode-card:focus-visible {
+.kh-lecture-tab:focus-visible {
   outline: var(--kh-border-2) solid var(--kh-accent);
   outline-offset: var(--kh-space-2);
 }
 
-.kh-lecture-mode-card[data-active="true"] {
-  background: var(--kh-accent-soft);
-  border-color: var(--kh-accent);
-}
-
-.kh-lecture-mode-icon {
-  grid-area: icon;
-  inline-size: var(--kh-lane-icon);
-  block-size: var(--kh-lane-icon);
-  color: var(--kh-muted);
-  transition: color var(--kh-duration-fast) var(--kh-ease-out);
-}
-
-.kh-lecture-mode-card[data-active="true"] .kh-lecture-mode-icon {
-  color: var(--kh-accent);
-}
-
-.kh-lecture-mode-title {
-  grid-area: title;
-  font-weight: 700;
-  font-size: var(--kh-font-16);
-}
-
-.kh-lecture-mode-desc {
-  grid-area: desc;
-  font-size: var(--kh-font-14);
-  color: var(--kh-muted);
+.kh-lecture-tab[data-active="true"] {
+  color: var(--kh-text);
+  font-weight: 600;
+  border-block-end-color: var(--kh-accent);
 }
 
 .kh-lecture-panel {
@@ -90,6 +163,35 @@
 .kh-lecture-transcript-bar {
   display: flex;
   justify-content: flex-start;
+}
+
+/* Deep-linked transcript row: larger quote (serif for lecturer) with time and speaker beneath. */
+.kh-transcript li.kh-linked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+  padding: var(--kh-space-16) var(--kh-space-18);
+  background: var(--kh-accent-soft);
+  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
+}
+
+.kh-transcript li.kh-linked:hover {
+  background: var(--kh-accent-soft);
+}
+
+.kh-linked-quote {
+  font-size: var(--kh-font-20);
+  line-height: 1.5;
+  color: var(--kh-text);
+}
+
+.kh-linked-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--kh-space-6);
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
 }
 
 .kh-la-hero-cta {
@@ -153,14 +255,26 @@
   }
 }
 
-@media (max-width: 37.5em) {
-  .kh-lecture-modes {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--kh-space-8);
+/* 44px touch targets on phones and touch screens (computed from spacing tokens). */
+@media (pointer: coarse), (max-width: 37.5em) {
+  .kh-lecture-tabs {
+    gap: var(--kh-space-16);
   }
 
-  .kh-lecture-mode-card {
-    padding: var(--kh-space-10) var(--kh-space-12);
+  .kh-lecture-tab {
+    min-block-size: calc(var(--kh-space-40) + var(--kh-space-4));
+  }
+
+  .kh-lbar-track {
+    block-size: calc(var(--kh-space-40) + var(--kh-space-4));
+  }
+
+  .kh-lbar-mark {
+    inline-size: calc(var(--kh-space-40) + var(--kh-space-4));
+  }
+
+  .kh-lbar-menu-item {
+    min-block-size: calc(var(--kh-space-40) + var(--kh-space-4));
   }
 }
 
@@ -169,12 +283,13 @@
     animation: none;
   }
 
-  .kh-lecture-mode-card,
-  .kh-lecture-mode-icon {
+  .kh-lecture-tab,
+  .kh-lbar-topic-fill,
+  .kh-lbar-mark-tick {
     transition: none;
   }
 
-  .kh-lecture-mode-card:active {
+  .kh-lbar-mark:hover .kh-lbar-mark-tick {
     transform: none;
   }
 }

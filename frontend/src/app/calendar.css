@@ -19,7 +19,7 @@
 }
 
 .kh-cal-title svg {
-  color: var(--kh-accent);
+  color: var(--kh-muted);
 }
 
 .kh-cal-bar {
@@ -31,6 +31,15 @@
   background: var(--kh-ground);
   border: var(--kh-border-1) solid var(--kh-raised);
   border-radius: var(--kh-radius);
+}
+
+.kh-cal-bar .mantine-ActionIcon-root {
+  color: var(--kh-muted);
+}
+
+.kh-cal-bar .mantine-ActionIcon-root:hover {
+  background: var(--kh-raised);
+  color: var(--kh-text);
 }
 
 .kh-cal-month {
@@ -46,7 +55,11 @@
   border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);
   font-size: var(--kh-font-14);
-  color: var(--kh-accent);
+  color: var(--kh-text);
+}
+
+.kh-cal-today:hover {
+  background: var(--kh-raised);
 }
 
 /* Seven columns, one per weekday (DAYS_IN_WEEK). */
@@ -246,8 +259,8 @@
   padding-block: var(--kh-space-2);
   padding-inline: var(--kh-space-8);
   border-radius: var(--kh-radius);
-  background: var(--kh-accent-soft);
-  color: var(--kh-accent);
+  background: var(--kh-raised);
+  color: var(--kh-muted);
   font-family: var(--kh-font-mono);
   font-size: var(--kh-font-14);
 }
