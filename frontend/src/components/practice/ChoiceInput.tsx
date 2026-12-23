@@ -6,6 +6,7 @@ import { IconCheck, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import type { PartResult } from "../../api/types";
 import { ICON_SIZE } from "../../config/constants";
+import { ARIA_ATTR } from "../../config/practice";
 import { dirOf } from "../../lib/text";
 import { FormulaText } from "../FormulaText";
 
@@ -35,7 +36,7 @@ export function ChoiceInput({
 }: ChoiceInputProps) {
   const { t } = useTranslation();
   return (
-    <Stack gap="xs" role="group" aria-label={t("practice.options")}>
+    <Stack gap="xs" role="group" aria-label={t("practice.options")} data-choice-part-id={partId}>
       {options.map((option, index) => {
         const isCorrect = result?.correct_index === index;
         const isWrongPick = result !== null && chosen === index && !isCorrect;
@@ -46,6 +47,8 @@ export function ChoiceInput({
             key={`${partId}-${option}`}
             variant="default"
             aria-pressed={picked}
+            data-practice-option={ARIA_ATTR.TRUE}
+            data-option-index={index}
             className={
               isCorrect
                 ? "kh-option-correct"

@@ -1,22 +1,55 @@
 /**
- * Pure helpers for the practice session: finding single-choice parts for keyboard selection,
+ * Pure helpers for the practice session: resolving which choice part keyboard shortcuts target,
  * collecting unique lecture moments of missed questions, and generating monotonic round ids.
  */
 import { ANSWER_TYPE } from "../../api/generated";
 import type { AttemptResult, PartGrounding, PracticePart, PracticeQuestion } from "../../api/types";
+import { CHOICE_PART_ATTR } from "../../config/practice";
 import { leafParts } from "../../lib/practice";
 
 /**
- * Return the single choice leaf part of a question when number-key selection is unambiguous.
+ * All choice leaf parts of a question that have at least one option.
  *
  * @param question The current practice question.
- * @returns The choice part, or null when the question has multiple parts or is not choice.
+ * @returns Choice parts in reading order.
  */
-export function singleChoicePart(question: PracticeQuestion): PracticePart | null {
-  const leaves = leafParts(question.parts);
-  if (leaves.length !== 1) return null;
-  const part = leaves[0];
-  return part.answer_type === ANSWER_TYPE.CHOICE && part.options?.length ? part : null;
+function choiceLeafParts(question: PracticeQuestion): PracticePart[] {
+  return leafParts(question.parts).filter(
+    (part) => part.answer_type === ANSWER_TYPE.CHOICE && Boolean(part.options?.length),
+  );
+}
+
+/**
+ * Whether a question has at least one choice part that keys 1-4 can pick from.
+ *
+ * @param question The current practice question.
+ * @returns True when number-key selection applies.
+ */
+export function hasChoicePart(question: PracticeQuestion): boolean {
+  return choiceLeafParts(question).length > 0;
+}
+
+/**
+ * Resolve the choice part targeted by number keys 1-4: prefers the choice group holding focus
+ * (so multi-part cards pick inside the active part) and falls back to the question's single
+ * choice part when focus is elsewhere.
+ *
+ * @param question The current practice question.
+ * @param activeElement The currently focused DOM element, if any.
+ * @returns The targeted choice part, or null when ambiguous or absent.
+ */
+export function activeChoicePart(
+  question: PracticeQuestion,
+  activeElement: Element | null,
+): PracticePart | null {
+  const parts = choiceLeafParts(question);
+  if (parts.length === 0) return null;
+  const focusedId = activeElement?.closest(`[${CHOICE_PART_ATTR}]`)?.getAttribute(CHOICE_PART_ATTR);
+  if (focusedId) {
+    const match = parts.find((part) => part.id === focusedId);
+    if (match) return match;
+  }
+  return parts.length === 1 ? parts[0] : null;
 }
 
 /**

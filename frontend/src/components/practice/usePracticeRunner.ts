@@ -5,6 +5,11 @@
 import { useState } from "react";
 import { gradingProblemOf } from "../../api/errors";
 import type { AttemptResult, GradingProblem, PracticeQuestion } from "../../api/types";
+import {
+  CHOICE_PART_ATTR,
+  OPTION_INDEX_ATTR,
+  PRACTICE_OPTION_SELECTOR,
+} from "../../config/practice";
 import { useNotify } from "../../hooks/useNotify";
 import { useAnswerQuestion, useSaveRubric } from "../../hooks/usePractice";
 import { usePracticeKeys } from "../../hooks/usePracticeKeys";
@@ -15,7 +20,7 @@ import {
   type PartDraft,
   rubricParts,
 } from "../../lib/practice";
-import { singleChoicePart } from "./practiceSessionHelpers";
+import { activeChoicePart, hasChoicePart } from "./practiceSessionHelpers";
 
 /** Active session state and handlers returned by `usePracticeRunner`. */
 interface PracticeRunner {
@@ -40,6 +45,23 @@ interface PracticeRunner {
 }
 
 /**
+ * Keep focus on the newly picked option when a number key switches away from a focused option,
+ * so pressing Enter next submits instead of re-picking the old option.
+ *
+ * @param partId The choice part whose option changed.
+ * @param index Newly picked 0-based option index.
+ * @param activeElement The element focused before the key press.
+ */
+function syncOptionFocus(partId: string, index: number, activeElement: Element | null): void {
+  const group = activeElement?.closest(`[${CHOICE_PART_ATTR}]`);
+  if (!group || group.getAttribute(CHOICE_PART_ATTR) !== partId) return;
+  const target = group.querySelector(
+    `${PRACTICE_OPTION_SELECTOR}[${OPTION_INDEX_ATTR}="${index}"]`,
+  );
+  if (target instanceof HTMLElement) target.focus();
+}
+
+/**
  * Manage one practice round's progression, drafts, mutations and keyboard shortcuts.
  *
  * @param courseId Course id for cache invalidation on attempt mutations.
@@ -59,7 +81,7 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
   const result = question ? (results[question.id] ?? null) : null;
   const answers = question ? collectAnswers(question.parts, drafts) : [];
   const rubrics = question ? rubricParts(question.parts) : [];
-  const choicePart = question ? singleChoicePart(question) : null;
+  const primaryChoice = question ? activeChoicePart(question, null) : null;
   const canCheck = Boolean(
     question && !result && !answer.isPending && (answers.length > 0 || rubrics.length > 0),
   );
@@ -80,10 +102,20 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
     setDrafts((all) => ({ ...all, [partId]: { ...(all[partId] ?? EMPTY_DRAFT), ...change } }));
   };
 
-  /** Pick an option on a single-choice question (from click or keys 1-4). */
+  /** Pick an option on a single-choice flashcard by click. */
   const pickChoice = (index: number) => {
-    if (!choicePart) return;
-    updateDraft(choicePart.id, { chosen: index });
+    if (!primaryChoice) return;
+    updateDraft(primaryChoice.id, { chosen: index });
+  };
+
+  /** Pick an option via number keys 1-4 on the focused or single choice part. */
+  const pickByKey = (index: number, activeElement: Element | null): boolean => {
+    if (!question) return false;
+    const part = activeChoicePart(question, activeElement);
+    if (!part?.options || index >= part.options.length) return false;
+    updateDraft(part.id, { chosen: index });
+    syncOptionFocus(part.id, index, activeElement);
+    return true;
   };
 
   /** Submit the current question's answers to the server for grading. */
@@ -131,9 +163,8 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
 
   usePracticeKeys({
     active,
-    optionCount: choicePart?.options?.length ?? 0,
-    canPick: Boolean(choicePart && !result && !answer.isPending),
-    onPick: pickChoice,
+    canPick: Boolean(question && !result && !answer.isPending),
+    onPick: pickByKey,
     onEnter: enterAction,
   });
 
@@ -143,13 +174,13 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
     result,
     results,
     drafts,
-    chosen: choicePart ? (drafts[choicePart.id]?.chosen ?? null) : null,
+    chosen: primaryChoice ? (drafts[primaryChoice.id]?.chosen ?? null) : null,
     sending: answer.isPending,
     savingTicks: saveTicks.isPending,
     problem: gradingProblemOf(answer.error),
     canCheck,
     needsRubricSave,
-    hasChoiceShortcuts: choicePart !== null,
+    hasChoiceShortcuts: Boolean(question && hasChoicePart(question)),
     updateDraft,
     pickChoice,
     submitCurrent,
