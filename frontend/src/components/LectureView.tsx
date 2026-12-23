@@ -1,10 +1,10 @@
 /**
- * Lecture viewer body: header with the settings gear, the analysis status, three mode boxes
- * (summary, ask, practice), the active mode's panel, the transcript and the quote popup.
+ * Lecture viewer body: header with the settings gear, the analysis status, the lecture timeline
+ * bar, text tabs (summary, ask, practice), the active mode's panel, the transcript and quote popup.
  */
 import { Button } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
 import type { LectureDetail } from "../api/types";
@@ -15,6 +15,7 @@ import { useNotify } from "../hooks/useNotify";
 import { useDeleteTask } from "../hooks/useTasks";
 import { linkedSegment } from "../lib/deepLink";
 import { hasAnalysis } from "../lib/lectureAnalysis";
+import { scrollToTimelineTopic, type TimelineTopic } from "../lib/lectureTimeline";
 import { AskWorkspace } from "./AskWorkspace";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { LectureFormModal } from "./LectureFormModal";
@@ -23,11 +24,12 @@ import { LectureAnalysisStatus } from "./lecture/LectureAnalysisStatus";
 import { LectureExercisePanel } from "./lecture/LectureExercisePanel";
 import { LectureHeader } from "./lecture/LectureHeader";
 import { LectureModeBoxes } from "./lecture/LectureModeBoxes";
+import { LectureTimelineBar } from "./lecture/LectureTimelineBar";
 import { LectureTranscript } from "./lecture/LectureTranscript";
 import { type QuotePreviewTarget, TranscriptSnippetModal } from "./lecture/TranscriptSnippetModal";
 
 /**
- * Header, analysis status, mode boxes, the active panel, and the edit, delete and re-run dialogs.
+ * Header, analysis status, timeline bar, mode tabs, active panel, and edit/delete/re-run dialogs.
  *
  * Developer note: the mode is derived until the user picks one. A deep link (`?seg=`, `?t=`) opens
  * the transcript, anything else the summary, so a new lecture first shows the summarize invitation.
@@ -48,6 +50,7 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
   const [confirming, confirm] = useDisclosure(false);
   const [rerunning, rerun] = useDisclosure(false);
   const [preview, setPreview] = useState<QuotePreviewTarget | null>(null);
+  const [pendingTopic, setPendingTopic] = useState<TimelineTopic | null>(null);
   const [params, setParams] = useSearchParams();
   const target = useMemo(() => linkedSegment(lecture.segments, params), [lecture.segments, params]);
   // The user's pick holds only for the deep link it was made under.
@@ -71,6 +74,19 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
   /** Preview a cited block (and its quoted words, if any) in the quote popup. */
   const openQuotePreview = (segmentIndex: number, quote?: string | null) =>
     setPreview({ segmentIndex, quote });
+
+  /** Jump to a summary topic from the timeline bar, switching back to summary if needed. */
+  const selectTopic = (topic: TimelineTopic) => {
+    setPendingTopic(topic);
+    if (tab !== LECTURE_TAB.ANALYSIS) show(LECTURE_TAB.ANALYSIS);
+  };
+
+  useEffect(() => {
+    if (tab !== LECTURE_TAB.ANALYSIS || pendingTopic === null) return;
+    if (!scrollToTimelineTopic(pendingTopic))
+      setPreview({ segmentIndex: pendingTopic.segmentIndex });
+    setPendingTopic(null);
+  }, [tab, pendingTopic]);
 
   /** Close the popup and open the transcript at a block. @param segmentIndex The block. */
   const jumpToTranscript = (segmentIndex: number) => {
@@ -102,11 +118,19 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
         onOpenTranscript={() => show(LECTURE_TAB.TRANSCRIPT)}
       />
       <LectureAnalysisStatus progress={lab.progress} busy={lab.busy} failed={lab.failed} />
+      <LectureTimelineBar
+        durationSec={lecture.duration_sec}
+        segments={lecture.segments}
+        analysis={data}
+        onSelectTopic={selectTopic}
+        onSelectHit={(hit) => openQuotePreview(hit.segment_index, hit.quote)}
+      />
       <LectureModeBoxes activeTab={tab} onSelect={show} />
       <div key={tab} className="kh-lecture-panel">
         {tab === LECTURE_TAB.ANALYSIS && (
           <LectureAnalysisPanel
             courseId={lecture.course_id}
+            segments={lecture.segments}
             analysis={lab.analysis}
             running={running}
             starting={starting}
