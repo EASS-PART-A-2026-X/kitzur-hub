@@ -11,10 +11,27 @@ import type {
   Job,
   MockExamAttemptDetail,
   MockExamAttemptSummary,
+  MockExamPublic,
   MockExamSummary,
 } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
 import { useCourseJob } from "./useCourseJob";
+
+/**
+ * Load one mock exam without keys, for the cover page before an attempt begins.
+ *
+ * @param examId Mock exam id.
+ * @returns The query for the exam.
+ */
+export function useMockExam(examId: number) {
+  return useQuery({
+    queryKey: queryKeys.mockExams.detail(examId),
+    queryFn: (): Promise<MockExamPublic> =>
+      request(HTTP_METHOD.GET, () =>
+        api.GET("/mock-exams/{exam_id}", { params: { path: { exam_id: examId } } }),
+      ),
+  });
+}
 
 /**
  * The course's mock exams, newest first, with their attempt history in numbers.

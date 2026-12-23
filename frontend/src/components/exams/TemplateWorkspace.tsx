@@ -67,7 +67,7 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
         status={status}
         spec={draft}
         dirty={dirty}
-        valid={issues.length === 0}
+        issues={issues}
         busy={save.isPending || confirm.isPending || destroy.isPending}
         canExtract={props.pastExamCount > 0 && !props.extracting}
         onSave={(andConfirm) =>

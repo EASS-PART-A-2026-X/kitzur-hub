@@ -14,6 +14,7 @@ import { API_ERROR_KIND, ROUTE_PATTERNS, SKELETON_ROWS } from "../config/constan
 import { useCalendar } from "../hooks/useCalendar";
 import { type CourseOutletContext, useCourseId } from "../hooks/useCourseRoute";
 import { useCourse, useCourses } from "../hooks/useCourses";
+import { useExamFocusMode } from "../hooks/useExamFocusMode";
 import { useLastCourse } from "../hooks/useLocalMemory";
 import { NotFoundPage } from "./NotFoundPage";
 
@@ -83,15 +84,16 @@ function CourseFrame({ course }: { course: Course }) {
   const courses = useCourses();
   const calendar = useCalendar(course.id);
   const onDesk = useMatch(ROUTE_PATTERNS.course) !== null;
+  const focus = useExamFocusMode(course.id);
   const context: CourseOutletContext = { course };
   return (
     <>
-      <CourseSidebar course={course} courses={courses.data ?? [course]} />
+      {!focus && <CourseSidebar course={course} courses={courses.data ?? [course]} />}
       <ContentPanel>
-        {!onDesk && <CourseBreadcrumb course={course} />}
+        {!onDesk && !focus && <CourseBreadcrumb course={course} />}
         <Outlet context={context} />
       </ContentPanel>
-      <CalendarRail calendar={calendar} />
+      {!focus && <CalendarRail calendar={calendar} />}
     </>
   );
 }

@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { EXAM_ATTEMPT_STATUS } from "../../api/generated";
 import type { MockExamSummary } from "../../api/types";
 import { ROUTES } from "../../config/constants";
+import { EXAM_ROUTES } from "../../config/exams";
 import { useMockExamAttempts } from "../../hooks/useMockExams";
 import { formatInstantDate } from "../../lib/dates";
 import { formatPoints } from "../../lib/format";
@@ -14,28 +15,17 @@ import { dirOf } from "../../lib/text";
 
 interface MockExamCardProps {
   exam: MockExamSummary;
-  /** An attempt of this exam is being started. */
-  starting: boolean;
-  /** Another exam is currently starting an attempt. */
-  startDisabled: boolean;
-  onStart: () => void;
   onDelete: () => void;
 }
 
 /**
  * Title, date, duration, question count and cap, a partial-exam badge, the best score, and
- * "start", "resume" or "latest result".
+ * "start" (opens the cover page), "resume" (opens the active attempt directly) or "latest result".
  *
- * @param props The exam and its handlers.
+ * @param props The exam and its delete handler.
  * @returns The card.
  */
-export function MockExamCard({
-  exam,
-  starting,
-  startDisabled,
-  onStart,
-  onDelete,
-}: MockExamCardProps) {
+export function MockExamCard({ exam, onDelete }: MockExamCardProps) {
   const { t, i18n } = useTranslation();
   const attempts = useMockExamAttempts(exam.id, exam.best_capped_points !== null);
   const latestSubmitted = attempts.data?.find(
@@ -82,7 +72,11 @@ export function MockExamCard({
             {t("exams.mock.resume")}
           </Button>
         ) : (
-          <Button variant="filled" loading={starting} disabled={startDisabled} onClick={onStart}>
+          <Button
+            component={Link}
+            to={EXAM_ROUTES.mockExamCover(exam.course_id, exam.id)}
+            variant="filled"
+          >
             {t("exams.mock.start")}
           </Button>
         )}

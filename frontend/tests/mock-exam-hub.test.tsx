@@ -207,7 +207,8 @@ describe("Mock exam hub", () => {
     const card = await screen.findByRole("article", { name: "מבחן לדוגמה #1" });
     expect(calls.attemptReads).toEqual([]);
 
-    await userEvent.click(within(card).getByRole("button", { name: "התחלת מבחן" }));
+    await userEvent.click(within(card).getByRole("link", { name: "התחלת מבחן" }));
+    await userEvent.click(await screen.findByRole("button", { name: "התחלת המבחן והפעלת השעון" }));
     await screen.findByRole("timer", { name: "זמן שנותר" });
 
     await userEvent.click(screen.getByRole("button", { name: "הגשת המבחן" }));
@@ -252,13 +253,17 @@ describe("Mock exam hub", () => {
     );
   });
 
-  it("starts a new attempt from the exam card and opens the runner", async () => {
+  it("opens the cover page first and starts the attempt only from the cover button", async () => {
     const calls = serveMockExamHub([{ ...MOCK_EXAM_SUMMARY }]);
     renderRoute("/courses/1/exams");
 
     const card = await screen.findByRole("article", { name: "מבחן לדוגמה #1" });
-    await userEvent.click(within(card).getByRole("button", { name: "התחלת מבחן" }));
+    await userEvent.click(within(card).getByRole("link", { name: "התחלת מבחן" }));
 
+    expect(await screen.findByRole("heading", { level: 1, name: "מבחן לדוגמה #1" })).toBeVisible();
+    expect(calls.starts).toEqual([]);
+
+    await userEvent.click(screen.getByRole("button", { name: "התחלת המבחן והפעלת השעון" }));
     await waitFor(() => expect(calls.starts).toEqual([50]));
     expect(await screen.findByRole("timer", { name: "זמן שנותר" })).toBeInTheDocument();
   });

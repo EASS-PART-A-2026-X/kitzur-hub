@@ -18,16 +18,17 @@ import { clearExamDraft } from "../lib/examDraft";
 /**
  * An attempt with its exam; once submitted, its graded results with every key.
  *
- * @param attemptId Attempt id.
+ * @param attemptId Attempt id, or null when the caller is not on an attempt route.
  * @returns The query for the attempt.
  */
-export function useMockExamAttempt(attemptId: number) {
+export function useMockExamAttempt(attemptId: number | null) {
   return useQuery({
-    queryKey: queryKeys.mockExams.attempt(attemptId),
+    queryKey: queryKeys.mockExams.attempt(attemptId ?? 0),
+    enabled: attemptId !== null,
     queryFn: (): Promise<MockExamAttemptDetail> =>
       request(HTTP_METHOD.GET, () =>
         api.GET("/mock-exam-attempts/{attempt_id}", {
-          params: { path: { attempt_id: attemptId } },
+          params: { path: { attempt_id: attemptId ?? 0 } },
         }),
       ),
   });

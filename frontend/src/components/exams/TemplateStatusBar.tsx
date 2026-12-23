@@ -1,19 +1,23 @@
 /**
- * The template's status, key facts and actions, above the editor.
+ * The template's status, key facts and actions, above the editor. Explains why Save is
+ * disabled right beside the button whenever validation issues exist.
  */
 import { Button, Group, UnstyledButton } from "@mantine/core";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { ExamTemplateSpec } from "../../api/types";
 import { TEMPLATE_STATUS, type TemplateStatus } from "../../config/exams";
+import { formatTemplateIssue } from "../../lib/templateIssues";
 import { templateTotalPoints } from "../../lib/templatePoints";
+import type { TemplateIssue } from "../../lib/templateValidation";
 
 interface TemplateStatusBarProps {
   status: TemplateStatus;
   spec: ExamTemplateSpec;
   /** The draft differs from what is saved. */
   dirty: boolean;
-  /** The draft passes the client-side checks. */
-  valid: boolean;
+  /** Validation issues keeping the draft from being saved. */
+  issues: readonly TemplateIssue[];
   /** A write is in flight. */
   busy: boolean;
   /** Re-extraction needs at least one past exam. */
@@ -26,17 +30,26 @@ interface TemplateStatusBarProps {
 }
 
 /**
- * Status badge, facts and the actions that fit the status. Only one action is filled: confirm
- * for a clean draft, save for unsaved changes. A fact whose field is emptied is left out.
+ * Status badge, facts and the actions that fit the status. When Save is disabled because of
+ * validation issues, a plain-language reason sits right next to it.
  *
- * @param props The status, draft, flags and handlers.
+ * @param props The status, draft, issues, flags and handlers.
  * @returns The status bar.
  */
 export function TemplateStatusBar(props: TemplateStatusBarProps) {
-  const { status, spec, dirty, valid, busy, canExtract } = props;
+  const { status, spec, dirty, issues, busy, canExtract } = props;
   const { t } = useTranslation();
+  const reasonId = useId();
   const saved = status !== TEMPLATE_STATUS.UNSAVED;
   const unsaved = dirty || !saved;
+  const valid = issues.length === 0;
+  const blocked = unsaved && !valid;
+  const firstIssue = issues[0] ? formatTemplateIssue(issues[0], t, spec) : "";
+  const blockedReason =
+    issues.length === 1
+      ? t("exams.saveBlockedOne", { issue: firstIssue })
+      : t("exams.saveBlockedMany", { count: issues.length, first: firstIssue });
+
   return (
     <section className="kh-template-status" aria-label={t("exams.template")}>
       <div className="kh-template-status-line">
@@ -55,21 +68,32 @@ export function TemplateStatusBar(props: TemplateStatusBarProps) {
         </p>
       </div>
       {status === TEMPLATE_STATUS.CONFIRMED && !dirty && <p>{t("exams.ready")}</p>}
-      <Group gap="md">
+      <Group gap="md" align="center">
         {unsaved && (
           <Button
             variant="filled"
             disabled={!valid}
             loading={busy}
+            aria-describedby={blocked ? reasonId : undefined}
             onClick={() => props.onSave(false)}
           >
             {t("exams.save")}
           </Button>
         )}
         {unsaved && (
-          <Button variant="default" disabled={!valid || busy} onClick={() => props.onSave(true)}>
+          <Button
+            variant="default"
+            disabled={!valid || busy}
+            aria-describedby={blocked ? reasonId : undefined}
+            onClick={() => props.onSave(true)}
+          >
             {t("exams.saveAndConfirm")}
           </Button>
+        )}
+        {blocked && (
+          <span id={reasonId} role="status" className="kh-error kh-save-reason">
+            {blockedReason}
+          </span>
         )}
         {!unsaved && status === TEMPLATE_STATUS.DRAFT && (
           <Button variant="filled" loading={busy} onClick={props.onConfirm}>

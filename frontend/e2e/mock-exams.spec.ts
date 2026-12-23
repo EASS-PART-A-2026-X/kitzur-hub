@@ -53,10 +53,17 @@ test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 
   await expect(examCard).toBeVisible({ timeout: 30_000 });
   await expectNoOverflow(page);
 
-  // Start an attempt, enter an answer on question 1, and confirm draft survives reload.
-  await examCard.getByRole("button", { name: "התחלת מבחן" }).click();
+  // Open the cover page first, then start the attempt from the cover button.
+  await examCard.getByRole("link", { name: "התחלת מבחן" }).click();
+  await expect(page).toHaveURL(/\/courses\/\d+\/exams\/\d+$/);
+  await expect(page.getByText(/המבחן לא ננעל ולא מוגש אוטומטית/)).toBeVisible();
+  await expectNoOverflow(page);
+
+  await page.getByRole("button", { name: "התחלת המבחן והפעלת השעון" }).click();
   await expect(page).toHaveURL(/\/courses\/\d+\/exams\/\d+\/attempts\/\d+$/);
   await expect(page.getByRole("timer", { name: "זמן שנותר" })).toBeVisible();
+  // Focus mode hides the course sidebar during an active attempt.
+  await expect(side).toBeHidden();
 
   const firstInput = page.getByRole("textbox", { name: "התשובה שלך" }).first();
   await expect(firstInput).toBeVisible();
@@ -74,6 +81,8 @@ test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 
 
   const score = page.getByTestId("exam-score");
   await expect(score).toBeVisible();
+  // Normal course frame returns on the results screen.
+  await expect(side).toBeVisible();
   const scoreBefore = await score.textContent();
 
   // Tick a rubric item and confirm the score hero updates from the server.

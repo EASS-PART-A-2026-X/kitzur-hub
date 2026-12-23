@@ -8,56 +8,52 @@ import type {
   MockExamQuestion,
   MockExamSubmitBody,
   PracticePart,
-  QuestionGradeResult,
 } from "../api/types";
 import { EXAM_TIME_WARNING_MINUTES } from "../config/exams";
-import type { ExamDrafts } from "./examDraft";
-import { collectAnswers, EMPTY_DRAFT, leafParts, type PartDraft, toAnswer } from "./practice";
+import type { ExamDrafts, ExamPartDraft } from "./examDraft";
+import { collectAnswers, EMPTY_DRAFT, leafParts, toAnswer } from "./practice";
 
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 
 /** How much of one question is answered. */
 export interface QuestionProgress {
-  /** Top-level parts answered in the exam (rubric parts are solved on paper). */
+  /** Top-level parts answered online or marked as solved on paper. */
   answered: number;
-  /** Top-level parts that need an answer: k under choose-k, else every answerable one. */
+  /** Top-level parts that need an answer: k under choose-k, else every part. */
   required: number;
-  /** Top-level parts that take an answer in the exam. */
+  /** Total top-level parts in the question. */
   answerable: number;
 }
 
 /**
- * The leaves of a part that take an answer during the exam: every one but rubric leaves.
+ * Whether one leaf part has an answer entered or was marked as solved on paper.
  *
- * @param part A top-level part.
- * @returns Its choice and final leaves.
+ * @param leaf A leaf part.
+ * @param draft The student's draft for that leaf.
+ * @returns True when the leaf counts as done.
  */
-function answerableLeaves(part: PracticePart): PracticePart[] {
-  return leafParts([part]).filter((leaf) => leaf.answer_type !== ANSWER_TYPE.RUBRIC);
+function isLeafDone(leaf: PracticePart, draft: ExamPartDraft): boolean {
+  if (leaf.answer_type === ANSWER_TYPE.RUBRIC) return draft.paperDone === true;
+  return toAnswer(leaf, draft) !== null;
 }
 
 /**
- * Count the answered top-level parts of a question against what it requires.
+ * Count the completed top-level parts of a question against what it requires.
  *
  * @param question The question.
  * @param drafts The question's drafts by part id.
- * @returns Answered, required and answerable counts.
+ * @returns Answered, required and total part counts.
  */
 export function questionProgress(
   question: MockExamQuestion,
-  drafts: Record<string, PartDraft> = {},
+  drafts: Record<string, ExamPartDraft> = {},
 ): QuestionProgress {
-  const parts = question.parts.filter((part) => answerableLeaves(part).length > 0);
-  const answered = parts.filter((part) =>
-    answerableLeaves(part).every((leaf) => toAnswer(leaf, drafts[leaf.id] ?? EMPTY_DRAFT)),
+  const answered = question.parts.filter((part) =>
+    leafParts([part]).every((leaf) => isLeafDone(leaf, drafts[leaf.id] ?? EMPTY_DRAFT)),
   ).length;
-  const rubricOnly = question.parts.length - parts.length;
-  const required = Math.max(
-    0,
-    Math.min((question.choose_k ?? question.parts.length) - rubricOnly, parts.length),
-  );
-  return { answered, required, answerable: parts.length };
+  const required = question.choose_k ?? question.parts.length;
+  return { answered, required, answerable: question.parts.length };
 }
 
 /**
@@ -176,16 +172,4 @@ export function timeIsShort(seconds: number): boolean {
  */
 export function secondsBetween(from: string, to: string): number {
   return Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / MS_PER_SECOND));
-}
-
-/**
- * Count the rubric parts the student still has to tick.
- *
- * @param results The graded questions.
- * @returns Rubric part results not yet answered.
- */
-export function ungradedRubricCount(results: QuestionGradeResult[]): number {
-  return results
-    .flatMap((question) => question.part_results)
-    .filter((part) => part.answer_type === ANSWER_TYPE.RUBRIC && !part.answered).length;
 }

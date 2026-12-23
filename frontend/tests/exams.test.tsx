@@ -98,6 +98,7 @@ describe("Exams page", () => {
     renderRoute("/courses/1/exams");
     await openEditor();
     const q2 = await screen.findByRole("region", { name: "שאלה 2" });
+    await userEvent.click(within(q2).getByRole("button", { name: "פתיחת שאלה 2 לעריכה" }));
     await retype(within(q2).getByLabelText("נושא"), "BFS");
     await userEvent.click(screen.getByRole("button", { name: "שמירה ואישור" }));
     await waitFor(() => expect(calls.puts).toHaveLength(1));
@@ -117,19 +118,52 @@ describe("Exams page", () => {
     expect(within(q2).getByText("35 נק׳")).toBeInTheDocument();
   });
 
-  it("explains an invalid cap and sub-part sum and blocks saving", async () => {
+  it("explains an invalid cap and sub-part sum next to disabled Save", async () => {
     serveExams({ template: TEMPLATE, past_exam_count: 1 });
     renderRoute("/courses/1/exams");
     await openEditor();
-    await retype(await screen.findByLabelText("תקרת ניקוד"), "70");
-    expect(await screen.findByText("תקרת הניקוד (70) גבוהה מסך הנקודות (65).")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "שמירת השינויים" })).toBeDisabled();
+    await retype(await screen.findByLabelText("תקרת ניקוד"), "80");
+    expect(await screen.findByText("תקרת הניקוד (80) גבוהה מסך הנקודות (65).")).toBeInTheDocument();
+    const bar = await statusBar();
+    const save = within(bar).getByRole("button", { name: "שמירת השינויים" });
+    expect(save).toBeDisabled();
+    expect(within(bar).getByRole("status")).toHaveTextContent(
+      "לא ניתן לשמור: תקרת הניקוד (80) גבוהה מסך הנקודות (65).",
+    );
 
     const q1 = screen.getByRole("region", { name: "שאלה 1" });
+    await userEvent.click(within(q1).getByRole("button", { name: "פתיחת שאלה 1 לעריכה" }));
     await retype(within(q1).getAllByLabelText("נקודות")[0], "25");
     expect(
       await within(q1).findByText("סעיף p1: סכום תתי-הסעיפים (20) שונה מניקוד הסעיף (25)."),
     ).toBeInTheDocument();
+    expect(within(bar).getByRole("status")).toHaveTextContent(/לא ניתן לשמור: יש 2 בעיות לתיקון/);
+  });
+
+  it("collapses valid questions to one line, opens one at a time, and keeps invalid questions open", async () => {
+    serveExams({ template: TEMPLATE, past_exam_count: 1 });
+    renderRoute("/courses/1/exams");
+    await openEditor();
+
+    const q1 = await screen.findByRole("region", { name: "שאלה 1" });
+    const q2 = screen.getByRole("region", { name: "שאלה 2" });
+    expect(within(q1).queryByLabelText("נושא")).toBeNull();
+    expect(within(q2).queryByLabelText("נושא")).toBeNull();
+    expect(within(q2).getByText("בחירה 2 מתוך 3")).toBeInTheDocument();
+
+    // Opening Q1 expands it; opening Q2 collapses Q1 (one at a time).
+    await userEvent.click(within(q1).getByRole("button", { name: "פתיחת שאלה 1 לעריכה" }));
+    expect(within(q1).getByLabelText("נושא")).toBeInTheDocument();
+    await userEvent.click(within(q2).getByRole("button", { name: "פתיחת שאלה 2 לעריכה" }));
+    expect(within(q1).queryByLabelText("נושא")).toBeNull();
+    expect(within(q2).getByLabelText("נושא")).toBeInTheDocument();
+
+    // Making Q2 invalid keeps Q2 open even when opening Q1.
+    await userEvent.clear(within(q2).getByLabelText("נושא"));
+    expect(within(q2).getByRole("button", { name: "סגירת שאלה 2" })).toBeDisabled();
+    await userEvent.click(within(q1).getByRole("button", { name: "פתיחת שאלה 1 לעריכה" }));
+    expect(within(q1).getByLabelText("נושא")).toBeInTheDocument();
+    expect(within(q2).getByLabelText("נושא")).toBeInTheDocument();
   });
 
   it("locks the final format to the chosen solver", async () => {
@@ -137,6 +171,7 @@ describe("Exams page", () => {
     renderRoute("/courses/1/exams");
     await openEditor();
     const q1 = await screen.findByRole("region", { name: "שאלה 1" });
+    await userEvent.click(within(q1).getByRole("button", { name: "פתיחת שאלה 1 לעריכה" }));
     const format = within(q1).getByRole("combobox", { name: "פורמט התשובה" });
     expect(format).toBeDisabled();
     expect(format).toHaveValue("מספר");
@@ -183,8 +218,10 @@ describe("Exams page", () => {
     await userEvent.clear(await screen.findByLabelText("משך המבחן (דקות)"));
     await userEvent.clear(screen.getByLabelText("תקרת ניקוד"));
     const q1 = screen.getByRole("region", { name: "שאלה 1" });
+    await userEvent.click(within(q1).getByRole("button", { name: "פתיחת שאלה 1 לעריכה" }));
     for (const input of within(q1).getAllByLabelText("נקודות")) await userEvent.clear(input);
     const q2 = screen.getByRole("region", { name: "שאלה 2" });
+    await userEvent.click(within(q2).getByRole("button", { name: "פתיחת שאלה 2 לעריכה" }));
     await userEvent.clear(within(q2).getByLabelText("על כמה סעיפים עונים"));
     expect(await screen.findByText("תקרת הניקוד צריכה להיות גדולה מאפס.")).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("NaN");

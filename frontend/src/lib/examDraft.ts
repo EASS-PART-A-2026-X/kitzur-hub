@@ -10,8 +10,14 @@ import { isRecord } from "./guards";
 import type { PartDraft } from "./practice";
 import { readJson, removeKey, writeJson } from "./storage";
 
+/** One part's draft in a mock exam: practice fields plus a paper-done flag for rubric parts. */
+export interface ExamPartDraft extends PartDraft {
+  /** Whether the student marked this open/rubric part as solved on paper. */
+  paperDone?: boolean;
+}
+
 /** One part's draft per part id, per question id. */
-export type ExamDrafts = Record<string, Record<string, PartDraft>>;
+export type ExamDrafts = Record<string, Record<string, ExamPartDraft>>;
 
 /**
  * The storage key of one attempt's draft.
@@ -30,16 +36,17 @@ const QUESTION_ID_PATTERN = /^\d+$/;
  * Whether a stored value is a part draft.
  *
  * @param value A parsed value.
- * @returns True when it has the fields of a `PartDraft`.
+ * @returns True when it has the fields of an `ExamPartDraft`.
  */
-function isPartDraft(value: unknown): value is PartDraft {
+function isPartDraft(value: unknown): value is ExamPartDraft {
   return (
     isRecord(value) &&
     (value.chosen === null ||
       (typeof value.chosen === "number" && Number.isInteger(value.chosen) && value.chosen >= 0)) &&
     typeof value.value === "string" &&
     Array.isArray(value.ticked) &&
-    value.ticked.every((id) => typeof id === "string")
+    value.ticked.every((id) => typeof id === "string") &&
+    (value.paperDone === undefined || typeof value.paperDone === "boolean")
   );
 }
 
@@ -47,10 +54,12 @@ function isPartDraft(value: unknown): value is PartDraft {
  * Whether a part draft holds no student input.
  *
  * @param draft A part draft.
- * @returns True when choice, final text and rubric ticks are all empty.
+ * @returns True when choice, final text, rubric ticks and solved-on-paper are all empty.
  */
-function isEmptyPartDraft(draft: PartDraft): boolean {
-  return draft.chosen === null && draft.value === "" && draft.ticked.length === 0;
+function isEmptyPartDraft(draft: ExamPartDraft): boolean {
+  return (
+    draft.chosen === null && draft.value === "" && draft.ticked.length === 0 && !draft.paperDone
+  );
 }
 
 /**
@@ -67,7 +76,7 @@ export function readExamDraft(attemptId: number, startedAt: string): ExamDrafts 
   const drafts: ExamDrafts = {};
   for (const [questionId, parts] of Object.entries(stored.answers)) {
     if (!QUESTION_ID_PATTERN.test(questionId) || !isRecord(parts)) continue;
-    const validParts = Object.entries(parts).filter((entry): entry is [string, PartDraft] =>
+    const validParts = Object.entries(parts).filter((entry): entry is [string, ExamPartDraft] =>
       isPartDraft(entry[1]),
     );
     if (validParts.length > 0) drafts[questionId] = Object.fromEntries(validParts);

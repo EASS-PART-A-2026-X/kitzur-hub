@@ -103,7 +103,7 @@ describe("Mock exam runner", () => {
     expect(items[0]).toHaveAttribute("data-complete", "false");
     expect(items[0]).toHaveTextContent("שאלה 1: נענו 0 מתוך 2");
     expect(items[1]).toHaveAttribute("data-complete", "true");
-    expect(items[1]).toHaveTextContent("שאלה 2: נענו 2 מתוך 1");
+    expect(items[1]).toHaveTextContent("שאלה 2: נענו 2 מתוך 2");
   });
 
   it("starts each question and the results from the top of the page", async () => {
