@@ -77,7 +77,10 @@ beforeEach(() => {
   FakeEventSource.instances = [];
   vi.stubGlobal("EventSource", FakeEventSource);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.sessionStorage.clear();
+});
 
 describe("Ask page", () => {
   it("is the first course section and shows how to start", async () => {
@@ -132,7 +135,7 @@ describe("Ask page", () => {
     expect(stream.readyState).toBe(FakeEventSource.CLOSED);
     expect(screen.queryByTestId("job-progress")).not.toBeInTheDocument();
     expect(screen.getByText("PATCH מעדכן רק את השדות").parentElement).toHaveTextContent("מרצה");
-    expect(screen.getByRole("link", { name: "▶ 12:34" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "לקטע בתמלול 12:34" })).toHaveAttribute(
       "href",
       "/courses/1/lectures/5?seg=2",
     );
@@ -243,14 +246,14 @@ describe("Ask page", () => {
     const general = screen.getByTestId("general-answer");
     expect(within(general).getByText(/לא מתוך ההרצאות/)).toBeInTheDocument();
     expect(within(general).getByText("Docker מריץ קונטיינרים.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /▶/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /לקטע בתמלול|▶/ })).not.toBeInTheDocument();
   });
 
   it("renders a finished answer from a typed job", async () => {
     serveAsk([job({ result: { ...SUPPORTED } })]);
     renderRoute("/courses/1/ask");
     expect(await screen.findByText("PATCH מעדכן רק את השדות")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "▶ 12:34" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "לקטע בתמלול 12:34" })).toBeInTheDocument();
   });
 
   it("every event type is either progress or terminal", () => {

@@ -34,7 +34,8 @@ describe("Control Center", () => {
   it("stays on / and shows every course as a card with its facts", async () => {
     serveFrame({ courses: [COURSE, OTHER] });
     const { router } = renderRoute("/");
-    expect(await screen.findByRole("heading", { level: 1, name: "מרכז הבקרה" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "הקורסים שלי" })).toBeVisible();
+    expect(screen.queryByRole("heading", { level: 2, name: "הקורסים שלי" })).toBeNull();
     const grid = await screen.findByRole("region", { name: "הקורסים שלי" });
     const first = within(grid).getByRole("link", { name: new RegExp(COURSE.name) });
     expect(first).toHaveAttribute("href", ROUTES.course(COURSE.id));

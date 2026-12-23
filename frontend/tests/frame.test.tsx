@@ -96,6 +96,7 @@ describe("Home start", () => {
   });
 
   it("renders the not-found page for unknown URLs", async () => {
+    serveFrame();
     renderRoute("/no/such/page");
     expect(await screen.findByText("העמוד לא נמצא")).toBeInTheDocument();
   });
@@ -128,9 +129,7 @@ describe("Course side column", () => {
     expect(lectures).toHaveAttribute("aria-current", "page");
     // The sidebar no longer lists the lectures themselves.
     expect(within(nav).queryByRole("link", { name: /תכנון דינמי/ })).not.toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "דאשבורד הקורס" })).not.toHaveAttribute(
-      "aria-current",
-    );
+    expect(within(nav).getByRole("link", { name: "ראשי" })).not.toHaveAttribute("aria-current");
   });
 
   it("collapses to an icon rail and remembers it", async () => {
@@ -167,7 +166,7 @@ describe("Course side column", () => {
       .getAllByRole("link")
       .map((link) => link.textContent);
     const order = [
-      "דאשבורד הקורס",
+      "ראשי",
       "הרצאות",
       "יש לי שאלה",
       "תרגול",
@@ -209,7 +208,7 @@ describe("Course side column", () => {
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     const dialog = await screen.findByRole("dialog", { name: "תפריט הקורס" });
-    expect(within(dialog).getByRole("link", { name: "דאשבורד הקורס" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "ראשי" })).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: "מצב המערכת" })).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("link", { name: "הרצאות" }));
     await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", "false"));
@@ -336,7 +335,7 @@ describe("Desk course actions", () => {
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: "מרכז הבקרה" }),
+      await screen.findByRole("heading", { level: 1, name: "הקורסים שלי" }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(ROUTES.home);
     expect(await screen.findByRole("link", { name: new RegExp(OTHER.name) })).toBeInTheDocument();

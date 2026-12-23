@@ -8,6 +8,7 @@ import { ApiError } from "../api/errors";
 import { FieldLimits } from "../api/generated";
 import type { AskJob, Lecture } from "../api/types";
 import { API_ERROR_KIND, ASK_QUESTION_ROWS, KEY } from "../config/constants";
+import { useAskDraft } from "../hooks/useAskDraft";
 import { isActiveJob, useAskJobs, useAskLecture } from "../hooks/useAskLecture";
 import { useErrorMessage } from "../hooks/useErrorMessage";
 import { useJobEvents } from "../hooks/useJobEvents";
@@ -48,11 +49,17 @@ export function AskWorkspace({
   const jobs = useAskJobs(courseId);
   const ask = useAskLecture(courseId);
   const describeError = useErrorMessage();
-  const [question, setQuestion] = useState("");
+  const { draft: question, setDraft: setQuestion, clearDraft } = useAskDraft(courseId);
   const [picked, setPicked] = useState<string | null>(null);
   // The server allows one question per course, so any running job blocks, whatever its lecture.
   const active = jobs.data?.find(isActiveJob) ?? null;
   const progress = useJobEvents(active?.id ?? null);
+  // Keep the just-sent question visible between submit success and the invalidated /jobs refetch.
+  const pendingQuestion =
+    !active && ask.isSuccess && !jobs.data?.some((job) => job.id === ask.data.id)
+      ? ask.variables.question
+      : null;
+  const workingQuestion = active?.input.question ?? pendingQuestion;
 
   const fromUrl =
     initialLectureId && lectures.some((l) => String(l.id) === initialLectureId)
@@ -82,7 +89,7 @@ export function AskWorkspace({
     if (!trimmed || busy) return;
     ask.mutate(
       { question: trimmed, lecture_id: scope === ALL ? null : Number(scope) },
-      { onSuccess: () => setQuestion("") },
+      { onSuccess: clearDraft },
     );
   };
 
@@ -137,7 +144,9 @@ export function AskWorkspace({
         )}
       </form>
 
-      {active && progress && <AskProgress progress={progress} />}
+      {workingQuestion && (
+        <AskProgress question={workingQuestion} progress={active ? progress : null} />
+      )}
 
       <section className="kh-ask-list">
         <Title order={2} size="h4" className="kh-panel-line">

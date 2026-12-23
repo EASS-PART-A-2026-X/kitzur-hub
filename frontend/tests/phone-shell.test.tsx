@@ -29,7 +29,7 @@ describe("Phone header and navigation drawer", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "תפריט הקורס" });
     expect(within(dialog).getByRole("button", { name: "החלפת קורס" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("link", { name: "דאשבורד הקורס" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "ראשי" })).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: "הרצאות" })).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: "יש לי שאלה" })).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: "תרגול" })).toBeInTheDocument();

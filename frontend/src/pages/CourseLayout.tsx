@@ -8,6 +8,7 @@ import type { Course } from "../api/types";
 import { ContentPanel } from "../components/ContentPanel";
 import { CourseBreadcrumb } from "../components/CourseBreadcrumb";
 import { CourseSidebar } from "../components/CourseSidebar";
+import { HomeFrame } from "../components/HomeFrame";
 import { QueryState } from "../components/QueryState";
 import { API_ERROR_KIND, ROUTE_PATTERNS, SKELETON_ROWS } from "../config/constants";
 import { type CourseOutletContext, useCourseId } from "../hooks/useCourseRoute";
@@ -25,9 +26,9 @@ export function CourseLayout() {
   const courseId = useCourseId();
   if (courseId === null) {
     return (
-      <ContentPanel>
+      <HomeFrame>
         <NotFoundPage />
-      </ContentPanel>
+      </HomeFrame>
     );
   }
   // Keyed so a course switch starts fresh: no state (upload results, open dialogs) leaks across.
@@ -57,9 +58,9 @@ function LoadedCourse({ courseId }: { courseId: number }) {
   // instead of a retry button that can never succeed.
   if (course.error instanceof ApiError && course.error.kind === API_ERROR_KIND.NOT_FOUND) {
     return (
-      <ContentPanel>
+      <HomeFrame>
         <NotFoundPage />
-      </ContentPanel>
+      </HomeFrame>
     );
   }
   return (

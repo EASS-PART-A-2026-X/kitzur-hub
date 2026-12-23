@@ -2,7 +2,7 @@
  * Hebrew strings of the Control Center home page and its side column.
  */
 const home = {
-  title: "מרכז הבקרה",
+  title: "הקורסים שלי",
   lead: "כל הקורסים, ההגשות והמבחנים במקום אחד.",
   navLabel: "ניווט ראשי",
   chooseCourse: "בחירת קורס",

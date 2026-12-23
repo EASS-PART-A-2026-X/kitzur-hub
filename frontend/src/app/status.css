@@ -38,9 +38,18 @@
   transition: color 0.3s ease;
 }
 
+.kh-status-guide {
+  margin: 0;
+  max-inline-size: var(--kh-main-min);
+  font-size: var(--kh-font-16);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
 .kh-status-intro {
   margin: 0;
   max-inline-size: var(--kh-main-min);
+  font-size: var(--kh-font-14);
   color: var(--kh-muted);
   line-height: 1.6;
   text-wrap: pretty;

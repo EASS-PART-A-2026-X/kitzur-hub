@@ -107,8 +107,11 @@ function CitationRow({ courseId, citation }: { courseId: number; citation: Lectu
   return (
     <Stack gap={4} className="kh-citation">
       <Group gap="xs">
-        <Link to={to} className="kh-text-action kh-ts">
-          {t("ask.playAt", { time: formatClock(citation.start_sec) })}
+        <Link to={to} className="kh-text-action kh-ask-jump">
+          <span>{t("ask.playAt")}</span>{" "}
+          <span className="kh-ts" dir="ltr">
+            {formatClock(citation.start_sec)}
+          </span>
         </Link>
         <Anchor
           component={Link}

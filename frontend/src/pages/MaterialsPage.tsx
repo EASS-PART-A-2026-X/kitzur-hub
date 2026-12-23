@@ -22,6 +22,7 @@ import {
   useUploadMaterial,
 } from "../hooks/useMaterials";
 import { useNotify } from "../hooks/useNotify";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { useUploadQueue } from "../hooks/useUploadQueue";
 
 /**
@@ -32,6 +33,7 @@ import { useUploadQueue } from "../hooks/useUploadQueue";
 export function MaterialsPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
+  usePageTitle(t("nav.sections.materials"), course.name);
   const notify = useNotify();
   const materials = useMaterials(course.id);
   const upload = useUploadMaterial(course.id);
