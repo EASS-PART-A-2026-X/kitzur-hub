@@ -1,17 +1,15 @@
 /**
- * Course frame: the side column, the course's routed content and the course calendar rail.
+ * Course frame: the side column and the course's routed content.
  */
 import { useEffect } from "react";
 import { Outlet, useMatch } from "react-router";
 import { ApiError } from "../api/errors";
 import type { Course } from "../api/types";
-import { CalendarRail } from "../components/CalendarRail";
 import { ContentPanel } from "../components/ContentPanel";
 import { CourseBreadcrumb } from "../components/CourseBreadcrumb";
 import { CourseSidebar } from "../components/CourseSidebar";
 import { QueryState } from "../components/QueryState";
 import { API_ERROR_KIND, ROUTE_PATTERNS, SKELETON_ROWS } from "../config/constants";
-import { useCalendar } from "../hooks/useCalendar";
 import { type CourseOutletContext, useCourseId } from "../hooks/useCourseRoute";
 import { useCourse, useCourses } from "../hooks/useCourses";
 import { useLastCourse } from "../hooks/useLocalMemory";
@@ -73,15 +71,13 @@ function LoadedCourse({ courseId }: { courseId: number }) {
 }
 
 /**
- * Side column, the active course route (with a breadcrumb on every page but the desk) and the
- * course calendar.
+ * Side column and the active course route (with a breadcrumb on every page but the desk).
  *
  * @param props The loaded course.
  * @returns The frame.
  */
 function CourseFrame({ course }: { course: Course }) {
   const courses = useCourses();
-  const calendar = useCalendar(course.id);
   const onDesk = useMatch(ROUTE_PATTERNS.course) !== null;
   const context: CourseOutletContext = { course };
   return (
@@ -91,7 +87,6 @@ function CourseFrame({ course }: { course: Course }) {
         {!onDesk && <CourseBreadcrumb course={course} />}
         <Outlet context={context} />
       </ContentPanel>
-      <CalendarRail calendar={calendar} />
     </>
   );
 }

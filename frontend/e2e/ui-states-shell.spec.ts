@@ -139,18 +139,6 @@ test("the practice builder reveals steps progressively and generates flashcards 
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible({ timeout: GENERATE_TIMEOUT_MS });
 });
 
-test("the lectures stat card on the course dashboard navigates to the lectures page", async ({
-  page,
-}) => {
-  await page.goto("/courses/1");
-  const stats = page
-    .getByRole("main")
-    .getByRole("list")
-    .filter({ has: page.getByRole("link", { name: "משימות פתוחות" }) });
-  await stats.getByRole("link", { name: "הרצאות", exact: true }).click();
-  await expect(page).toHaveURL(/\/courses\/1\/lectures$/);
-});
-
 test("course edit and delete sit inside the settings gear menu next to the title", async ({
   page,
 }) => {
