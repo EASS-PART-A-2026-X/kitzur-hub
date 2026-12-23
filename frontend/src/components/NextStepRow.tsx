@@ -2,6 +2,7 @@
  * The Desk's next-step row and how each kind of step is described.
  */
 import { Button } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import type { TFunction } from "i18next";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +14,7 @@ import { daysUntil, formatNumericDate } from "../lib/dates";
 import { formatClock, relativeDays } from "../lib/format";
 import { type NextStep, pickNextStep } from "../lib/nextStep";
 import { dirOf } from "../lib/text";
+import { AddLectureModal } from "./AddLectureModal";
 
 interface NextStepRowProps {
   /** The open course. */
@@ -35,6 +37,7 @@ export function NextStepRow({ course, tasks, lectures, examState }: NextStepRowP
   const { t } = useTranslation();
   const { opened } = useOpenedLectures();
   const headingId = useId();
+  const [adding, add] = useDisclosure(false);
   const step = pickNextStep(tasks, lectures, opened, new Date(), examState);
   const { title, facts, action, href } = describeStep(step, course.id, t);
 
@@ -49,9 +52,17 @@ export function NextStepRow({ course, tasks, lectures, examState }: NextStepRowP
         </p>
         <p className="kh-facts kh-muted">{facts}</p>
       </div>
-      <Button component={Link} to={href} variant="filled" size="lg">
-        {action}
-      </Button>
+      {href === null ? (
+        <Button variant="filled" size="lg" onClick={add.open}>
+          {action}
+        </Button>
+      ) : (
+        <Button component={Link} to={href} variant="filled" size="lg">
+          {action}
+        </Button>
+      )}
+      {/* Stays mounted when the step changes, so an upload's result is still shown. */}
+      <AddLectureModal courseId={course.id} opened={adding} onClose={add.close} />
     </section>
   );
 }
@@ -61,7 +72,8 @@ interface StepView {
   title: string;
   facts: ReactNode;
   action: string;
-  href: string;
+  /** Where the button leads; null opens the "add lecture" dialog. */
+  href: string | null;
 }
 
 /**
@@ -137,6 +149,14 @@ function describeStep(
       facts: <span>{t("desk.templateFacts")}</span>,
       action: t("desk.template"),
       href: ROUTES.section(courseId, "exams"),
+    };
+  }
+  if (step.kind === NEXT_STEP_KIND.ADD_LECTURE) {
+    return {
+      title: t("desk.firstLectureTitle"),
+      facts: <span>{t("desk.firstLectureFacts")}</span>,
+      action: t("nav.addLecture"),
+      href: null,
     };
   }
   return {

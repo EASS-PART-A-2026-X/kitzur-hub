@@ -36,6 +36,7 @@ describe("extractTranscriptSnippet", () => {
       after: "PUT מחליף הכל.",
       startSec: 61,
       segmentIndex: 1,
+      speaker: SPEAKER_ROLE.LECTURER,
     });
   });
 
@@ -74,11 +75,32 @@ describe("TranscriptSnippetModal", () => {
       />,
     );
     expect(await screen.findByText("מתוך תמלול ההרצאה")).toBeInTheDocument();
-    expect(screen.getByText("זה יהיה במבחן!")).toHaveClass("kh-snippet-focus");
+    const focus = screen.getByText("זה יהיה במבחן!").parentElement;
+    expect(focus).toHaveClass("kh-snippet-focus", "kh-quote");
+    expect(focus).not.toHaveClass("kh-quote-other");
+    expect(focus).toHaveTextContent("מרצה");
     expect(screen.getByText("PATCH מעדכן חלק.")).toHaveClass("kh-snippet-context");
     expect(screen.getByText("1:01")).toHaveAttribute("dir", "ltr");
     await userEvent.click(screen.getByRole("button", { name: "מעבר למיקום בתמלול המלא" }));
     expect(onOpenTranscript).toHaveBeenCalledWith(1);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it.each([
+    [SPEAKER_ROLE.STUDENT, "סטודנט/ית"],
+    [SPEAKER_ROLE.UNKNOWN, null],
+  ])("sets the words of a %s apart from the lecturer's", async (speaker, label) => {
+    renderWithProviders(
+      <TranscriptSnippetModal
+        opened
+        segments={[{ ...segment(0, "אפשר לשאול?"), speaker }]}
+        target={{ segmentIndex: 0 }}
+        onClose={vi.fn()}
+        onOpenTranscript={vi.fn()}
+      />,
+    );
+    const quote = (await screen.findByText("אפשר לשאול?")).parentElement;
+    expect(quote).toHaveClass("kh-quote-other");
+    expect(quote).toHaveTextContent(`${label ?? ""}אפשר לשאול?`);
   });
 });

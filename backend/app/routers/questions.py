@@ -40,6 +40,7 @@ router = APIRouter(tags=["questions"])
 PRACTICE_COUNT_MAX = 50
 PRACTICE_COUNT_DEFAULT = 10
 PracticeCount = Annotated[int, Query(ge=1, le=PRACTICE_COUNT_MAX)]
+PracticeQuestionIds = Annotated[list[ItemId] | None, Query(max_length=PRACTICE_COUNT_MAX)]
 
 
 def attempt_count_column() -> Label[int]:
@@ -122,8 +123,12 @@ def practice_session(
     count: PracticeCount = PRACTICE_COUNT_DEFAULT,
     lecture_id: int | None = None,
     answer_type: AnswerType | None = None,
+    question_id: PracticeQuestionIds = None,
 ) -> list[QuestionPublic]:
     """Pick questions for a practice session, least practiced first, keys stripped.
+
+    ``question_id`` (repeatable) limits the pick to those questions of the course, so a finished
+    generation can open exactly the questions it wrote; ids that no longer exist are left out.
 
     Developer note: ordering by attempt count and then random() means a new
     session covers unseen questions before repeating any, while ties are
@@ -135,6 +140,8 @@ def practice_session(
     query = select(Question, attempts).where(Question.course_id == course_id)
     if lecture_id is not None:
         query = query.where(Question.lecture_id == lecture_id)
+    if question_id is not None:
+        query = query.where(col(Question.id).in_(question_id))
     rows = filtered(session.exec(query.order_by(attempts, func.random())), answer_type)[:count]
     shared = stimuli_of(session, [q for q, _ in rows])
     return [to_public(q, n, shared.get(q.shared_stimulus_from_id or 0, [])) for q, n in rows]

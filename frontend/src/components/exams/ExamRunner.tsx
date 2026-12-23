@@ -11,6 +11,7 @@ import type { MockExamAttemptDetail } from "../../api/types";
 import { useExamClock } from "../../hooks/useExamClock";
 import { useSubmitMockExam } from "../../hooks/useMockExamAttempt";
 import { useNotify } from "../../hooks/useNotify";
+import { useTopOnChange } from "../../hooks/useTopOnChange";
 import { type ExamDrafts, readExamDraft, writeExamDraft } from "../../lib/examDraft";
 import {
   collectExamAnswers,
@@ -47,6 +48,7 @@ export function ExamRunner({ attempt, courseId }: ExamRunnerProps) {
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
   const [active, setActive] = useState(0);
+  const questionRef = useTopOnChange<HTMLElement>(active);
   const [confirming, confirm] = useDisclosure(false);
   const submit = useSubmitMockExam(attempt.id, attempt.mock_exam_id, courseId);
   const left = useExamClock(attempt.started_at, exam.duration_minutes);
@@ -115,6 +117,7 @@ export function ExamRunner({ attempt, courseId }: ExamRunnerProps) {
       {question && (
         <ExamQuestionView
           key={question.id}
+          ref={questionRef}
           question={question}
           drafts={drafts[question.id] ?? {}}
           problem={problemQuestion === question.id ? problem : null}

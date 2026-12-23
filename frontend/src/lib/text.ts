@@ -6,6 +6,14 @@ const HEBREW = /[֐-׿]/;
 const LATIN_OR_DIGIT = /[A-Za-z0-9]/;
 
 /**
+ * @param text The text to check.
+ * @returns True when it holds a Hebrew letter, so it is shown right to left.
+ */
+export function hasHebrew(text: string): boolean {
+  return HEBREW.test(text);
+}
+
+/**
  * Pick the direction to display a piece of user text in.
  *
  * Developer note: the browser's dir="auto" follows the first strong letter, so

@@ -11,6 +11,7 @@ import { ANSWER_TYPE, QUESTION_SOURCE } from "../../api/generated";
 import type { AttemptResult, GradingProblem, PartAnswer, PracticeQuestion } from "../../api/types";
 import { FLASHCARD_LETTERS, ICON_SIZE } from "../../config/constants";
 import { dirOf } from "../../lib/text";
+import { FormulaText } from "../FormulaText";
 import { PartRewatch } from "./PartRewatch";
 
 interface FlashcardQuestionProps {
@@ -74,7 +75,7 @@ export function FlashcardQuestion({
       </header>
 
       <Text component="h2" className="kh-flashcard-prompt" dir={dirOf(question.prompt)}>
-        {question.prompt}
+        <FormulaText>{question.prompt}</FormulaText>
       </Text>
 
       <fieldset className="kh-flashcard-options">
@@ -107,7 +108,7 @@ export function FlashcardQuestion({
               {isCorrect && <VisuallyHidden>{t("practice.right")}</VisuallyHidden>}
               {isWrongPick && <VisuallyHidden>{t("practice.wrong")}</VisuallyHidden>}
               <span className="kh-fc-option-text" dir={dirOf(option)}>
-                {option}
+                <FormulaText>{option}</FormulaText>
               </span>
             </button>
           );
@@ -147,7 +148,7 @@ export function FlashcardQuestion({
           </div>
           {partResult.explanation && (
             <Text className="kh-fc-explanation" dir={dirOf(partResult.explanation)}>
-              {partResult.explanation}
+              <FormulaText>{partResult.explanation}</FormulaText>
             </Text>
           )}
           <PartRewatch courseId={question.course_id} grounding={part.grounding} />

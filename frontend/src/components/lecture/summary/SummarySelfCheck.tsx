@@ -4,6 +4,7 @@
 import { useTranslation } from "react-i18next";
 import type { SelfCheckItem } from "../../../api/types";
 import { dirOf } from "../../../lib/text";
+import { FormulaText } from "../../FormulaText";
 import { SummaryPanel } from "./SummaryPanel";
 
 /**
@@ -20,9 +21,11 @@ export function SummarySelfCheck({ items }: { items: SelfCheckItem[] }) {
       <div className="kh-sum-checks">
         {items.map((item) => (
           <details key={item.question} className="kh-sum-check">
-            <summary dir={dirOf(item.question)}>{item.question}</summary>
+            <summary dir={dirOf(item.question)}>
+              <FormulaText>{item.question}</FormulaText>
+            </summary>
             <p className="kh-sum-check-answer" dir={dirOf(item.answer)}>
-              {item.answer}
+              <FormulaText>{item.answer}</FormulaText>
             </p>
           </details>
         ))}

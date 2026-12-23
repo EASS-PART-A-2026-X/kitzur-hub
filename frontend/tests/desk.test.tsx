@@ -2,9 +2,11 @@
  * The course Desk: exam countdown and the one next step.
  */
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Course } from "../src/api/types";
+import { STORAGE_KEYS } from "../src/config/storage";
 import { TEMPLATE } from "./examFixtures";
 import { COURSE, LECTURE } from "./fixtures";
 import { serveFrame } from "./msw/frame";
@@ -16,6 +18,12 @@ const NOW = new Date("2026-12-10T10:00:00Z");
 
 /** The exam countdown region. */
 const countdown = () => screen.findByRole("region", { name: "ספירה לאחור למבחן" });
+
+/** Serve a course whose only lecture was already opened, so the lecture is not the next step. */
+function serveOpenedLecture() {
+  localStorage.setItem(STORAGE_KEYS.openedLectures, JSON.stringify([LECTURE.id]));
+  serveFrame({ lectures: [LECTURE] });
+}
 
 beforeEach(() => {
   // Only Date is faked, so MSW and React keep their real timers.
@@ -83,7 +91,7 @@ describe("Desk", () => {
   });
 
   it("offers practice as the next step when nothing else is due", async () => {
-    serveFrame();
+    serveOpenedLecture();
     server.use(http.get(apiUrl("/courses/1/tasks"), () => HttpResponse.json([])));
     renderRoute("/courses/1");
     const next = await screen.findByRole("region", { name: "הצעד הבא" });
@@ -91,6 +99,16 @@ describe("Desk", () => {
       "href",
       "/courses/1/practice",
     );
+  });
+
+  it("starts a course without lectures by adding the first one", async () => {
+    serveFrame();
+    server.use(http.get(apiUrl("/courses/1/tasks"), () => HttpResponse.json([])));
+    renderRoute("/courses/1");
+    const next = await screen.findByRole("region", { name: "הצעד הבא" });
+    expect(await within(next).findByText("מתחילים מהרצאה אחת")).toBeInTheDocument();
+    await userEvent.click(within(next).getByRole("button", { name: "הוספת הרצאה" }));
+    expect(await screen.findByRole("dialog", { name: "הוספת הרצאה" })).toBeInTheDocument();
   });
 
   it("sends a course with past exams to confirm its exam template", async () => {
@@ -124,7 +142,7 @@ describe("Desk", () => {
   });
 
   it("still shows the next step when the exam template fails to load", async () => {
-    serveFrame();
+    serveOpenedLecture();
     server.use(
       http.get(apiUrl("/courses/1/exam-template"), () => HttpResponse.json({}, { status: 500 })),
     );

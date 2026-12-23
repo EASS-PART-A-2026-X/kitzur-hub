@@ -7,6 +7,7 @@ import type { Segment } from "../../api/types";
 import { formatClock } from "../../lib/format";
 import { dirOf } from "../../lib/text";
 import { extractTranscriptSnippet } from "../../lib/transcriptSnippet";
+import { SpeakerQuote } from "../SpeakerQuote";
 
 /** What the popup shows: a transcript block and, optionally, the words to highlight in it. */
 export interface QuotePreviewTarget {
@@ -60,9 +61,9 @@ export function TranscriptSnippetModal({
               {snippet.before}
             </p>
           )}
-          <p className="kh-snippet-focus" dir={dirOf(snippet.focus)}>
+          <SpeakerQuote speaker={snippet.speaker} className="kh-snippet-focus">
             {snippet.focus}
-          </p>
+          </SpeakerQuote>
           {snippet.after && (
             <p className="kh-snippet-context" dir={dirOf(snippet.after)}>
               {snippet.after}

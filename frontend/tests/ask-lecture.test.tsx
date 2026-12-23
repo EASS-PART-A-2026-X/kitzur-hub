@@ -131,7 +131,7 @@ describe("Ask page", () => {
     expect(await screen.findByText(SUPPORTED.answer as string)).toBeInTheDocument();
     expect(stream.readyState).toBe(FakeEventSource.CLOSED);
     expect(screen.queryByTestId("job-progress")).not.toBeInTheDocument();
-    expect(screen.getByText("PATCH מעדכן רק את השדות")).toBeInTheDocument();
+    expect(screen.getByText("PATCH מעדכן רק את השדות").parentElement).toHaveTextContent("מרצה");
     expect(screen.getByRole("link", { name: "▶ 12:34" })).toHaveAttribute(
       "href",
       "/courses/1/lectures/5?seg=2",

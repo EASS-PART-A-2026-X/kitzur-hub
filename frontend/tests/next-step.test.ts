@@ -1,6 +1,6 @@
 /**
  * The Desk's next-step rule: urgent task, then newest unopened lecture, then exam readiness,
- * then practice.
+ * then a first lecture, then practice.
  */
 import { describe, expect, it } from "vitest";
 import type { Lecture, Task } from "../src/api/types";
@@ -22,6 +22,9 @@ function lecture(id: number, heldOn: string | null, createdAt = "2026-11-01T10:0
 }
 
 const NONE: ReadonlySet<number> = new Set();
+/** A lecture the student already opened, so it is never the next step. */
+const SEEN = lecture(5, "2026-12-01");
+const SEEN_IDS: ReadonlySet<number> = new Set([SEEN.id]);
 
 describe("pickNextStep", () => {
   it("prefers an open task due within three days over an unopened lecture", () => {
@@ -75,12 +78,12 @@ describe("pickNextStep", () => {
   });
 
   it("ignores a done task due tomorrow", () => {
-    const step = pickNextStep([task(1, "2026-12-11T09:00:00", "done")], [], NONE, NOW);
+    const step = pickNextStep([task(1, "2026-12-11T09:00:00", "done")], [SEEN], SEEN_IDS, NOW);
     expect(step.kind).toBe("practice");
   });
 
   it("ignores a task without a due date", () => {
-    const step = pickNextStep([task(1, null)], [], NONE, NOW);
+    const step = pickNextStep([task(1, null)], [SEEN], SEEN_IDS, NOW);
     expect(step.kind).toBe("practice");
   });
 
@@ -101,13 +104,13 @@ describe("pickNextStep", () => {
     expect(step).toEqual({ kind: "practice" });
   });
 
-  it("suggests practice when there are no lectures and no tasks", () => {
-    expect(pickNextStep([], [], NONE, NOW)).toEqual({ kind: "practice" });
+  it("suggests adding a first lecture when there are no lectures and no tasks", () => {
+    expect(pickNextStep([], [], NONE, NOW)).toEqual({ kind: "addLecture" });
   });
 
   it("suggests practice when the course has no past exam and no template", () => {
     const state = { template: null, past_exam_count: 0 };
-    expect(pickNextStep([], [], NONE, NOW, state)).toEqual({ kind: "practice" });
+    expect(pickNextStep([], [SEEN], SEEN_IDS, NOW, state)).toEqual({ kind: "practice" });
   });
 
   it("suggests confirming a template when the course has a past exam", () => {

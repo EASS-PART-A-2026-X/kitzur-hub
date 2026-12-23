@@ -23,6 +23,7 @@ import {
   rubricParts,
 } from "../../lib/practice";
 import { dirOf } from "../../lib/text";
+import { FormulaText } from "../FormulaText";
 import { PartCard } from "./PartCard";
 import { StimulusView } from "./StimulusView";
 
@@ -94,7 +95,7 @@ export function QuestionCard({
           )}
         </div>
         <Text fw={600} size="xl" dir={dirOf(question.prompt)}>
-          {question.prompt}
+          <FormulaText>{question.prompt}</FormulaText>
         </Text>
         <Text size="sm" className="kh-figures kh-muted">
           {question.choice_mode === CHOICE_MODE.CHOOSE_K

@@ -71,6 +71,7 @@ export const NEXT_STEP_KIND = {
   LECTURE: "lecture",
   MOCK_EXAM: "mockExam",
   CONFIRM_TEMPLATE: "confirmTemplate",
+  ADD_LECTURE: "addLecture",
   PRACTICE: "practice",
 } as const;
 

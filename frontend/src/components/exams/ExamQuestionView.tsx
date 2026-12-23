@@ -3,6 +3,7 @@
  * drawn with the practice components.
  */
 import { Text } from "@mantine/core";
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { CHOICE_MODE } from "../../api/generated";
 import type { GradingProblem, MockExamQuestion } from "../../api/types";
@@ -10,6 +11,7 @@ import { formatPoints } from "../../lib/format";
 import { questionProgress } from "../../lib/mockExam";
 import type { PartDraft } from "../../lib/practice";
 import { dirOf } from "../../lib/text";
+import { FormulaText } from "../FormulaText";
 import { PartCard } from "../practice/PartCard";
 import { ExamStimuliBlock } from "./ExamStimuliBlock";
 
@@ -20,6 +22,8 @@ interface ExamQuestionViewProps {
   /** The part of this question the server could not grade, or null. */
   problem: GradingProblem | null;
   onDraft: (partId: string, change: Partial<PartDraft>) => void;
+  /** The question block, focused when the student moves to it. */
+  ref?: Ref<HTMLElement>;
 }
 
 /**
@@ -29,11 +33,19 @@ interface ExamQuestionViewProps {
  * @param props The question, its drafts, its grading problem and the draft handler.
  * @returns The question.
  */
-export function ExamQuestionView({ question, drafts, problem, onDraft }: ExamQuestionViewProps) {
+export function ExamQuestionView({
+  question,
+  drafts,
+  problem,
+  onDraft,
+  ref,
+}: ExamQuestionViewProps) {
   const { t } = useTranslation();
   const progress = questionProgress(question, drafts);
   return (
     <section
+      ref={ref}
+      tabIndex={-1}
       className="kh-exam-question"
       aria-label={t("exams.mock.runner.question", { n: question.position })}
     >
@@ -59,7 +71,7 @@ export function ExamQuestionView({ question, drafts, problem, onDraft }: ExamQue
         )}
       </header>
       <Text size="lg" fw={500} className="kh-pre-wrap" dir={dirOf(question.prompt)}>
-        {question.prompt}
+        <FormulaText>{question.prompt}</FormulaText>
       </Text>
       <ExamStimuliBlock question={question} />
       {question.parts.map((part) => (

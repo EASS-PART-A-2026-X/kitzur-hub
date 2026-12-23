@@ -30,8 +30,8 @@ function lectureFromUrl(raw: string | null): number | null {
 /**
  * Switch between the builder, the setup of existing questions, generation and a session.
  * Arriving with one of the course's lectures in the URL starts a session on it once the lectures
- * load; stopping leaves it chosen in the setup. Finished generation opens a session on what
- * was asked for, unless one is already open.
+ * load; stopping leaves it chosen in the setup. Finished generation opens a session on exactly
+ * the questions it wrote, unless one is already open.
  *
  * @returns The page content.
  */
@@ -46,6 +46,7 @@ export function PracticePage() {
     count: DEFAULT_PRACTICE_COUNT,
     lectureId: null,
     answerType: null,
+    questionIds: null,
   });
   const [round, setRound] = useState<number | null>(null);
   const [browsing, setBrowsing] = useState(false);
@@ -53,13 +54,23 @@ export function PracticePage() {
   const gen = useGeneratePractice({
     courseId: course.id,
     lectureId: null,
-    onGenerated: ({ input }) => {
+    onGenerated: ({ input, result }) => {
       // A session opened meanwhile (from a lecture's link) is not replaced.
       if (round !== null) return;
-      setOptions({ count: input.count, lectureId: input.lecture_id ?? null, answerType: null });
+      setOptions({
+        count: input.count,
+        lectureId: input.lecture_id ?? null,
+        answerType: null,
+        questionIds: result?.question_ids ?? null,
+      });
       setRound(Date.now());
     },
   });
+  /** Leave the open round; the next one is not limited to generated questions. @param next Its number. */
+  const changeRound = (next: number | null) => {
+    setOptions((current) => ({ ...current, questionIds: null }));
+    setRound(next);
+  };
   const hasExisting = (summary.data?.questions ?? 0) > 0;
 
   // Developer note: the link is used once and then removed from the URL, so a reload or a
@@ -122,8 +133,8 @@ export function PracticePage() {
               key={round}
               courseId={course.id}
               questions={questions}
-              onRestart={() => setRound(Date.now())}
-              onExit={() => setRound(null)}
+              onRestart={() => changeRound(Date.now())}
+              onExit={() => changeRound(null)}
             />
           )}
         </QueryState>

@@ -6,6 +6,7 @@ import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import type { SummarySection } from "../../../api/types";
 import { dirOf } from "../../../lib/text";
+import { FormulaText } from "../../FormulaText";
 import { TimestampJump } from "../TimestampJump";
 import { SummaryExampleBlock } from "./SummaryExampleBlock";
 import { SummaryFlowSteps } from "./SummaryFlowSteps";
@@ -36,23 +37,23 @@ export function SummarySectionCard({ section, number, onJump, ref }: SummarySect
           {number}
         </span>
         <h3 className="kh-sum-title" dir={dirOf(section.title)}>
-          {section.title}
+          <FormulaText>{section.title}</FormulaText>
         </h3>
         <TimestampJump seconds={section.start_sec} onJump={onJump} />
       </div>
       <p className="kh-sum-lead" dir={dirOf(section.what)}>
-        {section.what}
+        <FormulaText>{section.what}</FormulaText>
       </p>
       {section.why !== "" && (
         <p className="kh-sum-why" dir={dirOf(section.why)}>
-          <strong>{t("lectureAnalysis.why")}</strong> {section.why}
+          <strong>{t("lectureAnalysis.why")}</strong> <FormulaText>{section.why}</FormulaText>
         </p>
       )}
       {section.how.length > 0 && (
         <ul className="kh-sum-bullets kh-sum-how" aria-label={t("lectureAnalysis.how")}>
           {section.how.map((step) => (
             <li key={step} dir={dirOf(step)}>
-              {step}
+              <FormulaText>{step}</FormulaText>
             </li>
           ))}
         </ul>

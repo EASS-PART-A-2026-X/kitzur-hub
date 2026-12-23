@@ -106,6 +106,24 @@ describe("Mock exam runner", () => {
     expect(items[1]).toHaveTextContent("שאלה 2: נענו 2 מתוך 1");
   });
 
+  it("starts each question and the results from the top of the page", async () => {
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    serveMockExamAttempt(inProgressAttempt());
+    renderRoute(ATTEMPT_ROUTE);
+    await screen.findByRole("region", { name: "שאלה 1" });
+    scroll.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "השאלה הבאה" }));
+    expect(screen.getByRole("region", { name: "שאלה 2" })).toHaveFocus();
+    expect(scroll).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "הגשת המבחן" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "הגשה" }));
+    await screen.findByTestId("exam-score");
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
   it("persists draft answers in localStorage across reload and clears them on submit", async () => {
     const calls = serveMockExamAttempt(inProgressAttempt());
     const first = renderRoute(ATTEMPT_ROUTE);

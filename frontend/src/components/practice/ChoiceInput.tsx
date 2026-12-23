@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import type { PartResult } from "../../api/types";
 import { ICON_SIZE } from "../../config/constants";
 import { dirOf } from "../../lib/text";
+import { FormulaText } from "../FormulaText";
 
 interface ChoiceInputProps {
   partId: string;
@@ -74,7 +75,9 @@ export function ChoiceInput({
             onClick={() => onChoose(index)}
             classNames={{ label: "kh-wrap-label" }}
           >
-            <span dir={dirOf(option)}>{option}</span>
+            <span dir={dirOf(option)}>
+              <FormulaText>{option}</FormulaText>
+            </span>
           </Button>
         );
       })}

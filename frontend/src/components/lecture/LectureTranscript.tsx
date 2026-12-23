@@ -64,9 +64,11 @@ export function LectureTranscript({ segments, target }: LectureTranscriptProps) 
     setQuery("");
     setShown((n) => Math.max(n, target + DEEP_LINK_MARGIN));
   }, [target]);
+  // Aligned to the block's start (with the margin of .kh-linked), not its center: a block taller
+  // than a phone screen would open on its middle, with its time and first words out of view.
   useEffect(() => {
     if (target !== null && !debounced) {
-      targetRef.current?.scrollIntoView({ behavior: "instant", block: "center" });
+      targetRef.current?.scrollIntoView({ behavior: "instant", block: "start" });
     }
   }, [target, debounced]);
 
