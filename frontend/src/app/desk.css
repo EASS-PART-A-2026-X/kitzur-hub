@@ -70,6 +70,7 @@
   align-items: center;
   gap: var(--kh-space-8);
   min-inline-size: 0;
+  margin-block: var(--kh-space-4) var(--kh-space-12);
 }
 
 .kh-desk-title {
