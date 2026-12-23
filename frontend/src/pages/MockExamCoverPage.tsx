@@ -11,6 +11,7 @@ import { API_ERROR_KIND, ROUTES, SKELETON_ROWS } from "../config/constants";
 import { parseRouteId, useCurrentCourse } from "../hooks/useCourseRoute";
 import { useMockExam, useMockExams, useStartMockExam } from "../hooks/useMockExams";
 import { useNotify } from "../hooks/useNotify";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { NotFoundPage } from "./NotFoundPage";
 
 /**
@@ -39,6 +40,7 @@ function LoadedCover({ examId }: { examId: number }) {
   const exam = useMockExam(examId);
   const exams = useMockExams(course.id);
   const start = useStartMockExam(course.id);
+  usePageTitle(exam.data?.title ?? null, course.name);
   const activeAttemptId = exams.data?.find((item) => item.id === examId)?.active_attempt_id ?? null;
 
   if (activeAttemptId !== null) {
