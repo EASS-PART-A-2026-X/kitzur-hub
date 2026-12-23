@@ -1,5 +1,5 @@
-/* Lecture page: header gear, lecture timeline bar, text tabs, featured linked transcript row,
-   quote snippet popup and hero CTA. Logical properties only. */
+/* Lecture page: header gear, 28px title, text tabs, featured linked transcript row, quote snippet
+   popup and hero CTA. Logical properties only. */
 
 .kh-lecture-title-row {
   display: flex;
@@ -8,116 +8,22 @@
   min-inline-size: 0;
 }
 
-.kh-lecture-title-row h1 {
+/* Keep the lecture title at 28px on every viewport so long lecture names stay single-line on desktop. */
+.kh-title-block .kh-lecture-title-row h1 {
   min-inline-size: 0;
+  font-size: var(--kh-font-28);
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
-/* Lecture timeline bar above the tabs. Time runs left to right inside dir="ltr". */
-.kh-lbar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--kh-space-4);
-}
-
-.kh-lbar-track {
-  position: relative;
-  block-size: var(--kh-space-28);
-}
-
-.kh-lbar-rail {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-start: 50%;
-  transform: translateY(-50%);
-  block-size: var(--kh-space-12);
-  background: var(--kh-raised);
-  border-radius: var(--kh-radius);
-}
-
-.kh-lbar-topic {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  display: flex;
-  align-items: center;
-  padding: 0;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-.kh-lbar-topic-fill {
-  display: block;
-  inline-size: 100%;
-  block-size: var(--kh-space-12);
-  background: var(--kh-raised);
-  border-inline-end: var(--kh-border-2) solid var(--kh-ground);
-  border-radius: var(--kh-radius);
-  transition: background-color var(--kh-duration-fast) var(--kh-ease-out);
-}
-
-.kh-lbar-topic:last-of-type .kh-lbar-topic-fill {
-  border-inline-end: 0;
-}
-
-.kh-lbar-topic:hover .kh-lbar-topic-fill {
-  background: var(--kh-line);
-}
-
-.kh-lbar-topic:focus-visible,
-.kh-lbar-mark:focus-visible {
-  outline: var(--kh-border-2) solid var(--kh-accent);
-  outline-offset: var(--kh-space-2);
-  border-radius: var(--kh-radius);
-}
-
-.kh-lbar-mark {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  inline-size: var(--kh-space-20);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  background: none;
-  border: 0;
-  cursor: pointer;
-  transform: translateX(-50%);
-}
-
-.kh-lbar-mark-tick {
-  display: block;
-  inline-size: var(--kh-space-4);
-  block-size: var(--kh-space-18);
-  background: var(--kh-accent);
-  border-radius: var(--kh-radius);
-  transition: transform var(--kh-duration-fast) var(--kh-ease-out);
-}
-
-.kh-lbar-mark[data-grouped="true"] .kh-lbar-mark-tick {
-  inline-size: var(--kh-space-6);
-}
-
-.kh-lbar-mark:hover .kh-lbar-mark-tick {
-  transform: scaleY(1.15);
-}
-
-.kh-lbar-ends {
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--kh-font-14);
-  color: var(--kh-muted);
-}
-
-/* Single row of text tabs with a gold underline on the active mode. */
+/* Single row of text tabs with a gold underline on the active mode. No overflow clipping so the
+   full underline always renders cleanly in both light and dark schemes. */
 .kh-lecture-tabs {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: var(--kh-space-20);
   border-block-end: var(--kh-border-1) solid var(--kh-line);
-  overflow-x: auto;
 }
 
 .kh-lecture-tab {
@@ -135,10 +41,8 @@
   cursor: pointer;
   background: none;
   border: 0;
-  border-block-end: var(--kh-border-2) solid transparent;
-  transition:
-    color var(--kh-duration-fast) var(--kh-ease-out),
-    border-color var(--kh-duration-fast) var(--kh-ease-out);
+  border-block-end: var(--kh-border-3) solid transparent;
+  transition: color var(--kh-duration-fast) var(--kh-ease-out);
 }
 
 .kh-lecture-tab:hover {
@@ -255,26 +159,13 @@
   }
 }
 
-/* 44px touch targets on phones and touch screens (computed from spacing tokens). */
-@media (pointer: coarse), (max-width: 37.5em) {
+@media (pointer: coarse), (max-width: 52.5em) {
   .kh-lecture-tabs {
     gap: var(--kh-space-16);
   }
 
   .kh-lecture-tab {
-    min-block-size: calc(var(--kh-space-40) + var(--kh-space-4));
-  }
-
-  .kh-lbar-track {
-    block-size: calc(var(--kh-space-40) + var(--kh-space-4));
-  }
-
-  .kh-lbar-mark {
-    inline-size: calc(var(--kh-space-40) + var(--kh-space-4));
-  }
-
-  .kh-lbar-menu-item {
-    min-block-size: calc(var(--kh-space-40) + var(--kh-space-4));
+    min-block-size: var(--kh-touch-min);
   }
 }
 
@@ -283,13 +174,7 @@
     animation: none;
   }
 
-  .kh-lecture-tab,
-  .kh-lbar-topic-fill,
-  .kh-lbar-mark-tick {
+  .kh-lecture-tab {
     transition: none;
-  }
-
-  .kh-lbar-mark:hover .kh-lbar-mark-tick {
-    transform: none;
   }
 }

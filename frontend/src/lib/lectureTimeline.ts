@@ -135,18 +135,14 @@ export function buildLectureTimeline(
 
   const topics: TimelineTopic[] = indexed.map(({ section, sectionNumber }, index) => {
     const startSec = Math.max(0, section.start_sec);
-    const nextStart =
-      index < indexed.length - 1
-        ? Math.max(startSec, indexed[index + 1].section.start_sec)
-        : endSec;
+    const isLast = index === indexed.length - 1;
+    const nextStart = isLast ? endSec : Math.max(startSec, indexed[index + 1].section.start_sec);
     const startPct = clamp((startSec / endSec) * PERCENT, 0, TRACK_END_PCT);
-    const rawWidth = clamp(
-      ((nextStart - startSec) / endSec) * PERCENT,
-      0,
-      TRACK_END_PCT - startPct,
-    );
-    const widthPct =
-      rawWidth > 0 ? rawWidth : Math.min(MIN_TOPIC_WIDTH_PCT, TRACK_END_PCT - startPct);
+    const remainingPct = Math.max(0, TRACK_END_PCT - startPct);
+    const rawWidth = isLast
+      ? remainingPct
+      : clamp(((nextStart - startSec) / endSec) * PERCENT, 0, remainingPct);
+    const widthPct = rawWidth > 0 ? rawWidth : Math.min(MIN_TOPIC_WIDTH_PCT, remainingPct);
     return {
       sectionNumber,
       title: section.title,

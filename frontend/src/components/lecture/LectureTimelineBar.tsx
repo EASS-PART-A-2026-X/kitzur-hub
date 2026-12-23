@@ -57,13 +57,15 @@ export function LectureTimelineBar({
     <section className="kh-lbar" aria-label={t("lectureAnalysis.timeline.label")}>
       <div className="kh-lbar-track" dir="ltr">
         <span className="kh-lbar-rail" aria-hidden />
-        {timeline.topics.map((topic) => {
+        {timeline.topics.map((topic, index) => {
           const time = formatClock(topic.startSec);
+          const isLast = index === timeline.topics.length - 1;
           return (
             <UnstyledButton
               key={topic.sectionNumber}
               type="button"
               className="kh-lbar-topic"
+              data-last={isLast || undefined}
               ms={`${topic.startPct}%`}
               w={`${topic.widthPct}%`}
               aria-label={t("lectureAnalysis.timeline.topicLabel", { title: topic.title, time })}

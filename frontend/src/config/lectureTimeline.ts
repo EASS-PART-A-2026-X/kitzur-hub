@@ -2,8 +2,8 @@
  * Constants of the lecture timeline bar (kept apart from constants.ts, which is at its size limit).
  */
 
-/** Media query where timeline marks need 44px touch targets and wider grouping gaps. */
-export const TIMELINE_TOUCH_QUERY = "(pointer: coarse), (max-width: 37.5em)";
+/** Media query where timeline marks need 44px touch targets and wider grouping gaps. Mirrors theme-shell.css. */
+export const TIMELINE_TOUCH_QUERY = "(pointer: coarse), (max-width: 52.5em)";
 
 /**
  * Minimum percentage gap between two gold mark buttons on desktop, matching a 20px hit target on
