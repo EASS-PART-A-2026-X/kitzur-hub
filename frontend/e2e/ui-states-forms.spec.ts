@@ -95,7 +95,10 @@ test("Escape on a filled task form asks before discarding, and keeps the text", 
   await form.getByLabel(/כותרת/).fill("טיוטה");
   await page.keyboard.press("Escape");
   const discard = page.getByRole("dialog", { name: "לסגור בלי לשמור?" });
-  await discard.getByRole("button", { name: "המשך עריכה" }).click();
+  const keepEditing = discard.getByRole("button", { name: "המשך עריכה" });
+  // A question that closes on the same key press fades out without ever taking the focus.
+  await expect(keepEditing).toBeFocused();
+  await keepEditing.click();
   await expect(discard).toHaveCount(0);
   await expect(form.getByLabel(/כותרת/)).toHaveValue("טיוטה");
 });
