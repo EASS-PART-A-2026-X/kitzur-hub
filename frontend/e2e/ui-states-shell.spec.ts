@@ -179,8 +179,12 @@ test("dashboard next-step and calendar agenda cards use uniform hairline borders
     data: { title: "משימת היום", due_at: todayLocal },
   });
   await page.setViewportSize(DESKTOP);
-  await page.goto(`/courses/${id}`);
-  for (const selector of [".kh-next", ".kh-cal-item"]) {
+  // The next step sits on the Desk; the calendar agenda only on the Control Center.
+  for (const [path, selector] of [
+    [`/courses/${id}`, ".kh-next"],
+    ["/", ".kh-cal-item"],
+  ]) {
+    await page.goto(path);
     const card = page.locator(selector).first();
     await expect(card).toBeVisible();
     const widths = await card.evaluate((el) => {
