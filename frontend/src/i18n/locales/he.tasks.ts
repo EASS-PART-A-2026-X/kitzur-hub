@@ -9,6 +9,8 @@ const tasks = {
   showAll: "הצגת כל המשימות",
   listLabel: "רשימת המשימות",
   actions: "פעולות: {{title}}",
+  markDone: "סימון כבוצע: {{title}}",
+  markOpen: "פתיחה מחדש: {{title}}",
   addToCalendar: "הוספה ליומן: {{title}}",
   googleCalendar: "Google Calendar",
   downloadIcs: "הורדת קובץ יומן (ics)",

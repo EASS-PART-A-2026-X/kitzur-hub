@@ -62,6 +62,9 @@ export function MaterialsPage() {
         key={course.id}
         onUpload={(items) => void queue.add(items)}
         onTooLarge={(names) => queue.reject(names, new ApiError(API_ERROR_KIND.TOO_LARGE, null))}
+        onUnsupported={(names) =>
+          queue.reject(names, new ApiError(API_ERROR_KIND.UNSUPPORTED, null))
+        }
       />
       <UploadResults
         rows={queue.rows}
@@ -69,11 +72,13 @@ export function MaterialsPage() {
         describeSuccess={(material) =>
           material.page_count
             ? t("materials.extractedFromPages", {
-                count: material.char_count,
-                pages: material.page_count,
+                extracted: t("materials.extracted", { count: material.char_count }),
+                pages: t("forms.materials.fromPages", { count: material.page_count }),
               })
             : t("materials.extracted", { count: material.char_count })
         }
+        onRetry={(key) => void queue.retry(key)}
+        onRetryFailed={() => void queue.retryFailed()}
         onClear={queue.clearFinished}
       />
       <QueryState query={materials} empty={t("materials.empty")}>

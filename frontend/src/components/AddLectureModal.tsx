@@ -2,14 +2,17 @@
  * "Add lecture" dialog: YouTube link, transcript drop zone and per-item upload results.
  */
 import { Anchor, Modal, Stack } from "@mantine/core";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ApiError } from "../api/errors";
 import type { Lecture } from "../api/types";
 import { API_ERROR_KIND, ROUTES, TRANSCRIPT_EXTENSIONS, UPLOAD_STATUS } from "../config/constants";
 import { useImportLecture, useImportLectureLink } from "../hooks/useLectures";
+import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { fileName, type UploadRow, useUploadQueue } from "../hooks/useUploadQueue";
 import { isRecord } from "../lib/guards";
+import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { FileDropZone } from "./FileDropZone";
 import { LectureLinkForm } from "./LectureLinkForm";
 import { UploadResults } from "./UploadResults";
@@ -41,6 +44,7 @@ interface AddLectureModalProps {
  */
 export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalProps) {
   const { t } = useTranslation();
+  const [linkDirty, setLinkDirty] = useState(false);
   const importFile = useImportLecture(courseId).mutateAsync;
   const importLink = useImportLectureLink(courseId).mutateAsync;
   const queue = useUploadQueue(
@@ -48,6 +52,12 @@ export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalPr
       typeof source === "string" ? importLink(source) : importFile(source),
     sourceName,
   );
+
+  useEffect(() => {
+    if (!opened) setLinkDirty(false);
+  }, [opened]);
+
+  const unsaved = useUnsavedChanges(linkDirty, onClose, opened);
 
   /**
    * Where an upload row should link: the new lecture, or the existing one on a 409.
@@ -66,27 +76,49 @@ export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalPr
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t("nav.addLecture")} size="lg">
-      <Stack>
-        <LectureLinkForm onSubmit={(url) => void queue.add([url])} />
-        <FileDropZone
-          title={t("lectures.dropTitle")}
-          hint={t("lectures.dropHint", { formats: TRANSCRIPT_EXTENSIONS.join(" ") })}
-          onFiles={(files) => void queue.add(files)}
-          onTooLarge={(names) => queue.reject(names, new ApiError(API_ERROR_KIND.TOO_LARGE, null))}
-        />
-        <Anchor component={Link} to={ROUTES.zoomImport} onClick={onClose} size="sm">
-          {t("lectures.fromZoom")}
-        </Anchor>
-        <UploadResults
-          rows={queue.rows}
-          linkFor={lectureLink}
-          describeSuccess={(lecture) =>
-            t("lectures.imported", { count: lecture.segment_count, title: lecture.title })
-          }
-          onClear={queue.clearFinished}
-        />
-      </Stack>
-    </Modal>
+    <>
+      <Modal
+        opened={opened}
+        onClose={unsaved.requestClose}
+        closeOnEscape={!unsaved.confirmOpen}
+        closeOnClickOutside={!unsaved.confirmOpen}
+        title={t("nav.addLecture")}
+        size="lg"
+      >
+        <Stack>
+          <LectureLinkForm onSubmit={(url) => void queue.add([url])} onDirtyChange={setLinkDirty} />
+          <FileDropZone
+            title={t("lectures.dropTitle")}
+            hint={t("lectures.dropHint", { formats: TRANSCRIPT_EXTENSIONS.join(" ") })}
+            extensions={TRANSCRIPT_EXTENSIONS}
+            onFiles={(files) => void queue.add(files)}
+            onTooLarge={(names) =>
+              queue.reject(names, new ApiError(API_ERROR_KIND.TOO_LARGE, null))
+            }
+            onUnsupported={(names) =>
+              queue.reject(names, new ApiError(API_ERROR_KIND.UNSUPPORTED, null))
+            }
+          />
+          <Anchor component={Link} to={ROUTES.zoomImport} onClick={unsaved.closeClean} size="sm">
+            {t("lectures.fromZoom")}
+          </Anchor>
+          <UploadResults
+            rows={queue.rows}
+            linkFor={lectureLink}
+            describeSuccess={(lecture) =>
+              t("lectures.imported", { count: lecture.segment_count, title: lecture.title })
+            }
+            onRetry={(key) => void queue.retry(key)}
+            onRetryFailed={() => void queue.retryFailed()}
+            onClear={queue.clearFinished}
+          />
+        </Stack>
+      </Modal>
+      <DiscardChangesDialog
+        opened={unsaved.confirmOpen}
+        onKeepEditing={unsaved.cancelDiscard}
+        onDiscard={unsaved.confirmDiscard}
+      />
+    </>
   );
 }

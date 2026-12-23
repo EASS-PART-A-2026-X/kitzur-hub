@@ -7,6 +7,7 @@ import calendar from "./he.calendar";
 import desk from "./he.desk";
 import errors from "./he.errors";
 import exams from "./he.exams";
+import forms from "./he.forms";
 import home from "./he.home";
 import lectureAnalysis from "./he.lectureAnalysis";
 import practice from "./he.practice";
@@ -38,7 +39,7 @@ const he = {
     deleted: "הקורס נמחק.",
     deleteTitle: "מחיקת קורס",
     settingsLabel: "פעולות לקורס {{name}}",
-    deleteConfirm: 'למחוק את "{{name}}"? כל ההרצאות, המשימות והחומרים שלו יימחקו לצמיתות.',
+    deleteConfirm: 'למחוק את "{{name}}"? הפעולה תמחק לצמיתות את הקורס ואת התוכן שלו:',
     fields: {
       name: "שם הקורס",
       code: "קוד קורס",
@@ -81,7 +82,7 @@ const he = {
     upload: "העלאה",
     extracted_one: "חולץ תו אחד",
     extracted_other: "חולצו {{count}} תווים",
-    extractedFromPages: "חולצו {{count}} תווים מ-{{pages}} עמודים",
+    extractedFromPages: "{{extracted}} {{pages}}",
     empty: "עוד אין חומרי קורס. העלו סילבוס ומבחני עבר ונוכל לעבוד איתם.",
     listLabel: "חומרי הקורס שהועלו",
     kind: "סוג",
@@ -181,7 +182,7 @@ const he = {
     dropTitle: "גררו לכאן תמלולי הרצאות",
     dropHint: "קבצים נתמכים: {{formats}} (כולל ההורדה מ-Kitzur)",
     fromZoom: "יש לכם הקלטה ב-Zoom? ייבוא בלי קובץ",
-    linkLabel: "או קישור לסרטון ב-YouTube",
+    linkLabel: "קישור לסרטון ב-YouTube",
     linkPlaceholder: "https://www.youtube.com/watch?v=...",
     linkSubmit: "הוספה",
     linkHint: "התמלול נלקח מהכתוביות של הסרטון, בלי שמות דוברים.",
@@ -232,6 +233,7 @@ const he = {
   calendar,
   home,
   aiMode,
+  forms,
   notFound: {
     title: "העמוד לא נמצא",
     back: "חזרה לדף הבית",

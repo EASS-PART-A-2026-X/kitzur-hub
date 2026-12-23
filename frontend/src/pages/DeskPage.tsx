@@ -6,7 +6,7 @@ import { useDisclosure } from "@mantine/hooks";
 import { IconBook, IconPencil, IconSettings, IconTrash } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
-import { ConfirmDialog } from "../components/ConfirmDialog";
+import { CourseDeleteDialog } from "../components/CourseDeleteDialog";
 import { CourseFormModal } from "../components/CourseFormModal";
 import { DeskDeadlines } from "../components/DeskDeadlines";
 import { DeskLectures } from "../components/DeskLectures";
@@ -145,10 +145,9 @@ export function DeskPage() {
       </div>
 
       <CourseFormModal opened={editing} onClose={edit.close} course={course} />
-      <ConfirmDialog
+      <CourseDeleteDialog
+        course={course}
         opened={confirming}
-        title={t("courses.deleteTitle")}
-        message={t("courses.deleteConfirm", { name: course.name })}
         loading={remove.isPending}
         onConfirm={deleteCourse}
         onClose={confirm.close}

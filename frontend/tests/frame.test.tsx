@@ -333,6 +333,7 @@ describe("Desk course actions", () => {
     );
     await userEvent.click(await screen.findByRole("menuitem", { name: "מחיקה" }));
     const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText(new RegExp(COURSE.code)), COURSE.code);
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
     expect(
       await screen.findByRole("heading", { level: 1, name: "הקורסים שלי" }),

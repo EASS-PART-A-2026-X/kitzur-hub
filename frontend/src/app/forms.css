@@ -1,0 +1,64 @@
+/* Forms, task completion checkbox, date preview, upload retry actions and course delete list. */
+
+.kh-task-row-main {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kh-space-12);
+  min-inline-size: 0;
+}
+
+.kh-task-check {
+  padding-block-start: var(--kh-space-2);
+  flex-shrink: 0;
+}
+
+.kh-date-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--kh-space-6) var(--kh-space-12);
+}
+
+.kh-date-input {
+  flex: 1 1 var(--kh-field-min);
+  min-inline-size: 0;
+}
+
+.kh-date-preview {
+  font-size: var(--kh-font-14);
+  padding-block-end: var(--kh-space-8);
+}
+
+.kh-delete-loss-list {
+  margin-block: var(--kh-space-12) 0;
+  margin-inline: 0;
+  padding-inline-start: var(--kh-space-20);
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-4);
+  font-size: var(--kh-font-14);
+}
+
+.kh-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kh-space-16);
+}
+
+@media (pointer: coarse), (max-width: 37.5em) {
+  .kh-task-check {
+    padding-block-start: 0;
+    min-inline-size: var(--kh-touch-min);
+    min-block-size: var(--kh-touch-min);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .kh-upload-actions .kh-text-action {
+    min-block-size: var(--kh-touch-min);
+    display: inline-flex;
+    align-items: center;
+  }
+}

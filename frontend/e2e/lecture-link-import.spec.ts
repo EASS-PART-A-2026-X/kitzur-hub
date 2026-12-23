@@ -40,7 +40,7 @@ async function pasteLink(page: Page, link = LINK) {
     .click();
   await page.getByRole("button", { name: "הוספת הרצאה" }).first().click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("או קישור לסרטון ב-YouTube").fill(link);
+  await dialog.getByLabel("קישור לסרטון ב-YouTube").fill(link);
   await dialog.getByRole("button", { name: "הוספה" }).click();
   return dialog;
 }
@@ -68,7 +68,7 @@ test("a pasted YouTube link becomes a lecture with a link to open it", async ({ 
     "href",
     /\/lectures\/9999/,
   );
-  await expect(dialog.getByLabel("או קישור לסרטון ב-YouTube")).toHaveValue("");
+  await expect(dialog.getByLabel("קישור לסרטון ב-YouTube")).toHaveValue("");
 });
 
 test("a link that is not a YouTube video says so, from the real backend", async ({ page }) => {
