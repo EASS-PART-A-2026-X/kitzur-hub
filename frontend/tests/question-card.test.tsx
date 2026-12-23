@@ -194,14 +194,14 @@ describe("QuestionCard origin and rewatch", () => {
 
   it("hides the rewatch link until the answer is checked", () => {
     renderRich(null, null, GROUNDED_Q);
-    expect(screen.queryByRole("link", { name: "צפייה בהרצאה ב-12:34" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "לקטע בתמלול ב-12:34" })).toBeNull();
     expect(screen.queryByText("ולכן זמן הריצה הוא O(nW)")).toBeNull();
   });
 
   it("links a checked part to its lecture moment, with the lecturer's words", () => {
     renderRich(RICH_RESULT, null, GROUNDED_Q);
     const part = screen.getByRole("region", { name: "סעיף א" });
-    const link = within(part).getByRole("link", { name: "צפייה בהרצאה ב-12:34" });
+    const link = within(part).getByRole("link", { name: "לקטע בתמלול ב-12:34" });
     expect(link).toHaveAttribute("href", "/courses/1/lectures/5?seg=10");
     expect(link).toHaveAttribute("dir", "ltr");
     expect(link).toHaveTextContent("▶ 12:34");

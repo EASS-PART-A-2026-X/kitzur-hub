@@ -29,6 +29,8 @@ import { StimulusView } from "./StimulusView";
 
 interface QuestionCardProps {
   question: PracticeQuestion;
+  /** Controlled drafts owned by PracticeSession, or undefined for standalone usage. */
+  drafts?: Record<string, PartDraft>;
   /** The graded attempt once checked, or null before. */
   result: AttemptResult | null;
   /** True while the answers are being sent. */
@@ -37,32 +39,39 @@ interface QuestionCardProps {
   savingTicks: boolean;
   /** The part the server could not grade and why, or null. */
   problem: GradingProblem | null;
-  onSubmit: (answers: PartAnswer[]) => void;
-  onSaveTicks: (ticks: RubricAnswer[]) => void;
+  /** Controlled draft updater when PracticeSession owns the bottom action bar. */
+  onDraft?: (partId: string, change: Partial<PartDraft>) => void;
+  /** Inline submit handler; omit when PracticeActionBar owns Check. */
+  onSubmit?: (answers: PartAnswer[]) => void;
+  /** Inline rubric save handler; omit when PracticeActionBar owns Save Rubric. */
+  onSaveTicks?: (ticks: RubricAnswer[]) => void;
   /** Called on every edit, so a stale grading error is cleared. */
   onEdit: () => void;
 }
 
 /**
- * Render the question, keep the student's drafts per part, send them on "check", then let the
- * student tick and save the rubric of each rubric part.
+ * Render the question, its stimuli and parts, and its score once graded. When rendered inside a
+ * session, Check and Save Rubric live in the fixed bottom bar instead of inline buttons.
  *
- * @param props The question, its result, the grading problem and the handlers.
+ * @param props The question, optional controlled drafts, result, problem and handlers.
  * @returns The question block.
  */
 export function QuestionCard({
   question,
+  drafts,
   result,
   sending,
   savingTicks,
   problem,
+  onDraft,
   onSubmit,
   onSaveTicks,
   onEdit,
 }: QuestionCardProps) {
   const { t } = useTranslation();
-  const [drafts, setDrafts] = useState<Record<string, PartDraft>>({});
-  const answers = collectAnswers(question.parts, drafts);
+  const [localDrafts, setLocalDrafts] = useState<Record<string, PartDraft>>({});
+  const activeDrafts = drafts ?? localDrafts;
+  const answers = collectAnswers(question.parts, activeDrafts);
   const rubrics = rubricParts(question.parts);
   const results: Record<string, PartResult> | null = result
     ? Object.fromEntries(result.part_results.map((part) => [part.part_id, part]))
@@ -77,7 +86,11 @@ export function QuestionCard({
    */
   const updateDraft = (partId: string, change: Partial<PartDraft>) => {
     onEdit();
-    setDrafts((all) => ({ ...all, [partId]: { ...(all[partId] ?? EMPTY_DRAFT), ...change } }));
+    if (onDraft) {
+      onDraft(partId, change);
+      return;
+    }
+    setLocalDrafts((all) => ({ ...all, [partId]: { ...(all[partId] ?? EMPTY_DRAFT), ...change } }));
   };
 
   return (
@@ -117,7 +130,7 @@ export function QuestionCard({
         <PartCard
           key={part.id}
           part={part}
-          drafts={drafts}
+          drafts={activeDrafts}
           results={results}
           problem={problem}
           disabled={result !== null || sending}
@@ -126,11 +139,11 @@ export function QuestionCard({
           rewatchCourseId={question.course_id}
         />
       ))}
-      {result && !ticksSaved && (
+      {result && !ticksSaved && onSaveTicks && (
         <Button
           className="kh-self-start"
           loading={savingTicks}
-          onClick={() => onSaveTicks(collectTicks(question.parts, drafts))}
+          onClick={() => onSaveTicks(collectTicks(question.parts, activeDrafts))}
         >
           {t("practice.saveRubric")}
         </Button>
@@ -143,15 +156,17 @@ export function QuestionCard({
           })}
         </Text>
       ) : (
-        <Button
-          className="kh-self-start"
-          // A question of rubric parts only is submitted empty: that opens its model solutions.
-          disabled={answers.length === 0 && rubrics.length === 0}
-          loading={sending}
-          onClick={() => onSubmit(answers)}
-        >
-          {t("practice.check")}
-        </Button>
+        onSubmit && (
+          <Button
+            className="kh-self-start"
+            // A question of rubric parts only is submitted empty: that opens its model solutions.
+            disabled={answers.length === 0 && rubrics.length === 0}
+            loading={sending}
+            onClick={() => onSubmit(answers)}
+          >
+            {t("practice.check")}
+          </Button>
+        )
       )}
     </Stack>
   );

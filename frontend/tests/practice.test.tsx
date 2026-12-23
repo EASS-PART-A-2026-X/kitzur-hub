@@ -175,7 +175,7 @@ describe("Practice page", () => {
     await userEvent.click(screen.getByRole("button", { name: "סיכום" }));
 
     expect(await screen.findByText("עניתם נכון על 1 מתוך 2.")).toBeInTheDocument();
-    expect(screen.getByText("סך הכול 1 מתוך 2 נקודות.")).toBeInTheDocument();
+    expect(screen.queryByText(/סך הכול/)).toBeNull();
     expect(sent).toEqual([
       { answers: [{ answer_type: "choice", part_id: "1", chosen_index: 0 }] },
       { answers: [] },
@@ -214,7 +214,7 @@ describe("Practice page", () => {
     await openSetup();
     await userEvent.click(await screen.findByRole("combobox", { name: "הרצאה" }));
     await userEvent.click(await screen.findByRole("option", { name: LECTURE.title }));
-    await userEvent.click(screen.getByText("הוכחה ומחוון"));
+    await userEvent.click(screen.getByText("שאלה פתוחה"));
     await userEvent.click(within(screen.getByRole("main")).getByText("5"));
     await userEvent.click(screen.getByRole("button", { name: "התחלת תרגול" }));
     await waitFor(() => expect(seen.query).toBe("?count=5&lecture_id=5&answer_type=rubric"));
@@ -224,7 +224,7 @@ describe("Practice page", () => {
     servePractice([]);
     renderRoute("/courses/1/practice");
     await openSetup();
-    for (const label of ["הכל", "בחירה", "תוצאה סופית", "הוכחה ומחוון"]) {
+    for (const label of ["הכל", "בחירה", "תוצאה סופית", "שאלה פתוחה"]) {
       expect(await screen.findByText(label)).toBeInTheDocument();
     }
   });

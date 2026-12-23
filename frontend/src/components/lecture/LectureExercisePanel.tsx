@@ -10,6 +10,7 @@ import { type PracticeOptions, usePracticeSession } from "../../hooks/usePractic
 import { ExerciseBuilder } from "../practice/ExerciseBuilder";
 import { ExerciseGeneratingView } from "../practice/ExerciseGeneratingView";
 import { PracticeSession } from "../practice/PracticeSession";
+import { nextRoundId } from "../practice/practiceSessionHelpers";
 import { QueryState } from "../QueryState";
 
 /** Enough questions to cover one lecture's bank in a single sitting. */
@@ -53,7 +54,7 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
    */
   const nextRound = (only: number[] | null = null) => {
     setQuestionIds(only);
-    setRound(Date.now());
+    setRound((current) => nextRoundId(current));
   };
   const gen = useGeneratePractice({
     courseId,
@@ -95,6 +96,7 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
               key={round}
               courseId={courseId}
               questions={questions}
+              onRetryMissed={(ids) => nextRound(ids)}
               onRestart={() => nextRound()}
               onExit={() => nextRound()}
             />
