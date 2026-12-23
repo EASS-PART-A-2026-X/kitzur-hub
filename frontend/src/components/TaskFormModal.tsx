@@ -8,10 +8,14 @@ import { useTranslation } from "react-i18next";
 import { FieldLimits, TASK_KIND, TASK_STATUS, TaskStatusValues } from "../api/generated";
 import type { Task, TaskCreate, TaskKind, TaskStatus } from "../api/types";
 import { TASK_KINDS } from "../config/constants";
+import { DATE_INPUT_TYPE } from "../config/forms";
 import { useNotify } from "../hooks/useNotify";
 import { useServerErrors } from "../hooks/useServerErrors";
 import { useCreateTask, useUpdateTask } from "../hooks/useTasks";
+import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { fromInput, toDateTimeInput } from "../lib/dates";
+import { DateField } from "./DateField";
+import { DiscardChangesDialog } from "./DiscardChangesDialog";
 
 interface TaskFormModalProps {
   courseId: number;
@@ -65,8 +69,15 @@ export function TaskFormModal({ courseId, opened, onClose, task }: TaskFormModal
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only reset on open
   useEffect(() => {
-    if (opened) form.setValues(toValues(task));
+    if (!opened) return;
+    const values = toValues(task);
+    form.setInitialValues(values);
+    form.setValues(values);
+    form.resetDirty(values);
+    form.clearErrors();
   }, [opened]);
+
+  const unsaved = useUnsavedChanges(form.isDirty(), onClose, opened);
 
   /** Send the form to the server and close on success. */
   const submit = (values: TaskFormValues) => {
@@ -80,7 +91,7 @@ export function TaskFormModal({ courseId, opened, onClose, task }: TaskFormModal
     const handlers = {
       onSuccess: () => {
         notify.success(t(task ? "tasks.saved" : "tasks.created"));
-        onClose();
+        unsaved.closeClean();
       },
       onError: (error: unknown) => applyServerErrors(form, error),
     };
@@ -89,34 +100,41 @@ export function TaskFormModal({ courseId, opened, onClose, task }: TaskFormModal
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t(task ? "tasks.edit" : "tasks.new")} centered>
-      <form onSubmit={form.onSubmit(submit)} noValidate>
-        <Stack>
-          <TextInput
-            label={t("tasks.fields.title")}
-            required
-            maxLength={FieldLimits.TaskCreate.title}
-            dir="auto"
-            data-autofocus
-            {...form.getInputProps("title")}
-          />
-          <Group grow>
-            <Select
-              label={t("tasks.fields.kind")}
-              data={TASK_KINDS.map((kind) => ({ value: kind, label: t(`tasks.kinds.${kind}`) }))}
-              allowDeselect={false}
-              {...form.getInputProps("kind")}
-            />
-            <Select
-              label={t("tasks.fields.status")}
-              data={TaskStatusValues.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) }))}
-              allowDeselect={false}
-              {...form.getInputProps("status")}
-            />
-          </Group>
-          <Group grow>
+    <>
+      <Modal
+        opened={opened}
+        onClose={unsaved.requestClose}
+        closeOnEscape={!unsaved.confirmOpen}
+        closeOnClickOutside={!unsaved.confirmOpen}
+        title={t(task ? "tasks.edit" : "tasks.new")}
+        centered
+      >
+        <form onSubmit={form.onSubmit(submit)} noValidate>
+          <Stack>
             <TextInput
-              type="datetime-local"
+              label={t("tasks.fields.title")}
+              required
+              maxLength={FieldLimits.TaskCreate.title}
+              dir="auto"
+              data-autofocus
+              {...form.getInputProps("title")}
+            />
+            <Group grow>
+              <Select
+                label={t("tasks.fields.kind")}
+                data={TASK_KINDS.map((kind) => ({ value: kind, label: t(`tasks.kinds.${kind}`) }))}
+                allowDeselect={false}
+                {...form.getInputProps("kind")}
+              />
+              <Select
+                label={t("tasks.fields.status")}
+                data={TaskStatusValues.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) }))}
+                allowDeselect={false}
+                {...form.getInputProps("status")}
+              />
+            </Group>
+            <DateField
+              type={DATE_INPUT_TYPE.DATETIME_LOCAL}
               label={t("tasks.fields.dueAt")}
               {...form.getInputProps("due_at")}
             />
@@ -127,17 +145,22 @@ export function TaskFormModal({ courseId, opened, onClose, task }: TaskFormModal
               allowDecimal={false}
               {...form.getInputProps("weight_pct")}
             />
-          </Group>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={onClose}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" loading={create.isPending || update.isPending}>
-              {t(task ? "common.save" : "common.create")}
-            </Button>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
+            <Group justify="flex-end">
+              <Button variant="default" onClick={unsaved.requestClose}>
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" loading={create.isPending || update.isPending}>
+                {t(task ? "common.save" : "common.create")}
+              </Button>
+            </Group>
+          </Stack>
+        </form>
+      </Modal>
+      <DiscardChangesDialog
+        opened={unsaved.confirmOpen}
+        onKeepEditing={unsaved.cancelDiscard}
+        onDiscard={unsaved.confirmDiscard}
+      />
+    </>
   );
 }

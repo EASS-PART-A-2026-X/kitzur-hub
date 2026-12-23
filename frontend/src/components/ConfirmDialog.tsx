@@ -11,6 +11,8 @@ interface ConfirmDialogProps {
   message: string;
   /** Shows a spinner on the confirm button while the action runs. */
   loading?: boolean;
+  /** The cancel button's text; "cancel" when not given. */
+  cancelLabel?: string;
   /** The confirm button's text; "delete" when not given. */
   confirmLabel?: string;
   onConfirm: () => void;
@@ -29,6 +31,7 @@ export function ConfirmDialog({
   title,
   message,
   loading = false,
+  cancelLabel,
   confirmLabel,
   onConfirm,
   onClose,
@@ -39,7 +42,7 @@ export function ConfirmDialog({
       <Text dir={dirOf(message)}>{message}</Text>
       <Group justify="flex-end" mt="lg">
         <Button variant="default" onClick={onClose} data-autofocus>
-          {t("common.cancel")}
+          {cancelLabel ?? t("common.cancel")}
         </Button>
         <Button
           variant="default"

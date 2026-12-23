@@ -1,7 +1,7 @@
 /**
  * One task row in the task table, with inline status change; edit and delete sit in a row menu.
  */
-import { ActionIcon, Menu, Select, Text } from "@mantine/core";
+import { ActionIcon, Checkbox, Menu, Select, Text } from "@mantine/core";
 import { IconPencil, IconSettings, IconTrash } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -51,38 +51,47 @@ export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }
       : null;
   return (
     <li className={done ? "kh-row-done" : undefined}>
-      <div>
-        <div className="kh-row-title-line">
-          <div className="kh-row-title" dir={dirOf(task.title)}>
-            {task.title}
+      <div className="kh-task-row-main">
+        <Checkbox
+          className="kh-task-check"
+          checked={done}
+          disabled={busy}
+          aria-label={t(done ? "tasks.markOpen" : "tasks.markDone", { title: task.title })}
+          onChange={() => onStatusChange(done ? TASK_STATUS.TODO : TASK_STATUS.DONE)}
+        />
+        <div className="kh-shrink">
+          <div className="kh-row-title-line">
+            <div className="kh-row-title" dir={dirOf(task.title)}>
+              {task.title}
+            </div>
+            {fromLecture && <span className="kh-tag">{t("tasks.fromLecture")}</span>}
           </div>
-          {fromLecture && <span className="kh-tag">{t("tasks.fromLecture")}</span>}
-        </div>
-        <div className="kh-row-meta">
-          <span>{t(`tasks.kinds.${task.kind}`)}</span>
-          <span className="kh-figures">
-            {task.due_at ? formatLocal(task.due_at, i18n.language) : t("tasks.noDueDate")}
-          </span>
-          {task.due_at && <DaysLeftBadge dueAt={task.due_at} done={done} />}
-          {task.weight_pct != null && (
-            <span className="kh-figures">{t("tasks.weight", { weight: task.weight_pct })}</span>
+          <div className="kh-row-meta">
+            <span>{t(`tasks.kinds.${task.kind}`)}</span>
+            <span className="kh-figures">
+              {task.due_at ? formatLocal(task.due_at, i18n.language) : t("tasks.noDueDate")}
+            </span>
+            {task.due_at && <DaysLeftBadge dueAt={task.due_at} done={done} />}
+            {task.weight_pct != null && (
+              <span className="kh-figures">{t("tasks.weight", { weight: task.weight_pct })}</span>
+            )}
+            {lectureTime && task.lecture_id != null && task.segment_index != null && (
+              <Link
+                className="kh-text-action kh-ts"
+                dir="ltr"
+                aria-label={t("tasks.jumpLabel", { time: lectureTime })}
+                to={ROUTES.lectureSegment(task.course_id, task.lecture_id, task.segment_index)}
+              >
+                {t("tasks.jump", { time: lectureTime })}
+              </Link>
+            )}
+          </div>
+          {fromLecture && task.quote && (
+            <Text size="xs" className="kh-la-quote" dir={dirOf(task.quote)}>
+              {task.quote}
+            </Text>
           )}
-          {lectureTime && task.lecture_id != null && task.segment_index != null && (
-            <Link
-              className="kh-cite-time kh-figures"
-              dir="ltr"
-              aria-label={t("tasks.jumpLabel", { time: lectureTime })}
-              to={ROUTES.lectureSegment(task.course_id, task.lecture_id, task.segment_index)}
-            >
-              {t("tasks.jump", { time: lectureTime })}
-            </Link>
-          )}
         </div>
-        {fromLecture && task.quote && (
-          <Text size="xs" className="kh-la-quote" dir={dirOf(task.quote)}>
-            {task.quote}
-          </Text>
-        )}
       </div>
       <div className="kh-row-actions">
         <Select

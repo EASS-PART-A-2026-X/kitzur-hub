@@ -135,7 +135,8 @@ describe("Lectures page", () => {
     );
     renderRoute(ROUTES.lectures(1));
     const dialog = await openAddDialog();
-    await userEvent.upload(fileInput(dialog), [
+    const user = userEvent.setup({ applyAccept: false });
+    await user.upload(fileInput(dialog), [
       new File(["x"], "a.md", { type: "text/plain" }),
       new File(["%PDF"], "slides.pdf", { type: "text/plain" }),
     ]);
