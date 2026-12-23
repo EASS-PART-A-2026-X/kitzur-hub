@@ -52,7 +52,7 @@
 
 .kh-builder-option:hover,
 .kh-builder-count:hover {
-  border-color: var(--kh-accent);
+  border-color: var(--kh-muted);
 }
 
 .kh-builder-option:focus-visible,

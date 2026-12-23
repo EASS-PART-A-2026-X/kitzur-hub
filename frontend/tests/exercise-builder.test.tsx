@@ -133,7 +133,7 @@ describe("ExerciseBuilder in a lecture", () => {
       />,
     );
     expect(screen.queryByRole("textbox", { name: "מאיזו הרצאה ליצור תרגול?" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "הוכחה ומחוון" }));
+    await userEvent.click(screen.getByRole("button", { name: "שאלה פתוחה" }));
     await userEvent.click(screen.getByRole("button", { name: "10" }));
     await userEvent.click(screen.getByRole("button", { name: "יצירה!" }));
     expect(onGenerate).toHaveBeenCalledWith({

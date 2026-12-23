@@ -72,7 +72,7 @@ export function usePracticeSession(
           params: {
             path: { course_id: courseId },
             query: {
-              count: options.count,
+              count: options.questionIds?.length ? options.questionIds.length : options.count,
               ...(options.lectureId ? { lecture_id: options.lectureId } : {}),
               ...(options.answerType ? { answer_type: options.answerType } : {}),
               ...(options.questionIds ? { question_id: options.questionIds } : {}),

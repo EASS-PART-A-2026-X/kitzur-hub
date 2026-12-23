@@ -176,6 +176,15 @@
   font-family: var(--kh-font-mono);
 }
 
+.kh-final-graded {
+  color: var(--kh-text);
+  font-size: var(--kh-font-16);
+}
+
+.kh-final-value {
+  unicode-bidi: isolate;
+}
+
 .kh-rubric-item {
   display: inline-flex;
   flex-wrap: wrap;

@@ -248,7 +248,7 @@ test("a lecture choice card renders in flashcard UI without exam points chrome",
   const firstOption = card.locator(".kh-fc-option").first();
   await firstOption.click();
   await expect(firstOption).toHaveAttribute("data-state", "picked");
-  await card.getByRole("button", { name: "בדיקה" }).click();
+  await page.getByRole("button", { name: "בדיקה" }).click();
   await expect(card.locator(".kh-flashcard-feedback")).toBeVisible();
   await expect(card.getByText(/קיבלתם .* מתוך .* נקודות/)).toHaveCount(0);
 
