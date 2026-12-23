@@ -93,7 +93,17 @@ describe("Mock exam results", () => {
     expect(within(topics).getByText("תכנון דינמי")).toHaveAttribute("dir", "rtl");
     expect(within(topics).getByText("50 מתוך 50")).toBeInTheDocument();
     expect(within(topics).getByText("Dynamic Programming Proofs")).toHaveAttribute("dir", "ltr");
-    expect(within(topics).getByText("30 מתוך 55")).toBeInTheDocument();
+    // Ungraded topic must not present open points as lost (30 of 55); it shows points so far and waiting count.
+    expect(within(topics).queryByText("30 מתוך 55")).toBeNull();
+    expect(within(topics).getByText("30 נק׳ בינתיים")).toBeInTheDocument();
+    expect(within(topics).getByText("ממתין סעיף אחד לסימון")).toBeInTheDocument();
+
+    // No real gaps yet while q2c is ungraded -> study-next shows only the pending update note.
+    const studyNext = screen.getByRole("region", { name: "מה לתרגל עכשיו" });
+    expect(
+      within(studyNext).getByText("הרשימה תתעדכן לאחר סימון סעיפי המחוון."),
+    ).toBeInTheDocument();
+    expect(within(studyNext).queryAllByRole("listitem")).toHaveLength(0);
   });
 
   it("shows final score and raw earned note when all parts are graded and earned exceeds cap", async () => {
@@ -106,10 +116,10 @@ describe("Mock exam results", () => {
     expect(within(hero).getByText("צברתם 105 נק׳, יותר מהתקרה")).toBeInTheDocument();
   });
 
-  it("shows up to three biggest topic gaps under what to study next with lecture moment and practice link", async () => {
-    const base = submittedAttempt();
+  it("shows up to three biggest really-lost topic gaps with pending note when other parts still wait", async () => {
+    const gradedBase = fullyGradedAttempt();
     serveMockExamAttempt({
-      ...base,
+      ...gradedBase,
       topic_scores: [
         { topic: "תכנון דינמי", earned_points: 50, max_points: 50 },
         { topic: "Small Gap", earned_points: 19, max_points: 20 },
@@ -121,6 +131,7 @@ describe("Mock exam results", () => {
     renderRoute(ATTEMPT_ROUTE);
 
     const studyNext = await screen.findByRole("region", { name: "מה לתרגל עכשיו" });
+    expect(within(studyNext).queryByText("הרשימה תתעדכן לאחר סימון סעיפי המחוון.")).toBeNull();
     const rows = within(studyNext).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent("Graphs");
@@ -137,6 +148,29 @@ describe("Mock exam results", () => {
     );
     expect(rows[2]).toHaveTextContent("Greedy");
     expect(within(studyNext).queryByText("Small Gap")).toBeNull();
+  });
+
+  it("shows both real gaps and the pending update line while ungraded parts remain", async () => {
+    const base = submittedAttempt();
+    serveMockExamAttempt({
+      ...base,
+      topic_scores: [
+        { topic: "תכנון דינמי", earned_points: 50, max_points: 50 },
+        { topic: "Dynamic Programming Proofs", earned_points: 30, max_points: 55 },
+        { topic: "Graphs", earned_points: 10, max_points: 30 },
+      ],
+    });
+    renderRoute(ATTEMPT_ROUTE);
+
+    const studyNext = await screen.findByRole("region", { name: "מה לתרגל עכשיו" });
+    expect(
+      within(studyNext).getByText("הרשימה תתעדכן לאחר סימון סעיפי המחוון."),
+    ).toBeInTheDocument();
+    const rows = within(studyNext).getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("Graphs");
+    expect(rows[0]).toHaveTextContent("חסרות 20 נק׳");
+    expect(within(studyNext).queryByText("Dynamic Programming Proofs")).toBeNull();
   });
 
   it("patches rubric ticks on click, updates hero to final score once graded, and lets finish button grade 0-point rubric", async () => {

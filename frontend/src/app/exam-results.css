@@ -21,7 +21,8 @@
   border-radius: var(--kh-radius);
 }
 
-.kh-score-hero p {
+.kh-score-hero p,
+.kh-topic-scores p {
   margin: 0;
 }
 
