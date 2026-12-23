@@ -2,7 +2,7 @@
  * A mock exam being taken: the sticky bar, one question at a time, a draft kept in
  * localStorage, and a confirmed submit whose grading errors land on their part.
  */
-import { Button, Group, Text, Title } from "@mantine/core";
+import { Button, Group, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,15 +12,19 @@ import { useExamClock } from "../../hooks/useExamClock";
 import { useSubmitMockExam } from "../../hooks/useMockExamAttempt";
 import { useNotify } from "../../hooks/useNotify";
 import { useTopOnChange } from "../../hooks/useTopOnChange";
-import { type ExamDrafts, readExamDraft, writeExamDraft } from "../../lib/examDraft";
+import {
+  type ExamDrafts,
+  type ExamPartDraft,
+  readExamDraft,
+  writeExamDraft,
+} from "../../lib/examDraft";
 import {
   collectExamAnswers,
   isComplete,
   questionOfProblem,
   questionProgress,
 } from "../../lib/mockExam";
-import { EMPTY_DRAFT, type PartDraft } from "../../lib/practice";
-import { dirOf } from "../../lib/text";
+import { EMPTY_DRAFT } from "../../lib/practice";
 import { ExamQuestionView } from "./ExamQuestionView";
 import { ExamRunnerHeader } from "./ExamRunnerHeader";
 import { ExamSubmitDialog } from "./ExamSubmitDialog";
@@ -65,7 +69,7 @@ export function ExamRunner({ attempt, courseId }: ExamRunnerProps) {
    * @param partId The leaf part of the question on screen.
    * @param change The fields that changed.
    */
-  const updateDraft = (partId: string, change: Partial<PartDraft>) => {
+  const updateDraft = (partId: string, change: Partial<ExamPartDraft>) => {
     if (submit.isPending || !question) return;
     if (submit.error) submit.reset();
     const all = draftsRef.current;
@@ -95,16 +99,12 @@ export function ExamRunner({ attempt, courseId }: ExamRunnerProps) {
 
   return (
     <div className="kh-runner">
-      <Title order={1} size="h2" dir={dirOf(exam.title)}>
-        {exam.title}
-      </Title>
       <ExamRunnerHeader
+        courseId={courseId}
         exam={exam}
         secondsLeft={left}
         active={active}
-        complete={progress.map(
-          (item) => item.answerable > 0 && item.answered > 0 && isComplete(item),
-        )}
+        complete={progress.map((item) => item.required > 0 && isComplete(item))}
         onJump={setActive}
         onSubmit={confirm.open}
       />

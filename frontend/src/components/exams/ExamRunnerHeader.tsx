@@ -1,15 +1,19 @@
 /**
- * The sticky bar of a running exam: the soft timer, the question pills, the rules and submit.
+ * Slim sticky focus header of a running exam: exam name, soft timer, way out stating that the
+ * attempt is kept, question pills, rules popover and submit action.
  */
-import { Button, Popover, Text, UnstyledButton } from "@mantine/core";
+import { Button, Popover, Text, Title, UnstyledButton } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import type { MockExamPublic } from "../../api/types";
+import { ROUTES } from "../../config/constants";
 import { formatClock } from "../../lib/format";
 import { byPosition } from "../../lib/keys";
 import { timeIsShort } from "../../lib/mockExam";
 import { dirOf } from "../../lib/text";
 
 interface ExamRunnerHeaderProps {
+  courseId: number;
   exam: MockExamPublic;
   /** Seconds left on the clock, negative once time is up. */
   secondsLeft: number;
@@ -22,24 +26,60 @@ interface ExamRunnerHeaderProps {
 }
 
 /**
- * Timer (accented under the warning threshold), one pill per question, the rules popover and
- * the submit button. The clock never locks anything: the student decides when to submit.
+ * Focus-mode top bar: exam title, timer (accented under the warning threshold), way out that
+ * reassures the student the attempt stays saved, question pills, rules and submit.
  *
- * @param props The exam, the clock, the pill states and handlers.
+ * @param props The course, exam, clock, pill states and handlers.
  * @returns The header bar.
  */
 export function ExamRunnerHeader(props: ExamRunnerHeaderProps) {
-  const { exam, secondsLeft, active, complete } = props;
+  const { courseId, exam, secondsLeft, active, complete } = props;
   const { t } = useTranslation();
   const warning = timeIsShort(secondsLeft);
   return (
     <header className="kh-runner-bar">
-      <div
-        className={warning ? "kh-runner-timer kh-runner-timer-warn" : "kh-runner-timer"}
-        role="timer"
-        aria-label={t("exams.mock.runner.timer")}
-      >
-        <span className="kh-figures">{formatClock(Math.max(0, secondsLeft))}</span>
+      <div className="kh-runner-top">
+        <div className="kh-runner-identity">
+          <div className="kh-runner-exit-group">
+            <Link className="kh-text-action kh-runner-exit" to={ROUTES.section(courseId, "exams")}>
+              {t("exams.mock.runner.exit")}
+            </Link>
+            <span className="kh-muted kh-runner-exit-note">{t("exams.mock.runner.exitKept")}</span>
+          </div>
+          <Title order={1} size="h3" className="kh-runner-title" dir={dirOf(exam.title)}>
+            {exam.title}
+          </Title>
+        </div>
+        <div className="kh-runner-actions">
+          <div
+            className={warning ? "kh-runner-timer kh-runner-timer-warn" : "kh-runner-timer"}
+            role="timer"
+            aria-label={t("exams.mock.runner.timer")}
+          >
+            <span className="kh-figures">{formatClock(Math.max(0, secondsLeft))}</span>
+          </div>
+          {exam.rules.length > 0 && (
+            <Popover position="bottom-end" shadow="none">
+              <Popover.Target>
+                <Button variant="default">{t("exams.mock.runner.rules")}</Button>
+              </Popover.Target>
+              <Popover.Dropdown className="kh-runner-rules">
+                <ul>
+                  {byPosition(exam.rules).map(({ key, value: rule }) => (
+                    <li key={key}>
+                      <Text size="sm" dir={dirOf(rule)}>
+                        {rule}
+                      </Text>
+                    </li>
+                  ))}
+                </ul>
+              </Popover.Dropdown>
+            </Popover>
+          )}
+          <Button variant="filled" onClick={props.onSubmit}>
+            {t("exams.mock.runner.submit")}
+          </Button>
+        </div>
       </div>
       <nav className="kh-runner-pills" aria-label={t("exams.mock.runner.questions")}>
         {exam.questions.map((question, index) => (
@@ -58,29 +98,6 @@ export function ExamRunnerHeader(props: ExamRunnerHeaderProps) {
           </UnstyledButton>
         ))}
       </nav>
-      <div className="kh-runner-actions">
-        {exam.rules.length > 0 && (
-          <Popover position="bottom-end" shadow="none">
-            <Popover.Target>
-              <Button variant="default">{t("exams.mock.runner.rules")}</Button>
-            </Popover.Target>
-            <Popover.Dropdown className="kh-runner-rules">
-              <ul>
-                {byPosition(exam.rules).map(({ key, value: rule }) => (
-                  <li key={key}>
-                    <Text size="sm" dir={dirOf(rule)}>
-                      {rule}
-                    </Text>
-                  </li>
-                ))}
-              </ul>
-            </Popover.Dropdown>
-          </Popover>
-        )}
-        <Button variant="filled" onClick={props.onSubmit}>
-          {t("exams.mock.runner.submit")}
-        </Button>
-      </div>
     </header>
   );
 }

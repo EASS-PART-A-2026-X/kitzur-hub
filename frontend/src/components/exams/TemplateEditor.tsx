@@ -1,7 +1,9 @@
 /**
- * Visual editor of a whole exam template: exam-level facts, rules and questions.
+ * Visual editor of a whole exam template: exam-level facts, rules and collapsible questions
+ * (one open at a time, with any invalid question kept open automatically).
  */
 import { NumberInput, Stack, UnstyledButton } from "@mantine/core";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ExamTemplateSpec, TemplateQuestion } from "../../api/types";
 import {
@@ -29,8 +31,8 @@ interface TemplateEditorProps {
 }
 
 /**
- * Edit the template as a form. The total is computed from the questions (respecting
- * `choose_k`), so the cap is always compared with what the exam can really award.
+ * Edit the template as a form. Questions collapse to one-line summaries with one open at a
+ * time, while questions with validation issues stay open so no error is hidden.
  *
  * @param props The draft, its issues and its change handler.
  * @returns The editor.
@@ -38,6 +40,8 @@ interface TemplateEditorProps {
 export function TemplateEditor({ spec, issues, onChange }: TemplateEditorProps) {
   const { t } = useTranslation();
   const { questions } = spec;
+  const [openId, setOpenId] = useState<string | null>(null);
+
   /** Set the questions, dropping shared-stimulus links a move or removal broke. */
   const setQuestions = (next: TemplateQuestion[]) =>
     onChange({ ...spec, questions: repairSharedRefs(next) });
@@ -76,27 +80,46 @@ export function TemplateEditor({ spec, issues, onChange }: TemplateEditorProps) 
         onChange={(rules) => onChange({ ...spec, rules })}
       />
       <h2 className="kh-eyebrow">{t("exams.editor.questions")}</h2>
-      {questions.map((question, index) => (
-        <TemplateQuestionCard
-          key={question.id}
-          question={question}
-          number={index + 1}
-          earlier={questions.slice(0, index)}
-          issues={issues.filter((issue) => issue.questionId === question.id)}
-          isLast={index === questions.length - 1}
-          onChange={(next) => setQuestions(questions.map((q, i) => (i === index ? next : q)))}
-          onMove={(offset) => setQuestions(moveItem(questions, index, index + offset))}
-          onRemove={
-            questions.length > 1
-              ? () => setQuestions(questions.filter((_, i) => i !== index))
-              : null
-          }
-        />
-      ))}
+      {questions.map((question, index) => {
+        const questionIssues = issues.filter((issue) => issue.questionId === question.id);
+        const hasIssues = questionIssues.length > 0;
+        const expanded = hasIssues || openId === question.id;
+        return (
+          <TemplateQuestionCard
+            key={question.id}
+            question={question}
+            number={index + 1}
+            earlier={questions.slice(0, index)}
+            issues={questionIssues}
+            expanded={expanded}
+            hasIssues={hasIssues}
+            isLast={index === questions.length - 1}
+            onToggle={() => {
+              if (!hasIssues)
+                setOpenId((current) => (current === question.id ? null : question.id));
+            }}
+            onChange={(next) => {
+              // Keep the question open if this edit resolves its last validation issue.
+              setOpenId(question.id);
+              setQuestions(questions.map((q, i) => (i === index ? next : q)));
+            }}
+            onMove={(offset) => setQuestions(moveItem(questions, index, index + offset))}
+            onRemove={
+              questions.length > 1
+                ? () => setQuestions(questions.filter((_, i) => i !== index))
+                : null
+            }
+          />
+        );
+      })}
       {questions.length < TEMPLATE_QUESTIONS_MAX && (
         <UnstyledButton
           className="kh-text-action kh-self-start"
-          onClick={() => setQuestions([...questions, newQuestion(questions)])}
+          onClick={() => {
+            const added = newQuestion(questions);
+            setQuestions([...questions, added]);
+            setOpenId(added.id);
+          }}
         >
           {t("exams.editor.addQuestion")}
         </UnstyledButton>

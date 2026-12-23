@@ -1,7 +1,7 @@
 /**
- * Under a graded top-level part: rewatch links to where it is taught, and "save to practice".
+ * Under a graded top-level part: quiet rewatch links to the lecture moments where it is taught.
  */
-import { Button, Group } from "@mantine/core";
+import { Group } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { PracticePart } from "../../api/types";
@@ -10,12 +10,6 @@ import { ROUTES } from "../../config/constants";
 interface ExamPartActionsProps {
   courseId: number;
   part: PracticePart;
-  /** The part was copied into the practice questions. */
-  saved: boolean;
-  saving: boolean;
-  /** Another part in the same question is currently being saved. */
-  saveDisabled: boolean;
-  onSave: () => void;
 }
 
 /** A grounding that can open its lecture at the right moment. */
@@ -44,23 +38,19 @@ function rewatchTargets(part: PracticePart): Rewatch[] {
 }
 
 /**
- * The links and the save action, or the saved badge with a link to practice.
+ * Render the part's rewatch links, or nothing when the part has no grounded lecture moment.
  *
- * @param props The course, the part and the save state.
- * @returns The action row.
+ * @param props The course and the part.
+ * @returns The link row or null.
  */
-export function ExamPartActions({
-  courseId,
-  part,
-  saved,
-  saving,
-  saveDisabled,
-  onSave,
-}: ExamPartActionsProps) {
+export function ExamPartActions({ courseId, part }: ExamPartActionsProps) {
   const { t } = useTranslation();
+  const targets = rewatchTargets(part);
+  if (targets.length === 0) return null;
+
   return (
     <Group gap="md" className="kh-part-actions">
-      {rewatchTargets(part).map((target) => (
+      {targets.map((target) => (
         <Link
           key={`${target.lectureId}-${target.segmentIndex}`}
           className="kh-text-action kh-figures"
@@ -71,24 +61,6 @@ export function ExamPartActions({
           {t("exams.mock.results.rewatch", { time: target.timestamp })}
         </Link>
       ))}
-      {saved ? (
-        <>
-          <span className="kh-tag kh-tag-accent">{t("exams.mock.results.savedToPractice")}</span>
-          <Link className="kh-text-action" to={ROUTES.section(courseId, "practice")}>
-            {t("exams.mock.results.openPractice")}
-          </Link>
-        </>
-      ) : (
-        <Button
-          variant="default"
-          size="xs"
-          loading={saving}
-          disabled={saveDisabled}
-          onClick={onSave}
-        >
-          {t("exams.mock.results.saveToPractice")}
-        </Button>
-      )}
     </Group>
   );
 }

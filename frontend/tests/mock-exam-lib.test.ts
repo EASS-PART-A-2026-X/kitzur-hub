@@ -5,33 +5,50 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { MockExamQuestion } from "../src/api/types";
 import { parseRouteId } from "../src/hooks/useCourseRoute";
 import { examDraftKey, readExamDraft, writeExamDraft } from "../src/lib/examDraft";
+import {
+  partStimuliFor,
+  questionNeedsGrading,
+  studyNextGaps,
+  ungradedSummary,
+} from "../src/lib/examResults";
 import { isComplete, questionOfProblem, questionProgress } from "../src/lib/mockExam";
-import { EXAM_Q1, EXAM_Q2 } from "./mockExamFixtures";
+import { EXAM_Q1, EXAM_Q2, submittedAttempt } from "./mockExamFixtures";
 
 afterEach(() => window.localStorage.clear());
 
 describe("questionProgress", () => {
-  it("subtracts rubric-only parts from choose_k required count without over-counting", () => {
-    // EXAM_Q2 has choose_k=2 across 2 answerable + 1 rubric-only -> required is 1.
+  it("counts solved-on-paper rubric parts alongside online answers under choose_k", () => {
+    // EXAM_Q2 has choose_k=2 across 3 parts (final, choice, rubric).
     const empty = questionProgress(EXAM_Q2, {});
-    expect(empty).toEqual({ answered: 0, required: 1, answerable: 2 });
+    expect(empty).toEqual({ answered: 0, required: 2, answerable: 3 });
     expect(isComplete(empty)).toBe(false);
 
-    const oneDone = questionProgress(EXAM_Q2, {
+    const oneOnline = questionProgress(EXAM_Q2, {
       q2b: { chosen: 1, value: "", ticked: [] },
     });
-    expect(oneDone).toEqual({ answered: 1, required: 1, answerable: 2 });
-    expect(isComplete(oneDone)).toBe(true);
+    expect(oneOnline).toEqual({ answered: 1, required: 2, answerable: 3 });
+    expect(isComplete(oneOnline)).toBe(false);
+
+    const withPaper = questionProgress(EXAM_Q2, {
+      q2b: { chosen: 1, value: "", ticked: [] },
+      q2c: { chosen: null, value: "", ticked: [], paperDone: true },
+    });
+    expect(withPaper).toEqual({ answered: 2, required: 2, answerable: 3 });
+    expect(isComplete(withPaper)).toBe(true);
   });
 
-  it("reports answerable=0 for paper-only rubric questions", () => {
+  it("tracks paper-only rubric questions as incomplete until marked solved on paper", () => {
     const rubricOnly: MockExamQuestion = {
       ...EXAM_Q1,
       id: 201,
       parts: [{ id: "r1", label: "א", prompt: "הוכיחו", points: 50, answer_type: "rubric" }],
     };
-    const progress = questionProgress(rubricOnly, {});
-    expect(progress).toEqual({ answered: 0, required: 0, answerable: 0 });
+    expect(questionProgress(rubricOnly, {})).toEqual({ answered: 0, required: 1, answerable: 1 });
+    expect(
+      questionProgress(rubricOnly, {
+        r1: { chosen: null, value: "", ticked: [], paperDone: true },
+      }),
+    ).toEqual({ answered: 1, required: 1, answerable: 1 });
   });
 });
 
@@ -203,6 +220,72 @@ describe("examDraft storage validation", () => {
 
     writeExamDraft(77, STARTED_AT, { 101: { p1: { chosen: null, value: "", ticked: [] } } });
     expect(window.localStorage.getItem(examDraftKey(77))).toBeNull();
+  });
+
+  it("persists paperDone and rejects non-boolean paperDone values", () => {
+    writeExamDraft(78, STARTED_AT, {
+      102: { q2c: { chosen: null, value: "", ticked: [], paperDone: true } },
+    });
+    expect(readExamDraft(78, STARTED_AT)).toEqual({
+      102: { q2c: { chosen: null, value: "", ticked: [], paperDone: true } },
+    });
+
+    window.localStorage.setItem(
+      examDraftKey(78),
+      JSON.stringify({
+        startedAt: STARTED_AT,
+        answers: { 102: { q2c: { chosen: null, value: "", ticked: [], paperDone: "yes" } } },
+      }),
+    );
+    expect(readExamDraft(78, STARTED_AT)).toEqual({});
+  });
+});
+
+describe("examResults helpers", () => {
+  it("computes ungraded count, open points capped by question headroom, and grading need", () => {
+    const attempt = submittedAttempt();
+    expect(ungradedSummary(attempt.question_results)).toEqual({ count: 1, openPoints: 25 });
+    expect(questionNeedsGrading(attempt.question_results[0])).toBe(false);
+    expect(questionNeedsGrading(attempt.question_results[1])).toBe(true);
+  });
+
+  it("ranks up to 3 biggest topic gaps by lost points and attaches groundings", () => {
+    const base = submittedAttempt();
+    const attempt = {
+      ...base,
+      topic_scores: [
+        { topic: "תכנון דינמי", earned_points: 50, max_points: 50 },
+        { topic: "Topic Small", earned_points: 18, max_points: 20 },
+        { topic: "Dynamic Programming Proofs", earned_points: 30, max_points: 55 },
+        { topic: "Graphs", earned_points: 5, max_points: 40 },
+        { topic: "Greedy", earned_points: 10, max_points: 20 },
+      ],
+    };
+    const gaps = studyNextGaps(attempt);
+    expect(gaps.map((g) => [g.topic, g.lostPoints])).toEqual([
+      ["Graphs", 35],
+      ["Dynamic Programming Proofs", 25],
+      ["Greedy", 10],
+    ]);
+    expect(gaps[1].grounding?.timestamp).toBe("08:30");
+  });
+
+  it("resolves referenced stimuli for a part and falls back to all question stimuli", () => {
+    const graphStimulus = {
+      kind: "graph" as const,
+      id: "g1",
+      title: "גרף",
+      directed: false,
+      nodes: [{ id: "A", label: "A" }],
+      edges: [],
+    };
+    const q: MockExamQuestion = {
+      ...EXAM_Q1,
+      stimuli: [...EXAM_Q1.stimuli, graphStimulus],
+      parts: [{ ...EXAM_Q1.parts[0], stimulus_refs: ["g1"] }, EXAM_Q1.parts[1]],
+    };
+    expect(partStimuliFor(q, q.parts[0]).map((s) => s.id)).toEqual(["g1"]);
+    expect(partStimuliFor(q, q.parts[1]).map((s) => s.id)).toEqual(["s1", "g1"]);
   });
 });
 

@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import type { RouteObject } from "react-router";
 import { ContentPanel } from "../components/ContentPanel";
 import { COURSE_SECTIONS, type CourseSection, ROUTE_PATTERNS, ROUTES } from "../config/constants";
+import { EXAM_ROUTE_PATTERNS } from "../config/exams";
 import { AskPage } from "../pages/AskPage";
 import { CourseLayout } from "../pages/CourseLayout";
 import { DeskPage } from "../pages/DeskPage";
@@ -14,6 +15,7 @@ import { LecturePage } from "../pages/LecturePage";
 import { LecturesPage } from "../pages/LecturesPage";
 import { MaterialsPage } from "../pages/MaterialsPage";
 import { MockExamAttemptPage } from "../pages/MockExamAttemptPage";
+import { MockExamCoverPage } from "../pages/MockExamCoverPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { PracticePage } from "../pages/PracticePage";
 import { StatusPage } from "../pages/StatusPage";
@@ -55,6 +57,7 @@ export const routes: RouteObject[] = [
           })),
           { path: ROUTE_PATTERNS.lectures, element: <LecturesPage /> },
           { path: ROUTE_PATTERNS.lecture, element: <LecturePage /> },
+          { path: EXAM_ROUTE_PATTERNS.mockExamCover, element: <MockExamCoverPage /> },
           { path: ROUTE_PATTERNS.mockExamAttempt, element: <MockExamAttemptPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],

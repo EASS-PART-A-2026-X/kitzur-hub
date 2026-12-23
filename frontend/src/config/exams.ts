@@ -84,3 +84,17 @@ export type TemplateIssueCode = (typeof TEMPLATE_ISSUE)[keyof typeof TEMPLATE_IS
 export const EXAM_TIME_WARNING_MINUTES = 15;
 /** The exam timer ticks once a second. */
 export const EXAM_TICK_MS = 1000;
+/** Maximum number of weak topics highlighted under "what to study next" in exam results. */
+export const STUDY_NEXT_MAX_GAPS = 3;
+/** Decimal places kept when rounding open or lost exam points to avoid float noise. */
+export const EXAM_POINTS_ROUND_FACTOR = 100;
+
+/** Route patterns owned by the mock-exam flow (relative to the course route). */
+export const EXAM_ROUTE_PATTERNS = {
+  mockExamCover: "exams/:examId",
+} as const;
+
+/** Route builders for mock-exam sub-pages, kept beside their patterns so links stay in sync. */
+export const EXAM_ROUTES = {
+  mockExamCover: (courseId: number, examId: number) => `/courses/${courseId}/exams/${examId}`,
+} as const;

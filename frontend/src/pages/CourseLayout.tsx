@@ -12,6 +12,7 @@ import { QueryState } from "../components/QueryState";
 import { API_ERROR_KIND, ROUTE_PATTERNS, SKELETON_ROWS } from "../config/constants";
 import { type CourseOutletContext, useCourseId } from "../hooks/useCourseRoute";
 import { useCourse, useCourses } from "../hooks/useCourses";
+import { useExamFocusMode } from "../hooks/useExamFocusMode";
 import { useLastCourse } from "../hooks/useLocalMemory";
 import { NotFoundPage } from "./NotFoundPage";
 
@@ -79,12 +80,13 @@ function LoadedCourse({ courseId }: { courseId: number }) {
 function CourseFrame({ course }: { course: Course }) {
   const courses = useCourses();
   const onDesk = useMatch(ROUTE_PATTERNS.course) !== null;
+  const focus = useExamFocusMode(course.id);
   const context: CourseOutletContext = { course };
   return (
     <>
-      <CourseSidebar course={course} courses={courses.data ?? [course]} />
+      {!focus && <CourseSidebar course={course} courses={courses.data ?? [course]} />}
       <ContentPanel>
-        {!onDesk && <CourseBreadcrumb course={course} />}
+        {!onDesk && !focus && <CourseBreadcrumb course={course} />}
         <Outlet context={context} />
       </ContentPanel>
     </>
