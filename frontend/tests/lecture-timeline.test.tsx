@@ -182,6 +182,26 @@ describe("buildLectureTimeline and groupTimelineMarks", () => {
     expect(timeline?.marks).toHaveLength(1);
     expect(timeline?.marks[0].centerPct).toBe(40);
   });
+
+  it("keeps 20 topic segments proportional and ending exactly at the track edge", () => {
+    const sections = Array.from({ length: 20 }, (_, index) => ({
+      ...SUMMARY.sections[0],
+      title: `נושא ${index + 1}`,
+      segment_index: index,
+      start_sec: index * 150,
+    }));
+    const timeline = buildLectureTimeline(
+      3000,
+      [],
+      { ...ANALYSIS, summary: { ...SUMMARY, sections }, radar_hits: [] },
+      TOUCH_MARK_GAP_PCT,
+    );
+    expect(timeline?.topics).toHaveLength(20);
+    const last = timeline?.topics.at(-1);
+    expect(last?.startPct).toBe(95);
+    expect(last?.widthPct).toBe(5);
+    expect((last?.startPct ?? 0) + (last?.widthPct ?? 0)).toBeLessThanOrEqual(100);
+  });
 });
 
 describe("LectureTimelineBar on the lecture page", () => {

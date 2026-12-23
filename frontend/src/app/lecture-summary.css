@@ -172,10 +172,10 @@
   }
 }
 
-@media (pointer: coarse), (max-width: 37.5em) {
+@media (pointer: coarse), (max-width: 52.5em) {
   .kh-sum .kh-text-action {
     display: inline-flex;
     align-items: center;
-    min-block-size: calc(var(--kh-space-40) + var(--kh-space-4));
+    min-block-size: var(--kh-touch-min);
   }
 }

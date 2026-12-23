@@ -149,9 +149,30 @@ describe("Summary study sheet without nested boxes", () => {
     const appDir = resolve(import.meta.dirname, "../src/app");
     const summaryCss = readFileSync(resolve(appDir, "lecture-summary.css"), "utf8");
     const blocksCss = readFileSync(resolve(appDir, "lecture-summary-blocks.css"), "utf8");
+    const pageCss = readFileSync(resolve(appDir, "lecture-page.css"), "utf8");
+    const timelineCss = readFileSync(resolve(appDir, "lecture-timeline.css"), "utf8");
+
     expect(summaryCss).not.toContain("--kh-sum-admin-bg");
+    expect(summaryCss).not.toContain("--kh-accent");
+    expect(blocksCss).not.toContain("--kh-accent");
     expect(summaryCss).not.toMatch(/\.kh-sum-step\s*\{[^}]*(?:background|border)\s*:/);
     expect(summaryCss).not.toMatch(/\.kh-sum-card\s*\{[^}]*(?:background|border)\s*:/);
     expect(blocksCss).not.toMatch(/\.kh-sum-check\s*\{[^}]*(?:background|border)\s*:/);
+
+    // Lecture title stays 28px at every width, and the active tab underline is unclipped gold.
+    expect(pageCss).toMatch(
+      /\.kh-lecture-title-row\s+h1\s*\{[^}]*font-size:\s*var\(--kh-font-28\)/,
+    );
+    expect(pageCss).not.toMatch(/\.kh-lecture-tabs\s*\{[^}]*overflow-x:\s*auto/);
+    expect(pageCss).toMatch(
+      /\.kh-lecture-tab\[data-active="true"\]\s*\{[^}]*border-block-end-color:\s*var\(--kh-accent\)/,
+    );
+    expect(pageCss).not.toMatch(/\.kh-lecture-tab\s*\{[^}]*transition:[^;]*border-color/);
+
+    // Timeline topic buttons override universal 44px min-inline-size while keeping 44px touch height.
+    expect(timelineCss).toMatch(/\.kh-lbar-track\s+\.kh-lbar-topic\s*\{[^}]*min-inline-size:\s*0/);
+    expect(timelineCss).toMatch(
+      /\.kh-lbar-track\s+\.kh-lbar-mark\s*\{[^}]*inline-size:\s*var\(--kh-touch-min\)/,
+    );
   });
 });
