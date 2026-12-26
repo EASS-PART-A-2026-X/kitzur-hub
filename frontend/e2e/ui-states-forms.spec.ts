@@ -2,7 +2,8 @@
  * Visible states of the summary topic map, the stepped materials upload and the task calendar menu.
  * Kept apart from `ui-states.spec.ts`, which is at the test file length limit.
  */
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test, type ViewportSize } from "@playwright/test";
+import { ensureReviewAnalyzed, openDemoLecture, REVIEW_LECTURE } from "./demo";
 
 const WIDE_SCREEN = { width: 1920, height: 1080 };
 const PHONE = { width: 390, height: 844 };
@@ -10,26 +11,21 @@ const PHONE = { width: 390, height: 844 };
 const DATED_TASK = "EX3: Complete product";
 
 /**
- * Open the Algorithms 1 demo lecture whose summary is seeded.
+ * Open the analyzed review lecture of the Algorithms 1 demo at a given screen size.
  *
  * @param page Playwright page.
+ * @param viewport The screen size to end up with; the lecture is opened at desktop width.
  * @returns The summary region.
  */
-async function openDemoSummary(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: "החלפת קורס" }).click();
-  await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
-  await page
-    .getByRole("navigation", { name: "הקורס" })
-    .getByRole("link", { name: "הרצאות", exact: true })
-    .click();
-  await page.getByRole("link", { name: /שיעור 1: תכנות דינמי/ }).click();
+async function openDemoSummary(page: Page, viewport: ViewportSize) {
+  await ensureReviewAnalyzed(page);
+  await openDemoLecture(page, REVIEW_LECTURE);
+  await page.setViewportSize(viewport);
   return page.getByRole("region", { name: "סיכום ההרצאה" });
 }
 
 test("on a wide screen the summary's sticky topic map jumps to a topic", async ({ page }) => {
-  await page.setViewportSize(WIDE_SCREEN);
-  const summary = await openDemoSummary(page);
+  const summary = await openDemoSummary(page, WIDE_SCREEN);
   const map = summary.getByRole("navigation", { name: "מפת נושאים" });
   await expect(map).toBeVisible();
   await expect(summary.locator("aside")).toHaveCSS("position", "sticky");
@@ -40,10 +36,7 @@ test("on a wide screen the summary's sticky topic map jumps to a topic", async (
 });
 
 test("on a phone the summary hides its topic map", async ({ page }) => {
-  // The phone folds the course menu, so the lecture is opened wide and the screen then narrows.
-  await page.setViewportSize(WIDE_SCREEN);
-  const summary = await openDemoSummary(page);
-  await page.setViewportSize(PHONE);
+  const summary = await openDemoSummary(page, PHONE);
   await expect(summary.locator(".kh-sum-card").first()).toBeVisible();
   await expect(summary.getByRole("navigation", { name: "מפת נושאים" })).toBeHidden();
 });

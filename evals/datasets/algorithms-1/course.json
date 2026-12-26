@@ -4,9 +4,9 @@
   "code": "ALG-101",
   "semester": "2026B",
   "lectures": [
-    "backend/app/seed_data/algorithms1/alg-lecture-01.transcript.md",
-    "backend/app/seed_data/algorithms1/alg-lecture-02.transcript.md",
-    "backend/app/seed_data/algorithms1/alg-lecture-03.transcript.md"
+    "evals/datasets/algorithms-1/alg-lecture-01.transcript.md",
+    "evals/datasets/algorithms-1/alg-lecture-02.transcript.md",
+    "evals/datasets/algorithms-1/alg-lecture-03.transcript.md"
   ],
   "past_exams": [
     {

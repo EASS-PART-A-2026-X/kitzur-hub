@@ -1,0 +1,424 @@
+{
+ "cards": [
+  {
+   "prompt": "אותו URL מוחזר משרת echo פעם לדפדפן ופעם לפקודת curl. למה התשובות עשויות להיות שונות?",
+   "topic": "לקוחות HTTP",
+   "segment_index": 112,
+   "quote": "זה אותו URL, אבל לא אותה תשובה",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "השרת מחליף את ה-URL לפי מהירות הלקוח",
+     "הלקוחות שולחים בקשות שונות, למשל headers שונים",
+     "curl עוקף את השרת ועונה מקומית",
+     "הדפדפן משתמש ב-POST כברירת מחדל"
+    ],
+    "correct_index": 1,
+    "explanation": "ה-echo מחזיר את מה שנשלח, וה-headers של הדפדפן ושל curl אינם זהים."
+   }
+  },
+  {
+   "prompt": "מה הדגש המרכזי בפרויקט הקורס?",
+   "topic": "פרויקט הקורס",
+   "segment_index": 21,
+   "quote": "להביא מוצר, מוצר, מקצה לקצה",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "אלגוריתם יחיד בקובץ אחד",
+     "ממשק משתמש בלבד ללא צד שרת",
+     "מסמך תכנון ללא קוד רץ",
+     "מוצר שלם מקצה לקצה, שנבנה לבד ומורכב מכמה רכיבים"
+    ],
+    "correct_index": 3,
+    "explanation": "נדרש מוצר עם frontend ו-backend ולפחות מיקרוסרוויס נוסף, בעבודה אישית."
+   }
+  },
+  {
+   "prompt": "מה המשמעות של פעולה idempotent?",
+   "topic": "Idempotency",
+   "segment_index": 139,
+   "quote": "מה זה אידיאופטנט?",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "ביצוע חוזר שלה משפיע כמו ביצוע יחיד",
+     "היא תמיד רצה באותו זמן",
+     "אסור לקרוא לה יותר מפעם אחת",
+     "היא מחזירה תמיד תשובה ריקה"
+    ],
+    "correct_index": 0,
+    "explanation": "חזרה על הפעולה לא משנה את התוצאה מעבר לפעם הראשונה."
+   }
+  },
+  {
+   "prompt": "מה המיומנות שההרצאה מדגישה בעידן שבו AI כותב קוד היטב?",
+   "topic": "עבודה עם AI",
+   "segment_index": 20,
+   "quote": "לא האנשים הכי חכמים מצליחים בהכרח, אלא מי שעובד נכון",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "לשנן את התחביר של כל שפה",
+     "להימנע לגמרי מכלי AI",
+     "לדעת לנהל את ה-AI ולעבוד נכון",
+     "לכתוב כל שורה ידנית"
+    ],
+    "correct_index": 2,
+    "explanation": "הפיתוח נעשה זול וקל, והיתרון הוא ביכולת להפעיל את הכלים נכון."
+   }
+  },
+  {
+   "prompt": "אילו תרומות ל-Open Source נדרשות בקורס?",
+   "topic": "תרומות Open Source",
+   "segment_index": 21,
+   "quote": "לפחות שיהיו 10,000 סטארים בגיטה ושזה מיינטיינט",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "פתיחת repository אישי חדש וריק",
+     "תרומות שנכנסו ל-main או master של פרויקטים מתוחזקים עם לפחות 10,000 סטארים",
+     "סימון כוכב לפרויקטים מוכרים",
+     "העתקת קוד של פרויקט קיים ל-repository פרטי"
+    ],
+    "correct_index": 1,
+    "explanation": "התרומה צריכה להתקבל בפרויקט אמיתי, גדול ומתוחזק."
+   }
+  },
+  {
+   "prompt": "מה צריך לחבר לפרויקט בנוסף ל-backend ול-frontend?",
+   "topic": "מיקרוסרוויסים",
+   "segment_index": 21,
+   "quote": "לחבר אליו מיקרו-סרוויס לפחות אחד של דאטה בייס",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "רק קובץ עיצוב נוסף",
+     "עותק שני של ה-frontend",
+     "גיליון אלקטרוני לניהול משתמשים",
+     "לפחות מיקרוסרוויס אחד, למשל של Database, ועדיף גם AI"
+    ],
+    "correct_index": 3,
+    "explanation": "המוצר בנוי מקצה לקצה מכמה שירותים מחוברים."
+   }
+  },
+  {
+   "prompt": "איזה סרטון דמו מתאים להצגת המוצר?",
+   "topic": "סרטון דמו",
+   "segment_index": 55,
+   "quote": "תעשו לי סרטון של שתי דקות",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "קצר, באנגלית, שמספר את הסיפור של המוצר",
+     "עשר דקות של קריאת כל הקוד",
+     "צילום ארוך של התקנת הספריות",
+     "מסמך טקסט ללא הדגמה"
+    ],
+    "correct_index": 0,
+    "explanation": "היכולת לספר סיפור קצר היא חלק מהמכירה של המוצר."
+   }
+  },
+  {
+   "prompt": "שירות רץ בתוך container של Docker. מה צריך כדי שלקוחות ישתמשו בו?",
+   "topic": "גישה לשירות",
+   "segment_index": 102,
+   "quote": "שתהיה לנו יכולת לגשת לזה מבחוץ",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "להעתיק את ה-container לכל לקוח",
+     "לבטל את הבידוד ולמחוק את ה-Dockerfile",
+     "דרך גישה מבחוץ, למשל כתובת ופנייה ב-HTTP",
+     "לכתוב מחדש את השירות בתוך הדפדפן"
+    ],
+    "correct_index": 2,
+    "explanation": "ה-container עוטף את השירות, ולכן צריך לחשוף אותו כדי לפנות אליו מבחוץ."
+   }
+  },
+  {
+   "prompt": "למה לומדים לחבר דווקא מערכת קטנה של כמה מיקרוסרוויסים?",
+   "topic": "מיקרוסרוויסים",
+   "segment_index": 137,
+   "quote": "אם אתה יודע לעשות את זה על שלושה, אתה תדע לעשות את זה על 300",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "כי אסור שמערכת תכיל יותר משלושה שירותים",
+     "אותה שבלונה מתרחבת גם למאות שירותים",
+     "כי מונוליט לא יכול לרוץ ב-Python",
+     "כי כך לא צריך תקשורת בין שירותים"
+    ],
+    "correct_index": 1,
+    "explanation": "מי שמבין את התבנית יכול להוסיף עוד שירותים באותה דרך."
+   }
+  },
+  {
+   "prompt": "לשם מה משמש FastAPI בהדגמה?",
+   "topic": "FastAPI",
+   "segment_index": 149,
+   "quote": "בוא נשתמש ב-Fust API",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "לאימון מודל שפה",
+     "לניהול גרסאות של קוד",
+     "לעיצוב ממשק ב-CSS",
+     "לבניית שרת API ב-Python שעונה לבקשות HTTP"
+    ],
+    "correct_index": 3,
+    "explanation": "FastAPI מגדיר את ה-endpoints שהשרת מאזין להם."
+   }
+  },
+  {
+   "prompt": "איזו בעיה פותרת החלוקה למיקרוסרוויסים במערכת גדולה?",
+   "topic": "מיקרוסרוויסים",
+   "segment_index": 122,
+   "quote": "הרעיון הוא הפרדת רשויות",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "קשה לאדם אחד להחזיק את כל המערכת בראש",
+     "רשת איטית בין הלקוח לשרת",
+     "חוסר ביכולת להשתמש ב-JSON",
+     "הצורך בבדיקות"
+    ],
+    "correct_index": 0,
+    "explanation": "הפרדת תחומי אחריות מאפשרת להתמקד ולהתמחות בחלק אחד."
+   }
+  },
+  {
+   "prompt": "מה התועלת בקובץ אפיון לפני שמבקשים מה-AI לבנות מוצר?",
+   "topic": "אפיון",
+   "segment_index": 138,
+   "quote": "אפשר להתחיל את הריפו מפה",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "הוא מחליף את הצורך בקוד",
+     "הוא מצפין את התקשורת בין השירותים",
+     "הוא מגדיר את הרכיבים והסטאק, וממנו אפשר להתחיל את ה-repository",
+     "הוא מבטיח שלא יהיו באגים"
+    ],
+    "correct_index": 2,
+    "explanation": "האפיון נותן לסוכן תמונה ברורה של frontend ו-backend וכן Database ו-Docker Compose."
+   }
+  },
+  {
+   "prompt": "לפי ההמלצה להשתמש בפעלים או בנאונים קצרים, איזה שם endpoint מתאים להחזרת רשימת מתכונים?",
+   "topic": "REST",
+   "segment_index": 139,
+   "quote": "גט סלאש רספיס, גט סלאש אימפלואיס",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "GET /please_return_all_of_the_recipes_now",
+     "GET /recipes",
+     "POST /delete_recipes",
+     "GET /do"
+    ],
+    "correct_index": 1,
+    "explanation": "שם קצר וברור של המשאב, ופעולת GET לקריאה."
+   }
+  },
+  {
+   "prompt": "למה פעולה שמוסיפה למונה אינה idempotent?",
+   "topic": "POST ו-Idempotency",
+   "segment_index": 208,
+   "quote": "ופה, למה זה נון האידיאופוטנטי?",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "כי היא רק קוראת את הערך",
+     "כי היא מחזירה JSON",
+     "כי אין לה נתיב מוגדר",
+     "כי כל קריאה נוספת משנה שוב את הערך"
+    ],
+    "correct_index": 3,
+    "explanation": "שתי קריאות זהות רצופות לא מביאות לאותה תוצאה."
+   }
+  },
+  {
+   "prompt": "פנייה לדומיין החזירה 302. מה קרה?",
+   "topic": "Redirect",
+   "segment_index": 111,
+   "quote": "היה פורוורד 302",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "השרת הפנה את הלקוח לכתובת אחרת",
+     "הבקשה נכשלה בגלל שגיאה בשרת",
+     "הלקוח קיבל תשובה מוצפנת",
+     "המשאב נוצר מחדש"
+    ],
+    "correct_index": 0,
+    "explanation": "302 הוא redirect, והדפדפן ממשיך לכתובת החדשה."
+   }
+  },
+  {
+   "prompt": "כדי שמודל יפתור בעיה בכמה צעדים, מה הוא צריך לדעת לנבא?",
+   "topic": "Reasoning",
+   "segment_index": 266,
+   "quote": "אבל זה גם סוג של הסתברות, כי אם אני שואל",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "רק את הטוקן האחרון",
+     "את הקוד של השרת",
+     "את שרשרת המחשבה, ולא רק את התשובה",
+     "את זהות המשתמש"
+    ],
+    "correct_index": 2,
+    "explanation": "reasoning הוא ניבוי של תהליך החשיבה שלב אחר שלב."
+   }
+  },
+  {
+   "prompt": "למה מבקשים לקצר את סרטון הדמו לדקה או שתיים?",
+   "topic": "סרטון דמו",
+   "segment_index": 55,
+   "quote": "תיקח לי את זה, תעשה לי את זה. שרינק לאיזה וואן",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "כי GitHub לא מאפשר להעלות סרטון",
+     "כדי לתרגל לספר סיפור ולמכור בקצרה, ולא להסביר עשר דקות",
+     "כדי שלא יראו שהמוצר לא עובד",
+     "כי הסרטון מחליף את הגשת הקוד"
+    ],
+    "correct_index": 1,
+    "explanation": "היכולת לספר סיפור קצר היא מיומנות שצריך לבנות."
+   }
+  },
+  {
+   "prompt": "כשמשלמים לקלוד רק 20 דולר והמכסה נגמרת מהר, איזו אסטרטגיה מתאימה?",
+   "topic": "עלויות",
+   "segment_index": 313,
+   "quote": "אני משלם גם ככה לקלוד 20 דולר",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "להריץ תמיד את המודל החזק ביותר",
+     "להפסיק לבדוק את התוצאות",
+     "להריץ כל משימה פעמיים",
+     "להחליף בין מודלים וכלים לפי המשימה"
+    ],
+    "correct_index": 3,
+    "explanation": "מחלקים את העבודה: מודל חזק לתכנון וזול יותר לביצוע."
+   }
+  },
+  {
+   "prompt": "מה החיסרון כשה-AI קופץ ישר לפתרון הסופי?",
+   "topic": "למידה עם AI",
+   "segment_index": 150,
+   "quote": "איבדתם את היכולת ללמוד על הדרך",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "מאבדים את הלמידה שקורית בדרך",
+     "הקוד לא יכול לרוץ",
+     "השרת מפסיק להיות idempotent",
+     "אי אפשר להשתמש ב-Git"
+    ],
+    "correct_index": 0,
+    "explanation": "כדי ללמוד משהו צריך לבנות אותו."
+   }
+  },
+  {
+   "prompt": "אילו חלקים מרכיבים את השבלונה הטיפוסית של מוצר בקורס?",
+   "topic": "תבנית מערכת",
+   "segment_index": 138,
+   "quote": "תעשה לי פרונטה, תעשה לי backin, תעשה לי AI",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "קובץ Python יחיד בלבד",
+     "ממשק משתמש וגיליון אלקטרוני",
+     "frontend ו-backend וכן Database ורכיב AI שמתקשרים ביניהם",
+     "מודל שפה ללא שרת"
+    ],
+    "correct_index": 2,
+    "explanation": "זו תבנית של כמה שירותים שמחוברים ביניהם ומתאימה לתחומים רבים."
+   }
+  }
+ ]
+}

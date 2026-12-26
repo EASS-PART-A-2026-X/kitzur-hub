@@ -16,6 +16,7 @@ from pydantic_ai.models import Model
 from pydantic_ai.settings import ModelSettings
 
 from app.offline import offline_model
+from app.recorded import recorded_or
 from app.settings import OFFLINE_MODEL, Settings, build_model_settings, get_settings
 
 # The live model when AI_MODEL stays "test" but a key is set: it passes all three eval suites.
@@ -130,7 +131,7 @@ class ModelPlan:
 
     def model(self) -> Model | str:
         """Return the model to pass to a run: the keyless function model offline, else a name."""
-        return offline_model(self.build_args, self.model_name())
+        return offline_model(recorded_or(self.build_args), self.model_name())
 
     def model_settings(self) -> ModelSettings:
         """Return the run's model settings, capping reasoning effort on OpenRouter."""

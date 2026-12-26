@@ -4,6 +4,13 @@
  * Each test pins one state a refactor once changed with every other test green.
  */
 import { expect, type Page, test } from "@playwright/test";
+import {
+  ensureReviewAnalyzed,
+  openDemoLecture,
+  openDemoSection,
+  openReviewCards,
+  REVIEW_LECTURE,
+} from "./demo";
 import { BAD_GATEWAY } from "./http";
 
 const STATUS_LABEL = { todo: "לביצוע", doing: "בתהליך", done: "בוצע" };
@@ -183,12 +190,8 @@ test("a hand-built exam template saves, confirms and fits a phone screen", async
 });
 
 test("a summary lists open topics and jumps to a marked block", async ({ page }) => {
-  await page.goto("/");
-  const side = page.getByRole("navigation", { name: "הקורס" });
-  await page.getByRole("button", { name: "החלפת קורס" }).click();
-  await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
-  await side.getByRole("link", { name: "הרצאות", exact: true }).click();
-  await page.getByRole("link", { name: /שיעור 1: תכנות דינמי/ }).click();
+  await ensureReviewAnalyzed(page);
+  await openDemoLecture(page, REVIEW_LECTURE);
   const summary = page.getByRole("region", { name: "סיכום ההרצאה" });
   const map = summary.getByRole("navigation", { name: "מפת נושאים" });
   await expect(map.getByRole("button")).toHaveCount(await summary.locator(".kh-sum-card").count());
@@ -215,11 +218,8 @@ test("a summary lists open topics and jumps to a marked block", async ({ page })
 });
 
 test("the course radar renders Frank Ruhl quotes and LTR timestamps", async ({ page }) => {
-  await page.goto("/");
-  const side = page.getByRole("navigation", { name: "הקורס" });
-  await page.getByRole("button", { name: "החלפת קורס" }).click();
-  await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
-  await side.getByRole("link", { name: "הכנה למבחן" }).click();
+  await ensureReviewAnalyzed(page);
+  await openDemoSection(page, "הכנה למבחן");
   const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
   const quote = radar.locator(".kh-quote").first();
   await expect(quote).toHaveCSS("font-family", /Frank Ruhl Libre/);
@@ -230,16 +230,7 @@ test("the course radar renders Frank Ruhl quotes and LTR timestamps", async ({ p
 test("a lecture choice card renders in flashcard UI without exam points chrome", async ({
   page,
 }) => {
-  await page.goto("/");
-  const side = page.getByRole("navigation", { name: "הקורס" });
-  await page.getByRole("button", { name: "החלפת קורס" }).click();
-  await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
-  await side.getByRole("link", { name: "תרגול" }).click();
-  await page.getByRole("button", { name: "תרגול שאלות קיימות" }).click();
-  await page.getByRole("combobox", { name: "הרצאה" }).click();
-  await page.getByRole("option", { name: /אלגוריתמים 1 שיעור 1/ }).click();
-  await page.getByRole("radiogroup", { name: "סוג תשובה" }).getByText("בחירה").click();
-  await page.getByRole("button", { name: "התחלת תרגול" }).click();
+  await openReviewCards(page);
 
   const card = page.getByTestId("flashcard-question");
   await expect(card).toBeVisible();
@@ -248,7 +239,7 @@ test("a lecture choice card renders in flashcard UI without exam points chrome",
   const firstOption = card.locator(".kh-fc-option").first();
   await firstOption.click();
   await expect(firstOption).toHaveAttribute("data-state", "picked");
-  await card.getByRole("button", { name: "בדיקה" }).click();
+  await card.getByRole("button", { name: "בדיקה", exact: true }).click();
   await expect(card.locator(".kh-flashcard-feedback")).toBeVisible();
   await expect(card.getByText(/קיבלתם .* מתוך .* נקודות/)).toHaveCount(0);
 

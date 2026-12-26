@@ -227,6 +227,3 @@ LECTURE_JOB_NO_LECTURE = "Lecture {lecture_id} no longer exists"
 NO_LECTURES_TO_PRACTICE = "Course {course_id} has no lecture transcript to practice from"
 LECTURE_TOO_LONG = "The lecture needs {chunks} summary chunks; at most {limit} are supported"
 CARDS_NOT_GROUNDED = "No practice card is valid and quotes its transcript segment word for word"
-SEED_ANALYSIS_UNGROUNDED = (
-    "Seed analysis of {lecture!r} has an item that does not match its transcript segment"
-)

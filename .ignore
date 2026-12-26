@@ -8,7 +8,9 @@ frontend/package-lock.json
 **/uv.lock
 evals/recordings/
 backend/app/seed_data/**/*.transcript.md
-backend/app/seed_data/**/*.analysis.json
+backend/app/seed_data/**/alg-mock-exam.json
+evals/datasets/**/*.transcript.md
+ai-service/app/recordings/
 samples/
 docs/media/
 docs/superpowers/

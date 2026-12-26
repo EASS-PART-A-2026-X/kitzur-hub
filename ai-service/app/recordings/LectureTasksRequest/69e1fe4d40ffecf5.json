@@ -1,0 +1,20 @@
+{
+ "tasks": [
+  {
+   "title": "תרגילים: בניית מערכת של ארבעה מיקרוסרוויסים, כולל AI",
+   "kind": "project",
+   "due_at": null,
+   "weight_pct": null,
+   "segment_index": 17,
+   "quote": "יהיו פה שלושה תרגילים. יכול להיות שתגישו אותם ביחד, יכול להיות שבנפרד"
+  },
+  {
+   "title": "שלוש תרומות ממוזגות לפרויקטי open source עם 10,000 stars לפחות",
+   "kind": "hw",
+   "due_at": null,
+   "weight_pct": null,
+   "segment_index": 17,
+   "quote": "אתם צריכים לתת שלוש תרומות אמיתיות."
+  }
+ ]
+}

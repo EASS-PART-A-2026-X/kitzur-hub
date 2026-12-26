@@ -58,7 +58,7 @@ Rough calendar: 3.1 to 3.3b by 11 Dec, 3.4 to 3.6 and R1 to R5 by 18 Dec (3.5 an
 5. Tests drive the pipeline with a fake model and assert the exact event sequence and counts; one test removes a step and expects the sequence check to fail.
 
 ### Mock exam (stages 3.5 to 3.8b)
-Reference: the Algorithms 1 exam (2026, מועד א) in `private/exams/`. 2 hours, 4 questions; Q1 and Q2
+Reference: the Algorithms 1 exam in `private/exams/`. 2 hours, 4 questions; Q1 and Q2
 mandatory, Q3 and Q4 "choose 2 of 3 parts"; 105 points capped at 100. Q1 and Q2 share one scenario
 (knapsack in disguise) and climb a ladder: define, recurrence, complexity, trace a table, rebuild the
 set, greedy counterexample, special case, proof. Q3 is "prove or disprove" on graph claims; Q4 is
@@ -84,11 +84,8 @@ in the same structure as each real course exam, plus synthetic lecture segments.
 5. **One command, no API key:** offline mode replays recorded model outputs and prints the scores; live mode runs the real model when a key is set. Each course the owner adds brings a template, a synthetic exam and its cases.
 
 ## Backlog (not in EX3)
-Demo analyses for the lecturer, after the owner imports the full semester's EASS lectures: hand-written
-ready analyses (summary, study-question cards, extracted tasks) seeded like `alg-lecture-01.analysis.json`,
-so offline mode shows the site at its best with no Analyze click. Also add tasks to the Algorithms 1
-seed analysis, and fix weak offline output: cards that ask "which sentence was said at <time>" with small
-talk as wrong options, garbled task titles taken from the raw transcript, and goodbye recaps counted as tasks.
+Practice cards from the whole lecture: `card_segments` fills its character budget from the earliest
+sections, so cards of a long lecture cover about its first part only (live and offline).
 
 Runtime Hebrew foreign-script guard (shared Arabic/CJK/Cyrillic detector in `contracts/`, `ai-service` output validator retry on leak, and structured warning log events ready for Datadog / OpenTelemetry alerting), Readiness score, Daily 10 with streak heatmap and topic map (formerly 3.11), Cmd+K search (Mantine Spotlight, formerly 3.12), Zoom deep links (the 3.0 spike could not open HIT's player at a time), Send to Hub from the Kitzur
 extension, fresh-question mock exam mode, solvers for more course domains, course-agnostic sandboxed code/CAS verifier for math and science courses, route code splitting
@@ -98,6 +95,6 @@ extension, fresh-question mock exam mode, solvers for more course domains, cours
 - For the lecturer: real anonymized lecture text in the repo. (Resolved: submission channel confirmed, React frontend approved, Kitzur extension integration left out of EX3.)
 
 ## Owner inputs
-- Algorithms 1: one real exam (2026, מועד א) and 12 real lecture transcripts, kept in
+- Algorithms 1: one real exam and 12 real lecture transcripts, kept in
   `private/exams/algorithms-1/` and `private/transcripts/algorithms-1/` for tuning only.
 - More courses and exams will follow; each one adds a template, a synthetic exam and eval cases.

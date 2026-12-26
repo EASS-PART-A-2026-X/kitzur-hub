@@ -15,7 +15,7 @@ cd backend && uv sync && uv run fastapi dev    # API on http://localhost:8000, d
 cd frontend && npm ci && npm run dev           # app on http://localhost:5173 (proxies /api to :8000)
 ```
 
-The database is created at `backend/data/app.db` and seeded on first start with the EASS course itself: its first two real lectures (anonymized), 15 practice questions (12 on the lectures and 3 course-level showcase questions that use every stimulus kind and answer type) and its four deadlines. It also gets a fully synthetic "אלגוריתמים 1 (דמו)" course (`backend/app/seed_data/algorithms1/`): three short Hebrew lectures (dynamic programming and knapsack, graphs and MST, Huffman and KMP), one synthetic past exam (2026, semester B, moed A) and its confirmed exam template, so the template page works without uploading anything. No real exam text is used.
+The database is created at `backend/data/app.db` and seeded on first start with two courses. **EASS**: its first two real lectures (anonymized), 15 practice questions (12 on the lectures and 3 course-level showcase questions that use every stimulus kind and answer type) and its four deadlines. **אלגוריתמים 1** (`backend/app/seed_data/algorithms1/`): 12 real lectures (anonymized and edited), one synthetic past exam (2026, semester B, moed A), its confirmed exam template and one finished mock exam with its result. The exam text is written for the demo. No lecture is analyzed yet: with `AI_MODEL=test` an Analyze click replays the ready answers in `ai-service/app/recordings/`. Without Docker they arrive at once; start the AI service with `OFFLINE_STREAM_DELAY_MS=36` to see the loader at a live pace.
 
 After cloning, enable the commit message guard once: `git config core.hooksPath scripts/hooks`.
 
@@ -44,6 +44,7 @@ docker run -d --name backend -p 127.0.0.1:8000:8000 -v backend-data:/app/data ki
 | `AI_SERVICE_URL` | `http://localhost:8001` (Compose: `http://ai-service:8001`) | Where the backend reaches the AI service |
 | `AI_MODEL` | `test` | Model of the AI service. `test` = offline demo answers (no key, no network); a real run uses e.g. `openrouter:meta/muse-ember-1.1` |
 | `OPENROUTER_API_KEY` | empty | Only for a real OpenRouter model; keep it in the git-ignored `.env` |
+| `OFFLINE_STREAM_DELAY_MS` | `0` (Compose: `36`) | Delay between streamed pieces when `AI_MODEL=test`; `36` shows the analysis loader for about 12 seconds |
 | `JOB_WORKERS` | `2` | Number of background job worker threads in the backend |
 | `JOB_QUEUE_MAX` | `20` | Maximum queued jobs before `POST` returns `429` |
 | `JOB_LEASE_SECONDS` | `90` | Seconds before an idle running job's lease expires |
@@ -52,7 +53,7 @@ docker run -d --name backend -p 127.0.0.1:8000:8000 -v backend-data:/app/data ki
 | `JOB_RECOVER_ON_STARTUP` | `true` | Immediately recover prior-boot running jobs on backend startup |
 | `JOB_RATE_LIMIT_WINDOW_SECONDS` | `3600` | Sliding window duration in seconds for global AI throttling |
 | `JOB_AI_CALLS_PER_WINDOW` | `60` | Maximum AI jobs allowed across all routes per window (`429` `resource_exhausted`) |
-| `JOB_SUMMARIES_PER_WINDOW` | `5` | Maximum lecture summary jobs allowed per window (`429` `resource_exhausted`) |
+| `JOB_SUMMARIES_PER_WINDOW` | `20` | Maximum lecture summary jobs allowed per window (`429` `resource_exhausted`) |
 
 All settings are listed in [`.env.example`](../.env.example). With the default `AI_MODEL=test` no secret is needed. The AI service has no published port: only the backend calls it.
 

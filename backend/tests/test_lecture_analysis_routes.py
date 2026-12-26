@@ -1,4 +1,4 @@
-"""Stage 3.10a: lecture analysis routes, the course radar, and the seeded Lecture 1 analysis."""
+"""Stage 3.10a: lecture analysis routes, the course radar, and an unanalyzed seed."""
 
 from collections.abc import Iterator
 
@@ -9,15 +9,13 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.queue.settings import QueueSettings
-from app.seed import ALG_COURSE
+from app.seed import ALG_LECTURE_COUNT, DEMO_LECTURES
 from tests.conftest import COURSE
 from tests.fake_ai import use_ai
 from tests.lecture_analysis_helpers import QUIET, TRANSCRIPT, add_transcript, analyze, happy_ai
 from tests.test_search import engine_of
 
 ACTIVE = {"detail": "This lecture is already being analyzed"}
-SEEDED_SECTIONS = 9
-SEEDED_HITS = 7
 
 
 def healthy(request: httpx.Request) -> httpx.Response:
@@ -126,32 +124,18 @@ def test_course_radar_lists_hits_and_topic_weights(client: TestClient, course_id
     assert (weight["topic"], weight["hit_count"], weight["weight"]) == ("נוסחת נסיגה", 2, 1.0)
 
 
-def test_fresh_seed_analyzes_algorithms_lecture_one_only(db_url: str) -> None:
-    """Lecture 1 has its summary, radar and three mixed cards; Lectures 2 and 3 have nothing."""
+def test_fresh_seed_analyzes_nothing(db_url: str) -> None:
+    """Every seeded lecture waits for its first Analyze click."""
     with TestClient(create_app(db_url, start_workers=False)) as client:
         courses = client.get("/courses").json()
-        alg = next(c for c in courses if c["code"] == ALG_COURSE.code)
-        one, two, three = client.get(f"/courses/{alg['id']}/lectures").json()
         analyses = [
-            client.get(f"/lectures/{lec['id']}/analysis").json() for lec in (one, two, three)
+            client.get(f"/lectures/{lecture['id']}/analysis").json()
+            for course in courses
+            for lecture in client.get(f"/courses/{course['id']}/lectures").json()
         ]
-        cards = client.get(f"/courses/{alg['id']}/questions").json()
-        radar = client.get(f"/courses/{alg['id']}/radar").json()
-        eass_radar = client.get(f"/courses/{courses[0]['id']}/radar").json()
+        radars = [client.get(f"/courses/{course['id']}/radar").json() for course in courses]
 
-    first, *rest = analyses
-    assert len(first["summary"]["sections"]) == SEEDED_SECTIONS
-    assert (len(first["radar_hits"]), first["card_count"]) == (SEEDED_HITS, 3)
-    kinds = {h["signal_kind"] for h in first["radar_hits"]}
-    assert {"explicit_exam", "student_qa", "common_trap", "emphasis"} == kinds
-    assert all(a["summary"] is None and a["radar_hits"] == [] for a in rest)
-    assert all(a["card_count"] == 0 for a in rest)
-    assert sorted(card["parts"][0]["answer_type"] for card in cards) == [
-        "choice",
-        "choice",
-        "choice",
-    ]
-    assert all(card["lecture_id"] == one["id"] for card in cards)
-    assert all(card["parts"][0]["grounding"]["timestamp"] for card in cards)
-    assert len(radar["hits"]) == SEEDED_HITS and radar["topic_weights"]
-    assert eass_radar == {"hits": [], "topic_weights": []}
+    assert len(analyses) == len(DEMO_LECTURES) + ALG_LECTURE_COUNT
+    assert all(a["summary"] is None and a["radar_hits"] == [] for a in analyses)
+    assert all(a["card_count"] == 0 for a in analyses)
+    assert radars == [{"hits": [], "topic_weights": []}] * len(courses)

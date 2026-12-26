@@ -5,6 +5,7 @@
  * submit, tick rubric to update score, save a part to practice, and fit desktop and phone widths.
  */
 import { expect, type Page, test } from "@playwright/test";
+import { openDemoSection } from "./demo";
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -34,23 +35,19 @@ test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 
     if (msg.type() === "error") consoleErrors.push(msg.text());
   });
 
-  await page.setViewportSize(DESKTOP);
-  await page.goto("/");
-
-  // Switch to the seeded "אלגוריתמים 1 (דמו)" course and open its Exams hub.
-  const side = page.getByRole("navigation", { name: "הקורס" });
-  await page.getByRole("button", { name: "החלפת קורס" }).click();
-  await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
-  await side.getByRole("link", { name: "הכנה למבחן" }).click();
+  await openDemoSection(page, "הכנה למבחן");
   await expect(page).toHaveURL(/\/courses\/\d+\/exams$/);
 
   await expect(page.getByRole("region", { name: "תבנית מאושרת" })).toBeVisible();
   await expectNoOverflow(page);
 
-  // Generate a mock exam through the offline AI service and wait for its card.
+  // The seed holds one finished exam; generate another through the offline AI service.
+  const examCards = page.getByRole("article");
+  await expect(examCards.first()).toBeVisible();
+  const before = await examCards.count();
   await page.getByRole("button", { name: "יצירת מבחן לדוגמה" }).click();
-  const examCard = page.getByRole("article").first();
-  await expect(examCard).toBeVisible({ timeout: 30_000 });
+  await expect(examCards).toHaveCount(before + 1, { timeout: 30_000 });
+  const examCard = examCards.first();
   await expectNoOverflow(page);
 
   // Start an attempt, enter an answer on question 1, and confirm draft survives reload.
@@ -98,7 +95,7 @@ test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 
   // Navigate back to the hub and confirm "latest result" appears immediately (no stale cache).
   await page.getByRole("link", { name: "חזרה למבחנים" }).click();
   await expect(page).toHaveURL(/\/courses\/\d+\/exams$/);
-  await expect(page.getByRole("link", { name: "התוצאה האחרונה" }).first()).toBeVisible();
+  await expect(examCard.getByRole("link", { name: "התוצאה האחרונה" })).toBeVisible();
 
   expect(consoleErrors).toEqual([]);
 });

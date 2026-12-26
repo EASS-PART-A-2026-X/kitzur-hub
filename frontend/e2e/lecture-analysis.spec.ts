@@ -1,44 +1,23 @@
 /// <reference lib="dom" />
 /**
- * Lecture analysis against the real offline stack (backend + AI_MODEL=test + Vite) on the seeded
- * Algorithms 1 demo course: the pre-analyzed Lecture 1 opens on its summary and radar and jumps
- * into the transcript; a fresh copy of Lecture 2 in its own course is analyzed live.
+ * Lecture analysis against the real offline stack (backend + AI_MODEL=test + Vite): the
+ * analyzed review lecture of the Algorithms 1 demo course opens on its summary and radar and jumps
+ * into the transcript; an uploaded lecture in its own course is analyzed live.
  */
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
+import { ANALYSIS_TIMEOUT_MS, ensureReviewAnalyzed, openDemoLecture, REVIEW_LECTURE } from "./demo";
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
-/** The offline analysis runs three AI stages; give it room on a slow machine. */
-const ANALYSIS_TIMEOUT_MS = 60_000;
-/** The seeded Algorithms 1 Lecture 2 transcript, which the demo course leaves unanalyzed. */
-const LECTURE_2 = new URL(
-  "../../backend/app/seed_data/algorithms1/alg-lecture-02.transcript.md",
+/** A short synthetic lecture outside the seed, so its analysis is generated and not a ready one. */
+const UPLOADED_LECTURE = new URL(
+  "../../evals/datasets/algorithms-1/alg-lecture-02.transcript.md",
   import.meta.url,
 );
 
 /**
- * Open one lecture of the seeded Algorithms 1 course from its lectures page.
- *
- * @param page Playwright page.
- * @param title Part of the lecture's title.
- */
-async function openAlgorithmsLecture(page: Page, title: RegExp) {
-  await page.setViewportSize(DESKTOP);
-  await page.goto("/");
-  const side = page.getByRole("navigation", { name: "הקורס" });
-  await page.getByRole("button", { name: "החלפת קורס" }).click();
-  await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
-  await side.getByRole("link", { name: "הרצאות", exact: true }).click();
-  await page
-    .getByRole("list", { name: "רשימת ההרצאות" })
-    .getByRole("link", { name: title })
-    .click();
-  await expect(page).toHaveURL(/\/courses\/\d+\/lectures\/\d+$/);
-}
-
-/**
- * Import Lecture 2 into a new course and open it, so the test starts from an unanalyzed lecture
+ * Import a lecture into a new course and open it, so the test starts from an unanalyzed lecture
  * even on a stack where an earlier run (E2E_BASE_URL) already analyzed the seeded one.
  *
  * @param page Playwright page.
@@ -53,7 +32,7 @@ async function openFreshLecture(page: Page) {
       file: {
         name: "alg-lecture-02.transcript.md",
         mimeType: "text/markdown",
-        buffer: readFileSync(LECTURE_2),
+        buffer: readFileSync(UPLOADED_LECTURE),
       },
     },
   });
@@ -82,7 +61,8 @@ async function expectNoOverflow(page: Page) {
 test("an analyzed lecture opens on its summary and previews a quote before opening the transcript", async ({
   page,
 }) => {
-  await openAlgorithmsLecture(page, /שיעור 1: תכנות דינמי/);
+  await ensureReviewAnalyzed(page);
+  await openDemoLecture(page, REVIEW_LECTURE);
   await expect(page.getByRole("tab", { name: /סיכום ההרצאה/ })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -92,7 +72,7 @@ test("an analyzed lecture opens on its summary and previews a quote before openi
   await expect(page.locator("#kh-sum-s2")).toBeInViewport();
   await expect(summary.getByRole("region", { name: "מונחים" })).toBeVisible();
   const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
-  await expect(radar.getByText("נאמר שיופיע במבחן").first()).toBeVisible();
+  await expect(radar.getByText("הודגש במיוחד").first()).toBeVisible();
   await expectNoOverflow(page);
 
   await radar
