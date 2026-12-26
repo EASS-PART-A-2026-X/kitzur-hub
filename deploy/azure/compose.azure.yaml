@@ -7,7 +7,7 @@ services:
     profiles: ["local-frontend"]
 
   caddy:
-    image: caddy:2
+    image: caddy:2.11.9
     ports:
       - "80:80"
       - "443:443"

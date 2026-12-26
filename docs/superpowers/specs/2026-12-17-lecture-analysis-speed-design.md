@@ -7,7 +7,7 @@ Date: 2026-12-17. Owner: Gitam. Status: draft for owner approval. Stage 3.10d, o
 In a live UI review the owner rejected lecture analysis: "Summarize lecture takes too long and the
 result is bad. Original Kitzur summaries are a lot better. The user just waits very long."
 The goal is a shorter wait and a summary that reads like the original Kitzur extension's
-(`/Users/gitam/Documents/Gitam/kitzur`, read-only reference), plus more flashcards and a calmer
+(the Kitzur extension's checkout, read-only reference), plus more flashcards and a calmer
 loader.
 
 ## Goals
