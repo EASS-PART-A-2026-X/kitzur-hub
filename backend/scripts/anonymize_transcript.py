@@ -2,18 +2,23 @@
 
 Usage (from backend/):
     uv run python -m scripts.anonymize_transcript IN OUT --names-file ../private/names.txt \
-        [--title "..."]
+        [--title "..."] [--held-on YYYY-MM-DD] [--keep-words כבר]
 
 Steps:
     1. Import IN with the app's own pipeline (whitelist, merge, speaker roles).
     2. Redact e-mail addresses and Israeli phone numbers, then every speaker name and every
        name in --names-file, from the title and the text, including attached Hebrew
-       prefixes (לאורי, ואורי, כשלאורי).
+       prefixes (לאורי, ואורי, כשלאורי). Every word in --keep-words is left alone: a prefix
+       joins a short name into an ordinary word (כ+בר = כבר).
     3. Stop without writing if a name or contact detail is still anywhere in the result.
-    4. Write OUT in Kitzur's .transcript.md format, which the importer reads back.
+    4. Write OUT in Kitzur's .transcript.md format, which the importer reads back. The header
+       date is --held-on (none without it), and the length is the last timestamp.
+
+The tool knows names and contact details only: read the result before committing it.
 
 A file this script wrote can be cleaned again: add the missed names to the names file and pass
-the same path as IN and OUT. Only the redacted words change, its blocks are not merged again.
+the same path as IN and OUT. Only the redacted words change (and the date, when --held-on is
+given), its blocks are not merged again.
 
 The names file is personal data: keep it under private/ (gitignored). One name per line; a full
 name also redacts each of its words. Lines starting with # are comments.
@@ -22,6 +27,8 @@ name also redacts each of its words. Lines starting with # are comments.
 import argparse
 import re
 import sys
+from collections.abc import Set
+from datetime import date
 from pathlib import Path
 
 from kitzur_contracts.speakers import SPEAKER_LABELS
@@ -33,6 +40,10 @@ from app.models.lecture import SourceFormat
 from app.text_normalize import DOUBLE_QUOTES, NIQQUD, SINGLE_QUOTES, normalize_marks
 
 TITLE_LINE = re.compile(r"^# .*$", re.MULTILINE)
+DATE_LINE = re.compile(r"^- \*\*תאריך:\*\* .*$", re.MULTILINE)
+DATE_TEXT = "- **תאריך:** {held_on}"
+NO_DATE = "-"
+NO_WORDS: Set[str] = frozenset()
 REDACTED = "[שם]"
 REDACTED_EMAIL = "[email]"
 REDACTED_PHONE = "[phone]"
@@ -115,7 +126,14 @@ def name_pattern(names: set[str]) -> re.Pattern[str]:
     return re.compile(rf"(?<![^\W_]){prefixes}(?:{alternatives})(?![^\W_])", re.IGNORECASE)
 
 
-def redact(document: str, names: re.Pattern[str]) -> tuple[str, int, int]:
+def is_kept(match: re.Match[str], keep_words: Set[str]) -> bool:
+    """Tell whether a match is, prefix included, an ordinary word a person listed."""
+    return normalize_marks(match.group()) in keep_words
+
+
+def redact(
+    document: str, names: re.Pattern[str], keep_words: Set[str] = NO_WORDS
+) -> tuple[str, int, int]:
     """Replace contact details and names with placeholders.
 
     Developer note: contact details go first, because redacting a name inside an address
@@ -124,20 +142,25 @@ def redact(document: str, names: re.Pattern[str]) -> tuple[str, int, int]:
     Args:
         document: The whole output file, header included.
         names: Pattern from ``name_pattern``.
+        keep_words: Whole words that are not names, prefix included.
 
     Returns:
         The redacted document, the number of names and the number of contact details.
     """
     document, emails = EMAIL.subn(REDACTED_EMAIL, document)
     document, phones = PHONE.subn(REDACTED_PHONE, document)
-    document, hits = names.subn(REDACTED, document)
+    hits = sum(not is_kept(match, keep_words) for match in names.finditer(document))
+    document = names.sub(
+        lambda match: match.group() if is_kept(match, keep_words) else REDACTED, document
+    )
     return document, hits, emails + phones
 
 
-def count_leaks(document: str, names: re.Pattern[str]) -> int:
+def count_leaks(document: str, names: re.Pattern[str], keep_words: Set[str] = NO_WORDS) -> int:
     """Count names and contact details left in a document, also ones wrapped over two lines."""
     flat = clean(normalize_marks(document))
-    return sum(len(pattern.findall(flat)) for pattern in (names, EMAIL, PHONE))
+    name_leaks = sum(not is_kept(match, keep_words) for match in names.finditer(flat))
+    return name_leaks + sum(len(pattern.findall(flat)) for pattern in (EMAIL, PHONE))
 
 
 def to_hms(seconds: float) -> str:
@@ -154,12 +177,16 @@ def to_hms(seconds: float) -> str:
 
 
 def render(transcript: NormalizedTranscript) -> str:
-    """Write a transcript in Kitzur's .transcript.md format, not redacted yet."""
+    """Write a transcript in Kitzur's .transcript.md format, not redacted yet.
+
+    Developer note: the source's date and length would help trace the recording, so the header has
+    no date and shows the last timestamp as the length.
+    """
     header = [
         f"# {transcript.title}",
         "",
-        f"- **תאריך:** {transcript.held_on.isoformat() if transcript.held_on else '-'}",
-        f"- **אורך:** {to_hms(transcript.duration_sec)}",
+        DATE_TEXT.format(held_on=NO_DATE),
+        f"- **אורך:** {to_hms(transcript.segments[-1].start_sec)}",
         "",
         "---",
         "",
@@ -186,6 +213,8 @@ def main() -> None:
     parser.add_argument("target", type=Path)
     parser.add_argument("--names-file", type=Path, required=True)
     parser.add_argument("--title")
+    parser.add_argument("--held-on", type=date.fromisoformat)
+    parser.add_argument("--keep-words", nargs="*", default=[])
     args = parser.parse_args()
 
     data = args.source.read_bytes()
@@ -202,9 +231,14 @@ def main() -> None:
     if args.title:
         document = TITLE_LINE.sub(lambda _: f"# {clean(args.title)}", document, count=1)
 
+    if args.held_on:
+        date_line = DATE_TEXT.format(held_on=args.held_on.isoformat())
+        document = DATE_LINE.sub(date_line, document, count=1)
+
     pattern = name_pattern(names)
-    document, name_hits, contact_hits = redact(document, pattern)
-    if leaks := count_leaks(document, pattern):
+    keep_words = {normalize_marks(word) for word in args.keep_words}
+    document, name_hits, contact_hits = redact(document, pattern, keep_words)
+    if leaks := count_leaks(document, pattern, keep_words):
         sys.exit(f"names or contact details still present after redaction: {leaks}")
 
     args.target.write_bytes(document.encode("utf-8"))

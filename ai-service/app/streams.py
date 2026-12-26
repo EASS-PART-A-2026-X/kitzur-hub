@@ -18,6 +18,7 @@ from kitzur_contracts.exam_stream import (
     SolvePartsResult,
 )
 from kitzur_contracts.template_stream import TemplateExtractRequest, TemplateResult
+from pydantic import BaseModel
 
 from app import messages
 from app.agents.exam_generate import (
@@ -34,6 +35,7 @@ from app.exam_prompts import generate_prompt, solve_prompt
 from app.mode import PlannedAgent
 from app.offline_exam_drafts import GENERATE_REQUEST, SOLVE_REQUEST
 from app.prompts import lecture_prompt, template_prompt
+from app.recorded import RUN_REQUEST
 from app.run_events import ProgressThrottle, RetryLog, checked_run_events, line
 
 NDJSON = "application/x-ndjson"
@@ -113,7 +115,7 @@ async def template_extract_events(body: TemplateExtractRequest) -> AsyncIterator
         yield event
 
 
-async def with_request[R](
+async def with_request[R: BaseModel](
     var: ContextVar[R | None], request: R, events: AsyncIterator[str]
 ) -> AsyncIterator[str]:
     """Yield a run's events while ``var`` holds its request, then clear it.
@@ -131,10 +133,12 @@ async def with_request[R](
         The run's NDJSON lines unchanged.
     """
     token = var.set(request)
+    run_token = RUN_REQUEST.set(request)
     try:
         async for event in events:
             yield event
     finally:
+        RUN_REQUEST.reset(run_token)
         var.reset(token)
 
 

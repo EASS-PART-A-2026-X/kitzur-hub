@@ -5,8 +5,8 @@
  * The job list and its event stream are served by the test, so the lanes hold still mid-run.
  */
 import { expect, type Page, test } from "@playwright/test";
+import { openDemoLecture, UNANALYZED_LECTURE } from "./demo";
 
-const DESKTOP = { width: 1440, height: 900 };
 const JOB_ID = 9_001;
 const JOBS_LIST = /\/api\/jobs(\?.*)?$/;
 const JOB_EVENTS = /\/api\/jobs\/\d+\/events/;
@@ -27,17 +27,7 @@ const STEPS = [
  * @returns The loader's lanes.
  */
 async function runningLoader(page: Page) {
-  await page.setViewportSize(DESKTOP);
-  await page.goto("/");
-  await page.getByRole("button", { name: "החלפת קורס" }).click();
-  await page.getByRole("menuitem", { name: /אלגוריתמים 1 \(דמו\)/ }).click();
-  const side = page.getByRole("navigation", { name: "הקורס" });
-  await side.getByRole("link", { name: "הרצאות", exact: true }).click();
-  await page
-    .getByRole("list", { name: "רשימת ההרצאות" })
-    .getByRole("link", { name: /שיעור 2: גרפים/ })
-    .click();
-  await expect(page).toHaveURL(/\/courses\/\d+\/lectures\/\d+$/);
+  await openDemoLecture(page, UNANALYZED_LECTURE);
   const [, courseId, lectureId] = page.url().match(/courses\/(\d+)\/lectures\/(\d+)/) ?? [];
   const job = {
     id: JOB_ID,

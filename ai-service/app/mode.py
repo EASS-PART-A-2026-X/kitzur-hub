@@ -17,6 +17,7 @@ from pydantic_ai.providers.openrouter import OpenRouterProvider
 from pydantic_ai.settings import ModelSettings
 
 from app.offline import offline_model
+from app.recorded import recorded_or
 from app.settings import (
     OFFLINE_MODEL,
     OPENROUTER_PREFIX,
@@ -157,7 +158,7 @@ class ModelPlan:
         name = active_exam_model(settings) if self.exam else active_model(settings)
         model: Model | str = name
         if name == OFFLINE_MODEL:
-            model = offline_model(self.build_args)
+            model = offline_model(recorded_or(self.build_args))
         elif name.startswith(OPENROUTER_PREFIX):
             # The provider would otherwise read the raw, unchecked key from the environment.
             provider = OpenRouterProvider(api_key=settings.openrouter_api_key)

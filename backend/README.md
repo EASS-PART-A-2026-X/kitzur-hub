@@ -17,7 +17,7 @@ FastAPI + SQLModel + SQLite. This is the only service allowed to touch the datab
 - `app/ai_client.py`: talks to `ai-service` over NDJSON and maps outages/timeouts/5xx to 503 and broken output to 502.
 - `app/queue/`, `app/pipelines/` (including `app/pipelines/mock_exam/README.md`), `app/worker.py`: the durable job queue (details below).
 - `app/solvers/`: pure solvers that compute answer keys for computational exam parts (details below).
-- `app/seed.py` and `app/seed_data/algorithms1/README.md`: startup seed (EASS + synthetic Algorithms 1 demo course), only on a database startup has just created.
+- `app/seed.py` and `app/seed_data/algorithms1/README.md`: startup seed (EASS and the Algorithms 1 demo course; `app/seed_exam.py` adds its finished mock exam), only on a database startup has just created.
 
 ## Ask the lecture (search + `ask_lecture` pipeline)
 

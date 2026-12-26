@@ -1,0 +1,12 @@
+{
+ "tasks": [
+  {
+   "title": "להוכיח באינדוקציה את למת הערכים בתור של BFS",
+   "kind": "hw",
+   "due_at": null,
+   "weight_pct": null,
+   "segment_index": 35,
+   "quote": "זה מה שהשארתי לכם להוכחה לשיעורי בית"
+  }
+ ]
+}

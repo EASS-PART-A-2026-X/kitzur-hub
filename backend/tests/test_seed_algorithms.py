@@ -1,4 +1,4 @@
-"""Stage 3.7: the seeded, fully synthetic Algorithms 1 demo course."""
+"""Stage 3.7: the seeded Algorithms 1 course: real anonymized lectures and a synthetic exam."""
 
 import json
 from datetime import timedelta
@@ -10,11 +10,12 @@ from fastapi.testclient import TestClient
 from kitzur_contracts.templates import SolverKind, template_leaf_parts, template_total_points
 from sqlmodel import Session
 
+from app.importers.parsing import hms_to_sec
 from app.main import create_app
 from app.models.exam_template import ExamTemplateSpec
 from app.queue.settings import utcnow
 from app.search.retrieve import search_segments
-from app.seed import ALG_COURSE, ALG_EXAM_IN_DAYS, ALG_LECTURES, seed
+from app.seed import ALG_COURSE, ALG_EXAM_IN_DAYS, ALG_LECTURE_COUNT, ALG_LECTURES, seed
 from tests.template_helpers import SPEC, SPEC_TOTAL
 
 # The AI service's offline model returns the same demo template; the two copies must not drift.
@@ -30,8 +31,21 @@ DEMO_SOLVERS = {
     SolverKind.PRIM_ORDER,
     SolverKind.KMP_PREFIX,
 }
-# One question per lecture topic, so each lecture must be indexed for search.
-TOPIC_QUERIES = ("נוסחת נסיגה לבעיית התרמיל", "תכונת החתך בעץ פורש מינימלי", "פונקציית הרישא pi")
+# One question on the topic of every lecture, by lecture number: each must be indexed for search.
+TOPIC_QUERIES = {
+    1: "בחירת החציון",
+    2: "אלגוריתם שטרסן לכפל מטריצות",
+    3: "פיבונאצ'י",
+    4: "תת סדרה משותפת ארוכה ביותר",
+    5: "כפל שרשרת מטריצות",
+    6: "מבוא לגרפים קודקודים וצלעות",
+    7: "חיפוש לעומק DFS",
+    8: "מיון טופולוגי",
+    9: "משפט החתך בעץ פורש מינימלי",
+    10: "קוד הופמן",
+    11: "חיפוש מחרוזות KMP",
+    12: "שיעור חזרה לקראת המבחן",
+}
 
 
 def _demo_course(client: TestClient) -> dict[str, Any]:
@@ -57,7 +71,7 @@ def test_seed_adds_algorithms_next_to_eass_once(db_url: str) -> None:
 
 
 def test_demo_lectures_are_searchable(db_url: str) -> None:
-    """Every synthetic lecture is imported with lecturer segments and found by its topic."""
+    """Every lecture is imported with lecturer segments, and topics find their lecture."""
     with TestClient(create_app(db_url, start_workers=False)) as client:
         course = _demo_course(client)
         lectures = client.get(f"/courses/{course['id']}/lectures").json()
@@ -65,17 +79,15 @@ def test_demo_lectures_are_searchable(db_url: str) -> None:
         for lecture in lectures:
             detail = client.get(f"/lectures/{lecture['id']}").json()
             assert "lecturer" in {seg["speaker"] for seg in detail["segments"]}
+        lecture_ids = sorted(lecture["id"] for lecture in lectures)
         assert isinstance(client.app, FastAPI)
         with Session(client.app.state.services.engine) as session:
-            found = [
-                {hit.lecture_id for hit in search_segments(session, course["id"], query)}
-                for query in TOPIC_QUERIES
-            ]
-    assert [lecture["id"] in hits for lecture, hits in zip(lectures, found, strict=True)] == [
-        True,
-        True,
-        True,
-    ]
+            found = {
+                number: lecture_ids[number - 1]
+                in {hit.lecture_id for hit in search_segments(session, course["id"], query)}
+                for number, query in TOPIC_QUERIES.items()
+            }
+    assert found == dict.fromkeys(range(1, ALG_LECTURE_COUNT + 1), True)
 
 
 def test_demo_past_exam_and_confirmed_template(db_url: str) -> None:
@@ -98,6 +110,32 @@ def test_demo_past_exam_and_confirmed_template(db_url: str) -> None:
     assert template_total_points(spec) == template["total_points"] == SPEC_TOTAL
     leaves = [leaf for q in spec.questions for leaf in template_leaf_parts(q.parts)]
     assert {leaf.solver_kind for leaf in leaves} - {SolverKind.NONE} == DEMO_SOLVERS
+
+
+def test_demo_has_one_finished_mock_exam(db_url: str) -> None:
+    """The seeded exam opens as a graded attempt whose rewatch quotes are in the linked lectures."""
+    with TestClient(create_app(db_url, start_workers=False)) as client:
+        course = _demo_course(client)
+        [summary] = client.get(f"/courses/{course['id']}/mock-exams").json()
+        [taken] = client.get(f"/mock-exams/{summary['id']}/attempts").json()
+        attempt = client.get(f"/mock-exam-attempts/{taken['id']}").json()
+        lectures = {
+            lecture["id"]: client.get(f"/lectures/{lecture['id']}").json()["segments"]
+            for lecture in client.get(f"/courses/{course['id']}/lectures").json()
+        }
+
+    assert summary["warning_count"] == 0
+    assert summary["active_attempt_id"] is None
+    assert attempt["status"] == "submitted"
+    assert attempt["exam"]["total_points"] == SPEC_TOTAL
+    assert 0 < attempt["capped_points"] < attempt["max_points"]
+    parts = [part for question in attempt["exam"]["questions"] for part in question["parts"]]
+    groundings = [part["grounding"] for part in parts if part["grounding"]]
+    assert groundings
+    for grounding in groundings:
+        segment = lectures[grounding["lecture_id"]][grounding["segment_index"]]
+        assert grounding["quote"] in segment["text"]
+        assert hms_to_sec(grounding["timestamp"]) == int(segment["start_sec"])
 
 
 def test_offline_ai_template_matches_the_seed() -> None:

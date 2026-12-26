@@ -36,4 +36,4 @@ class QueueSettings(BaseSettings):
     # Most AI jobs of any kind queued per window, server-wide.
     ai_calls_per_window: int = Field(default=60, ge=1)
     # Most lecture analyses per window; each one runs several AI calls.
-    summaries_per_window: int = Field(default=5, ge=1)
+    summaries_per_window: int = Field(default=20, ge=1)

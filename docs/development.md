@@ -15,7 +15,9 @@ cd backend && uv sync && uv run fastapi dev    # API on http://localhost:8000, d
 cd frontend && npm ci && npm run dev           # app on http://localhost:5173 (proxies /api to :8000)
 ```
 
-The database is created at `backend/data/app.db` and seeded on first start with the EASS course itself: its first two real lectures (anonymized), 15 practice questions (12 on the lectures and 3 course-level showcase questions that use every stimulus kind and answer type) and its four deadlines. It also gets a fully synthetic "אלגוריתמים 1 (דמו)" course (`backend/app/seed_data/algorithms1/`): three short Hebrew lectures (dynamic programming and knapsack, graphs and MST, Huffman and KMP), one synthetic past exam (2026, semester B, moed A) and its confirmed exam template, so the template page works without uploading anything. No real exam text is used. The seed runs only on a database the app has just created, so deleted demo courses stay deleted.
+The database is created at `backend/data/app.db` and seeded on first start with two courses. **EASS**: its first two real lectures (anonymized), 15 practice questions (12 on the lectures and 3 course-level showcase questions that use every stimulus kind and answer type) and its four deadlines. **אלגוריתמים 1** (`backend/app/seed_data/algorithms1/`): 12 real lectures (anonymized and edited), one synthetic past exam (2026, semester B, moed A), its confirmed exam template and one finished mock exam with its result. The exam text is written for the demo. No lecture is analyzed yet: with `AI_MODEL=test` an Analyze click replays the ready answers in `ai-service/app/recordings/`. Without Docker they arrive at once; start the AI service with `OFFLINE_STREAM_DELAY_MS=36` to see the loader at a live pace. The seed runs only on a database the app has just created, so deleted demo courses stay deleted.
+
+A database from before the full semester keeps the old demo with three short Algorithms lectures, and those lectures have no ready answers offline. To get the new demo, start from an empty database. **This deletes everything in the app, including courses, uploads and answers you added, and cannot be undone:** `docker compose down -v` with Docker (then `docker compose up --build --wait`), or stop the backend and delete the `backend/data/` folder without it.
 
 After cloning, enable the commit message guard once: `git config core.hooksPath scripts/hooks`.
 
@@ -49,7 +51,7 @@ docker run -d --name backend -p 127.0.0.1:8000:8000 -v backend-data:/app/data ki
 | `EMBEDDING_MODEL` | `baai/bge-m3` | OpenRouter embedding model for search; not called offline |
 | `RERANK_ENABLED` | `true` | Reorder search results with the reranker when a real model is set |
 | `RERANK_MODEL` | `typesafe/jev-1.14` | OpenRouter reranker model |
-| `OFFLINE_STREAM_DELAY_MS` | `0` | Delay per chunk (0 to 5000 ms) of the offline answers, to watch live progress |
+| `OFFLINE_STREAM_DELAY_MS` | `0` (Compose: `36`) | Delay per chunk (0 to 5000 ms) of the offline answers; `36` shows the analysis loader for about 12 seconds |
 | `JOB_WORKERS` | `2` | Number of background job worker threads in the backend |
 | `JOB_QUEUE_MAX` | `20` | Maximum queued jobs before `POST` returns `429` |
 | `JOB_LEASE_SECONDS` | `90` | Seconds before an idle running job's lease expires |
@@ -58,7 +60,7 @@ docker run -d --name backend -p 127.0.0.1:8000:8000 -v backend-data:/app/data ki
 | `JOB_RECOVER_ON_STARTUP` | `true` | Immediately recover prior-boot running jobs on backend startup |
 | `JOB_RATE_LIMIT_WINDOW_SECONDS` | `3600` | Sliding window duration in seconds for global AI throttling |
 | `JOB_AI_CALLS_PER_WINDOW` | `60` | Maximum AI jobs allowed across all routes per window (`429` `resource_exhausted`) |
-| `JOB_SUMMARIES_PER_WINDOW` | `5` | Maximum lecture summary jobs allowed per window (`429` `resource_exhausted`) |
+| `JOB_SUMMARIES_PER_WINDOW` | `20` | Maximum lecture summary jobs allowed per window (`429` `resource_exhausted`) |
 
 The hosted setup also needs `SITE_HOST` and `PROXY_SECRET`: see [deploy/azure/README.md](../deploy/azure/README.md). All settings are listed in [`.env.example`](../.env.example). With the default `AI_MODEL=test` no secret is needed. The AI service has no published port: only the backend calls it.
 

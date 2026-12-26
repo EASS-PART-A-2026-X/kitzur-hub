@@ -1,0 +1,28 @@
+{
+ "tasks": [
+  {
+   "title": "פרויקט אישי: מוצר מקצה לקצה עם backend ו-frontend וכן מיקרוסרוויס נוסף",
+   "kind": "project",
+   "due_at": null,
+   "weight_pct": null,
+   "segment_index": 52,
+   "quote": "אני רוצה מוצר שיש בו לפחות שלושה אלמנטים של back and, פרונט אנדנט."
+  },
+  {
+   "title": "לפחות שלוש תרומות שנכנסו לפרויקטי Open Source גדולים ומתוחזקים",
+   "kind": "project",
+   "due_at": null,
+   "weight_pct": null,
+   "segment_index": 21,
+   "quote": "אני רוצה לפחות שלוש תרומות שנכנסו למיין או מאסטר בראנץ' של אופן סורסים רציניים."
+  },
+  {
+   "title": "סרטון דמו קצר באנגלית על המוצר",
+   "kind": "project",
+   "due_at": null,
+   "weight_pct": null,
+   "segment_index": 55,
+   "quote": "אז הדרך שלי לעשות את זה היא להגיד לכם בואו תעשו לי סרטון של שתי דקות."
+  }
+ ]
+}

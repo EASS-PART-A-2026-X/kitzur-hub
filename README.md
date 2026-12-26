@@ -87,10 +87,18 @@ open http://localhost:8501
 Port 8000 or 8501 already taken? Pick others:
 `BACKEND_PORT=18000 FRONTEND_PORT=18501 docker compose up --build --wait`, then open that frontend port.
 
-It runs offline by default (`AI_MODEL=test`, no key needed, placeholder AI answers). The first
-start seeds two courses: the EASS course itself (two anonymized lectures, practice questions,
-deadlines) and a synthetic Algorithms 1 course with a past exam and its template. For real AI
-answers, copy `.env.example` to `.env` and set:
+It runs offline by default (`AI_MODEL=test`, no key needed). The first start seeds two courses, the
+same on every machine: the EASS course itself (two lectures, practice questions, deadlines) and a
+full Algorithms 1 semester (12 lectures, a synthetic past exam with its template, and one finished
+mock exam). All transcripts are real lectures, anonymized; the Algorithms 1 ones are also edited, and
+their dates are demo values.
+
+**Try it:** open a lecture and click "סכמו את ההרצאה". The summary, exam hints, tasks and practice
+cards of the seeded lectures were prepared in advance: Claude wrote them through this app's own
+pipeline, prompts and checks, and a second pass checked them against the transcripts. Offline, the
+same jobs replay them at a live pace, about 12 seconds per lecture. A lecture you upload yourself
+gets a clearly marked demo result instead. For real AI answers, copy `.env.example` to `.env` and
+set:
 
 ```bash
 AI_MODEL=openrouter:meta/muse-ember-1.1

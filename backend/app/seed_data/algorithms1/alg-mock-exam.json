@@ -1,0 +1,1155 @@
+{
+  "questions": [
+    {
+      "template_question_id": "q1",
+      "topic": "תכנות דינמי: בעיית התרמיל 0/1",
+      "stimuli": [
+        {
+          "id": "s1_story",
+          "title": "תרחיש: משמרת הלילה במאפייה",
+          "kind": "text",
+          "body": "התנור פנוי למשך 13 שעות, ואצוות נאפות בזו אחר זו. לכל אצווה מוגדרים משך אפייה בשעות ורווח במאות שקלים. אצווה נאפית בשלמותה או לא נאפית כלל, וכל אצווה מופיעה לכל היותר פעם אחת. הנתונים מופיעים בטבלה."
+        },
+        {
+          "id": "s1_knap",
+          "title": "האצוות המוצעות",
+          "kind": "table",
+          "headers": [
+            "אצווה",
+            "שעות",
+            "רווח"
+          ],
+          "rows": [
+            [
+              "1",
+              "2",
+              "7"
+            ],
+            [
+              "2",
+              "3",
+              "9"
+            ],
+            [
+              "3",
+              "4",
+              "13"
+            ],
+            [
+              "4",
+              "5",
+              "16"
+            ],
+            [
+              "5",
+              "6",
+              "21"
+            ],
+            [
+              "6",
+              "7",
+              "22"
+            ]
+          ],
+          "caption": "W = 13"
+        }
+      ],
+      "position": 1,
+      "prompt": "מאפייה שכונתית מתכננת משמרת לילה בתנור אחד. זמן התנור מוגבל, והאופים צריכים להחליט אילו אצוות אפייה להכניס ללוח העבודה.",
+      "choose_k": null,
+      "points": 30.0,
+      "parts": [
+        {
+          "id": "q1a",
+          "label": "א",
+          "prompt": "הגדירו תת-בעיה מתאימה לתכנון המשמרת, כתבו נוסחת נסיגה ומקרי בסיס, והסבירו באיזה סדר ממלאים את הטבלה.",
+          "points": 10.0,
+          "answer_type": "rubric",
+          "stimulus_refs": [
+            "s1_story"
+          ],
+          "grounding": {
+            "lecture_id": 8,
+            "segment_index": 209,
+            "timestamp": "2:31:50",
+            "quote": "אז הגעתי לתת בעיה, שהיא אותה בעיה בדיוק, שיש לי סדרת סכומים עולה יותר קצרה וגודל התרמיל שלי יותר קטן."
+          },
+          "options": [],
+          "final_format": null,
+          "model_solution": "נגדיר M(j, t) כרווח המרבי שאפשר להשיג מתוך האצוות 1 עד j כאשר זמן התנור הכולל אינו עולה על t שעות. מקרי בסיס: M(0, t) = 0 לכל t, ו-M(j, 0) = 0 לכל j. נסמן ב-h_j את משך האצווה ה-j, ב-p_j את רווחה וב-W את זמן התנור הכולל. אם h_j גדול מ-t אז M(j, t) = M(j-1, t), ואחרת M(j, t) = max(M(j-1, t), M(j-1, t - h_j) + p_j). ממלאים לפי j עולה, ובכל שורה לפי t עולה, כי כל תא תלוי רק בתאים מהשורה הקודמת. התשובה נמצאת בתא M(n, W).",
+          "rubric": [
+            {
+              "id": "r1",
+              "text": "הגדרת תת-בעיה עם שני פרמטרים: קידומת האצוות וזמן התנור המותר",
+              "points": 4.0
+            },
+            {
+              "id": "r2",
+              "text": "נוסחת נסיגה נכונה עם שתי האפשרויות: לוותר על האצווה או לאפות אותה",
+              "points": 3.0
+            },
+            {
+              "id": "r3",
+              "text": "מקרי בסיס נכונים",
+              "points": 1.5
+            },
+            {
+              "id": "r4",
+              "text": "סדר מילוי שבו כל תא תלוי רק בתאים שכבר חושבו",
+              "points": 1.5
+            }
+          ],
+          "correct_index": null,
+          "final_key": null,
+          "explanation": null,
+          "sub_parts": []
+        },
+        {
+          "id": "q1b",
+          "label": "ב",
+          "prompt": "מלאו את טבלת התכנות הדינמי עבור האצוות שבטבלה ו-13 שעות תנור.",
+          "points": 20.0,
+          "answer_type": null,
+          "stimulus_refs": [
+            "s1_knap"
+          ],
+          "grounding": null,
+          "options": [],
+          "final_format": null,
+          "model_solution": null,
+          "rubric": [],
+          "correct_index": null,
+          "final_key": null,
+          "explanation": null,
+          "sub_parts": [
+            {
+              "id": "q1b1",
+              "label": "1",
+              "prompt": "מהו הרווח המרבי, במאות שקלים, שאפשר להשיג במשמרת?",
+              "points": 12.0,
+              "answer_type": "final",
+              "stimulus_refs": [],
+              "grounding": {
+                "lecture_id": 8,
+                "segment_index": 209,
+                "timestamp": "2:31:50",
+                "quote": "אז הגעתי לתת בעיה, שהיא אותה בעיה בדיוק, שיש לי סדרת סכומים עולה יותר קצרה וגודל התרמיל שלי יותר קטן."
+              },
+              "options": [],
+              "final_format": "number",
+              "model_solution": null,
+              "rubric": [],
+              "correct_index": null,
+              "final_key": {
+                "format": "number",
+                "value": 44.0,
+                "tolerance": 0.0
+              },
+              "explanation": "הקבוצה 5, 6 דורשת 6 + 7 = 13 שעות ורווחה 21 + 22 = 43, ואילו הקבוצה 1, 4, 5 דורשת 2 + 5 + 6 = 13 שעות ורווחה 7 + 16 + 21 = 44. זו הקבוצה היחידה שמגיעה לרווח הזה.",
+              "sub_parts": []
+            },
+            {
+              "id": "q1b2",
+              "label": "2",
+              "prompt": "אילו אצוות נבחרו בפתרון האופטימלי? כתבו את מספרי האצוות בסדר עולה.",
+              "points": 8.0,
+              "answer_type": "final",
+              "stimulus_refs": [],
+              "grounding": {
+                "lecture_id": 8,
+                "segment_index": 209,
+                "timestamp": "2:31:50",
+                "quote": "אז הגעתי לתת בעיה, שהיא אותה בעיה בדיוק, שיש לי סדרת סכומים עולה יותר קצרה וגודל התרמיל שלי יותר קטן."
+              },
+              "options": [],
+              "final_format": "sequence",
+              "model_solution": null,
+              "rubric": [],
+              "correct_index": null,
+              "final_key": {
+                "format": "sequence",
+                "items": [
+                  "1",
+                  "4",
+                  "5"
+                ],
+                "ordered": false,
+                "case_sensitive": false
+              },
+              "explanation": "שחזור מהתא האחרון בטבלה: אצווה 6 לא נבחרה, אצוות 5 ו-4 נבחרו, אצוות 3 ו-2 לא נבחרו ואצווה 1 נבחרה.",
+              "sub_parts": []
+            }
+          ]
+        }
+      ],
+      "shared_stimulus_from": null
+    },
+    {
+      "template_question_id": "q2",
+      "topic": "תכנות דינמי: הרחבות ומלכודות חמדניות",
+      "stimuli": [],
+      "position": 2,
+      "prompt": "בהמשך לתרחיש המאפייה, מנהלי המשמרת בוחנים קיצור דרך ומגבלה חדשה.",
+      "choose_k": null,
+      "points": 25.0,
+      "parts": [
+        {
+          "id": "q2a",
+          "label": "א",
+          "prompt": "אחד האופים מציע לדרג את האצוות לפי הרווח לשעת תנור, מהגבוה לנמוך, ולשבץ לפי הדירוג כל אצווה שעוד נכנסת בזמן שנותר. הוכיחו או הפריכו: ההצעה משיגה תמיד את הרווח המרבי.",
+          "points": 12.0,
+          "answer_type": "rubric",
+          "stimulus_refs": [
+            "s1_story",
+            "s1_knap"
+          ],
+          "grounding": {
+            "lecture_id": 8,
+            "segment_index": 196,
+            "timestamp": "2:24:16",
+            "quote": "אז פתרון חמדני לא עובד פה פשוט."
+          },
+          "options": [],
+          "final_format": null,
+          "model_solution": "הטענה אינה נכונה. דוגמה נגדית: זמן תנור של 20 שעות, אצווה X שאורכה 4 שעות ורווחה 12 (כלומר 3 לשעה), ושתי אצוות Y ו-Z שאורך כל אחת 10 שעות ורווח כל אחת 25 (כלומר 2.5 לשעה). השיטה משבצת את X, אחר כך את Y, ואז נותרות 6 שעות ו-Z אינה נכנסת, ולכן הרווח הוא 37. שיבוץ Y יחד עם Z נותן 50. אי אפשר לאפות חלק מאצווה, ולכן בחירה לפי היחס עלולה להשאיר זמן תנור מבוזבז.",
+          "rubric": [
+            {
+              "id": "r1",
+              "text": "קביעה נכונה שהטענה אינה נכונה",
+              "points": 3.0
+            },
+            {
+              "id": "r2",
+              "text": "דוגמה נגדית מפורשת עם זמן תנור, משכים ורווחים",
+              "points": 5.0
+            },
+            {
+              "id": "r3",
+              "text": "חישוב הרווח של השיטה ושל הפתרון האופטימלי בדוגמה",
+              "points": 2.0
+            },
+            {
+              "id": "r4",
+              "text": "הסבר שאצווה אינה ניתנת לפיצול ולכן נשאר זמן לא מנוצל",
+              "points": 2.0
+            }
+          ],
+          "correct_index": null,
+          "final_key": null,
+          "explanation": null,
+          "sub_parts": []
+        },
+        {
+          "id": "q2b",
+          "label": "ב",
+          "prompt": "בגלל מחסור בתבניות אפשר לאפות במשמרת לכל היותר 4 אצוות. התאימו את נוסחת הנסיגה למגבלה ונתחו את זמן הריצה.",
+          "points": 13.0,
+          "answer_type": "rubric",
+          "stimulus_refs": [],
+          "grounding": {
+            "lecture_id": 4,
+            "segment_index": 110,
+            "timestamp": "56:08",
+            "quote": "או שהחלטתי לקחת אותו, או שהחלטתי לא לקחת אותו."
+          },
+          "options": [],
+          "final_format": null,
+          "model_solution": "נוסיף פרמטר שלישי: M(j, t, c) הוא הרווח המרבי מתוך האצוות 1 עד j, בזמן של עד t שעות ועם לכל היותר c אצוות. מקרי בסיס: M(0, t, c) = 0 וגם M(j, t, 0) = 0. אם h_j > t אז M(j, t, c) = M(j-1, t, c), ואחרת M(j, t, c) = max(M(j-1, t, c), M(j-1, t - h_j, c - 1) + p_j). התשובה היא M(n, W, 4). באופן כללי, עבור מגבלה של K אצוות, מספר התאים הוא (n + 1) * (W + 1) * (K + 1) וכל תא מחושב ב-O(1), ולכן זמן הריצה הוא O(n * W * K). כאן K = 4 קבוע, ולכן זהו O(n * W).",
+          "rubric": [
+            {
+              "id": "r1",
+              "text": "הוספת פרמטר שסופר את מספר האצוות",
+              "points": 4.0
+            },
+            {
+              "id": "r2",
+              "text": "נוסחת נסיגה מעודכנת שמקטינה את המונה כשאופים אצווה",
+              "points": 4.0
+            },
+            {
+              "id": "r3",
+              "text": "מקרי בסיס ותא התשובה",
+              "points": 2.0
+            },
+            {
+              "id": "r4",
+              "text": "ניתוח זמן ריצה לפי מספר התאים, עם נימוק",
+              "points": 3.0
+            }
+          ],
+          "correct_index": null,
+          "final_key": null,
+          "explanation": null,
+          "sub_parts": []
+        }
+      ],
+      "shared_stimulus_from": 1
+    },
+    {
+      "template_question_id": "q3",
+      "topic": "גרפים: הוכח או הפרך",
+      "stimuli": [
+        {
+          "id": "s3_graph",
+          "title": "גרף ממושקל לדוגמה",
+          "kind": "graph",
+          "directed": false,
+          "nodes": [
+            {
+              "id": "P",
+              "label": "P",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "Q",
+              "label": "Q",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "R",
+              "label": "R",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "S",
+              "label": "S",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "T",
+              "label": "T",
+              "x": null,
+              "y": null
+            }
+          ],
+          "edges": [
+            {
+              "source": "P",
+              "target": "Q",
+              "weight": "2"
+            },
+            {
+              "source": "Q",
+              "target": "R",
+              "weight": "8"
+            },
+            {
+              "source": "P",
+              "target": "R",
+              "weight": "5"
+            },
+            {
+              "source": "R",
+              "target": "S",
+              "weight": "3"
+            },
+            {
+              "source": "Q",
+              "target": "S",
+              "weight": "9"
+            },
+            {
+              "source": "S",
+              "target": "T",
+              "weight": "6"
+            },
+            {
+              "source": "R",
+              "target": "T",
+              "weight": "7"
+            }
+          ]
+        }
+      ],
+      "position": 3,
+      "prompt": "בחרו שניים מבין שלושת הסעיפים. לכל טענה קבעו אם היא נכונה ונמקו: הוכחה אם היא נכונה, ודוגמה נגדית אם לא.",
+      "choose_k": 2,
+      "points": 20.0,
+      "parts": [
+        {
+          "id": "q3a",
+          "label": "א",
+          "prompt": "יהי G גרף לא מכוון וקשיר, ו-T עץ BFS שנבנה מהצומת s. טענה: אם יש ב-G קשת בין שני צמתים שנמצאים באותה רמה של T, אז יש ב-G מעגל באורך אי זוגי.",
+          "points": 10.0,
+          "answer_type": "rubric",
+          "stimulus_refs": [],
+          "grounding": {
+            "lecture_id": 6,
+            "segment_index": 30,
+            "timestamp": "1:24:16",
+            "quote": "מה שבאותה רמה, הייתי יכולה מה לעשות באותה רמה? למחוק את הצלעות האלה והיה יוצא לי עץ"
+          },
+          "options": [],
+          "final_format": null,
+          "model_solution": "הטענה נכונה. תהי (u, v) קשת ששני קצותיה ברמה d, ויהי w האב הקדמון המשותף הנמוך ביותר של u ו-v בעץ T, ונסמן את רמתו ב-r. המסלול בעץ מ-w אל u והמסלול בעץ מ-w אל v הם באורך d - r כל אחד, ואין להם צומת משותף מלבד w בגלל בחירת w. יחד עם הקשת (u, v) מתקבל מעגל פשוט באורך 2(d - r) + 1, שהוא מספר אי זוגי.",
+          "rubric": [
+            {
+              "id": "r1",
+              "text": "קביעה שהטענה נכונה",
+              "points": 2.0
+            },
+            {
+              "id": "r2",
+              "text": "בחירת האב הקדמון המשותף הנמוך ביותר של שני קצות הקשת",
+              "points": 3.0
+            },
+            {
+              "id": "r3",
+              "text": "הסבר ששני מסלולי העץ שווי אורך ואינם נחתכים מלבד בצומת המשותף",
+              "points": 3.0
+            },
+            {
+              "id": "r4",
+              "text": "חישוב אורך המעגל והסקה שהוא אי זוגי",
+              "points": 2.0
+            }
+          ],
+          "correct_index": null,
+          "final_key": null,
+          "explanation": null,
+          "sub_parts": []
+        },
+        {
+          "id": "q3b",
+          "label": "ב",
+          "prompt": "יהי G גרף מכוון. טענה: אם בסריקת DFS מלאה של G נמצאה בדיוק קשת אחורית אחת, אז יש ב-G בדיוק מעגל מכוון פשוט אחד.",
+          "points": 10.0,
+          "answer_type": "rubric",
+          "stimulus_refs": [],
+          "grounding": {
+            "lecture_id": 8,
+            "segment_index": 104,
+            "timestamp": "1:09:08",
+            "quote": "בק זה אומר לי שסגרתי מעגל. פורוורד זה אומר שאין לי סגירת מעגל."
+          },
+          "options": [],
+          "final_format": null,
+          "model_solution": "הטענה אינה נכונה. דוגמה נגדית: צמתים a, b, c והקשתות (a, b), (b, c), (c, a) וכן (a, c). נסרוק מ-a ונבקר קודם ב-b. הקשתות (a, b) ו-(b, c) הן קשתות עץ, הקשת (c, a) היא אחורית והקשת (a, c) היא קדמית. יש אפוא קשת אחורית אחת בלבד, אבל שני מעגלים מכוונים: a, b, c, a וגם a, c, a. מעגל יכול לעבור בקשת קדמית או חוצה, ולכן מספר הקשתות האחוריות אינו מספר המעגלים.",
+          "rubric": [
+            {
+              "id": "r1",
+              "text": "קביעה שהטענה אינה נכונה",
+              "points": 2.0
+            },
+            {
+              "id": "r2",
+              "text": "גרף מכוון מפורש עם לפחות שני מעגלים",
+              "points": 4.0
+            },
+            {
+              "id": "r3",
+              "text": "סדר סריקה וסיווג קשתות שמראים קשת אחורית אחת בלבד",
+              "points": 3.0
+            },
+            {
+              "id": "r4",
+              "text": "הצגת שני המעגלים השונים בדוגמה",
+              "points": 1.0
+            }
+          ],
+          "correct_index": null,
+          "final_key": null,
+          "explanation": null,
+          "sub_parts": []
+        },
+        {
+          "id": "q3c",
+          "label": "ג",
+          "prompt": "יהי G גרף לא מכוון, קשיר וממושקל, ו-e קשת בו. טענה: אם בכל מעגל שעובר דרך e יש קשת שכבדה ממש מ-e, אז e שייכת לכל עץ פורש מינימלי של G. הגרף באיור נועד להמחשה.",
+          "points": 10.0,
+          "answer_type": "rubric",
+          "stimulus_refs": [
+            "s3_graph"
+          ],
+          "grounding": {
+            "lecture_id": 9,
+            "segment_index": 46,
+            "timestamp": "26:34",
+            "quote": "נראה שאם אתה טוען שיש לך עץ מינימלי כזה שלא מכיל את הצלעי, אני אראה לך איך אני יכול לשפר לך את עלות העץ"
+          },
+          "options": [],
+          "final_format": null,
+          "model_solution": "הטענה נכונה. נניח בשלילה שיש עץ פורש מינימלי T שאינו מכיל את e. הוספת e ל-T יוצרת מעגל יחיד C שעובר דרך e. לפי ההנחה יש ב-C קשת f שמשקלה גדול ממש ממשקל e, ובפרט f שונה מ-e ושייכת ל-T. הגרף T ועוד e פחות f הוא עץ פורש, ומשקלו קטן ממש ממשקל T, בסתירה למינימליות. בגרף באיור, למשל, בכל מעגל שעובר דרך (P, R) יש קשת כבדה ממנה, ולכן היא בכל עץ פורש מינימלי.",
+          "rubric": [
+            {
+              "id": "r1",
+              "text": "קביעה שהטענה נכונה",
+              "points": 2.0
+            },
+            {
+              "id": "r2",
+              "text": "הנחה בשלילה והוספת e לעץ ליצירת מעגל",
+              "points": 3.0
+            },
+            {
+              "id": "r3",
+              "text": "מציאת קשת כבדה ממש במעגל ששייכת לעץ",
+              "points": 3.0
+            },
+            {
+              "id": "r4",
+              "text": "החלפת הקשתות וסתירה למינימליות",
+              "points": 2.0
+            }
+          ],
+          "correct_index": null,
+          "final_key": null,
+          "explanation": null,
+          "sub_parts": []
+        }
+      ],
+      "shared_stimulus_from": null
+    },
+    {
+      "template_question_id": "q4",
+      "topic": "חשב והסבר: הופמן, עץ פורש מינימלי ו-KMP",
+      "stimuli": [
+        {
+          "id": "s4_huff",
+          "title": "שכיחות ההודעות מהחממה",
+          "kind": "table",
+          "headers": [
+            "הודעה",
+            "מספר הופעות"
+          ],
+          "rows": [
+            [
+              "k",
+              "5"
+            ],
+            [
+              "m",
+              "7"
+            ],
+            [
+              "n",
+              "10"
+            ],
+            [
+              "p",
+              "15"
+            ],
+            [
+              "r",
+              "20"
+            ],
+            [
+              "u",
+              "43"
+            ]
+          ],
+          "caption": null
+        },
+        {
+          "id": "s4_mst",
+          "title": "רשת הצינורות עם עלות לא ידועה",
+          "kind": "graph",
+          "directed": false,
+          "nodes": [
+            {
+              "id": "G",
+              "label": "G",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "H",
+              "label": "H",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "J",
+              "label": "J",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "K",
+              "label": "K",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "L",
+              "label": "L",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "M",
+              "label": "M",
+              "x": null,
+              "y": null
+            }
+          ],
+          "edges": [
+            {
+              "source": "G",
+              "target": "H",
+              "weight": "8"
+            },
+            {
+              "source": "G",
+              "target": "J",
+              "weight": "3"
+            },
+            {
+              "source": "H",
+              "target": "J",
+              "weight": "6"
+            },
+            {
+              "source": "H",
+              "target": "K",
+              "weight": "4"
+            },
+            {
+              "source": "J",
+              "target": "L",
+              "weight": "12"
+            },
+            {
+              "source": "K",
+              "target": "L",
+              "weight": "7"
+            },
+            {
+              "source": "K",
+              "target": "M",
+              "weight": "14"
+            },
+            {
+              "source": "L",
+              "target": "M",
+              "weight": "5"
+            },
+            {
+              "source": "J",
+              "target": "K",
+              "weight": "X"
+            }
+          ]
+        },
+        {
+          "id": "s4_prim",
+          "title": "רשת הצינורות לאחר קבלת הצעת המחיר",
+          "kind": "graph",
+          "directed": false,
+          "nodes": [
+            {
+              "id": "G",
+              "label": "G",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "H",
+              "label": "H",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "J",
+              "label": "J",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "K",
+              "label": "K",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "L",
+              "label": "L",
+              "x": null,
+              "y": null
+            },
+            {
+              "id": "M",
+              "label": "M",
+              "x": null,
+              "y": null
+            }
+          ],
+          "edges": [
+            {
+              "source": "G",
+              "target": "H",
+              "weight": "8"
+            },
+            {
+              "source": "G",
+              "target": "J",
+              "weight": "3"
+            },
+            {
+              "source": "H",
+              "target": "J",
+              "weight": "6"
+            },
+            {
+              "source": "H",
+              "target": "K",
+              "weight": "4"
+            },
+            {
+              "source": "J",
+              "target": "L",
+              "weight": "12"
+            },
+            {
+              "source": "K",
+              "target": "L",
+              "weight": "7"
+            },
+            {
+              "source": "K",
+              "target": "M",
+              "weight": "14"
+            },
+            {
+              "source": "L",
+              "target": "M",
+              "weight": "5"
+            },
+            {
+              "source": "J",
+              "target": "K",
+              "weight": "9"
+            }
+          ]
+        },
+        {
+          "id": "s4_kmp",
+          "title": "הרצף לחיפוש",
+          "kind": "string",
+          "value": "GAGGAGAG",
+          "label": "P",
+          "indexed": true
+        }
+      ],
+      "position": 4,
+      "prompt": "בחרו שניים מבין שלושת הסעיפים. בכל סעיף חשבו את המבוקש לפי הנתונים והסבירו את החישוב.",
+      "choose_k": 2,
+      "points": 30.0,
+      "parts": [
+        {
+          "id": "q4a",
+          "label": "א",
+          "prompt": "בקר בחממה שולח שישה סוגי הודעות. הטבלה מציגה כמה פעמים נשלחה כל הודעה מתוך 100. בנו עץ הופמן להודעות.",
+          "points": 15.0,
+          "answer_type": null,
+          "stimulus_refs": [
+            "s4_huff"
+          ],
+          "grounding": null,
+          "options": [],
+          "final_format": null,
+          "model_solution": null,
+          "rubric": [],
+          "correct_index": null,
+          "final_key": null,
+          "explanation": null,
+          "sub_parts": [
+            {
+              "id": "q4a1",
+              "label": "1",
+              "prompt": "מהו אורך הקוד הממוצע בביטים להודעה?",
+              "points": 9.0,
+              "answer_type": "final",
+              "stimulus_refs": [],
+              "grounding": {
+                "lecture_id": 10,
+                "segment_index": 61,
+                "timestamp": "44:39",
+                "quote": "בואו נחבר את אף ואי להיות... שיהיה להם קודקוד שהוא האבא שלהם והם שני הבנים שלו."
+              },
+              "options": [],
+              "final_format": "number",
+              "model_solution": null,
+              "rubric": [],
+              "correct_index": null,
+              "final_key": {
+                "format": "number",
+                "value": 2.26,
+                "tolerance": 0.01
+              },
+              "explanation": "המיזוגים: 5 + 7 = 12, 10 + 12 = 22, 15 + 20 = 35, 22 + 35 = 57, 43 + 57 = 100. אורכי הקוד: u באורך 1, ההודעות n, p, r באורך 3, וההודעות k, m באורך 4. הממוצע הוא (43 + 3 * 45 + 4 * 12) / 100 = 2.26.",
+              "sub_parts": []
+            },
+            {
+              "id": "q4a2",
+              "label": "2",
+              "prompt": "הסבירו מדוע הקוד שבניתם חסר רישות, ומדוע אף קוד חסר רישות אחר אינו קצר ממנו בממוצע.",
+              "points": 6.0,
+              "answer_type": "rubric",
+              "stimulus_refs": [],
+              "grounding": {
+                "lecture_id": 9,
+                "segment_index": 174,
+                "timestamp": "2:29:15",
+                "quote": "קוד תחיליות אומר שאין עוד אות שהיא תחילית של אות אחרת."
+              },
+              "options": [],
+              "final_format": null,
+              "model_solution": "כל הודעה היא עלה בעץ, ומילת הקוד שלה היא המסלול מהשורש אל העלה. כדי שמילה אחת תהיה רישא של אחרת, העלה הראשון היה צריך להיות צומת פנימי, ולכן הקוד חסר רישות. האופטימליות נובעת מכך שיש עץ אופטימלי שבו שתי ההודעות הנדירות ביותר, k ו-m, הן אחיות בעומק המרבי, ומכך שאחרי מיזוגן לסמל אחד, פתרון אופטימלי לבעיה הקטנה נותן פתרון אופטימלי לבעיה המקורית. מכאן ההוכחה באינדוקציה על מספר הסמלים.",
+              "rubric": [
+                {
+                  "id": "r1",
+                  "text": "הסבר שההודעות נמצאות רק בעלים ולכן אף מילת קוד אינה רישא של אחרת",
+                  "points": 2.0
+                },
+                {
+                  "id": "r2",
+                  "text": "תכונת הבחירה החמדנית עבור שני הסמלים הנדירים ביותר",
+                  "points": 2.0
+                },
+                {
+                  "id": "r3",
+                  "text": "תכונת תת-המבנה האופטימלי והשלמת ההוכחה באינדוקציה",
+                  "points": 2.0
+                }
+              ],
+              "correct_index": null,
+              "final_key": null,
+              "explanation": null,
+              "sub_parts": []
+            }
+          ]
+        },
+        {
+          "id": "q4b",
+          "label": "ב",
+          "prompt": "רשת השקיה מחברת שש חלקות, ומשקל קשת הוא עלות הנחת הצינור. בגרף הראשון עלות הצינור בין J ל-K אינה ידועה ומסומנת X. בגרף השני התקבלה הצעת מחיר לצינור הזה.",
+          "points": 15.0,
+          "answer_type": null,
+          "stimulus_refs": [
+            "s4_mst",
+            "s4_prim"
+          ],
+          "grounding": null,
+          "options": [],
+          "final_format": null,
+          "model_solution": null,
+          "rubric": [],
+          "correct_index": null,
+          "final_key": null,
+          "explanation": null,
+          "sub_parts": [
+            {
+              "id": "q4b1",
+              "label": "1",
+              "prompt": "בגרף הראשון, הקשת (J, K) שייכת לכל עץ פורש מינימלי אם ורק אם X < T. מהו T?",
+              "points": 5.0,
+              "answer_type": "final",
+              "stimulus_refs": [],
+              "grounding": {
+                "lecture_id": 9,
+                "segment_index": 57,
+                "timestamp": "35:01",
+                "quote": "שאם יש לי על חתך צלע מינימלית, היא חייבת להיות בעץ הפורס."
+              },
+              "options": [],
+              "final_format": "number",
+              "model_solution": null,
+              "rubric": [],
+              "correct_index": null,
+              "final_key": {
+                "format": "number",
+                "value": 6.0,
+                "tolerance": 0.0
+              },
+              "explanation": "במסלול J, H, K, שאינו משתמש בקשת (J, K), הקשת הכבדה ביותר שוקלת 6, ואין בין J ל-K מסלול שהקשת הכבדה בו קלה יותר. לפי תכונת המעגל הקשת נמצאת בכל עץ פורש מינימלי בדיוק כאשר X < 6.",
+              "sub_parts": []
+            },
+            {
+              "id": "q4b2",
+              "label": "2",
+              "prompt": "הריצו את האלגוריתם של Prim על הגרף השני החל מהצומת G. כתבו את הקשתות לפי סדר הוספתן לעץ.",
+              "points": 5.0,
+              "answer_type": "final",
+              "stimulus_refs": [],
+              "grounding": {
+                "lecture_id": 9,
+                "segment_index": 58,
+                "timestamp": "35:24",
+                "quote": "אז תעבירו את החתך תמיד סביב הקודקוד הזה."
+              },
+              "options": [],
+              "final_format": "edge_list",
+              "model_solution": null,
+              "rubric": [],
+              "correct_index": null,
+              "final_key": {
+                "format": "edge_list",
+                "edges": [
+                  [
+                    "G",
+                    "J"
+                  ],
+                  [
+                    "J",
+                    "H"
+                  ],
+                  [
+                    "H",
+                    "K"
+                  ],
+                  [
+                    "K",
+                    "L"
+                  ],
+                  [
+                    "L",
+                    "M"
+                  ]
+                ],
+                "ordered": true,
+                "directed": false
+              },
+              "explanation": "בכל שלב נבחרת הקשת הקלה ביותר שיוצאת מהעץ: (G, J) במשקל 3, אחריה (J, H) במשקל 6, אחריה (H, K) במשקל 4, אחריה (K, L) במשקל 7 ולבסוף (L, M) במשקל 5.",
+              "sub_parts": []
+            },
+            {
+              "id": "q4b3",
+              "label": "3",
+              "prompt": "הסבירו באמצעות תכונת החתך מדוע הקשת (H, K) שייכת לכל עץ פורש מינימלי של הגרף השני.",
+              "points": 5.0,
+              "answer_type": "rubric",
+              "stimulus_refs": [],
+              "grounding": {
+                "lecture_id": 9,
+                "segment_index": 57,
+                "timestamp": "35:01",
+                "quote": "שאם יש לי על חתך צלע מינימלית, היא חייבת להיות בעץ הפורס."
+              },
+              "options": [],
+              "final_format": null,
+              "model_solution": "נסתכל בחתך שמפריד את הצומת K משאר הצמתים. חוצות אותו הקשתות (H, K) במשקל 4, (K, L) במשקל 7, (J, K) במשקל 9 ו-(K, M) במשקל 14. הקשת (H, K) קלה ממש מכל שאר הקשתות החוצות, ולכן לפי תכונת החתך היא שייכת לכל עץ פורש מינימלי.",
+              "rubric": [
+                {
+                  "id": "r1",
+                  "text": "בחירת חתך מתאים וציון כל הקשתות שחוצות אותו",
+                  "points": 2.0
+                },
+                {
+                  "id": "r2",
+                  "text": "ניסוח תכונת החתך עם קשת קלה ביותר יחידה",
+                  "points": 2.0
+                },
+                {
+                  "id": "r3",
+                  "text": "מסקנה שהקשת נמצאת בכל עץ פורש מינימלי",
+                  "points": 1.0
+                }
+              ],
+              "correct_index": null,
+              "final_key": null,
+              "explanation": null,
+              "sub_parts": []
+            }
+          ]
+        },
+        {
+          "id": "q4c",
+          "label": "ג",
+          "prompt": "כלי לניתוח רצפי DNA מחפש את התבנית P שבאיור בתוך רצף ארוך באמצעות האלגוריתם KMP.",
+          "points": 15.0,
+          "answer_type": null,
+          "stimulus_refs": [
+            "s4_kmp"
+          ],
+          "grounding": null,
+          "options": [],
+          "final_format": null,
+          "model_solution": null,
+          "rubric": [],
+          "correct_index": null,
+          "final_key": null,
+          "explanation": null,
+          "sub_parts": [
+            {
+              "id": "q4c1",
+              "label": "1",
+              "prompt": "חשבו את ערכי פונקציית הרישא pi עבור כל מיקום בתבנית, מהמיקום הראשון עד האחרון.",
+              "points": 9.0,
+              "answer_type": "final",
+              "stimulus_refs": [],
+              "grounding": {
+                "lecture_id": 11,
+                "segment_index": 138,
+                "timestamp": "1:13:09",
+                "quote": "אני מחשבת את הטבלה שנקראת פאי, שאומרת לכל פרפיקס"
+              },
+              "options": [],
+              "final_format": "sequence",
+              "model_solution": null,
+              "rubric": [],
+              "correct_index": null,
+              "final_key": {
+                "format": "sequence",
+                "items": [
+                  "0",
+                  "0",
+                  "1",
+                  "1",
+                  "2",
+                  "3",
+                  "2",
+                  "3"
+                ],
+                "ordered": true,
+                "case_sensitive": false
+              },
+              "explanation": "לכל מיקום, pi הוא אורך הרישא הארוכה ביותר של התבנית שהיא גם סיפא ממש של הקידומת עד המיקום: G 0, GA 0, GAG 1, GAGG 1, GAGGA 2, GAGGAG 3, GAGGAGA 2, GAGGAGAG 3.",
+              "sub_parts": []
+            },
+            {
+              "id": "q4c2",
+              "label": "2",
+              "prompt": "בזמן החיפוש הותאמו 7 התווים הראשונים של P, והתו הבא בטקסט אינו מתאים לתו השמיני. הסבירו כיצד KMP ממשיך, מה הוא חוסך לעומת חיפוש נאיבי, וכמה השוואות לכל היותר מבצע החיפוש בטקסט באורך n.",
+              "points": 6.0,
+              "answer_type": "rubric",
+              "stimulus_refs": [],
+              "grounding": {
+                "lecture_id": 11,
+                "segment_index": 249,
+                "timestamp": "2:22:29",
+                "quote": "אני לא חוזרת אחורה בטקסט, אני כל הזמן נמצאת עם הפנים קדימה."
+              },
+              "options": [],
+              "final_format": null,
+              "model_solution": "הותאמו GAGGAGA, וערך pi במיקום השביעי הוא 2. לכן KMP משאיר את המצביע בטקסט במקומו ומשווה את התו הנוכחי לתו השלישי של התבנית, כי כבר ידוע ש-GA מתאים. חיפוש נאיבי היה מזיז את התבנית במקום אחד, חוזר אחורה בטקסט ומשווה שוב תווים שכבר נקראו. ב-KMP כל השוואה מקדמת את המצביע בטקסט או מקטינה את אורך ההתאמה, והאורך גדל לכל היותר n פעמים, ולכן יש לכל היותר 2n השוואות, כלומר O(n), לעומת O(n * m) בחיפוש נאיבי.",
+              "rubric": [
+                {
+                  "id": "r1",
+                  "text": "המשך מאורך התאמה 2 בלי להזיז אחורה את המצביע בטקסט",
+                  "points": 2.0
+                },
+                {
+                  "id": "r2",
+                  "text": "הסבר מה החיפוש הנאיבי בודק מחדש",
+                  "points": 2.0
+                },
+                {
+                  "id": "r3",
+                  "text": "חסם של 2n השוואות או O(n) עם נימוק",
+                  "points": 2.0
+                }
+              ],
+              "correct_index": null,
+              "final_key": null,
+              "explanation": null,
+              "sub_parts": []
+            }
+          ]
+        }
+      ],
+      "shared_stimulus_from": null
+    }
+  ],
+  "answers": {
+    "q1": [
+      {
+        "answer_type": "rubric",
+        "part_id": "q1a",
+        "ticked": [
+          "r1",
+          "r2"
+        ]
+      },
+      {
+        "answer_type": "final",
+        "part_id": "q1b1",
+        "value": "44"
+      },
+      {
+        "answer_type": "final",
+        "part_id": "q1b2",
+        "value": "1, 4, 5"
+      }
+    ],
+    "q2": [
+      {
+        "answer_type": "rubric",
+        "part_id": "q2a",
+        "ticked": [
+          "r1",
+          "r2",
+          "r3"
+        ]
+      },
+      {
+        "answer_type": "rubric",
+        "part_id": "q2b",
+        "ticked": [
+          "r1",
+          "r2",
+          "r3"
+        ]
+      }
+    ],
+    "q3": [
+      {
+        "answer_type": "rubric",
+        "part_id": "q3b",
+        "ticked": [
+          "r1",
+          "r2",
+          "r3",
+          "r4"
+        ]
+      },
+      {
+        "answer_type": "rubric",
+        "part_id": "q3c",
+        "ticked": [
+          "r1",
+          "r2",
+          "r4"
+        ]
+      }
+    ],
+    "q4": [
+      {
+        "answer_type": "final",
+        "part_id": "q4b1",
+        "value": "7"
+      },
+      {
+        "answer_type": "final",
+        "part_id": "q4b2",
+        "value": "G-J, J-H, H-K, K-L, L-M"
+      },
+      {
+        "answer_type": "rubric",
+        "part_id": "q4b3",
+        "ticked": [
+          "r1",
+          "r2",
+          "r3"
+        ]
+      },
+      {
+        "answer_type": "final",
+        "part_id": "q4c1",
+        "value": "0, 0, 1, 1, 2, 3, 2, 3"
+      },
+      {
+        "answer_type": "rubric",
+        "part_id": "q4c2",
+        "ticked": [
+          "r1",
+          "r3"
+        ]
+      }
+    ]
+  }
+}

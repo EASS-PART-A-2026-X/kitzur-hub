@@ -1,0 +1,424 @@
+{
+ "cards": [
+  {
+   "prompt": "מה נקודת ההתחלה של בניית המערכת בתרגילים?",
+   "topic": "ה-Backend הראשון",
+   "segment_index": 17,
+   "quote": "אתם מתחילים מאיזשהו בקט פשוט",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "ממשק משתמש מלא בלי שרת",
+     "Backend פשוט של CRUD כ-REST API",
+     "אימון מודל שפה מאפס",
+     "פריסה מלאה לענן בתשלום"
+    ],
+    "correct_index": 1,
+    "explanation": "מתחילים מ-Backend פשוט ומרחיבים אותו אחר כך לכמה מיקרוסרוויסים."
+   }
+  },
+  {
+   "prompt": "למה ב-softmax מחלקים בסכום ולא בערך המקסימלי?",
+   "topic": "Softmax",
+   "segment_index": 163,
+   "quote": "הוא תמיד ייתן אחד, הוא לא יגיד לך כמה זה",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "חלוקה במקסימום נותנת ערכים שליליים",
+     "חלוקה במקסימום משנה איזו אפשרות היא הגדולה",
+     "חלוקה בסכום הופכת את הגדול תמיד ל-1",
+     "חלוקה במקסימום תמיד נותנת לגדול 1 ואינה מראה כמה ההעדפה מובהקת"
+    ],
+    "correct_index": 3,
+    "explanation": "חלוקה בסכום יוצרת התפלגות שבה רואים את המשקל של כל אפשרות."
+   }
+  },
+  {
+   "prompt": "איזו תרומה עומדת בדרישת התרומות של הקורס?",
+   "topic": "תרומה ל-open source",
+   "segment_index": 18,
+   "quote": "זה יכול להיות תו אחד, רווח.",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "PR קטן של תיקון formatting שמוזג בפרויקט גדול",
+     "PR גדול שנפתח ולא מוזג",
+     "repository פרטי חדש עם הרבה קוד",
+     "דיון בפורום בלי שינוי בקוד"
+    ],
+    "correct_index": 0,
+    "explanation": "התנאי הוא PR שמוזג ל-main בפרויקט עם 10,000 stars לפחות, וגם שינוי זעיר נספר."
+   }
+  },
+  {
+   "prompt": "מה מבדיל בין Codex לבין מצב Chat?",
+   "topic": "Chat מול Codex",
+   "segment_index": 83,
+   "quote": "שהיא קצת יותר מתאימה לקוד ובילד.",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "Codex לא צורך טוקנים בכלל",
+     "רק ב-Chat אפשר לבנות אתר שלם",
+     "Codex הוא harness שמותאם לכתיבת קוד ולבנייה",
+     "Codex פועל בלי מודל שפה"
+    ],
+    "correct_index": 2,
+    "explanation": "Codex מתאים לבנייה, ובמקביל צורך יותר טוקנים."
+   }
+  },
+  {
+   "prompt": "מה נחשב חלק מההנדסה בעבודה עם AI על פרויקט דל תקציב?",
+   "topic": "הנדסה ומשאבים",
+   "segment_index": 4,
+   "quote": "לדעת עם המשאבים הקיימים, שזה חלק מההנדסה, להוציא את המקסימום",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "לדחות את הפרויקט עד שיש תקציב ענק",
+     "להוציא את המקסימום מהמשאבים הקיימים",
+     "להשתמש תמיד במודל היקר ביותר",
+     "להימנע לגמרי משימוש ב-AI"
+    ],
+    "correct_index": 1,
+    "explanation": "הנדסה היא מציאת פתרון טוב בתוך אילוצים נתונים."
+   }
+  },
+  {
+   "prompt": "במדידת הפער בין ההתפלגויות, מה מסיקים כשהפער גדול בהרבה מאפס?",
+   "topic": "זיהוי טקסט AI",
+   "segment_index": 144,
+   "quote": "אם דלתא הוא מאוד מאוד גדול מאפס",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "שהטקסט בוודאות נכתב בידי אדם",
+     "שהמודל לא מסוגל לייצר טקסט",
+     "שהטקסט קצר מדי לכל מדידה",
+     "שיש אינדיקציה שהטקסט נוצר על ידי המודל"
+    ],
+    "correct_index": 3,
+    "explanation": "לפי שיטת הציון שהוצגה, פער גדול מאפס מעיד על טקסט AI, כהערכה סטטיסטית."
+   }
+  },
+  {
+   "prompt": "מה בעיקר נבדק ב-Backend שמוגש בקורס?",
+   "topic": "בדיקת התרגילים",
+   "segment_index": 26,
+   "quote": "בוא תבדוק best practicess, קוד, נראות, האם זה לינטד",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "best practices, איכות ומבנה הקוד ושימוש נכון ב-framework",
+     "רק מספר שורות הקוד",
+     "רק העיצוב הגרפי של המסכים",
+     "רק מהירות ההקלדה של המגיש"
+    ],
+    "correct_index": 0,
+    "explanation": "הבדיקה מסתכלת על נראות הקוד, linting, פורמט וארכיטקטורה, וגם מריצה אותו."
+   }
+  },
+  {
+   "prompt": "מה המשמעות של קביעת סף שמאפשר 5% false positive?",
+   "topic": "סף החלטה",
+   "segment_index": 163,
+   "quote": "הוא מאפשר לנו שגיאה עד כדי חמישה אחוז",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "5% מטקסטי ה-AI הם תמיד אנושיים",
+     "הבדיקה צודקת רק ב-5% מהמקרים",
+     "מוכנים שעד 5% מהטקסטים האנושיים יסומנו בטעות כ-AI",
+     "כל טקסט חמישי מסומן כ-AI"
+    ],
+    "correct_index": 2,
+    "explanation": "False positive הוא טקסט אנושי שסומן כ-AI, והסף נקבע כך ששיעורם לא יעלה על 5%."
+   }
+  },
+  {
+   "prompt": "מה העמדה שהוצגה לגבי תואר טכני אחרי מהפכת ה-AI?",
+   "topic": "תואר בעידן ה-AI",
+   "segment_index": 2,
+   "quote": "יש כוח לתואר טכני",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "הוא חסר ערך לחלוטין",
+     "עדיין יש לו כוח וערך",
+     "הוא מבטיח עבודה בלי מאמץ",
+     "הוא רלוונטי רק לבוגרי MIT"
+    ],
+    "correct_index": 1,
+    "explanation": "התעשייה השתנתה מאוד, ובכל זאת תואר טכני נותן יתרון."
+   }
+  },
+  {
+   "prompt": "מה המטרה של הרצת סוכן בתוך sandbox?",
+   "topic": "Sandbox",
+   "segment_index": 83,
+   "quote": "בקודקס, יש קונספט שנקרא סנדבוקס",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "להריץ את הסוכן בסביבה מבודדת",
+     "לבטל את הצורך במודל שפה",
+     "להפוך את הקוד ל-open source",
+     "למזג אוטומטית את השינויים ל-main"
+    ],
+    "correct_index": 0,
+    "explanation": "Sandbox מפריד את פעולות הסוכן מהמחשב ומהסביבה האמיתית."
+   }
+  },
+  {
+   "prompt": "ניסוי בקוד השתבש, ואתה רוצה לחזור אחורה. מה Git מאפשר לשחזר?",
+   "topic": "חזרה אחורה ב-Git",
+   "segment_index": 213,
+   "quote": "כאילו תמיד אתה יכול לחזור אחורה.",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "תיקון אוטומטי של הבאג",
+     "container שבו הקוד רץ",
+     "מצב קודם של הקוד שעבד",
+     "תיקייה ריקה בלי היסטוריה"
+    ],
+    "correct_index": 2,
+    "explanation": "Git שומר היסטוריה, ולכן אפשר לחזור לנקודה טובה ולנסות כיוון אחר."
+   }
+  },
+  {
+   "prompt": "איזה רכיב מוסיפים כדי להגיע למערכת של ארבעה מיקרוסרוויסים במקום שלושה?",
+   "topic": "ארכיטקטורת המערכת",
+   "segment_index": 17,
+   "quote": "שיהיו ארבעה, כי אני רוצה גם AI",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "מערכת הפעלה חדשה",
+     "שפת תכנות נוספת",
+     "עורך קוד",
+     "שירות AI"
+    ],
+    "correct_index": 3,
+    "explanation": "לצד ה-Backend וה-Frontend ובסיס הנתונים נוסף שירות AI."
+   }
+  },
+  {
+   "prompt": "מה אפשר לראות ב-traces של סוכן AI?",
+   "topic": "Traces",
+   "segment_index": 79,
+   "quote": "זה הסטפים של הטרייסים",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "את משקלות המודל שבו הוא משתמש",
+     "את הצעדים שהסוכן ביצע במהלך העבודה",
+     "את סיסמאות המשתמשים בארגון",
+     "רק את התשובה הסופית בלי הדרך"
+    ],
+    "correct_index": 1,
+    "explanation": "Trace מתעד את שלבי הפעולה של הסוכן, ולכן אפשר לבדוק מה עשה בפועל."
+   }
+  },
+  {
+   "prompt": "איזו פקודה סופרת כמה קובצי jsonl יש מתחת לתיקייה הנוכחית?",
+   "topic": "פקודות shell",
+   "segment_index": 79,
+   "quote": "ואז אני אעשה WC.",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "cd *.jsonl | sleep 1",
+     "curl -s . | grep jsonl",
+     "find . -type f -name \"*.jsonl\" | wc -l",
+     "git status --short *.jsonl"
+    ],
+    "correct_index": 2,
+    "explanation": "find מאתר את הקבצים ו-wc -l סופרת את שורות הפלט."
+   }
+  },
+  {
+   "prompt": "איך אפשר לעבוד עם AI בקורס בלי להוציא כסף?",
+   "topic": "עבודה בלי תקציב",
+   "segment_index": 5,
+   "quote": "אפשר תמיד למצוא דרך, או מודל לוקאלי",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "למשל בעזרת מודל שרץ לוקאלית",
+     "רק בקניית מנוי יקר",
+     "רק דרך Bedrock בתשלום",
+     "אין שום דרך לעשות זאת"
+    ],
+    "correct_index": 0,
+    "explanation": "מודל לוקאלי רץ על המחשב שלכם ולכן לא דורש תשלום על טוקנים."
+   }
+  },
+  {
+   "prompt": "איך הסוכן אסף מידע על מספר העובדים בחברות?",
+   "topic": "Tools במקביל",
+   "segment_index": 77,
+   "quote": "לקרוא לטולים ולחפש. בכמה טולים במקביל.",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "שלף תשובה מקובץ README",
+     "הריץ unit tests על השאלה",
+     "ביצע git pull מהחברה",
+     "הפעיל כמה tools וחיפושים במקביל"
+    ],
+    "correct_index": 3,
+    "explanation": "הפעלה מקבילה של כלים מאפשרת לאסוף מקורות רבים ולהשוות ביניהם."
+   }
+  },
+  {
+   "prompt": "מה softmax שומרת, שבחירה של הערך הגדול בלבד מאבדת?",
+   "topic": "משקל לאפשרויות",
+   "segment_index": 163,
+   "quote": "כי אתה רוצה לתת משקל לאופציות האחרות.",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "את סדר הקלט המקורי בקובץ",
+     "משקל יחסי לכל אחת מהאפשרויות",
+     "את מספר הטוקנים בשאלה",
+     "את זמן הריצה של המודל"
+    ],
+    "correct_index": 1,
+    "explanation": "כל אפשרות מקבלת הסתברות, כך שרואים גם עד כמה האחרות קרובות."
+   }
+  },
+  {
+   "prompt": "מה מאפשר WSL?",
+   "topic": "WSL",
+   "segment_index": 16,
+   "quote": "זה כאילו להריץ לינוקס בתוך ווינדוס.",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "להריץ Windows בתוך טלפון",
+     "לשמור קוד ב-GitHub",
+     "להריץ Linux בתוך Windows",
+     "לדרג תרגילים באופן אוטומטי"
+    ],
+    "correct_index": 2,
+    "explanation": "WSL הוא קיצור של Windows Subsystem for Linux."
+   }
+  },
+  {
+   "prompt": "איך אפשר להעריך התפלגות של מודל שהנוסחה שלה אינה נתונה לנו?",
+   "topic": "דגימה מהמודל",
+   "segment_index": 144,
+   "quote": "אבל אנחנו יכולים תמיד לדגום את P",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "לדגום ממנו הרבה טקסט ולאמוד את ההתפלגות",
+     "לקרוא את ה-README של הפרויקט",
+     "לספור את ה-commits ב-repository",
+     "לשאול את המשתמש מה ההסתברות"
+    ],
+    "correct_index": 0,
+    "explanation": "דגימות רבות מהמודל נותנות קירוב להתפלגות שלו."
+   }
+  },
+  {
+   "prompt": "מה מצופה לעשות לפני ששואלים את המרצה שאלה?",
+   "topic": "שאלות טובות",
+   "segment_index": 3,
+   "quote": "לא לשאול שאלות סדר אפס ברמה של צ'אט ג'י-פי-טי.",
+   "part": {
+    "id": "p1",
+    "label": "א",
+    "points": 1,
+    "answer_type": "choice",
+    "grounding": null,
+    "options": [
+     "לשאול מיד בלי לנסות",
+     "להמתין לסוף הסמסטר",
+     "לפתוח PR עם השאלה",
+     "להשקיע מאמץ ולברר לבד דברים בסיסיים, למשל עם AI"
+    ],
+    "correct_index": 3,
+    "explanation": "שאלות בסיסיות אפשר לפתור לבד, ולכן מצופה להגיע אחרי ניסיון."
+   }
+  }
+ ]
+}

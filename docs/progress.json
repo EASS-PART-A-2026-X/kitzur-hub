@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-16",
+ "updated": "2026-12-23",
  "stages": [
   {
    "id": "1.1",
@@ -317,9 +317,9 @@
    "id": "3.14",
    "phase": "EX3",
    "title": "Release: clean checkout, rc tag, AI-use note, English video, v1.0.0",
-   "status": "todo",
-   "agent": "",
-   "note": ""
+   "status": "in_progress",
+   "agent": "claude",
+   "note": "Demo data (3.14a): 12 anonymized Algorithms lectures, recorded offline answers, finished mock exam; hosting is next"
   }
  ]
 }

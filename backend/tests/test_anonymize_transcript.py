@@ -1,6 +1,7 @@
 """Tests for the transcript anonymizer script. Every name and number here is invented."""
 
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -34,10 +35,10 @@ def anonymize(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     return run
 
 
-def redact(text: str, *names: str) -> str:
+def redact(text: str, *names: str, keep_words: frozenset[str] = frozenset()) -> str:
     """Redact one text with the given names."""
     words = {word for name in names for word in script.name_words(name)}
-    return script.redact(text, script.name_pattern(words))[0]
+    return script.redact(text, script.name_pattern(words), keep_words)[0]
 
 
 def test_title_is_redacted(anonymize) -> None:
@@ -149,3 +150,34 @@ def test_role_words_in_a_speaker_name_stay_in_the_text(anonymize) -> None:
     assert "שלום [שם], אני מרצה" in output
     assert output.endswith("לא ידוע:** לא\n")
     assert len(import_transcript("out.md", output.encode())[1].segments) == 2
+
+
+def test_names_are_counted_with_their_prefixes() -> None:
+    """A name goes even when a one-letter preposition is attached to it, and each one counts."""
+    names = script.name_pattern({"אורי", "בר"})
+    assert script.redact("שאלה לאורי, ואורי ענה", names) == ("שאלה [שם], [שם] ענה", 2, 0)
+
+
+def test_a_listed_word_is_kept_while_the_name_inside_it_still_goes(anonymize) -> None:
+    """The word כבר (כ+בר) stays, בר itself is still removed, and the leak check agrees."""
+    text = "כבר ראינו את הפתרון של בר, תודה לבר"
+    kept = "כבר ראינו את הפתרון של [שם], תודה [שם]"
+    assert redact(text, "בר", keep_words=frozenset({"כבר"})) == kept
+    source = f"**[00:00:01] דנה:** {text}\n"
+    assert kept in anonymize("a.md", source, "בר\n", "--keep-words", "כבר")
+
+
+@pytest.mark.parametrize(
+    ("options", "held_on"), [([], None), (["--held-on", "2020-01-07"], date(2020, 1, 7))]
+)
+def test_the_header_never_copies_the_source_date_or_length(
+    anonymize, options: list[str], held_on: date | None
+) -> None:
+    """The date is the one asked for, and the length is the last timestamp."""
+    source = (
+        "# שיעור\n\n- **תאריך:** 2019-05-05\n- **אורך:** 01:00:00\n\n---\n\n"
+        "**[00:00:01] דנה:** שלום\n\n**[00:10:00] נועם:** שאלה\n"
+    )
+    output = anonymize("a.md", source, "", *options)
+    assert import_transcript("out.md", output.encode())[1].held_on == held_on
+    assert "- **אורך:** 00:10:00" in output

@@ -5,33 +5,22 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from kitzur_contracts.enums import ExamTerm
-from kitzur_contracts.lecture_analysis import PracticeCardDraft, RadarHitDraft
-from kitzur_contracts.lecture_summary import (
-    LectureSummaryDraft,
-    SummaryOverviewDraft,
-    SummarySection,
-)
 from kitzur_contracts.templates import ExamTemplateSpec
-from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Engine
 from sqlmodel import Session, select
 
-from app import messages
 from app.db import mark_seed_pending, seed_pending
 from app.importers import build_lecture
 from app.materials import extract_plain, text_sha256
 from app.models.common import saved_id
 from app.models.course import Course, CourseCreate
 from app.models.exam_template import ExamTemplate
-from app.models.lecture import Lecture
 from app.models.material import Material, MaterialKind
 from app.models.question import QuestionCreate
 from app.models.task import Task, TaskCreate, TaskKind, TaskStatus
-from app.pipelines.lecture_analysis.grounding import grounded_cards, grounded_hits
-from app.pipelines.lecture_analysis.save import LectureAnalysis, add_cards, write_analysis
-from app.pipelines.lecture_analysis.sources import LectureSnapshot
 from app.question_build import build_question
 from app.queue.settings import utcnow
+from app.seed_exam import seed_finished_exam
 from app.write_lock import begin_write
 
 SEED_DIR = Path(__file__).parent / "seed_data"
@@ -64,26 +53,25 @@ DEMO_TASKS = (
 ALG_EXAM_IN_DAYS = 56
 
 
-# A fully synthetic Algorithms 1 course: lectures, one past exam and its confirmed template, so
-# the exam template and mock exam flows work on a fresh database. No real exam text is used.
+# The whole Algorithms 1 semester: 12 real lectures, anonymized and edited, with a synthetic past
+# exam, its confirmed template and one finished mock exam.
+# Nothing is analyzed yet: the offline AI service holds ready answers for these exact transcripts,
+# so changing a course name, a title or a transcript also needs scripts/demo_content.
 ALG_DIR = SEED_DIR / "algorithms1"
 ALG_COURSE = CourseCreate(
-    name="אלגוריתמים 1 (דמו)",
+    name="אלגוריתמים 1",
     code="ALG-101",
     semester="2027A",
 )
-ALG_LECTURES = (
-    "alg-lecture-01.transcript.md",
-    "alg-lecture-02.transcript.md",
-    "alg-lecture-03.transcript.md",
+ALG_LECTURE_COUNT = 12
+ALG_LECTURES = tuple(
+    f"alg-lecture-{number:02}.transcript.md" for number in range(1, ALG_LECTURE_COUNT + 1)
 )
 ALG_EXAM = "alg-2026-sem-b-moed-a.txt"
 ALG_EXAM_YEAR = 2026
 ALG_EXAM_TERM = ExamTerm.SEM_B_MOED_A
 ALG_TEMPLATE = ALG_DIR / "alg-template.json"
-# A ready analysis of Lecture 1 only, so the radar shows at once and Lectures 2 and 3 stay
-# for a live "Analyze" click.
-ALG_ANALYSIS = ALG_DIR / "alg-lecture-01.analysis.json"
+ALG_MOCK_EXAM = ALG_DIR / "alg-mock-exam.json"
 
 
 def demo_tasks(today: date) -> list[TaskCreate]:
@@ -104,20 +92,6 @@ def demo_tasks(today: date) -> list[TaskCreate]:
         )
         for title, kind, days, status in DEMO_TASKS
     ]
-
-
-class SeedDataInvalid(RuntimeError):
-    """A seed file breaks a rule the app enforces on AI output."""
-
-
-class SeedAnalysis(BaseModel):
-    """A pre-made lecture analysis in the AI service's draft shapes."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    summary: LectureSummaryDraft
-    radar_hits: list[RadarHitDraft]
-    cards: list[PracticeCardDraft]
 
 
 def _seed_eass(session: Session) -> None:
@@ -143,53 +117,8 @@ def _seed_eass(session: Session) -> None:
         session.add(Task.model_validate(task, update={"course_id": course.id}))
 
 
-def _seed_analysis(session: Session, course: Course, lecture: Lecture) -> None:
-    """Save the ready analysis of one lecture through the pipeline's own checks and writer.
-
-    Raises:
-        SeedDataInvalid: An item does not quote its transcript segment word for word.
-    """
-    data = SeedAnalysis.model_validate_json(ALG_ANALYSIS.read_text(encoding="utf-8"))
-    snapshot = LectureSnapshot(
-        lecture_id=saved_id(lecture.id, "lecture"),
-        course_id=lecture.course_id,
-        course_name=course.name,
-        title=lecture.title,
-        segments=lecture.segments,
-        sha256=lecture.sha256,
-    )
-    segments = snapshot.segments
-    hits = grounded_hits(segments, data.radar_hits, set(range(len(segments))))
-    cards = grounded_cards(snapshot.lecture_id, segments, data.cards)
-    if (
-        any(section.segment_index >= len(segments) for section in data.summary.sections)
-        or len(hits) != len(data.radar_hits)
-        or len(cards) != len(data.cards)
-    ):
-        raise SeedDataInvalid(messages.SEED_ANALYSIS_UNGROUNDED.format(lecture=lecture.title))
-    sections = [
-        SummarySection(**section.model_dump(), start_sec=segments[section.segment_index].start_sec)
-        for section in data.summary.sections
-    ]
-    overview = SummaryOverviewDraft(
-        overview=data.summary.overview,
-        glossary=data.summary.glossary,
-        admin=data.summary.admin,
-        lecturer_notes=data.summary.lecturer_notes,
-        self_check=data.summary.self_check,
-    )
-    analysis = LectureAnalysis(
-        sections=sections,
-        overview=overview,
-        class_qa=data.summary.class_qa,
-        hits=hits,
-    )
-    write_analysis(session, snapshot, analysis, utcnow())
-    add_cards(session, snapshot.course_id, cards)
-
-
 def _seed_algorithms(session: Session) -> None:
-    """Add the synthetic Algorithms 1 course, its past exam, template and Lecture 1 analysis.
+    """Add the Algorithms 1 course: its lectures, past exam, template and a finished mock exam.
 
     Args:
         session: Open session; the caller commits.
@@ -203,8 +132,6 @@ def _seed_algorithms(session: Session) -> None:
         build_lecture(course_id, name, (ALG_DIR / name).read_bytes()) for name in ALG_LECTURES
     ]
     session.add_all(lectures)
-    session.flush()  # assigns lecture ids for the analysis below
-    _seed_analysis(session, course, lectures[0])
     now = utcnow()
     text = extract_plain((ALG_DIR / ALG_EXAM).read_bytes()).text
     exam = Material(
@@ -219,16 +146,18 @@ def _seed_algorithms(session: Session) -> None:
     )
     session.add(exam)
     session.flush()  # assigns exam.id for the template's source list
-    session.add(
-        ExamTemplate(
-            course_id=course_id,
-            spec=ExamTemplateSpec.model_validate_json(ALG_TEMPLATE.read_text(encoding="utf-8")),
-            source_material_ids=[saved_id(exam.id, "material")],
-            confirmed=True,
-            confirmed_at=now,
-            updated_at=now,
-        )
+    template = ExamTemplate(
+        course_id=course_id,
+        spec=ExamTemplateSpec.model_validate_json(ALG_TEMPLATE.read_text(encoding="utf-8")),
+        source_material_ids=[saved_id(exam.id, "material")],
+        confirmed=True,
+        confirmed_at=now,
+        updated_at=now,
     )
+    session.add(template)
+    session.flush()  # assigns template.id and the lecture ids for the mock exam
+    lecture_ids = [saved_id(lecture.id, "lecture") for lecture in lectures]
+    seed_finished_exam(session, ALG_MOCK_EXAM, template, lecture_ids, now)
 
 
 def seed(engine: Engine) -> bool:

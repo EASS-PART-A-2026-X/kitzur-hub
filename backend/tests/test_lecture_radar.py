@@ -1,4 +1,6 @@
-"""Stage 3.10a: the deterministic exam-hint pre-filter on synthetic and seeded lectures."""
+"""Stage 3.10a: the deterministic exam-hint pre-filter on synthetic lectures."""
+
+from pathlib import Path
 
 import pytest
 from kitzur_contracts.enums import SpeakerRole
@@ -9,7 +11,6 @@ from app.models.lecture import Segment
 from app.pipelines.lecture_analysis.radar import has_exam_cue, scan_radar_candidates
 from app.pipelines.lecture_analysis.segments import AI_TEXT_BUDGET
 from app.pipelines.lecture_analysis.tasks import scan_task_candidates
-from app.seed import ALG_DIR, ALG_LECTURES
 
 LECTURER, STUDENT = SpeakerRole.LECTURER, SpeakerRole.STUDENT
 FILLER = "ממשיכים בחומר"
@@ -18,12 +19,14 @@ CUE = "שימו לב לזה"
 LONG_TEXT_CHARS = 1900
 LONG_SEGMENTS = 40
 
-# Every exam hint planted in the seeded Algorithms 1 lectures, by segment index, with whether a
+# The synthetic lectures the evals also use.
+SYNTHETIC_DIR = Path(__file__).resolve().parents[2] / "evals" / "datasets" / "algorithms-1"
+# Every exam hint planted in the synthetic Algorithms 1 lectures, by segment index, with whether a
 # student said it. Lecturer hints and student exam questions must both be caught.
 PLANTED = {
-    ALG_LECTURES[0]: {8: False, 10: False, 18: False, 19: True, 21: True, 22: False},
-    ALG_LECTURES[1]: {6: False, 12: False, 18: False, 22: False},
-    ALG_LECTURES[2]: {10: False, 19: True, 20: False},
+    "alg-lecture-01.transcript.md": {8: False, 10: False, 18: False, 19: True, 21: True, 22: False},
+    "alg-lecture-02.transcript.md": {6: False, 12: False, 18: False, 22: False},
+    "alg-lecture-03.transcript.md": {10: False, 19: True, 20: False},
 }
 DECOYS = [
     "מבחינת זמן ריצה זה עדיף",
@@ -42,15 +45,15 @@ def _segments(rows: list[tuple[SpeakerRole, str]]) -> list[Segment]:
     ]
 
 
-def _seeded(name: str) -> list[Segment]:
-    """Import one seeded Algorithms 1 transcript."""
-    return build_lecture(1, name, (ALG_DIR / name).read_bytes()).segments
+def _synthetic(name: str) -> list[Segment]:
+    """Import one synthetic Algorithms 1 transcript."""
+    return build_lecture(1, name, (SYNTHETIC_DIR / name).read_bytes()).segments
 
 
-@pytest.mark.parametrize("name", ALG_LECTURES)
-def test_every_planted_hint_in_the_seeded_lectures_is_a_candidate(name: str) -> None:
+@pytest.mark.parametrize("name", PLANTED)
+def test_every_planted_hint_in_the_synthetic_lectures_is_a_candidate(name: str) -> None:
     """Lecturer hints and student exam questions are matched and keep their context."""
-    segments = _seeded(name)
+    segments = _synthetic(name)
     windows = scan_radar_candidates(segments)
     matched = {index for window in windows for index in window.matched_indices}
     assert set(PLANTED[name]) <= matched
