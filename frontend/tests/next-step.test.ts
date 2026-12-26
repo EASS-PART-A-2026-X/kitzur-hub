@@ -1,6 +1,6 @@
 /**
- * The Desk's next-step rule: exam-week priority (0 to 7 days), regular priority outside exam
- * week, overdue tasks never taking the first spot, and the first-lecture fallback.
+ * The Desk's next-step rule: one order all semester, the extra steps outside exam week (0 to 7
+ * days before the exam), overdue tasks never taking the first spot, and the first-lecture fallback.
  */
 import { describe, expect, it } from "vitest";
 import type { CourseRadar, Lecture, MockExamSummary, Task } from "../src/api/types";
@@ -195,22 +195,25 @@ describe("pickNextStep outside exam week", () => {
     expect(step?.kind).toBe("task");
   });
 
-  it("uses the regular rules when the exam is 8 days away or already passed", () => {
+  it.each([
+    ["8 days away", "2026-12-18"],
+    ["over", "2026-12-09"],
+    ["not set", null],
+  ])("keeps the exam-hint, mock exam, practice order when the exam is %s", (_when, examDate) => {
     const lectures = [lecture(5, "2026-12-01"), lecture(6, "2026-12-05")];
-    const far = pickNextStep([], lectures, NONE, NOW, {
-      examDate: "2026-12-18",
-      radar: radarWith([5]),
-      examState: CONFIRMED,
-    });
-    // Outside exam week, newest unopened lecture (6) wins even though lecture 5 has hints.
-    expect(far).toMatchObject({ kind: "lecture", lecture: { id: 6 } });
-
-    const passed = pickNextStep([], lectures, NONE, NOW, {
-      examDate: "2026-12-09",
-      radar: radarWith([5]),
-      examState: CONFIRMED,
-    });
-    expect(passed).toMatchObject({ kind: "lecture", lecture: { id: 6 } });
+    const soon = [task(1, "2026-12-12T09:00:00")];
+    const context = { examDate, radar: radarWith([5]), examState: CONFIRMED, mockExams: [] };
+    // Lecture 5 has the hints, so it beats the newer lecture 6 and a task due in two days.
+    const hinted = pickNextStep(soon, lectures, NONE, NOW, context);
+    expect(hinted).toMatchObject({ kind: "lecture", lecture: { id: 5 }, examHintCount: 1 });
+    const next = pickNextStep(soon, lectures, SEEN_IDS, NOW, context);
+    expect(next).toEqual({ kind: "mockExam" });
+    // With the mock exam done, the task and then the new lecture still come before practice.
+    const done = { ...context, mockExams: [mockExam(10, true)] };
+    expect(pickNextStep(soon, lectures, SEEN_IDS, NOW, done)?.kind).toBe("task");
+    const unhinted = pickNextStep([], lectures, SEEN_IDS, NOW, done);
+    expect(unhinted).toMatchObject({ kind: "lecture", lecture: { id: 6 } });
+    expect(pickNextStep([], lectures, new Set([5, 6]), NOW, done)).toEqual({ kind: "practice" });
   });
 });
 
