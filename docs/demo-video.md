@@ -50,7 +50,7 @@ All data comes from the synthetic Algorithms 1 (demo) course.
    slides-only video is not.
 4. **Import from Zoom and persistence (1:00).** The course desk for a second (countdown, next step).
    Open "ייבוא מ-Zoom" from the course menu (it is also linked from "הוספת הרצאה"). The page shows
-   two large numbered cards; hold on them for a second. Card 1: drag the yellow "שליחה ל-Kitzur Hub"
+   two large numbered cards; hold on them for a second. Card 1: drag the yellow "שליחה ל-KitzurHub"
    button to the bookmarks bar. Card 2: switch to the tab with the synthetic Zoom recording (already
    signed in) and click the bookmark. Back in the Hub, the "התמלול הגיע" card: pick Algorithms 1
    (demo) and press "ייבוא ההרצאה". Cmd+R, the lecture is still there. In the terminal:

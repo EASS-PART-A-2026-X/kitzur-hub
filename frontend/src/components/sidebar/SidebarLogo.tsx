@@ -7,10 +7,6 @@ import { Link } from "react-router";
 import { ROUTES } from "../../config/constants";
 import { BrandMark } from "../BrandMark";
 
-/** Brand lockup parts, always rendered LTR to match the mark's direction. */
-const BRAND_PREFIX = "Kitzur";
-const BRAND_SUFFIX = "Hub";
-
 /**
  * Render the themed SVG logo as the link home. CSS hides the wordmark in the collapsed rail.
  *
@@ -29,8 +25,8 @@ export function SidebarLogo({ onNavigate }: { onNavigate?: () => void }) {
     >
       <BrandMark className="kh-logo-mark" />
       <span className="kh-logo-wordmark" aria-hidden="true">
-        <span>{BRAND_PREFIX}</span>
-        <span className="kh-logo-hub">{BRAND_SUFFIX}</span>
+        <span>{t("app.brandPrefix")}</span>
+        <span className="kh-logo-hub">{t("app.brandSuffix")}</span>
       </span>
     </Link>
   );

@@ -11,7 +11,7 @@ BACKEND_PORT="${BACKEND_PORT:-8000}"
 cat <<EOF
 
   ============================================================
-    Welcome to Kitzur Hub! Your study hub is starting up.
+    Welcome to KitzurHub! Your study hub is starting up.
   ============================================================
 
     App:            http://localhost:${FRONTEND_PORT}

@@ -1,4 +1,4 @@
-# Kitzur Hub frontend: build the React app, then serve it with an unprivileged nginx.
+# KitzurHub frontend: build the React app, then serve it with an unprivileged nginx.
 
 FROM node:22.24.0-alpine AS build
 WORKDIR /app

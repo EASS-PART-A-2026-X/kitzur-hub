@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { BRAND_LOADER_SIZE, BrandLoader } from "../src/components/BrandLoader";
 import { BrandMark } from "../src/components/BrandMark";
 import { SidebarLogo } from "../src/components/sidebar/SidebarLogo";
+import he from "../src/i18n/locales/he";
 import { renderWithProviders } from "./render";
 
 const REPO_ROOT = join(import.meta.dirname, "..", "..");
@@ -58,7 +59,8 @@ describe("SidebarLogo", () => {
     );
     expect(container.querySelectorAll("img")).toHaveLength(0);
     expect(container.querySelector("svg.kh-brand-mark.kh-logo-mark")).toBeInTheDocument();
-    expect(container.querySelector(".kh-logo-wordmark")?.textContent).toBe("KitzurHub");
+    expect(container.querySelector(".kh-logo-wordmark")?.textContent).toBe(he.app.name);
+    expect(`${he.app.brandPrefix}${he.app.brandSuffix}`).toBe(he.app.name);
   });
 });
 

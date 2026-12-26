@@ -1,10 +1,12 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/kitzurhub-banner-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/media/kitzurhub-banner.svg">
-  <img src="docs/media/kitzurhub-banner.svg" alt="KitzurHub: Your lecturer, searchable." width="800">
-</picture>
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/kitzurhub-banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/media/kitzurhub-banner.svg">
+    <img src="docs/media/kitzurhub-banner.svg" alt="KitzurHub: Your lecturer, searchable." width="800">
+  </picture>
+</h1>
 
 A Hebrew study hub for one university course. Import lecture transcripts and past exams, ask
 questions answered in the lecturer's own words (each one a link to the right moment in the
