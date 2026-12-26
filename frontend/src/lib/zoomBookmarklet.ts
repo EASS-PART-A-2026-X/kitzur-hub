@@ -1,5 +1,5 @@
 /**
- * The "send to Kitzur Hub" bookmarklet: code that runs on a Zoom recording page.
+ * The "send to KitzurHub" bookmarklet: code that runs on a Zoom recording page.
  */
 import { ZOOM_HANDOFF } from "../config/zoomHandoff";
 

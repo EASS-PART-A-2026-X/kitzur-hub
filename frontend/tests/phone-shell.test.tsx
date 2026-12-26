@@ -68,7 +68,11 @@ describe("Phone header and navigation drawer", () => {
     const menuButton = await screen.findByRole("button", { name: "ניווט ראשי" });
     const bar = menuButton.closest("header");
     if (!bar) throw new Error("phone header bar missing");
-    expect(within(bar).getByText("Kitzur Hub")).toBeInTheDocument();
+    expect(within(bar).getByRole("link", { name: "KitzurHub" })).toHaveAttribute(
+      "href",
+      ROUTES.home,
+    );
+    expect(bar.querySelector("svg.kh-brand-mark")).toBeInTheDocument();
     await userEvent.click(menuButton);
 
     const dialog = await screen.findByRole("dialog", { name: "ניווט ראשי" });

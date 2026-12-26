@@ -63,7 +63,7 @@ export function LectureHeader({
         >
           {analyze?.analyzed && (
             <Menu.Item
-              leftSection={<IconRefresh size={ICON_SIZE.MENU} />}
+              leftSection={<IconRefresh size={ICON_SIZE.MENU} aria-hidden />}
               disabled={analyze.working}
               onClick={analyze.onClick}
             >
@@ -71,7 +71,7 @@ export function LectureHeader({
             </Menu.Item>
           )}
           <Menu.Item
-            leftSection={<IconFileText size={ICON_SIZE.MENU} />}
+            leftSection={<IconFileText size={ICON_SIZE.MENU} aria-hidden />}
             onClick={onOpenTranscript}
           >
             {t("lectureAnalysis.viewTranscript")}

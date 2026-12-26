@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 260" width="800" height="260" role="img" aria-label="KitzurHub: Your lectures, summarized.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 260" width="800" height="260" role="img" aria-label="KitzurHub: Your lecturer, searchable.">
   <defs>
     <!-- Exact 120px Repeating Transcript Tile (4 rows x 30px = 120px) -->
-    <g id="gh-tile" fill="#CBD5E1">
+    <g id="gh-tile" fill="#D9D4CA">
       <rect x="64"  y="10"  width="148" height="8" rx="4" />
       <rect x="268" y="10"  width="210" height="8" rx="4" />
       <rect x="540" y="10"  width="165" height="8" rx="4" />
@@ -19,135 +19,144 @@
       <rect x="532" y="100" width="178" height="8" rx="4" />
     </g>
 
+    <clipPath id="gh-card-clip">
+      <rect x="0.5" y="0.5" width="799" height="259" rx="16" />
+    </clipPath>
     <clipPath id="gh-lens-clip">
-      <circle cx="0" cy="0" r="39" />
+      <circle cx="0" cy="0" r="35" />
     </clipPath>
     <clipPath id="gh-wordmark-clip">
-      <rect x="260" y="40" width="490" height="180" />
+      <rect x="290" y="40" width="470" height="180" />
     </clipPath>
 
+    <linearGradient id="gh-fade-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="20%"  stop-color="#FFFFFF" stop-opacity="1" />
+      <stop offset="80%"  stop-color="#FFFFFF" stop-opacity="1" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <mask id="gh-bg-fade">
+      <rect width="800" height="260" fill="url(#gh-fade-grad)" />
+    </mask>
+
     <style>
-      .gh-bg-lines {
-        animation: gh-bg-tile 6.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-      }
-      .gh-lens-group {
-        animation: gh-lens-move 6.5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-      }
-      .gh-mid-bar {
-        animation: gh-mid-fade 6.5s ease-in-out infinite;
-      }
-      .gh-pill {
-        transform-box: fill-box;
-        transform-origin: center;
-        animation: gh-pill-morph 6.5s ease-in-out infinite;
-      }
-      .gh-wordmark {
-        animation: gh-wordmark-reveal 6.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-      }
-      .gh-tagline {
-        animation: gh-tagline-reveal 6.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      /* Static and reduced-motion state: settled, balanced lockup visible right away. */
+      .gh-bg-lines { opacity: 0; }
+      .gh-mid-bar { opacity: 0; }
+      .gh-pill { opacity: 1; }
+      .gh-wordmark { opacity: 1; }
+      .gh-tagline { opacity: 1; }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .gh-bg-lines {
+          animation: gh-bg-tile 7.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+        }
+        .gh-lens-group {
+          animation: gh-lens-move 7.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+        }
+        .gh-mid-bar {
+          animation: gh-mid-fade 7.2s ease-in-out infinite;
+        }
+        .gh-pill {
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: gh-pill-morph 7.2s ease-in-out infinite;
+        }
+        .gh-wordmark {
+          animation: gh-wordmark-reveal 7.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+        }
+        .gh-tagline {
+          animation: gh-tagline-reveal 7.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+        }
       }
 
-      /* Tile scrolls 0px -> -120px (exact period P=120px) and fades back in at -120px.
-         Because tile repeats every 120px, 100% (-120px, opacity 0.42) == 0% (0px, opacity 0.42). */
+      /* Background transcript lines fade in during the scan phase and scroll one full 120px period. */
       @keyframes gh-bg-tile {
-        0%   { transform: translateY(0px);    opacity: 0.42; }
-        8%   { transform: translateY(-42px);  opacity: 0.42; }
-        24%  { transform: translateY(-120px); opacity: 0; }
-        86%  { transform: translateY(-120px); opacity: 0; }
-        100% { transform: translateY(-120px); opacity: 0.42; }
+        0%, 44%   { transform: translateY(0px);    opacity: 0; }
+        52%       { transform: translateY(-20px);  opacity: 0.5; }
+        64%       { transform: translateY(-88px);  opacity: 0.5; }
+        74%, 100% { transform: translateY(-120px); opacity: 0; }
       }
 
-      /* Magnifying glass: center (400,122) -> left (214,122) -> center (400,122) */
+      /* Magnifying glass starts settled beside the wordmark, glides to center to scan, and returns. */
       @keyframes gh-lens-move {
-        0%, 24%   { transform: translate(400px, 122px); }
-        38%, 74%  { transform: translate(214px, 122px); }
-        88%, 100% { transform: translate(400px, 122px); }
+        0%, 38%   { transform: translate(244px, 122px); }
+        50%, 72%  { transform: translate(400px, 122px); }
+        84%, 100% { transform: translate(244px, 122px); }
       }
 
-      /* Underlying dark middle bar fades out cleanly as blue pill morphs in */
+      /* Underlying middle bar shows briefly while scanning before morphing into the highlight pill. */
       @keyframes gh-mid-fade {
-        0%, 10%   { opacity: 1; }
-        18%, 78%  { opacity: 0; }
-        86%, 100% { opacity: 1; }
+        0%, 46%   { opacity: 0; }
+        52%, 62%  { opacity: 1; }
+        68%, 100% { opacity: 0; }
       }
 
-      /* Hollow electric blue pill morphs in with subtle pulse, then returns cleanly */
+      /* Hollow blue pill holds in the settled state, resets for the scan, then pops back on hit. */
       @keyframes gh-pill-morph {
-        0%, 10% {
-          opacity: 0;
-          transform: scaleX(0.76) scaleY(0.55);
-        }
-        20% {
-          opacity: 1;
-          transform: scaleX(1.06) scaleY(1.08);
-        }
-        26%, 74% {
-          opacity: 1;
-          transform: scaleX(1) scaleY(1);
-        }
-        86%, 100% {
-          opacity: 0;
-          transform: scaleX(0.76) scaleY(0.55);
-        }
+        0%, 44%   { opacity: 1; transform: scaleX(1) scaleY(1); }
+        50%, 60%  { opacity: 0; transform: scaleX(0.76) scaleY(0.55); }
+        68%       { opacity: 1; transform: scaleX(1.06) scaleY(1.08); }
+        74%, 100% { opacity: 1; transform: scaleX(1) scaleY(1); }
       }
 
-      /* Wordmark glides out from behind lens, holds, and tucks smoothly back */
+      /* Wordmark starts visible, tucks behind the lens during the scan, then glides back out. */
       @keyframes gh-wordmark-reveal {
-        0%, 26%   { opacity: 0; transform: translateX(-36px); }
-        38%, 74%  { opacity: 1; transform: translateX(0px); }
-        86%, 100% { opacity: 0; transform: translateX(-36px); }
+        0%, 36%   { opacity: 1; transform: translateX(0px); }
+        48%, 74%  { opacity: 0; transform: translateX(-34px); }
+        86%, 100% { opacity: 1; transform: translateX(0px); }
       }
 
-      /* Tagline fades up slightly after wordmark, then fades out smoothly */
+      /* Tagline follows the wordmark smoothly. */
       @keyframes gh-tagline-reveal {
-        0%, 30%   { opacity: 0; transform: translateY(8px); }
-        42%, 72%  { opacity: 1; transform: translateY(0px); }
-        84%, 100% { opacity: 0; transform: translateY(8px); }
+        0%, 34%   { opacity: 1; transform: translateY(0px); }
+        46%, 76%  { opacity: 0; transform: translateY(8px); }
+        88%, 100% { opacity: 1; transform: translateY(0px); }
       }
     </style>
   </defs>
 
-  <!-- Crisp White Background -->
-  <rect width="800" height="260" rx="16" fill="#FFFFFF" />
+  <g clip-path="url(#gh-card-clip)">
+    <!-- Surface -->
+    <rect x="0.5" y="0.5" width="799" height="259" rx="16" fill="#FFFFFF" stroke="#D9D4CA" stroke-width="1" />
 
-  <!-- Repeating Seamless Transcript Background (4 tiles x 120px = 480px) -->
-  <g class="gh-bg-lines">
-    <use href="#gh-tile" y="0" />
-    <use href="#gh-tile" y="120" />
-    <use href="#gh-tile" y="240" />
-    <use href="#gh-tile" y="360" />
-  </g>
+    <!-- Repeating Seamless Transcript Background with soft top/bottom fade -->
+    <g mask="url(#gh-bg-fade)">
+      <g class="gh-bg-lines">
+        <use href="#gh-tile" y="0" />
+        <use href="#gh-tile" y="120" />
+        <use href="#gh-tile" y="240" />
+        <use href="#gh-tile" y="360" />
+      </g>
+    </g>
 
-  <!-- Wordmark & Tagline -->
-  <g clip-path="url(#gh-wordmark-clip)">
-    <g class="gh-wordmark">
-      <text x="284" y="138" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="60" font-weight="800" letter-spacing="-1.2">
-        <tspan fill="#0D1B2A">Kitzur</tspan><tspan fill="#2E7CF6">Hub</tspan>
-      </text>
+    <!-- Vector Wordmark (IBM Plex Sans Bold outlines) & Tagline -->
+    <g clip-path="url(#gh-wordmark-clip)">
+      <g class="gh-wordmark">
+        <path d="M333.8 115.2 L328.2 122.0 L328.2 134.0 L318.8 134.0 L318.8 90.7 L328.2 90.7 L328.2 111.3 L328.6 111.3 L334.7 102.9 L344.4 90.7 L355.1 90.7 L340.5 108.5 L356.4 134.0 L345.3 134.0 Z M364.8 98.0 Q362.0 98.0 360.8 96.7 Q359.5 95.4 359.5 93.5 L359.5 92.1 Q359.5 90.1 360.8 88.8 Q362.0 87.6 364.8 87.6 Q367.6 87.6 368.9 88.8 Q370.1 90.1 370.1 92.1 L370.1 93.5 Q370.1 95.4 368.9 96.7 Q367.6 98.0 364.8 98.0 Z M360.2 101.5 L369.4 101.5 L369.4 134.0 L360.2 134.0 Z M388.2 134.0 Q383.4 134.0 380.9 131.6 Q378.5 129.2 378.5 124.5 L378.5 108.6 L373.9 108.6 L373.9 101.5 L376.2 101.5 Q378.1 101.5 378.7 100.6 Q379.4 99.7 379.4 98.0 L379.4 92.6 L387.7 92.6 L387.7 101.5 L394.1 101.5 L394.1 108.6 L387.7 108.6 L387.7 126.9 L393.6 126.9 L393.6 134.0 Z M397.4 134.0 L397.4 126.7 L413.6 108.6 L398.0 108.6 L398.0 101.5 L424.3 101.5 L424.3 108.6 L408.0 126.9 L424.7 126.9 L424.7 134.0 Z M449.4 128.5 L449.1 128.5 Q448.7 129.8 448.0 130.9 Q447.3 132.0 446.2 132.9 Q445.0 133.8 443.5 134.2 Q442.0 134.7 440.0 134.7 Q435.0 134.7 432.4 131.4 Q429.9 128.1 429.9 121.9 L429.9 101.5 L439.0 101.5 L439.0 121.1 Q439.0 124.1 440.1 125.7 Q441.1 127.3 443.7 127.3 Q444.7 127.3 445.8 127.0 Q446.8 126.7 447.6 126.1 Q448.5 125.5 448.9 124.6 Q449.4 123.8 449.4 122.6 L449.4 101.5 L458.6 101.5 L458.6 134.0 L449.4 134.0 Z M466.0 134.0 L466.0 101.5 L475.2 101.5 L475.2 108.5 L475.5 108.5 Q475.7 107.2 476.3 105.9 Q476.9 104.6 478.0 103.6 Q479.0 102.6 480.4 102.0 Q481.8 101.5 483.8 101.5 L485.4 101.5 L485.4 110.0 L483.1 110.0 Q479.1 110.0 477.1 111.1 Q475.2 112.1 475.2 115.0 L475.2 134.0 Z" fill="#1B1C1F" />
+        <path d="M516.2 116.3 L499.7 116.3 L499.7 134.0 L490.3 134.0 L490.3 90.7 L499.7 90.7 L499.7 108.0 L516.2 108.0 L516.2 90.7 L525.6 90.7 L525.6 134.0 L516.2 134.0 Z M552.7 128.5 L552.4 128.5 Q551.9 129.8 551.2 130.9 Q550.5 132.0 549.4 132.9 Q548.3 133.8 546.8 134.2 Q545.2 134.7 543.3 134.7 Q538.2 134.7 535.7 131.4 Q533.1 128.1 533.1 121.9 L533.1 101.5 L542.3 101.5 L542.3 121.1 Q542.3 124.1 543.3 125.7 Q544.4 127.3 546.9 127.3 Q548.0 127.3 549.0 127.0 Q550.1 126.7 550.9 126.1 Q551.7 125.5 552.2 124.6 Q552.7 123.8 552.7 122.6 L552.7 101.5 L561.9 101.5 L561.9 134.0 L552.7 134.0 Z M569.2 88.1 L578.4 88.1 L578.4 106.9 L578.7 106.9 Q579.4 104.2 581.8 102.4 Q584.3 100.7 587.4 100.7 Q593.6 100.7 596.8 105.0 Q600.0 109.4 600.0 117.7 Q600.0 126.0 596.8 130.4 Q593.6 134.7 587.4 134.7 Q585.8 134.7 584.4 134.3 Q583.0 133.8 581.8 133.0 Q580.7 132.1 579.9 131.0 Q579.1 129.8 578.7 128.5 L578.4 128.5 L578.4 134.0 L569.2 134.0 Z M584.4 127.3 Q587.0 127.3 588.7 125.5 Q590.4 123.6 590.4 120.5 L590.4 114.9 Q590.4 111.8 588.7 110.0 Q587.0 108.1 584.4 108.1 Q581.8 108.1 580.1 109.4 Q578.4 110.7 578.4 112.9 L578.4 122.5 Q578.4 124.8 580.1 126.0 Q581.8 127.3 584.4 127.3 Z" fill="#2563EB" />
+      </g>
+      <g class="gh-tagline">
+        <text x="316" y="170" font-family="&apos;IBM Plex Sans Hebrew&apos;, &apos;IBM Plex Sans&apos;, -apple-system, BlinkMacSystemFont, &apos;Segoe UI&apos;, sans-serif" font-size="19" font-weight="500" fill="#625F59">Your lecturer, searchable.</text>
+      </g>
     </g>
-    <g class="gh-tagline">
-      <text x="287" y="172" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18.5" font-weight="500" fill="#64748B">
-        Your lectures, summarized.
-      </text>
-    </g>
-  </g>
 
-  <!-- KitzurHub Magnifying Glass -->
-  <g class="gh-lens-group">
-    <!-- Handle & Neck (45 deg bottom-left) -->
-    <line x1="-32" y1="32" x2="-44" y2="44" stroke="#0D1B2A" stroke-width="9.5" stroke-linecap="round" />
-    <line x1="-43" y1="43" x2="-63" y2="63" stroke="#0D1B2A" stroke-width="15.5" stroke-linecap="round" />
-    <!-- White Lens Base -->
-    <circle cx="0" cy="0" r="44" fill="#FFFFFF" />
-    <!-- 3 Bars Inside Lens -->
-    <g clip-path="url(#gh-lens-clip)">
-      <rect x="-22" y="-19.5" width="39" height="6.8" rx="3.4" fill="#0D1B2A" />
-      <rect class="gh-mid-bar" x="-22" y="-3.4" width="44" height="6.8" rx="3.4" fill="#0D1B2A" />
-      <rect class="gh-pill" x="-29" y="-6.5" width="58" height="13" rx="6.5" fill="none" stroke="#2E7CF6" stroke-width="5.2" />
-      <rect x="-22" y="12.7" width="27" height="6.8" rx="3.4" fill="#0D1B2A" />
+    <!-- KitzurHub Magnifying Glass (settled default transform for static and reduced-motion viewers) -->
+    <g class="gh-lens-group" transform="translate(244, 122)">
+      <!-- Handle & Neck matching BrandMark proportions -->
+      <line x1="-26" y1="26" x2="-37" y2="37" stroke="#1B1C1F" stroke-width="10" stroke-linecap="round" />
+      <line x1="-35" y1="35" x2="-56" y2="56" stroke="#1B1C1F" stroke-width="15.8" stroke-linecap="round" />
+      <!-- Lens Surface -->
+      <circle cx="0" cy="0" r="40" fill="#FFFFFF" />
+      <!-- 3 Bars Inside Lens -->
+      <g clip-path="url(#gh-lens-clip)">
+        <rect x="-22" y="-17.5" width="37.5" height="6.8" rx="3.4" fill="#1B1C1F" />
+        <rect class="gh-mid-bar" x="-22" y="-3.4" width="44" height="6.8" rx="3.4" fill="#1B1C1F" />
+        <rect class="gh-pill" x="-28" y="-6" width="56" height="12" rx="6" fill="none" stroke="#2563EB" stroke-width="5.8" />
+        <rect x="-22" y="12.5" width="26" height="6.8" rx="3.4" fill="#1B1C1F" />
+      </g>
+      <!-- Magnifying Glass Ring -->
+      <circle cx="0" cy="0" r="40" fill="none" stroke="#1B1C1F" stroke-width="10" />
     </g>
-    <!-- Magnifying Glass Ring -->
-    <circle cx="0" cy="0" r="44" fill="none" stroke="#0D1B2A" stroke-width="9.8" />
   </g>
 </svg>

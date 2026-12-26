@@ -59,7 +59,7 @@ export function HomeSidebar({ courses }: { courses: Course[] }) {
   return (
     <>
       <MobileNavBar
-        title={t("app.name")}
+        brand
         menuLabel={navLabel}
         navLabel={navLabel}
         covered={creating}

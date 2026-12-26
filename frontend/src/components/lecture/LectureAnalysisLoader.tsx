@@ -86,6 +86,7 @@ export function LectureAnalysisLoader({ progress }: { progress: JobProgress }) {
               size={SUMMARY_ICON_SIZE}
               stroke={SUMMARY_ICON_STROKE}
               className="kh-lane-glyph"
+              aria-hidden
             />
           }
           name={t("lectureAnalysis.loader.lanes.summary")}

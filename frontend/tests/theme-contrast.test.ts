@@ -230,6 +230,13 @@ describe("Token contrast ratios", () => {
     }
   });
 
+  it.each(SCHEMES)("keeps --kh-brand-blue readable on the %s surface (>= 4.5:1)", (scheme) => {
+    const { hex } = readSchemeTokens(scheme);
+    const blue = hexToRgb(requireHex(hex, "--kh-brand-blue"));
+    const surface = hexToRgb(requireHex(hex, "--kh-surface"));
+    expect(contrastRatio(blue, surface)).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
   it("gives --kh-error text at least 4.5:1 contrast across surfaces in both schemes", () => {
     for (const scheme of ["light", "dark"] as const) {
       const { hex, rgba } = readSchemeTokens(scheme);

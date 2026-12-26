@@ -1,7 +1,7 @@
 /**
  * Bottom of every side column: Zoom import, the AI mode switch, system status and theme switch.
  */
-import { IconActivityHeartbeat, IconVideo } from "@tabler/icons-react";
+import { IconActivityHeartbeat, IconBrandZoom } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { ROUTES } from "../config/constants";
 import { AIModeToggle } from "./AIModeToggle";
@@ -26,7 +26,7 @@ export function SidebarFoot({
     <div className="kh-side-foot">
       <SideLink
         to={ROUTES.zoomImport}
-        icon={IconVideo}
+        icon={IconBrandZoom}
         label={t("nav.importZoom")}
         collapsed={collapsed}
         onNavigate={onNavigate}

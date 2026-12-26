@@ -1,5 +1,5 @@
 /**
- * Set the browser-tab title in Hebrew as "<page> · <course> · Kitzur Hub".
+ * Set the browser-tab title in Hebrew as "<page> · <course> · KitzurHub".
  */
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";

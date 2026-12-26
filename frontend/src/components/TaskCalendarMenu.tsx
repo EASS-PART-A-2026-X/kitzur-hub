@@ -54,11 +54,14 @@ export function TaskCalendarMenu({ task, dueAt }: TaskCalendarMenuProps) {
           href={googleCalendarUrl(task.title, dueAt)}
           target="_blank"
           rel="noopener noreferrer"
-          leftSection={<IconBrandGoogle size={ICON_SIZE.MENU} />}
+          leftSection={<IconBrandGoogle size={ICON_SIZE.MENU} aria-hidden />}
         >
           {t("tasks.googleCalendar")}
         </Menu.Item>
-        <Menu.Item leftSection={<IconDownload size={ICON_SIZE.MENU} />} onClick={downloadIcs}>
+        <Menu.Item
+          leftSection={<IconDownload size={ICON_SIZE.MENU} aria-hidden />}
+          onClick={downloadIcs}
+        >
           {t("tasks.downloadIcs")}
         </Menu.Item>
       </Menu.Dropdown>

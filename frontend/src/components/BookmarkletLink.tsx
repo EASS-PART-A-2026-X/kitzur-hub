@@ -1,5 +1,5 @@
 /**
- * The draggable "send to Kitzur Hub" bookmark, built for this Hub's own address.
+ * The draggable "send to KitzurHub" bookmark, built for this Hub's own address.
  */
 import { Button } from "@mantine/core";
 import { IconBookmark } from "@tabler/icons-react";
@@ -46,7 +46,7 @@ export function BookmarkletLink() {
       component="a"
       size="lg"
       ref={ref}
-      leftSection={<IconBookmark size={ICON_SIZE.TEXT} />}
+      leftSection={<IconBookmark size={ICON_SIZE.TEXT} aria-hidden />}
       title={t("zoomImport.dragHint")}
       onClick={(event) => event.preventDefault()}
     >

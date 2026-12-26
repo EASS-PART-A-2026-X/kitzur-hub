@@ -16,7 +16,7 @@ import tasks from "./he.tasks";
 import zoomImport from "./he.zoomImport";
 
 const he = {
-  app: { name: "Kitzur Hub" },
+  app: { name: "KitzurHub", brandPrefix: "Kitzur", brandSuffix: "Hub" },
   theme: {
     toLight: "מצב בהיר",
     toDark: "מצב כהה",
