@@ -1,16 +1,18 @@
 /**
  * Create or edit a course in a modal form.
  */
-import { Button, Group, Modal, Stack, TextInput } from "@mantine/core";
+import { Group, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { FieldLimits } from "../api/generated";
 import type { Course, CourseCreate } from "../api/types";
+import { DATE_INPUT_TYPE } from "../config/forms";
 import { useCreateCourse, useUpdateCourse } from "../hooks/useCourses";
 import { useNotify } from "../hooks/useNotify";
 import { useServerErrors } from "../hooks/useServerErrors";
 import { fromInput } from "../lib/dates";
+import { DateField } from "./DateField";
+import { FormModal } from "./FormModal";
 
 interface CourseFormModalProps {
   opened: boolean;
@@ -65,12 +67,6 @@ export function CourseFormModal({ opened, onClose, course, onSaved }: CourseForm
     validate: { name: required, code: required, semester: required },
   });
 
-  // Re-seed the form whenever it opens, so it shows the latest saved values.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only reset on open
-  useEffect(() => {
-    if (opened) form.setValues(toValues(course));
-  }, [opened]);
-
   /** Send the form to the server and close on success. */
   const submit = (values: CourseFormValues) => {
     const body: CourseCreate = {
@@ -92,53 +88,46 @@ export function CourseFormModal({ opened, onClose, course, onSaved }: CourseForm
   };
 
   return (
-    <Modal
+    <FormModal
       opened={opened}
       onClose={onClose}
       title={t(course ? "courses.edit" : "courses.new")}
-      centered
+      form={form}
+      startValues={toValues(course)}
+      saving={saving}
+      submitLabel={t(course ? "common.save" : "common.create")}
+      onSubmit={submit}
     >
-      <form onSubmit={form.onSubmit(submit)} noValidate>
-        <Stack>
-          <TextInput
-            label={t("courses.fields.name")}
-            required
-            maxLength={FieldLimits.CourseCreate.name}
-            dir="auto"
-            data-autofocus
-            {...form.getInputProps("name")}
-          />
-          <Group grow>
-            <TextInput
-              label={t("courses.fields.code")}
-              required
-              maxLength={FieldLimits.CourseCreate.code}
-              dir="auto"
-              {...form.getInputProps("code")}
-            />
-            <TextInput
-              label={t("courses.fields.semester")}
-              required
-              maxLength={FieldLimits.CourseCreate.semester}
-              dir="auto"
-              {...form.getInputProps("semester")}
-            />
-          </Group>
-          <TextInput
-            type="date"
-            label={t("courses.fields.examDate")}
-            {...form.getInputProps("exam_date")}
-          />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={onClose}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" loading={saving}>
-              {t(course ? "common.save" : "common.create")}
-            </Button>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
+      <TextInput
+        label={t("courses.fields.name")}
+        required
+        maxLength={FieldLimits.CourseCreate.name}
+        dir="auto"
+        data-autofocus
+        {...form.getInputProps("name")}
+      />
+      <Group grow>
+        <TextInput
+          label={t("courses.fields.code")}
+          required
+          maxLength={FieldLimits.CourseCreate.code}
+          dir="auto"
+          {...form.getInputProps("code")}
+        />
+        <TextInput
+          label={t("courses.fields.semester")}
+          required
+          maxLength={FieldLimits.CourseCreate.semester}
+          dir="auto"
+          {...form.getInputProps("semester")}
+        />
+      </Group>
+      <DateField
+        type={DATE_INPUT_TYPE.DATE}
+        name="exam_date"
+        label={t("courses.fields.examDate")}
+        {...form.getInputProps("exam_date")}
+      />
+    </FormModal>
   );
 }

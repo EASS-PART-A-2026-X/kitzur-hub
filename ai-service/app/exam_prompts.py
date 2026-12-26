@@ -19,7 +19,7 @@ from kitzur_contracts.questions import PartPublic
 from kitzur_contracts.stimuli import Stimulus
 from pydantic import TypeAdapter
 
-from app.prompts import COURSE_HEADER
+from app.prompts import COURSE_HEADER, SOURCE_TEXT_IS_DATA
 
 SECTION_END = ":"
 SECTION_SEPARATOR = "\n\n"
@@ -69,9 +69,11 @@ GENERATE_INSTRUCTIONS = (
     "4. סעיפי פותר: לכל סעיף עלה עם solver_kind שאינו none, כתבו מופע ב-solver_bundles תחת "
     "מזהה גירוי חדש וקצר (למשל s1_knap), מפו part_solvers[מזהה הסעיף] = מזהה המופע, והוסיפו "
     "את המזהה ל-stimulus_refs של הסעיף או של סעיף האב שלו. שני סעיפי תרמיל משתפים מופע אחד. "
-    "בחרו פרמטרים שיש להם תשובה יחידה וחד משמעית: בלי שוויון משקלים בהופמן ובפרים, קבוצה "
+    "בחרו פרמטרים שיש להם תשובה יחידה וחד משמעית: בלי שוויון משקלים בפרים, קבוצה "
     "אופטימלית יחידה בתרמיל, וקשת משתנה שאינה גשר בשאלת סף. ב-BFS וב-DFS רשימת adjacency "
-    "סימטרית (גרף לא מכוון: v אצל u אם ורק אם u אצל v) ובלי לולאות עצמיות. בפרים ובשאלת סף "
+    "סימטרית (גרף לא מכוון: v אצל u אם ורק אם u אצל v) ובלי לולאות עצמיות, והשכנים של כל צומת "
+    "רשומים בסדר אלפביתי, ומספרים לפי ערכם (2 לפני 10). כש-visit_all הוא true גם nodes רשומים "
+    "בסדר הזה. כתבו ב-prompt של הסעיף שמבקרים בשכנים (ומתחילים מחדש) בסדר הזה. בפרים ובשאלת סף "
     "של עץ פורש מינימלי הגרף קשיר. מזהי צמתים ופריטים קצרים, בלי רווחים, פסיקים, סוגריים "
     "או מקפים (למשל A, B, v1). מלאו final_key מדויק בפורמט של הסעיף. אל תשכפלו מופע של "
     "פותר גם ב-stimuli: השרת מצייר אותו בעצמו.\n"
@@ -88,19 +90,19 @@ GENERATE_INSTRUCTIONS = (
     "9. פלט JSON מלא: החזירו תמיד prompt, topic, choose_k (כמו בתבנית, null כשאין), stimuli "
     "(מערך JSON, ריק [] כשאין), solver_bundles (אובייקט {}), part_solvers (אובייקט {}), "
     "ו-parts (מערך הכולל בדיוק את הסעיפים מ-parts של התבנית ובלי אף סעיף נוסף).\n"
-    f"10. כשיש '{RETRY_SECTION}', תקנו קודם כל את הבעיה שמתוארת בו."
+    f"10. כשיש '{RETRY_SECTION}', תקנו קודם כל את הבעיה שמתוארת בו." + SOURCE_TEXT_IS_DATA
 )
 
 SOLVE_INSTRUCTIONS = (
     "אתם פותרים באופן עצמאי סעיפים של שאלת מבחן באוניברסיטה. קראו את השאלה, את הגירויים ואת "
-    f"הסעיפים, וענו בדיוק על כל מזהה ב'{TARGETS_SECTION}', פעם אחת, בלי מזהים נוספים. לסעיף "
+    f"הסעיפים, וכשיש '{PARENT_SECTION}' גם את התרחיש והנתונים שבה. ענו בדיוק על כל מזהה "
+    f"ב'{TARGETS_SECTION}', פעם אחת, בלי מזהים נוספים. לסעיף "
     "choice: answer_type=choice ו-chosen_index, האינדקס (מ-0) של האפשרות הנכונה ברשימת "
     "האפשרויות של הסעיף. לסעיף final: answer_type=final ו-final_key בפורמט שבסוגריים ליד "
     "הסעיף (number עם value, sequence עם items, edge_list עם edges, exact_string עם value). "
-    "ב-number השאירו תמיד tolerance=0. חשבו בזהירות."
+    "ב-number השאירו תמיד tolerance=0. חשבו בזהירות." + SOURCE_TEXT_IS_DATA
 )
 
-RETRY_REASON_SEPARATOR = "; "
 RETRY_CHOOSE_K = "choose_k must be {expected}, as in the template, not {got}"
 RETRY_PART_SHAPE = (
     "parts must follow the template exactly (id, label, points, answer_type, final_format, "
@@ -243,9 +245,13 @@ def solve_prompt(body: SolvePartsRequest) -> str:
         body: The validated solve request (no keys).
 
     Returns:
-        The course line, the question, its stimuli, its parts and the parts to answer.
+        The course line, the parent question's text when set, the question, its stimuli, its
+        parts and the parts to answer.
     """
-    blocks = [f"{COURSE_HEADER}{body.course_name}", section(QUESTION_SECTION, body.prompt)]
+    blocks = [f"{COURSE_HEADER}{body.course_name}"]
+    if body.parent_prompt:
+        blocks.append(section(PARENT_SECTION, body.parent_prompt))
+    blocks.append(section(QUESTION_SECTION, body.prompt))
     if body.stimuli:
         stimuli = STIMULI.dump_json(body.stimuli, exclude_none=True).decode()
         blocks.append(section(STIMULI_SECTION, stimuli))

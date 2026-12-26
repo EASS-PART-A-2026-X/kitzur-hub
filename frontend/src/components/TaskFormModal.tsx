@@ -1,17 +1,19 @@
 /**
  * Create or edit a task in a modal form.
  */
-import { Button, Group, Modal, NumberInput, Select, Stack, TextInput } from "@mantine/core";
+import { Group, NumberInput, Select, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { FieldLimits, TASK_KIND, TASK_STATUS, TaskStatusValues } from "../api/generated";
 import type { Task, TaskCreate, TaskKind, TaskStatus } from "../api/types";
 import { TASK_KINDS } from "../config/constants";
+import { DATE_INPUT_TYPE } from "../config/forms";
 import { useNotify } from "../hooks/useNotify";
 import { useServerErrors } from "../hooks/useServerErrors";
 import { useCreateTask, useUpdateTask } from "../hooks/useTasks";
 import { fromInput, toDateTimeInput } from "../lib/dates";
+import { DateField } from "./DateField";
+import { FormModal } from "./FormModal";
 
 interface TaskFormModalProps {
   courseId: number;
@@ -63,11 +65,6 @@ export function TaskFormModal({ courseId, opened, onClose, task }: TaskFormModal
     validate: { title: (value) => (value.trim() ? null : t("validation.missing")) },
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only reset on open
-  useEffect(() => {
-    if (opened) form.setValues(toValues(task));
-  }, [opened]);
-
   /** Send the form to the server and close on success. */
   const submit = (values: TaskFormValues) => {
     const body: TaskCreate = {
@@ -89,55 +86,51 @@ export function TaskFormModal({ courseId, opened, onClose, task }: TaskFormModal
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t(task ? "tasks.edit" : "tasks.new")} centered>
-      <form onSubmit={form.onSubmit(submit)} noValidate>
-        <Stack>
-          <TextInput
-            label={t("tasks.fields.title")}
-            required
-            maxLength={FieldLimits.TaskCreate.title}
-            dir="auto"
-            data-autofocus
-            {...form.getInputProps("title")}
-          />
-          <Group grow>
-            <Select
-              label={t("tasks.fields.kind")}
-              data={TASK_KINDS.map((kind) => ({ value: kind, label: t(`tasks.kinds.${kind}`) }))}
-              allowDeselect={false}
-              {...form.getInputProps("kind")}
-            />
-            <Select
-              label={t("tasks.fields.status")}
-              data={TaskStatusValues.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) }))}
-              allowDeselect={false}
-              {...form.getInputProps("status")}
-            />
-          </Group>
-          <Group grow>
-            <TextInput
-              type="datetime-local"
-              label={t("tasks.fields.dueAt")}
-              {...form.getInputProps("due_at")}
-            />
-            <NumberInput
-              label={t("tasks.fields.weight")}
-              min={0}
-              max={100}
-              allowDecimal={false}
-              {...form.getInputProps("weight_pct")}
-            />
-          </Group>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={onClose}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" loading={create.isPending || update.isPending}>
-              {t(task ? "common.save" : "common.create")}
-            </Button>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
+    <FormModal
+      opened={opened}
+      onClose={onClose}
+      title={t(task ? "tasks.edit" : "tasks.new")}
+      form={form}
+      startValues={toValues(task)}
+      saving={create.isPending || update.isPending}
+      submitLabel={t(task ? "common.save" : "common.create")}
+      onSubmit={submit}
+    >
+      <TextInput
+        label={t("tasks.fields.title")}
+        required
+        maxLength={FieldLimits.TaskCreate.title}
+        dir="auto"
+        data-autofocus
+        {...form.getInputProps("title")}
+      />
+      <Group grow>
+        <Select
+          label={t("tasks.fields.kind")}
+          data={TASK_KINDS.map((kind) => ({ value: kind, label: t(`tasks.kinds.${kind}`) }))}
+          allowDeselect={false}
+          {...form.getInputProps("kind")}
+        />
+        <Select
+          label={t("tasks.fields.status")}
+          data={TaskStatusValues.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) }))}
+          allowDeselect={false}
+          {...form.getInputProps("status")}
+        />
+      </Group>
+      <DateField
+        type={DATE_INPUT_TYPE.DATETIME_LOCAL}
+        name="due_at"
+        label={t("tasks.fields.dueAt")}
+        {...form.getInputProps("due_at")}
+      />
+      <NumberInput
+        label={t("tasks.fields.weight")}
+        min={0}
+        max={100}
+        allowDecimal={false}
+        {...form.getInputProps("weight_pct")}
+      />
+    </FormModal>
   );
 }

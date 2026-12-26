@@ -41,8 +41,10 @@ def use() -> Iterator[Callable[..., None]]:
     """Yield a setter for the settings and fake OpenRouter the app uses; reset afterwards."""
 
     def setter(handler: Handler, **settings: object) -> None:
-        """Make the app use these settings and this fake OpenRouter."""
-        app.dependency_overrides[get_settings] = lambda: Settings.model_validate(settings)
+        """Make the app use these settings, a fake key and this fake OpenRouter."""
+        app.dependency_overrides[get_settings] = lambda: Settings.model_validate(
+            {"openrouter_api_key": "k", **settings}
+        )
         app.dependency_overrides[get_transport] = lambda: httpx.MockTransport(handler)
 
     yield setter
@@ -92,7 +94,7 @@ def test_embeddings_sorted_by_index(client: TestClient, use: Callable[..., None]
     """Vectors come back in request order even when OpenRouter lists them out of order."""
     reply = {"model": "BAAI/bge-m3", "data": [embedding(1, 0.5), embedding(0, 0.1)]}
     router = OpenRouter(httpx.Response(200, json=reply))
-    use(router, ai_model=LIVE_MODEL, openrouter_api_key="k")
+    use(router, ai_model=LIVE_MODEL)
     body = client.post("/embeddings", json={"texts": ["a", "b"]}).json()
     assert body == {"enabled": True, "model": "baai/bge-m3", "vectors": [[0.1, 1.1], [0.5, 1.5]]}
     assert router.body() == {"model": "baai/bge-m3", "input": ["a", "b"]}

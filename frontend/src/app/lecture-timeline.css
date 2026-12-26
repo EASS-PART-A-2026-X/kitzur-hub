@@ -1,0 +1,150 @@
+/* Lecture timeline bar above the tabs: proportional topic segments and gold exam-hint marks.
+   Loaded after theme-shell.css so topic segments keep their proportional inline width while
+   keeping 44px touch height and 44px hint marks. Logical properties only. */
+
+.kh-lbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-4);
+}
+
+.kh-lbar-track {
+  position: relative;
+  inline-size: 100%;
+  block-size: var(--kh-space-28);
+}
+
+.kh-lbar-rail {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  block-size: var(--kh-space-12);
+  background: var(--kh-raised);
+  border-radius: var(--kh-radius);
+}
+
+/* Override theme-shell.css's universal button min-inline-size: topic spans must stay proportional
+   so the bar always ends at the track's edge regardless of topic count. */
+.kh-lbar-track .kh-lbar-topic {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.kh-lbar-topic-fill {
+  display: block;
+  inline-size: 100%;
+  block-size: var(--kh-space-12);
+  background: var(--kh-raised);
+  border-inline-end: var(--kh-border-2) solid var(--kh-ground);
+  border-radius: var(--kh-radius);
+  box-sizing: border-box;
+  transition: background-color var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-lbar-topic[data-last="true"] .kh-lbar-topic-fill {
+  border-inline-end: 0;
+}
+
+.kh-lbar-topic:hover .kh-lbar-topic-fill {
+  background: var(--kh-line);
+}
+
+.kh-lbar-topic:focus-visible,
+.kh-lbar-mark:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-space-2);
+  border-radius: var(--kh-radius);
+}
+
+.kh-lbar-track .kh-lbar-mark {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--kh-space-20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transform: translateX(-50%);
+}
+
+.kh-lbar-mark-tick {
+  display: block;
+  inline-size: var(--kh-space-4);
+  block-size: var(--kh-space-18);
+  background: var(--kh-accent);
+  border-radius: var(--kh-radius);
+  transition: transform var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-lbar-mark[data-grouped="true"] .kh-lbar-mark-tick {
+  inline-size: var(--kh-space-6);
+}
+
+.kh-lbar-mark:hover .kh-lbar-mark-tick {
+  transform: scaleY(1.15);
+}
+
+.kh-lbar-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
+}
+
+/* Touch and phone screens: topics keep their proportional widths and a 44px height. A 44px mark
+   would cover a short topic, so marks move to their own 44px strip under the topics. */
+@media (pointer: coarse), (max-width: 52.5em) {
+  .kh-lbar-track {
+    block-size: var(--kh-touch-min);
+  }
+
+  .kh-lbar-track:has(.kh-lbar-topic):has(.kh-lbar-mark) {
+    block-size: calc(2 * var(--kh-touch-min));
+  }
+
+  .kh-lbar-rail {
+    inset-block-start: calc(var(--kh-touch-min) / 2);
+  }
+
+  .kh-lbar-track .kh-lbar-topic {
+    inset-block-end: auto;
+    block-size: var(--kh-touch-min);
+  }
+
+  .kh-lbar-track .kh-lbar-mark {
+    inset-block-start: auto;
+    align-items: flex-start;
+    inline-size: var(--kh-touch-min);
+    min-inline-size: var(--kh-touch-min);
+    min-block-size: var(--kh-touch-min);
+  }
+
+  .kh-lbar-menu-item {
+    min-block-size: var(--kh-touch-min);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-lbar-topic-fill,
+  .kh-lbar-mark-tick {
+    transition: none;
+  }
+
+  .kh-lbar-mark:hover .kh-lbar-mark-tick {
+    transform: none;
+  }
+}

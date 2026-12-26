@@ -9,14 +9,16 @@ import { FAILED_JOB_STATUS, ROUTES } from "../config/constants";
 import { formatInstantDateTime } from "../lib/dates";
 import { formatClock } from "../lib/format";
 import { dirOf } from "../lib/text";
+import { FormulaText } from "./FormulaText";
+import { SpeakerQuote } from "./SpeakerQuote";
 
 interface AskAnswerCardProps {
   /** The course the question was asked in; citation links open its lectures. */
   courseId: number;
   /** A finished ask_lecture job. */
   job: AskJob;
-  /** Title of the lecture the question was limited to, or null for all lectures. */
-  scopeTitle: string | null;
+  /** Title of the lecture the question was limited to, when it was limited and is still known. */
+  scopeTitle?: string;
 }
 
 /**
@@ -29,6 +31,8 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
   const { t, i18n } = useTranslation();
   const question = job.input.question;
   const result = job.result;
+  const scoped = typeof job.input.lecture_id === "number";
+  const unnamedScope = scoped ? t("ask.unknownScope") : t("ask.allScope");
 
   return (
     <article className="kh-ask-card">
@@ -39,7 +43,7 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
           </Text>
           <Group gap={6}>
             <Text size="xs" c="dimmed" dir={dirOf(scopeTitle)}>
-              {scopeTitle ? t("ask.scopedTo", { title: scopeTitle }) : t("ask.allScope")}
+              {scopeTitle ? t("ask.scopedTo", { title: scopeTitle }) : unnamedScope}
             </Text>
             <Text size="xs" c="dimmed" aria-hidden="true">
               ·
@@ -56,7 +60,7 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
         ) : result.supported ? (
           <>
             <Text className="kh-pre-wrap" dir={dirOf(result.answer)}>
-              {result.answer}
+              <FormulaText>{result.answer ?? ""}</FormulaText>
             </Text>
             <Stack gap="xs">
               <Text size="sm" fw={500}>
@@ -81,7 +85,7 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
                     {t("ask.generalLabel")}
                   </Text>
                   <Text size="sm" className="kh-pre-wrap" dir={dirOf(result.general_answer)}>
-                    {result.general_answer}
+                    <FormulaText>{result.general_answer}</FormulaText>
                   </Text>
                 </Stack>
               </div>
@@ -105,8 +109,11 @@ function CitationRow({ courseId, citation }: { courseId: number; citation: Lectu
   return (
     <Stack gap={4} className="kh-citation">
       <Group gap="xs">
-        <Link to={to} className="kh-text-action kh-ts">
-          {t("ask.playAt", { time: formatClock(citation.start_sec) })}
+        <Link to={to} className="kh-text-action kh-ask-jump">
+          <span>{t("ask.playAt")}</span>{" "}
+          <span className="kh-ts" dir="ltr">
+            {formatClock(citation.start_sec)}
+          </span>
         </Link>
         <Anchor
           component={Link}
@@ -118,9 +125,7 @@ function CitationRow({ courseId, citation }: { courseId: number; citation: Lectu
           {citation.lecture_title}
         </Anchor>
       </Group>
-      <Text className="kh-quote" dir={dirOf(citation.quote)}>
-        {citation.quote}
-      </Text>
+      <SpeakerQuote speaker={citation.speaker}>{citation.quote}</SpeakerQuote>
     </Stack>
   );
 }

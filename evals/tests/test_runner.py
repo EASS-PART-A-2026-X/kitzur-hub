@@ -114,6 +114,25 @@ def test_stale_recording_is_a_case_error(
     assert "expected POST /templates/other" in failed["error"]
 
 
+def test_changed_requests_are_reported_not_failed(
+    recordings: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A call whose recorded body hash differs still replays, and both reports count it."""
+    path = recordings / SuiteName.TEMPLATE / "alg_2026_single.json"
+    recording = json.loads(path.read_text("utf-8"))
+    recording["calls"][0]["request_sha256"] = "changed"
+    path.write_text(json.dumps(recording, ensure_ascii=False), "utf-8")
+
+    code, report = _report(capsys, "--suite", "template")
+
+    assert code == 0 and len(report["replayed"]) == 2
+    assert {"recording": "template/alg_2026_single", "calls": 1, "drifted": 1} in report["replayed"]
+    assert cli.main(["--suite", "template"]) == 0
+    out = capsys.readouterr().out
+    assert "of 2 calls no longer match the recorded request." in out
+    assert "- template/alg_2026_single: 1 of 1" in out
+
+
 def test_bad_arguments_exit_with_usage_errors(capsys: pytest.CaptureFixture[str]) -> None:
     """``--record`` needs live mode; an unknown course is refused before anything runs."""
     with pytest.raises(SystemExit) as stopped:

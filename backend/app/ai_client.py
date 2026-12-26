@@ -1,11 +1,10 @@
 """Backend to AI service client: explicit timeouts, typed errors, validated NDJSON events."""
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterable, Iterator
 from typing import Annotated
 
 import httpx
-from fastapi import Depends, status
+from fastapi import Depends
 from kitzur_contracts.ai_stream import (
     Failed,
     GeneralAnswerRequest,
@@ -34,10 +33,10 @@ from kitzur_contracts.template_stream import (
     TemplateResult,
     TemplateStreamEvent,
 )
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, TypeAdapter
 
 from app import messages
-from app.ai_errors import AIServiceBadOutput, AIServiceRejected, AIServiceUnavailable
+from app.ai_errors import AIServiceBadOutput, AIServiceUnavailable, mapped_errors
 from app.ai_lecture import LECTURE_RESULT_EVENTS, LectureAnalysisCalls
 from app.ai_mode_calls import AIModeCalls
 from app.models.common import JsonObject
@@ -59,7 +58,8 @@ EXAM_SOLVE_PATH = "/exams/solve-parts"
 EMBEDDINGS_PATH = "/embeddings"
 RERANK_PATH = "/rerank"
 HTTP_POST = "POST"
-
+# The only byte that ends a stream line.
+NDJSON_LINE_END = b"\n"
 
 EVENTS: TypeAdapter[StreamEvent] = TypeAdapter(StreamEvent)
 LECTURE_EVENTS: TypeAdapter[LectureStreamEvent] = TypeAdapter(LectureStreamEvent)
@@ -221,7 +221,7 @@ class AIClient(LectureAnalysisCalls, AIModeCalls):
         self, path: str, body: BaseModel | None, reply: type[R], method: str = HTTP_POST
     ) -> R:
         """Send a JSON request (POST by default) and validate the reply, with the search timeout."""
-        with _mapped_errors():
+        with mapped_errors():
             payload = None if body is None else body.model_dump(mode="json")
             response = self._http.request(method, path, json=payload, timeout=RETRIEVAL_TIMEOUT)
             response.raise_for_status()
@@ -238,10 +238,10 @@ class AIClient(LectureAnalysisCalls, AIModeCalls):
         Yields:
             Validated events, ending with the ``result``.
         """
-        with _mapped_errors(), self._http.stream(HTTP_POST, path, json=payload) as response:
+        with mapped_errors(), self._http.stream(HTTP_POST, path, json=payload) as response:
             response.raise_for_status()
-            for line in response.iter_lines():
-                if not line:
+            for line in _lines(response.iter_bytes()):
+                if not line.strip():
                     continue
                 event = events.validate_json(line)
                 if isinstance(event, Failed):
@@ -256,27 +256,17 @@ class AIClient(LectureAnalysisCalls, AIModeCalls):
         raise AIServiceBadOutput(messages.AI_STREAM_WITHOUT_RESULT)
 
 
-@contextmanager
-def _mapped_errors() -> Iterator[None]:
-    """Turn transport, status and contract failures into the two AI service errors.
+def _lines(chunks: Iterable[bytes]) -> Iterator[bytes]:
+    """Split a streamed NDJSON body into its lines.
 
-    Developer note: ``HTTPStatusError`` is a subclass of ``HTTPError``, so it must be
-    caught first; otherwise every 4xx would turn into a 503 instead of a 502.
+    Developer note: ``iter_lines()`` also splits on U+2028, U+2029 and U+0085, which JSON allows
+    unescaped inside a string, so it would cut a valid event in half.
     """
-    try:
-        yield
-    except httpx.HTTPStatusError as exc:
-        code = exc.response.status_code
-        text = messages.AI_RETURNED_STATUS.format(code=code)
-        if httpx.codes.is_server_error(code):
-            raise AIServiceUnavailable(text) from exc
-        if code == status.HTTP_400_BAD_REQUEST:
-            raise AIServiceRejected(text) from exc
-        raise AIServiceBadOutput(text) from exc
-    except httpx.HTTPError as exc:
-        raise AIServiceUnavailable(messages.AI_UNREACHABLE.format(error=exc)) from exc
-    except ValidationError as exc:
-        raise AIServiceBadOutput(messages.AI_EVENT_BROKE_CONTRACT) from exc
+    pending = b""
+    for chunk in chunks:
+        *complete, pending = (pending + chunk).split(NDJSON_LINE_END)
+        yield from complete
+    yield pending
 
 
 def get_ai_factory() -> Callable[[], AIClient]:

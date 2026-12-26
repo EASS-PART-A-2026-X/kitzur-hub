@@ -17,8 +17,8 @@ interface ExamSubmitDialogProps {
 }
 
 /**
- * One line per question: answered against required (k under choose-k), or "solved on paper"
- * for a question of rubric parts only. Incomplete lines are marked.
+ * One line per question: answered against required (k under choose-k), counting parts marked as
+ * solved on paper. Incomplete lines are marked.
  *
  * @param props Dialog state, the questions, their progress and handlers.
  * @returns The modal.
@@ -48,13 +48,11 @@ export function ExamSubmitDialog({
           const counts = progress[index];
           return (
             <li key={question.id} data-complete={isComplete(counts)}>
-              {counts.answerable === 0
-                ? t("exams.mock.runner.confirmPaper", { n: question.position })
-                : t("exams.mock.runner.confirmRow", {
-                    n: question.position,
-                    answered: counts.answered,
-                    required: counts.required,
-                  })}
+              {t("exams.mock.runner.confirmRow", {
+                n: question.position,
+                answered: counts.answered,
+                required: counts.required,
+              })}
             </li>
           );
         })}

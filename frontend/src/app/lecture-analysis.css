@@ -1,28 +1,10 @@
-/* Lecture page analysis: the Summary & Radar tab, the Analyze invitation and the practice cards
-   strip. Logical properties only. */
+/* Lecture page analysis: exam hints (radar) with direct quotes, extracted tasks, and overview.
+   Logical properties only. */
 
 .kh-la-transcript {
   display: flex;
   flex-direction: column;
   gap: var(--kh-space-16);
-}
-
-.kh-la-cta,
-.kh-la-cards {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--kh-space-12) var(--kh-space-20);
-  padding: var(--kh-space-16);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
-}
-
-.kh-la-cta {
-  background: var(--kh-ground);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-card-radius);
 }
 
 .kh-la-block {
@@ -38,7 +20,7 @@
 }
 
 .kh-la-overview {
-  font-size: var(--kh-font-17);
+  font-size: var(--kh-font-16);
   line-height: 1.6;
 }
 
@@ -51,9 +33,13 @@
 .kh-la-item {
   display: flex;
   flex-direction: column;
-  gap: var(--kh-space-6);
+  gap: var(--kh-space-8);
   padding-block: var(--kh-space-16);
-  border-block-end: var(--kh-border-1) solid var(--kh-raised);
+  border-block-end: var(--kh-border-1) solid var(--kh-line);
+}
+
+.kh-la-item:last-child {
+  border-block-end: 0;
 }
 
 .kh-la-item-head {
@@ -65,9 +51,22 @@
 
 .kh-la-item-title {
   margin: 0;
-  font-size: var(--kh-font-17);
+  font-size: var(--kh-font-16);
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.kh-radar-quote {
+  padding-inline-start: var(--kh-space-12);
+  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
+  color: var(--kh-text);
+}
+
+.kh-radar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kh-space-10);
 }
 
 .kh-la-quote {
@@ -106,4 +105,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--kh-space-8);
+}
+
+@media (pointer: coarse), (max-width: 52.5em) {
+  .kh-radar-meta .kh-text-action,
+  .kh-la-task-item .kh-text-action {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--kh-touch-min);
+  }
 }

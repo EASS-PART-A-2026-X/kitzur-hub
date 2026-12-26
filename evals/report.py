@@ -13,6 +13,8 @@ ROW = "| {suite} | {cases} | {metric} | {value} | {threshold:.2f} | {result} | {
 TITLE = "## Evals: {mode} mode, model {model}"
 ERROR = "- {suite}/{course}/{case}: {error}"
 ERRORS_TITLE = "Case errors:"
+DRIFT_SUMMARY = "Replay drift: {drifted} of {calls} calls no longer match the recorded request."
+DRIFT = "- {recording}: {drifted} of {calls}"
 OVERALL = "Overall: {result}"
 NOT_APPLICABLE = "n/a"
 NO_MODEL = "not labelled"
@@ -25,8 +27,24 @@ def _verdict(passed: bool) -> str:
     return PASSED if passed else FAILED
 
 
+def _drift_lines(report: RunReport) -> list[str]:
+    """Count the replayed calls whose request changed, in total and per recording that has any."""
+    if not report.replayed:
+        return []
+    drifted = [item for item in report.replayed if item.drifted]
+    total = DRIFT_SUMMARY.format(
+        drifted=sum(item.drifted for item in drifted),
+        calls=sum(item.calls for item in report.replayed),
+    )
+    rows = [
+        DRIFT.format(recording=item.recording, drifted=item.drifted, calls=item.calls)
+        for item in drifted
+    ]
+    return ["", total, *rows]
+
+
 def to_markdown(report: RunReport) -> str:
-    """Render the report: one table row per suite metric, then any case errors.
+    """Render the report: a table row per suite metric, any case errors, then the replay drift.
 
     Args:
         report: The run report.
@@ -57,6 +75,7 @@ def to_markdown(report: RunReport) -> str:
         )
     if errors:
         lines.extend(["", ERRORS_TITLE, *errors])
+    lines.extend(_drift_lines(report))
     lines.extend(["", OVERALL.format(result=_verdict(report.passed))])
     return "\n".join(lines)
 

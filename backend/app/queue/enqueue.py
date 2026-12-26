@@ -13,13 +13,14 @@ from app.events import (
     Queued,
 )
 from app.models.common import UnsavedRowError, saved_id
+from app.models.course import Course
 from app.models.job import Job, JobKind, JobStatus
-from app.queue.errors import JobActive, QueueFull, RateLimitExceeded
+from app.queue.errors import JobActive, JobCourseMissing, QueueFull, RateLimitExceeded
 from app.queue.lease import Lease
 from app.queue.settings import Clock, QueueSettings
-from app.queue.throttle import check_rate_limit
+from app.queue.throttle import check_rate_limit, record_usage
 from app.queue.transitions import append_events
-from app.settings import SQLITE_DIALECT
+from app.write_lock import begin_write
 
 # The job input key that names a lecture, for one active job per lecture.
 LECTURE_KEY = "lecture_id"
@@ -49,7 +50,7 @@ class JobRequest:
 def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock: Clock) -> Job:
     """Queue a new job atomically while enforcing ``settings.queue_max``.
 
-    Developer note: on SQLite, ``BEGIN IMMEDIATE`` acquires the write lock before
+    Developer note: on SQLite, ``begin_write`` acquires the write lock before
     counting queued rows so concurrent callers cannot slip past ``queue_max``.
 
     Args:
@@ -62,6 +63,7 @@ def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock:
         The persisted and refreshed ``Job``.
 
     Raises:
+        JobCourseMissing: If ``request.course_id`` names a course that no longer exists.
         QueueFull: If ``QUEUED`` jobs already meet or exceed ``settings.queue_max``.
         JobActive: If ``request.one_per_course`` and the course already has an active job
             of that kind, or ``request.one_per_lecture`` and that lecture has one.
@@ -70,8 +72,10 @@ def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock:
     kind, course_id = request.kind, request.course_id
     now = clock()
     with Session(engine) as session:
-        if engine.dialect.name == SQLITE_DIALECT:
-            session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+        begin_write(session.connection())
+        if course_id is not None and session.get(Course, course_id) is None:
+            session.rollback()
+            raise JobCourseMissing(course_id, kind)
         count = session.exec(
             select(func.count()).select_from(Job).where(Job.status == JobStatus.QUEUED)
         ).one()
@@ -114,6 +118,7 @@ def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock:
             available_at=now,
         )
         session.add(job)
+        record_usage(session, kind, now, settings)
         session.flush()
         append_events(session, saved_id(job.id, "job"), now, Queued(position=count + 1))
         session.commit()

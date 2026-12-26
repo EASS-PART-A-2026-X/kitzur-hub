@@ -2,13 +2,13 @@
  * Live progress of a mock exam generation, built only from its measured job events, or the
  * line that says the newest generation failed.
  */
-import { Group, Text } from "@mantine/core";
+import { Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { JOB_EVENT_TYPE } from "../../api/generated";
 import type { JobProgress, JobStep } from "../../hooks/useJobEvents";
 import { dirOf } from "../../lib/text";
-import { BRAND_LOADER_SIZE, BrandLoader } from "../BrandLoader";
 import { stepText } from "../JobProgressCard";
+import { JobProgressHeader } from "../JobProgressHeader";
 
 /** What the generation's steps add up to. */
 interface GenerationFacts {
@@ -77,20 +77,7 @@ export function MockExamGenerateProgress({ progress, failed }: MockExamGenerateP
   const showLastStep = last !== null && (!current || RETRY_EVENT_TYPES.includes(last.type));
   return (
     <section className="kh-answer kh-generate" aria-live="polite" data-testid="mock-progress">
-      <Group gap="xs">
-        <BrandLoader size={BRAND_LOADER_SIZE.SM} />
-        <Text fw={500}>{t("exams.mock.progress.title")}</Text>
-        {progress.attempt > 1 && (
-          <Text size="sm" className="kh-muted">
-            {t("jobs.progress.attempt", { attempt: progress.attempt })}
-          </Text>
-        )}
-      </Group>
-      {progress.attempt > 1 && (
-        <Text size="sm" className="kh-error">
-          {t("jobs.progress.retryNote")}
-        </Text>
-      )}
+      <JobProgressHeader title={t("exams.mock.progress.title")} attempt={progress.attempt} />
       {current && (
         <>
           <Text className="kh-generate-count kh-figures">

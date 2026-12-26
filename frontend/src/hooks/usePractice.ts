@@ -4,13 +4,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, request } from "../api/client";
 import { queryKeys } from "../api/keys";
+import { practiceSummaryQuery } from "../api/queries";
 import type {
   AnswerType,
   AttemptCreate,
   AttemptResult,
   AttemptRubricUpdate,
   PracticeQuestion,
-  PracticeSummary,
 } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
 
@@ -19,6 +19,8 @@ export interface PracticeOptions {
   count: number;
   lectureId: number | null;
   answerType: AnswerType | null;
+  /** Only these questions, such as the ones a generation just wrote; null picks from all. */
+  questionIds: number[] | null;
 }
 
 /**
@@ -28,15 +30,7 @@ export interface PracticeOptions {
  * @returns The query for the summary.
  */
 export function usePracticeSummary(courseId: number) {
-  return useQuery({
-    queryKey: queryKeys.practice.summary(courseId),
-    queryFn: (): Promise<PracticeSummary> =>
-      request(HTTP_METHOD.GET, () =>
-        api.GET("/courses/{course_id}/practice/summary", {
-          params: { path: { course_id: courseId } },
-        }),
-      ),
-  });
+  return useQuery(practiceSummaryQuery(courseId));
 }
 
 /**
@@ -46,7 +40,8 @@ export function usePracticeSummary(courseId: number) {
  * tie-breaks, so a refetch would swap questions mid-session. A round that has
  * questions is therefore static, which also shields it from invalidation when a
  * job finishes; an empty round still refetches, so its first questions show up.
- * `round` changes to start a new one.
+ * `round` changes to start a new one. An empty list of ids is never sent: the client leaves an
+ * empty array out of the URL, and the backend would then pick from all questions.
  *
  * @param courseId Course id.
  * @param options Session options.
@@ -64,19 +59,22 @@ export function usePracticeSession(
     staleTime: (query) => (query.state.data?.length ? "static" : Number.POSITIVE_INFINITY),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    queryFn: (): Promise<PracticeQuestion[]> =>
-      request(HTTP_METHOD.GET, () =>
+    queryFn: (): Promise<PracticeQuestion[]> => {
+      if (options.questionIds?.length === 0) return Promise.resolve([]);
+      return request(HTTP_METHOD.GET, () =>
         api.GET("/courses/{course_id}/practice", {
           params: {
             path: { course_id: courseId },
             query: {
-              count: options.count,
+              count: options.questionIds?.length ?? options.count,
               ...(options.lectureId ? { lecture_id: options.lectureId } : {}),
               ...(options.answerType ? { answer_type: options.answerType } : {}),
+              ...(options.questionIds ? { question_id: options.questionIds } : {}),
             },
           },
         }),
-      ),
+      );
+    },
   });
 }
 

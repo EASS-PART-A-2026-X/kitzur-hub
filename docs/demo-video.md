@@ -29,7 +29,7 @@ README and in the submission, next to `v1.0.0`, and must play while signed out.
 | 3 | 0:40-1:00 | Architecture | Three services and who owns the data |
 | 4 | 1:00-1:55 | Import from Zoom and persistence | The import page, the bookmark, the transcript arriving, reload and restart |
 | 5 | 1:55-2:35 | Ask the lecture | A question, live progress, an answer with sources |
-| 6 | 2:35-2:55 | Not in the lectures | "Not said in the lectures" plus a labelled general answer; real model named |
+| 6 | 2:35-2:55 | Not in the lectures | "Not mentioned in the lectures" plus a labelled general answer; real model named |
 | 7 | 2:55-3:40 | Mock exam | Confirmed template, new exam, solver keys, results with rewatch links |
 | 8 | 3:40-4:05 | Failure and recovery | Stop the AI service, clean message, start it, works |
 | 9 | 4:05-4:35 | Verification | `v1.0.0`, green CI on the same commit, dated eval table |
@@ -50,7 +50,7 @@ All data comes from the synthetic Algorithms 1 (demo) course.
    slides-only video is not.
 4. **Import from Zoom and persistence (1:00).** The course desk for a second (countdown, next step).
    Open "ייבוא מ-Zoom" from the course menu (it is also linked from "הוספת הרצאה"). The page shows
-   two large numbered cards; hold on them for a second. Card 1: drag the yellow "שלח ל-Kitzur Hub"
+   two large numbered cards; hold on them for a second. Card 1: drag the yellow "שליחה ל-KitzurHub"
    button to the bookmarks bar. Card 2: switch to the tab with the synthetic Zoom recording (already
    signed in) and click the bookmark. Back in the Hub, the "התמלול הגיע" card: pick Algorithms 1
    (demo) and press "ייבוא ההרצאה". Cmd+R, the lecture is still there. In the terminal:
@@ -59,7 +59,7 @@ All data comes from the synthetic Algorithms 1 (demo) course.
    0/1 knapsack. Show the progress lines (queued, excerpts found, sending to the model, characters
    received), then the answer and its sources.
 6. **Not in the lectures (2:35).** A question the course does not cover, for example Docker volumes.
-   Show "לא נאמר בהרצאות" and the label of the general answer. In the terminal:
+   Show "לא הוזכר בהרצאות" and the label of the general answer. In the terminal:
    `docker compose exec ai-service printenv AI_MODEL`, which prints only the model name. Never
    `env` or `cat .env`.
 7. **Mock exam (2:55).** Course materials with the synthetic past exam and its confirmed template
@@ -123,8 +123,8 @@ found. The backend checks that, and drops anything the model made up.
 
 **6. Not in the lectures (2:35-2:55)**
 
-And if the lecturer never said it? I ask about Docker volumes. It says, in Hebrew, "this was not
-said in the lectures", and adds a short general answer, clearly labelled, with no sources. This
+And if the lecturer never said it? I ask about Docker volumes. It says, in Hebrew, "not mentioned
+in the lectures", and adds a short general answer, clearly labelled, with no sources. This
 recording uses a real model, [MODEL] through OpenRouter. The tests and CI use Pydantic AI's test
 model, with no key and no network.
 

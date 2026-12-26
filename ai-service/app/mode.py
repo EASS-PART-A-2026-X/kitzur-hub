@@ -12,12 +12,19 @@ from dataclasses import dataclass
 from kitzur_contracts.ai_mode import AIMode, AIModeStatus
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelMessage
-from pydantic_ai.models import Model
+from pydantic_ai.models import Model, infer_model
+from pydantic_ai.providers.openrouter import OpenRouterProvider
 from pydantic_ai.settings import ModelSettings
 
 from app.offline import offline_model
 from app.recorded import recorded_or
-from app.settings import OFFLINE_MODEL, Settings, build_model_settings, get_settings
+from app.settings import (
+    OFFLINE_MODEL,
+    OPENROUTER_PREFIX,
+    Settings,
+    build_model_settings,
+    get_settings,
+)
 
 # The live model when AI_MODEL stays "test" but a key is set: it passes all three eval suites.
 DEFAULT_LIVE_MODEL = "openrouter:meta/muse-ember-1.1"
@@ -40,21 +47,27 @@ _state = _ModeState()
 
 def can_go_live(settings: Settings) -> bool:
     """Return whether an OpenRouter key is configured, so live runs can authenticate."""
-    return bool(settings.openrouter_api_key.get_secret_value().strip())
+    return bool(settings.openrouter_api_key.get_secret_value())
 
 
 def live_model(settings: Settings) -> str | None:
-    """Return the model live mode uses: ``AI_MODEL`` when real, else the default with a key."""
-    if settings.ai_model != OFFLINE_MODEL:
-        return settings.ai_model
-    return DEFAULT_LIVE_MODEL if can_go_live(settings) else None
+    """Return the model live mode uses: ``AI_MODEL`` when real, else the default; None keyless."""
+    if not can_go_live(settings):
+        return None
+    return DEFAULT_LIVE_MODEL if settings.ai_model == OFFLINE_MODEL else settings.ai_model
 
 
 def current_mode(settings: Settings) -> AIMode:
-    """Return the runtime override, or the mode ``AI_MODEL`` starts in."""
+    """Return the runtime override, or the mode ``AI_MODEL`` starts in.
+
+    Developer note: a real ``AI_MODEL`` without a key starts offline. Live, every run would fail
+    as an outage worth retrying, which hides the missing key.
+    """
     if _state.override is not None:
         return _state.override
-    return AIMode.OFFLINE if settings.ai_model == OFFLINE_MODEL else AIMode.LIVE
+    if settings.ai_model == OFFLINE_MODEL or not can_go_live(settings):
+        return AIMode.OFFLINE
+    return AIMode.LIVE
 
 
 def is_offline(settings: Settings) -> bool:
@@ -111,11 +124,26 @@ def reset_mode() -> None:
 
 
 @dataclass(frozen=True)
+class ResolvedModel:
+    """What one run uses, read from the mode once so its parts always agree.
+
+    Attributes:
+        name: The model name to report.
+        model: The model to run: a model object, or the name of another provider's model.
+        settings: The model settings.
+    """
+
+    name: str
+    model: Model | str
+    settings: ModelSettings
+
+
+@dataclass(frozen=True)
 class ModelPlan:
     """How one agent runs: its token budget, its offline output and whether it is an exam agent.
 
     Attributes:
-        max_tokens: Maximum combined output tokens per run.
+        max_tokens: Maximum combined output tokens per model request.
         build_args: Builds the offline output from the messages.
         exam: Use the mock exam model (``EXAM_AI_MODEL``) when live.
     """
@@ -124,18 +152,26 @@ class ModelPlan:
     build_args: Callable[[list[ModelMessage]], str]
     exam: bool = False
 
-    def model_name(self) -> str:
-        """Return the model name this agent runs on under the current mode."""
+    def resolve(self) -> ResolvedModel:
+        """Return the name, model and settings of one run under the current mode."""
         settings = get_settings()
-        return active_exam_model(settings) if self.exam else active_model(settings)
+        name = active_exam_model(settings) if self.exam else active_model(settings)
+        model: Model | str = name
+        if name == OFFLINE_MODEL:
+            model = offline_model(recorded_or(self.build_args))
+        elif name.startswith(OPENROUTER_PREFIX):
+            # The provider would otherwise read the raw, unchecked key from the environment.
+            provider = OpenRouterProvider(api_key=settings.openrouter_api_key)
+            model = infer_model(name, lambda _provider: provider)
+        return ResolvedModel(name, model, build_model_settings(name, self.max_tokens))
 
     def model(self) -> Model | str:
-        """Return the model to pass to a run: the keyless function model offline, else a name."""
-        return offline_model(recorded_or(self.build_args), self.model_name())
+        """Return the model an agent is built with: the keyless function model when offline."""
+        return self.resolve().model
 
     def model_settings(self) -> ModelSettings:
-        """Return the run's model settings, capping reasoning effort on OpenRouter."""
-        return build_model_settings(self.model_name(), self.max_tokens)
+        """Return the settings an agent is built with, capping reasoning effort on OpenRouter."""
+        return self.resolve().settings
 
 
 @dataclass(frozen=True)

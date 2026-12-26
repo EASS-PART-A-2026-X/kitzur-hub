@@ -3,18 +3,29 @@
 import re
 from importlib.resources import files
 
+from app.text_normalize import normalize_marks
+
 # One word per line, UTF-8; read once at import. Edit the file, not this module, to tune them.
 STOP_WORDS = frozenset((files(__package__) / "stop_words.txt").read_text(encoding="utf-8").split())
 
 
 # Geresh and gershayim stay inside Hebrew words (צ'אט, מנכ"ל) instead of splitting them.
-WORD = re.compile(r"[א-ת]+(?:['\"׳״][א-ת]+)*|[A-Za-z0-9]+")
+WORD = re.compile(r"[א-ת]+(?:['\"][א-ת]+)*|[A-Za-z0-9]+")
+# Terms that mean nothing without their symbols: C++, C#, O(n), O(log(n)).
+SYMBOL_TERM = re.compile(
+    r"(?<![a-z0-9])(?:[a-z]\+\+|[a-z]#|o\((?:[^()]|\([^()]*\))+\))", re.IGNORECASE
+)
 
 
 # Hebrew one-letter prefixes (ב, ל, ה, מ, ו, כ, ש) that attach to a word.
 HEBREW_PREFIX = "בלהמוכש"
 # A Hebrew word this long or longer may carry a one-letter prefix ("בתרמיל" -> "תרמיל").
 PREFIXED_WORD_MIN = 4
+
+
+def split_words(text: str) -> list[str]:
+    """Return a text's lowercase words, with niqqud and quote variants normalized."""
+    return [w.lower() for w in WORD.findall(normalize_marks(text))]
 
 
 def tokenize(query: str) -> list[str]:
@@ -24,9 +35,9 @@ def tokenize(query: str) -> list[str]:
         query: Free-text question.
 
     Returns:
-        Words in first-seen order.
+        Symbol terms (``c++``, ``o(n)``), then words, each in first-seen order.
     """
-    words = (w.lower() for w in WORD.findall(query))
+    words = [*(term.lower() for term in SYMBOL_TERM.findall(query)), *split_words(query)]
     return list(dict.fromkeys(w for w in words if w not in STOP_WORDS))
 
 

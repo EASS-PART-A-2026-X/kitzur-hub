@@ -263,13 +263,13 @@ async def checked_run_events[D, O](
         NDJSON lines: ``started``, ``progress`` and ``validator_retry`` events, then ``result``
         or ``error`` (``code="validation"`` once the retries are used up).
     """
-    plan = planned.plan
-    yield line(Started(model=plan.model_name()))
+    resolved = planned.plan.resolve()
+    yield line(Started(model=resolved.name))
     progress = ProgressThrottle()
     output: O | None = None
     try:
         async with planned.agent.run_stream_events(
-            prompt, deps=deps, model=plan.model(), model_settings=plan.model_settings()
+            prompt, deps=deps, model=resolved.model, model_settings=resolved.settings
         ) as stream:
             async for event in stream:
                 for retry_line in log.flush_and_drain(progress):

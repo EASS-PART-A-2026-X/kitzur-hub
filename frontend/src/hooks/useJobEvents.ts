@@ -125,7 +125,9 @@ function parseStep(raw: string): JobStep | null {
  * EventSource never delivers to `onmessage`, so each type gets its own listener.
  * The stream replays every stored event from the start, which is what makes a
  * page reload rebuild the same progress. A terminal event closes the stream and
- * refetches the job lists, so the saved result or error replaces the progress.
+ * refetches the job lists, so the saved result or error replaces the progress. That
+ * read can fail too (a backend restart), and no stream is left to notice, so it is
+ * repeated with the same growing wait until the caller stops following the job.
  * EventSource retries a dropped connection by itself, but gives up for good on a
  * non-stream answer such as nginx's 502 while the backend restarts. Then the lists
  * are refetched and the stream is reopened after a wait that doubles on every
@@ -154,7 +156,20 @@ export function useJobEvents(jobId: number | null): JobProgress | null {
     const refetchJobs = () => client.invalidateQueries({ queryKey: queryKeys.jobs.all });
     let replaying = true;
     let ended = false;
+    let stopped = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
+
+    /** Run an action after the next backoff wait. @param action What to do then. */
+    const later = (action: () => void) => {
+      const wait = Math.min(SSE_RECONNECT_MS * 2 ** failures.current, SSE_RECONNECT_MAX_MS);
+      failures.current += 1;
+      retry = setTimeout(action, wait);
+    };
+    /** Refetch the ended job until a read shows it inactive, which cleans this effect up. */
+    const settle = async () => {
+      await refetchJobs();
+      if (!stopped) later(settle);
+    };
 
     for (const type of PROGRESS_EVENTS) {
       source.addEventListener(type, (event: MessageEvent<string>) => {
@@ -172,18 +187,18 @@ export function useJobEvents(jobId: number | null): JobProgress | null {
     for (const type of TERMINAL_EVENTS) {
       source.addEventListener(type, () => {
         ended = true;
+        failures.current = 0;
         source.close();
-        void refetchJobs();
+        void settle();
       });
     }
     source.addEventListener("error", () => {
       if (ended || source.readyState !== EventSource.CLOSED) return;
       void refetchJobs();
-      const wait = Math.min(SSE_RECONNECT_MS * 2 ** failures.current, SSE_RECONNECT_MAX_MS);
-      failures.current += 1;
-      retry = setTimeout(() => setConnection((n) => n + 1), wait);
+      later(() => setConnection((n) => n + 1));
     });
     return () => {
+      stopped = true;
       clearTimeout(retry);
       source.close();
     };

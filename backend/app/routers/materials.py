@@ -1,6 +1,7 @@
 """Course materials: upload (with text extraction), list, read, rename, delete."""
 
 from datetime import UTC, datetime
+from pathlib import PurePath
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Response, UploadFile
@@ -26,7 +27,8 @@ from app.models.material import (
     MaterialPublic,
     MaterialUpdate,
 )
-from app.routers.lectures import MAX_UPLOAD_BYTES, MAX_UPLOAD_MEGABYTES
+from app.pdf_guard import PdfBusyError
+from app.uploads import read_upload, refuse_duplicate
 
 # Stored name when the upload has none.
 DEFAULT_FILENAME = "material"
@@ -51,6 +53,23 @@ def check_exam_meta(kind: MaterialKind, exam_year: int | None, exam_term: ExamTe
         )
 
 
+def shorten_filename(name: str) -> str:
+    """Cut a file name to the stored limit, keeping its extension when that fits.
+
+    Args:
+        name: The uploaded file's name.
+
+    Returns:
+        A name of at most ``FILENAME_MAX`` characters.
+    """
+    if len(name) <= FILENAME_MAX:
+        return name
+    suffix = PurePath(name).suffix
+    if len(suffix) >= FILENAME_MAX:
+        return name[:FILENAME_MAX]
+    return name[: FILENAME_MAX - len(suffix)] + suffix
+
+
 def to_public(material: Material) -> MaterialPublic:
     """Build the list view of a material.
 
@@ -72,6 +91,7 @@ def to_public(material: Material) -> MaterialPublic:
         http_status.HTTP_413_CONTENT_TOO_LARGE: {},
         http_status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: {},
         http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
+        http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
     },
 )
 def upload_material(
@@ -93,47 +113,36 @@ def upload_material(
     Raises:
         HTTPException: 404 unknown course, 409 same text already in this course,
             413 file too large, 415 unsupported format, 422 no usable text or an exam
-            year or term on a syllabus.
+            year or term on a syllabus, 503 too many PDFs being read at once.
     """
     get_or_404(session, Course, course_id)
     check_exam_meta(kind, exam_year, exam_term)
-    data = file.file.read(MAX_UPLOAD_BYTES + 1)
-    if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(
-            http_status.HTTP_413_CONTENT_TOO_LARGE,
-            messages.FILE_TOO_LARGE.format(megabytes=MAX_UPLOAD_MEGABYTES),
-        )
-    filename = (file.filename or DEFAULT_FILENAME)[:FILENAME_MAX]
+    data = read_upload(file)
+    filename = file.filename or DEFAULT_FILENAME
     try:
         extracted = extract_material(filename, data)
     except UnsupportedMaterialError as exc:
         raise HTTPException(http_status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from None
     except MaterialError as exc:
         raise HTTPException(http_status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
-
-    sha256 = text_sha256(extracted.text)
-    duplicate = session.exec(
-        select(Material.id).where(Material.course_id == course_id, Material.sha256 == sha256)
-    ).first()
-    if duplicate is not None:
-        raise HTTPException(
-            http_status.HTTP_409_CONFLICT, DuplicateMaterial(material_id=duplicate).model_dump()
-        )
+    except PdfBusyError as exc:
+        raise HTTPException(http_status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from None
 
     material = Material(
         course_id=course_id,
         kind=kind,
-        filename=filename,
+        filename=shorten_filename(filename),
         text=extracted.text,
         page_count=extracted.page_count,
         image_count=extracted.image_count,
         exam_year=exam_year,
         exam_term=exam_term,
-        sha256=sha256,
+        sha256=text_sha256(extracted.text),
         created_at=datetime.now(UTC),
     )
-    session.add(material)
-    session.commit()
+    with refuse_duplicate(session, material, lambda row_id: DuplicateMaterial(material_id=row_id)):
+        session.add(material)
+        session.commit()
     session.refresh(material)
     return to_public(material)
 

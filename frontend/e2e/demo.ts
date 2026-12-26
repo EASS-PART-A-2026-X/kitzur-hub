@@ -65,11 +65,13 @@ export async function ensureReviewAnalyzed(page: Page) {
   );
   const saved = await (await page.request.get(`/api/lectures/${lectureId}/analysis`)).json();
   if (saved.summary === null) await runJob(page, `/api/lectures/${lectureId}/analyze`);
-  if (saved.card_count === 0) {
+  const cards = await page.request.get(
+    `/api/courses/${courseId}/questions?lecture_id=${lectureId}`,
+  );
+  if ((await cards.json()).length === 0) {
     await runJob(page, `/api/courses/${courseId}/practice/generate`, {
       lecture_id: lectureId,
       count: CARDS,
-      answer_types: ["choice"],
     });
   }
 }

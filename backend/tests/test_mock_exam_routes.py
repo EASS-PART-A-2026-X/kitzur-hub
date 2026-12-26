@@ -1,134 +1,28 @@
 """Stage 3.8a: mock exam and attempt routes, key redaction, grading, rubric ticks and practice."""
 
-from datetime import UTC, datetime
-from typing import Any
-
 import pytest
 from fastapi.testclient import TestClient
 from kitzur_contracts.limits import TEMPLATE_QUESTIONS_MAX
-from kitzur_contracts.questions import PartSpec
-from kitzur_contracts.stimuli import TableStimulus, TextStimulus
 from sqlmodel import Session
 
 from app.models.mock_exam import MockExam, MockExamQuestion
-from tests.mock_exam_helpers import KEY_FIELDS, field_names
-from tests.test_search import add_lecture, engine_of
-
-# Below what the sample answers earn, so every scoring test exceeds it and is capped.
-CAP = 10.0
-TABLE = {"id": "s1", "kind": "table", "title": "Items", "headers": ["i"], "rows": [["A"]]}
-STORY = {"id": "t1", "kind": "text", "title": "Story", "body": "A thief packs a bag"}
-CHOICE = {
-    "id": "a",
-    "label": "א",
-    "points": 4,
-    "answer_type": "choice",
-    "options": ["5", "7"],
-    "correct_index": 1,
-    "explanation": "A and B fit",
-    "stimulus_refs": ["s1"],
-}
-FINAL = {
-    "id": "b",
-    "label": "ב",
-    "points": 4,
-    "answer_type": "final",
-    "final_format": "number",
-    "final_key": {"format": "number", "value": 7},
-}
-PROOF = {
-    "id": "c",
-    "label": "ג",
-    "points": 6,
-    "answer_type": "rubric",
-    "model_solution": "Exchange argument",
-    "rubric": [
-        {"id": "r1", "text": "Exchange", "points": 3},
-        {"id": "r2", "text": "QED", "points": 3},
-    ],
-}
-
-
-def _container(lecture_id: int) -> dict[str, Any]:
-    """A part with two grounded sub-parts that shows the parent's table."""
-    grounding = {"lecture_id": lecture_id, "segment_index": 0, "timestamp": "00:00", "quote": "q"}
-    sub = {**FINAL, "id": "d1", "label": "1", "points": 2, "grounding": grounding}
-    return {
-        "id": "d",
-        "label": "ד",
-        "points": 4,
-        "stimulus_refs": ["s1"],
-        "sub_parts": [sub, {**sub, "id": "d2", "label": "2"}],
-    }
-
-
-def _exam(client: TestClient, course_id: int) -> tuple[int, int, int]:
-    """Store an exam of two questions (q2 shares q1's table); return the exam and question ids.
-
-    q1 holds choice, final and rubric parts (14 points); q2 holds the container part and a
-    final part under choose 1 (4 points). The total is 18 and the cap 10.
-    """
-    lecture_id = add_lecture(engine_of(client), course_id, ["q"])
-    with Session(engine_of(client)) as session:
-        exam = MockExam(
-            course_id=course_id,
-            title="Mock 1",
-            duration_minutes=60,
-            total_points=18,
-            cap_points=CAP,
-            rules=["Closed"],
-            warnings=[],
-            created_at=datetime(2026, 12, 15, tzinfo=UTC),
-        )
-        session.add(exam)
-        session.flush()
-        assert exam.id is not None
-        q1 = MockExamQuestion(
-            mock_exam_id=exam.id,
-            position=1,
-            template_question_id="q1",
-            prompt="Pack the bag",
-            topic="Knapsack",
-            points=14,
-            stimuli=[TableStimulus.model_validate(TABLE), TextStimulus.model_validate(STORY)],
-            parts=[PartSpec.model_validate(p) for p in (CHOICE, FINAL, PROOF)],
-        )
-        session.add(q1)
-        session.flush()
-        q2 = MockExamQuestion(
-            mock_exam_id=exam.id,
-            position=2,
-            template_question_id="q2",
-            prompt="Same bag",
-            topic="Knapsack",
-            choose_k=1,
-            shared_stimulus_from_id=q1.id,
-            points=4,
-            stimuli=[],
-            parts=[PartSpec.model_validate(p) for p in (_container(lecture_id), FINAL)],
-        )
-        session.add(q2)
-        session.commit()
-        assert q1.id is not None and q2.id is not None
-        return exam.id, q1.id, q2.id
+from tests.answer_keys import KEY_FIELDS, field_names
+from tests.app_helpers import add_lecture, engine_of
+from tests.stored_exam import (
+    CAP,
+    CHOICE_RIGHT,
+    FINAL_RIGHT,
+    start,
+    store_exam,
+    submit,
+    ticks_body,
+)
 
 
 @pytest.fixture
 def exam(client: TestClient, course_id: int) -> tuple[int, int, int]:
     """A stored two-question exam: (exam id, q1 id, q2 id)."""
-    return _exam(client, course_id)
-
-
-def _start(client: TestClient, exam_id: int) -> dict[str, Any]:
-    """Start an attempt and return it."""
-    response = client.post(f"/mock-exams/{exam_id}/attempts")
-    assert response.status_code == 201, response.text
-    return response.json()
-
-
-def _submit(client: TestClient, attempt_id: int, answers: dict[int, list]) -> Any:
-    """Submit answers keyed by question id."""
-    return client.post(f"/mock-exam-attempts/{attempt_id}/submit", json={"answers": answers})
+    return store_exam(client, course_id)
 
 
 def test_public_exam_hides_every_key(client: TestClient, exam: tuple[int, int, int]) -> None:
@@ -146,7 +40,7 @@ def test_public_exam_hides_every_key(client: TestClient, exam: tuple[int, int, i
 def test_list_and_delete(client: TestClient, course_id: int, exam: tuple[int, int, int]) -> None:
     """The course list counts questions and attempts; delete removes the exam."""
     exam_id = exam[0]
-    started = _start(client, exam_id)
+    started = start(client, exam_id)
     [summary] = client.get(f"/courses/{course_id}/mock-exams").json()
     assert (summary["question_count"], summary["attempt_count"]) == (2, 1)
     assert (summary["active_attempt_id"], summary["best_capped_points"]) == (started["id"], None)
@@ -160,7 +54,7 @@ def test_attempt_in_progress_shows_no_results(
     client: TestClient, exam: tuple[int, int, int]
 ) -> None:
     """A started attempt comes back with the public exam and nothing graded."""
-    started = _start(client, exam[0])
+    started = start(client, exam[0])
     detail = client.get(f"/mock-exam-attempts/{started['id']}").json()
 
     assert detail["status"] == "in_progress" and detail["max_points"] == CAP
@@ -174,13 +68,13 @@ def test_attempt_in_progress_shows_no_results(
 def test_submit_grades_caps_and_reveals(client: TestClient, exam: tuple[int, int, int]) -> None:
     """Right choice and final answers earn 4 + 4 + 4 = 12, over the cap: the score is capped."""
     exam_id, q1, q2 = exam
-    attempt = _start(client, exam_id)
-    choice = {"answer_type": "choice", "part_id": "a", "chosen_index": 1}
-    final = {"answer_type": "final", "part_id": "b", "value": "7"}
-    sub = {"answer_type": "final", "part_id": "d1", "value": "7"}
+    attempt = start(client, exam_id)
+    sub = {**FINAL_RIGHT, "part_id": "d1"}
 
-    response = _submit(
-        client, attempt["id"], {q1: [choice, final], q2: [sub, {**sub, "part_id": "d2"}]}
+    response = submit(
+        client,
+        attempt["id"],
+        {q1: [CHOICE_RIGHT, FINAL_RIGHT], q2: [sub, {**sub, "part_id": "d2"}]},
     )
 
     assert response.status_code == 200, response.text
@@ -190,7 +84,7 @@ def test_submit_grades_caps_and_reveals(client: TestClient, exam: tuple[int, int
     assert body["topic_scores"] == [{"topic": "Knapsack", "earned_points": 12, "max_points": 18}]
     first = body["question_results"][0]
     assert first["part_results"][2]["model_solution"] == "Exchange argument"
-    assert _submit(client, attempt["id"], {}).status_code == 409
+    assert submit(client, attempt["id"], {}).status_code == 409
 
 
 def test_submit_rejects_answers_that_do_not_fit(
@@ -198,16 +92,17 @@ def test_submit_rejects_answers_that_do_not_fit(
 ) -> None:
     """An option the part does not have is a grading 422; an unknown question is a 422 too."""
     exam_id, q1, _ = exam
-    attempt = _start(client, exam_id)
+    attempt = start(client, exam_id)
     bad = {"answer_type": "choice", "part_id": "a", "chosen_index": 4}
 
-    response = _submit(client, attempt["id"], {q1: [bad]})
+    response = submit(client, attempt["id"], {q1: [bad]})
     assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "choice_out_of_range"
-    assert _submit(client, attempt["id"], {999: []}).status_code == 422
-    assert _submit(client, attempt["id"], {0: []}).status_code == 422
+    detail = response.json()["detail"]
+    assert (detail["code"], detail["question_id"]) == ("choice_out_of_range", q1)
+    assert submit(client, attempt["id"], {999: []}).status_code == 422
+    assert submit(client, attempt["id"], {0: []}).status_code == 422
     too_many = {n: [] for n in range(1, TEMPLATE_QUESTIONS_MAX + 2)}
-    assert _submit(client, attempt["id"], too_many).status_code == 422
+    assert submit(client, attempt["id"], too_many).status_code == 422
     detail = client.get(f"/mock-exam-attempts/{attempt['id']}").json()
     assert detail["status"] == "in_progress"
 
@@ -215,17 +110,12 @@ def test_submit_rejects_answers_that_do_not_fit(
 def test_rubric_ticks_regrade_after_submit(client: TestClient, exam: tuple[int, int, int]) -> None:
     """Ticks before submitting are a 409; after it they add points, and the total is capped."""
     exam_id, q1, _ = exam
-    attempt = _start(client, exam_id)
+    attempt = start(client, exam_id)
     url = f"/mock-exam-attempts/{attempt['id']}/rubric"
-    ticks = {
-        "question_id": q1,
-        "rubric": [{"answer_type": "rubric", "part_id": "c", "ticked": ["r1"]}],
-    }
+    ticks = ticks_body(q1)
     assert client.patch(url, json=ticks).status_code == 409
 
-    choice = {"answer_type": "choice", "part_id": "a", "chosen_index": 1}
-    final = {"answer_type": "final", "part_id": "b", "value": "7"}
-    submitted = _submit(client, attempt["id"], {q1: [choice, final]}).json()
+    submitted = submit(client, attempt["id"], {q1: [CHOICE_RIGHT, FINAL_RIGHT]}).json()
     assert (submitted["earned_points"], submitted["capped_points"]) == (8, 8)
     response = client.patch(url, json=ticks)
 
@@ -235,7 +125,132 @@ def test_rubric_ticks_regrade_after_submit(client: TestClient, exam: tuple[int, 
     assert body["question_results"][0]["earned_points"] == 11
     assert body["topic_scores"][0]["earned_points"] == 11
     unknown = {**ticks, "rubric": [{**ticks["rubric"][0], "ticked": ["r9"]}]}
-    assert client.patch(url, json=unknown).json()["detail"]["code"] == "unknown_rubric_items"
+    detail = client.patch(url, json=unknown).json()["detail"]
+    assert (detail["code"], detail["question_id"]) == ("unknown_rubric_items", q1)
+
+
+def test_a_bad_answer_names_its_question_when_part_ids_repeat(
+    client: TestClient, exam: tuple[int, int, int]
+) -> None:
+    """Both questions have a part ``b``; the 422 points at the one that cannot be read."""
+    exam_id, q1, q2 = exam
+    attempt = start(client, exam_id)
+
+    response = submit(
+        client, attempt["id"], {q1: [FINAL_RIGHT], q2: [{**FINAL_RIGHT, "value": "abc"}]}
+    )
+
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert (detail["code"], detail["question_id"], detail["part_id"]) == ("number_invalid", q2, "b")
+
+
+def test_start_returns_the_attempt_in_progress(
+    client: TestClient, exam: tuple[int, int, int]
+) -> None:
+    """Starting again resumes; after the submit a new attempt starts."""
+    first = start(client, exam[0])
+    assert start(client, exam[0]) == first
+    assert submit(client, first["id"], {}).status_code == 200
+    assert start(client, exam[0])["id"] != first["id"]
+
+
+def test_lecture_quotes_stay_hidden_until_the_submit(
+    client: TestClient, exam: tuple[int, int, int]
+) -> None:
+    """A quote may state the answer: only its place in the lecture shows before submitting."""
+
+    def grounding(exam_body: dict) -> dict:
+        """Return the grounding of q2's first sub-part."""
+        return exam_body["questions"][1]["parts"][0]["sub_parts"][0]["grounding"]
+
+    started = start(client, exam[0])
+    url = f"/mock-exam-attempts/{started['id']}"
+    hidden = [client.get(f"/mock-exams/{exam[0]}").json(), started["exam"]]
+    hidden.append(client.get(url).json()["exam"])
+    assert [(g["quote"], g["timestamp"]) for g in map(grounding, hidden)] == [(None, "00:00")] * 3
+
+    submitted = submit(client, started["id"], {}).json()
+    ticked = client.patch(f"{url}/rubric", json=ticks_body(exam[1])).json()
+    shown = [submitted["exam"], ticked["exam"], client.get(url).json()["exam"]]
+    assert [grounding(body)["quote"] for body in shown] == ["q"] * 3
+
+
+def test_fully_graded_once_the_rubric_is_ticked(
+    client: TestClient, exam: tuple[int, int, int]
+) -> None:
+    """A submitted score stays partial until its rubric part is ticked, even with no ticks."""
+    exam_id, q1, _ = exam
+
+    def listed() -> bool:
+        """Return ``fully_graded`` as the exam card reads it."""
+        [summary] = client.get(f"/mock-exams/{exam_id}/attempts").json()
+        return summary["fully_graded"]
+
+    attempt = start(client, exam_id)
+    assert listed() is False
+    submit(client, attempt["id"], {})
+    assert listed() is False
+    client.patch(f"/mock-exam-attempts/{attempt['id']}/rubric", json=ticks_body(q1, []))
+    assert listed() is True
+
+
+def test_a_choose_k_question_at_full_marks_is_fully_graded(
+    client: TestClient, course_id: int
+) -> None:
+    """The rubric part a student skipped under "choose 1" cannot add points, so nothing is open."""
+    exam_id, q1, q2 = store_exam(client, course_id)
+    with Session(engine_of(client)) as session:
+        first, second = session.get_one(MockExamQuestion, q1), session.get_one(MockExamQuestion, q2)
+        items = [item.model_copy(update={"points": 2.0}) for item in first.parts[2].rubric]
+        proof = first.parts[2].model_copy(update={"points": 4.0, "rubric": items})
+        first.parts, second.parts = first.parts[:2], [proof, second.parts[1]]
+        session.add_all([first, second])
+        session.commit()
+    attempt = start(client, exam_id)
+
+    assert submit(client, attempt["id"], {q2: [FINAL_RIGHT]}).json()["fully_graded"] is True
+
+
+def test_a_skipped_rubric_part_that_cannot_win_leaves_the_score_final(
+    client: TestClient, course_id: int
+) -> None:
+    """Under "choose 1", ticks worth 1 point cannot beat the 2 points already counted."""
+    exam_id, q1, q2 = store_exam(client, course_id)
+    with Session(engine_of(client)) as session:
+        first, second = session.get_one(MockExamQuestion, q1), session.get_one(MockExamQuestion, q2)
+        item = first.parts[2].rubric[0].model_copy(update={"points": 1.0})
+        proof = first.parts[2].model_copy(update={"points": 1.0, "rubric": [item]})
+        first.parts, second.parts = first.parts[:2], [second.parts[0], proof]
+        session.add_all([first, second])
+        session.commit()
+    attempt = start(client, exam_id)
+
+    half = submit(client, attempt["id"], {q2: [{**FINAL_RIGHT, "part_id": "d1"}]}).json()
+
+    assert (half["question_results"][1]["earned_points"], half["fully_graded"]) == (2, True)
+    [listed] = client.get(f"/mock-exams/{exam_id}/attempts").json()
+    assert listed["fully_graded"] is True
+
+
+@pytest.mark.parametrize(("cap", "final"), [(8.0, True), (8.5, False)])
+def test_a_score_at_the_cap_is_final_with_the_rubric_unticked(
+    client: TestClient, course_id: int, cap: float, final: bool
+) -> None:
+    """8 earned points at a cap of 8 cannot rise, so the open rubric keeps nothing partial."""
+    exam_id, q1, _ = store_exam(client, course_id)
+    with Session(engine_of(client)) as session:
+        exam = session.get_one(MockExam, exam_id)
+        exam.cap_points = cap
+        session.add(exam)
+        session.commit()
+    attempt = start(client, exam_id)
+
+    result = submit(client, attempt["id"], {q1: [CHOICE_RIGHT, FINAL_RIGHT]}).json()
+
+    assert (result["capped_points"], result["fully_graded"]) == (8, final)
+    [listed] = client.get(f"/mock-exams/{exam_id}/attempts").json()
+    assert listed["fully_graded"] is final
 
 
 def test_save_part_copies_it_with_shared_stimulus_and_grounding(
@@ -258,6 +273,9 @@ def test_save_part_copies_it_with_shared_stimulus_and_grounding(
     assert body["source"] == "mock_exam"
     stored = client.get(f"/questions/{body['id']}").json()
     assert stored["parts"][0]["sub_parts"][0]["final_key"]["value"] == 7
+    assert client.post(url).json() == body
+    assert client.post(url.replace("/parts/d/", "/parts/b/")).json()["id"] != body["id"]
+    assert len(client.get(f"/courses/{course_id}/questions").json()) == 2
     assert client.post(url.replace("/parts/d/", "/parts/d1/")).status_code == 404
     assert client.post(url.replace(f"/{q2}/", "/999/")).status_code == 404
 

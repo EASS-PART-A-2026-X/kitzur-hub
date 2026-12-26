@@ -3,7 +3,6 @@
  */
 import { UnstyledButton } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
-import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { Course } from "../api/types";
 import { ICON_SIZE } from "../config/constants";
@@ -17,12 +16,8 @@ import { CourseCard } from "./CourseCard";
  */
 export function CourseGrid({ courses, onNew }: { courses: Course[]; onNew: () => void }) {
   const { t } = useTranslation();
-  const headingId = useId();
   return (
-    <section className="kh-home-block" aria-labelledby={headingId}>
-      <h2 id={headingId} className="kh-block-title">
-        {t("nav.myCourses")}
-      </h2>
+    <section className="kh-home-block" aria-label={t("nav.myCourses")}>
       <ul className="kh-course-grid">
         {courses.map((course) => (
           <li key={course.id}>

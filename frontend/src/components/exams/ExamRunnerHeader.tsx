@@ -1,15 +1,20 @@
 /**
- * The sticky bar of a running exam: the soft timer, the question pills, the rules and submit.
+ * Slim focus header of a running exam: exam name, soft timer, way out stating that the attempt is
+ * kept, question pills, rules popover and submit action. All of it sticks on wide screens; phones
+ * keep only the timer, submit and the pills in view (exam-runner.css).
  */
-import { Button, Popover, Text, UnstyledButton } from "@mantine/core";
+import { Button, Popover, Text, Title, UnstyledButton } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import type { MockExamPublic } from "../../api/types";
+import { ROUTES } from "../../config/constants";
 import { formatClock } from "../../lib/format";
 import { byPosition } from "../../lib/keys";
 import { timeIsShort } from "../../lib/mockExam";
 import { dirOf } from "../../lib/text";
 
 interface ExamRunnerHeaderProps {
+  courseId: number;
   exam: MockExamPublic;
   /** Seconds left on the clock, negative once time is up. */
   secondsLeft: number;
@@ -17,48 +22,41 @@ interface ExamRunnerHeaderProps {
   active: number;
   /** Per question, in order: whether it has every answer it requires. */
   complete: boolean[];
+  /** False when the browser could not store the answers, so leaving would lose them. */
+  answersKept: boolean;
   onJump: (index: number) => void;
   onSubmit: () => void;
 }
 
 /**
- * Timer (accented under the warning threshold), one pill per question, the rules popover and
- * the submit button. The clock never locks anything: the student decides when to submit.
+ * Focus-mode top bar: exam title, timer (accented under the warning threshold), way out that
+ * reassures the student the attempt stays saved, question pills, rules and submit.
  *
- * @param props The exam, the clock, the pill states and handlers.
+ * @param props The course, exam, clock, pill states and handlers.
  * @returns The header bar.
  */
 export function ExamRunnerHeader(props: ExamRunnerHeaderProps) {
-  const { exam, secondsLeft, active, complete } = props;
+  const { courseId, exam, secondsLeft, active, complete } = props;
   const { t } = useTranslation();
   const warning = timeIsShort(secondsLeft);
   return (
     <header className="kh-runner-bar">
-      <div
-        className={warning ? "kh-runner-timer kh-runner-timer-warn" : "kh-runner-timer"}
-        role="timer"
-        aria-label={t("exams.mock.runner.timer")}
-      >
-        <span className="kh-figures">{formatClock(Math.max(0, secondsLeft))}</span>
-      </div>
-      <nav className="kh-runner-pills" aria-label={t("exams.mock.runner.questions")}>
-        {exam.questions.map((question, index) => (
-          <UnstyledButton
-            key={question.id}
-            className="kh-runner-pill"
-            data-done={complete[index] || undefined}
-            aria-current={index === active ? "step" : undefined}
-            aria-label={t(
-              complete[index] ? "exams.mock.runner.pillAnswered" : "exams.mock.runner.question",
-              { n: question.position },
+      <div className="kh-runner-intro">
+        <div className="kh-runner-identity">
+          <div className="kh-runner-exit-group">
+            <Link className="kh-text-action" to={ROUTES.section(courseId, "exams")}>
+              {t("exams.mock.runner.exit")}
+            </Link>
+            {props.answersKept && (
+              <span className="kh-muted kh-runner-exit-note">
+                {t("exams.mock.runner.exitKept")}
+              </span>
             )}
-            onClick={() => props.onJump(index)}
-          >
-            {t("exams.mock.runner.pill", { n: question.position })}
-          </UnstyledButton>
-        ))}
-      </nav>
-      <div className="kh-runner-actions">
+          </div>
+          <Title order={1} size="h3" className="kh-runner-title" dir={dirOf(exam.title)}>
+            {exam.title}
+          </Title>
+        </div>
         {exam.rules.length > 0 && (
           <Popover position="bottom-end" shadow="none">
             <Popover.Target>
@@ -77,9 +75,37 @@ export function ExamRunnerHeader(props: ExamRunnerHeaderProps) {
             </Popover.Dropdown>
           </Popover>
         )}
-        <Button variant="filled" onClick={props.onSubmit}>
-          {t("exams.mock.runner.submit")}
-        </Button>
+      </div>
+      <div className="kh-runner-controls">
+        <div className="kh-runner-actions">
+          <div
+            className={warning ? "kh-runner-timer kh-runner-timer-warn" : "kh-runner-timer"}
+            role="timer"
+            aria-label={t("exams.mock.runner.timer")}
+          >
+            <span className="kh-figures">{formatClock(Math.max(0, secondsLeft))}</span>
+          </div>
+          <Button variant="filled" onClick={props.onSubmit}>
+            {t("exams.mock.runner.submit")}
+          </Button>
+        </div>
+        <nav className="kh-runner-pills" aria-label={t("exams.mock.runner.questions")}>
+          {exam.questions.map((question, index) => (
+            <UnstyledButton
+              key={question.id}
+              className="kh-runner-pill"
+              data-done={complete[index] || undefined}
+              aria-current={index === active ? "step" : undefined}
+              aria-label={t(
+                complete[index] ? "exams.mock.runner.pillAnswered" : "exams.mock.runner.question",
+                { n: question.position },
+              )}
+              onClick={() => props.onJump(index)}
+            >
+              {t("exams.mock.runner.pill", { n: question.position })}
+            </UnstyledButton>
+          ))}
+        </nav>
       </div>
     </header>
   );

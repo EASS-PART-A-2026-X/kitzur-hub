@@ -14,6 +14,7 @@ import { TEMPLATE } from "../examFixtures";
 import {
   generateJob,
   inProgressAttempt,
+  MOCK_EXAM_PUBLIC,
   SAVED_PRACTICE_QUESTION,
   submittedAttempt,
 } from "../mockExamFixtures";
@@ -55,6 +56,15 @@ export function serveMockExamHub(
     http.get(apiUrl("/courses/1/mock-exams"), () => {
       calls.examReads += 1;
       return HttpResponse.json(exams);
+    }),
+    http.get(apiUrl("/mock-exams/:examId"), ({ params }) => {
+      const examId = Number(params.examId);
+      const summary = exams.find((item) => item.id === examId);
+      return HttpResponse.json({
+        ...MOCK_EXAM_PUBLIC,
+        id: examId,
+        title: summary?.title ?? MOCK_EXAM_PUBLIC.title,
+      });
     }),
     http.post(apiUrl("/courses/1/mock-exams/generate"), () => {
       calls.generates += 1;

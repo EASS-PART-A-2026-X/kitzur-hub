@@ -3,7 +3,9 @@
  */
 import { useTranslation } from "react-i18next";
 import type { SelfCheckItem } from "../../../api/types";
+import { keyed } from "../../../lib/listKeys";
 import { dirOf } from "../../../lib/text";
+import { FormulaText } from "../../FormulaText";
 import { SummaryPanel } from "./SummaryPanel";
 
 /**
@@ -18,11 +20,16 @@ export function SummarySelfCheck({ items }: { items: SelfCheckItem[] }) {
   return (
     <SummaryPanel title={t("lectureAnalysis.selfCheck")}>
       <div className="kh-sum-checks">
-        {items.map((item) => (
-          <details key={item.question} className="kh-sum-check">
-            <summary dir={dirOf(item.question)}>{item.question}</summary>
+        {keyed(items, ({ question }) => question).map(({ key, item }) => (
+          <details key={key} className="kh-sum-check">
+            <summary dir={dirOf(item.question)}>
+              {/* One element: the row is a flex box, where every loose piece becomes a column. */}
+              <span>
+                <FormulaText>{item.question}</FormulaText>
+              </span>
+            </summary>
             <p className="kh-sum-check-answer" dir={dirOf(item.answer)}>
-              {item.answer}
+              <FormulaText>{item.answer}</FormulaText>
             </p>
           </details>
         ))}

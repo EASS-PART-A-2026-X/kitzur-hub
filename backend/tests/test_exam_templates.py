@@ -7,13 +7,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import Response
 from kitzur_contracts.enums import ExamTerm
-from sqlalchemy import Engine
 from sqlmodel import Session, select
 
 from app.events import JobEventType
 from app.models.exam_template import ExamTemplate
 from app.models.job import JobEvent
 from app.models.material import Material, MaterialKind, order_past_exams
+from tests.app_helpers import engine_of
 from tests.ask_helpers import FakeAI
 from tests.conftest import COURSE
 from tests.fake_ai import refused, use_ai
@@ -45,12 +45,6 @@ def upload(client: TestClient, course_id: int, name: str, data: bytes, **form: o
     """Post one file with its form fields to the materials endpoint."""
     form = {"kind": "past_exam", **form}
     return client.post(f"/courses/{course_id}/materials", files={"file": (name, data)}, data=form)
-
-
-def app_engine(client: TestClient) -> Engine:
-    """Return the database engine of the app under test."""
-    assert isinstance(client.app, FastAPI)
-    return client.app.state.services.engine
 
 
 def url(course_id: int, suffix: str = "") -> str:
@@ -202,7 +196,7 @@ def test_course_delete_removes_its_template(client: TestClient, course_id: int) 
 
     assert client.delete(f"/courses/{course_id}").status_code == 204
 
-    with Session(app_engine(client)) as session:
+    with Session(engine_of(client)) as session:
         assert [row.course_id for row in session.exec(select(ExamTemplate))] == [other]
 
 
@@ -244,7 +238,7 @@ def test_extract_job_saves_the_template_unconfirmed(client: TestClient, course_i
     assert job["result"] == {"template_id": template["id"]}
     assert template["confirmed"] is False
     assert template["source_material_ids"][0] == newest.json()["id"]
-    with Session(app_engine(client)) as session:
+    with Session(engine_of(client)) as session:
         loaded = session.exec(
             select(JobEvent).where(
                 JobEvent.job_id == job_id, JobEvent.type == JobEventType.MATERIALS_LOADED

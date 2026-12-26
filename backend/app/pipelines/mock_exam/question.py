@@ -14,8 +14,8 @@ from kitzur_contracts.exam_stream import (
     SolvePartsRequest,
 )
 from kitzur_contracts.lecture_analysis import RadarTopicHint
-from kitzur_contracts.limits import EXAM_WARNING_DETAIL_MAX, RETRY_FEEDBACK_MAX
-from kitzur_contracts.messages import LIST_SEPARATOR
+from kitzur_contracts.limits import EXAM_WARNING_DETAIL_MAX, RETRY_FEEDBACK_MAX, SOLVE_STIMULI_MAX
+from kitzur_contracts.messages import LIST_SEPARATOR, TOO_MANY_STIMULI
 from kitzur_contracts.mock_exams import ExamWarning, ExamWarningCode
 from kitzur_contracts.questions import PartSpec, public_part
 from kitzur_contracts.stimuli import Stimulus
@@ -54,7 +54,8 @@ class VerifiedExamQuestion:
         prompt: The stem.
         topic: The topic, as the generator worded it.
         choose_k: How many parts count, or None when all do.
-        stimuli: Its own stimuli (a shared parent's are not repeated).
+        shared: The stimuli it shares from the questions it builds on.
+        stimuli: Its own stimuli (shared ones are not repeated).
         parts: Its parts, solver keys in place.
     """
 
@@ -62,6 +63,7 @@ class VerifiedExamQuestion:
     prompt: str
     topic: str
     choose_k: int | None
+    shared: list[Stimulus]
     stimuli: list[Stimulus]
     parts: list[PartSpec]
 
@@ -69,6 +71,11 @@ class VerifiedExamQuestion:
     def points(self) -> float:
         """The most the question can earn."""
         return question_points(self.parts, self.choose_k)
+
+    @property
+    def shown(self) -> list[Stimulus]:
+        """Every stimulus the student sees with it, which a question sharing it sees too."""
+        return [*self.shared, *self.stimuli]
 
 
 @dataclass(frozen=True)
@@ -107,7 +114,7 @@ def _request(task: QuestionTask, feedback: str | None) -> GenerateQuestionReques
         parent_context=None
         if parent is None
         else ParentQuestionContext(
-            template_question_id=parent.template.id, prompt=parent.prompt, stimuli=parent.stimuli
+            template_question_id=parent.template.id, prompt=parent.prompt, stimuli=parent.shown
         ),
         excerpts=task.excerpts,
         past_exam_excerpt=task.past_exam_excerpt,
@@ -135,11 +142,11 @@ def _double_solve(
     targets = double_solve_targets(task.template)
     if not targets:
         return question, []
-    parent_stimuli = [] if task.parent is None else task.parent.stimuli
     body = SolvePartsRequest(
         course_name=task.course_name,
+        parent_prompt=None if task.parent is None else task.parent.prompt,
         prompt=question.prompt,
-        stimuli=[*parent_stimuli, *question.stimuli],
+        stimuli=question.shown,
         parts=[public_part(part) for part in question.parts],
         target_part_ids=targets,
     )
@@ -177,7 +184,8 @@ def _attempt(
         QuestionRejected: A check failed.
     """
     template, parent = task.template, task.parent
-    parent_ids = set() if parent is None else {stimulus.id for stimulus in parent.stimuli}
+    shared = [] if parent is None else parent.shown
+    parent_ids = {stimulus.id for stimulus in shared}
     draft = generate_draft(ctx, ai, _request(task, feedback))
     check_structure(template, draft, parent_ids)
     grounded = ground_parts(draft.parts, task.excerpts)
@@ -193,9 +201,13 @@ def _attempt(
         prompt=draft.prompt,
         topic=draft.topic,
         choose_k=draft.choose_k,
+        shared=shared,
         stimuli=verified.stimuli,
         parts=verified.parts,
     )
+    count = len(checked.shown)
+    if count > SOLVE_STIMULI_MAX:
+        raise QuestionRejected(TOO_MANY_STIMULI.format(limit=SOLVE_STIMULI_MAX, count=count))
     question, dropped = _double_solve(ctx, ai, task, checked, last)
     citations = count_citations(question.parts)
     if task.excerpts and not citations:

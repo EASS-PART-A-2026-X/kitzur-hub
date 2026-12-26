@@ -104,6 +104,15 @@ def test_solve_prompt_lists_parts_readably() -> None:
     assert prompt.endswith(f"{exam_prompts.TARGETS_SECTION}:\np1, p2")
 
 
+def test_solve_prompt_shows_the_parent_question_only_when_set() -> None:
+    """The parent's text, which may hold the data, comes before the question that builds on it."""
+    with_parent = solve_prompt(SOLVE.model_copy(update={"parent_prompt": PARENT["prompt"]}))
+
+    parent = exam_prompts.section(exam_prompts.PARENT_SECTION, PARENT["prompt"])
+    assert with_parent.index(parent) < with_parent.index(SOLVE.prompt)
+    assert exam_prompts.PARENT_SECTION not in solve_prompt(SOLVE)
+
+
 RADAR_HINT = {
     "topic": "BFS בגרף ממושקל",
     "hit_count": 3,

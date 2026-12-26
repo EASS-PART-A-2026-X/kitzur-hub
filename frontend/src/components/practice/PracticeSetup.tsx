@@ -1,21 +1,25 @@
 /**
  * Practice options and a one-line summary of the course totals, shown before a session starts.
  */
-import { Button, Group, SegmentedControl, Select, Stack, Text } from "@mantine/core";
+import { Button, Group, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { AnswerTypeValues } from "../../api/generated";
 import type { Lecture, PracticeSummary } from "../../api/types";
 import { PRACTICE_COUNTS } from "../../config/constants";
 import type { PracticeOptions } from "../../hooks/usePractice";
 import { isAnswerType } from "../../lib/guards";
+import { LectureSelect } from "../LectureSelect";
 import { PracticeSummaryLine } from "./PracticeSummaryLine";
 
+/** Value of the "every answer type" segment. */
 const ALL = "all";
 
 interface PracticeSetupProps {
   options: PracticeOptions;
   onChange: (options: PracticeOptions) => void;
   onStart: () => void;
+  /** Go to the builder of new questions. */
+  onCreateNew: () => void;
   lectures: Lecture[];
   summary: PracticeSummary | undefined;
 }
@@ -30,6 +34,7 @@ export function PracticeSetup({
   options,
   onChange,
   onStart,
+  onCreateNew,
   lectures,
   summary,
 }: PracticeSetupProps) {
@@ -38,17 +43,12 @@ export function PracticeSetup({
     <Stack gap="lg">
       {summary && <PracticeSummaryLine summary={summary} />}
       <Stack className="kh-panel-line">
-        <Select
+        <LectureSelect
           label={t("practice.lecture")}
-          value={options.lectureId ? String(options.lectureId) : ALL}
-          allowDeselect={false}
-          data={[
-            { value: ALL, label: t("practice.allLectures") },
-            ...lectures.map((lecture) => ({ value: String(lecture.id), label: lecture.title })),
-          ]}
-          onChange={(value) =>
-            onChange({ ...options, lectureId: value && value !== ALL ? Number(value) : null })
-          }
+          lectures={lectures}
+          value={options.lectureId}
+          onChange={(lectureId) => onChange({ ...options, lectureId })}
+          allLabel={t("practice.allLectures")}
         />
         <Group align="flex-end" gap="lg">
           <Stack gap={4}>
@@ -83,9 +83,12 @@ export function PracticeSetup({
             />
           </Stack>
         </Group>
-        <Button onClick={onStart} className="kh-self-start">
-          {t("practice.start")}
-        </Button>
+        <Group gap="sm">
+          <Button onClick={onStart}>{t("practice.start")}</Button>
+          <Button variant="subtle" onClick={onCreateNew}>
+            {t("practice.builder.createNew")}
+          </Button>
+        </Group>
       </Stack>
     </Stack>
   );

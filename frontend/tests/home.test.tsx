@@ -34,7 +34,8 @@ describe("Control Center", () => {
   it("stays on / and shows every course as a card with its facts", async () => {
     serveFrame({ courses: [COURSE, OTHER] });
     const { router } = renderRoute("/");
-    expect(await screen.findByRole("heading", { level: 1, name: "מרכז הבקרה" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "הקורסים שלי" })).toBeVisible();
+    expect(screen.queryByRole("heading", { level: 2, name: "הקורסים שלי" })).toBeNull();
     const grid = await screen.findByRole("region", { name: "הקורסים שלי" });
     const first = within(grid).getByRole("link", { name: new RegExp(COURSE.name) });
     expect(first).toHaveAttribute("href", ROUTES.course(COURSE.id));
@@ -67,7 +68,7 @@ describe("Control Center", () => {
     );
     expect(within(nav).getByRole("link", { name: "מצב המערכת" })).toBeInTheDocument();
     expect(await within(nav).findByRole("switch", { name: "AI חי" })).toBeInTheDocument();
-    await userEvent.click(within(nav).getByRole("button", { name: "החלפת קורס" }));
+    await userEvent.click(within(nav).getByRole("button", { name: /החלפת קורס/ }));
     expect(await screen.findByRole("menuitem", { name: OTHER.name })).toBeInTheDocument();
   });
 
@@ -80,7 +81,7 @@ describe("Control Center", () => {
     await router.navigate(ROUTES.course(COURSE.id));
     await userEvent.click(
       within(await screen.findByRole("navigation", { name: "הקורס" })).getByRole("link", {
-        name: "Kitzur Hub",
+        name: "KitzurHub",
       }),
     );
     expect(router.state.location.pathname).toBe(ROUTES.home);

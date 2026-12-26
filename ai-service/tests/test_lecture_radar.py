@@ -9,7 +9,7 @@ from app import lecture_prompts
 from app.agents.lecture_radar import radar_agent
 from app.lecture_prompts import radar_prompt
 from tests.helpers import kinds, retry_reasons, scripted, stream_events
-from tests.lecture_data import COURSE, TEXTS, TITLE, by_index
+from tests.lecture_data import COURSE, TEXTS, TITLE, by_index, segment
 
 EVENTS = TypeAdapter(RadarStreamEvent)
 WINDOWS = [
@@ -48,6 +48,16 @@ def test_offline_radar_keeps_real_hints_with_verbatim_quotes(client: TestClient)
     ]
     for hit in hits:
         assert hit["quote"] in TEXTS[hit["segment_index"]]
+
+
+def test_offline_radar_quotes_a_late_cue(client: TestClient) -> None:
+    """A hint at the end of a long segment is in the quote, which is not the segment's start."""
+    long_talk = "ב-DFS הולכים לעומק לפני שחוזרים אחורה. " + "ואחרי כל ההסבר הארוך הזה " * 8
+    window = segment(20, f"{long_talk}אני אומר שזה יופיע במבחן בסוף הסמסטר. נמשיך.")
+    request = body([{"matched_indices": [20], "segments": [window]}])
+    [hit] = radar(client, request)[-1]["radar"]["hits"]
+
+    assert hit["quote"] == "במבחן בסוף הסמסטר"
 
 
 def test_offline_radar_returns_no_hits_without_exam_cues(client: TestClient) -> None:

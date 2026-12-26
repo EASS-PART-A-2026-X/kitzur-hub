@@ -2,6 +2,7 @@
  * Lecture route: validate the URL, load the lecture and show the transcript viewer.
  */
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import { LectureView } from "../components/LectureView";
 import { QueryState } from "../components/QueryState";
@@ -9,6 +10,7 @@ import { SKELETON_ROWS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useLecture } from "../hooks/useLectures";
 import { useOpenedLectures } from "../hooks/useLocalMemory";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { NotFoundPage } from "./NotFoundPage";
 
 /**
@@ -30,9 +32,12 @@ export function LecturePage() {
  * @returns Loading, error, the viewer, or not found for a lecture of another course.
  */
 function LoadedLecture({ lectureId }: { lectureId: number }) {
+  const { t } = useTranslation();
   const lecture = useLecture(lectureId);
   const course = useCurrentCourse();
   const { markOpened } = useOpenedLectures();
+  const wrongCourse = lecture.data !== undefined && lecture.data.course_id !== course.id;
+  usePageTitle(wrongCourse ? null : (lecture.data?.title ?? t("nav.lectures")), course.name);
   const loaded = lecture.isSuccess && lecture.data.course_id === course.id;
 
   // Only a lecture that actually loaded counts as opened (not a 404 or a failed request).

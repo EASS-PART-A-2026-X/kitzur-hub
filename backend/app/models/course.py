@@ -3,14 +3,13 @@
 from datetime import date
 from typing import TYPE_CHECKING, ClassVar
 
+from kitzur_contracts.limits import COURSE_NAME_MAX
 from pydantic import NaiveDatetime
 from sqlmodel import Field, Relationship, SQLModel
 
 from app.models.common import STRICT, UpdateSchema
 
-# Field limits, shared by Base and Update. Long enough for real course names, short enough
-# for one line on a phone.
-NAME_MAX = 80
+# Field limits, shared by Base and Update. Short enough for one line on a phone.
 CODE_MAX = 20
 SEMESTER_MAX = 20
 
@@ -24,14 +23,14 @@ if TYPE_CHECKING:
 class CourseBase(SQLModel):
     """Fields shared by every course schema."""
 
-    name: str = Field(min_length=1, max_length=NAME_MAX)
+    name: str = Field(min_length=1, max_length=COURSE_NAME_MAX)
     code: str = Field(min_length=1, max_length=CODE_MAX)
     semester: str = Field(min_length=1, max_length=SEMESTER_MAX)
     exam_date: date | None = None
 
 
 class Course(CourseBase, table=True):
-    """A university course. Deleting it deletes its lectures and tasks."""
+    """A university course. Deleting it deletes everything that belongs to it."""
 
     id: int | None = Field(default=None, primary_key=True)
     lectures: list["Lecture"] = Relationship(cascade_delete=True)
@@ -53,7 +52,7 @@ class CourseUpdate(UpdateSchema):
 
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "code", "semester"})
 
-    name: str | None = Field(default=None, min_length=1, max_length=NAME_MAX)
+    name: str | None = Field(default=None, min_length=1, max_length=COURSE_NAME_MAX)
     code: str | None = Field(default=None, min_length=1, max_length=CODE_MAX)
     semester: str | None = Field(default=None, min_length=1, max_length=SEMESTER_MAX)
     exam_date: date | None = None

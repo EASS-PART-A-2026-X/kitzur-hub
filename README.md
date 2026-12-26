@@ -1,10 +1,12 @@
 <div align="center">
 
-<img src="docs/media/kitzurhub-banner.svg" alt="KitzurHub: Your lectures, summarized." width="800">
-
-# Kitzur Hub
-
-**Your lecturer, searchable.**
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/kitzurhub-banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/media/kitzurhub-banner.svg">
+    <img src="docs/media/kitzurhub-banner.svg" alt="KitzurHub: Your lecturer, searchable." width="800">
+  </picture>
+</h1>
 
 A Hebrew study hub for one university course. Import lecture transcripts and past exams, ask
 questions answered in the lecturer's own words (each one a link to the right moment in the
@@ -21,14 +23,14 @@ lecture), and practise on mock exams written in the lecturer's style.
 
 </div>
 
-> EASS course project (HIT, semester A 2026-27). Graders: every course requirement is mapped to
+> EASS course project (HIT, semester A 2026-27). Graders: every EX3 requirement is mapped to
 > its evidence in [Course requirements](#course-requirements).
 
 ## Why
 
 A student's course knowledge is spread across hours of Zoom recordings, a syllabus PDF and old
 exams. It is hard to know what was actually said, what is left to do, and what the exam really
-tests. Kitzur Hub turns that material into one place you can search, practise and plan from.
+tests. KitzurHub turns that material into one place you can search, practise and plan from.
 
 ## Features
 
@@ -82,6 +84,9 @@ docker compose up --build --wait
 open http://localhost:8501
 ```
 
+Port 8000 or 8501 already taken? Pick others:
+`BACKEND_PORT=18000 FRONTEND_PORT=18501 docker compose up --build --wait`, then open that frontend port.
+
 It runs offline by default (`AI_MODEL=test`, no key needed). The first start seeds two courses, the
 same on every machine: the EASS course itself (two lectures, practice questions, deadlines) and a
 full Algorithms 1 semester (12 lectures, a synthetic past exam with its template, and one finished
@@ -128,8 +133,8 @@ something that actually happened in the pipeline, never from a timer.
 
 | | |
 | --- | --- |
-| **Tests** | About 1,800 automated tests: pytest (backend, AI service, contracts, evals, repo scripts), Vitest with Testing Library, and Playwright end to end. None calls a paid API. |
-| **CI** | [GitHub Actions](.github/workflows/ci.yml) runs [`scripts/check_all.sh`](scripts/check_all.sh) on every PR: tests, Ruff, Biome, typecheck, OpenAPI drift, offline evals, e2e. |
+| **Tests** | About 3,200 automated tests: pytest (backend, AI service, contracts, evals, repo scripts), Vitest with Testing Library, and Playwright end to end. None calls a paid API. |
+| **CI** | [GitHub Actions](.github/workflows/ci.yml) runs [`scripts/check_all.sh`](scripts/check_all.sh) on every PR: tests, Ruff, Biome, typecheck, OpenAPI drift, offline evals, e2e, Docker image builds. |
 | **AI evals** | 23 cases over 4 suites, all 21 metrics pass. Recorded live, replayed offline in CI. [Results](evals/README.md#recorded-results-2026-12-16), [model benchmark](docs/benchmarks/2026-12-16-openrouter-model-eval.md). |
 | **Failure drills** | 6 of 6 pass: AI down, backend down, backend crash with job recovery, queue full, slow AI, backup and restore. [Runbook](docs/runbook.md). |
 | **Guards** | Each guard was removed once to prove that a test fails without it. [Guard list](docs/guards.md). |
@@ -181,6 +186,6 @@ Three merged upstream pull requests by Gitam Shimoni ([@GitamShimoni](https://gi
 | --- | --- | --- | --- | --- | --- |
 | [Kludex/starlette](https://github.com/Kludex/starlette) | BSD-3-Clause | 12.7k (2026-10-26) | [#3713](https://github.com/Kludex/starlette/pull/3713) | Docs: replaced the removed `route()` decorator hint in the host routing example with `Router(routes=[...])` | 2026-10-23, commit `fe000fb` |
 | [pydantic/pydantic-ai](https://github.com/pydantic/pydantic-ai) | MIT | 19.6k (2026-10-26) | [#11149](https://github.com/pydantic/pydantic-ai/pull/11149) | Docs: replaced the deprecated Cerebras model `llama-3.3-70b` with `gpt-oss-120b` | 2026-10-25 via merge queue, commit `ead5e54` |
-| [pydantic/pydantic-ai](https://github.com/pydantic/pydantic-ai) | MIT | 19.6k (2026-10-26) | [#10625](https://github.com/pydantic/pydantic-ai/pull/10625) | Docs: Heroku examples use Heroku's model ID `claude-4-5-sonnet` | Via merge queue, commit `04942a9` |
+| [pydantic/pydantic-ai](https://github.com/pydantic/pydantic-ai) | MIT | 19.6k (2026-10-26) | [#10625](https://github.com/pydantic/pydantic-ai/pull/10625) | Docs: Heroku examples use Heroku's model ID `claude-4-5-sonnet` | 2026-10-22 via merge queue, commit `04942a9` |
 
 `Kludex/starlette` is the official upstream of Starlette (project site starlette.dev).

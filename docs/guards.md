@@ -24,16 +24,16 @@ Each guard below was removed once to confirm that a test fails without it. The t
 | A 4xx from the AI service is a contract break (502), not an outage (503) (`ai_client.py`) | `test_ai_client.py` |
 | An AI stream without a result is rejected (`ai_client.py`) | `test_ai_client.py` |
 | A route changed without re-exporting the schema (`scripts/export_openapi.py`) | CI step "OpenAPI schema matches the code" |
-| Every pipeline step records its event (`pipelines.py`: dropping `chars_received`) | `test_pipelines.py`, `test_jobs.py` (exact sequence) |
+| Every pipeline step records its event (`pipelines/ai_stream.py`: dropping `chars_received`) | `test_pipelines.py`, `test_jobs.py` (exact sequence) |
 | Lease fencing checks both `attempt` and `worker` (`queue/lease.py`) | `test_queue_transitions.py` (stale-worker same-name and other-name tests) |
 | An unhandled pipeline crash fails the job without killing the worker (`worker.py`) | `test_worker.py` (`test_crash_fails_the_job_and_the_loop_survives`) |
 | Startup recovers jobs left running by a prior boot (`main.py` lifespan) | `test_jobs.py` (`test_restart_recovers_unfinished_jobs`) |
 | A failed model run ends the stream with an `error` event (`ai-service/app/main.py`) | `test_general_answer.py` |
-| Hallucinated citation refs are rejected by the backend (`pipelines.py`) | `test_ask_lecture.py` (`test_hallucinated_citation_fails_the_job`) |
+| Hallucinated citation refs are rejected by the backend (`pipelines/citations.py`) | `test_ask_lecture.py` (`test_hallucinated_citation_fails_the_job`) |
 | SSE progress resets on a new attempt, 429 maps to `rate_limited`, deep link expands paging (`useAskLecture.ts`, `errors.ts`, `LectureView.tsx`) | `ask-lecture.test.tsx`, `errors.test.tsx`, `lectures.test.tsx` |
 | An invented citation quote is dropped, and an answer left with none fails (`pipelines/citations.py`); the AI service retries it first (`ai-service/app/agents/lecture.py`) | `test_ask_lecture.py` (`test_answer_whose_only_quote_is_invented_is_rejected`), `test_lecture_answer.py` (`test_invented_quote_triggers_one_validator_retry`) |
-| One active question per course, enforced by the server (`queue.py` `one_per_course`) | `test_ask_lecture.py` (`test_second_question_while_one_is_active_is_409`) |
-| An empty general answer fails the job (`pipelines.py`) | `test_ask_lecture.py` (`test_empty_general_answer_fails_the_job`) |
+| One active question per course, enforced by the server (`queue/enqueue.py` `one_per_course`) | `test_ask_lecture.py` (`test_second_question_while_one_is_active_is_409`) |
+| An empty general answer fails the job (`pipelines/general_answer.py`) | `test_ask_lecture.py` (`test_empty_general_answer_fails_the_job`) |
 | Only spent output retries are `validation`; other model faults are `provider` (`ai-service/app/main.py`) | `test_lecture_answer.py` (`test_filtered_or_garbled_response_is_a_provider_error`) |
 | Short Hebrew words match whole words only, and the window centres on the rarest words (`search.py`) | `test_search.py` |
 | SSE reopen waits double after each failure (`useAskLecture.ts`); a 409 shows "still in progress" (`AskPage.tsx`) | `ask-lecture.test.tsx` |
@@ -90,7 +90,6 @@ Each guard below was removed once to confirm that a test fails without it. The t
 | The Stop and edit hooks work in a linked worktree and check the tree the session works in (`.claude/hooks/checkout.py`) | `test_checkout_hooks.py` (three cases failed on the old hooks) |
 | Agent instruction files stay small and honest: line budgets, `CLAUDE.md` shims beside every `AGENTS.md`, no `@` imports, no root rule copied into a folder file, and every Hard rule and Code standard names what enforces it (`scripts/check_agent_config.py`; deleting an `enforced-by` line was tried) | `scripts/tests/test_check_agent_config.py` |
 | A commit message with an em dash is rejected (`scripts/hooks/commit-msg`; a message with one was tried) | manual: `sh scripts/hooks/commit-msg <file>` exits 1 |
-| A changed e2e spec runs 10 times in CI too, and a missing base fails instead of skipping (`check_all.sh` `e2e`, `fetch-depth: 0`) | the PR #65 topic map spec failed 2 of 10 runs on the old code |
 | Seed deadlines are relative to the seed date (`backend/app/seed.py` `demo_tasks`, `ALG_EXAM_IN_DAYS`) | `test_seed_algorithms.py` (`test_seed_adds_algorithms_next_to_eass_once`) |
 | Unit tests run in Israel time on any machine (`vite.config.ts` `test.env.TZ`) | a probe asserting the Israeli offset failed under `TZ=UTC` without it and passed with it |
 | No test reaches the network: pytest-socket in the three Python projects, a localhost-only resolver in Playwright | a probe test opening `example.com` failed with `SocketBlockedError`; `page.goto` to it failed as a name that does not resolve |
@@ -98,4 +97,5 @@ Each guard below was removed once to confirm that a test fails without it. The t
 | CI on `main` is never cancelled by the next merge (`ci.yml` `concurrency`) | `test_tool_config.py` (`test_ci_on_main_is_never_cancelled`) |
 | Shell writes to gate files ask the owner; `commit -n` and hooks-path changes are blocked (`.claude/hooks/guard_tool_use.py`) | `test_guard_tool_use.py` (the new cases failed before the change) |
 | Commit messages, PR title and body; changed gate files listed in the job summary, not failed (`scripts/check_pr.py`, `.github/workflows/pr.yml`) | `test_check_pr.py` |
+| nginx looks the backend up again after a recreate, never compresses the event stream, sends every header on every path and does not cache a 404 (`frontend/nginx.conf`) | `scripts/tests/test_nginx_config.py` (fails on the old file); checked live by recreating backend and ai-service so their IPs swapped |
 | CI and Docker use the Node major in `frontend/.nvmrc` | `test_tool_config.py` (`test_node_version_is_one_number`) |

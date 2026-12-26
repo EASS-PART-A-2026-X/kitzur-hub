@@ -76,6 +76,15 @@ export function serveFrame({
       ),
       http.get(apiUrl(`/courses/${course.id}/materials`), () => HttpResponse.json([])),
       http.get(apiUrl(`/courses/${course.id}/mock-exams`), () => HttpResponse.json([])),
+      http.get(apiUrl(`/courses/${course.id}/practice/summary`), () =>
+        HttpResponse.json({
+          questions: 0,
+          attempted_questions: 0,
+          attempts: 0,
+          correct_attempts: 0,
+          accuracy: null,
+        }),
+      ),
     ]),
     http.get(apiUrl("/lectures/:lectureId/analysis"), ({ params }) =>
       HttpResponse.json(emptyAnalysis(Number(params.lectureId))),

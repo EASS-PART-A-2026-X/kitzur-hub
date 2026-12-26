@@ -1,6 +1,7 @@
 /**
  * App-wide constants. One place for every magic value.
- * Values marked "mirrors backend" must change together with the backend.
+ * Values marked "mirrors backend" must change together with the backend; the upload and graph
+ * ones are compared in backend/tests/test_frontend_constants.py.
  */
 
 import { JOB_KIND, JOB_STATUS, SPEAKER_ROLE, TASK_KIND } from "../api/generated";
@@ -71,6 +72,7 @@ export const NEXT_STEP_KIND = {
   LECTURE: "lecture",
   MOCK_EXAM: "mockExam",
   CONFIRM_TEMPLATE: "confirmTemplate",
+  ADD_LECTURE: "addLecture",
   PRACTICE: "practice",
 } as const;
 
@@ -286,10 +288,6 @@ export const ROUTES = {
   lecture: (courseId: number, lectureId: number) => `/courses/${courseId}/lectures/${lectureId}`,
   practiceLecture: (courseId: number, lectureId: number) =>
     `/courses/${courseId}/practice?${SEARCH_PARAMS.lecture}=${lectureId}`,
-  askLecture: (courseId: number, lectureId?: number) =>
-    lectureId
-      ? `/courses/${courseId}/ask?${SEARCH_PARAMS.lecture}=${lectureId}`
-      : `/courses/${courseId}/ask`,
   lectureSegment: (courseId: number, lectureId: number, segIndex: number) =>
     `/courses/${courseId}/lectures/${lectureId}?${SEARCH_PARAMS.segment}=${segIndex}`,
   mockExamAttempt: (courseId: number, examId: number, attemptId: number) =>

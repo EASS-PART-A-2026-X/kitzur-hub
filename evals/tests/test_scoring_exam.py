@@ -2,7 +2,9 @@
 
 from dataclasses import replace
 
+import pytest
 from app.models.mock_exam import MockExamQuestion
+from kitzur_contracts.final_keys import FinalFormat, NumberFinalKey
 from kitzur_contracts.questions import PartGrounding, PartSpec
 from kitzur_contracts.templates import template_question_points
 
@@ -83,8 +85,11 @@ def test_one_bad_grounding_fails_its_question(exam_evidence: MockExamEvidence) -
     assert scores[MockExamMetric.GROUNDING_RATE] == 0.75
 
 
-def test_copied_past_exam_wording_is_caught(exam_evidence: MockExamEvidence) -> None:
-    """A stem lifted from a past exam fails the backend's own no-copy check."""
+def test_copied_past_exam_wording_is_caught(
+    exam_evidence: MockExamEvidence, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stem lifted from a past exam fails, even when the backend's own limit is broken."""
+    monkeypatch.setattr("app.pipelines.mock_exam.checks.NO_COPY_OVERLAP_MAX", 1.0)
     copied = exam_evidence.past_exam_texts[0]
     scores = score_mock_exam(_with_question(exam_evidence, 1, prompt=copied))
     assert scores[MockExamMetric.NO_COPY_PASS_RATE] == 0.75
@@ -119,6 +124,29 @@ def test_unbuilt_solver_parts_are_caught(exam_evidence: MockExamEvidence) -> Non
     for parts in (keyless, unshown):
         scores = score_mock_exam(_with_question(exam_evidence, 0, parts=parts))
         assert 0.0 < scores[MockExamMetric.SOLVER_VERIFIED_RATE] < 1.0
+
+
+def test_a_wrong_solver_key_is_caught(exam_evidence: MockExamEvidence) -> None:
+    """A key in the right format with the wrong value fails its part: one of six here."""
+    first = exam_evidence.questions[0]
+    wrong = NumberFinalKey(format=FinalFormat.NUMBER, value=-1)
+    parts = [
+        part.model_copy(
+            update={
+                "sub_parts": [
+                    s.model_copy(update={"final_key": wrong})
+                    if s.final_format == FinalFormat.NUMBER
+                    else s
+                    for s in part.sub_parts
+                ]
+            }
+        )
+        for part in first.parts
+    ]
+
+    scores = score_mock_exam(_with_question(exam_evidence, 0, parts=parts))
+
+    assert scores[MockExamMetric.SOLVER_VERIFIED_RATE] == pytest.approx(5 / 6)
 
 
 def test_missing_exam_scores_zero(exam_evidence: MockExamEvidence) -> None:

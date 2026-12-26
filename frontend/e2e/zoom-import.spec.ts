@@ -10,7 +10,7 @@ const ZOOM_ORIGIN = "https://hit-ac-il.zoom.us";
 const RECORDING_PAGE = `${ZOOM_ORIGIN}/rec/play/e2e-recording`;
 const FILE_ID = "e2e-file";
 const TOPIC = "EASS שיעור Zoom";
-const BOOKMARKLET = "שליחה ל-Kitzur Hub";
+const BOOKMARKLET = "שליחה ל-KitzurHub";
 const SCHEME = "javascript:";
 
 /** The play-info reply, with a signed video URL and user ids the bookmarklet must drop. */
@@ -143,7 +143,8 @@ test("the bookmarklet run outside Zoom explains where it works", async ({ page }
   await page.goto("/import/zoom");
   const code = await bookmarkletCode(page);
   const dialog = page.waitForEvent("dialog");
-  const run = page.addScriptTag({ content: code });
+  // The app's CSP blocks an injected script tag; evaluate runs the code as a bookmark does.
+  const run = page.evaluate(code);
   const shown = await dialog;
   expect(shown.message()).toContain("zoom.us");
   await shown.dismiss();

@@ -1,19 +1,19 @@
 /**
- * Course frame: the side column, the course's routed content and the course calendar rail.
+ * Course frame: the side column and the course's routed content.
  */
 import { useEffect } from "react";
 import { Outlet, useMatch } from "react-router";
 import { ApiError } from "../api/errors";
 import type { Course } from "../api/types";
-import { CalendarRail } from "../components/CalendarRail";
 import { ContentPanel } from "../components/ContentPanel";
 import { CourseBreadcrumb } from "../components/CourseBreadcrumb";
 import { CourseSidebar } from "../components/CourseSidebar";
+import { HomeFrame } from "../components/HomeFrame";
 import { QueryState } from "../components/QueryState";
 import { API_ERROR_KIND, ROUTE_PATTERNS, SKELETON_ROWS } from "../config/constants";
-import { useCalendar } from "../hooks/useCalendar";
 import { type CourseOutletContext, useCourseId } from "../hooks/useCourseRoute";
 import { useCourse, useCourses } from "../hooks/useCourses";
+import { useExamFocusMode } from "../hooks/useExamFocusMode";
 import { useLastCourse } from "../hooks/useLocalMemory";
 import { NotFoundPage } from "./NotFoundPage";
 
@@ -26,9 +26,9 @@ export function CourseLayout() {
   const courseId = useCourseId();
   if (courseId === null) {
     return (
-      <ContentPanel>
+      <HomeFrame>
         <NotFoundPage />
-      </ContentPanel>
+      </HomeFrame>
     );
   }
   // Keyed so a course switch starts fresh: no state (upload results, open dialogs) leaks across.
@@ -58,9 +58,9 @@ function LoadedCourse({ courseId }: { courseId: number }) {
   // instead of a retry button that can never succeed.
   if (course.error instanceof ApiError && course.error.kind === API_ERROR_KIND.NOT_FOUND) {
     return (
-      <ContentPanel>
+      <HomeFrame>
         <NotFoundPage />
-      </ContentPanel>
+      </HomeFrame>
     );
   }
   return (
@@ -73,25 +73,23 @@ function LoadedCourse({ courseId }: { courseId: number }) {
 }
 
 /**
- * Side column, the active course route (with a breadcrumb on every page but the desk) and the
- * course calendar.
+ * Side column and the active course route (with a breadcrumb on every page but the desk).
  *
  * @param props The loaded course.
  * @returns The frame.
  */
 function CourseFrame({ course }: { course: Course }) {
   const courses = useCourses();
-  const calendar = useCalendar(course.id);
   const onDesk = useMatch(ROUTE_PATTERNS.course) !== null;
+  const focus = useExamFocusMode(course.id);
   const context: CourseOutletContext = { course };
   return (
     <>
-      <CourseSidebar course={course} courses={courses.data ?? [course]} />
+      {!focus && <CourseSidebar course={course} courses={courses.data ?? [course]} />}
       <ContentPanel>
-        {!onDesk && <CourseBreadcrumb course={course} />}
+        {!onDesk && !focus && <CourseBreadcrumb course={course} />}
         <Outlet context={context} />
       </ContentPanel>
-      <CalendarRail calendar={calendar} />
     </>
   );
 }

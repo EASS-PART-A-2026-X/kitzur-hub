@@ -1,7 +1,7 @@
 /**
  * Cut a short, readable excerpt out of a lecture transcript around one block or one quote.
  */
-import type { Segment } from "../api/types";
+import type { Segment, SpeakerRole } from "../api/types";
 
 /** Longest context taken from a neighbouring block, so the excerpt stays a glance, not a page. */
 const BUFFER_MAX_CHARS = 160;
@@ -21,6 +21,8 @@ interface TranscriptSnippet {
   before: string | null;
   /** The highlighted words. */
   focus: string;
+  /** Who said the highlighted words; the context may be another voice. */
+  speaker: SpeakerRole;
   /** Muted context after the focus, or null when there is none. */
   after: string | null;
   /** When the block starts, in seconds. */
@@ -125,7 +127,7 @@ export function extractTranscriptSnippet(
   const sentences = sentencesOf(tidy(segment.text));
   const previous = segments[segmentIndex - 1];
   const next = segments[segmentIndex + 1];
-  const base = { startSec: segment.start_sec, segmentIndex };
+  const base = { startSec: segment.start_sec, segmentIndex, speaker: segment.speaker };
   const range = quote && tidy(quote) ? quoteRange(sentences, quote) : null;
   if (range) {
     const [first, last] = range;

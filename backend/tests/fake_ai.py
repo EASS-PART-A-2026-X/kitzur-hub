@@ -49,6 +49,11 @@ def streaming(stream: bytes) -> AIClient:
     return fake(lambda _req: httpx.Response(200, content=stream))
 
 
+def healthy(_request: httpx.Request) -> httpx.Response:
+    """Answer the AI health check; for tests where no job runs."""
+    return httpx.Response(200, json={"status": "ok"})
+
+
 def refused(request: httpx.Request) -> httpx.Response:
     """Behave like a stopped AI service."""
     raise httpx.ConnectError("connection refused", request=request)

@@ -1,11 +1,13 @@
 /**
- * Lecture data hooks: list, detail, import (file or link), rename and delete.
+ * Lecture data hooks: list, detail, rename and delete.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, postMultipart, request } from "../api/client";
+import { api, request } from "../api/client";
 import { queryKeys } from "../api/keys";
+import { lecturesQuery } from "../api/queries";
 import type { Lecture, LectureDetail, LectureUpdate } from "../api/types";
-import { HTTP_METHOD, LIST_PAGE_SIZE } from "../config/constants";
+import { HTTP_METHOD } from "../config/constants";
+import { forgetLectureInDrafts } from "./useAskDraft";
 import { useDropOnLeave } from "./useDropOnLeave";
 import { forgetOpenedLectures } from "./useLocalMemory";
 
@@ -16,15 +18,7 @@ import { forgetOpenedLectures } from "./useLocalMemory";
  * @returns The query for the lecture list.
  */
 export function useLectures(courseId: number) {
-  return useQuery({
-    queryKey: queryKeys.lectures.byCourse(courseId),
-    queryFn: (): Promise<Lecture[]> =>
-      request(HTTP_METHOD.GET, () =>
-        api.GET("/courses/{course_id}/lectures", {
-          params: { path: { course_id: courseId }, query: { limit: LIST_PAGE_SIZE } },
-        }),
-      ),
-  });
+  return useQuery(lecturesQuery(courseId));
 }
 
 /**
@@ -58,41 +52,6 @@ function useInvalidateLectures() {
 }
 
 /**
- * Import one transcript file into a course.
- *
- * @param courseId Target course.
- * @returns The mutation; call `mutateAsync(file)`.
- */
-export function useImportLecture(courseId: number) {
-  const invalidate = useInvalidateLectures();
-  return useMutation({
-    mutationFn: (file: File): Promise<Lecture> =>
-      postMultipart<Lecture>(`/courses/${courseId}/lectures/import`, { file }),
-    onSettled: invalidate,
-  });
-}
-
-/**
- * Import a lecture from a video link (YouTube captions) into a course.
- *
- * @param courseId Target course.
- * @returns The mutation; call `mutateAsync(url)`.
- */
-export function useImportLectureLink(courseId: number) {
-  const invalidate = useInvalidateLectures();
-  return useMutation({
-    mutationFn: (url: string): Promise<Lecture> =>
-      request(HTTP_METHOD.POST, () =>
-        api.POST("/courses/{course_id}/lectures/import-link", {
-          params: { path: { course_id: courseId } },
-          body: { url },
-        }),
-      ),
-    onSettled: invalidate,
-  });
-}
-
-/**
  * Rename or re-date a lecture.
  *
  * @param lectureId Lecture to update.
@@ -111,7 +70,7 @@ export function useUpdateLecture(lectureId: number) {
 
 /**
  * Delete a lecture, and drop what this device kept about it: the database may give its id to
- * the next lecture.
+ * the next lecture. Its practice questions go with it, and its tasks lose their lecture.
  *
  * @param lectureId Lecture to delete.
  * @returns The mutation; call `mutate()`.
@@ -127,6 +86,7 @@ export function useDeleteLecture(lectureId: number) {
       ),
     onSuccess: () => {
       forgetOpenedLectures([lectureId]);
+      forgetLectureInDrafts(lectureId);
       client.removeQueries({ queryKey: queryKeys.lectures.detail(lectureId) });
       dropOnLeave([
         queryKeys.lectures.detail(lectureId),
@@ -134,6 +94,11 @@ export function useDeleteLecture(lectureId: number) {
         queryKeys.jobs.analyzeLectures(),
       ]);
     },
-    onSettled: invalidate,
+    onSettled: () =>
+      Promise.all([
+        invalidate(),
+        client.invalidateQueries({ queryKey: queryKeys.practice.all }),
+        client.invalidateQueries({ queryKey: queryKeys.tasks.all }),
+      ]),
   });
 }

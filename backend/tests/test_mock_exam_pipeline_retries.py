@@ -3,24 +3,28 @@
 from typing import Any
 
 import httpx
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from kitzur_contracts.mock_exams import ExamWarningCode
 from sqlmodel import Session, col, select
 
+from app import messages
 from app.job_payloads import GenerateMockExamInput
 from app.models.exam_template import ExamTemplate
 from app.models.job import JobKind
 from app.models.mock_exam import MockExam, MockExamQuestion
 from app.pipelines.mock_exam.pipeline import generate_mock_exam
-from app.pipelines.registry import Context
+from app.pipelines.registry import Context, JobError
 from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.settings import QueueSettings
 from app.queue.transitions import complete
+from tests.app_helpers import engine_of
 from tests.conftest import FakeClock
 from tests.fake_ai import fake, ndjson, use_ai
 from tests.mock_exam_helpers import (
     SOLVED,
+    SPEC,
     STARTED,
     ExamAI,
     drafts,
@@ -31,7 +35,6 @@ from tests.mock_exam_helpers import (
     solved,
 )
 from tests.queue_helpers import job_events
-from tests.test_search import engine_of
 
 GENERATE = "/exams/generate-question"
 TIMEOUT_SECONDS = 300
@@ -155,6 +158,29 @@ def test_custom_title_then_numbered_default(client: TestClient, course_id: int) 
 
     titles = [exam["title"] for exam in client.get(f"/courses/{course_id}/mock-exams").json()]
     assert titles == ["מבחן לדוגמה #2", "Practice run"]
+
+
+def test_template_unconfirmed_while_queued_fails_the_job(
+    client: TestClient, course_id: int
+) -> None:
+    """An edit after the enqueue leaves nothing reviewed to generate from: no AI call, no exam."""
+    lecture_id = setup_course(client, course_id)
+    engine, clock, settings = engine_of(client), FakeClock(), QueueSettings()
+    request = JobRequest(JobKind.GENERATE_MOCK_EXAM, GenerateMockExamInput(), course_id, True)
+    enqueue(engine, request, settings, clock)
+    unconfirmed = {"spec": SPEC, "confirm": False}
+    assert client.put(f"/courses/{course_id}/exam-template", json=unconfirmed).status_code == 200
+    lease = claim(engine, "w1", settings, clock)
+    assert lease is not None
+    ai = happy_ai(lecture_id)
+
+    with pytest.raises(JobError, match=messages.MOCK_EXAM_NEEDS_TEMPLATE) as failed:
+        generate_mock_exam(
+            Context(engine, lease, lambda: fake(ai), settings, clock, TIMEOUT_SECONDS)
+        )
+
+    assert not failed.value.retryable
+    assert ai.calls == []
 
 
 def test_template_deleted_mid_generation_saves_without_it(

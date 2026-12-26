@@ -1,53 +1,90 @@
 /**
- * A submitted mock exam: the score, the topics, and every question with its revealed keys.
+ * A submitted mock exam: interim or final score, "what to study next" gaps, topic breakdown,
+ * and collapsible question results (open for questions needing self-grading, collapsed when done).
  */
 import { Stack, Title } from "@mantine/core";
-import { useEffect } from "react";
+import { type Ref, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import type { MockExamAttemptDetail } from "../../api/types";
+import type { MockExamAttemptDetail, MockExamQuestion } from "../../api/types";
 import { ROUTES } from "../../config/constants";
 import { clearExamDraft } from "../../lib/examDraft";
+import { questionNeedsGrading } from "../../lib/examOpenPoints";
 import { dirOf } from "../../lib/text";
 import { ExamQuestionResult } from "./ExamQuestionResult";
 import { ExamScoreHero } from "./ExamScoreHero";
+import { ExamStudyNext } from "./ExamStudyNext";
 import { ExamTopicBreakdown } from "./ExamTopicBreakdown";
 
 interface ExamResultsProps {
   attempt: MockExamAttemptDetail;
   courseId: number;
+  /** The title, focused when the exam was just submitted. */
+  titleRef?: Ref<HTMLHeadingElement>;
 }
 
 /**
- * The results page body. Rubric ticks regrade on the server, and the returned attempt
- * replaces this one, so the score and topics follow every tick.
+ * The results page body. Questions needing self-grading start open and finished ones start
+ * collapsed; rubric ticks regrade on the server so the score and study-next gaps update live.
  *
  * @param props The submitted attempt and its course.
  * @returns The results.
  */
-export function ExamResults({ attempt, courseId }: ExamResultsProps) {
+export function ExamResults({ attempt, courseId, titleRef }: ExamResultsProps) {
   const { t } = useTranslation();
   const { exam } = attempt;
+  /** Whether self-grading can still change a question's points. */
+  const needsGrading = (question: MockExamQuestion) =>
+    questionNeedsGrading(
+      question,
+      attempt.question_results.find((item) => item.question_id === question.id),
+    );
+  const [openIds, setOpenIds] = useState<Set<number>>(
+    () => new Set(exam.questions.filter(needsGrading).map((question) => question.id)),
+  );
 
   // Drop any leftover draft from another tab once the submitted attempt renders.
   useEffect(() => clearExamDraft(attempt.id), [attempt.id]);
 
+  /** Toggle one question's expanded state. */
+  const toggleQuestion = (questionId: number) =>
+    setOpenIds((current) => {
+      const next = new Set(current);
+      if (next.has(questionId)) next.delete(questionId);
+      else next.add(questionId);
+      return next;
+    });
+
+  /** Collapse one question after the student finishes grading it. */
+  const collapseQuestion = (questionId: number) =>
+    setOpenIds((current) => {
+      if (!current.has(questionId)) return current;
+      const next = new Set(current);
+      next.delete(questionId);
+      return next;
+    });
+
   return (
     <Stack gap="lg">
-      <Link className="kh-text-action" to={ROUTES.section(courseId, "exams")}>
+      <Link className="kh-text-action kh-self-start" to={ROUTES.section(courseId, "exams")}>
         {t("exams.mock.results.back")}
       </Link>
-      <Title order={1} size="h2" dir={dirOf(exam.title)}>
+      <Title ref={titleRef} tabIndex={-1} order={1} size="h2" dir={dirOf(exam.title)}>
         {exam.title}
       </Title>
       <ExamScoreHero attempt={attempt} />
-      <ExamTopicBreakdown topics={attempt.topic_scores} />
+      <ExamStudyNext attempt={attempt} courseId={courseId} />
+      <ExamTopicBreakdown attempt={attempt} />
       {exam.questions.map((question) => (
         <ExamQuestionResult
           key={question.id}
           attempt={attempt}
           question={question}
           courseId={courseId}
+          expanded={openIds.has(question.id)}
+          needsGrading={needsGrading(question)}
+          onToggle={() => toggleQuestion(question.id)}
+          onFinishGrading={() => collapseQuestion(question.id)}
         />
       ))}
     </Stack>

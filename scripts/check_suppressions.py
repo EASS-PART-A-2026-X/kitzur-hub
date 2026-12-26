@@ -1,7 +1,7 @@
 """Fail when a lint suppression has no reason, or when suppressions grow past the budget.
 
-Covers ``# noqa``, ``# type: ignore``, ``# pyright: ignore``, ``# standards: allow``,
-``biome-ignore`` and ``@ts-expect-error`` / ``@ts-ignore`` / ``@ts-nocheck`` in tracked files.
+Covers ``# noqa`` (also file-level ``# ruff: noqa``), ``# type: ignore``, ``# pyright: ignore``,
+``# standards: allow``, ``biome-ignore``, ``@ts-expect-error`` / ``@ts-ignore`` / ``@ts-nocheck``.
 
 - Every suppression names its rule and gives a reason of at least ``MIN_REASON_WORDS`` words:
   ``# noqa: TID251 - SQLAlchemy calls this with raw JSON`` or
@@ -13,14 +13,15 @@ Run: ``python3 scripts/check_suppressions.py``.
 """
 
 import re
-import subprocess
 import sys
 from pathlib import Path
+
+from repo_files import repo_files
 
 ROOT = Path(__file__).resolve().parent.parent
 # Current count. Lower it when a suppression is removed; raise it only with owner approval. R5:
 # the owner approved the two `as T` casts at the API trust boundary and the contracts opt-out.
-BUDGET = 10
+BUDGET = 5
 MIN_REASON_WORDS = 3
 SCANNED_SUFFIXES = (".py", ".ts", ".tsx", ".js", ".mjs", ".css")
 # These files quote the markers on purpose.
@@ -34,29 +35,17 @@ SELF = frozenset(
 )
 # One pattern per marker. Group "rule" is the rule list, group "reason" the free text after it.
 PATTERNS = (
-    re.compile(r"#\s*noqa(?::\s*(?P<rule>[A-Z]+[0-9]+(?:[, ]+[A-Z]+[0-9]+)*))?(?P<reason>.*)"),
+    # "ruff: noqa" and "flake8: noqa" switch rules off for a whole file.
+    re.compile(
+        r"#\s*(?:(?:ruff|flake8):\s*)?(?i:noqa)"
+        r"(?::\s*(?P<rule>[A-Z]+[0-9]+(?:[, ]+[A-Z]+[0-9]+)*))?(?P<reason>.*)"
+    ),
     re.compile(r"#\s*(?:type|pyright):\s*ignore(?P<rule>\[[^\]]*\])?(?P<reason>.*)"),
     re.compile(r"#\s*standards: allow (?P<rule>[a-z-]+)(?P<reason>.*)"),
     re.compile(r"biome-ignore(?:-all|-start|-end)?\s+(?P<rule>\S+?)(?::(?P<reason>.*))?$"),
     re.compile(r"@ts-(?:expect-error|ignore|nocheck)(?P<rule>)(?P<reason>.*)"),
 )
 REASON_PREFIX = re.compile(r"^[\s:\-]*")
-
-
-def tracked_files() -> list[str]:
-    """List tracked and untracked (not ignored) files, relative to the repository root.
-
-    Returns:
-        Relative paths.
-    """
-    out = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
-        capture_output=True,
-        text=True,
-        check=True,
-        cwd=ROOT,
-    ).stdout
-    return [line for line in out.splitlines() if line.endswith(SCANNED_SUFFIXES)]
 
 
 def problems_in_line(line: str) -> tuple[bool, str | None]:
@@ -92,8 +81,8 @@ def main(paths: list[str] | None = None) -> int:
     """
     count = 0
     failed = False
-    for rel in paths if paths is not None else tracked_files():
-        if rel in SELF:
+    for rel in paths if paths is not None else repo_files(ROOT):
+        if rel in SELF or not rel.endswith(SCANNED_SUFFIXES):
             continue
         path = ROOT / rel
         if not path.is_file():

@@ -7,6 +7,7 @@ from datetime import datetime
 from sqlalchemy import ColumnElement, Engine, not_, or_, update
 from sqlmodel import Session, col, select
 
+from app import messages
 from app.events import (
     FailureReason,
     LeaseExpired,
@@ -14,8 +15,6 @@ from app.events import (
 from app.models.job import Job, JobKind, JobStatus
 from app.queue.settings import Clock, QueueSettings
 from app.queue.transitions import Failure, append_events, failure_transition
-
-LEASE_EXPIRED = "Job lease expired"
 
 
 def _running_jobs(
@@ -70,7 +69,11 @@ def _sweep_candidates(
             continue
         values, follow_up = failure_transition(
             attempt,
-            Failure(FailureReason.LEASE_EXPIRED, LEASE_EXPIRED, policy.retry_safe(kind)),
+            Failure(
+                FailureReason.LEASE_EXPIRED,
+                messages.JOB_LEASE_EXPIRED,
+                policy.retry_safe(kind),
+            ),
             settings,
             now,
             delay_seconds=delay_seconds,

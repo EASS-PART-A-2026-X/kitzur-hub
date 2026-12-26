@@ -4,6 +4,7 @@ import json
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
@@ -27,10 +28,12 @@ from app.models.job import JobKind
 from app.models.lecture import Segment
 from app.models.lecture_analysis import LectureSummary
 from app.pipelines.lecture_analysis.summary import SUMMARY_PARALLEL_CALLS, place_sections
-from app.pipelines.parallel import run_all
+from app.pipelines.parallel import run_all, start
 from app.pipelines.registry import Context
 from app.queue.enqueue import JobRequest, claim, enqueue
+from app.queue.errors import LeaseLost
 from app.queue.settings import QueueSettings
+from tests.app_helpers import engine_of
 from tests.conftest import FakeClock
 from tests.fake_ai import fake, ndjson
 from tests.lecture_analysis_helpers import (
@@ -47,9 +50,8 @@ from tests.lecture_analysis_helpers import (
     wait_for_threads,
 )
 from tests.queue_helpers import job_events
-from tests.test_search import engine_of
 
-# Two 1900-character segments fill most of one summary chunk's 18,000-character budget.
+# Nine 1900-character segments fill a summary chunk, so twenty make three chunks.
 LONG_TEXT_CHARS = 1900
 LONG_SEGMENTS = 20
 # Enough long segments for more chunks than run at once.
@@ -58,8 +60,6 @@ MANY_SEGMENTS = 50
 HOLD_SECONDS = 0.05
 # How long a fake call waits for another call before giving up.
 WAIT_SECONDS = 2.0
-# Nine long segments fill a chunk, so 120 need more chunks than SUMMARY_CHUNK_MAX (12) allows.
-TOO_MANY_SEGMENTS = 120
 # How long the first chunk calls hold their slots while the radar call fails beside them.
 SLOW_CHUNK_SECONDS = 0.3
 EVENTS_PER_THREAD = 10
@@ -133,6 +133,16 @@ def test_run_all_reraises_first_error_and_skips_pending() -> None:
     with pytest.raises(ValueError):
         run_all([fails, *(later(n) for n in range(5))], workers=1)
     assert started == []
+
+
+def test_a_pool_that_is_stopping_gives_the_job_up(caplog: pytest.LogCaptureFixture) -> None:
+    """A call refused at shutdown ends like a lost lease, and the log says why."""
+    pool = ThreadPoolExecutor(max_workers=1)
+    pool.shutdown()
+
+    with pytest.raises(LeaseLost):
+        start(pool, lambda: 1)
+    assert "pool refused a call" in caplog.text
 
 
 def test_context_event_is_thread_safe(client: TestClient, course_id: int) -> None:
@@ -284,18 +294,6 @@ def test_each_chunk_keeps_its_share_of_sections_in_time_order(
     assert len(starts) == SUMMARY_SECTIONS_MAX
     assert starts == sorted(starts)
     assert saved.sections[-1].segment_index == last_of_chunk[18]
-
-
-def test_a_too_long_lecture_fails_before_any_ai_call(client: TestClient, course_id: int) -> None:
-    """The chunk count is checked before the radar and tasks calls start, so nothing is paid."""
-    engine = engine_of(client)
-    lecture_id = add_transcript(engine, course_id, [*TRANSCRIPT, *_long_rows(TOO_MANY_SEGMENTS)])
-    ai = LectureAI([radar(HITS)], [], [])
-
-    job = analyze(client, lecture_id, ai)
-
-    assert job["status"] == "failed"
-    assert ai.calls == []
 
 
 def test_a_radar_failure_skips_the_chunks_not_yet_started(

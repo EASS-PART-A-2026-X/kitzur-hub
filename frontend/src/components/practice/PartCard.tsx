@@ -9,6 +9,7 @@ import type { GradingProblem, PartResult, PracticePart } from "../../api/types";
 import { formatPoints } from "../../lib/format";
 import { EMPTY_DRAFT, type PartDraft } from "../../lib/practice";
 import { dirOf } from "../../lib/text";
+import { FormulaText } from "../FormulaText";
 import { ChoiceInput } from "./ChoiceInput";
 import { FinalInput } from "./FinalInput";
 import { PartRewatch } from "./PartRewatch";
@@ -129,7 +130,7 @@ function PartOutcome({ result }: { result: PartResult }) {
       </Text>
       {result.explanation && (
         <Text className="kh-answer" dir={dirOf(result.explanation)}>
-          {result.explanation}
+          <FormulaText>{result.explanation}</FormulaText>
         </Text>
       )}
     </>
@@ -153,7 +154,7 @@ export function PartCard(props: PartCardProps) {
         <span className="kh-part-label">{part.label}</span>
         {part.prompt && (
           <Text fw={500} dir={dirOf(part.prompt)} className="kh-part-prompt">
-            {part.prompt}
+            <FormulaText>{part.prompt}</FormulaText>
           </Text>
         )}
         <span className="kh-figures kh-muted">

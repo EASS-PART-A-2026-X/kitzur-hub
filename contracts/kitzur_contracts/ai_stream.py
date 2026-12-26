@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from kitzur_contracts.enums import FailureCode, SpeakerRole
 from kitzur_contracts.limits import (
@@ -13,14 +13,13 @@ from kitzur_contracts.limits import (
     SEGMENT_TEXT_MAX,
     SEGMENT_TIME_MAX,
 )
-
-DUPLICATE_SEGMENT_REFS = "Segment refs must be unique"
+from kitzur_contracts.stimuli import FORBID, require_unique
 
 
 class GeneralAnswerRequest(BaseModel):
     """A student question the lectures did not answer."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = FORBID
 
     question: str = Field(min_length=1, max_length=QUESTION_MAX)
 
@@ -28,7 +27,7 @@ class GeneralAnswerRequest(BaseModel):
 class LectureSegmentInput(BaseModel):
     """One retrieved lecture excerpt, labelled with a short opaque ref such as ``S1``."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = FORBID
 
     ref: str = Field(min_length=1, max_length=SEGMENT_REF_MAX)
     time: str = Field(min_length=1, max_length=SEGMENT_TIME_MAX)
@@ -39,7 +38,7 @@ class LectureSegmentInput(BaseModel):
 class LectureAnswerRequest(BaseModel):
     """A student question plus the lecture excerpts the answer may cite."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = FORBID
 
     question: str = Field(min_length=1, max_length=QUESTION_MAX)
     segments: list[LectureSegmentInput] = Field(min_length=1, max_length=MAX_SEGMENTS)
@@ -54,17 +53,14 @@ class LectureAnswerRequest(BaseModel):
         Raises:
             ValueError: Two segments share a ref.
         """
-        refs = [segment.ref for segment in self.segments]
-        if len(refs) != len(set(refs)):
-            # standards: allow inline-message - contracts has no messages module (owner)
-            raise ValueError(DUPLICATE_SEGMENT_REFS)
+        require_unique((segment.ref for segment in self.segments), "Segment ref")
         return self
 
 
 class Citation(BaseModel):
     """A short verbatim quote from one provided excerpt."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = FORBID
 
     segment_ref: str = Field(min_length=1, max_length=SEGMENT_REF_MAX)
     quote: str = Field(min_length=1, max_length=QUOTE_MAX)
@@ -78,7 +74,7 @@ class CitationOutput(BaseModel):
     keeps a verbatim prefix that is still grounded.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = FORBID
 
     segment_ref: str = Field(min_length=1, max_length=SEGMENT_REF_MAX)
     quote: str = Field(min_length=1)
@@ -87,7 +83,7 @@ class CitationOutput(BaseModel):
 class LectureAnswerOutput(BaseModel):
     """The structured output the lecture agent must produce."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = FORBID
 
     supported: bool
     answer: str | None = None

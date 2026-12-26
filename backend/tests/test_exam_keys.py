@@ -109,10 +109,6 @@ def test_solve_part_every_kind(
                 "edges": weighted_edges(("A", "B", 1), ("A", "C", 1), ("B", "C", 2), ("C", "D", 4)),
             },
         ),
-        (
-            SolverKind.HUFFMAN_AVG_BITS,
-            {**HUFFMAN, "symbols": [{"symbol": s, "frequency": 1} for s in "abc"]},
-        ),
     ],
 )
 def test_solve_part_rejects_ties(kind: SolverKind, bundle: dict[str, Any]) -> None:
@@ -126,6 +122,14 @@ def test_knapsack_value_accepts_a_tie_between_sets() -> None:
     assert _solve(SolverKind.KNAPSACK_01_VALUE, KNAPSACK_TIE) == _key(
         {"format": "number", "value": 1}
     )
+
+
+@pytest.mark.parametrize("tie_rule", ["lexicographic", "oldest_first"])
+def test_huffman_average_accepts_a_tie_between_trees(tie_rule: str) -> None:
+    """Every optimal tree has the same average length, so a tie does not refuse the part."""
+    symbols = [{"symbol": s, "frequency": f} for s, f in zip("abcd", (5, 5, 10, 20), strict=True)]
+    bundle = {**HUFFMAN, "symbols": symbols, "tie_rule": tie_rule}
+    assert _solve(SolverKind.HUFFMAN_AVG_BITS, bundle) == _key(_n(1.75, tolerance=0.01))
 
 
 def test_threshold_rejects_a_bridge() -> None:

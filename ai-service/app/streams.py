@@ -1,6 +1,5 @@
 """Agent runs as NDJSON event streams, one function per endpoint."""
 
-import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextvars import ContextVar
@@ -33,12 +32,11 @@ from app.agents.general import GENERAL_PLAN, general_agent
 from app.agents.lecture import LECTURE_PLAN, LECTURE_RETRIES, LectureAgentDeps, lecture_agent
 from app.agents.template import TEMPLATE_PLAN, TEMPLATE_RETRIES, template_agent
 from app.exam_prompts import generate_prompt, solve_prompt
-from app.mode import PlannedAgent, is_offline
+from app.mode import PlannedAgent
 from app.offline_exam_drafts import GENERATE_REQUEST, SOLVE_REQUEST
 from app.prompts import lecture_prompt, template_prompt
 from app.recorded import RUN_REQUEST
 from app.run_events import ProgressThrottle, RetryLog, checked_run_events, line
-from app.settings import MS_PER_SECOND, get_settings
 
 NDJSON = "application/x-ndjson"
 
@@ -57,19 +55,14 @@ async def general_answer_events(question: str) -> AsyncIterator[str]:
     Yields:
         NDJSON lines: ``started``, zero or more ``progress``, then ``result`` or ``error``.
     """
-    settings = get_settings()
-    yield line(Started(model=GENERAL_PLAN.model_name()))
+    resolved = GENERAL_PLAN.resolve()
+    yield line(Started(model=resolved.name))
     progress = ProgressThrottle()
-    delay_ms = settings.offline_stream_delay_ms if is_offline(settings) else 0
     try:
         async with general_agent.run_stream(
-            question, model=GENERAL_PLAN.model(), model_settings=GENERAL_PLAN.model_settings()
+            question, model=resolved.model, model_settings=resolved.settings
         ) as run:
-            first = True
             async for delta in run.stream_text(delta=True):
-                if not first and delay_ms > 0:
-                    await asyncio.sleep(delay_ms / MS_PER_SECOND)
-                first = False
                 if progress_line := progress.add(len(delta)):
                     yield progress_line
             answer = await run.get_output()

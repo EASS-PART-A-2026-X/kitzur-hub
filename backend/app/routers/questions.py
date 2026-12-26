@@ -12,13 +12,22 @@ from sqlalchemy.sql.elements import Label
 from sqlmodel import Session, col, select
 
 from app import messages
-from app.deps import PAGE_SIZE_DEFAULT, ItemId, Limit, Offset, RequireAI, SessionDep, get_or_404
+from app.deps import (
+    PAGE_SIZE_DEFAULT,
+    ItemId,
+    ItemIdQuery,
+    Limit,
+    Offset,
+    SessionDep,
+    get_or_404,
+    lecture_in_course,
+)
 from app.job_payloads import GeneratePracticeInput, GeneratePracticeJobPublic
+from app.job_submit import JOB_RESPONSES, SubmitJob
 from app.models.attempt import Attempt
 from app.models.common import saved_id
 from app.models.course import Course
 from app.models.job import JobKind
-from app.models.lecture import Lecture
 from app.models.question import (
     GeneratePracticeCreate,
     PracticeSummary,
@@ -29,17 +38,18 @@ from app.models.question import (
     to_detail,
     to_public,
 )
-from app.question_build import build_question, check_lecture, detach_dependents
-from app.queue.enqueue import JobRequest, enqueue
-from app.queue.throttle import RateLimitBody
-from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
+from app.question_build import build_question, detach_dependents
+from app.queue.enqueue import JobRequest
 
 router = APIRouter(tags=["questions"])
 
 # A practice round stays short enough to finish in one sitting.
 PRACTICE_COUNT_MAX = 50
 PRACTICE_COUNT_DEFAULT = 10
+# Accuracy is a ratio from 0 to 1, so three decimals keep a tenth of a percent.
+ACCURACY_DECIMALS = 3
 PracticeCount = Annotated[int, Query(ge=1, le=PRACTICE_COUNT_MAX)]
+PracticeQuestionIds = Annotated[list[ItemId] | None, Query(max_length=PRACTICE_COUNT_MAX)]
 
 
 def attempt_count_column() -> Label[int]:
@@ -101,7 +111,7 @@ def create_question(course_id: ItemId, body: QuestionCreate, session: SessionDep
 def list_questions(
     course_id: ItemId,
     session: SessionDep,
-    lecture_id: int | None = None,
+    lecture_id: ItemIdQuery = None,
     answer_type: AnswerType | None = None,
     limit: Limit = PAGE_SIZE_DEFAULT,
     offset: Offset = 0,
@@ -120,21 +130,28 @@ def practice_session(
     course_id: ItemId,
     session: SessionDep,
     count: PracticeCount = PRACTICE_COUNT_DEFAULT,
-    lecture_id: int | None = None,
+    lecture_id: ItemIdQuery = None,
     answer_type: AnswerType | None = None,
+    question_id: PracticeQuestionIds = None,
 ) -> list[QuestionPublic]:
     """Pick questions for a practice session, least practiced first, keys stripped.
+
+    ``question_id`` (repeatable) limits the pick to those questions of the course, so a finished
+    generation can open exactly the questions it wrote; ids that no longer exist are left out.
 
     Developer note: ordering by attempt count and then random() means a new
     session covers unseen questions before repeating any, while ties are
     shuffled so two sessions do not look identical.
     """
     get_or_404(session, Course, course_id)
-    check_lecture(session, course_id, lecture_id)
+    if lecture_id is not None:
+        lecture_in_course(session, course_id, lecture_id)
     attempts = attempt_count_column()
     query = select(Question, attempts).where(Question.course_id == course_id)
     if lecture_id is not None:
         query = query.where(Question.lecture_id == lecture_id)
+    if question_id is not None:
+        query = query.where(col(Question.id).in_(question_id))
     rows = filtered(session.exec(query.order_by(attempts, func.random())), answer_type)[:count]
     shared = stimuli_of(session, [q for q, _ in rows])
     return [to_public(q, n, shared.get(q.shared_stimulus_from_id or 0, [])) for q, n in rows]
@@ -148,19 +165,14 @@ def practice_session(
         http_status.HTTP_404_NOT_FOUND: {},
         http_status.HTTP_409_CONFLICT: {},
         http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
-        http_status.HTTP_429_TOO_MANY_REQUESTS: {"model": RateLimitBody},
-        http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
+        **JOB_RESPONSES,
     },
 )
 def generate_practice(
     course_id: ItemId,
     body: GeneratePracticeCreate,
     session: SessionDep,
-    require_ai: RequireAI,
-    engine: EngineDep,
-    queue_settings: QueueSettingsDep,
-    clock: ClockDep,
-    workers: WorkersDep,
+    submit_job: SubmitJob,
 ) -> GeneratePracticeJobPublic:
     """Enqueue a job that writes new practice questions from a lecture of the course.
 
@@ -173,32 +185,20 @@ def generate_practice(
     """
     get_or_404(session, Course, course_id)
     if body.lecture_id is not None:
-        lecture = session.get(Lecture, body.lecture_id)
-        if lecture is None or lecture.course_id != course_id:
-            raise HTTPException(
-                http_status.HTTP_404_NOT_FOUND,
-                messages.LECTURE_NOT_IN_COURSE.format(
-                    lecture_id=body.lecture_id, course_id=course_id
-                ),
-            )
+        lecture = lecture_in_course(session, course_id, body.lecture_id)
         if not lecture.segments:
             raise HTTPException(
                 http_status.HTTP_422_UNPROCESSABLE_CONTENT,
                 messages.LECTURE_NO_SEGMENTS.format(lecture_id=body.lecture_id),
             )
-    require_ai()
-    job = enqueue(
-        engine,
+    job = submit_job(
         JobRequest(
             JobKind.GENERATE_PRACTICE,
             GeneratePracticeInput.model_validate(body.model_dump()),
             course_id=course_id,
             one_per_course=True,
-        ),
-        queue_settings,
-        clock,
+        )
     )
-    workers.wake()
     return GeneratePracticeJobPublic.model_validate(job, from_attributes=True)
 
 
@@ -223,7 +223,7 @@ def practice_summary(course_id: ItemId, session: SessionDep) -> PracticeSummary:
         attempted_questions=attempted,
         attempts=attempts,
         correct_attempts=correct,
-        accuracy=round(correct / attempts, 3) if attempts else None,
+        accuracy=round(correct / attempts, ACCURACY_DECIMALS) if attempts else None,
     )
 
 

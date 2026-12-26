@@ -7,7 +7,9 @@ import { useTranslation } from "react-i18next";
 import type { LectureSummary } from "../../api/types";
 import { useActiveSection } from "../../hooks/useActiveSection";
 import { sectionKey } from "../../lib/lectureAnalysis";
+import { keyed } from "../../lib/listKeys";
 import { dirOf } from "../../lib/text";
+import { FormulaText } from "../FormulaText";
 import { SummaryAdminBox } from "./summary/SummaryAdminBox";
 import { SummaryClassQa } from "./summary/SummaryClassQa";
 import { SummaryGlossary } from "./summary/SummaryGlossary";
@@ -42,13 +44,13 @@ export function LectureSummaryView({ summary, onJump }: LectureSummaryViewProps)
           <SummaryAdminBox items={summary.admin} />
           <SummaryPanel title={t("lectureAnalysis.overview")}>
             <p className="kh-la-overview" dir={dirOf(summary.overview)}>
-              {summary.overview}
+              <FormulaText>{summary.overview}</FormulaText>
             </p>
           </SummaryPanel>
           <ol className="kh-sum-cards" aria-label={t("lectureAnalysis.topics")}>
-            {sections.map((section, index) => (
+            {keyed(sections, sectionKey).map(({ key, item: section }, index) => (
               <SummarySectionCard
-                key={sectionKey(section)}
+                key={key}
                 ref={spy.register(index)}
                 section={section}
                 number={index + 1}

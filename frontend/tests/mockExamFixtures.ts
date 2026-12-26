@@ -117,7 +117,7 @@ export const EXAM_Q2: MockExamQuestion = {
       id: "q2c",
       label: "ג",
       prompt: "הוכיחו נכונות נוסחת הנסיגה.",
-      points: 30,
+      points: 25,
       answer_type: "rubric",
     },
   ],
@@ -177,6 +177,7 @@ export function inProgressAttempt(
     earned_points: null,
     capped_points: null,
     max_points: 100,
+    fully_graded: false,
     exam: MOCK_EXAM_PUBLIC,
     answers: {},
     question_results: [],
@@ -203,6 +204,7 @@ export function submittedAttempt(
     earned_points: 80,
     capped_points: 80,
     max_points: 100,
+    fully_graded: false,
     exam: MOCK_EXAM_PUBLIC,
     answers: {
       101: [
@@ -283,11 +285,11 @@ export function submittedAttempt(
             counted: true,
             correct: false,
             earned: 0,
-            points: 30,
+            points: 25,
             model_solution: "אינדוקציה על מספר הפריטים.",
             rubric: [
               { id: "r1", text: "הגדרת תת-בעיה מדויקת", points: 15 },
-              { id: "r2", text: "הוכחת צעד האינדוקציה", points: 15 },
+              { id: "r2", text: "הוכחת צעד האינדוקציה", points: 10 },
             ],
             ticked: [],
           },
@@ -311,6 +313,7 @@ export const SUBMITTED_ATTEMPT_SUMMARY: MockExamAttemptSummary = {
   earned_points: 88,
   capped_points: 88,
   max_points: 100,
+  fully_graded: true,
 };
 
 export const SAVED_PRACTICE_QUESTION: PracticeQuestion = {

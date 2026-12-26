@@ -2,7 +2,9 @@
  * The lecture's logistics (dates, submissions, what comes next) in one warm box above the topics.
  */
 import { useTranslation } from "react-i18next";
+import { keyed } from "../../../lib/listKeys";
 import { dirOf } from "../../../lib/text";
+import { FormulaText } from "../../FormulaText";
 import { SummaryPanel } from "./SummaryPanel";
 
 /**
@@ -17,9 +19,9 @@ export function SummaryAdminBox({ items }: { items: string[] }) {
   return (
     <SummaryPanel title={t("lectureAnalysis.admin")} className="kh-sum-admin">
       <ul className="kh-sum-bullets">
-        {items.map((item) => (
-          <li key={item} dir={dirOf(item)}>
-            {item}
+        {keyed(items, (item) => item).map(({ key, item }) => (
+          <li key={key} dir={dirOf(item)}>
+            <FormulaText>{item}</FormulaText>
           </li>
         ))}
       </ul>

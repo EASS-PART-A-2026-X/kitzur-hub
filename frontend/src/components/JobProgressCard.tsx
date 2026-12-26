@@ -1,12 +1,12 @@
 /**
  * Live progress of any background job, built only from measured job events.
  */
-import { Group, Stack, Text } from "@mantine/core";
+import { Stack, Text } from "@mantine/core";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { JOB_EVENT_TYPE } from "../api/generated";
 import type { JobProgress, JobStep } from "../hooks/useJobEvents";
-import { BRAND_LOADER_SIZE, BrandLoader } from "./BrandLoader";
+import { JobProgressHeader } from "./JobProgressHeader";
 
 /** Translation function. */
 type Translate = TFunction<"translation", undefined>;
@@ -104,20 +104,7 @@ export function JobProgressCard({ progress, title, wordStep = stepText }: JobPro
   return (
     <section className="kh-answer" aria-live="polite" data-testid="job-progress">
       <Stack gap="xs">
-        <Group gap="xs">
-          <BrandLoader size={BRAND_LOADER_SIZE.SM} />
-          <Text fw={500}>{title}</Text>
-          {progress.attempt > 1 && (
-            <Text size="sm" className="kh-muted">
-              {t("jobs.progress.attempt", { attempt: progress.attempt })}
-            </Text>
-          )}
-        </Group>
-        {progress.attempt > 1 && (
-          <Text size="sm" className="kh-error">
-            {t("jobs.progress.retryNote")}
-          </Text>
-        )}
+        <JobProgressHeader title={title} attempt={progress.attempt} />
         <Stack gap={4} component="ol" m={0} ps="md">
           {progress.steps.map((step, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: steps only grow within an attempt, so a position never changes meaning

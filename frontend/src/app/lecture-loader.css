@@ -65,7 +65,7 @@
 }
 
 .kh-lane-state {
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-loader-font);
   color: var(--kh-muted);
 }
 

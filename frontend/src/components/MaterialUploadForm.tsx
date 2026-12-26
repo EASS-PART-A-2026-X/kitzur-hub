@@ -34,6 +34,8 @@ interface MaterialUploadFormProps {
   onUpload: (uploads: MaterialUpload[]) => void;
   /** Files the drop zone refused for their size. */
   onTooLarge: (names: string[]) => void;
+  /** Files the drop zone refused for an unsupported extension. */
+  onUnsupported: (names: string[]) => void;
 }
 
 /**
@@ -45,7 +47,11 @@ interface MaterialUploadFormProps {
  * @param props The upload and size rejection handlers.
  * @returns The stepped form.
  */
-export function MaterialUploadForm({ onUpload, onTooLarge }: MaterialUploadFormProps) {
+export function MaterialUploadForm({
+  onUpload,
+  onTooLarge,
+  onUnsupported,
+}: MaterialUploadFormProps) {
   const { t } = useTranslation();
   const [held, setHeld] = useState<HeldFile[]>([]);
   const [kind, setKind] = useState<MaterialKind | null>(null);
@@ -81,10 +87,12 @@ export function MaterialUploadForm({ onUpload, onTooLarge }: MaterialUploadFormP
         large
         title={t("materials.dropTitle")}
         hint={t("materials.dropHint", { formats: MATERIAL_EXTENSIONS.join(" ") })}
+        extensions={MATERIAL_EXTENSIONS}
         onFiles={(files) =>
           setHeld((current) => [...current, ...files.map((file) => ({ key: nextHeldKey++, file }))])
         }
         onTooLarge={onTooLarge}
+        onUnsupported={onUnsupported}
       />
 
       {held.length > 0 && (

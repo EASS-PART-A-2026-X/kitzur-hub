@@ -9,20 +9,24 @@ Each resource follows the same pattern:
 """
 
 from datetime import UTC, datetime
-from typing import ClassVar, Self
+from typing import Annotated, ClassVar, Self
 
-from pydantic import JsonValue, TypeAdapter, model_validator
+from pydantic import Field, JsonValue, TypeAdapter, model_validator
 from sqlalchemy import JSON, DateTime, Dialect, TypeDecorator
 from sqlmodel import SQLModel
 from sqlmodel._compat import SQLModelConfig
 
 from app import messages
+from app.settings import SQLITE_INT_MAX
 
 # A JSON object as stored in a JSON column: typed values, never ``Any``.
 type JsonObject = dict[str, JsonValue]
 
 # SQLModel types model_config as SQLModelConfig, which a plain pydantic ConfigDict does not satisfy.
 STRICT = SQLModelConfig(extra="forbid", str_strip_whitespace=True)
+
+# A row id in a request body.
+RowId = Annotated[int, Field(ge=1, le=SQLITE_INT_MAX)]
 
 # A sha256 digest written as lowercase hex.
 SHA256_HEX_LENGTH = 64

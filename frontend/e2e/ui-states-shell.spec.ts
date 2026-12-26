@@ -6,6 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 const DESKTOP = { width: 1440, height: 900 };
 const WIDE_SCREEN = { width: 1920, height: 1080 };
+const PHONE = { width: 390, height: 844 };
 /** `--kh-rail-width` plus rounding slack. */
 const RAIL_MAX_PX = 72;
 /** `--kh-page-narrow`. */
@@ -30,17 +31,21 @@ test("the sidebar collapses to an icon rail and stays collapsed after a reload",
   const side = sideColumn(page);
   await side.getByRole("button", { name: "כיווץ התפריט" }).click();
   await expect(side).toHaveAttribute("data-collapsed", "true");
+  await expect(side.locator("svg.kh-logo-mark")).toBeVisible();
+  await expect(side.locator(".kh-logo-wordmark")).toBeHidden();
   await expect
     .poll(async () => (await side.boundingBox())?.width ?? Number.POSITIVE_INFINITY)
     .toBeLessThanOrEqual(RAIL_MAX_PX);
 
   await page.reload();
   await expect(side).toHaveAttribute("data-collapsed", "true");
+  await expect(side.locator(".kh-logo-wordmark")).toBeHidden();
   await side.getByRole("link", { name: "המשימות שלי" }).hover();
   await expect(page.getByRole("tooltip", { name: "המשימות שלי" })).toBeVisible();
 
   await side.getByRole("button", { name: "הרחבת התפריט" }).click();
   await expect(side).not.toHaveAttribute("data-collapsed");
+  await expect(side.locator(".kh-logo-wordmark")).toBeVisible();
   await expect(side.getByText("הקורסים שלי")).toBeVisible();
 });
 
@@ -133,22 +138,9 @@ test("the practice builder reveals steps progressively and generates flashcards 
 }) => {
   await page.goto("/courses/1/practice");
   await page.getByRole("button", { name: "יצירת תרגול חדש" }).click();
-  await page.getByRole("button", { name: "בחירה", exact: true }).click();
   await page.getByRole("button", { name: "5", exact: true }).click();
   await page.getByRole("button", { name: "יצירה!" }).click();
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible({ timeout: GENERATE_TIMEOUT_MS });
-});
-
-test("the lectures stat card on the course dashboard navigates to the lectures page", async ({
-  page,
-}) => {
-  await page.goto("/courses/1");
-  const stats = page
-    .getByRole("main")
-    .getByRole("list")
-    .filter({ has: page.getByRole("link", { name: "משימות פתוחות" }) });
-  await stats.getByRole("link", { name: "הרצאות", exact: true }).click();
-  await expect(page).toHaveURL(/\/courses\/1\/lectures$/);
 });
 
 test("course edit and delete sit inside the settings gear menu next to the title", async ({
@@ -172,9 +164,9 @@ test("tasks empty state has one add CTA and filtered-empty offers show all", asy
   await page.goto("/courses/1/tasks");
   await page
     .getByRole("radiogroup", { name: "סינון לפי סטטוס" })
-    .getByText("בוצע", { exact: true })
+    .getByText("בתהליך", { exact: true })
     .click();
-  await expect(page.getByText('אין משימות בסטטוס "בוצע".')).toBeVisible();
+  await expect(page.getByText('אין משימות בסטטוס "בתהליך".')).toBeVisible();
   await page.getByRole("button", { name: "הצגת כל המשימות" }).click();
   await expect(page.getByRole("list", { name: "רשימת המשימות" })).toBeVisible();
 });
@@ -191,8 +183,12 @@ test("dashboard next-step and calendar agenda cards use uniform hairline borders
     data: { title: "משימת היום", due_at: todayLocal },
   });
   await page.setViewportSize(DESKTOP);
-  await page.goto(`/courses/${id}`);
-  for (const selector of [".kh-next", ".kh-cal-item"]) {
+  // The next step sits on the Desk; the calendar agenda only on the Control Center.
+  for (const [path, selector] of [
+    [`/courses/${id}`, ".kh-next"],
+    ["/", ".kh-cal-item"],
+  ]) {
+    await page.goto(path);
     const card = page.locator(selector).first();
     await expect(card).toBeVisible();
     const widths = await card.evaluate((el) => {
@@ -206,4 +202,16 @@ test("dashboard next-step and calendar agenda cards use uniform hairline borders
     });
     expect(widths).toEqual({ start: "1px", end: "1px", top: "1px", bottom: "1px" });
   }
+});
+
+test("phone home bar and not-found page render the KitzurHub brand mark", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/");
+  const bar = page.locator("header.kh-phone-bar");
+  await expect(bar.getByRole("link", { name: "KitzurHub" })).toBeVisible();
+  await expect(bar.locator("svg.kh-logo-mark")).toBeVisible();
+  await expect(bar.locator(".kh-logo-wordmark")).toBeVisible();
+
+  await page.goto("/missing-route-check");
+  await expect(page.locator("main svg.kh-brand-mark")).toBeVisible();
 });

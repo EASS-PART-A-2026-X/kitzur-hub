@@ -7,6 +7,7 @@ as dependencies so tests never touch the network.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from xml.etree.ElementTree import ParseError
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -119,7 +120,8 @@ def fetch_captions(video: str) -> list[Caption]:
         if track is None:
             raise LinkImportError(LinkImportReason.NO_CAPTIONS)
         return [Caption(s.start, s.duration, s.text) for s in track.fetch()]
-    except (YouTubeTranscriptApiException, OSError) as exc:
+    except (YouTubeTranscriptApiException, OSError, ParseError) as exc:
+        # ParseError: a 200 reply whose body is empty or not caption XML.
         raise LinkImportError(reason_for(exc)) from exc
 
 

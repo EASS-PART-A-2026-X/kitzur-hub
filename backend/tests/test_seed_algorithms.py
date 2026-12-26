@@ -15,7 +15,7 @@ from app.main import create_app
 from app.models.exam_template import ExamTemplateSpec
 from app.queue.settings import utcnow
 from app.search.retrieve import search_segments
-from app.seed import ALG_COURSE, ALG_EXAM_IN_DAYS, ALG_LECTURES, seed
+from app.seed import ALG_COURSE, ALG_EXAM_IN_DAYS, ALG_LECTURE_COUNT, ALG_LECTURES, seed
 from tests.template_helpers import SPEC, SPEC_TOTAL
 
 # The AI service's offline model returns the same demo template; the two copies must not drift.
@@ -31,13 +31,20 @@ DEMO_SOLVERS = {
     SolverKind.PRIM_ORDER,
     SolverKind.KMP_PREFIX,
 }
-# One question on the topic of some lectures, by lecture number: each must be indexed for search.
+# One question on the topic of every lecture, by lecture number: each must be indexed for search.
 TOPIC_QUERIES = {
+    1: "בחירת החציון",
     2: "אלגוריתם שטרסן לכפל מטריצות",
+    3: "פיבונאצ'י",
+    4: "תת סדרה משותפת ארוכה ביותר",
     5: "כפל שרשרת מטריצות",
+    6: "מבוא לגרפים קודקודים וצלעות",
+    7: "חיפוש לעומק DFS",
     8: "מיון טופולוגי",
     9: "משפט החתך בעץ פורש מינימלי",
     10: "קוד הופמן",
+    11: "חיפוש מחרוזות KMP",
+    12: "שיעור חזרה לקראת המבחן",
 }
 
 
@@ -48,17 +55,19 @@ def _demo_course(client: TestClient) -> dict[str, Any]:
 
 def test_seed_adds_algorithms_next_to_eass_once(db_url: str) -> None:
     """A fresh database gets EASS first, then the demo; a second seed inserts nothing."""
+    first_day = utcnow().date()
     with TestClient(create_app(db_url, start_workers=False)) as client:
+        last_day = utcnow().date()
         courses = client.get("/courses").json()
         assert isinstance(client.app, FastAPI)
         assert seed(client.app.state.services.engine) is False
         assert client.get("/courses").json() == courses
     assert [c["code"] for c in courses] == ["EASS", ALG_COURSE.code]
-    assert (courses[1]["name"], courses[1]["semester"], courses[1]["exam_date"]) == (
-        ALG_COURSE.name,
-        ALG_COURSE.semester,
-        (utcnow().date() + timedelta(days=ALG_EXAM_IN_DAYS)).isoformat(),
-    )
+    assert (courses[1]["name"], courses[1]["semester"]) == (ALG_COURSE.name, ALG_COURSE.semester)
+    # Two days, because midnight can pass while the app starts.
+    assert courses[1]["exam_date"] in {
+        (day + timedelta(days=ALG_EXAM_IN_DAYS)).isoformat() for day in (first_day, last_day)
+    }
 
 
 def test_demo_lectures_are_searchable(db_url: str) -> None:
@@ -78,7 +87,7 @@ def test_demo_lectures_are_searchable(db_url: str) -> None:
                 in {hit.lecture_id for hit in search_segments(session, course["id"], query)}
                 for number, query in TOPIC_QUERIES.items()
             }
-    assert found == dict.fromkeys(TOPIC_QUERIES, True)
+    assert found == dict.fromkeys(range(1, ALG_LECTURE_COUNT + 1), True)
 
 
 def test_demo_past_exam_and_confirmed_template(db_url: str) -> None:

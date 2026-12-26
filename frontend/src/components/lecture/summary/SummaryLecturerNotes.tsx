@@ -3,7 +3,9 @@
  */
 import { useTranslation } from "react-i18next";
 import type { LecturerNoteGroup } from "../../../api/types";
+import { keyed } from "../../../lib/listKeys";
 import { dirOf } from "../../../lib/text";
+import { FormulaText } from "../../FormulaText";
 import { SummaryPanel } from "./SummaryPanel";
 
 /**
@@ -17,15 +19,15 @@ export function SummaryLecturerNotes({ groups }: { groups: LecturerNoteGroup[] }
   if (groups.length === 0) return null;
   return (
     <SummaryPanel title={t("lectureAnalysis.lecturerNotes")}>
-      {groups.map((group) => (
-        <div key={group.heading} className="kh-sum-note-group">
+      {keyed(groups, ({ heading }) => heading).map(({ key: groupKey, item: group }) => (
+        <div key={groupKey} className="kh-sum-note-group">
           <h4 className="kh-sum-note-heading" dir={dirOf(group.heading)}>
-            {group.heading}
+            <FormulaText>{group.heading}</FormulaText>
           </h4>
           <ul className="kh-sum-bullets">
-            {group.items.map((item) => (
-              <li key={item} dir={dirOf(item)}>
-                {item}
+            {keyed(group.items, (item) => item).map(({ key, item }) => (
+              <li key={key} dir={dirOf(item)}>
+                <FormulaText>{item}</FormulaText>
               </li>
             ))}
           </ul>

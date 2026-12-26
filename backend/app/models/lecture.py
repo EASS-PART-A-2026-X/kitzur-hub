@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import ClassVar
 
 from kitzur_contracts.enums import SpeakerRole
+from kitzur_contracts.limits import LECTURE_TITLE_MAX
 from sqlalchemy import JSON, Column, Dialect, TypeDecorator, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
@@ -12,8 +13,6 @@ from app.models.common import SHA256_HEX_LENGTH, STRICT, JsonObject, UpdateSchem
 
 # One transcript block; real blocks are far shorter, longer ones are a broken import.
 SEGMENT_TEXT_MAX = 5000
-# Title limit, shared by Base and Update.
-TITLE_MAX = 200
 # Common browser limit for a URL; a pasted video link is far shorter.
 URL_MAX = 2048
 
@@ -85,7 +84,7 @@ class SegmentList(TypeDecorator[list[Segment]]):
 class LectureBase(SQLModel):
     """Fields the user can see and edit on a lecture."""
 
-    title: str = Field(min_length=1, max_length=TITLE_MAX)
+    title: str = Field(min_length=1, max_length=LECTURE_TITLE_MAX)
     held_on: date | None = None
 
 
@@ -113,7 +112,7 @@ class LectureUpdate(UpdateSchema):
 
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"title"})
 
-    title: str | None = Field(default=None, min_length=1, max_length=TITLE_MAX)
+    title: str | None = Field(default=None, min_length=1, max_length=LECTURE_TITLE_MAX)
     held_on: date | None = None
 
 
@@ -133,6 +132,7 @@ class LecturePublic(LectureBase):
     source_format: SourceFormat
     duration_sec: float
     segment_count: int
+    analyzed: bool
     created_at: datetime
 
 

@@ -11,13 +11,13 @@ from kitzur_contracts.templates import ExamTemplateSpec, template_leaf_parts, te
 from sqlmodel import Session, select
 
 from app import messages
-from app.ai_client import AIServiceBadOutput, AIServiceUnavailable
 from app.events import FailureReason, MaterialsLoaded, TemplateSaved
 from app.job_payloads import ExtractTemplateResult
 from app.models.common import saved_id
 from app.models.course import Course
 from app.models.exam_template import ExamTemplate
 from app.models.material import Material, list_past_exams
+from app.pipelines.ai_failures import ai_errors_as_job_errors
 from app.pipelines.ai_stream import relay_ai_stream
 from app.pipelines.registry import Context, JobError, PipelineResult
 from app.queue.transitions import OnCommit, SavedCompletion
@@ -89,16 +89,9 @@ def _extract(ctx: Context, body: TemplateExtractRequest) -> ExamTemplateSpec:
     """
     ai = ctx.make_ai()
     try:
-        stream = ai.stream_template_extract(body)
-        return relay_ai_stream(ctx, stream, AnswerMode.TEMPLATE, TemplateResult).template
-    except AIServiceUnavailable as exc:
-        raise JobError(
-            FailureReason.AI_UNAVAILABLE, messages.AI_UNAVAILABLE, retryable=True
-        ) from exc
-    except AIServiceBadOutput as exc:
-        raise JobError(
-            FailureReason.AI_BAD_OUTPUT, messages.AI_INVALID_OUTPUT, retryable=False
-        ) from exc
+        with ai_errors_as_job_errors():
+            stream = ai.stream_template_extract(body)
+            return relay_ai_stream(ctx, stream, AnswerMode.TEMPLATE, TemplateResult).template
     finally:
         ai.close()
 

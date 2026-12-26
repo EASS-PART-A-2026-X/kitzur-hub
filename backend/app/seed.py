@@ -9,6 +9,7 @@ from kitzur_contracts.templates import ExamTemplateSpec
 from sqlalchemy import Engine
 from sqlmodel import Session, select
 
+from app.db import mark_seed_pending, seed_pending
 from app.importers import build_lecture
 from app.materials import extract_plain, text_sha256
 from app.models.common import saved_id
@@ -16,10 +17,11 @@ from app.models.course import Course, CourseCreate
 from app.models.exam_template import ExamTemplate
 from app.models.material import Material, MaterialKind
 from app.models.question import QuestionCreate
-from app.models.task import Task, TaskCreate, TaskKind
+from app.models.task import Task, TaskCreate, TaskKind, TaskStatus
 from app.question_build import build_question
 from app.queue.settings import utcnow
 from app.seed_exam import seed_finished_exam
+from app.write_lock import begin_write
 
 SEED_DIR = Path(__file__).parent / "seed_data"
 
@@ -42,10 +44,10 @@ DEMO_COURSE = CourseCreate(
 # that needs an upcoming task or exam starts failing on its own once that date passes.
 DEMO_DUE_TIME = time(23, 59)
 DEMO_TASKS = (
-    ("EX1: Backend", TaskKind.HOMEWORK, -42),
-    ("EX2: Frontend + backend", TaskKind.HOMEWORK, -21),
-    ("EX3: Complete product", TaskKind.PROJECT, 21),
-    ("Open-source evidence: 3 merged PRs", TaskKind.OTHER, 21),
+    ("EX1: Backend", TaskKind.HOMEWORK, -42, TaskStatus.DONE),
+    ("EX2: Frontend + backend", TaskKind.HOMEWORK, -21, TaskStatus.DONE),
+    ("EX3: Complete product", TaskKind.PROJECT, 21, TaskStatus.TODO),
+    ("Open-source evidence: 3 merged PRs", TaskKind.OTHER, 21, TaskStatus.TODO),
 )
 # The Algorithms 1 exam is after every demo deadline, as in a real semester.
 ALG_EXAM_IN_DAYS = 56
@@ -59,7 +61,7 @@ ALG_DIR = SEED_DIR / "algorithms1"
 ALG_COURSE = CourseCreate(
     name="אלגוריתמים 1",
     code="ALG-101",
-    semester="2026B",
+    semester="2027A",
 )
 ALG_LECTURE_COUNT = 12
 ALG_LECTURES = tuple(
@@ -86,8 +88,9 @@ def demo_tasks(today: date) -> list[TaskCreate]:
             title=title,
             kind=kind,
             due_at=datetime.combine(today + timedelta(days=days), DEMO_DUE_TIME),
+            status=status,
         )
-        for title, kind, days in DEMO_TASKS
+        for title, kind, days, status in DEMO_TASKS
     ]
 
 
@@ -158,22 +161,31 @@ def _seed_algorithms(session: Session) -> None:
 
 
 def seed(engine: Engine) -> bool:
-    """Insert the demo courses if the database has no courses.
+    """Insert the demo courses into a database that startup has just created.
 
     Courses go through the Create schemas above, so the seed obeys the same limits as API
     input. EASS is inserted first, so it stays the first course a fresh browser opens.
-    Running it twice changes nothing. Lectures are indexed for search at startup.
+    Lectures are indexed for search at startup.
+
+    Developer note: "no courses" alone would bring the demo back after the student deletes it,
+    so the seed runs only while the database is marked as new, and clears the mark in the same
+    transaction. A crash in between leaves the mark, and the next start seeds.
 
     Args:
         engine: Engine to write to.
 
     Returns:
-        True if data was inserted, False if the database already had courses.
+        True if data was inserted, False if the database is not new or already has courses.
     """
     with Session(engine) as session:
-        if session.exec(select(Course.id).limit(1)).first() is not None:
+        connection = session.connection()
+        begin_write(connection)
+        if not seed_pending(connection):
             return False
-        _seed_eass(session)
-        _seed_algorithms(session)
+        mark_seed_pending(connection, False)
+        is_empty = session.exec(select(Course.id).limit(1)).first() is None
+        if is_empty:
+            _seed_eass(session)
+            _seed_algorithms(session)
         session.commit()
-        return True
+        return is_empty

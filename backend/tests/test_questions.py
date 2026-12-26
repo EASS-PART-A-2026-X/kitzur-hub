@@ -1,9 +1,9 @@
 """Practice questions v2 over HTTP: create, practice without keys, graded attempts, filters."""
 
-from collections.abc import Iterator
-
 from fastapi.testclient import TestClient
 
+from app.routers.questions import PRACTICE_COUNT_MAX
+from tests.answer_keys import KEY_FIELDS, field_names
 from tests.question_bodies import (
     CHOICE,
     GRAPH,
@@ -17,8 +17,6 @@ from tests.question_bodies import (
     rubric,
 )
 from tests.test_lectures import insert_lecture
-
-KEY_FIELDS = {"correct_index", "final_key", "explanation", "model_solution", "rubric"}
 
 
 def create(client: TestClient, course_id: int, body: dict) -> dict:
@@ -38,17 +36,6 @@ def tick(client: TestClient, attempt_id: int, *ticks: dict) -> dict:
     """Save rubric ticks on an attempt and return the response (status checked by the caller)."""
     response = client.patch(f"/attempts/{attempt_id}/rubric", json={"rubric": list(ticks)})
     return {"status": response.status_code, **response.json()}
-
-
-def keys_anywhere(value: object) -> Iterator[str]:
-    """Yield every key field name found at any depth of a JSON value."""
-    if isinstance(value, dict):
-        yield from KEY_FIELDS.intersection(value)
-        for item in value.values():
-            yield from keys_anywhere(item)
-    elif isinstance(value, list):
-        for item in value:
-            yield from keys_anywhere(item)
 
 
 def test_create_computes_points_and_keeps_keys(client: TestClient, course_id: int) -> None:
@@ -87,7 +74,7 @@ def test_practice_never_shows_keys_or_solutions(client: TestClient, course_id: i
     """No key, model solution or rubric appears at any depth before the student submits."""
     create(client, course_id, MULTI)
     [question] = client.get(f"/courses/{course_id}/practice").json()
-    assert list(keys_anywhere(question)) == []
+    assert not field_names(question) & KEY_FIELDS
     assert question["parts"][0]["options"] == CHOICE["options"]
     sub = question["parts"][1]["sub_parts"]
     assert (sub[0]["final_format"], sub[1]["answer_type"]) == ("number", "rubric")
@@ -216,6 +203,24 @@ def test_shared_stimuli_resolve_in_practice(client: TestClient, course_id: int) 
     assert refs <= {s["id"] for s in kept["stimuli"]} == {"g"}
 
 
+def test_deleting_a_lecture_keeps_shared_stimuli(client: TestClient, course_id: int) -> None:
+    """Questions outside a deleted lecture get copies of the stimuli they shared from it."""
+    lecture_id = insert_lecture(client, course_id)
+    source = {**ONE_CHOICE, "stimuli": [GRAPH], "lecture_id": lecture_id}
+    first_id = create(client, course_id, source)["id"]
+    sharing = {
+        "prompt": "Same graph.",
+        "shared_stimulus_from_id": first_id,
+        "parts": [{**RUBRIC, "stimulus_refs": ["g"]}],
+    }
+    outside = create(client, course_id, sharing)["id"]
+    inside = create(client, course_id, {**sharing, "lecture_id": lecture_id})["id"]
+    assert client.delete(f"/lectures/{lecture_id}").status_code == 204
+    assert client.get(f"/questions/{inside}").status_code == 404
+    kept = client.get(f"/questions/{outside}").json()
+    assert (kept["shared_stimulus_from_id"], [s["id"] for s in kept["stimuli"]]) == (None, ["g"])
+
+
 def test_shared_stimuli_rules(client: TestClient, course_id: int) -> None:
     """Sharing is within one course, ids may not clash, and refs must still resolve."""
     other = client.post("/courses", json={"name": "B", "code": "B", "semester": "S"}).json()["id"]
@@ -232,6 +237,40 @@ def test_shared_stimuli_rules(client: TestClient, course_id: int) -> None:
     for body, reason in ((cross, "not part of course"), (clash, "already used"), (unknown, "t")):
         response = client.post(url, json=body)
         assert (response.status_code, reason in response.json()["detail"]) == (422, True)
+
+
+def test_practice_serves_only_the_asked_questions(client: TestClient, course_id: int) -> None:
+    """Asked ids limit the round, even to practiced questions; other courses' ids never leak in."""
+    other = client.post("/courses", json={"name": "B", "code": "B", "semester": "S"}).json()["id"]
+    foreign = create(client, other, ONE_CHOICE)["id"]
+    asked = create(client, course_id, ONE_CHOICE)["id"]
+    create(client, course_id, ONE_RUBRIC)
+    attempt(client, asked, choice("a", 2))
+    params = {"question_id": [asked, foreign, asked + 1000]}
+    shown = client.get(f"/courses/{course_id}/practice", params=params).json()
+    assert [question["id"] for question in shown] == [asked]
+
+
+def test_practice_bounds_the_asked_question_ids(client: TestClient, course_id: int) -> None:
+    """Ids below 1 and more ids than a round can hold are refused."""
+    url = f"/courses/{course_id}/practice"
+    too_many = list(range(1, PRACTICE_COUNT_MAX + 2))
+    assert client.get(url, params={"question_id": 0}).status_code == 422
+    assert client.get(url, params={"question_id": too_many}).status_code == 422
+    assert client.get(url, params={"question_id": too_many[:-1]}).status_code == 200
+
+
+def test_practice_is_empty_when_no_asked_question_is_in_the_course(
+    client: TestClient, course_id: int
+) -> None:
+    """Only foreign or missing ids give an empty round, never the course's other questions."""
+    other = client.post("/courses", json={"name": "B", "code": "B", "semester": "S"}).json()["id"]
+    foreign = create(client, other, ONE_CHOICE)["id"]
+    own = create(client, course_id, ONE_CHOICE)["id"]
+    url = f"/courses/{course_id}/practice"
+    for ids in ([foreign], [own + 1000], [foreign, own + 1000]):
+        response = client.get(url, params={"question_id": ids})
+        assert (response.status_code, response.json()) == (200, [])
 
 
 def test_practice_serves_least_practiced_first(client: TestClient, course_id: int) -> None:
@@ -263,7 +302,7 @@ def test_practice_filters_and_count(client: TestClient, course_id: int) -> None:
     listed = client.get(f"/courses/{course_id}/questions", params={"answer_type": "choice"})
     assert {q["id"] for q in listed.json()} == {linked, multi}
     assert client.get(url, params={"count": 51}).status_code == 422
-    assert client.get(url, params={"lecture_id": 999}).status_code == 422
+    assert client.get(url, params={"lecture_id": 999}).status_code == 404
     assert client.get(url, params={"answer_type": "essay"}).status_code == 422
 
 
@@ -294,3 +333,18 @@ def test_deletes_cascade(client: TestClient, course_id: int) -> None:
     assert client.get(f"/questions/{linked}").status_code == 404
     assert client.delete(f"/questions/{loose}").status_code == 204
     assert client.get(f"/courses/{course_id}/practice/summary").json()["attempts"] == 0
+
+
+def test_practice_of_another_courses_lecture_is_404(client: TestClient, course_id: int) -> None:
+    """A round on a lecture outside the course is not found, like generating practice for it."""
+    other = client.post("/courses", json={"name": "B", "code": "B", "semester": "S"}).json()["id"]
+    foreign = insert_lecture(client, other)
+    response = client.get(f"/courses/{course_id}/practice", params={"lecture_id": foreign})
+    assert response.status_code == 404
+
+
+def test_grounding_beyond_the_largest_row_id_is_422(client: TestClient, course_id: int) -> None:
+    """A lecture id SQLite cannot hold is refused before any query."""
+    part = {**RUBRIC, "grounding": {"lecture_id": 2**63}}
+    response = client.post(f"/courses/{course_id}/questions", json={**ONE_RUBRIC, "parts": [part]})
+    assert response.status_code == 422

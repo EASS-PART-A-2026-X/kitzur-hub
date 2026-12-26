@@ -1,0 +1,207 @@
+/* Theme overrides, universal keyboard focus rings, phone sticky header + drawer, and 44px touch
+   targets. Loaded after Mantine styles and frame/sidebar-rail CSS. Logical properties only. */
+
+/* Light-mode fields: crisp white surface with a >= 3:1 border, keeping disabled fields muted. */
+:root[data-mantine-color-scheme="light"]
+  .mantine-Input-wrapper[data-variant="default"]:not([data-error]) {
+  --input-bg: var(--kh-surface);
+  --input-bd: var(--kh-field-border);
+  --input-bd-focus: var(--kh-accent);
+}
+
+:root[data-mantine-color-scheme="dark"]
+  .mantine-Input-wrapper[data-variant="default"]:not([data-error]) {
+  --input-bd-focus: var(--kh-accent);
+}
+
+:root[data-mantine-color-scheme="light"] .mantine-Input-input:disabled,
+:root[data-mantine-color-scheme="light"] .mantine-Input-input[data-disabled] {
+  border-color: var(--mantine-color-disabled-border);
+}
+
+/* Mantine shrinks InputError by 2px below sm; keep error text on the five-size scale (14px). */
+.mantine-InputWrapper-error {
+  font-size: var(--kh-font-14);
+}
+
+/* Keyboard focus rings: scheme-readable --kh-accent (>= 3:1 in both schemes) with a 2px offset so
+   the ring stands apart from yellow filled buttons. */
+.mantine-focus-auto:focus-visible,
+.mantine-focus-always:focus,
+.mantine-Switch-input:focus-visible + .mantine-Switch-track,
+.mantine-Chip-input:focus-visible + .mantine-Chip-label,
+.mantine-Input-input:focus-visible,
+:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+.mantine-SegmentedControl-input[data-focus-ring="always"]:focus + .mantine-SegmentedControl-label,
+.mantine-SegmentedControl-input[data-focus-ring="auto"]:focus:focus-visible
+  + .mantine-SegmentedControl-label {
+  --segmented-control-outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+/* Sticky 56px phone header bar: hidden on desktop, replaces the side column at phone width. */
+.kh-phone-bar {
+  display: none;
+}
+
+.kh-phone-bar-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--kh-touch-min);
+  block-size: var(--kh-touch-min);
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--kh-radius);
+  color: var(--kh-text);
+  cursor: pointer;
+  transition: background-color var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-phone-bar-btn:hover {
+  background: var(--kh-raised);
+}
+
+.kh-phone-bar-title {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: var(--kh-font-16);
+  font-weight: 600;
+  color: var(--kh-text);
+}
+
+.kh-phone-bar .kh-app-name {
+  padding-inline: 0;
+}
+
+.kh-phone-bar .kh-brand-mark.kh-logo-mark {
+  inline-size: var(--kh-loader-sm);
+  block-size: var(--kh-loader-sm);
+}
+
+/* Navigation rendered inside the phone Drawer reuses all .kh-side link rules without the sticky
+   desktop column box. */
+.kh-side.kh-side-in-drawer {
+  display: flex;
+  position: static;
+  block-size: auto;
+  min-block-size: 100%;
+  max-inline-size: none;
+  overflow: visible;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+.kh-side.kh-side-in-drawer .kh-side-foot {
+  position: static;
+  margin-block-end: 0;
+  padding-block-end: 0;
+}
+
+@media (max-width: 52.5em) {
+  .kh-phone-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--kh-space-12);
+    flex: 0 0 100%;
+    inline-size: 100%;
+    block-size: var(--kh-phone-bar-height);
+    padding-inline: var(--kh-space-12);
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--kh-z-sticky);
+    background: var(--kh-surface);
+    border-block-end: var(--kh-border-1) solid var(--kh-line);
+    box-sizing: border-box;
+  }
+}
+
+/* Touch screens and phone viewports: >= 44px hit targets in both directions for interactive
+   controls. Inline links inside running prose are intentionally excluded. */
+@media (pointer: coarse), (max-width: 52.5em) {
+  button,
+  summary,
+  .mantine-Button-root,
+  .mantine-ActionIcon-root,
+  .mantine-CloseButton-root,
+  .mantine-Menu-item,
+  .mantine-Combobox-option,
+  .mantine-Tabs-tab,
+  .mantine-Accordion-control,
+  .mantine-SegmentedControl-label,
+  .kh-side .kh-side-link,
+  .kh-side .kh-side-home,
+  .kh-app-name,
+  .kh-breadcrumb-back,
+  .kh-cal-item,
+  .kh-topic-map-item,
+  .kh-text-action,
+  .kh-text-link {
+    min-inline-size: var(--kh-touch-min);
+    min-block-size: var(--kh-touch-min);
+  }
+
+  .kh-app-name,
+  .kh-breadcrumb-back,
+  .kh-text-action,
+  .kh-text-link {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .kh-side .kh-side-link,
+  .kh-side .kh-side-home,
+  .mantine-SegmentedControl-label {
+    display: flex;
+    align-items: center;
+  }
+
+  .mantine-SegmentedControl-label {
+    justify-content: center;
+  }
+
+  .kh-text-action,
+  .kh-text-link {
+    padding-block: var(--kh-space-8);
+    padding-inline: var(--kh-space-4);
+    box-sizing: border-box;
+  }
+
+  .mantine-Input-wrapper {
+    --input-height: var(--kh-touch-min);
+  }
+
+  .mantine-Input-input:not(textarea) {
+    min-block-size: var(--kh-touch-min);
+  }
+
+  .mantine-Switch-body,
+  .mantine-Checkbox-body,
+  .mantine-Radio-body {
+    min-inline-size: var(--kh-touch-min);
+    min-block-size: var(--kh-touch-min);
+    align-items: center;
+  }
+
+  .mantine-Switch-body {
+    justify-content: center;
+  }
+
+  .kh-cal-day {
+    inline-size: var(--kh-touch-min);
+    block-size: var(--kh-touch-min);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-phone-bar-btn {
+    transition: none;
+  }
+}

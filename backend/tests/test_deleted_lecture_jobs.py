@@ -18,6 +18,7 @@ from app.models.lecture_analysis import LectureSummary, RadarHit
 from app.models.question import Question
 from app.models.task import Task
 from app.pipelines import outage, registry
+from tests.app_helpers import engine_of
 from tests.fake_ai import use_ai
 from tests.lecture_analysis_helpers import (
     CARDS,
@@ -35,11 +36,10 @@ from tests.lecture_analysis_helpers import (
     wait_for_threads,
 )
 from tests.queue_helpers import job_events
-from tests.test_search import engine_of
 
 DOWN = b'{"type": "error", "detail": "down"}\n'
 GONE = "Lecture {} no longer exists"
-PRACTICE = {"answer_types": ["choice"], "count": 2}
+PRACTICE = {"count": 2}
 
 
 class SwapDuringCall:

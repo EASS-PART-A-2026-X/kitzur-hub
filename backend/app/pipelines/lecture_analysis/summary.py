@@ -30,16 +30,13 @@ from kitzur_contracts.lecture_summary import (
 from kitzur_contracts.limits import (
     CLASS_QA_MAX,
     LECTURE_CHUNK_SEGMENTS_MAX,
-    SUMMARY_CHUNK_MAX,
     SUMMARY_SECTIONS_MAX,
 )
 
-from app import messages
 from app.ai_client import AIClient
 from app.events import (
     ChunkStarted,
     ChunkSummarized,
-    FailureReason,
     SummaryPlanBuilt,
     SummaryWritten,
 )
@@ -48,7 +45,7 @@ from app.pipelines.ai_stream import relay_with_outage_retries
 from app.pipelines.lecture_analysis.segments import AI_TEXT_BUDGET, segment_input, text_size
 from app.pipelines.lecture_analysis.sources import LectureSnapshot
 from app.pipelines.parallel import run_all, with_client
-from app.pipelines.registry import Context, JobError
+from app.pipelines.registry import Context
 
 # Chunk calls that run at once: enough to cut a 12-chunk lecture to three rounds, few enough to
 # stay inside the model provider's per-key rate limit alongside the radar and tasks calls.
@@ -98,6 +95,18 @@ def chunk_segments(items: list[TranscriptSegmentInput]) -> list[list[TranscriptS
     return chunks
 
 
+def summary_chunks(segments: list[Segment]) -> list[list[TranscriptSegmentInput]]:
+    """Split a lecture's transcript into the chunks its summary is written from.
+
+    Args:
+        segments: The lecture's transcript, in time order.
+
+    Returns:
+        The chunks; more than ``SUMMARY_CHUNK_MAX`` of them are too many for one analysis.
+    """
+    return chunk_segments([segment_input(index, seg) for index, seg in enumerate(segments)])
+
+
 def place_sections(
     segments: list[Segment], chunk: list[TranscriptSegmentInput], drafts: list[SummarySectionDraft]
 ) -> list[SummarySection]:
@@ -140,6 +149,22 @@ def section_share(chunks: int) -> int:
     return max(1, SUMMARY_SECTIONS_MAX // chunks)
 
 
+def share_questions(per_chunk: list[list[ClassQuestion]]) -> list[ClassQuestion]:
+    """Keep at most ``CLASS_QA_MAX`` class questions, taking from every chunk in turn.
+
+    Args:
+        per_chunk: Each chunk's questions, in lecture order.
+
+    Returns:
+        The kept questions, in lecture order.
+    """
+    turns = sorted(
+        (turn, chunk) for chunk, asked in enumerate(per_chunk) for turn in range(len(asked))
+    )
+    kept = sorted((chunk, turn) for turn, chunk in turns[:CLASS_QA_MAX])
+    return [per_chunk[chunk][turn] for chunk, turn in kept]
+
+
 def _chunk_sections(
     ctx: Context, lecture: LectureSnapshot, chunks: list[Chunk], index: int
 ) -> SummaryCall:
@@ -175,37 +200,17 @@ def _chunk_sections(
     return call
 
 
-def plan_chunks(lecture: LectureSnapshot) -> list[Chunk]:
-    """Split the lecture into summary chunks, refusing a lecture that needs too many.
-
-    Args:
-        lecture: The lecture snapshot.
-
-    Returns:
-        The chunks, in time order.
-
-    Raises:
-        JobError: The lecture needs more than ``SUMMARY_CHUNK_MAX`` chunks (not retryable).
-    """
-    items = [segment_input(index, segment) for index, segment in enumerate(lecture.segments)]
-    chunks = chunk_segments(items)
-    if len(chunks) > SUMMARY_CHUNK_MAX:
-        error = messages.LECTURE_TOO_LONG.format(chunks=len(chunks), limit=SUMMARY_CHUNK_MAX)
-        raise JobError(FailureReason.CRASH, error, retryable=False)
-    return chunks
-
-
 def summarize_sections(ctx: Context, lecture: LectureSnapshot, chunks: list[Chunk]) -> SummaryParts:
     """Summarize every chunk of the lecture in parallel and join the parts in lecture order.
 
     Args:
         ctx: Pipeline execution context.
         lecture: The lecture snapshot.
-        chunks: The lecture's chunks from ``plan_chunks``.
+        chunks: The lecture's chunks from ``summary_chunks``.
 
     Returns:
         At most ``SUMMARY_SECTIONS_MAX`` sections (each chunk keeps its share), sorted by
-        start time; the chunks' extras in chunk order, questions capped at ``CLASS_QA_MAX``.
+        start time; the chunks' extras in chunk order, with at most ``CLASS_QA_MAX`` questions.
 
     Raises:
         CallStopped: A call beside the summary failed (``ctx.stop``).
@@ -224,7 +229,7 @@ def summarize_sections(ctx: Context, lecture: LectureSnapshot, chunks: list[Chun
     return SummaryParts(
         sections=sorted(joined, key=lambda section: section.start_sec),
         admin=[line for part in per_chunk for line in part.admin],
-        class_qa=[qa for part in per_chunk for qa in part.class_qa][:CLASS_QA_MAX],
+        class_qa=share_questions([part.class_qa for part in per_chunk]),
         lecturer_notes=[note for part in per_chunk for note in part.lecturer_notes],
     )
 

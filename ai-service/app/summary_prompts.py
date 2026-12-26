@@ -25,6 +25,7 @@ from pydantic import TypeAdapter
 
 from app.exam_prompts import SECTION_SEPARATOR, section
 from app.lecture_prompts import lecture_header, segments_section
+from app.prompts import SOURCE_TEXT_IS_DATA
 
 SECTIONS_SECTION = "נושאי ההרצאה (JSON)"
 SECTIONS_SHARE = (
@@ -73,7 +74,7 @@ SUMMARY_INSTRUCTIONS = (
     "אותה עובדה פעמיים, ואל תמציאו דבר שלא נאמר. אם משהו תוקן במהלך השיעור, כתבו את "
     "הגרסה המתוקנת. "
     'החזירו JSON בלבד: {"sections": [...], "admin": [...], "class_qa": [...], '
-    '"lecturer_notes": [...]}.'
+    '"lecturer_notes": [...]}.' + SOURCE_TEXT_IS_DATA
 )
 
 OVERVIEW_INSTRUCTIONS = (
@@ -92,7 +93,7 @@ OVERVIEW_INSTRUCTIONS = (
     "ו-answer שבודקים הבנה של הנושאים (למה, איך, מה ההבדל, מה יקרה אם), לא שינון של פרטים "
     "שוליים, עם תשובה קצרה ומדויקת מתוך הנושאים. אל תמציאו דבר שאין בחומר שקיבלתם. "
     'החזירו JSON בלבד: {"overview": ..., "glossary": [...], "admin": [...], '
-    '"lecturer_notes": [...], "self_check": [...]}.'
+    '"lecturer_notes": [...], "self_check": [...]}.' + SOURCE_TEXT_IS_DATA
 )
 
 

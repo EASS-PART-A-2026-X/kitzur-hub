@@ -10,19 +10,31 @@
 }
 
 .kh-app-name {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kh-space-8);
   padding-inline: var(--kh-space-8);
   border-radius: var(--kh-radius);
+  color: var(--kh-text);
+  text-decoration: none;
 }
 
-.kh-logo {
-  display: block;
+.kh-brand-mark.kh-logo-mark {
+  inline-size: var(--kh-logo-height);
   block-size: var(--kh-logo-height);
-  inline-size: auto;
 }
 
-.kh-side .kh-logo-mark {
-  display: none;
+.kh-logo-wordmark {
+  font-size: var(--kh-font-20);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--kh-text);
+  white-space: nowrap;
+}
+
+.kh-logo-hub {
+  color: var(--kh-brand-blue);
 }
 
 .kh-side-rail-toggle {
@@ -43,18 +55,6 @@
 .kh-side-rail-toggle:hover {
   background: var(--kh-raised);
   color: var(--kh-text);
-}
-
-/* Desktop: the sidebar stays in view while a long page scrolls, so its foot (status, theme switch)
-   and the rail toggle are always reachable. */
-@media (width > 52.5em) {
-  .kh-side {
-    position: sticky;
-    inset-block-start: var(--kh-space-8);
-    align-self: flex-start;
-    block-size: calc(100dvh - 2 * var(--kh-space-8));
-    overflow-y: auto;
-  }
 }
 
 /* Desktop rail: icons only, labels kept for screen readers and shown as tooltips. The width
@@ -95,7 +95,7 @@
     padding-inline: 0;
   }
 
-  .kh-side[data-collapsed] .kh-logo-full,
+  .kh-side[data-collapsed] .kh-logo-wordmark,
   .kh-side[data-collapsed] .kh-side-course .kh-side-label,
   .kh-side[data-collapsed] .kh-switcher-text {
     display: none;
@@ -106,10 +106,6 @@
     justify-content: center;
     min-block-size: 0;
     padding-inline: var(--kh-space-8);
-  }
-
-  .kh-side[data-collapsed] .kh-logo-mark {
-    display: block;
   }
 
   .kh-side[data-collapsed] .kh-side-item {
@@ -126,32 +122,18 @@
   }
 }
 
-/* The logo image that matches the scheme; listed after the rail rules so it wins their ties. */
-[data-mantine-color-scheme="dark"] .kh-side .kh-logo-light,
-[data-mantine-color-scheme="light"] .kh-side .kh-logo-dark {
-  display: none;
-}
-
-/* Every sidebar motion (rail, links, phone fold, chevron) stops for users who ask for less motion. */
+/* Every sidebar motion (rail, links) stops for users who ask for less motion. */
 @media (prefers-reduced-motion: reduce) {
   .kh-side,
   .kh-side .kh-side-link,
-  .kh-side-rail-toggle,
-  .kh-side-toggle svg,
-  .kh-side-more,
-  .kh-side-more-inner,
-  .kh-side-more[data-open] .kh-side-more-inner {
+  .kh-side-rail-toggle {
     transition: none;
   }
 }
 
-/* Phones fold the sidebar behind its menu toggle instead (frame.css), so there is no rail. */
+/* Phones use the sticky bar + Drawer instead (theme-shell.css), so there is no rail. */
 @media (max-width: 52.5em) {
   .kh-side-rail-toggle {
     display: none;
-  }
-
-  .kh-side-head {
-    margin-block-end: 0;
   }
 }

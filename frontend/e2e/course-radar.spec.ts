@@ -46,7 +46,7 @@ test("the exams page radar filters by topic and opens the lecture moment", async
 
   const first = hits.first();
   await expect(first.getByText(REVIEW_LECTURE)).toBeVisible();
-  await first.getByRole("link", { name: /^צפייה ב/ }).click();
+  await first.getByRole("link", { name: /^לקטע בתמלול של / }).click();
   await expect(page).toHaveURL(/\/courses\/\d+\/lectures\/\d+\?seg=6$/);
   await expect(page.locator("[data-highlighted]")).toBeVisible();
 });
@@ -56,16 +56,20 @@ test("a lecture practice card shows its origin and links back after checking", a
 
   await expect(page.getByText("מההרצאה")).toBeVisible();
   const card = page.getByTestId("flashcard-question");
-  await expect(card.getByRole("link", { name: /צפייה בהרצאה ב-/ })).toHaveCount(0);
+  await expect(card.getByRole("link", { name: /לקטע בתמלול ב-/ })).toHaveCount(0);
 
   await card.getByRole("group", { name: "אפשרויות תשובה" }).getByRole("button").first().click();
-  await card.getByRole("button", { name: "בדיקה", exact: true }).click();
-  const rewatch = card.getByRole("link", { name: /צפייה בהרצאה ב-/ });
+  await page.getByRole("button", { name: "בדיקה" }).click();
+  const rewatch = card.getByRole("link", { name: /לקטע בתמלול ב-/ });
   await expect(rewatch).toBeVisible();
   await expect(rewatch).toHaveText(/^▶ (\d+:)?\d{2}:\d{2}$/);
   await expectNoPhoneOverflow(page);
 
+  // The lecture opens in a new tab, so the round stays open here.
+  const opened = page.waitForEvent("popup");
   await rewatch.click();
-  await expect(page).toHaveURL(/\/courses\/\d+\/lectures\/\d+\?seg=\d+$/);
-  await expect(page.locator("[data-highlighted]")).toBeVisible();
+  const lecture = await opened;
+  await expect(lecture).toHaveURL(/\/courses\/\d+\/lectures\/\d+\?seg=\d+$/);
+  await expect(lecture.locator("[data-highlighted]")).toBeVisible();
+  await expect(card).toBeVisible();
 });

@@ -11,6 +11,7 @@ import { RecoveryTimeline } from "../src/components/status/RecoveryTimeline";
 import { ROUTES } from "../src/config/constants";
 import { INCIDENT_STEP } from "../src/config/status";
 import { EMPTY_TIMELINE } from "../src/lib/incidents";
+import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute, renderWithProviders } from "./render";
 
@@ -52,6 +53,7 @@ function serveHealth({
   ai?: ServiceHealth | number;
   jobs?: JobsHealth;
 } = {}) {
+  serveFrame();
   const reply = (body: object | number) =>
     typeof body === "number" ? new HttpResponse(null, { status: body }) : HttpResponse.json(body);
   server.use(
@@ -106,7 +108,8 @@ describe("Status page", () => {
     const queue = await tile(LABEL.jobs);
     expect(await within(queue).findByText(LABEL.degraded)).toBeInTheDocument();
     expect(within(queue).getByText("20/20")).toBeInTheDocument();
-    expect(within(queue).getByText("12 שנ׳")).toBeInTheDocument();
+    expect(queue).toHaveTextContent("12 שנ׳");
+    expect(within(queue).getByText("12")).toHaveClass("kh-num");
     expect(await screen.findByText("התור מלא")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("המערכת עמוסה");
   });
@@ -123,5 +126,40 @@ describe("Status page", () => {
     const open = { id: 1, steps: [step], closedAt: null };
     renderWithProviders(<RecoveryTimeline timeline={{ ...EMPTY_TIMELINE, open }} />);
     expect(screen.getByText("שתי עבודות שוחזרו")).toBeInTheDocument();
+  });
+
+  it("renders inside the HomeSidebar frame and omits developer script commands", async () => {
+    serveHealth();
+    renderRoute(STATUS_PATH);
+    expect(await screen.findByText(/הכל שקט/)).toBeInTheDocument();
+    expect(screen.queryByText(/scripts\/check_all\.sh/)).not.toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "ניווט ראשי" });
+    expect(within(nav).getByRole("link", { name: "KitzurHub" })).toHaveAttribute(
+      "href",
+      ROUTES.home,
+    );
+  });
+
+  it("explains in plain Hebrew what the current state means and what a student can do", async () => {
+    serveHealth({ ai: UNAVAILABLE });
+    const first = renderRoute(STATUS_PATH);
+    expect(
+      await screen.findByText(/אפשר לצפות בהרצאות, במשימות ובחומרים כרגיל/),
+    ).toBeInTheDocument();
+    first.unmount();
+
+    serveHealth({ backend: BAD_GATEWAY });
+    const second = renderRoute(STATUS_PATH);
+    expect(await screen.findByText(/המתינו כמה שניות ונסו לרענן/)).toBeInTheDocument();
+    second.unmount();
+
+    serveHealth({ jobs: { ...JOBS, queued: 20, running: 2 } });
+    const third = renderRoute(STATUS_PATH);
+    expect(await screen.findByText(/עשויים להמתין בתור/)).toBeInTheDocument();
+    third.unmount();
+
+    serveHealth();
+    renderRoute(STATUS_PATH);
+    expect(await screen.findByText(/אפשר להעלות הרצאות, לשאול שאלות/)).toBeInTheDocument();
   });
 });

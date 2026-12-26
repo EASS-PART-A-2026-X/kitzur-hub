@@ -1,13 +1,18 @@
 """Service settings, model choice and per-agent model settings."""
 
+import logging
+import re
 import tomllib
 from functools import cache
 from pathlib import Path
 
+from kitzur_contracts.limits import PRACTICE_GENERATE_MAX
 from pydantic import Field, SecretStr, field_validator
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
 from pydantic_ai.settings import ModelSettings
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app import messages
 
 # "test" = the keyless offline model: no network, no key, no cost.
 OFFLINE_MODEL = "test"
@@ -24,9 +29,9 @@ GENERAL_MAX_TOKENS = 1000
 
 
 LECTURE_MAX_TOKENS = 2000
-# A 4-question template with sub-parts and Hebrew patterns runs to about 2,500 tokens of JSON;
-# the rest is headroom for low-effort reasoning, so the output never truncates.
-TEMPLATE_MAX_TOKENS = 4000
+# A 4-question template with sub-parts and Hebrew patterns runs to about 2,500 tokens of JSON, so
+# the 12 questions the contract allows need about 7,500; the rest is headroom for reasoning.
+TEMPLATE_MAX_TOKENS = 12000
 # A 4-part question with rubrics, model solutions and solver bundles runs to about 4,000 tokens of
 # JSON; the rest is headroom for low-effort reasoning on multi-step problems in any course.
 EXAM_GENERATE_MAX_TOKENS = 16000
@@ -38,12 +43,29 @@ LECTURE_RADAR_MAX_TOKENS = 6000
 # One chunk's Kitzur sections (what, why, how, example, flow) run to about 4,000 tokens of JSON;
 # the rest is headroom for low-effort reasoning.
 LECTURE_SUMMARY_MAX_TOKENS = 10000
-# An overview paragraph and up to 40 glossary terms run to about 2,500 tokens of JSON.
-LECTURE_OVERVIEW_MAX_TOKENS = 6000
-# Ten flashcard choice cards with explanations run to about 5,000 tokens of JSON.
-LECTURE_CARDS_MAX_TOKENS = 10000
+# An overview paragraph and up to 40 glossary terms run to about 2,500 tokens of JSON; the merged
+# admin lines, grouped notes and 12 self-check pairs can add as much again. The rest is reasoning.
+LECTURE_OVERVIEW_MAX_TOKENS = 10000
+# One choice card with its explanation runs to about 500 tokens of JSON; the rest is headroom.
+LECTURE_CARD_TOKENS = 750
+# Room for low-effort reasoning over the transcript, whatever the number of cards.
+LECTURE_CARDS_REASONING_TOKENS = 4000
 # Up to 10 extracted lecture tasks with quotes run to about 1,500 tokens of JSON.
 LECTURE_TASKS_MAX_TOKENS = 4000
+
+# The characters an HTTP header value can carry; the key is sent in one.
+API_KEY_PATTERN = re.compile(r"[\x21-\x7e]+")
+
+logger = logging.getLogger(__name__)
+
+
+def cards_max_tokens(count: int) -> int:
+    """Return the output token budget for a request of ``count`` practice cards."""
+    return LECTURE_CARDS_REASONING_TOKENS + count * LECTURE_CARD_TOKENS
+
+
+# The budget of the largest request; each run narrows it to the count it asks for.
+LECTURE_CARDS_MAX_TOKENS = cards_max_tokens(PRACTICE_GENERATE_MAX)
 
 
 def resolve_model_name(raw: str | None) -> str:
@@ -77,7 +99,7 @@ def build_model_settings(model: str, max_tokens: int) -> ModelSettings:
 
     Args:
         model: Normalized model name.
-        max_tokens: Maximum combined output tokens for the agent.
+        max_tokens: Maximum combined output tokens of one model request.
 
     Returns:
         Model settings suitable for the configured provider.
@@ -111,14 +133,14 @@ class Settings(BaseSettings):
     """Service settings read from environment variables of the same name.
 
     Attributes:
-        ai_model: Normalized model identifier (``AI_MODEL``). "test" = the built-in TestModel:
-            no network, no key, no cost. A real run uses an OpenRouter slug, bare or
+        ai_model: Normalized model identifier (``AI_MODEL``). "test" = the keyless offline
+            models: no network, no key, no cost. A real run uses an OpenRouter slug, bare or
             "openrouter:" prefixed, with ``OPENROUTER_API_KEY`` set.
         exam_ai_model: Optional model for mock exam generation and independent solving
             (``EXAM_AI_MODEL``). Empty falls back to ``ai_model``; ignored when ``ai_model`` is
             ``"test"`` so offline mode never calls the network.
-        openrouter_api_key: OpenRouter key (``OPENROUTER_API_KEY``). The agents' provider reads
-            it from the environment itself; the embedding and rerank calls send it.
+        openrouter_api_key: OpenRouter key (``OPENROUTER_API_KEY``), without surrounding
+            whitespace. Blank when unset or when it could not be sent as a header.
         embedding_model: OpenRouter embedding model (``EMBEDDING_MODEL``).
         rerank_enabled: Score search candidates with the reranker (``RERANK_ENABLED``).
         rerank_model: OpenRouter reranker model (``RERANK_MODEL``).
@@ -149,6 +171,20 @@ class Settings(BaseSettings):
         """Normalize ``EXAM_AI_MODEL``, keeping blank strings empty so they fall back."""
         cleaned = (raw or "").strip()
         return resolve_model_name(cleaned) if cleaned else ""
+
+    @field_validator("openrouter_api_key")
+    @classmethod
+    def _usable_key(cls, key: SecretStr) -> SecretStr:
+        """Strip the key, and drop one that cannot be sent as an HTTP header.
+
+        Developer note: the HTTP client quotes an illegal header value, key included, in the
+        error it raises, and failed runs are logged. The warning here never shows the key.
+        """
+        cleaned = key.get_secret_value().strip()
+        if cleaned and API_KEY_PATTERN.fullmatch(cleaned) is None:
+            logger.warning(messages.API_KEY_IGNORED)
+            cleaned = ""
+        return SecretStr(cleaned)
 
 
 @cache

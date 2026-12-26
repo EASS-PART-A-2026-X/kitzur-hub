@@ -6,6 +6,7 @@ by construction instead of by a blacklist.
 """
 
 import json
+import math
 
 from app import messages
 from app.importers.common import RawSegment, RawTranscript, TranscriptError
@@ -35,6 +36,24 @@ def _segment(item: object) -> RawSegment | None:
     return RawSegment(start, end, name, item["text"])
 
 
+def _duration(value: object) -> float | None:
+    """Read the recording length, which is optional metadata like the date.
+
+    Args:
+        value: The ``duration`` field, of unknown shape.
+
+    Returns:
+        Seconds, or None unless it is a finite number.
+    """
+    if not isinstance(value, int | float):
+        return None
+    try:
+        seconds = float(value)
+    except OverflowError:
+        return None
+    return seconds if math.isfinite(seconds) else None
+
+
 def parse(text: str) -> RawTranscript:
     """Parse a Zoom recording-info response.
 
@@ -49,8 +68,9 @@ def parse(text: str) -> RawTranscript:
     """
     try:
         payload = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise TranscriptError(messages.INVALID_JSON.format(reason=exc.msg)) from None
+    except (ValueError, RecursionError) as exc:
+        # Besides bad syntax: an integer with thousands of digits, or very deep nesting.
+        raise TranscriptError(messages.INVALID_JSON.format(reason=exc)) from None
 
     result = payload.get("result") if isinstance(payload, dict) else None
     items = result.get("transcriptList") if isinstance(result, dict) else None
@@ -60,13 +80,10 @@ def parse(text: str) -> RawTranscript:
     meet = result.get("meet") if isinstance(result.get("meet"), dict) else {}
     topic = meet.get("topic") if isinstance(meet.get("topic"), str) else None
     started = meet.get("meetingStartTimeStr")
-    duration = result.get("duration")
 
-    # Extract the segments from the items, and create a RawTranscript object with the segments,
-    # title, held_on, and duration.
     return RawTranscript(
         segments=[seg for item in items if (seg := _segment(item)) is not None],
         title=topic,
         held_on=parse_loose_date(started if isinstance(started, str) else None),
-        duration_sec=float(duration) if isinstance(duration, int | float) else None,
+        duration_sec=_duration(result.get("duration")),
     )

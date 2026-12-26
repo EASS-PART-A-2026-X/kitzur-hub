@@ -3,7 +3,7 @@
  */
 import { Stack } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ExamTemplatePublic, ExamTemplateSpec } from "../../api/types";
 import { TEMPLATE_STATUS } from "../../config/exams";
@@ -13,8 +13,10 @@ import {
   useSaveExamTemplate,
 } from "../../hooks/useExamTemplate";
 import { useNotify } from "../../hooks/useNotify";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { validateTemplate } from "../../lib/templateValidation";
 import { ConfirmDialog } from "../ConfirmDialog";
+import { DiscardChangesDialog } from "../DiscardChangesDialog";
 import { TemplateEditor } from "./TemplateEditor";
 import { TemplateStatusBar } from "./TemplateStatusBar";
 
@@ -30,6 +32,8 @@ interface TemplateWorkspaceProps {
   onReextract: () => void;
   /** Leave manual creation: cancelled, or the template was saved or deleted. */
   onLeaveNew: () => void;
+  /** Told whether the draft holds unsaved edits, so closing the editor can ask first. */
+  onDirtyChange: (dirty: boolean) => void;
 }
 
 /**
@@ -41,7 +45,7 @@ interface TemplateWorkspaceProps {
  * @returns The workspace.
  */
 export function TemplateWorkspace(props: TemplateWorkspaceProps) {
-  const { courseId, template, initial } = props;
+  const { courseId, template, initial, onDirtyChange } = props;
   const { t } = useTranslation();
   const notify = useNotify();
   const [draft, setDraft] = useState(initial);
@@ -54,6 +58,11 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
   const issues = useMemo(() => validateTemplate(draft), [draft]);
   const initialJson = useMemo(() => JSON.stringify(initial), [initial]);
   const dirty = JSON.stringify(draft) !== initialJson;
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
+  const leaving = useUnsavedChanges(dirty, props.onLeaveNew, template === null);
   const status =
     template === null
       ? TEMPLATE_STATUS.UNSAVED
@@ -67,7 +76,7 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
         status={status}
         spec={draft}
         dirty={dirty}
-        valid={issues.length === 0}
+        issues={issues}
         busy={save.isPending || confirm.isPending || destroy.isPending}
         canExtract={props.pastExamCount > 0 && !props.extracting}
         onSave={(andConfirm) =>
@@ -90,7 +99,7 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
         }
         onDiscard={() => {
           if (template === null) {
-            props.onLeaveNew();
+            leaving.requestClose();
           } else {
             setDraft(initial);
             setResets((n) => n + 1);
@@ -127,6 +136,11 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
           })
         }
         onClose={remove.close}
+      />
+      <DiscardChangesDialog
+        opened={leaving.confirmOpen}
+        onKeepEditing={leaving.cancelDiscard}
+        onDiscard={leaving.confirmDiscard}
       />
     </Stack>
   );

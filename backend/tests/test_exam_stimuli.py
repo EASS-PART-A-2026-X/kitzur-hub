@@ -155,6 +155,39 @@ def test_unsorted_neighbours_cannot_be_drawn(kind: str) -> None:
         _build({**bundle, "title": "G"})
 
 
+@pytest.mark.parametrize(
+    ("neighbours", "drawn"),
+    [
+        (["2", "10"], True),
+        (["10", "2"], False),
+        (["v2", "v10"], True),
+        (["v10", "v2"], False),
+        (["a", "B"], True),
+        (["B", "a"], False),
+        (["2", "A"], True),
+    ],
+)
+def test_neighbours_follow_natural_order(neighbours: list[str], drawn: bool) -> None:
+    """Numbers compare by value and letters without case, as a student reads the graph."""
+    adjacency = {"1": neighbours, **{node: ["1"] for node in neighbours}}
+    bundle = {"kind": "bfs", "nodes": ["1", *neighbours], "adjacency": adjacency, "start": "1"}
+    if drawn:
+        assert len(_build({**bundle, "title": "G"}).edges) == len(neighbours)
+        return
+    with pytest.raises(ExamSolverError, match="neighbours of '1' out of order"):
+        _build({**bundle, "title": "G"})
+
+
+def test_dfs_that_restarts_needs_sorted_nodes() -> None:
+    """``visit_all`` restarts in ``nodes`` order, so that order must be the one a student uses."""
+    bundle = {"kind": "dfs", "adjacency": {"A": ["B"], "B": ["A"]}, "start": "A", "title": "G"}
+    unsorted = {**bundle, "nodes": ["A", "D", "C", "B"]}
+    with pytest.raises(ExamSolverError, match="lists nodes out of order"):
+        _build({**unsorted, "visit_all": True})
+    assert _build(unsorted)
+    assert _build({**bundle, "nodes": ["A", "B", "C", "D"], "visit_all": True})
+
+
 def test_edge_to_unknown_node_cannot_be_drawn() -> None:
     """An edge naming a vertex outside ``nodes`` fails as a drawing error, not a crash."""
     edges = [{"u": "A", "v": "Z", "weight": 1}]

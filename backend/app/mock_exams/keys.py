@@ -149,11 +149,10 @@ def _threshold(bundle: SolverInput) -> FinalKey:
 
 
 def _huffman(bundle: SolverInput) -> FinalKey:
-    """The average bits per symbol of the one Huffman tree the tie rule never decided."""
+    """The average bits per symbol; every tie choice gives an optimal tree, so the same average."""
     instance = _bundle(SolverKind.HUFFMAN_AVG_BITS, bundle, HuffmanSolverInput)
     symbols = [HuffmanSymbol(symbol=s.symbol, frequency=s.frequency) for s in instance.symbols]
-    result = solve_huffman(symbols, instance.tie_rule)
-    return _unique(SolverKind.HUFFMAN_AVG_BITS, result.average_bits_key(), result.tie_broken)
+    return solve_huffman(symbols, instance.tie_rule).average_bits_key()
 
 
 def _bfs(bundle: SolverInput) -> FinalKey:

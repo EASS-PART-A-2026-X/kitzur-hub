@@ -1,6 +1,6 @@
 """CRUD for courses at ``/courses``.
 
-Root resource: a delete cascades to that course's lectures and tasks.
+Root resource: a delete cascades to everything the course owns.
 """
 
 from datetime import datetime
@@ -99,7 +99,7 @@ def read_course(course_id: ItemId, session: SessionDep) -> CoursePublic:
 
 
 @router.patch("/{course_id}", response_model=CoursePublic)
-def update_course(course_id: ItemId, body: CourseUpdate, session: SessionDep) -> Course:
+def update_course(course_id: ItemId, body: CourseUpdate, session: SessionDep) -> CoursePublic:
     """Apply only the fields present in the body."""
     course = get_or_404(session, Course, course_id)
 
@@ -109,12 +109,12 @@ def update_course(course_id: ItemId, body: CourseUpdate, session: SessionDep) ->
     session.commit()
     session.refresh(course)
 
-    return course
+    return with_counts(session, [course])[0]
 
 
 @router.delete("/{course_id}", status_code=http_status.HTTP_204_NO_CONTENT)
 def delete_course(course_id: ItemId, session: SessionDep) -> Response:
-    """Delete a course together with its lectures, tasks and search index rows."""
+    """Delete a course with everything it owns, and its search index rows."""
     session.delete(get_or_404(session, Course, course_id))
     delete_course_index(session, course_id)
     session.commit()

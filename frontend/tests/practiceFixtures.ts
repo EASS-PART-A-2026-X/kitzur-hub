@@ -222,7 +222,7 @@ export function practiceJob(overrides: Partial<GeneratePracticeJob> = {}): Gener
     status: "running",
     course_id: 1,
     attempt: 1,
-    input: { lecture_id: 5, answer_types: ["choice"], count: 5 },
+    input: { lecture_id: 5, count: 5 },
     result: null,
     error: null,
     created_at: "2026-12-16T10:00:00Z",

@@ -1,34 +1,40 @@
 /**
- * One mock exam attempt: read it, submit its answers, tick its rubric parts, and copy a part
- * of its exam into the course's practice questions.
+ * One mock exam attempt: read it, submit its answers, tick its rubric parts, and copy a
+ * question of its exam into the course's practice questions.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import { api, request } from "../api/client";
 import { isConflict } from "../api/errors";
 import { queryKeys } from "../api/keys";
 import type {
   MockExamAttemptDetail,
+  MockExamQuestion,
   MockExamRubricBody,
   MockExamSubmitBody,
-  PracticeQuestion,
 } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
 import { clearExamDraft } from "../lib/examDraft";
+import { noteServerTime } from "../lib/serverClock";
+import { useNotify } from "./useNotify";
 
 /**
  * An attempt with its exam; once submitted, its graded results with every key.
  *
- * @param attemptId Attempt id.
+ * @param attemptId Attempt id, or null when the caller is not on an attempt route.
  * @returns The query for the attempt.
  */
-export function useMockExamAttempt(attemptId: number) {
+export function useMockExamAttempt(attemptId: number | null) {
   return useQuery({
-    queryKey: queryKeys.mockExams.attempt(attemptId),
+    queryKey: queryKeys.mockExams.attempt(attemptId ?? 0),
+    enabled: attemptId !== null,
     queryFn: (): Promise<MockExamAttemptDetail> =>
       request(HTTP_METHOD.GET, () =>
-        api.GET("/mock-exam-attempts/{attempt_id}", {
-          params: { path: { attempt_id: attemptId } },
-        }),
+        noteServerTime(
+          api.GET("/mock-exam-attempts/{attempt_id}", {
+            params: { path: { attempt_id: attemptId ?? 0 } },
+          }),
+        ),
       ),
   });
 }
@@ -108,28 +114,40 @@ export function useGradeMockExamRubric(attemptId: number, examId: number, course
   });
 }
 
-/** Variables for useSaveExamPartToPractice. */
-interface SavePartVars {
-  examId: number;
-  questionId: number;
-  partId: string;
-}
-
 /**
- * Copy one top-level part of an exam question into the course's practice questions.
+ * Copy every top-level part of an exam question into the course's practice questions.
+ *
+ * Developer note: the server takes one part per request, so a failure can leave some parts saved.
+ * Saved parts are remembered, and a retry sends only the rest.
  *
  * @param courseId Course whose practice totals change.
- * @returns The mutation; call `mutate({ examId, questionId, partId })`.
+ * @param examId The question's mock exam.
+ * @param question The question to copy.
+ * @returns The save action, and whether it is running or done.
  */
-export function useSaveExamPartToPractice(courseId: number) {
+export function useSaveExamQuestionToPractice(
+  courseId: number,
+  examId: number,
+  question: MockExamQuestion,
+) {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ examId, questionId, partId }: SavePartVars): Promise<PracticeQuestion> =>
-      request(HTTP_METHOD.POST, () =>
-        api.POST("/mock-exams/{exam_id}/questions/{question_id}/parts/{part_id}/save-to-practice", {
-          params: { path: { exam_id: examId, question_id: questionId, part_id: partId } },
-        }),
-      ),
+  const notify = useNotify();
+  const savedParts = useRef(new Set<string>());
+  const { mutate, isPending, isSuccess } = useMutation({
+    mutationFn: async (): Promise<void> => {
+      for (const { id } of question.parts) {
+        if (savedParts.current.has(id)) continue;
+        await request(HTTP_METHOD.POST, () =>
+          api.POST(
+            "/mock-exams/{exam_id}/questions/{question_id}/parts/{part_id}/save-to-practice",
+            { params: { path: { exam_id: examId, question_id: question.id, part_id: id } } },
+          ),
+        );
+        savedParts.current.add(id);
+      }
+    },
+    onError: notify.error,
     onSettled: () => client.invalidateQueries({ queryKey: queryKeys.practice.summary(courseId) }),
   });
+  return { save: () => mutate(), saving: isPending, saved: isSuccess };
 }

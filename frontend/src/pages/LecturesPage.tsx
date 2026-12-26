@@ -18,6 +18,7 @@ import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useDeleteLecture, useLectures } from "../hooks/useLectures";
 import { useNotify } from "../hooks/useNotify";
+import { usePageTitle } from "../hooks/usePageTitle";
 
 /**
  * Confirm and delete one lecture. Its own component because the delete hook is bound to one id.
@@ -58,6 +59,7 @@ function DeleteLectureDialog({ lecture, onClose }: { lecture: Lecture; onClose: 
 export function LecturesPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
+  usePageTitle(t("nav.lectures"), course.name);
   const lectures = useLectures(course.id);
   const [adding, add] = useDisclosure(false);
   const [editing, setEditing] = useState<Lecture | null>(null);
@@ -67,14 +69,14 @@ export function LecturesPage() {
     <div className="kh-page">
       <PageTitle>{t("nav.lectures")}</PageTitle>
       <Group gap="sm">
-        <Button leftSection={<IconPlus size={ICON_SIZE.TEXT} />} onClick={add.open}>
+        <Button leftSection={<IconPlus size={ICON_SIZE.TEXT} aria-hidden />} onClick={add.open}>
           {t("nav.addLecture")}
         </Button>
         <Button
           component={Link}
           to={ROUTES.zoomImport}
           variant="default"
-          leftSection={<IconBrandZoom size={ICON_SIZE.TEXT} />}
+          leftSection={<IconBrandZoom size={ICON_SIZE.TEXT} aria-hidden />}
         >
           {t("nav.importZoom")}
         </Button>

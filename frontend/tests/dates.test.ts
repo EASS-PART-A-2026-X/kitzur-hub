@@ -30,6 +30,7 @@ describe("dates", () => {
   it("formats wall-clock times exactly as stored", () => {
     expect(formatLocal("2026-11-09T23:59:00", "en-GB")).toBe("9 Nov 2026, 23:59");
     expect(formatLocal("2027-02-01", "en-GB")).toBe("1 Feb 2027");
+    expect(formatLocal("2026-11-09T23:59", "en-GB", "long")).toBe("9 November 2026 at 23:59");
   });
 
   it("converts between API values and input values", () => {

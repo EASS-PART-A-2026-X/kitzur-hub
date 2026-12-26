@@ -33,7 +33,7 @@
           "health"
         ],
         "summary": "Health Ai",
-        "description": "Report whether the AI service answers, without touching the database.\n\nArgs:\n    require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.\n\nReturns:\n    ``{\"status\": \"ok\"}`` when the AI service is up.\n\nRaises:\n    AIServiceUnavailable: The AI service is down or slow (503).",
+        "description": "Report whether the AI service answers, without touching the database.\n\nArgs:\n    require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.\n\nReturns:\n    The ``ok`` status when the AI service is up.\n\nRaises:\n    AIServiceUnavailable: The AI service is down or slow (503).",
         "operationId": "health_ai_health_ai_get",
         "responses": {
           "200": {
@@ -41,11 +41,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "type": "object",
-                  "title": "Response Health Ai Health Ai Get"
+                  "$ref": "#/components/schemas/AIServiceHealth"
                 }
               }
             }
@@ -279,7 +275,7 @@
           "courses"
         ],
         "summary": "Delete Course",
-        "description": "Delete a course together with its lectures, tasks and search index rows.",
+        "description": "Delete a course with everything it owns, and its search index rows.",
         "operationId": "delete_course_courses__course_id__delete",
         "parameters": [
           {
@@ -543,7 +539,7 @@
           "lectures"
         ],
         "summary": "Delete Lecture",
-        "description": "Delete a lecture and its search index rows, and end its queued and running jobs.",
+        "description": "Delete a lecture and its search index rows, and end its queued and running jobs.\n\nIts questions go with it; questions sharing their stimuli get copies of them first.",
         "operationId": "delete_lecture_lectures__lecture_id__delete",
         "parameters": [
           {
@@ -659,7 +655,7 @@
           "lecture analysis"
         ],
         "summary": "Analyze Lecture",
-        "description": "Enqueue a job that writes the lecture's summary, exam-hint radar and practice cards.\n\nRaises:\n    HTTPException: 404 unknown lecture, 422 a lecture without transcript segments.\n    JobActive: The lecture is already being analyzed (409).\n    AIServiceUnavailable: The AI service is down (503).\n    QueueFull: The queue is full (429).",
+        "description": "Enqueue a job that writes the lecture's summary, exam-hint radar and tasks.\n\nRaises:\n    HTTPException: 404 unknown lecture, 422 a lecture without transcript\n        segments or too long to summarize.\n    JobActive: The lecture is already being analyzed (409).\n    AIServiceUnavailable: The AI service is down (503).\n    QueueFull: The queue is full (429).",
         "operationId": "analyze_lecture_lectures__lecture_id__analyze_post",
         "parameters": [
           {
@@ -729,7 +725,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RateLimitBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/QueueFullBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RateLimitBody"
+                    }
+                  ],
+                  "title": "Response 429 Analyze Lecture Lectures  Lecture Id  Analyze Post"
                 }
               }
             },
@@ -1119,7 +1123,7 @@
           "materials"
         ],
         "summary": "Upload Material",
-        "description": "Upload a syllabus or past exam and store its extracted text.\n\nA past exam may carry its year and term, which order past exams newest first.\n\nDeveloper note: a plain ``def``, so FastAPI runs it in the thread pool. PDF parsing and\nthe database calls are synchronous; inside an ``async def`` they would block every other\nrequest while a large PDF is parsed or a write waits for the database lock.\n\nRaises:\n    HTTPException: 404 unknown course, 409 same text already in this course,\n        413 file too large, 415 unsupported format, 422 no usable text or an exam\n        year or term on a syllabus.",
+        "description": "Upload a syllabus or past exam and store its extracted text.\n\nA past exam may carry its year and term, which order past exams newest first.\n\nDeveloper note: a plain ``def``, so FastAPI runs it in the thread pool. PDF parsing and\nthe database calls are synchronous; inside an ``async def`` they would block every other\nrequest while a large PDF is parsed or a write waits for the database lock.\n\nRaises:\n    HTTPException: 404 unknown course, 409 same text already in this course,\n        413 file too large, 415 unsupported format, 422 no usable text or an exam\n        year or term on a syllabus, 503 too many PDFs being read at once.",
         "operationId": "upload_material_courses__course_id__materials_post",
         "parameters": [
           {
@@ -1166,6 +1170,9 @@
           },
           "422": {
             "description": "Unprocessable Content"
+          },
+          "503": {
+            "description": "Service Unavailable"
           }
         }
       },
@@ -1571,7 +1578,7 @@
           "exam templates"
         ],
         "summary": "Extract Template",
-        "description": "Enqueue a job that extracts the template from the course's past exams.\n\nArgs:\n    course_id: Course to extract for.\n    session: Open session.\n    require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.\n    engine: The app's database engine.\n    queue_settings: The app's queue settings.\n    clock: The app's clock.\n    workers: The app's worker pool, woken after the enqueue.\n\nReturns:\n    The queued job; follow it at ``/jobs/{id}/events``.\n\nRaises:\n    HTTPException: 404 unknown course, 422 no past exam to read.\n    JobActive: An extraction for this course is already queued or running (409).\n    AIServiceUnavailable: The AI service is down (503).\n    QueueFull: The queue is full (429).",
+        "description": "Enqueue a job that extracts the template from the course's past exams.\n\nArgs:\n    course_id: Course to extract for.\n    session: Open session.\n    submit_job: Checks the AI service, queues the job and wakes a worker.\n\nReturns:\n    The queued job; follow it at ``/jobs/{id}/events``.\n\nRaises:\n    HTTPException: 404 unknown course, 422 no past exam to read.\n    JobActive: An extraction for this course is already queued or running (409).\n    AIServiceUnavailable: The AI service is down (503).\n    QueueFull: The queue is full (429).",
         "operationId": "extract_template_courses__course_id__exam_template_extract_post",
         "parameters": [
           {
@@ -1641,7 +1648,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RateLimitBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/QueueFullBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RateLimitBody"
+                    }
+                  ],
+                  "title": "Response 429 Extract Template Courses  Course Id  Exam Template Extract Post"
                 }
               }
             },
@@ -1733,7 +1748,9 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "type": "integer",
+                  "maximum": 9223372036854775807,
+                  "minimum": 1
                 },
                 {
                   "type": "null"
@@ -1817,7 +1834,7 @@
           "questions"
         ],
         "summary": "Practice Session",
-        "description": "Pick questions for a practice session, least practiced first, keys stripped.\n\nDeveloper note: ordering by attempt count and then random() means a new\nsession covers unseen questions before repeating any, while ties are\nshuffled so two sessions do not look identical.",
+        "description": "Pick questions for a practice session, least practiced first, keys stripped.\n\n``question_id`` (repeatable) limits the pick to those questions of the course, so a finished\ngeneration can open exactly the questions it wrote; ids that no longer exist are left out.\n\nDeveloper note: ordering by attempt count and then random() means a new\nsession covers unseen questions before repeating any, while ties are\nshuffled so two sessions do not look identical.",
         "operationId": "practice_session_courses__course_id__practice_get",
         "parameters": [
           {
@@ -1850,7 +1867,9 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "type": "integer",
+                  "maximum": 9223372036854775807,
+                  "minimum": 1
                 },
                 {
                   "type": "null"
@@ -1873,6 +1892,28 @@
                 }
               ],
               "title": "Answer Type"
+            }
+          },
+          {
+            "name": "question_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "maximum": 9223372036854775807,
+                    "minimum": 1
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Question Id"
             }
           }
         ],
@@ -1959,7 +2000,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RateLimitBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/QueueFullBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RateLimitBody"
+                    }
+                  ],
+                  "title": "Response 429 Generate Practice Courses  Course Id  Practice Generate Post"
                 }
               }
             },
@@ -2300,7 +2349,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RateLimitBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/QueueFullBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RateLimitBody"
+                    }
+                  ],
+                  "title": "Response 429 Generate Mock Exam Courses  Course Id  Mock Exams Generate Post"
                 }
               }
             },
@@ -2454,7 +2511,7 @@
           "mock exams"
         ],
         "summary": "Save Part To Practice",
-        "description": "Copy one top-level part of a mock exam question into the course's practice questions.\n\nRaises:\n    HTTPException: 404 unknown exam, a question of another exam, or an unknown part.\n    QuestionInvalid: 422 when the part shows more stimuli than a practice question holds.",
+        "description": "Copy one top-level part of a mock exam question into the course's practice questions.\n\nSaving the same part again returns the practice question it already became.\n\nRaises:\n    HTTPException: 404 unknown exam, a question of another exam, or an unknown part.\n    QuestionInvalid: 422 when the part shows more stimuli than a practice question holds.",
         "operationId": "save_part_to_practice_mock_exams__exam_id__questions__question_id__parts__part_id__save_to_practice_post",
         "parameters": [
           {
@@ -2515,7 +2572,7 @@
           "mock exams"
         ],
         "summary": "Start Attempt",
-        "description": "Start an attempt: the server records when it began, and the exam comes back without keys.",
+        "description": "Start an attempt, or return the one already in progress; the exam comes without keys.\n\nThe server records when the attempt began. Starting from two tabs opens one attempt.",
         "operationId": "start_attempt_mock_exams__exam_id__attempts_post",
         "parameters": [
           {
@@ -2925,7 +2982,7 @@
           "jobs"
         ],
         "summary": "Create General Answer",
-        "description": "Enqueue a job that fetches a short general (non-lecture) answer.\n\nArgs:\n    body: The question.\n    require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.\n    engine: The app's database engine.\n    queue_settings: The app's queue settings.\n    clock: The app's clock.\n    workers: The app's worker pool, woken after the enqueue.\n\nReturns:\n    The queued job; follow it at ``/jobs/{id}/events``.\n\nRaises:\n    AIServiceUnavailable: The AI service is down (503).\n    QueueFull: The queue is full (429).",
+        "description": "Enqueue a job that fetches a short general (non-lecture) answer.\n\nArgs:\n    body: The question.\n    submit_job: Checks the AI service, queues the job and wakes a worker.\n\nReturns:\n    The queued job; follow it at ``/jobs/{id}/events``.\n\nRaises:\n    AIServiceUnavailable: The AI service is down (503).\n    QueueFull: The queue is full (429).",
         "operationId": "create_general_answer_jobs_general_answer_post",
         "requestBody": {
           "content": {
@@ -2984,7 +3041,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RateLimitBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/QueueFullBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RateLimitBody"
+                    }
+                  ],
+                  "title": "Response 429 Create General Answer Jobs General Answer Post"
                 }
               }
             }
@@ -3107,6 +3172,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 9223372036854775807,
               "minimum": 0,
               "default": 0,
               "title": "Last-Event-Id"
@@ -3144,7 +3210,7 @@
           "ask"
         ],
         "summary": "Ask Course",
-        "description": "Enqueue a job that answers a question from the course's lectures.\n\nArgs:\n    course_id: Course to search in.\n    body: The question and an optional single lecture scope.\n    session: Open session.\n    require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.\n    engine: The app's database engine.\n    queue_settings: The app's queue settings.\n    clock: The app's clock.\n    workers: The app's worker pool, woken after the enqueue.\n\nReturns:\n    The queued job; follow it at ``/jobs/{id}/events``.\n\nRaises:\n    HTTPException: 404 unknown course or a lecture outside it.\n    JobActive: The course already has a question in progress (409: one paid answer at\n        a time, even from a second tab).\n    AIServiceUnavailable: The AI service is down (503).\n    QueueFull: The queue is full (429).",
+        "description": "Enqueue a job that answers a question from the course's lectures.\n\nArgs:\n    course_id: Course to search in.\n    body: The question and an optional single lecture scope.\n    session: Open session.\n    submit_job: Checks the AI service, queues the job and wakes a worker.\n\nReturns:\n    The queued job; follow it at ``/jobs/{id}/events``.\n\nRaises:\n    HTTPException: 404 unknown course or a lecture outside it.\n    JobActive: The course already has a question in progress (409: one paid answer at\n        a time, even from a second tab).\n    AIServiceUnavailable: The AI service is down (503).\n    QueueFull: The queue is full (429).",
         "operationId": "ask_course_courses__course_id__ask_post",
         "parameters": [
           {
@@ -3221,7 +3287,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RateLimitBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/QueueFullBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RateLimitBody"
+                    }
+                  ],
+                  "title": "Response 429 Ask Course Courses  Course Id  Ask Post"
                 }
               }
             },
@@ -3464,6 +3538,19 @@
         "title": "AIRequestSent",
         "description": "The AI service started the model request."
       },
+      "AIServiceHealth": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "AIServiceHealth",
+        "description": "Answer of GET /health/ai while the AI service is up; when it is down, that is a 503."
+      },
       "AnalyzeLectureInput": {
         "properties": {
           "lecture_id": {
@@ -3477,7 +3564,7 @@
           "lecture_id"
         ],
         "title": "AnalyzeLectureInput",
-        "description": "What a lecture analysis job was asked: the lecture to summarize, scan and quiz."
+        "description": "What a lecture analysis job was asked: the lecture to summarize and scan."
       },
       "AnalyzeLectureJobPublic": {
         "properties": {
@@ -3582,12 +3669,6 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Radar Hits"
-          },
-          "cards_saved": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Cards Saved",
-            "default": 0
           },
           "tasks_saved": {
             "type": "integer",
@@ -3701,6 +3782,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 9.223372036854776e+18,
                 "minimum": 1.0
               },
               {
@@ -4638,13 +4720,13 @@
                   "type": "string",
                   "maxLength": 20,
                   "minLength": 1,
-                  "pattern": "^[^\\s,;()\\[\\]{}<>-]+$"
+                  "pattern": "^[^\\s,;()\\[\\]{}<>\\u2010-\\u2015\\u2212\\u05be-]+$"
                 },
                 {
                   "type": "string",
                   "maxLength": 20,
                   "minLength": 1,
-                  "pattern": "^[^\\s,;()\\[\\]{}<>-]+$"
+                  "pattern": "^[^\\s,;()\\[\\]{}<>\\u2010-\\u2015\\u2212\\u05be-]+$"
                 }
               ],
               "type": "array",
@@ -5430,6 +5512,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 9.223372036854776e+18,
                 "minimum": 1.0
               },
               {
@@ -5437,15 +5520,6 @@
               }
             ],
             "title": "Lecture Id"
-          },
-          "answer_types": {
-            "items": {
-              "$ref": "#/components/schemas/AnswerType"
-            },
-            "type": "array",
-            "maxItems": 3,
-            "minItems": 1,
-            "title": "Answer Types"
           },
           "count": {
             "type": "integer",
@@ -5457,7 +5531,6 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "answer_types",
           "count"
         ],
         "title": "GeneratePracticeCreate",
@@ -5477,15 +5550,6 @@
             ],
             "title": "Lecture Id"
           },
-          "answer_types": {
-            "items": {
-              "$ref": "#/components/schemas/AnswerType"
-            },
-            "type": "array",
-            "maxItems": 3,
-            "minItems": 1,
-            "title": "Answer Types"
-          },
           "count": {
             "type": "integer",
             "maximum": 20.0,
@@ -5495,11 +5559,10 @@
         },
         "type": "object",
         "required": [
-          "answer_types",
           "count"
         ],
         "title": "GeneratePracticeInput",
-        "description": "What a practice generation job was asked: how many cards, of which answer types.\n\n``lecture_id`` None means the course's newest lecture with a transcript."
+        "description": "What a practice generation job was asked: how many cards, from which lecture.\n\n``lecture_id`` None means the course's newest lecture with a transcript."
       },
       "GeneratePracticeJobPublic": {
         "properties": {
@@ -5656,6 +5719,17 @@
           "code": {
             "$ref": "#/components/schemas/GradingErrorCode"
           },
+          "question_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          },
           "part_id": {
             "type": "string",
             "title": "Part Id"
@@ -5668,11 +5742,12 @@
         "type": "object",
         "required": [
           "code",
+          "question_id",
           "part_id",
           "message"
         ],
         "title": "GradingProblem",
-        "description": "The ``detail`` of a 422 for an answer that does not fit its part."
+        "description": "The ``detail`` of a 422 for an answer that does not fit its part.\n\n``question_id`` is the mock exam question the part belongs to, null in practice."
       },
       "GradingProblemBody": {
         "properties": {
@@ -6126,10 +6201,6 @@
             "type": "array",
             "title": "Radar Hits"
           },
-          "card_count": {
-            "type": "integer",
-            "title": "Card Count"
-          },
           "tasks": {
             "items": {
               "$ref": "#/components/schemas/TaskPublic"
@@ -6154,7 +6225,6 @@
           "lecture_id",
           "summary",
           "radar_hits",
-          "card_count",
           "active_job_id"
         ],
         "title": "LectureAnalysisPublic",
@@ -6204,7 +6274,7 @@
           "radar_hits"
         ],
         "title": "LectureAnalyzed",
-        "description": "The lecture's summary, radar hits, flashcards and tasks were saved."
+        "description": "The lecture's summary, radar hits and tasks were saved."
       },
       "LectureDetail": {
         "properties": {
@@ -6245,6 +6315,10 @@
             "type": "integer",
             "title": "Segment Count"
           },
+          "analyzed": {
+            "type": "boolean",
+            "title": "Analyzed"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -6266,6 +6340,7 @@
           "source_format",
           "duration_sec",
           "segment_count",
+          "analyzed",
           "created_at",
           "segments"
         ],
@@ -6328,6 +6403,10 @@
             "type": "integer",
             "title": "Segment Count"
           },
+          "analyzed": {
+            "type": "boolean",
+            "title": "Analyzed"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -6342,6 +6421,7 @@
           "source_format",
           "duration_sec",
           "segment_count",
+          "analyzed",
           "created_at"
         ],
         "title": "LecturePublic",
@@ -6877,6 +6957,10 @@
             "type": "number",
             "title": "Max Points"
           },
+          "fully_graded": {
+            "type": "boolean",
+            "title": "Fully Graded"
+          },
           "exam": {
             "$ref": "#/components/schemas/MockExamPublic"
           },
@@ -6933,6 +7017,7 @@
           "earned_points",
           "capped_points",
           "max_points",
+          "fully_graded",
           "exam",
           "answers",
           "question_results",
@@ -6996,6 +7081,10 @@
           "max_points": {
             "type": "number",
             "title": "Max Points"
+          },
+          "fully_graded": {
+            "type": "boolean",
+            "title": "Fully Graded"
           }
         },
         "type": "object",
@@ -7007,10 +7096,11 @@
           "submitted_at",
           "earned_points",
           "capped_points",
-          "max_points"
+          "max_points",
+          "fully_graded"
         ],
         "title": "MockExamAttemptSummary",
-        "description": "An attempt in its exam's list."
+        "description": "An attempt in its exam's list; ``fully_graded`` is False while its score may still rise."
       },
       "MockExamGenerate": {
         "properties": {
@@ -7267,7 +7357,7 @@
           "parts"
         ],
         "title": "MockExamQuestionPublic",
-        "description": "A question as shown while taking the exam: no key, explanation, solution or rubric.\n\n``stimuli`` are the question's own; ``shared_stimuli`` are those of the earlier question it\nbuilds on (empty when it builds on none)."
+        "description": "A question as shown while taking the exam: no key, explanation, solution or rubric.\n\n``stimuli`` are the question's own; ``shared_stimuli`` are those of the earlier question it\nbuilds on, with the ones that question shares itself (empty when it builds on none)."
       },
       "MockExamRubricBody": {
         "properties": {
@@ -7486,6 +7576,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 9.223372036854776e+18,
                 "minimum": 1.0
               },
               {
@@ -8206,7 +8297,9 @@
           "lecture_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0
               },
               {
                 "type": "null"
@@ -8242,7 +8335,9 @@
           "shared_stimulus_from_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0
               },
               {
                 "type": "null"
@@ -8327,7 +8422,9 @@
           "lecture_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0
               },
               {
                 "type": "null"
@@ -8363,7 +8460,9 @@
           "shared_stimulus_from_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0
               },
               {
                 "type": "null"
@@ -8558,7 +8657,9 @@
           "lecture_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0
               },
               {
                 "type": "null"
@@ -8594,7 +8695,9 @@
           "shared_stimulus_from_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0
               },
               {
                 "type": "null"
@@ -8822,6 +8925,18 @@
         ],
         "title": "QuestionVerified",
         "description": "A generated question passed every check: solver parts, double-solved parts, citations."
+      },
+      "QueueFullBody": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "default": "Job queue is full, try again soon"
+          }
+        },
+        "type": "object",
+        "title": "QueueFullBody",
+        "description": "429 body when the job queue itself is full."
       },
       "Queued": {
         "properties": {

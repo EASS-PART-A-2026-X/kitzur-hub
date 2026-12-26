@@ -1,21 +1,23 @@
-/* Lecture summary as a study sheet: white hairline panels, gold accents, everything open. */
+/* Lecture summary as one calm study sheet: one outer container, with headings, space and
+   hairlines inside instead of nested cards, tinted boxes or chip rows. */
 
 .kh-sum {
   max-inline-size: var(--kh-measure);
-}
-
-.kh-sum-panel,
-.kh-sum-card {
   background: var(--kh-surface);
   border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);
-  padding: var(--kh-space-18) var(--kh-space-20);
+  padding: var(--kh-space-24);
   line-height: 1.7;
+}
+
+.kh-sum-panel {
+  padding-block-start: var(--kh-space-20);
+  border-block-start: var(--kh-border-1) solid var(--kh-line);
 }
 
 .kh-sum-panel-title {
   margin: 0 0 var(--kh-space-10);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   font-weight: 600;
   color: var(--kh-muted);
 }
@@ -34,26 +36,23 @@
 }
 
 .kh-sum-bullets li::marker {
-  color: var(--kh-accent);
+  color: var(--kh-muted);
 }
 
-/* Admin: a warm paper box so logistics never blend into the topics. */
+/* Admin logistics: quiet inline-start hairline instead of a tinted card. */
 .kh-sum-admin {
-  background: var(--kh-sum-admin-bg);
-  border-color: var(--kh-sum-admin-line);
+  padding-inline-start: var(--kh-space-14);
+  border-inline-start: var(--kh-border-2) solid var(--kh-line);
 }
 
-.kh-sum-admin .kh-sum-panel-title {
-  color: var(--kh-accent);
-}
-
-/* Topic cards. */
+/* Topic sections separated by space and hairlines, never nested cards. */
 .kh-sum-cards {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: var(--kh-space-20) 0 0;
+  border-block-start: var(--kh-border-1) solid var(--kh-line);
   display: grid;
-  gap: var(--kh-space-14);
+  gap: var(--kh-space-24);
 }
 
 .kh-sum-card {
@@ -62,24 +61,24 @@
   scroll-margin-block-start: var(--kh-space-24);
 }
 
+.kh-sum-card + .kh-sum-card {
+  padding-block-start: var(--kh-space-24);
+  border-block-start: var(--kh-border-1) solid var(--kh-line);
+}
+
 .kh-sum-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   flex-wrap: wrap;
   gap: var(--kh-space-10);
 }
 
 .kh-sum-num {
   flex: none;
-  display: grid;
-  place-items: center;
-  inline-size: var(--kh-sum-num);
-  block-size: var(--kh-sum-num);
-  border-radius: var(--kh-radius);
-  background: var(--kh-accent-soft);
-  color: var(--kh-accent);
-  font-size: var(--kh-font-13);
-  font-weight: 700;
+  font-family: var(--kh-font-mono);
+  font-size: var(--kh-font-14);
+  font-weight: 600;
+  color: var(--kh-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -87,14 +86,14 @@
   flex: 1 1 0;
   min-inline-size: 0;
   margin: 0;
-  font-size: var(--kh-font-18);
+  font-size: var(--kh-font-20);
   font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .kh-sum-lead {
-  font-size: var(--kh-font-17);
+  font-size: var(--kh-font-16);
 }
 
 .kh-sum-why {
@@ -102,30 +101,31 @@
 }
 
 .kh-sum-why strong {
-  color: var(--kh-accent);
+  color: var(--kh-text);
   font-weight: 600;
 }
 
 .kh-sum-label {
   display: block;
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
+  font-weight: 600;
   color: var(--kh-muted);
   margin-block-end: var(--kh-space-6);
 }
 
-/* Example: labelled rows under a hairline, the takeaway in the accent. */
+/* Worked example: indented beside a hairline, no bordered box. */
 .kh-sum-example {
   display: grid;
-  gap: var(--kh-space-10);
+  gap: var(--kh-space-8);
   margin: 0;
-  padding-block-start: var(--kh-space-12);
-  border-block-start: var(--kh-border-1) solid var(--kh-line);
+  padding-inline-start: var(--kh-space-14);
+  border-inline-start: var(--kh-border-1) solid var(--kh-line);
 }
 
 .kh-sum-example dt {
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   font-weight: 600;
-  color: var(--kh-accent);
+  color: var(--kh-muted);
 }
 
 .kh-sum-example dd {
@@ -136,43 +136,53 @@
   font-weight: 600;
 }
 
-/* Flow steps. */
+/* Flow steps: numbered plain lines instead of tinted chip rows. */
 .kh-sum-flow-steps {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--kh-space-8);
+  display: grid;
+  gap: var(--kh-space-6);
   counter-reset: flow;
 }
 
 .kh-sum-step {
   counter-increment: flow;
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  align-items: baseline;
   gap: var(--kh-space-8);
-  padding: var(--kh-space-6) var(--kh-space-12);
-  background: var(--kh-accent-soft);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
-  font-size: var(--kh-font-14);
+  font-size: var(--kh-font-16);
 }
 
 .kh-sum-step::before {
-  content: counter(flow);
+  content: counter(flow) ".";
+  flex: none;
   font-family: var(--kh-font-mono);
-  font-size: var(--kh-font-12);
-  color: var(--kh-accent);
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
 }
 
 .kh-sum-note {
   align-items: start;
 }
 
-@media (max-width: 34rem) {
-  .kh-sum-panel,
+/* The sticky phone bar covers the top of the page, so a jump to a topic stops below it. */
+@media (max-width: 52.5em) {
   .kh-sum-card {
-    padding: var(--kh-space-14);
+    scroll-margin-block-start: calc(var(--kh-phone-bar-height) + var(--kh-space-24));
+  }
+}
+
+@media (max-width: 34rem) {
+  .kh-sum {
+    padding: var(--kh-space-16);
+  }
+}
+
+@media (pointer: coarse), (max-width: 52.5em) {
+  .kh-sum .kh-text-action {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--kh-touch-min);
   }
 }

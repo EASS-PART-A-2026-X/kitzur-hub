@@ -2,6 +2,15 @@
  * Hebrew strings of the course-wide exam radar on the exams page, kept apart so
  * `he.exams.ts` stays small.
  */
+
+/** What each radar signal kind is called, on the lecture page and in the course radar. */
+export const RADAR_SIGNAL_LABELS = {
+  explicit_exam: "נאמר שיופיע במבחן",
+  emphasis: "הודגש במיוחד",
+  common_trap: "טעות נפוצה",
+  student_qa: "שאלה מהכיתה",
+} as const;
+
 const radar = {
   title: "זה יהיה במבחן",
   intro:
@@ -16,13 +25,8 @@ const radar = {
   hitCount_other: "{{count}} רגעים",
   hits: "רגעים מההרצאות",
   rewatch: "▶ {{time}}",
-  rewatchLabel: "צפייה ב{{lecture}} ב-{{time}}",
-  signals: {
-    explicit_exam: "נאמר שיופיע במבחן",
-    emphasis: "הודגש במיוחד",
-    common_trap: "טעות נפוצה",
-    student_qa: "שאלה מהכיתה",
-  },
+  rewatchLabel: "לקטע בתמלול של {{lecture}} ב-{{time}}",
+  signals: RADAR_SIGNAL_LABELS,
 } as const;
 
 export default radar;

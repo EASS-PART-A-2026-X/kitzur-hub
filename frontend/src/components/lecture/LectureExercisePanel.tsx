@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { SKELETON_ROWS } from "../../config/constants";
 import { useGeneratePractice } from "../../hooks/useGeneratePractice";
 import { type PracticeOptions, usePracticeSession } from "../../hooks/usePractice";
+import { EMPTY_BUILDER_FORM, nextRoundId } from "../../lib/practice";
 import { ExerciseBuilder } from "../practice/ExerciseBuilder";
 import { ExerciseGeneratingView } from "../practice/ExerciseGeneratingView";
 import { PracticeSession } from "../practice/PracticeSession";
@@ -25,8 +26,8 @@ interface LectureExercisePanelProps {
 
 /**
  * Load the lecture's questions and show them as a practice session, with a quiet way to generate
- * more; a lecture without questions opens the builder directly. Finished generation starts a new
- * round, so the new questions show up at once.
+ * more; a lecture without questions opens the builder directly. Finished generation starts a
+ * round of exactly the questions it wrote.
  *
  * Developer note: every mount is a new round, so returning to the tab never shows questions cached
  * before a generation finished. The round opens only once the job list is known, because a
@@ -38,16 +39,29 @@ interface LectureExercisePanelProps {
 export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePanelProps) {
   const { t } = useTranslation();
   const [round, setRound] = useState(() => Date.now());
-  const [building, setBuilding] = useState(false);
-  const options: PracticeOptions = { count: LECTURE_PRACTICE_LIMIT, lectureId, answerType: null };
-  /** Start a fresh round, which refetches the questions and remounts the session. */
-  const nextRound = () => setRound(Date.now());
+  const [form, setForm] = useState(EMPTY_BUILDER_FORM);
+  const [questionIds, setQuestionIds] = useState<number[] | null>(null);
+  const options: PracticeOptions = {
+    count: LECTURE_PRACTICE_LIMIT,
+    lectureId,
+    answerType: null,
+    questionIds,
+  };
+  /**
+   * Start a fresh round, which refetches the questions and remounts the session.
+   *
+   * @param only The questions to limit it to; all of the lecture's when null.
+   */
+  const nextRound = (only: number[] | null = null) => {
+    setQuestionIds(only);
+    setRound((current) => nextRoundId(current));
+  };
   const gen = useGeneratePractice({
     courseId,
     lectureId,
-    onGenerated: () => {
-      setBuilding(false);
-      nextRound();
+    onGenerated: ({ result }) => {
+      setForm(EMPTY_BUILDER_FORM);
+      nextRound(result?.question_ids);
     },
   });
   const session = usePracticeSession(courseId, options, gen.loaded ? round : null);
@@ -57,11 +71,13 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
   /**
    * The builder locked to this lecture.
    *
-   * @param initiallyExpanded Open its steps at once.
+   * @param expanded Whether its steps are open.
    * @returns The builder.
    */
-  const builder = (initiallyExpanded: boolean) => (
+  const builder = (expanded: boolean) => (
     <ExerciseBuilder
+      form={{ ...form, expanded }}
+      onFormChange={setForm}
       lectures={NO_LECTURES}
       fixedLectureId={lectureId}
       hasExisting={false}
@@ -69,7 +85,6 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
       starting={gen.starting}
       failed={gen.failed}
       busy={gen.busy}
-      initiallyExpanded={initiallyExpanded}
     />
   );
 
@@ -82,19 +97,23 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
               key={round}
               courseId={courseId}
               questions={questions}
-              onRestart={nextRound}
-              onExit={nextRound}
+              onRetryMissed={(ids) => nextRound(ids)}
+              onRestart={() => nextRound()}
             />
-            {building || gen.failed ? (
+            {form.expanded || gen.failed ? (
               builder(true)
             ) : (
-              <Button variant="subtle" className="kh-self-start" onClick={() => setBuilding(true)}>
+              <Button
+                variant="subtle"
+                className="kh-self-start"
+                onClick={() => setForm({ ...form, expanded: true })}
+              >
                 {t("practice.builder.createAnother")}
               </Button>
             )}
           </Stack>
         ) : (
-          builder(false)
+          builder(form.expanded)
         )
       }
     </QueryState>

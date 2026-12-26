@@ -13,8 +13,8 @@ from sqlalchemy import text
 from app.db import make_engine
 from app.main import create_app
 from app.migrate import alembic_config, upgrade_database
+from tests.migration_helpers import PRE_R1_DUMP, load_dump
 
-PRE_R1 = Path(__file__).parent / "fixtures" / "pre_r1.sql"
 OPTIONS = ["200", "201", "204", "404"]
 ROWS = [
     "INSERT INTO question (type, prompt, id, course_id, lecture_id, options, correct_index,"
@@ -40,11 +40,9 @@ def write_rows(path: Path, statements: list[str]) -> None:
 
 def pre_r1(path: Path, rows: list[str]) -> str:
     """A database written before R1 (and so before Alembic), holding the given rows."""
-    with sqlite3.connect(path) as con:
-        con.executescript(PRE_R1.read_text(encoding="utf-8"))
-    con.close()
+    url = load_dump(path, PRE_R1_DUMP)
     write_rows(path, rows)
-    return f"sqlite:///{path}"
+    return url
 
 
 def post_r1(path: Path, rows: list[str]) -> str:

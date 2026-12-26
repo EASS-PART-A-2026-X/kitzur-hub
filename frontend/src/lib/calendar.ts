@@ -5,6 +5,7 @@
 import { CALENDAR_ITEM_KIND, TASK_STATUS } from "../api/generated";
 import type { CalendarItem } from "../api/types";
 import { DAY_MARKER, DAYS_IN_WEEK, type DayMarker, TIME_SLICE } from "../config/calendar";
+import { ISO_DATE_LENGTH } from "./dates";
 
 /** A month of a year; `month` counts from 0 like `Date`. */
 export interface Month {
@@ -12,8 +13,7 @@ export interface Month {
   month: number;
 }
 
-/** Characters of "YYYY-MM-DD" and the padding of its month and day. */
-const ISO_DATE_LENGTH = 10;
+/** Width of the zero-padded month and day in "YYYY-MM-DD". */
 const DATE_PART_WIDTH = 2;
 
 /** Key prefixes of the blank cells before day 1 and after the last day. */

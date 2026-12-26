@@ -32,7 +32,7 @@
 /* A text action: the next step without a second filled button. */
 .kh-text-action {
   color: var(--kh-text);
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
   font-weight: 500;
   text-decoration: underline;
   text-decoration-color: var(--kh-line);
@@ -186,7 +186,7 @@
 
 @media (max-width: 37.5em) {
   .kh-title-block h1 {
-    font-size: var(--kh-font-32);
+    font-size: var(--kh-font-28);
   }
 
   .kh-rows > li {
@@ -201,6 +201,8 @@
 
 /* The row a citation link points at. */
 .kh-transcript li.kh-linked {
+  /* Some of the talk before the linked block stays in view above it. */
+  scroll-margin-block-start: 25dvh;
   background: var(--kh-raised);
   border-inline-start: var(--kh-border-2) solid var(--kh-accent);
 }
@@ -215,11 +217,8 @@
   border-inline-start: var(--kh-border-2) solid var(--kh-line);
 }
 
-/* The lecturer's own words. */
-.kh-quote {
-  font-family: var(--kh-font-quote);
-  font-size: var(--kh-font-17);
-  line-height: 1.5;
+.kh-pre-wrap {
+  white-space: pre-wrap;
 }
 
 /* Prose keeps a readable line length on wide screens; tables and rows still use the full panel. */
@@ -233,9 +232,6 @@
 }
 
 /* Small utilities that replace inline styles in components. */
-.kh-pre-wrap {
-  white-space: pre-wrap;
-}
 
 /* Long unbroken names (a pasted link) wrap instead of pushing their row off a phone screen. */
 .kh-break-anywhere {
@@ -248,10 +244,6 @@
 
 .kh-self-start {
   align-self: flex-start;
-}
-
-.kh-self-end {
-  align-self: flex-end;
 }
 
 .kh-shrink {
@@ -273,10 +265,10 @@
 }
 
 .kh-task-status {
-  border-radius: var(--kh-pill-radius);
+  border-radius: var(--kh-radius);
   background: var(--kh-ground);
   border-color: var(--kh-line);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
 }
 
 /* The [data-disabled] form matches Mantine's disabled input rule, so a status keeps its colour

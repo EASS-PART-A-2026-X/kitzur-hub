@@ -22,7 +22,6 @@ from app.pipelines.registry import Context
 from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.settings import QueueSettings, utcnow
 from kitzur_contracts.limits import PRACTICE_GENERATE_MAX
-from kitzur_contracts.questions import AnswerType
 from pydantic import BaseModel
 from sqlalchemy import Engine
 from sqlmodel import Session, select
@@ -69,11 +68,7 @@ def run_lecture(
         body = AnalyzeLectureInput(lecture_id=lecture_id)
         run_job(engine, JobKind.ANALYZE_LECTURE, body, course_id, ai_url)
         if analyzed():
-            practice = GeneratePracticeInput(
-                lecture_id=lecture_id,
-                count=PRACTICE_GENERATE_MAX,
-                answer_types=[AnswerType.CHOICE],
-            )
+            practice = GeneratePracticeInput(lecture_id=lecture_id, count=PRACTICE_GENERATE_MAX)
             run_job(engine, JobKind.GENERATE_PRACTICE, practice, course_id, ai_url)
             with Session(engine) as session:
                 print(f"practice cards accepted: {len(session.exec(select(Question.id)).all())}")

@@ -14,7 +14,9 @@ import { DEFAULT_PRACTICE_COUNT, SEARCH_PARAMS, SKELETON_ROWS } from "../config/
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useGeneratePractice } from "../hooks/useGeneratePractice";
 import { useLectures } from "../hooks/useLectures";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { type PracticeOptions, usePracticeSession, usePracticeSummary } from "../hooks/usePractice";
+import { EMPTY_BUILDER_FORM, nextRoundId } from "../lib/practice";
 
 /**
  * Read a lecture id from the URL (`?lectureId=5`, from "practice this lecture").
@@ -30,14 +32,15 @@ function lectureFromUrl(raw: string | null): number | null {
 /**
  * Switch between the builder, the setup of existing questions, generation and a session.
  * Arriving with one of the course's lectures in the URL starts a session on it once the lectures
- * load; stopping leaves it chosen in the setup. Finished generation opens a session on what
- * was asked for, unless one is already open.
+ * load; stopping leaves it chosen in the setup. Finished generation opens a session on exactly
+ * the questions it wrote, unless one is already open.
  *
  * @returns The page content.
  */
 export function PracticePage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
+  usePageTitle(t("nav.sections.practice"), course.name);
   const [params, setParams] = useSearchParams();
   const linked = lectureFromUrl(params.get(SEARCH_PARAMS.lecture));
   const lectures = useLectures(course.id);
@@ -46,20 +49,43 @@ export function PracticePage() {
     count: DEFAULT_PRACTICE_COUNT,
     lectureId: null,
     answerType: null,
+    questionIds: null,
   });
   const [round, setRound] = useState<number | null>(null);
   const [browsing, setBrowsing] = useState(false);
+  const [form, setForm] = useState(EMPTY_BUILDER_FORM);
   const session = usePracticeSession(course.id, options, round);
   const gen = useGeneratePractice({
     courseId: course.id,
     lectureId: null,
-    onGenerated: ({ input }) => {
+    onGenerated: ({ input, result }) => {
+      setForm(EMPTY_BUILDER_FORM);
       // A session opened meanwhile (from a lecture's link) is not replaced.
       if (round !== null) return;
-      setOptions({ count: input.count, lectureId: input.lecture_id ?? null, answerType: null });
-      setRound(Date.now());
+      setOptions({
+        count: input.count,
+        lectureId: input.lecture_id ?? null,
+        answerType: null,
+        questionIds: result?.question_ids ?? null,
+      });
+      setRound((current) => nextRoundId(current));
     },
   });
+  /** Leave the open round; the next one is not limited to generated or missed questions. */
+  const startNewRound = () => {
+    setOptions((current) => ({ ...current, questionIds: null }));
+    setRound((current) => nextRoundId(current));
+  };
+  /** Exit the open round back to the setup screen. */
+  const exitRound = () => {
+    setOptions((current) => ({ ...current, questionIds: null }));
+    setRound(null);
+  };
+  /** Start a round containing only the missed questions from the finished round. @param questionIds Missed ids. */
+  const retryMissed = (questionIds: number[]) => {
+    setOptions((current) => ({ ...current, questionIds }));
+    setRound((current) => nextRoundId(current));
+  };
   const hasExisting = (summary.data?.questions ?? 0) > 0;
 
   // Developer note: the link is used once and then removed from the URL, so a reload or a
@@ -68,9 +94,9 @@ export function PracticePage() {
   useEffect(() => {
     if (linked === null || !lectures.data) return;
     if (lectures.data.some((lecture) => lecture.id === linked)) {
-      setOptions((current) => ({ ...current, lectureId: linked }));
+      setOptions((current) => ({ ...current, lectureId: linked, questionIds: null }));
       setBrowsing(true);
-      setRound(Date.now());
+      setRound((current) => nextRoundId(current));
     }
     setParams(
       (current) => {
@@ -96,12 +122,15 @@ export function PracticePage() {
               <PracticeSetup
                 options={options}
                 onChange={setOptions}
-                onStart={() => setRound(Date.now())}
+                onStart={() => setRound((current) => nextRoundId(current))}
+                onCreateNew={() => setBrowsing(false)}
                 lectures={items}
                 summary={summary.data}
               />
             ) : (
               <ExerciseBuilder
+                form={form}
+                onFormChange={setForm}
                 lectures={items}
                 hasExisting={hasExisting}
                 summary={summary.data}
@@ -122,8 +151,9 @@ export function PracticePage() {
               key={round}
               courseId={course.id}
               questions={questions}
-              onRestart={() => setRound(Date.now())}
-              onExit={() => setRound(null)}
+              onRetryMissed={retryMissed}
+              onRestart={startNewRound}
+              onExit={exitRound}
             />
           )}
         </QueryState>

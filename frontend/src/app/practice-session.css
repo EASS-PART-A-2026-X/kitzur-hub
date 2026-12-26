@@ -1,0 +1,138 @@
+/* Practice session fixed bottom action bar, keyboard hints and end screen. Logical CSS only. */
+
+/* The fixed bar covers the end of the page, and the lecture tab has controls after the session, so
+   the whole panel makes room for it: enough for a bar whose buttons wrap to two rows. */
+@media (max-width: 52.5em) {
+  .kh-content:has(.kh-practice-bar) {
+    padding-block-end: calc(3 * var(--kh-space-48) + env(safe-area-inset-bottom, 0rem));
+  }
+}
+
+/* Keep focused controls clear of the fixed bottom action bar when scrolling into view. */
+.kh-content:has(.kh-practice-bar) :is(button, a, input, textarea, select, summary, [tabindex]) {
+  scroll-margin-block-end: calc(
+    var(--kh-space-48) +
+    var(--kh-space-48) +
+    env(safe-area-inset-bottom, 0rem)
+  );
+}
+
+.kh-practice-question-frame:focus {
+  outline: none;
+}
+
+.kh-practice-bar {
+  position: fixed;
+  inset-block-end: 0;
+  inset-inline: 0;
+  z-index: var(--kh-z-sticky);
+  background: var(--kh-surface);
+  border-block-start: var(--kh-border-1) solid var(--kh-line);
+  padding-block: var(--kh-space-12) calc(var(--kh-space-12) + env(safe-area-inset-bottom, 0rem));
+  padding-inline: var(--kh-space-24);
+  box-sizing: border-box;
+}
+
+.kh-practice-bar-inner {
+  max-inline-size: var(--kh-flashcard-max);
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kh-space-12);
+}
+
+.kh-practice-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kh-space-10);
+}
+
+.kh-practice-bar-primary {
+  min-inline-size: var(--kh-field-short);
+}
+
+.kh-practice-keys {
+  display: none;
+  color: var(--kh-muted);
+  font-size: var(--kh-font-14);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kh-practice-keys {
+    display: inline;
+  }
+}
+
+.kh-practice-end {
+  max-inline-size: var(--kh-flashcard-max);
+}
+
+.kh-practice-missed {
+  inline-size: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+  padding-block-start: var(--kh-space-16);
+  border-block-start: var(--kh-border-1) solid var(--kh-line);
+}
+
+.kh-practice-missed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.kh-practice-missed-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+  padding-block: var(--kh-space-14);
+  border-block-end: var(--kh-border-1) solid var(--kh-raised);
+}
+
+.kh-practice-missed-item:last-child {
+  border-block-end: 0;
+}
+
+@media (max-width: 37.5em) {
+  .kh-practice-bar {
+    padding-inline: var(--kh-space-16);
+  }
+
+  .kh-practice-bar-actions {
+    inline-size: 100%;
+  }
+
+  .kh-practice-bar-primary,
+  .kh-practice-bar button,
+  .kh-practice-end-actions button {
+    min-block-size: var(--kh-space-48);
+  }
+
+  .kh-practice-bar-primary {
+    flex: 1;
+  }
+}
+
+/* Beside the side column a full-width bar would cover the column's footer, so the bar sticks to the
+   bottom of the content instead. The session height keeps it in one place on short questions. */
+@media (min-width: 52.5625em) {
+  .kh-practice-session {
+    min-block-size: calc(100dvh - 5 * var(--kh-space-48));
+  }
+
+  .kh-practice-bar {
+    position: sticky;
+    margin-block-start: auto;
+    padding-inline: 0;
+  }
+
+  .kh-practice-bar-inner {
+    margin-inline: 0;
+  }
+}

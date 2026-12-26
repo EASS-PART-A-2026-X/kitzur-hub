@@ -32,6 +32,7 @@ export const queryKeys = {
   mockExams: {
     all: ["mock-exams"] as const,
     byCourse: (courseId: number) => [...queryKeys.mockExams.all, "course", courseId] as const,
+    detail: (examId: number) => [...queryKeys.mockExams.all, "detail", examId] as const,
     attempts: (examId: number) => [...queryKeys.mockExams.all, "attempts", examId] as const,
     attempt: (attemptId: number) => [...queryKeys.mockExams.all, "attempt", attemptId] as const,
   },

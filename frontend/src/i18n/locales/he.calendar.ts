@@ -6,8 +6,6 @@ const calendar = {
   previousMonth: "החודש הקודם",
   nextMonth: "החודש הבא",
   dayWithMarker: "{{day}}, {{marker}}",
-  show: "הצגת לוח השנה",
-  hide: "הסתרת לוח השנה",
   markers: {
     exam: "יש מבחן ביום הזה",
     overdue: "יש משימה באיחור ביום הזה",

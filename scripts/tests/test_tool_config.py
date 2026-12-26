@@ -84,6 +84,13 @@ def test_ci_has_no_unpinned_tools() -> None:
         assert not re.search(r"\buvx\b|pipx run|pip install|@latest", workflow.read_text())
 
 
+def test_ci_actions_are_pinned_to_a_commit() -> None:
+    """A tag can be moved to other code; a full commit SHA cannot. The tag stays as a comment."""
+    for workflow in WORKFLOWS:
+        for used in re.findall(r"uses:[ \t]*(\S.*)$", workflow.read_text(), flags=re.MULTILINE):
+            assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40} # v[\d.]+", used), used
+
+
 def test_node_version_is_one_number() -> None:
     """CI reads ``frontend/.nvmrc``, and the Docker build uses the same Node major."""
     want = (ROOT / "frontend" / ".nvmrc").read_text().strip()

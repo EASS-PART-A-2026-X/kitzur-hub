@@ -5,15 +5,24 @@ the cap over all questions (the exam's "105 points, the grade is at most 100"), 
 total is kept next to the capped one.
 """
 
+from typing import TYPE_CHECKING
+
+from kitzur_contracts.questions import POINTS_TOLERANCE, AnswerType
+
 from app.grading import ROUND_DIGITS, grade
+from app.grading_errors import GradingError
 from app.models.attempt import PartAnswer
 from app.models.common import saved_id
 from app.models.mock_exam import (
+    ExamAttemptStatus,
     MockExamAttempt,
     MockExamQuestion,
     QuestionGradeResult,
     TopicScore,
 )
+
+if TYPE_CHECKING:
+    from app.models.mock_exam_schemas import MockExamQuestionPublic
 
 
 def grade_question(question: MockExamQuestion, answers: list[PartAnswer]) -> QuestionGradeResult:
@@ -27,11 +36,17 @@ def grade_question(question: MockExamQuestion, answers: list[PartAnswer]) -> Que
         The question's score and part results.
 
     Raises:
-        GradingError: An answer names an unknown part or does not fit its part.
+        GradingError: An answer names an unknown part or does not fit its part; its problem
+            names the question.
     """
-    graded = grade(question.parts, question.choose_k, answers)
+    question_id = saved_id(question.id, "mock exam question")
+    try:
+        graded = grade(question.parts, question.choose_k, answers)
+    except GradingError as error:
+        error.problem.question_id = question_id
+        raise
     return QuestionGradeResult(
-        question_id=saved_id(question.id, "mock exam question"),
+        question_id=question_id,
         position=question.position,
         topic=question.topic,
         correct=graded.correct,
@@ -62,6 +77,52 @@ def topic_scores(results: list[QuestionGradeResult]) -> list[TopicScore]:
         )
         for topic, (earned, possible) in totals.items()
     ]
+
+
+def _awaits_ticks(result: QuestionGradeResult, question: MockExamQuestionPublic) -> bool:
+    """Whether a question has an unticked rubric part that can still change its points.
+
+    Developer note: under ``choose_k`` only the k parts that earned most count, so an unticked
+    part matters only when its best outcome beats the lowest counted part. One the student
+    skipped may stay unticked forever, and must not keep the score partial.
+    """
+    results = {part.part_id: part for part in result.part_results}
+    outlooks: list[tuple[float, float]] = []
+    for part in question.parts:
+        leaves = [results[leaf.id] for leaf in (part.sub_parts or [part])]
+        earned = sum(leaf.earned for leaf in leaves)
+        rubric = [leaf for leaf in leaves if leaf.answer_type == AnswerType.RUBRIC]
+        open_points = sum(leaf.points for leaf in rubric if not leaf.answered)
+        outlooks.append((earned, open_points))
+    counted = sorted((earned for earned, _ in outlooks), reverse=True)[: question.choose_k]
+    return any(
+        open_points > 0 and earned + open_points > counted[-1] + POINTS_TOLERANCE
+        for earned, open_points in outlooks
+    )
+
+
+def is_fully_graded(attempt: MockExamAttempt, questions: list[MockExamQuestionPublic]) -> bool:
+    """Whether an attempt's score is final: submitted, with no rubric part left that can change it.
+
+    Developer note: an attempt's ``max_points`` is the exam's cap. A score already at the cap
+    cannot rise, whatever is still unticked. ``ungradedSummary`` in
+    frontend/src/lib/examOpenPoints.ts follows the same rule.
+
+    Args:
+        attempt: Stored attempt.
+        questions: The exam's questions, which group the graded leaves into parts.
+
+    Returns:
+        False while the attempt is in progress or its score is still partial.
+    """
+    if attempt.status != ExamAttemptStatus.SUBMITTED:
+        return False
+    if attempt.max_points - (attempt.capped_points or 0) <= POINTS_TOLERANCE:
+        return True
+    by_id = {question.id: question for question in questions}
+    return not any(
+        _awaits_ticks(result, by_id[result.question_id]) for result in attempt.question_results
+    )
 
 
 def apply_results(

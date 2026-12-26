@@ -6,7 +6,7 @@ switched off) carries no vectors or scores, and the backend falls back to lexica
 
 from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from kitzur_contracts import messages
 from kitzur_contracts.limits import (
@@ -18,8 +18,7 @@ from kitzur_contracts.limits import (
     RERANK_QUERY_MAX,
     RETRIEVAL_MODEL_MAX,
 )
-
-FORBID = ConfigDict(extra="forbid")
+from kitzur_contracts.stimuli import FORBID
 
 EmbedText = Annotated[str, Field(min_length=1, max_length=EMBED_TEXT_MAX)]
 Vector = Annotated[

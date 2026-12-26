@@ -9,7 +9,7 @@ FastAPI + SQLModel + SQLite. This is the only service allowed to touch the datab
 - `app/errors.py`: one exception handler each for a full queue (429), an active course question (409), a down AI service (503), an answer that does not fit its part (422 with `part_id` and a `GradingErrorCode`) and a question that points outside its course (422).
 - `app/db.py`: SQLite engine setup (WAL mode, `busy_timeout=5000`, `foreign_keys=ON`, `synchronous=NORMAL`).
 - `app/models/`: tables and request/response schemas, one module per resource (`Base` -> table / `Create` / `Update` / `Public`).
-- `app/routers/`: HTTP endpoints (courses, lectures, tasks, materials, questions, attempts, jobs, ask, exam templates, mock exams and mock exam attempts).
+- `app/routers/`: HTTP endpoints (courses, lectures, tasks, materials, questions, attempts, jobs, ask, exam templates, mock exams, mock exam attempts, lecture analysis, calendar and AI mode).
 - `app/mock_exams/`: deterministic solver-backed stimulus drawing, key verification, mock exam grading, and Save to Practice (see `app/mock_exams/README.md`).
 - Practice (question model v2): `app/question_build.py` checks a new question against its course (lecture, shared stimuli, grounding) for the API and the seed, and copies shared stimuli into dependents before a delete. `app/grading.py` grades an attempt per part and applies `choose_k`; `app/final_answers.py` reads typed final answers (numbers, sequences, edge lists, exact strings). Attempts come in two steps: `POST /questions/{id}/attempts` grades choice and final parts and reveals every key and rubric, then `PATCH /attempts/{id}/rubric` saves the student's rubric ticks and regrades. The part shapes live in `contracts/kitzur_contracts/questions.py`.
 - `app/search/`: Search v2 hybrid lecture retrieval (`segment_fts` + `lecturechunk` embeddings, bilingual expansion, RRF fusion, optional reranker; see `app/search/README.md`).
@@ -17,7 +17,7 @@ FastAPI + SQLModel + SQLite. This is the only service allowed to touch the datab
 - `app/ai_client.py`: talks to `ai-service` over NDJSON and maps outages/timeouts/5xx to 503 and broken output to 502.
 - `app/queue/`, `app/pipelines/` (including `app/pipelines/mock_exam/README.md`), `app/worker.py`: the durable job queue (details below).
 - `app/solvers/`: pure solvers that compute answer keys for computational exam parts (details below).
-- `app/seed.py` and `app/seed_data/algorithms1/README.md`: idempotent startup seed (EASS and the Algorithms 1 demo course; `app/seed_exam.py` adds its finished mock exam).
+- `app/seed.py` and `app/seed_data/algorithms1/README.md`: startup seed (EASS and the Algorithms 1 demo course; `app/seed_exam.py` adds its finished mock exam), only on a database startup has just created.
 
 ## Ask the lecture (search + `ask_lecture` pipeline)
 
@@ -26,7 +26,7 @@ FastAPI + SQLModel + SQLite. This is the only service allowed to touch the datab
 - **Search (`app/search/`):** hybrid Search v2 (see `app/search/README.md`). `segment_fts` (SQLite FTS5 trigram) and `lecturechunk` (overlapping ~750-char chunks with optional `float32` embeddings) stay in sync on import, delete, and startup backfill. Queries run FTS5 + short-token scan with Hebrew/English bilingual term expansion; when live AI is enabled, dense `bge-m3` chunk similarity (lazily backfilled) fuses via RRF and an optional Jev reranker reorders and gates noise (`< 0.15`). Offline or unreachable AI degrades cleanly to lexical search.
 - **Small prompts:** at most 5 segments and 4,500 characters. Segments over 900 characters are cut to a window around the match.
 - **Pipeline (`app/pipelines/ask_lecture.py`):** no hits skips the grounded call and asks `/answer/general`. Otherwise the segments go to `/answer/lecture` as `S1`..`S5`.
-- **Citation validator (`validate_lecture_result`):** the backend's final check. A ref that was never sent fails the job (`invalid_citation`). A quote that is not in the excerpt is replaced by real lecture text. An unsupported answer is always saved with no citations. AI-side validation failures are bad output, so the job is not retried.
+- **Citation validator (`validate_lecture_result`):** the backend's final check. A ref that was never sent fails the job (`invalid_citation`). A citation whose quote is not in the excerpt is dropped, and the job fails (`invalid_citation`) when none is left. An unsupported answer is always saved with no citations. AI-side validation failures are bad output, so the job is not retried.
 
 ## Solvers (`app/solvers/`)
 
@@ -60,7 +60,7 @@ Instead, the `job` table in SQLite **is** the queue. Three parts split the work 
 3. **Progress + lease renewal:**
    Every real pipeline step (`ai_request_sent`, `chars_received`, etc.) calls `ctx.event(...)`, which checks the per-job timeout, writes a `JobEvent` row, and extends `lease_until` by another 90s. `GET /jobs/{id}/events` streams these rows over SSE and supports `Last-Event-ID` reconnects.
 4. **Fencing (stopping zombie workers):**
-   Before writing an event, finishing, or failing, `queue.py` runs `UPDATE job ... WHERE id=:id AND status='running' AND worker=:worker AND attempt=:attempt` first. If `rowcount == 0`, another worker already took over; `queue.py` raises `LeaseLost` and the stale worker backs off without corrupting the job.
+   Before writing an event, finishing, or failing, `queue/transitions.py` runs `UPDATE job ... WHERE id=:id AND status='running' AND worker=:worker AND attempt=:attempt` first. If `rowcount == 0`, another worker already took over, so it raises `LeaseLost` and the stale worker backs off without corrupting the job.
 5. **Finish (`complete`):**
    Marks the job `done` and appends the final event in one transaction.
 6. **Errors and retries (`retry_or_fail`):**

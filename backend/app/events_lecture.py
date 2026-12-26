@@ -1,52 +1,14 @@
 """Typed job event models specific to the lecture analysis pipeline."""
 
-from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
+
+from app.events_base import EventDataBase, JobEventType
 
 # Where a moment sits in the lecture, from 0 (start) to 1 (end); the loader draws it as a tick.
 Mark = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 Seconds = Annotated[float, Field(ge=0, allow_inf_nan=False)]
-
-
-class JobEventType(StrEnum):
-    """What a stored job event records. Also the SSE ``event:`` name."""
-
-    QUEUED = "queued"
-    ATTEMPT_STARTED = "attempt_started"
-    SEGMENTS_RETRIEVED = "segments_retrieved"
-    AI_REQUEST_SENT = "ai_request_sent"
-    CHARS_RECEIVED = "chars_received"
-    VALIDATOR_RETRY = "validator_retry"
-    RETRY_SCHEDULED = "retry_scheduled"
-    LEASE_EXPIRED = "lease_expired"
-    ANSWER_SAVED = "answer_saved"
-    MATERIALS_LOADED = "materials_loaded"
-    TEMPLATE_SAVED = "template_saved"
-    EXAM_PLAN_BUILT = "exam_plan_built"
-    QUESTION_STARTED = "question_started"
-    QUESTION_RETRIED = "question_retried"
-    QUESTION_VERIFIED = "question_verified"
-    QUESTION_DROPPED = "question_dropped"
-    MOCK_EXAM_SAVED = "mock_exam_saved"
-    RADAR_SCANNED = "radar_scanned"
-    RADAR_CLASSIFIED = "radar_classified"
-    SUMMARY_PLAN_BUILT = "summary_plan_built"
-    CHUNK_STARTED = "chunk_started"
-    CHUNK_SUMMARIZED = "chunk_summarized"
-    SUMMARY_WRITTEN = "summary_written"
-    CARDS_WRITTEN = "cards_written"
-    TASKS_EXTRACTED = "tasks_extracted"
-    LECTURE_ANALYZED = "lecture_analyzed"
-    PRACTICE_GENERATED = "practice_generated"
-    FAILED = "failed"
-
-
-class EventDataBase(BaseModel):
-    """Base of every event's data: unknown facts are rejected."""
-
-    model_config = ConfigDict(extra="forbid")
 
 
 class RadarScanned(EventDataBase):
@@ -103,13 +65,6 @@ class SummaryWritten(EventDataBase):
     terms: int = Field(ge=0)
 
 
-class CardsWritten(EventDataBase):
-    """``cards`` grounded practice cards were written."""
-
-    type: Literal[JobEventType.CARDS_WRITTEN] = JobEventType.CARDS_WRITTEN
-    cards: int = Field(ge=1)
-
-
 class TasksExtracted(EventDataBase):
     """The task extraction step scanned ``candidates`` windows and grounded ``tasks`` tasks."""
 
@@ -119,19 +74,12 @@ class TasksExtracted(EventDataBase):
 
 
 class LectureAnalyzed(EventDataBase):
-    """The lecture's summary, radar hits, flashcards and tasks were saved."""
+    """The lecture's summary, radar hits and tasks were saved."""
 
     type: Literal[JobEventType.LECTURE_ANALYZED] = JobEventType.LECTURE_ANALYZED
     lecture_id: int = Field(ge=1)
     sections: int = Field(ge=1)
     radar_hits: int = Field(ge=0)
+    # Analyses run before practice moved on demand stored a count; new ones leave it at zero.
     cards_saved: int = Field(default=0, ge=0)
     tasks_saved: int = Field(default=0, ge=0)
-
-
-class PracticeGenerated(EventDataBase):
-    """``cards_saved`` practice questions made on demand were saved for the lecture."""
-
-    type: Literal[JobEventType.PRACTICE_GENERATED] = JobEventType.PRACTICE_GENERATED
-    lecture_id: int = Field(ge=1)
-    cards_saved: int = Field(ge=1)

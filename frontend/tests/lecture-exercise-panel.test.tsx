@@ -107,7 +107,7 @@ describe("LectureExercisePanel", () => {
       </MemoryRouter>,
     );
     await userEvent.click(await screen.findByRole("button", { name: "יצירת תרגול נוסף" }));
-    expect(screen.getByText("אילו סוגי שאלות תרצו?")).toBeInTheDocument();
+    expect(screen.getByText("כמה שאלות ליצור?")).toBeInTheDocument();
     expect(screen.getByText(CHOICE_Q.prompt)).toBeInTheDocument();
   });
 

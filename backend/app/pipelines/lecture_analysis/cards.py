@@ -8,7 +8,6 @@ from kitzur_contracts.lecture_stream import (
     PracticeCardsResult,
     TranscriptSegmentInput,
 )
-from kitzur_contracts.limits import LECTURE_CHUNK_SEGMENTS_MAX
 
 from app import messages
 from app.ai_client import AIClient
@@ -18,7 +17,7 @@ from app.models.lecture import Segment
 from app.models.question import QuestionCreate
 from app.pipelines.ai_stream import relay_ai_stream
 from app.pipelines.lecture_analysis.grounding import grounded_cards
-from app.pipelines.lecture_analysis.segments import AI_TEXT_BUDGET, segment_input, text_size
+from app.pipelines.lecture_analysis.segments import fill_budget
 from app.pipelines.lecture_analysis.sources import LectureSnapshot
 from app.pipelines.registry import Context, JobError
 
@@ -47,16 +46,7 @@ def card_segments(segments: list[Segment], focus: Iterable[int]) -> list[Transcr
         for neighbour in range(index - CONTEXT_RADIUS, index + CONTEXT_RADIUS + 1)
         if 0 <= neighbour <= last
     ]
-    chosen: dict[int, TranscriptSegmentInput] = {}
-    size = 0
-    for index in dict.fromkeys([*near, *range(len(segments))]):
-        if len(chosen) >= LECTURE_CHUNK_SEGMENTS_MAX:
-            break
-        item = segment_input(index, segments[index])
-        if size + text_size(item) <= AI_TEXT_BUDGET:
-            chosen[index] = item
-            size += text_size(item)
-    return [chosen[index] for index in sorted(chosen)]
+    return fill_budget(segments, [*near, *range(len(segments))])
 
 
 def write_cards(
@@ -72,7 +62,7 @@ def write_cards(
         ctx: Pipeline execution context.
         ai: Open AI client.
         lecture: The lecture snapshot.
-        practice: How many cards to ask for, and of which answer types.
+        practice: How many cards to ask for.
         focus: Segments to send first: the lecture's saved radar hits and summary sections.
 
     Returns:
@@ -88,7 +78,6 @@ def write_cards(
         lecture_title=lecture.title,
         segments=card_segments(lecture.segments, focus),
         count=practice.count,
-        answer_types=practice.answer_types,
     )
     stream = ai.stream_practice_cards(body)
     draft = relay_ai_stream(ctx, stream, AnswerMode.LECTURE_CARDS, PracticeCardsResult).cards

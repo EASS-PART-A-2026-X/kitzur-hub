@@ -11,6 +11,7 @@ from kitzur_contracts.exam_stream import (
     SolvePartsRequest,
     SolvePartsResult,
 )
+from kitzur_contracts.final_keys import EdgeNode
 from kitzur_contracts.limits import (
     CHOICE_OPTIONS_MAX,
     COURSE_NAME_MAX,
@@ -32,11 +33,10 @@ from kitzur_contracts.solver_inputs import (
     KmpSolverInput,
     MstThresholdSolverInput,
     SolverItemId,
-    SolverNodeId,
     WeightedEdgeSpec,
 )
 
-NODE_ID = TypeAdapter(SolverNodeId)
+NODE_ID = TypeAdapter(EdgeNode)
 ITEM_ID = TypeAdapter(SolverItemId)
 
 KMP = {"kind": "kmp_prefix", "pattern": "ababaca", "title": "Pattern"}

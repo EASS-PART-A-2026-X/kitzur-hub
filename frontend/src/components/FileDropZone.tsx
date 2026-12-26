@@ -4,9 +4,10 @@
 import { Button, Group, Stack, Text } from "@mantine/core";
 import { Dropzone, type FileRejection } from "@mantine/dropzone";
 import { IconCloudUpload } from "@tabler/icons-react";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { MAX_UPLOAD_BYTES } from "../config/constants";
+import { acceptForExtensions, DROPZONE_ERROR_CODE, hasAcceptedExtension } from "../config/forms";
 
 /** Tall enough for the hint and the button on one phone-width row. */
 const DROP_ZONE_MIN_HEIGHT = 88;
@@ -20,29 +21,58 @@ interface FileDropZoneProps {
   title: string;
   /** Second line, e.g. the supported formats. */
   hint: string;
+  /** Allowed lowercase dot-prefixed file extensions, matching what the backend accepts. */
+  extensions: readonly string[];
   onFiles: (files: File[]) => void;
-  /** Files refused before upload (only size is checked locally). */
+  /** Files refused locally for exceeding MAX_UPLOAD_BYTES. */
   onTooLarge: (names: string[]) => void;
+  /** Files refused locally for having an extension not in `extensions`. */
+  onUnsupported: (names: string[]) => void;
   /** A tall, centered, fully clickable zone with an icon, for a page whose first step is the drop. */
   large?: boolean;
 }
 
 /**
- * Accept dropped or picked files. File types are not filtered here: the
- * server decides, and its 415 message is shown in the results.
+ * Accept dropped or picked files matching the backend's exact extension list and size limit.
  *
- * @param props Texts, handlers and the optional large look.
+ * @param props Texts, allowed extensions, handlers and the optional large look.
  * @returns The drop zone.
  */
 export function FileDropZone({
   title,
   hint,
+  extensions,
   onFiles,
   onTooLarge,
+  onUnsupported,
   large = false,
 }: FileDropZoneProps) {
   const { t } = useTranslation();
   const openRef = useRef<() => void>(null);
+  const accept = useMemo(() => acceptForExtensions(extensions), [extensions]);
+  const acceptAttr = useMemo(() => extensions.join(","), [extensions]);
+
+  /** Split rejected files into unsupported type vs too large so each shows its true reason. */
+  const handleReject = (rejections: FileRejection[]) => {
+    const unsupported: string[] = [];
+    const tooLarge: string[] = [];
+    for (const rejection of rejections) {
+      const isInvalidType = rejection.errors.some(
+        (error) => error.code === DROPZONE_ERROR_CODE.INVALID_TYPE,
+      );
+      if (isInvalidType) unsupported.push(rejection.file.name);
+      else tooLarge.push(rejection.file.name);
+    }
+    if (unsupported.length > 0) onUnsupported(unsupported);
+    if (tooLarge.length > 0) onTooLarge(tooLarge);
+  };
+
+  /** Enforce exact extension match on drop, since OS MIME types can be broad (e.g. text/plain). */
+  const validateExtension = (file: File) =>
+    hasAcceptedExtension(file.name, extensions)
+      ? null
+      : { code: DROPZONE_ERROR_CODE.INVALID_TYPE, message: DROPZONE_ERROR_CODE.INVALID_TYPE };
+
   const choose = (
     <Button
       variant={large ? "filled" : "default"}
@@ -60,7 +90,10 @@ export function FileDropZone({
     <Dropzone
       openRef={openRef}
       onDrop={onFiles}
-      onReject={(rejections: FileRejection[]) => onTooLarge(rejections.map((r) => r.file.name))}
+      onReject={handleReject}
+      accept={accept}
+      inputProps={{ accept: acceptAttr }}
+      validator={validateExtension}
       maxSize={MAX_UPLOAD_BYTES}
       multiple
       activateOnClick={large}

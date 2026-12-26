@@ -20,8 +20,11 @@ from kitzur_contracts.stimuli import FORBID
 # A typed sequence is split on commas, semicolons and spaces and may be wrapped in brackets, so
 # an item holding one of them could never be matched.
 SEQUENCE_ITEM_PATTERN = r"^[^\s,;()\[\]{}]+$"
+# Every sign read as "-", as a regex range: hyphens, en and em dashes, the minus sign and the
+# Hebrew maqaf.
+DASH_SIGNS = r"\u2010-\u2015\u2212\u05be"
 # A typed edge list is also split on dashes (and arrows), so a node name cannot hold one either.
-EDGE_NODE_PATTERN = r"^[^\s,;()\[\]{}<>-]+$"
+EDGE_NODE_PATTERN = rf"^[^\s,;()\[\]{{}}<>{DASH_SIGNS}-]+$"
 
 SequenceItem = Annotated[
     str, Field(min_length=1, max_length=SEQUENCE_ITEM_MAX, pattern=SEQUENCE_ITEM_PATTERN)

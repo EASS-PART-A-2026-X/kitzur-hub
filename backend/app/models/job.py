@@ -9,7 +9,7 @@ from sqlalchemy import JSON, Column, Index, UniqueConstraint
 from sqlmodel import AutoString, Field, SQLModel
 
 from app.events import JobEventData, JobEventType
-from app.models.common import STRICT, JsonObject, UTCDateTime
+from app.models.common import STRICT, JsonObject, RowId, UTCDateTime
 
 # Longest JobEventType value plus room to grow without a migration.
 EVENT_TYPE_LENGTH = 40
@@ -61,6 +61,16 @@ class Job(SQLModel, table=True):
     finished_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
 
 
+class JobUsage(SQLModel, table=True):
+    """One accepted AI job, counted by the hourly limits even after its course is deleted."""
+
+    __tablename__ = "job_usage"
+
+    id: int | None = Field(default=None, primary_key=True)
+    kind: JobKind = Field(sa_type=AutoString(length=JOB_KIND_LENGTH))
+    created_at: datetime = Field(sa_type=UTCDateTime)
+
+
 class JobEvent(SQLModel, table=True):
     """One step of a job, written where the work happens. Rows are never updated.
 
@@ -93,7 +103,7 @@ class AskLectureCreate(SQLModel):
     model_config = STRICT
 
     question: str = Field(min_length=1, max_length=QUESTION_MAX)
-    lecture_id: int | None = Field(default=None, ge=1)
+    lecture_id: RowId | None = None
 
 
 class JobEventPublic(SQLModel):

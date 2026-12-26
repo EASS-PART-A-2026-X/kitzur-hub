@@ -11,7 +11,7 @@ from types import ModuleType
 
 import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, status
 from fastapi.testclient import TestClient
 from kitzur_contracts.lecture_stream import (
     LectureSummaryRequest,
@@ -67,28 +67,47 @@ class ReplayAI:
         """Start with no unanswered request."""
         self.files = _recorded_files()
         self.missing: list[str] = []
+        self.used: set[str] = set()
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         """Replay the recording of a request, or note that there is none."""
         if request.url.path not in ENDPOINTS:
-            return httpx.Response(200, json={"status": "ok"})
+            return httpx.Response(status.HTTP_200_OK, json={"status": "ok"})
         model, field = ENDPOINTS[request.url.path]
         body = model.model_validate_json(request.content)
         found = self.files.find_recording(body)
+        name = self.files.recording_name(body)
         if found is None:
-            self.missing.append(self.files.recording_name(body))
-            return httpx.Response(200, content=ndjson({"type": "error", "detail": "missing"}))
+            self.missing.append(name)
+            return httpx.Response(
+                status.HTTP_200_OK, content=ndjson({"type": "error", "detail": "missing"})
+            )
+        self.used.add(name)
         result = {"type": "result", field: json.loads(found)}
-        return httpx.Response(200, content=ndjson(STARTED, result))
+        return httpx.Response(status.HTTP_200_OK, content=ndjson(STARTED, result))
 
 
 def _run(client: TestClient, path: str, body: dict | None = None) -> dict:
     """Post a job, run it and return it finished."""
     response = client.post(path, json=body)
-    assert response.status_code == 202, response.text
+    assert response.status_code == status.HTTP_202_ACCEPTED, response.text
     assert isinstance(client.app, FastAPI)
     assert client.app.state.services.workers.run_once("demo") is True
     return client.get(f"/jobs/{response.json()['id']}").json()
+
+
+def _click_through(client: TestClient, code: str, number: int) -> list[dict]:
+    """Ask one seeded lecture for practice, its analysis and practice again; return the jobs."""
+    course = next(c for c in client.get("/courses").json() if c["code"] == code)
+    lectures = client.get(f"/courses/{course['id']}/lectures").json()
+    lecture_id = sorted(lecture["id"] for lecture in lectures)[number]
+    practice = f"/courses/{course['id']}/practice/generate"
+    asked = {"lecture_id": lecture_id, "count": CARDS_ASKED}
+    return [
+        _run(client, practice, asked),
+        _run(client, f"/lectures/{lecture_id}/analyze"),
+        _run(client, practice, asked),
+    ]
 
 
 @pytest.mark.parametrize(("code", "number"), DEMO)
@@ -97,16 +116,18 @@ def test_every_click_on_a_seeded_lecture_is_recorded(db_url: str, code: str, num
     ai = ReplayAI()
     with TestClient(create_app(db_url, start_workers=False)) as client:
         use_ai(client, ai)
-        course = next(c for c in client.get("/courses").json() if c["code"] == code)
-        lectures = client.get(f"/courses/{course['id']}/lectures").json()
-        lecture_id = sorted(lecture["id"] for lecture in lectures)[number]
-        practice = f"/courses/{course['id']}/practice/generate"
-        asked = {"lecture_id": lecture_id, "count": CARDS_ASKED, "answer_types": ["choice"]}
-        jobs = [
-            _run(client, practice, asked),
-            _run(client, f"/lectures/{lecture_id}/analyze"),
-            _run(client, practice, asked),
-        ]
+        jobs = _click_through(client, code, number)
     assert ai.missing == []
     assert [job["status"] for job in jobs] == ["done", "done", "done"]
     assert [jobs[0]["result"]["cards_saved"], jobs[2]["result"]["cards_saved"]] == [CARDS_ASKED] * 2
+
+
+def test_no_recording_is_left_unused(db_url: str) -> None:
+    """Every file answers some seeded lecture, so a replaced recording is deleted with its text."""
+    ai = ReplayAI()
+    with TestClient(create_app(db_url, start_workers=False)) as client:
+        use_ai(client, ai)
+        for code, number in DEMO:
+            _click_through(client, code, number)
+    folder = ai.files.RECORDINGS_DIR
+    assert {path.relative_to(folder).as_posix() for path in folder.glob("*/*")} == ai.used

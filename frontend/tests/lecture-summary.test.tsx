@@ -86,6 +86,25 @@ describe("LectureSummaryView", () => {
     expect(within(summary).getByText(BASE.overview)).toBeVisible();
   });
 
+  it("keys repeated AI texts apart", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const [section] = BASE.sections;
+    const steps = ["בדיקה", "עדכון", "בדיקה"];
+    const repeated = { ...section, how: steps, flow: { label: "", steps } };
+    const twice = <T,>(items: T[]): T[] => [...items, ...items];
+    renderSummary({
+      ...FULL,
+      sections: [repeated, repeated],
+      admin: twice(FULL.admin),
+      glossary: twice([{ term: "API", definition: "ממשק" }]),
+      class_qa: twice(FULL.class_qa),
+      lecturer_notes: twice([{ heading: "למבחן", items: ["לזכור", "לזכור"] }]),
+      self_check: twice(FULL.self_check),
+    });
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
   it("keeps a self-check answer hidden until its question is opened", async () => {
     const summary = renderSummary(FULL);
     const check = within(summary).getByRole("region", { name: "בדיקה עצמית" });

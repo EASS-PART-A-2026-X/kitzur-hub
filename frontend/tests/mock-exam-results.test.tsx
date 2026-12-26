@@ -8,7 +8,7 @@ import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
 import type { MockExamAttemptDetail, MockExamRubricBody } from "../src/api/types";
 import { examDraftKey } from "../src/lib/examDraft";
-import { submittedAttempt } from "./mockExamFixtures";
+import { SAVED_PRACTICE_QUESTION, submittedAttempt } from "./mockExamFixtures";
 import { serveMockExamAttempt } from "./msw/mockExams";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
@@ -30,7 +30,12 @@ function applyRubricTick(
 ): MockExamAttemptDetail {
   const entry = body.rubric[0];
   const ticked = entry?.ticked ?? [];
-  const added = ticked.length * 15;
+  const part = prev.question_results
+    .flatMap((q) => q.part_results)
+    .find((item) => item.part_id === entry?.part_id);
+  const added = (part?.rubric ?? [])
+    .filter((item) => ticked.includes(item.id))
+    .reduce((sum, item) => sum + item.points, 0);
   const q2Earned = 30 + added;
   const totalEarned = 50 + q2Earned;
   const capped = Math.min(totalEarned, prev.max_points);
@@ -57,35 +62,124 @@ function applyRubricTick(
   };
 }
 
+/**
+ * Fully graded variant of the default submitted attempt (no ungraded rubric parts remaining).
+ *
+ * @param overrides Fields to override on the attempt.
+ * @returns Fully graded attempt detail.
+ */
+function fullyGradedAttempt(overrides: Partial<MockExamAttemptDetail> = {}): MockExamAttemptDetail {
+  const base = submittedAttempt();
+  return {
+    ...base,
+    fully_graded: true,
+    question_results: base.question_results.map((q) => ({
+      ...q,
+      part_results: q.part_results.map((part) =>
+        part.answer_type === "rubric" ? { ...part, answered: true, ticked: ["r1"] } : part,
+      ),
+    })),
+    ...overrides,
+  };
+}
+
 describe("Mock exam results", () => {
-  it("shows capped score hero below cap, elapsed time, ungraded rubric count and topic breakdown", async () => {
+  it("shows interim points, waiting count and open points instead of a final score while parts are ungraded", async () => {
     serveMockExamAttempt(submittedAttempt());
     renderRoute(ATTEMPT_ROUTE);
 
-    const hero = await screen.findByRole("region", { name: "הציון במבחן" });
-    expect(within(hero).getByTestId("exam-score")).toHaveTextContent("80");
-    expect(within(hero).getByText("מתוך 100")).toBeInTheDocument();
-    expect(within(hero).queryByText(/מעל התקרה/)).toBeNull();
-    expect(within(hero).getByText("זמן פתרון: 42:15")).toBeInTheDocument();
+    const hero = await screen.findByRole("region", { name: "ניקוד ביניים" });
+    expect(within(hero).getByTestId("exam-score")).toHaveTextContent("80נק׳ בינתיים");
+    expect(within(hero).queryByText("מתוך 100")).toBeNull();
     expect(within(hero).getByText("נותר סעיף מחוון אחד לסימון")).toBeInTheDocument();
+    expect(within(hero).getByText("עוד 20 נק׳ פתוחות לסימון")).toBeInTheDocument();
+    expect(within(hero).getByText("זמן פתרון: 42:15")).toBeInTheDocument();
 
     const topics = screen.getByRole("region", { name: "לפי נושא" });
     expect(within(topics).getByText("תכנון דינמי")).toHaveAttribute("dir", "rtl");
     expect(within(topics).getByText("50 מתוך 50")).toBeInTheDocument();
     expect(within(topics).getByText("Dynamic Programming Proofs")).toHaveAttribute("dir", "ltr");
-    expect(within(topics).getByText("30 מתוך 55")).toBeInTheDocument();
+    // Ungraded topic must not present open points as lost (30 of 55); it shows points so far and waiting count.
+    expect(within(topics).queryByText("30 מתוך 55")).toBeNull();
+    expect(within(topics).getByText("30 נק׳ בינתיים")).toBeInTheDocument();
+    expect(within(topics).getByText("ממתין סעיף אחד לסימון")).toBeInTheDocument();
+
+    // No real gaps yet while q2c is ungraded -> study-next shows only the pending update note.
+    const studyNext = screen.getByRole("region", { name: "מה לתרגל עכשיו" });
+    expect(
+      within(studyNext).getByText("הרשימה תתעדכן לאחר סימון סעיפי המחוון."),
+    ).toBeInTheDocument();
+    expect(within(studyNext).queryAllByRole("listitem")).toHaveLength(0);
   });
 
-  it("shows raw earned note when earned points exceed the cap", async () => {
-    serveMockExamAttempt(submittedAttempt({ earned_points: 105, capped_points: 100 }));
+  it("shows final score and raw earned note when all parts are graded and earned exceeds cap", async () => {
+    serveMockExamAttempt(fullyGradedAttempt({ earned_points: 105, capped_points: 100 }));
     renderRoute(ATTEMPT_ROUTE);
 
     const hero = await screen.findByRole("region", { name: "הציון במבחן" });
     expect(within(hero).getByTestId("exam-score")).toHaveTextContent("100");
+    expect(within(hero).getByText("מתוך 100")).toBeInTheDocument();
     expect(within(hero).getByText("צברתם 105 נק׳, יותר מהתקרה")).toBeInTheDocument();
   });
 
-  it("patches rubric ticks on click and immediately updates score hero and topic breakdown", async () => {
+  it("shows up to three biggest really-lost topic gaps with pending note when other parts still wait", async () => {
+    const gradedBase = fullyGradedAttempt();
+    serveMockExamAttempt({
+      ...gradedBase,
+      topic_scores: [
+        { topic: "תכנון דינמי", earned_points: 50, max_points: 50 },
+        { topic: "Small Gap", earned_points: 19, max_points: 20 },
+        { topic: "Dynamic Programming Proofs", earned_points: 30, max_points: 55 },
+        { topic: "Graphs", earned_points: 10, max_points: 45 },
+        { topic: "Greedy", earned_points: 10, max_points: 20 },
+      ],
+    });
+    renderRoute(ATTEMPT_ROUTE);
+
+    const studyNext = await screen.findByRole("region", { name: "מה לתרגל עכשיו" });
+    expect(within(studyNext).queryByText("הרשימה תתעדכן לאחר סימון סעיפי המחוון.")).toBeNull();
+    const rows = within(studyNext).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("Graphs");
+    expect(rows[0]).toHaveTextContent("חסרות 35 נק׳");
+    expect(rows[1]).toHaveTextContent("Dynamic Programming Proofs");
+    expect(rows[1]).toHaveTextContent("חסרות 25 נק׳");
+    expect(within(rows[1]).getByRole("link", { name: "לקטע בתמלול ב-08:30" })).toHaveAttribute(
+      "href",
+      "/courses/1/lectures/10?seg=12",
+    );
+    expect(within(rows[1]).getByRole("link", { name: "תרגול הנושא" })).toHaveAttribute(
+      "href",
+      "/courses/1/practice?lectureId=10",
+    );
+    expect(rows[2]).toHaveTextContent("Greedy");
+    expect(within(studyNext).queryByText("Small Gap")).toBeNull();
+  });
+
+  it("shows both real gaps and the pending update line while ungraded parts remain", async () => {
+    const base = submittedAttempt();
+    serveMockExamAttempt({
+      ...base,
+      topic_scores: [
+        { topic: "תכנון דינמי", earned_points: 50, max_points: 50 },
+        { topic: "Dynamic Programming Proofs", earned_points: 30, max_points: 55 },
+        { topic: "Graphs", earned_points: 10, max_points: 30 },
+      ],
+    });
+    renderRoute(ATTEMPT_ROUTE);
+
+    const studyNext = await screen.findByRole("region", { name: "מה לתרגל עכשיו" });
+    expect(
+      within(studyNext).getByText("הרשימה תתעדכן לאחר סימון סעיפי המחוון."),
+    ).toBeInTheDocument();
+    const rows = within(studyNext).getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("Graphs");
+    expect(rows[0]).toHaveTextContent("חסרות 20 נק׳");
+    expect(within(studyNext).queryByText("Dynamic Programming Proofs")).toBeNull();
+  });
+
+  it("patches rubric ticks on click, updates hero to final score once graded, and lets finish button grade 0-point rubric", async () => {
     const calls = serveMockExamAttempt(submittedAttempt(), undefined, applyRubricTick);
     renderRoute(ATTEMPT_ROUTE);
 
@@ -99,49 +193,121 @@ describe("Mock exam results", () => {
       rubric: [{ answer_type: "rubric", part_id: "q2c", ticked: ["r1"] }],
     });
     expect(await screen.findByTestId("exam-score")).toHaveTextContent("95");
+    expect(screen.getByText("מתוך 100")).toBeInTheDocument();
     expect(screen.queryByText(/סעיף מחוון/)).toBeNull();
     const topics = screen.getByRole("region", { name: "לפי נושא" });
     expect(within(topics).getByText("45 מתוך 55")).toBeInTheDocument();
 
-    // Ticking a second item sends both ids and pushes total above cap (110 -> capped at 100).
+    // Ticking a second item sends both ids and pushes total above cap (105 -> capped at 100).
     const secondBox = screen.getByRole("checkbox", { name: /הוכחת צעד האינדוקציה/ });
     await userEvent.click(secondBox);
     await waitFor(() => expect(calls.rubrics).toHaveLength(2));
     expect(calls.rubrics[1].rubric[0].ticked).toEqual(["r1", "r2"]);
-    expect(await screen.findByText("צברתם 110 נק׳, יותר מהתקרה")).toBeInTheDocument();
+    expect(await screen.findByText("צברתם 105 נק׳, יותר מהתקרה")).toBeInTheDocument();
   });
 
-  it("renders rewatch links with dir=ltr, shared stimulus label, h1 landmark, and clears leftover drafts", async () => {
+  it("collapses finished questions, opens ungraded ones, finishes grading with one action, and exposes one save action per open question", async () => {
     window.localStorage.setItem(
       examDraftKey(90),
       '{"101":{"p1":{"chosen":null,"value":"15","ticked":[]}}}',
     );
-    const calls = serveMockExamAttempt(submittedAttempt());
+    const calls = serveMockExamAttempt(submittedAttempt(), undefined, applyRubricTick);
     renderRoute(ATTEMPT_ROUTE);
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "מבחן לדוגמה #1" }),
     ).toBeInTheDocument();
     await waitFor(() => expect(window.localStorage.getItem(examDraftKey(90))).toBeNull());
-    expect(screen.getByText("נתונים משאלה 1")).toBeInTheDocument();
 
+    // Q1 is finished so it starts collapsed; Q2 needs self-grading so it starts open.
     const q1 = screen.getByRole("region", { name: "שאלה 1" });
-    const rewatch = within(q1).getByRole("link", { name: "צפייה בהרצאה ב-04:15" });
+    const q2 = screen.getByRole("region", { name: "שאלה 2" });
+    expect(within(q1).getByRole("button", { name: /^שאלה 1/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(within(q2).getByRole("button", { name: /^שאלה 2/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    // The toggle's name carries what is on it, so a screen reader hears the state and the score.
+    expect(
+      within(q2).getByRole("button", { name: /^שאלה 2.*ממתין לסימון.*30 נק׳ בינתיים/ }),
+    ).toBeInTheDocument();
+    expect(within(q2).getByText("נתונים משאלה 1")).toBeInTheDocument();
+    expect(within(q2).getAllByRole("button", { name: "שמירה לתרגול" })).toHaveLength(1);
+
+    // Clicking "finish grading" grades untouched rubric parts with 0 ticks and collapses Q2.
+    await userEvent.click(within(q2).getByRole("button", { name: "סיום סימון השאלה" }));
+    await waitFor(() => expect(calls.rubrics).toHaveLength(1));
+    expect(calls.rubrics[0]).toEqual({
+      question_id: 102,
+      rubric: [{ answer_type: "rubric", part_id: "q2c", ticked: [] }],
+    });
+    await waitFor(() =>
+      expect(within(q2).getByRole("button", { name: /^שאלה 2/ })).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      ),
+    );
+    // The pressed button is gone, so focus waits on the question's toggle.
+    expect(within(q2).getByRole("button", { name: /^שאלה 2/ })).toHaveFocus();
+    expect(within(q2).getByText("30 מתוך 55 נק׳")).toBeInTheDocument();
+
+    // Expanding Q1 shows rewatch link and one single Save to Practice button for the question.
+    await userEvent.click(within(q1).getByRole("button", { name: /^שאלה 1/ }));
+    const rewatch = within(q1).getByRole("link", { name: "לקטע בתמלול ב-04:15" });
     expect(rewatch).toHaveTextContent("▶ 04:15");
     expect(rewatch).toHaveAttribute("dir", "ltr");
     expect(rewatch).toHaveAttribute("href", "/courses/1/lectures/10?seg=7");
 
     const saveButtons = within(q1).getAllByRole("button", { name: "שמירה לתרגול" });
+    expect(saveButtons).toHaveLength(1);
     await userEvent.click(saveButtons[0]);
 
     await waitFor(() =>
-      expect(calls.savedParts).toEqual([{ examId: 50, questionId: 101, partId: "p1" }]),
+      expect(calls.savedParts).toEqual([
+        { examId: 50, questionId: 101, partId: "p1" },
+        { examId: 50, questionId: 101, partId: "p2" },
+      ]),
     );
     expect(await within(q1).findByText("נשמר לתרגול")).toBeInTheDocument();
     expect(within(q1).getByRole("link", { name: "מעבר לתרגול" })).toHaveAttribute(
       "href",
       "/courses/1/practice",
     );
+  });
+
+  it("saves only the missing parts when a partly failed save is retried", async () => {
+    const saved: string[] = [];
+    let failSecond = true;
+    serveMockExamAttempt(submittedAttempt());
+    server.use(
+      http.post(
+        apiUrl("/mock-exams/50/questions/101/parts/:partId/save-to-practice"),
+        ({ params }) => {
+          if (params.partId === "p2" && failSecond) {
+            failSecond = false;
+            return HttpResponse.json({ detail: "down" }, { status: 500 });
+          }
+          saved.push(String(params.partId));
+          return HttpResponse.json(SAVED_PRACTICE_QUESTION, { status: 201 });
+        },
+      ),
+    );
+    renderRoute(ATTEMPT_ROUTE);
+    const q1 = await screen.findByRole("region", { name: "שאלה 1" });
+    await userEvent.click(within(q1).getByRole("button", { name: /^שאלה 1/ }));
+
+    await userEvent.click(within(q1).getByRole("button", { name: "שמירה לתרגול" }));
+    await waitFor(() => expect(failSecond).toBe(false));
+    const retry = within(q1).getByRole("button", { name: "שמירה לתרגול" });
+    await waitFor(() => expect(retry).toBeEnabled());
+    expect(within(q1).queryByText("נשמר לתרגול")).toBeNull();
+    await userEvent.click(retry);
+
+    expect(await within(q1).findByText("נשמר לתרגול")).toBeInTheDocument();
+    expect(saved).toEqual(["p1", "p2"]);
   });
 
   it("applies optimistic rubric tick #2 and uncheck while in flight, and rolls back on error", async () => {

@@ -14,7 +14,7 @@ from evals.scoring import FAIL, PASS, is_hebrew_text, share
 from evals.types import RadarCase, Scores
 
 # A student's exam question and the lecturer's reply are neighbouring segments, and the radar may
-# pin the hint on either one, so a hit one segment away still finds the planted hint.
+# pin the hint on either one, so a hit one segment away still finds the planted hint (one hint).
 SEGMENT_TOLERANCE = 1
 TEXT_SEPARATOR = " "
 
@@ -50,8 +50,32 @@ def near(index: int, targets: Iterable[int]) -> bool:
     return any(abs(index - target) <= SEGMENT_TOLERANCE for target in targets)
 
 
+def matched_hints(expected: list[int], found: list[int]) -> int:
+    """Pair hits with planted hints one to one, within the tolerance, and count the pairs.
+
+    Developer note: without the pairing, one hit between two hints would find both, and two hits
+    around one hint would both be precise. In segment order, giving each hint the first unused hit
+    within reach is optimal: a hit it skips is too early for every later hint too.
+
+    Args:
+        expected: The planted hint segments.
+        found: The segments the hits point at.
+
+    Returns:
+        The largest number of pairs.
+    """
+    unused = sorted(found)
+    pairs = 0
+    for hint in sorted(expected):
+        hit = next((index for index in unused if near(index, [hint])), None)
+        if hit is not None:
+            unused.remove(hit)
+            pairs += 1
+    return pairs
+
+
 def _precision(expected: list[int], found: list[int]) -> float:
-    """Share of hits that land on a planted hint.
+    """Share of hits paired with a planted hint.
 
     Developer note: with nothing planted and nothing found the radar was right to stay quiet, so
     that scores 1; finding nothing when hints were planted scores 0 instead of "no hits, no
@@ -59,7 +83,7 @@ def _precision(expected: list[int], found: list[int]) -> float:
     """
     if not found:
         return FAIL if expected else PASS
-    return share(near(index, expected) for index in found)
+    return matched_hints(expected, found) / len(found)
 
 
 def score_radar_case(
@@ -71,7 +95,7 @@ def score_radar_case(
     returned hits.
 
     Args:
-        case: The planted hint segments (and decoys) of the lecture.
+        case: The planted hint segments of the lecture.
         hits: The radar hits saved for the lecture.
         segments: The lecture's stored segment text by segment index.
 
@@ -82,7 +106,7 @@ def score_radar_case(
     expected = case.expected_hit_segments
     scores: Scores = {RadarMetric.HINT_PRECISION: _precision(expected, found)}
     if expected:
-        scores[RadarMetric.HINT_RECALL] = share(near(index, found) for index in expected)
+        scores[RadarMetric.HINT_RECALL] = matched_hints(expected, found) / len(expected)
     if hits:
         scores[RadarMetric.QUOTE_VALIDITY] = share(
             hit.segment_index in segments

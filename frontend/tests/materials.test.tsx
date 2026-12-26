@@ -261,7 +261,7 @@ describe("Materials page", () => {
     renderRoute("/courses/1/materials");
     await screen.findByText("syllabus.pdf");
     expect(screen.queryByText(/איורים/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /עריכת מועד המבחן/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /עריכת המועד/ })).toBeNull();
   });
 
   it("edits a past exam's date", async () => {

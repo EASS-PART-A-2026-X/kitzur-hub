@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 from pathlib import Path
 
-from sqlalchemy import Engine, event
+from sqlalchemy import Connection, Engine, event
 from sqlmodel import Session, create_engine
 
 from app.settings import SQLITE_DIALECT, SQLITE_FILE_PREFIX, SQLITE_MEMORY
@@ -13,6 +13,10 @@ from app.state import EngineDep
 BUSY_TIMEOUT_MS = 5000
 # SQLAlchemy's "no limit": a checkout never waits. See ``make_engine`` for why a cap deadlocks.
 UNLIMITED_OVERFLOW = -1
+# Values of SQLite's ``user_version``, a number in the file header that is 0 unless set. A
+# database is marked in the transaction that creates it, and the seed clears the mark.
+SEED_NOT_PENDING = 0
+SEED_PENDING = 1
 
 
 def make_engine(url: str) -> Engine:
@@ -62,6 +66,17 @@ def make_engine(url: str) -> Engine:
             conn.exec_driver_sql("PRAGMA journal_mode=WAL")
 
     return engine
+
+
+def seed_pending(connection: Connection) -> bool:
+    """Tell whether startup created this database and the seed has not run on it yet."""
+    return connection.exec_driver_sql("PRAGMA user_version").scalar_one() == SEED_PENDING
+
+
+def mark_seed_pending(connection: Connection, pending: bool) -> None:
+    """Record whether the seed still has to run, in the connection's open transaction."""
+    version = SEED_PENDING if pending else SEED_NOT_PENDING
+    connection.exec_driver_sql(f"PRAGMA user_version = {version}")
 
 
 def get_session(engine: EngineDep) -> Iterator[Session]:

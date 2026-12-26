@@ -2,6 +2,9 @@
 
 import re
 
+from app.search.rank import TRIGRAM_MIN, token_pattern
+from app.text_normalize import normalize_marks
+
 WINDOW_BEFORE = 400
 
 
@@ -32,7 +35,25 @@ def format_time(seconds: float) -> str:
     return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes:02d}:{secs:02d}"
 
 
-def _best_center(lowered: str, tokens: list[str], weights: dict[str, float]) -> int:
+def _occurrences(text_: str, tokens: list[str]) -> dict[str, list[int]]:
+    """Find where each query word occurs in a segment, as positions in its original text.
+
+    Developer note: words match as in ranking, or "AI" would center on "container". A longer
+    word with no whole-word match falls back to a substring, as the trigram index found it.
+    Matching runs on the normalized text, which may be shorter, so positions are mapped back.
+    """
+    normalized = normalize_marks(text_)
+    offsets = [i for i, char in enumerate(text_) if normalize_marks(char)]
+    found: dict[str, list[int]] = {}
+    for token in tokens:
+        matches = list(token_pattern(token).finditer(normalized))
+        if not matches and len(token) >= TRIGRAM_MIN:
+            matches = list(re.finditer(re.escape(token), normalized, re.IGNORECASE))
+        found[token] = [offsets[match.start()] for match in matches[:MAX_CENTERS]]
+    return found
+
+
+def _best_center(text_: str, tokens: list[str], weights: dict[str, float]) -> int:
     """Pick the match position whose window holds the most informative query words.
 
     Developer note: centering on the first match of any word let filler such as "המרצה"
@@ -40,16 +61,14 @@ def _best_center(lowered: str, tokens: list[str], weights: dict[str, float]) -> 
     the summed weight of the distinct words it contains; the earliest best one wins.
 
     Args:
-        lowered: Lowercase segment text.
+        text_: Segment text.
         tokens: Query words.
         weights: Weight per word; rarer words weigh more.
 
     Returns:
         The chosen center position, or 0 when no word occurs.
     """
-    occurrences = {
-        t: [m.start() for m in re.finditer(re.escape(t), lowered)][:MAX_CENTERS] for t in tokens
-    }
+    occurrences = _occurrences(text_, tokens)
     best, best_score = 0, 0.0
     for center in sorted(p for positions in occurrences.values() for p in positions):
         low, high = center - WINDOW_BEFORE, center + WINDOW_AFTER
@@ -79,7 +98,7 @@ def window(
     """
     if len(text_) <= threshold:
         return text_
-    pos = _best_center(text_.lower(), tokens, weights or {})
+    pos = _best_center(text_, tokens, weights or {})
     start = max(0, pos - WINDOW_BEFORE)
     end = min(len(text_), pos + WINDOW_AFTER)
     if start > 0:

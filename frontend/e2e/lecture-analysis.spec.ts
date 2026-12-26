@@ -5,7 +5,7 @@
  * into the transcript; an uploaded lecture in its own course is analyzed live.
  */
 import { readFileSync } from "node:fs";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ANALYSIS_TIMEOUT_MS, ensureReviewAnalyzed, openDemoLecture, REVIEW_LECTURE } from "./demo";
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -107,4 +107,84 @@ test("an unanalyzed lecture defaults to summary CTA and is analyzed live", async
   await expect(page.getByRole("menuitem", { name: "ניתוח מחדש" })).toBeEnabled();
   await page.keyboard.press("Escape");
   await expectNoOverflow(page);
+});
+
+/** Allowed difference between two drawn positions: sub-pixel rounding of percentage widths. */
+const ROUNDING_PX = 1;
+
+/**
+ * Turn a clock text such as "12:34" or "1:02:05" into seconds.
+ *
+ * @param clock The text.
+ * @returns The seconds.
+ */
+function secondsOf(clock: string): number {
+  return clock.split(":").reduce((total, part) => total * 60 + Number(part), 0);
+}
+
+/**
+ * Measure an element that must be on the page.
+ *
+ * @param locator The element.
+ * @returns Its box.
+ */
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("element has no box");
+  return box;
+}
+
+/**
+ * Check that the last topic ends where the timeline track ends.
+ *
+ * @param track The timeline track.
+ */
+async function expectTopicsFillTrack(track: Locator) {
+  const trackBox = await boxOf(track);
+  const last = await boxOf(track.locator(".kh-lbar-topic").last());
+  const gap = trackBox.x + trackBox.width - (last.x + last.width);
+  expect(Math.abs(gap)).toBeLessThanOrEqual(ROUNDING_PX);
+}
+
+test("the lecture timeline draws a hint at its time and its last topic up to the end", async ({
+  page,
+}) => {
+  await ensureReviewAnalyzed(page);
+  await openDemoLecture(page, REVIEW_LECTURE);
+  const bar = page.getByRole("region", { name: "ציר הזמן של ההרצאה" });
+  const track = bar.locator(".kh-lbar-track");
+  await expectTopicsFillTrack(track);
+
+  const mark = track.locator(".kh-lbar-mark:not([data-grouped])").first();
+  const time = (await mark.getAttribute("aria-label"))?.match(/\(([\d:]+)\)$/)?.[1];
+  const end = await bar.locator(".kh-lbar-ends .kh-ts").last().textContent();
+  if (!time || !end) throw new Error("timeline times missing");
+  const trackBox = await boxOf(track);
+  const markBox = await boxOf(mark);
+  const expected = trackBox.x + (trackBox.width * secondsOf(time)) / secondsOf(end);
+  expect(Math.abs(markBox.x + markBox.width / 2 - expected)).toBeLessThanOrEqual(ROUNDING_PX);
+});
+
+test("on a phone topics and hints have their own 44px strips, and a topic opens below the bar", async ({
+  page,
+}) => {
+  await ensureReviewAnalyzed(page);
+  await openDemoLecture(page, REVIEW_LECTURE);
+  await page.setViewportSize(PHONE);
+  const track = page.getByRole("region", { name: "ציר הזמן של ההרצאה" }).locator(".kh-lbar-track");
+  const topics = track.locator(".kh-lbar-topic");
+  const mark = track.locator(".kh-lbar-mark").first();
+  await expect(mark).toHaveCSS("width", "44px");
+  await expectTopicsFillTrack(track);
+  const topicBox = await boxOf(topics.last());
+  const markBox = await boxOf(mark);
+  expect(topicBox.height).toBeGreaterThanOrEqual(44);
+  expect(markBox.height).toBeGreaterThanOrEqual(44);
+  expect(markBox.y).toBeGreaterThanOrEqual(topicBox.y + topicBox.height);
+
+  await topics.nth(3).click();
+  const card = page.locator("#kh-sum-s4");
+  await expect(card).toBeInViewport();
+  const phoneBar = await boxOf(page.locator(".kh-phone-bar"));
+  expect((await boxOf(card)).y).toBeGreaterThanOrEqual(phoneBar.y + phoneBar.height);
 });

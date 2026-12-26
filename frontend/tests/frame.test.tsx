@@ -96,6 +96,7 @@ describe("Home start", () => {
   });
 
   it("renders the not-found page for unknown URLs", async () => {
+    serveFrame();
     renderRoute("/no/such/page");
     expect(await screen.findByText("העמוד לא נמצא")).toBeInTheDocument();
   });
@@ -128,9 +129,7 @@ describe("Course side column", () => {
     expect(lectures).toHaveAttribute("aria-current", "page");
     // The sidebar no longer lists the lectures themselves.
     expect(within(nav).queryByRole("link", { name: /תכנון דינמי/ })).not.toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "דאשבורד הקורס" })).not.toHaveAttribute(
-      "aria-current",
-    );
+    expect(within(nav).getByRole("link", { name: "ראשי" })).not.toHaveAttribute("aria-current");
   });
 
   it("collapses to an icon rail and remembers it", async () => {
@@ -145,7 +144,7 @@ describe("Course side column", () => {
     expect(within(nav).getByRole("link", { name: "המשימות שלי" })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: "הרחבת התפריט" })).toBeInTheDocument();
     // The course can still be switched from the rail.
-    expect(within(nav).getByRole("button", { name: "החלפת קורס" })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: /החלפת קורס/ })).toBeInTheDocument();
   });
 
   it("starts collapsed from storage and ignores a stored value that is not a boolean", async () => {
@@ -167,7 +166,7 @@ describe("Course side column", () => {
       .getAllByRole("link")
       .map((link) => link.textContent);
     const order = [
-      "דאשבורד הקורס",
+      "ראשי",
       "הרצאות",
       "יש לי שאלה",
       "תרגול",
@@ -200,29 +199,25 @@ describe("Course side column", () => {
     );
   });
 
-  it("folds the lectures and sections behind one menu toggle on narrow screens", async () => {
+  it("opens the course navigation in a drawer from the phone header bar and closes on navigation", async () => {
     serveFrame();
     renderRoute("/courses/1");
-    const nav = await sideColumn();
-    const toggle = within(nav).getByRole("button", { name: "תפריט הקורס" });
+    const toggle = await screen.findByRole("button", { name: "תפריט הקורס" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    const panel = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
-    if (!panel) throw new Error("the menu toggle controls no panel");
-    expect(panel).not.toHaveAttribute("data-open");
-    // The course switcher and desk link stay outside the folded part.
-    expect(panel).not.toContainElement(within(nav).getByRole("link", { name: "דאשבורד הקורס" }));
-    expect(within(panel).getByRole("link", { name: "מצב המערכת" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(panel).toHaveAttribute("data-open");
-    await userEvent.click(within(panel).getByRole("link", { name: "הרצאות" }));
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const dialog = await screen.findByRole("dialog", { name: "תפריט הקורס" });
+    expect(within(dialog).getByRole("link", { name: "ראשי" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "מצב המערכת" })).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("link", { name: "הרצאות" }));
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", "false"));
   });
 
   it("switches to another course from the course menu", async () => {
     serveFrame({ courses: [COURSE, OTHER] });
     const { router } = renderRoute("/courses/1");
-    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "החלפת קורס" }));
+    await userEvent.click(within(await sideColumn()).getByRole("button", { name: /החלפת קורס/ }));
     await userEvent.click(await screen.findByRole("menuitem", { name: new RegExp(OTHER.name) }));
     expect(await screen.findByRole("heading", { level: 1, name: OTHER.name })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/courses/2");
@@ -240,7 +235,7 @@ describe("Course frame lifecycle", () => {
     );
     // Course 2 is visited first, so its data is cached and switching back renders at once.
     renderRoute("/courses/2");
-    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "החלפת קורס" }));
+    await userEvent.click(within(await sideColumn()).getByRole("button", { name: /החלפת קורס/ }));
     await userEvent.click(await screen.findByRole("menuitem", { name: new RegExp(COURSE.name) }));
     expect(await screen.findByRole("heading", { level: 1, name: COURSE.name })).toBeInTheDocument();
     await userEvent.click(within(await sideColumn()).getByRole("link", { name: "הרצאות" }));
@@ -250,7 +245,7 @@ describe("Course frame lifecycle", () => {
     await userEvent.upload(input, new File(["x"], "a.md", { type: "text/plain" }));
     expect(await within(dialog).findByRole("link", { name: "פתיחה" })).toBeInTheDocument();
 
-    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "החלפת קורס" }));
+    await userEvent.click(within(await sideColumn()).getByRole("button", { name: /החלפת קורס/ }));
     await userEvent.click(await screen.findByRole("menuitem", { name: new RegExp(OTHER.name) }));
     expect(await screen.findByRole("heading", { level: 1, name: OTHER.name })).toBeInTheDocument();
     await userEvent.click(within(await sideColumn()).getByRole("link", { name: "הרצאות" }));
@@ -338,9 +333,10 @@ describe("Desk course actions", () => {
     );
     await userEvent.click(await screen.findByRole("menuitem", { name: "מחיקה" }));
     const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText(new RegExp(COURSE.code)), COURSE.code);
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: "מרכז הבקרה" }),
+      await screen.findByRole("heading", { level: 1, name: "הקורסים שלי" }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(ROUTES.home);
     expect(await screen.findByRole("link", { name: new RegExp(OTHER.name) })).toBeInTheDocument();

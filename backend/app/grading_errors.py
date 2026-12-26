@@ -2,6 +2,7 @@
 
 Developer note: the student must see which part failed and why (a typo in an edge list, not a
 wrong answer), so the 422 body carries ``part_id`` and a code instead of English text only.
+Part ids are unique only within a question, so a mock exam's 422 names the question too.
 """
 
 from enum import StrEnum
@@ -24,9 +25,13 @@ class GradingErrorCode(StrEnum):
 
 
 class GradingProblem(BaseModel):
-    """The ``detail`` of a 422 for an answer that does not fit its part."""
+    """The ``detail`` of a 422 for an answer that does not fit its part.
+
+    ``question_id`` is the mock exam question the part belongs to, null in practice.
+    """
 
     code: GradingErrorCode
+    question_id: int | None
     part_id: str
     message: str
 
@@ -49,4 +54,4 @@ class GradingError(ValueError):
             message: English detail from ``app.messages``, for logs and API clients.
         """
         super().__init__(message)
-        self.problem = GradingProblem(code=code, part_id=part_id, message=message)
+        self.problem = GradingProblem(code=code, question_id=None, part_id=part_id, message=message)

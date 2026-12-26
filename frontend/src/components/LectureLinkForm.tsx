@@ -8,18 +8,26 @@ import { useTranslation } from "react-i18next";
 interface LectureLinkFormProps {
   /** Called with the trimmed link; the field clears for the next one. */
   onSubmit: (url: string) => void;
+  /** Reports whether the field currently contains an unsent link. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
  * A text field and an "Add" button for one video link.
  *
- * @param props Where to send the link.
+ * @param props Where to send the link and an optional dirty state callback.
  * @returns The form.
  */
-export function LectureLinkForm({ onSubmit }: LectureLinkFormProps) {
+export function LectureLinkForm({ onSubmit, onDirtyChange }: LectureLinkFormProps) {
   const { t } = useTranslation();
   const [url, setUrl] = useState("");
   const link = url.trim();
+
+  /** Update the draft link and report whether unsent input is present. */
+  const handleChange = (value: string) => {
+    setUrl(value);
+    onDirtyChange?.(value.trim().length > 0);
+  };
 
   /** Send the link and clear the field. */
   const submit = (event: FormEvent) => {
@@ -27,6 +35,7 @@ export function LectureLinkForm({ onSubmit }: LectureLinkFormProps) {
     if (!link) return;
     onSubmit(link);
     setUrl("");
+    onDirtyChange?.(false);
   };
 
   return (
@@ -40,7 +49,7 @@ export function LectureLinkForm({ onSubmit }: LectureLinkFormProps) {
           dir="auto"
           inputMode="url"
           value={url}
-          onChange={(event) => setUrl(event.currentTarget.value)}
+          onChange={(event) => handleChange(event.currentTarget.value)}
         />
         <Button type="submit" disabled={!link}>
           {t("lectures.linkSubmit")}

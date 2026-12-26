@@ -7,7 +7,7 @@ import { TIME_ZONE } from "../config/constants";
 const DAY_MS = 86_400_000;
 
 /** Lengths of the ISO prefixes "YYYY-MM-DD", "YYYY-MM-DDTHH:mm" and "YYYY-MM-DDTHH:mm:ss". */
-const ISO_DATE_LENGTH = 10;
+export const ISO_DATE_LENGTH = 10;
 const ISO_MINUTES_LENGTH = 16;
 const ISO_SECONDS_LENGTH = 19;
 
@@ -30,7 +30,7 @@ export function todayInIsrael(now: Date = new Date()): string {
  * @returns 0 for today, 1 for tomorrow, negative when overdue.
  */
 export function daysUntil(local: string, now: Date = new Date()): number {
-  const target = Date.parse(`${local.slice(0, 10)}T00:00:00Z`);
+  const target = Date.parse(`${local.slice(0, ISO_DATE_LENGTH)}T00:00:00Z`);
   const today = Date.parse(`${todayInIsrael(now)}T00:00:00Z`);
   return Math.round((target - today) / DAY_MS);
 }
@@ -40,9 +40,14 @@ export function daysUntil(local: string, now: Date = new Date()): number {
  *
  * @param local "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm[:ss]".
  * @param language UI language code.
+ * @param dateStyle How much of the date is spelled out.
  * @returns A localized date, plus the time when one is present.
  */
-export function formatLocal(local: string, language: string): string {
+export function formatLocal(
+  local: string,
+  language: string,
+  dateStyle: "medium" | "long" = "medium",
+): string {
   const hasTime = local.length > ISO_DATE_LENGTH;
   // Reading the wall-clock value as UTC and formatting in UTC keeps it unchanged.
   const instant = new Date(
@@ -50,7 +55,7 @@ export function formatLocal(local: string, language: string): string {
   );
   return new Intl.DateTimeFormat(language, {
     timeZone: "UTC",
-    dateStyle: "medium",
+    dateStyle,
     ...(hasTime ? { timeStyle: "short" } : {}),
   }).format(instant);
 }

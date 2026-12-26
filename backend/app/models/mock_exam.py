@@ -7,21 +7,24 @@ graded by ``app.grading``, so an exam answer is checked exactly like a practice 
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Annotated
 
 from kitzur_contracts.limits import QUESTION_PROMPT_MAX, SHORT_ID_MAX, TOPIC_MAX
 from kitzur_contracts.mock_exams import ExamWarning
 from kitzur_contracts.questions import PartSpec
 from kitzur_contracts.stimuli import FORBID, Stimulus
-from pydantic import BaseModel, FiniteFloat, TypeAdapter
+from pydantic import BaseModel, BeforeValidator, FiniteFloat, TypeAdapter
 from sqlalchemy import Column, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 from app.models.attempt import PartAnswer, PartResult
-from app.models.common import TypedJson, UTCDateTime
-from app.models.question import PARTS, STIMULI
+from app.models.common import JsonObject, TypedJson, UTCDateTime
+from app.models.question import STIMULI
 
 # Long enough for a custom name, short enough for a card title.
 MOCK_EXAM_TITLE_MAX = 120
+# Until 2026-12-24 a container that lost a sub-part stored its points rounded to this many digits.
+OLD_POINTS_DIGITS = 2
 
 
 class ExamAttemptStatus(StrEnum):
@@ -55,6 +58,30 @@ class QuestionGradeResult(BaseModel):
     part_results: list[PartResult]
 
 
+class _StoredPoints(BaseModel):
+    """The points of a stored part and its sub-parts; every other field is ignored."""
+
+    points: FiniteFloat
+    sub_parts: list[_StoredPoints] = Field(default_factory=list)
+
+
+def _restore_container_points(stored: list[JsonObject]) -> list[JsonObject]:
+    """Give a container saved with rounded points the exact sum of its sub-parts.
+
+    Developer note: ``PartSpec`` rejects a container whose points are not that sum, so an old
+    exam with sub-parts of 3.333 points could not be read at all. Only the exact old rounding is
+    repaired; any other mismatch still fails, and new requests never pass through here.
+    """
+    restored: list[JsonObject] = []
+    for part in stored:
+        points = _StoredPoints.model_validate(part)
+        total = sum(sub.points for sub in points.sub_parts)
+        rounded = bool(points.sub_parts) and points.points == round(total, OLD_POINTS_DIGITS)
+        restored.append({**part, "points": total} if rounded else part)
+    return restored
+
+
+EXAM_PARTS = TypeAdapter(Annotated[list[PartSpec], BeforeValidator(_restore_container_points)])
 RULES = TypeAdapter(list[str])
 WARNINGS = TypeAdapter(list[ExamWarning])
 ANSWERS_BY_QUESTION = TypeAdapter(dict[int, list[PartAnswer]])
@@ -104,7 +131,7 @@ class MockExamQuestion(SQLModel, table=True):
     )
     points: float = Field(gt=0)
     stimuli: list[Stimulus] = Field(sa_column=Column(TypedJson(STIMULI), nullable=False))
-    parts: list[PartSpec] = Field(sa_column=Column(TypedJson(PARTS), nullable=False))
+    parts: list[PartSpec] = Field(sa_column=Column(TypedJson(EXAM_PARTS), nullable=False))
 
 
 class MockExamAttempt(SQLModel, table=True):

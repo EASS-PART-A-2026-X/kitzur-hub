@@ -13,6 +13,11 @@ from app.ai_errors import AIServiceBadOutput, AIServiceRejected
 
 router = APIRouter(tags=["ai"])
 
+AI_MODE_RESPONSES: dict[int | str, dict[str, object]] = {
+    http_status.HTTP_502_BAD_GATEWAY: {},
+    http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
+}
+
 
 @contextmanager
 def _ai_client(make_ai: Callable[[], AIClient]) -> Iterator[AIClient]:
@@ -34,7 +39,7 @@ def _ai_client(make_ai: Callable[[], AIClient]) -> Iterator[AIClient]:
         ai.close()
 
 
-@router.get("/ai/mode", response_model=AIModeStatus, responses={502: {}, 503: {}})
+@router.get("/ai/mode", response_model=AIModeStatus, responses=AI_MODE_RESPONSES)
 def read_mode(make_ai: AIFactoryDep) -> AIModeStatus:
     """Return the AI service's mode and whether live mode can be switched on.
 
@@ -52,7 +57,11 @@ def read_mode(make_ai: AIFactoryDep) -> AIModeStatus:
         return ai.get_mode()
 
 
-@router.put("/ai/mode", response_model=AIModeStatus, responses={400: {}, 502: {}, 503: {}})
+@router.put(
+    "/ai/mode",
+    response_model=AIModeStatus,
+    responses={http_status.HTTP_400_BAD_REQUEST: {}, **AI_MODE_RESPONSES},
+)
 def update_mode(body: AIModeUpdate, make_ai: AIFactoryDep) -> AIModeStatus:
     """Switch every new AI run to offline or live models.
 

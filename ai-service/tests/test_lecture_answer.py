@@ -14,7 +14,7 @@ from pydantic_ai.models.function import AgentInfo, DeltaToolCalls, FunctionModel
 from app import messages
 from app.agents.lecture import lecture_agent
 from app.prompts import OFFLINE_UNSUPPORTED_MARKER, lecture_prompt
-from app.settings import build_model_settings, resolve_model_name
+from app.settings import resolve_model_name
 from tests.helpers import failing_model, kinds, scripted, stream_events
 
 EVENTS = TypeAdapter(LectureStreamEvent)
@@ -162,6 +162,23 @@ def test_invented_quote_triggers_one_validator_retry(client: TestClient) -> None
     assert stream[-1]["citations"] == SUPPORTED["citations"]
 
 
+def test_ungrounded_citations_are_dropped_on_the_last_attempt(client: TestClient) -> None:
+    """After the retry, an unknown ref and an invented quote go and the good citation stays."""
+    mixed = {
+        **SUPPORTED,
+        "citations": [
+            {"segment_ref": "S1", "quote": "דוקר הוא מכונה וירטואלית"},
+            *HALLUCINATED["citations"],
+            *SUPPORTED["citations"],
+        ],
+    }
+    with lecture_agent.override(model=scripted(mixed, mixed)):
+        stream = events(client, ask())
+
+    assert kinds(stream) == ["started", "validator_retry", "result"]
+    assert stream[-1]["citations"] == SUPPORTED["citations"]
+
+
 def test_empty_quote_triggers_one_validator_retry(client: TestClient) -> None:
     """A quote of only marks or spaces cites nothing, so it is retried like an invented one."""
     empty = {**SUPPORTED, "citations": [{"segment_ref": "S1", "quote": " ... "}]}
@@ -285,16 +302,6 @@ def test_invalid_request_is_422(client: TestClient, body: dict) -> None:
 def test_resolve_model_name_normalizes_openrouter_slugs(raw: str | None, expected: str) -> None:
     """Bare OpenRouter slugs gain the ``openrouter:`` prefix; explicit providers stay untouched."""
     assert resolve_model_name(raw) == expected
-
-
-def test_build_model_settings_caps_openrouter_reasoning() -> None:
-    """OpenRouter requests cap reasoning effort to low; other models keep plain max_tokens."""
-    or_settings = build_model_settings("openrouter:z-ai/glm-5.3-flash", 2000)
-    assert or_settings["max_tokens"] == 2000
-    assert or_settings.get("openrouter_reasoning") == {"effort": "low"}
-
-    test_settings = build_model_settings("test", 1000)
-    assert test_settings == {"max_tokens": 1000}
 
 
 def test_prompt_renders_hebrew_speaker_label() -> None:

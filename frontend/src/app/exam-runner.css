@@ -1,0 +1,299 @@
+/* Timed mock exam runner: focus-mode slim header, sticky stimuli split, phone toggles and paper-done checks. */
+.kh-runner,
+.kh-runner-identity,
+.kh-exam-question,
+.kh-exam-parts-col,
+.kh-exam-part-wrap,
+.kh-paper-done-list,
+.kh-part-stimulus-mobile {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.kh-runner {
+  gap: var(--kh-space-24);
+  /* Auto margins would shrink the runner to its question's width, so it fills the page first. */
+  inline-size: 100%;
+  max-inline-size: var(--kh-page-max);
+  margin-inline: auto;
+}
+
+.kh-runner-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--kh-z-sticky);
+  gap: var(--kh-space-10) var(--kh-space-16);
+  padding: var(--kh-space-12) var(--kh-space-16);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  box-sizing: border-box;
+}
+
+/* Wide screens lay the controls out in the bar itself: actions beside the title, pills below. */
+.kh-runner-controls {
+  display: contents;
+}
+
+.kh-runner-bar,
+.kh-runner-intro,
+.kh-runner-exit-group,
+.kh-runner-pills,
+.kh-runner-actions,
+.kh-exam-question-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.kh-runner-intro {
+  flex: 1 1 auto;
+  justify-content: space-between;
+  gap: var(--kh-space-10) var(--kh-space-16);
+  min-inline-size: 0;
+}
+
+.kh-runner-identity {
+  gap: var(--kh-space-4);
+}
+
+/* A long title gives way to the rules button, not the other way round. */
+.kh-runner-intro > button {
+  flex-shrink: 0;
+}
+
+.kh-runner-exit-group {
+  gap: var(--kh-space-6) var(--kh-space-10);
+  font-size: var(--kh-font-14);
+}
+
+.kh-runner-exit-note {
+  font-size: var(--kh-font-14);
+}
+
+.kh-runner-title {
+  margin: 0;
+}
+
+.kh-runner-timer,
+.kh-runner-pill,
+.kh-exam-question {
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-runner-timer {
+  padding: var(--kh-space-4) var(--kh-space-10);
+}
+
+.kh-runner-timer .kh-figures {
+  font-size: var(--kh-font-20);
+  font-weight: 600;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.kh-runner-timer-warn {
+  border-color: var(--kh-accent);
+  color: var(--kh-accent);
+}
+
+.kh-runner-pills {
+  flex-basis: 100%;
+  gap: var(--kh-space-6);
+}
+
+.kh-runner-pill {
+  min-inline-size: var(--kh-pill-min);
+  padding: var(--kh-space-6) var(--kh-space-10);
+  color: var(--kh-muted);
+  font-family: var(--kh-font-mono);
+  font-size: var(--kh-font-14);
+  text-align: center;
+  cursor: pointer;
+}
+
+.kh-runner-pill[data-done] {
+  background: var(--kh-raised);
+  border-color: var(--kh-muted);
+  color: var(--kh-text);
+}
+
+.kh-runner-pill[aria-current="step"] {
+  border-color: var(--kh-accent);
+  color: var(--kh-accent);
+  font-weight: 600;
+}
+
+.kh-runner-pill:focus-visible,
+.kh-part-stimulus-btn:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+.kh-runner-actions {
+  gap: var(--kh-space-8);
+  margin-inline-start: auto;
+}
+
+.kh-runner-rules {
+  background: var(--kh-surface);
+  border-color: var(--kh-line);
+  max-inline-size: var(--kh-rules-max);
+}
+
+.kh-runner-rules ul {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  padding-inline-start: var(--kh-space-18);
+  gap: var(--kh-space-6);
+}
+
+.kh-runner-timeup {
+  padding: var(--kh-space-12) var(--kh-space-16);
+  background: var(--kh-raised);
+  border: var(--kh-border-1) solid var(--kh-accent);
+  border-radius: var(--kh-radius);
+  color: var(--kh-accent);
+}
+
+.kh-exam-question {
+  gap: var(--kh-space-16);
+  padding: var(--kh-space-20);
+}
+
+.kh-exam-question-head {
+  gap: var(--kh-space-8) var(--kh-space-14);
+}
+
+.kh-exam-question-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--kh-space-20);
+  align-items: start;
+}
+
+.kh-exam-parts-col {
+  gap: var(--kh-space-16);
+}
+
+.kh-exam-part-wrap {
+  gap: var(--kh-space-10);
+}
+
+.kh-paper-done-list {
+  gap: var(--kh-space-8);
+}
+
+.kh-stimuli-shared {
+  padding-inline-start: var(--kh-space-14);
+  border-inline-start: var(--kh-border-2) solid var(--kh-line);
+}
+
+.kh-part-stimulus-mobile {
+  gap: var(--kh-space-10);
+}
+
+.kh-part-stimulus-btn {
+  align-self: flex-start;
+  font-size: var(--kh-font-14);
+}
+
+.kh-part-stimulus-panel {
+  padding-block-start: var(--kh-space-6);
+}
+
+/* Many questions scroll sideways in one line on phones and wide screens, and wrap between them.
+   The padding keeps a pill's focus ring inside the scrolling line. */
+@media (min-width: 64em), (max-width: 37.5em) {
+  .kh-runner-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: var(--kh-space-4);
+  }
+
+  .kh-runner-pill {
+    flex-shrink: 0;
+  }
+}
+
+/* The stimuli column stops right below the sticky bar, so the bar's height is fixed here and used
+   by both. The title and the pills keep to one line each, or the bar would outgrow it. */
+@media (min-width: 64em) {
+  .kh-runner {
+    --kh-runner-bar-size: calc(var(--kh-space-48) * 2 + var(--kh-space-40));
+    --kh-runner-stimuli-start: calc(var(--kh-runner-bar-size) + var(--kh-space-12));
+  }
+
+  .kh-runner-bar {
+    block-size: var(--kh-runner-bar-size);
+    align-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .kh-runner-intro {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+  }
+
+  .kh-runner-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .kh-exam-question-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  }
+
+  .kh-exam-stimuli-sticky {
+    position: sticky;
+    inset-block-start: var(--kh-runner-stimuli-start);
+    max-block-size: calc(100dvh - var(--kh-runner-stimuli-start) - var(--kh-space-12));
+    overflow-y: auto;
+  }
+
+  .kh-part-stimulus-mobile {
+    display: none;
+  }
+}
+
+/* Touch targets are 44px tall (theme-shell.css), so the exit link and the pills make a taller bar. */
+@media (min-width: 64em) and (pointer: coarse) {
+  .kh-runner {
+    --kh-runner-bar-size: calc(var(--kh-space-48) * 3 + var(--kh-space-20));
+  }
+}
+
+@media (max-width: 37.5em) {
+  /* The title, exit and rules scroll away; only the controls stay over the question. */
+  .kh-runner-bar {
+    display: contents;
+  }
+
+  .kh-runner-controls {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--kh-z-sticky);
+    gap: var(--kh-space-8);
+    min-inline-size: 0;
+    padding: var(--kh-space-8) var(--kh-space-12);
+    background: var(--kh-ground);
+    border: var(--kh-border-1) solid var(--kh-line);
+    border-radius: var(--kh-radius);
+  }
+
+  .kh-runner-actions {
+    margin-inline-start: 0;
+    justify-content: space-between;
+  }
+
+  .kh-exam-question {
+    padding: var(--kh-space-14);
+  }
+}

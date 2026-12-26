@@ -6,10 +6,10 @@ from kitzur_contracts.enums import AnswerMode
 from kitzur_contracts.lecture_analysis import RadarHitDraft
 from kitzur_contracts.lecture_stream import RadarClassifyRequest, RadarClassifyResult
 
-from app import messages
-from app.ai_client import AIClient, AIServiceBadOutput, AIServiceUnavailable
-from app.events import FailureReason, RadarClassified, RadarScanned
+from app.ai_client import AIClient
+from app.events import RadarClassified, RadarScanned
 from app.job_payloads import AnalyzeLectureInput
+from app.pipelines.ai_failures import ai_errors_as_job_errors
 from app.pipelines.ai_stream import relay_with_outage_retries
 from app.pipelines.lecture_analysis.grounding import grounded_hits
 from app.pipelines.lecture_analysis.radar import scan_radar_candidates
@@ -17,13 +17,13 @@ from app.pipelines.lecture_analysis.save import LectureAnalysis, save_analysis
 from app.pipelines.lecture_analysis.sources import LectureSnapshot, load_lecture
 from app.pipelines.lecture_analysis.summary import (
     Chunk,
-    plan_chunks,
     summarize_sections,
+    summary_chunks,
     write_overview,
 )
 from app.pipelines.lecture_analysis.tasks import extract_tasks
-from app.pipelines.parallel import with_client
-from app.pipelines.registry import CallStopped, Context, JobError, PipelineResult
+from app.pipelines.parallel import start, with_client
+from app.pipelines.registry import CallStopped, Context, PipelineResult
 
 # Radar and tasks run beside the summary; then the overview, while both may still run.
 SIDE_CALLS = 3
@@ -117,7 +117,7 @@ def _gather(ctx: Context, lecture: LectureSnapshot, side: ThreadPoolExecutor) ->
     sets ``ctx.stop``, which stops the other calls at their next event, so no call keeps paying
     or emitting events for a job that already failed.
     """
-    chunks = plan_chunks(lecture)
+    chunks = summary_chunks(lecture.segments)
     try:
         return _run_calls(ctx, lecture, chunks, side)
     except BaseException:
@@ -129,8 +129,8 @@ def _run_calls(
     ctx: Context, lecture: LectureSnapshot, chunks: list[Chunk], side: ThreadPoolExecutor
 ) -> LectureAnalysis:
     """Start each AI call once what it needs is in, and raise the first real failure."""
-    radar = side.submit(with_client(ctx, lambda ai: classify_radar(ctx, ai, lecture)))
-    found = side.submit(with_client(ctx, lambda ai: extract_tasks(ctx, ai, lecture)))
+    radar = start(side, with_client(ctx, lambda ai: classify_radar(ctx, ai, lecture)))
+    found = start(side, with_client(ctx, lambda ai: extract_tasks(ctx, ai, lecture)))
     _stop_on_failure(ctx, radar, found)
     try:
         parts = summarize_sections(ctx, lecture, chunks)
@@ -138,7 +138,7 @@ def _run_calls(
         _raise_root_failure(radar, found)
         raise
     _raise_root_failure(radar, found)
-    overview = side.submit(with_client(ctx, lambda ai: write_overview(ctx, ai, lecture, parts)))
+    overview = start(side, with_client(ctx, lambda ai: write_overview(ctx, ai, lecture, parts)))
     _stop_on_failure(ctx, overview)
     last = (radar, found, overview)
     wait(last, return_when=FIRST_EXCEPTION)
@@ -148,7 +148,6 @@ def _run_calls(
         overview=overview.result(),
         class_qa=parts.class_qa,
         hits=radar.result(),
-        cards=[],
         tasks=found.result(),
     )
 
@@ -179,15 +178,8 @@ def analyze_lecture(ctx: Context) -> PipelineResult:
     lecture = load_lecture(ctx, job.lecture_id)
     side = ThreadPoolExecutor(max_workers=SIDE_CALLS)
     try:
-        analysis = _gather(ctx, lecture, side)
-    except AIServiceUnavailable as exc:
-        raise JobError(
-            FailureReason.AI_UNAVAILABLE, messages.AI_UNAVAILABLE, retryable=True
-        ) from exc
-    except AIServiceBadOutput as exc:
-        raise JobError(
-            FailureReason.AI_BAD_OUTPUT, messages.AI_INVALID_OUTPUT, retryable=False
-        ) from exc
+        with ai_errors_as_job_errors():
+            analysis = _gather(ctx, lecture, side)
     finally:
         side.shutdown(wait=False, cancel_futures=True)
     save = save_analysis(ctx, lecture, analysis)

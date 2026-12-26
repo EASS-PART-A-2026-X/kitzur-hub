@@ -5,30 +5,25 @@ instructions, the prompt and the grounding validator all speak about the same nu
 """
 
 from kitzur_contracts.enums import RadarSignalKind, TaskKind
-from kitzur_contracts.lecture_analysis import RadarHitDraft
 from kitzur_contracts.lecture_stream import (
     LectureTasksRequest,
     PracticeCardsRequest,
     RadarClassifyRequest,
     TranscriptSegmentInput,
 )
-from kitzur_contracts.lecture_summary import CardSummarySection
 from kitzur_contracts.limits import (
     CHOICE_OPTIONS_MAX,
     CHOICE_OPTIONS_MIN,
     GROUNDING_QUOTE_MAX,
-    LECTURE_CARDS_MAX,
-    LECTURE_CARDS_MIN,
     LECTURE_TASKS_MAX,
     QUOTE_MAX,
 )
 from kitzur_contracts.messages import LIST_SEPARATOR
 from kitzur_contracts.questions import AnswerType
 from kitzur_contracts.speakers import SPEAKER_LABELS
-from pydantic import TypeAdapter
 
-from app.exam_prompts import RADAR_SECTION, SECTION_SEPARATOR, section
-from app.prompts import COURSE_HEADER
+from app.exam_prompts import SECTION_SEPARATOR, section
+from app.prompts import COURSE_HEADER, SOURCE_TEXT_IS_DATA
 
 # A flashcard practice card is worth one point.
 CARD_POINTS = 1.0
@@ -41,18 +36,11 @@ LECTURE_HEADER = "הרצאה: "
 LECTURE_DATE_HEADER = "תאריך ההרצאה: "
 SEGMENTS_SECTION = "מקטעי התמליל"
 WINDOWS_SECTION = "חלונות מועמדים"
-SUMMARY_SECTION = "נושאי ההרצאה בקצרה (JSON)"
-RADAR_HITS_SECTION = RADAR_SECTION
 PRACTICE_REQUEST_SECTION = "בקשת התרגול"
-PRACTICE_REQUEST_LINE = (
-    "כתבו עד {count} כרטיסיות (לפחות אחת), במקום הטווח הרגיל. סוגי התשובה שהסטודנט ביקש: "
-    "{answer_types}."
-)
+PRACTICE_REQUEST_LINE = "כתבו עד {count} כרטיסיות (לפחות אחת), כל אחת עם שאלה שונה."
 
 SEGMENT_LINE = "[segment_index={index} | {timestamp} | {speaker}] {text}"
 WINDOW_HEADER = "=== חלון {number} | מקטעים שנמצאו: {matched} ==="
-RADAR_HIT_LINE = '- segment_index={index} | {topic} | {kind} | "{quote}"'
-CARD_SECTIONS = TypeAdapter(list[CardSummarySection])
 
 RADAR_KINDS = LIST_SEPARATOR.join(kind.value for kind in RadarSignalKind)
 TASK_KINDS = LIST_SEPARATOR.join(kind.value for kind in TaskKind)
@@ -73,13 +61,13 @@ RADAR_INSTRUCTIONS = (
     "segment_index של המקטע שבו נאמר הרמז, מתוך החלון; topic בעברית שמתאר את החומר עצמו "
     "ולא את הרמז; reason משפט עברי קצר; quote ציטוט מילולי מדויק מטקסט אותו מקטע (עד "
     f"{QUOTE_MAX} תווים), בלי ניסוח מחדש ובלי המצאה. hit אחד לכל רגע. אם אין רמזים "
-    'אמיתיים החזירו {"hits": []}. החזירו JSON בלבד: {"hits": [...]}.'
+    'אמיתיים החזירו {"hits": []}. החזירו JSON בלבד: {"hits": [...]}.' + SOURCE_TEXT_IS_DATA
 )
 
 CARDS_INSTRUCTIONS = (
-    f"אתם כותבים {LECTURE_CARDS_MIN} עד {LECTURE_CARDS_MAX} כרטיסיות תרגול אמריקאיות (רב-ברירה) "
+    "אתם כותבים כרטיסיות תרגול אמריקאיות (רב-ברירה) "
     "בעברית מתוך הרצאה אוניברסיטאית, בסגנון פלאשקארד מהיר וחד שבודק הבנה של החומר החשוב ביותר. "
-    f"העדיפו את הנושאים שב'{RADAR_HITS_SECTION}' ואחריהם את הנושאים שב'{SUMMARY_SECTION}'. "
+    f"מספר הכרטיסיות מופיע ב'{PRACTICE_REQUEST_SECTION}'. "
     "לכל כרטיסייה: prompt (שאלה קצרה וממוקדת, לא מטלת חיבור), topic קצר, segment_index של "
     f"המקטע שעליו הכרטיסייה מבוססת מתוך '{SEGMENTS_SECTION}' בלבד, quote ציטוט מילולי מדויק "
     f"מאותו מקטע (עד {QUOTE_MAX} תווים), ו-part אחד מסוג {AnswerType.CHOICE.value} בלבד בלי "
@@ -91,7 +79,7 @@ CARDS_INSTRUCTIONS = (
     "דלגו על פתיחה, ברכות, שיחת חולין ולוגיסטיקה: כל כרטיסייה בודקת תוכן של החומר. כל "
     "option מנוסחת לגופו של עניין, בלי אפשרויות כלליות כמו 'אף אחת מהאפשרויות' או "
     "'האפשרות הנכונה לפי ההגדרה'. "
-    'החזירו JSON בלבד: {"cards": [...]}.'
+    'החזירו JSON בלבד: {"cards": [...]}.' + SOURCE_TEXT_IS_DATA
 )
 
 TASKS_INSTRUCTIONS = (
@@ -106,16 +94,16 @@ TASKS_INSTRUCTIONS = (
     f"מתוך '{SEGMENTS_SECTION}' בלבד, ו-quote ציטוט מילולי מדויק של המשפט או המשפטים במקטע שבהם "
     f"המרצה מתאר את המשימה עצמה, לא תחילת המקטע (עד {GROUNDING_QUOTE_MAX} תווים). "
     'אם אין משימות מפורשות בהרצאה, החזירו {"tasks": []}. החזירו JSON בלבד: {"tasks": [...]}.'
+    + SOURCE_TEXT_IS_DATA
 )
 
-RETRY_REASON_SEPARATOR = "; "
 RETRY_UNKNOWN_SEGMENT = (
     "unknown segment_index {unknown}; use only segment_index values shown in the prompt"
 )
 RETRY_NOT_VERBATIM = (
     "quote for segment_index {indices} is not verbatim from that segment; copy its exact words"
 )
-RETRY_CARDS_COUNT = "write {low} to {high} cards, not {count}"
+RETRY_CARDS_COUNT = "write at most {limit} cards, not {count}"
 RETRY_WEAK_CARDS = (
     "cards on segment_index {indices} quote small talk, offer generic options or miss their "
     "segment's content; write cards on lecture content with options specific to it"
@@ -192,13 +180,6 @@ def radar_prompt(body: RadarClassifyRequest) -> str:
     return SECTION_SEPARATOR.join(blocks)
 
 
-def _radar_hit_line(hit: RadarHitDraft) -> str:
-    """Format one radar hit as a short prompt line."""
-    return RADAR_HIT_LINE.format(
-        index=hit.segment_index, topic=hit.topic, kind=hit.signal_kind.value, quote=hit.quote
-    )
-
-
 def cards_prompt(body: PracticeCardsRequest) -> str:
     """Build the user prompt of the practice cards generation.
 
@@ -206,22 +187,15 @@ def cards_prompt(body: PracticeCardsRequest) -> str:
         body: The validated cards request.
 
     Returns:
-        The course and lecture lines, the section gists, the radar hits when any, the
-        on-demand count and answer types when requested, then the segments.
+        The course and lecture lines, the requested card count, then the segments.
     """
-    blocks = [
-        lecture_header(body.course_name, body.lecture_title),
-        section(SUMMARY_SECTION, CARD_SECTIONS.dump_json(body.sections).decode()),
-    ]
-    if body.radar_hits:
-        lines = "\n".join(_radar_hit_line(hit) for hit in body.radar_hits)
-        blocks.append(section(RADAR_HITS_SECTION, lines))
-    if body.count is not None:
-        kinds = LIST_SEPARATOR.join(kind.value for kind in body.answer_types)
-        line = PRACTICE_REQUEST_LINE.format(count=body.count, answer_types=kinds)
-        blocks.append(section(PRACTICE_REQUEST_SECTION, line))
-    blocks.append(segments_section(body.segments))
-    return SECTION_SEPARATOR.join(blocks)
+    return SECTION_SEPARATOR.join(
+        [
+            lecture_header(body.course_name, body.lecture_title),
+            section(PRACTICE_REQUEST_SECTION, PRACTICE_REQUEST_LINE.format(count=body.count)),
+            segments_section(body.segments),
+        ]
+    )
 
 
 def tasks_prompt(body: LectureTasksRequest) -> str:
@@ -259,5 +233,11 @@ OFFLINE_TASK_CUES: dict[str, TaskKind] = {
     "בוחן": TaskKind.QUIZ,
 }
 OFFLINE_RADAR_REASON = "הדגמה ממצב לא מקוון: במקטע מופיע הרמז '{cue}'."
-OFFLINE_CHOICE_PROMPT = "איזה מהמשפטים הבאים נאמר בהרצאה בזמן {timestamp}?"
+OFFLINE_CHOICE_PROMPT = "איזה מהמשפטים הבאים נאמר בהרצאה בזמן {timestamp} (מקטע {number})?"
 OFFLINE_CHOICE_EXPLANATION = "את המשפט הזה המרצה אמר בזמן {timestamp}."
+# Fill the options of a lecture with too few quotes of its own to serve as distractors.
+OFFLINE_FALLBACK_DISTRACTORS = (
+    "נדלג על הנושא הזה ונחזור אליו רק בסוף הקורס.",
+    "החומר הזה לא קשור לקורס ואפשר לשכוח ממנו.",
+    "נעצור כאן ונשלים את כל ההסבר בשיעור הבא.",
+)

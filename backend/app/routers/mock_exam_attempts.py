@@ -27,13 +27,17 @@ from app.models.mock_exam_schemas import (
 from app.routers.attempts import GRADING_RESPONSES
 from app.routers.mock_exams import exam_questions, read_exam
 from app.state import ClockDep
+from app.write_lock import begin_write
 
 router = APIRouter(tags=["mock exams"])
 
 
 def _detail(session: SessionDep, attempt: MockExamAttempt) -> MockExamAttemptDetail:
     """Build an attempt's full view with its exam, read from the database."""
-    return attempt_detail(attempt, read_exam(session, attempt.mock_exam_id)[1])
+    exam = get_or_404(session, MockExam, attempt.mock_exam_id)
+    submitted = attempt.status == ExamAttemptStatus.SUBMITTED
+    questions = exam_questions(session, attempt.mock_exam_id)
+    return attempt_detail(attempt, exam_public(exam, questions, reveal_quotes=submitted))
 
 
 def _unknown_question(exam_id: int, question_id: int) -> HTTPException:
@@ -51,8 +55,25 @@ def _unknown_question(exam_id: int, question_id: int) -> HTTPException:
     responses={http_status.HTTP_404_NOT_FOUND: {}},
 )
 def start_attempt(exam_id: ItemId, session: SessionDep, clock: ClockDep) -> MockExamAttemptDetail:
-    """Start an attempt: the server records when it began, and the exam comes back without keys."""
+    """Start an attempt, or return the one already in progress; the exam comes without keys.
+
+    The server records when the attempt began. Starting from two tabs opens one attempt.
+    """
+    begin_write(session.connection())
     exam, public = read_exam(session, exam_id)
+    active = session.exec(
+        select(MockExamAttempt)
+        .where(
+            MockExamAttempt.mock_exam_id == exam_id,
+            MockExamAttempt.status == ExamAttemptStatus.IN_PROGRESS,
+        )
+        .order_by(col(MockExamAttempt.id).desc())
+    ).first()
+    if active is not None:
+        resumed = attempt_detail(active, public)
+        # Nothing to save: free the write lock now, not after the response is sent.
+        session.rollback()
+        return resumed
     attempt = MockExamAttempt(mock_exam_id=exam_id, started_at=clock(), max_points=exam.cap_points)
     session.add(attempt)
     session.commit()
@@ -67,13 +88,13 @@ def start_attempt(exam_id: ItemId, session: SessionDep, clock: ClockDep) -> Mock
 )
 def list_attempts(exam_id: ItemId, session: SessionDep) -> list[MockExamAttemptSummary]:
     """List a mock exam's attempts newest first."""
-    get_or_404(session, MockExam, exam_id)
+    public = read_exam(session, exam_id)[1]
     attempts = session.exec(
         select(MockExamAttempt)
         .where(MockExamAttempt.mock_exam_id == exam_id)
         .order_by(col(MockExamAttempt.started_at).desc(), col(MockExamAttempt.id).desc())
     ).all()
-    return [attempt_summary(attempt) for attempt in attempts]
+    return [attempt_summary(attempt, public) for attempt in attempts]
 
 
 @router.get(
@@ -106,6 +127,7 @@ def submit_attempt(
         HTTPException: 404 unknown attempt, 409 already submitted, 422 unknown question.
         GradingError: 422 when an answer names an unknown part or does not fit its part.
     """
+    begin_write(session.connection())
     attempt = get_or_404(session, MockExamAttempt, attempt_id)
     if attempt.status == ExamAttemptStatus.SUBMITTED:
         raise HTTPException(http_status.HTTP_409_CONFLICT, messages.MOCK_EXAM_ATTEMPT_SUBMITTED)
@@ -124,7 +146,7 @@ def submit_attempt(
     attempt.status = ExamAttemptStatus.SUBMITTED
     attempt.submitted_at = clock()
     # Built before the commit, which would expire the loaded exam and questions.
-    public = exam_public(exam, ordered)
+    public = exam_public(exam, ordered, reveal_quotes=True)
     session.add(attempt)
     session.commit()
     session.refresh(attempt)
@@ -149,6 +171,7 @@ def tick_rubric(
         HTTPException: 404 unknown attempt, 409 not yet submitted, 422 unknown question.
         GradingError: 422 when a part is unknown or not a rubric part, or an item is unknown.
     """
+    begin_write(session.connection())
     attempt = get_or_404(session, MockExamAttempt, attempt_id)
     if attempt.status != ExamAttemptStatus.SUBMITTED:
         raise HTTPException(http_status.HTTP_409_CONFLICT, messages.MOCK_EXAM_ATTEMPT_IN_PROGRESS)
@@ -167,7 +190,7 @@ def tick_rubric(
     apply_results(attempt, results, exam.cap_points)
     attempt.answers = {**attempt.answers, question_id: answers}
     # Built before the commit, which would expire the loaded exam and questions.
-    public = exam_public(exam, ordered)
+    public = exam_public(exam, ordered, reveal_quotes=True)
     session.add(attempt)
     session.commit()
     session.refresh(attempt)

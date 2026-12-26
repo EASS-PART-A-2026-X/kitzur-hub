@@ -7,7 +7,7 @@
   border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);
   color: var(--kh-text);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
 }
 
 /* "Confirmed" is the template's current, usable state: the one accent. */
@@ -63,6 +63,10 @@
   gap: var(--kh-space-8) var(--kh-space-16);
 }
 
+.kh-save-reason {
+  font-size: var(--kh-font-14);
+}
+
 .kh-template-bar,
 .kh-template-fields {
   display: flex;
@@ -105,14 +109,40 @@
 
 .kh-template-question-head {
   display: flex;
+  min-inline-size: 0;
+}
+
+.kh-template-question-toggle {
+  inline-size: 100%;
+  display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--kh-space-8) var(--kh-space-16);
+  text-align: start;
+  cursor: pointer;
+  border-radius: var(--kh-radius);
+}
+
+.kh-template-question-toggle:disabled {
+  cursor: default;
+}
+
+.kh-template-question-toggle:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
 }
 
 .kh-template-question-head h3 {
-  font-size: var(--kh-font-18);
+  font-size: var(--kh-font-20);
   font-weight: 600;
+}
+
+.kh-template-question-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-16);
+  padding-block-start: var(--kh-space-12);
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
 }
 
 .kh-template-actions {
@@ -146,6 +176,10 @@
 @media (max-width: 37.5em) {
   .kh-template-question {
     padding: var(--kh-space-12);
+  }
+
+  .kh-template-question-toggle {
+    align-items: center;
   }
 
   .kh-template-actions {

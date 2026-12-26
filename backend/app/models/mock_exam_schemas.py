@@ -2,7 +2,8 @@
 
 Developer note: every question part leaves the API through ``public_part`` until its attempt is
 submitted. The keys, model solutions and rubrics reach the student only inside
-``QuestionGradeResult.part_results``, after the answers are stored.
+``QuestionGradeResult.part_results``, after the answers are stored. A part's lecture quote may
+state its answer, so it is hidden until then too.
 """
 
 from datetime import datetime
@@ -10,11 +11,13 @@ from typing import Annotated, Self
 
 from kitzur_contracts.limits import MAX_ANSWERS, TEMPLATE_QUESTIONS_MAX
 from kitzur_contracts.mock_exams import ExamWarning
-from kitzur_contracts.questions import ChoiceMode, PartPublic, choice_mode, public_part
+from kitzur_contracts.questions import ChoiceMode, PartPublic, choice_mode
 from kitzur_contracts.stimuli import Stimulus
 from pydantic import Field, model_validator
 from sqlmodel import SQLModel
 
+from app.mock_exams.grading import is_fully_graded
+from app.mock_exams.visibility import shared_stimuli, visible_part
 from app.models.attempt import PartAnswer, RubricAnswer, SubmitAnswer, require_answered_once
 from app.models.common import STRICT, saved_id
 from app.models.mock_exam import (
@@ -57,7 +60,7 @@ class MockExamQuestionPublic(SQLModel):
     """A question as shown while taking the exam: no key, explanation, solution or rubric.
 
     ``stimuli`` are the question's own; ``shared_stimuli`` are those of the earlier question it
-    builds on (empty when it builds on none).
+    builds on, with the ones that question shares itself (empty when it builds on none).
     """
 
     id: int
@@ -92,7 +95,7 @@ class MockExamPublic(SQLModel):
 
 
 class MockExamAttemptSummary(SQLModel):
-    """An attempt in its exam's list."""
+    """An attempt in its exam's list; ``fully_graded`` is False while its score may still rise."""
 
     id: int
     mock_exam_id: int
@@ -102,6 +105,7 @@ class MockExamAttemptSummary(SQLModel):
     earned_points: float | None
     capped_points: float | None
     max_points: float
+    fully_graded: bool
 
 
 class MockExamAttemptDetail(MockExamAttemptSummary):
@@ -158,13 +162,14 @@ class MockExamRubricBody(SQLModel):
 
 
 def question_public(
-    question: MockExamQuestion, by_id: dict[int, MockExamQuestion]
+    question: MockExamQuestion, by_id: dict[int, MockExamQuestion], *, reveal_quotes: bool
 ) -> MockExamQuestionPublic:
     """Build a question's public view, resolving the stimuli it shares.
 
     Args:
         question: Stored question, with keys.
         by_id: Every question of the same exam, by id.
+        reveal_quotes: Whether the student has submitted and may read the lecture quotes.
 
     Returns:
         The question without any key.
@@ -183,17 +188,20 @@ def question_public(
         shared_stimulus_from_position=None if parent is None else parent.position,
         points=question.points,
         stimuli=question.stimuli,
-        shared_stimuli=[] if parent is None else parent.stimuli,
-        parts=[public_part(part) for part in question.parts],
+        shared_stimuli=shared_stimuli(question, by_id),
+        parts=[visible_part(part, reveal_quotes=reveal_quotes) for part in question.parts],
     )
 
 
-def exam_public(exam: MockExam, questions: list[MockExamQuestion]) -> MockExamPublic:
+def exam_public(
+    exam: MockExam, questions: list[MockExamQuestion], *, reveal_quotes: bool = False
+) -> MockExamPublic:
     """Build a whole exam's public view.
 
     Args:
         exam: Stored exam.
         questions: Its questions, in position order.
+        reveal_quotes: Whether to keep the lecture quotes, for a submitted attempt.
 
     Returns:
         The exam with every key stripped.
@@ -210,15 +218,16 @@ def exam_public(exam: MockExam, questions: list[MockExamQuestion]) -> MockExamPu
         rules=exam.rules,
         warnings=exam.warnings,
         created_at=exam.created_at,
-        questions=[question_public(q, by_id) for q in questions],
+        questions=[question_public(q, by_id, reveal_quotes=reveal_quotes) for q in questions],
     )
 
 
-def attempt_summary(attempt: MockExamAttempt) -> MockExamAttemptSummary:
+def attempt_summary(attempt: MockExamAttempt, exam: MockExamPublic) -> MockExamAttemptSummary:
     """Build an attempt's list entry.
 
     Args:
         attempt: Stored attempt.
+        exam: Its exam's public view.
 
     Returns:
         Its status and score.
@@ -232,6 +241,7 @@ def attempt_summary(attempt: MockExamAttempt) -> MockExamAttemptSummary:
         earned_points=attempt.earned_points,
         capped_points=attempt.capped_points,
         max_points=attempt.max_points,
+        fully_graded=is_fully_graded(attempt, exam.questions),
     )
 
 
@@ -247,7 +257,7 @@ def attempt_detail(attempt: MockExamAttempt, exam: MockExamPublic) -> MockExamAt
     """
     submitted = attempt.status == ExamAttemptStatus.SUBMITTED
     return MockExamAttemptDetail(
-        **attempt_summary(attempt).model_dump(),
+        **attempt_summary(attempt, exam).model_dump(),
         exam=exam,
         answers=attempt.answers if submitted else {},
         question_results=attempt.question_results if submitted else [],

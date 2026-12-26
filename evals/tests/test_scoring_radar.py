@@ -7,7 +7,7 @@ from app.importers import import_transcript
 
 from evals import ROOT
 from evals.datasets import load_courses, load_radar_cases
-from evals.scoring_radar import RadarHitRecord, RadarMetric, near, score_radar_case
+from evals.scoring_radar import RadarHitRecord, RadarMetric, matched_hints, near, score_radar_case
 from evals.types import CourseSpec, RadarCase
 
 QUOTE = "ובמבחן זו נקודה שבודקים"
@@ -55,6 +55,29 @@ def test_neighbouring_segment_counts_for_student_qa() -> None:
 def test_two_segments_away_is_not_a_match() -> None:
     """The tolerance is one segment, not more."""
     assert near(5, [4]) and near(3, [4]) and not near(6, [4]) and not near(2, [4])
+
+
+@pytest.mark.parametrize(
+    ("expected", "found", "pairs"),
+    [
+        ([6, 12, 14, 18, 20, 22], [6, 13, 19, 22], 4),
+        ([12, 14], [13], 1),
+        ([6], [5, 6, 7], 1),
+        ([6, 8], [7, 9], 2),
+        ([6, 8], [7, 5], 2),
+    ],
+    ids=["reported-case", "one-hit-two-hints", "three-hits-one-hint", "shifted", "unsorted"],
+)
+def test_each_hit_finds_one_hint(expected: list[int], found: list[int], pairs: int) -> None:
+    """Hits and hints pair one to one, and the pairing is the largest possible."""
+    assert matched_hints(expected, found) == pairs
+
+
+def test_hits_around_one_hint_are_not_all_precise() -> None:
+    """Two hits near one planted hint count once; the second is a false positive."""
+    scores = score_radar_case(CASE, [_hit(3), _hit(4), _calc_hit()], SEGMENTS)
+    assert scores[RadarMetric.HINT_RECALL] == 1.0
+    assert scores[RadarMetric.HINT_PRECISION] == pytest.approx(2 / 3)
 
 
 def test_decoy_hit_lowers_precision_only() -> None:

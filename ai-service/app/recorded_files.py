@@ -14,7 +14,7 @@ from pathlib import Path
 
 from kitzur_contracts.lecture_analysis import PracticeCardDraft, PracticeCardsDraft
 from kitzur_contracts.lecture_stream import PracticeCardsRequest
-from kitzur_contracts.limits import LECTURE_CARDS_MIN, QUOTE_MAX
+from kitzur_contracts.limits import QUOTE_MAX
 from kitzur_contracts.quotes import grounded_quote
 from pydantic import BaseModel
 
@@ -62,7 +62,7 @@ def pick_cards(path: Path, request: PracticeCardsRequest) -> str | None:
     cards = usable_cards(pool, request)
     if not cards:
         return None
-    count = min(request.count or LECTURE_CARDS_MIN, len(cards))
+    count = min(request.count, len(cards))
     start = _served[path]
     _served[path] += count
     picked = [cards[(start + n) % len(cards)] for n in range(count)]

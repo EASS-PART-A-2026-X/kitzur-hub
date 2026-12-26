@@ -15,9 +15,9 @@ open http://localhost:18501/status                              # watch it go re
 | Drill | What breaks it | What the user sees | How it heals |
 |---|---|---|---|
 | `ai-down` | `docker compose stop ai-service` | AI actions answer "שירות ה-AI לא זמין כרגע" within a few seconds (`503`); courses, tasks and practice keep working | `start` it; `/health/ai` is `200` again |
-| `backend-down` | `docker compose stop backend` | nginx still serves the app; every page shows "השרת לא זמין כרגע" with a retry button (`502` behind the proxy) | `start` it; retry loads the data |
+| `backend-down` | `docker compose stop backend` | nginx still serves the app; every page shows "אין חיבור לשרת. בדקו שהוא פועל ונסו שוב." with a retry button (`502` behind the proxy) | `start` it; retry loads the data |
 | `backend-crash` | the server process exits mid-job (`sh -c 'kill -TERM 1'` inside the container) | the status page shows "השרת לא עונה", "השרת הופעל מחדש", "עבודה אחת שוחזרה", "הכל תקין" | Docker's `restart: unless-stopped` restarts it by itself; startup recovery requeues the running lecture analysis and it finishes |
-| `queue-full` | a queue of 2 with 1 busy worker | a new AI request gets "התור מלא כרגע" (`429`); `/health/jobs` shows the queue at its limit | the worker drains the queue |
+| `queue-full` | a queue of 2 with 1 busy worker | a new AI request gets "יש עומס כרגע. חכו כמה שניות ונסו שוב." (`429`); `/health/jobs` shows the queue at its limit | the worker drains the queue |
 | `slow-ai` | the whole drill run uses a slow AI stream (`OFFLINE_STREAM_DELAY_MS`); this drill watches one long job | a lecture analysis keeps reporting progress; other requests stay fast | the job finishes |
 | `backup-restore` | the database volume is deleted (`down -v`) | the data made before the backup is gone | `scripts/backup_db.sh restore` brings it back |
 

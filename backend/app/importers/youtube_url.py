@@ -1,5 +1,6 @@
 """Reading the video id out of a pasted YouTube link."""
 
+import re
 from urllib.parse import parse_qs, urlparse
 
 from app.importers.common import LinkImportError, LinkImportReason
@@ -13,7 +14,8 @@ VIDEO_QUERY_PARAM = "v"
 # Paths of the form /<prefix>/<id> that point at one video.
 VIDEO_PATH_PREFIXES = frozenset({"shorts", "embed", "live", "v"})
 PREFIXED_PATH_PARTS = 2
-SCHEME_SEPARATOR = "://"
+# Only at the start: a link may carry another link in its query.
+SCHEME = re.compile(r"[a-z][a-z\d+.-]*://", re.IGNORECASE)
 DEFAULT_SCHEME = "https://"
 
 
@@ -30,7 +32,7 @@ def video_id(url: str) -> str:
         LinkImportError: INVALID_LINK when the link is not a single YouTube video.
     """
     text = url.strip()
-    if SCHEME_SEPARATOR not in text:
+    if not SCHEME.match(text):
         text = DEFAULT_SCHEME + text
     try:
         parsed = urlparse(text)
@@ -43,7 +45,7 @@ def video_id(url: str) -> str:
     candidate = ""
     if host in SHORT_HOSTS and len(parts) == 1:
         candidate = parts[0]
-    elif host in WATCH_HOSTS and parsed.path == WATCH_PATH:
+    elif host in WATCH_HOSTS and parsed.path.rstrip("/") == WATCH_PATH:
         candidate = parse_qs(parsed.query).get(VIDEO_QUERY_PARAM, [""])[0]
     elif (
         host in WATCH_HOSTS

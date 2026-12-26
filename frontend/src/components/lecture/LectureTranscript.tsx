@@ -38,6 +38,7 @@ export function LectureTranscript({ segments, target }: LectureTranscriptProps) 
       : Math.max(TRANSCRIPT_PAGE_SIZE, target + DEEP_LINK_MARGIN);
   const [shown, setShown] = useState(firstPage);
   const targetRef = useRef<HTMLLIElement>(null);
+  const targetShown = target !== null && target < shown;
 
   // Filtering 1000+ segments is cheap; rendering them all is not, so the list
   // is shown in pages and the search is debounced.
@@ -64,17 +65,20 @@ export function LectureTranscript({ segments, target }: LectureTranscriptProps) 
     setQuery("");
     setShown((n) => Math.max(n, target + DEEP_LINK_MARGIN));
   }, [target]);
+  // Aligned to the block's start (with the margin of .kh-linked), not its center: a block taller
+  // than a phone screen would open on its middle, with its time and first words out of view.
+  // A far block is rendered only after the effect above, so its appearance triggers the scroll.
   useEffect(() => {
-    if (target !== null && !debounced) {
-      targetRef.current?.scrollIntoView({ behavior: "instant", block: "center" });
+    if (target !== null && targetShown && !debounced) {
+      targetRef.current?.scrollIntoView({ behavior: "instant", block: "start" });
     }
-  }, [target, debounced]);
+  }, [target, targetShown, debounced]);
 
   return (
     <>
       <div>
         <TextInput
-          leftSection={<IconSearch size={ICON_SIZE.TEXT} />}
+          leftSection={<IconSearch size={ICON_SIZE.TEXT} aria-hidden />}
           placeholder={t("lectures.searchPlaceholder")}
           aria-label={t("lectures.searchPlaceholder")}
           value={query}

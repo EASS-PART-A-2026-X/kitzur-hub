@@ -1,30 +1,16 @@
 /**
- * Three clickable mode boxes on a lecture page: Summary, Ask, and Exercise.
+ * One row of text tabs on a lecture page (Summary, Ask, and Exercise) with the open mode's panel.
  */
-import { IconCards, IconMessageQuestion, IconNotes } from "@tabler/icons-react";
+import { Tabs } from "@mantine/core";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { LECTURE_TAB, type LectureTab } from "../../config/constants";
 
-/** The three mode boxes, in page order. The transcript opens from the gear or a quote. */
+/** The three lecture modes, in page order. The transcript stays in the settings gear. */
 const MODES = [
-  {
-    tab: LECTURE_TAB.ANALYSIS,
-    Icon: IconNotes,
-    label: "lectureAnalysis.tabs.analysis",
-    desc: "lectureAnalysis.modes.summaryDesc",
-  },
-  {
-    tab: LECTURE_TAB.ASK,
-    Icon: IconMessageQuestion,
-    label: "lectureAnalysis.tabs.ask",
-    desc: "lectureAnalysis.modes.askDesc",
-  },
-  {
-    tab: LECTURE_TAB.EXERCISE,
-    Icon: IconCards,
-    label: "lectureAnalysis.tabs.exercise",
-    desc: "lectureAnalysis.modes.exerciseDesc",
-  },
+  { tab: LECTURE_TAB.ANALYSIS, label: "lectureAnalysis.tabs.analysis" },
+  { tab: LECTURE_TAB.ASK, label: "lectureAnalysis.tabs.ask" },
+  { tab: LECTURE_TAB.EXERCISE, label: "lectureAnalysis.tabs.exercise" },
 ] as const;
 
 interface LectureModeBoxesProps {
@@ -32,36 +18,45 @@ interface LectureModeBoxesProps {
   activeTab: LectureTab;
   /** Switch to the chosen mode. */
   onSelect: (mode: LectureTab) => void;
+  /** The active mode's content. */
+  children: ReactNode;
 }
 
 /**
- * Clickable mode selector cards for a lecture.
+ * Text tabs for a lecture, with a gold underline on the active tab, above the active panel.
  *
- * @param props Active mode and selection callback.
- * @returns The tablist of mode cards.
+ * Developer note: the transcript opens from the settings gear and has no tab, so it selects none
+ * and its panel is a plain block. The other panels stay in the page empty, because every tab
+ * names its panel in `aria-controls`.
+ *
+ * @param props Active mode, selection callback and the active mode's content.
+ * @returns The tablist of lecture modes and the active panel.
  */
-export function LectureModeBoxes({ activeTab, onSelect }: LectureModeBoxesProps) {
+export function LectureModeBoxes({ activeTab, onSelect, children }: LectureModeBoxesProps) {
   const { t } = useTranslation();
+  const selected = MODES.find(({ tab }) => tab === activeTab)?.tab ?? null;
+
+  /** Open the mode of a clicked or arrowed-to tab. @param value The tab's value. */
+  const select = (value: string | null) => {
+    const mode = MODES.find(({ tab }) => tab === value);
+    if (mode) onSelect(mode.tab);
+  };
+
   return (
-    <div className="kh-lecture-modes" role="tablist" aria-label={t("lectureAnalysis.tabsLabel")}>
-      {MODES.map(({ tab: mode, Icon, label, desc }) => {
-        const active = activeTab === mode;
-        return (
-          <button
-            key={mode}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            data-active={active || undefined}
-            className="kh-lecture-mode-card"
-            onClick={() => onSelect(mode)}
-          >
-            <Icon aria-hidden className="kh-lecture-mode-icon" />
-            <span className="kh-lecture-mode-title">{t(label)}</span>
-            <span className="kh-lecture-mode-desc">{t(desc)}</span>
-          </button>
-        );
-      })}
-    </div>
+    <Tabs value={selected} onChange={select} keepMounted={false} unstyled className="kh-page">
+      <Tabs.List className="kh-lecture-tabs" aria-label={t("lectureAnalysis.tabsLabel")}>
+        {MODES.map(({ tab, label }) => (
+          <Tabs.Tab key={tab} value={tab} className="kh-lecture-tab">
+            {t(label)}
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
+      {MODES.map(({ tab }) => (
+        <Tabs.Panel key={tab} value={tab} className="kh-lecture-panel">
+          {children}
+        </Tabs.Panel>
+      ))}
+      {selected === null && <div className="kh-lecture-panel">{children}</div>}
+    </Tabs>
   );
 }

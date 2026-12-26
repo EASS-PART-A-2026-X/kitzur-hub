@@ -9,6 +9,8 @@ const WIDE_SCREEN = { width: 1920, height: 1080 };
 const PHONE = { width: 390, height: 844 };
 /** A seeded EASS task with a future deadline. */
 const DATED_TASK = "EX3: Complete product";
+/** Distance from the touch box's edge that is inside the box but outside the small square. */
+const BOX_EDGE_INSET = 4;
 
 /**
  * Open the analyzed review lecture of the Algorithms 1 demo at a given screen size.
@@ -77,4 +79,36 @@ test("a dated task offers Google Calendar and an .ics download", async ({ page }
   const download = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: /הורדת קובץ יומן/ }).click();
   expect((await download).suggestedFilename()).toMatch(/^task-\d+\.ics$/);
+});
+
+test("on a phone a tap near the edge of a task's touch box ticks it", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/courses/1/tasks");
+  const row = page.getByRole("listitem").filter({ hasText: DATED_TASK });
+  const checkbox = row.getByRole("checkbox");
+  await expect(checkbox).not.toBeChecked();
+  const touchBox = row.locator(".kh-task-check");
+  // Forced: the tap lands on the input inside the box, not on the box itself.
+  await touchBox.click({ position: { x: BOX_EDGE_INSET, y: BOX_EDGE_INSET }, force: true });
+  await expect(checkbox).toBeChecked();
+  // Put the seeded task back, for the tests that share this database.
+  await checkbox.click();
+  await expect(checkbox).not.toBeChecked();
+});
+
+test("Escape on a filled task form asks before discarding, and keeps the text", async ({
+  page,
+}) => {
+  await page.goto("/courses/1/tasks");
+  await page.getByRole("button", { name: "משימה חדשה" }).click();
+  const form = page.getByRole("dialog", { name: "משימה חדשה" });
+  await form.getByLabel(/כותרת/).fill("טיוטה");
+  await page.keyboard.press("Escape");
+  const discard = page.getByRole("dialog", { name: "לסגור בלי לשמור?" });
+  const keepEditing = discard.getByRole("button", { name: "המשך עריכה" });
+  // A question that closes on the same key press fades out without ever taking the focus.
+  await expect(keepEditing).toBeFocused();
+  await keepEditing.click();
+  await expect(discard).toHaveCount(0);
+  await expect(form.getByLabel(/כותרת/)).toHaveValue("טיוטה");
 });

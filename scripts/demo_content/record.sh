@@ -19,7 +19,16 @@ AI_MODEL=test DEMO_PENDING_DIR="$PENDING" DEMO_AI_PORT="$PORT" PYTHONPATH="$ROOT
   "$ROOT/ai-service/.venv/bin/python" "$ROOT/scripts/demo_content/capture_service.py" 2>"$PENDING/service.log" &
 SERVICE=$!
 trap 'kill "$SERVICE" 2>/dev/null || true' EXIT
-for _ in $(seq 50); do curl -sf "http://127.0.0.1:$PORT/health" >/dev/null && break; sleep 0.2; done
+HEALTHY=
+for _ in $(seq 50); do
+  curl -sf "http://127.0.0.1:$PORT/health" >/dev/null && { HEALTHY=1; break; }
+  sleep 0.2
+done
+if [ -z "$HEALTHY" ]; then
+  echo "ERROR: the capture service never became healthy on port $PORT:" >&2
+  tail -12 "$PENDING/service.log" >&2
+  exit 1
+fi
 PYTHONPATH="$ROOT/backend" "$ROOT/backend/.venv/bin/python" "$ROOT/scripts/demo_content/analyze.py" \
   "$TRANSCRIPT" "$@" "http://127.0.0.1:$PORT" "$PENDING" || {
   echo "REJECTED: the app refused an answer:"; grep -E "Error|error|retr|segment" "$PENDING/service.log" | tail -12; exit 1; }
