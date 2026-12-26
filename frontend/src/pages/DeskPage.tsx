@@ -4,6 +4,7 @@
 import { Button } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconBook } from "@tabler/icons-react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { CourseDeleteDialog } from "../components/CourseDeleteDialog";
@@ -28,6 +29,21 @@ import { useTasks } from "../hooks/useTasks";
 import { dirOf } from "../lib/text";
 
 /**
+ * Whether a query is still on its first request. One that failed and is retrying, or is loading again
+ * after an error, does not count, so a broken service never holds the next step back.
+ *
+ * @param query The query's state.
+ * @returns True until the first answer or failure.
+ */
+function isFirstTry(query: {
+  isPending: boolean;
+  failureCount: number;
+  errorUpdateCount: number;
+}): boolean {
+  return query.isPending && query.failureCount === 0 && query.errorUpdateCount === 0;
+}
+
+/**
  * Show the open course's Desk with its edit and delete actions.
  *
  * @returns The page content.
@@ -42,15 +58,20 @@ export function DeskPage() {
   const remove = useDeleteCourse(course.id);
   const tasks = useTasks(course.id, null);
   const lectures = useLectures(course.id);
-  // Only refine the next step, so they never hold back or replace the Desk while loading.
+  // Only refine the next step: at most its own row waits for them, never the Desk.
   const examState = useExamTemplate(course.id);
   const radar = useCourseRadar(course.id);
   const mockExams = useMockExams(course.id);
   const [editing, edit] = useDisclosure(false);
   const [confirming, confirm] = useDisclosure(false);
 
-  /** Delete the course and let home pick the next one. */
-  const deleteCourse = () =>
+  // A ref, because a second submit can arrive before the pending state renders.
+  const deleting = useRef(false);
+
+  /** Delete the course once, and let home pick the next one. */
+  const deleteCourse = () => {
+    if (deleting.current) return;
+    deleting.current = true;
     remove.mutate(undefined, {
       onSuccess: () => {
         notify.success(t("courses.deleted"));
@@ -58,10 +79,12 @@ export function DeskPage() {
         navigate(ROUTES.home);
       },
       onError: (error) => {
+        deleting.current = false;
         confirm.close();
         notify.error(error);
       },
     });
+  };
 
   return (
     <div className="kh-desk">
@@ -112,6 +135,11 @@ export function DeskPage() {
                     examState={examState.data}
                     radar={radar.data}
                     mockExams={mockExams.data}
+                    pending={{
+                      examState: isFirstTry(examState),
+                      radar: isFirstTry(radar),
+                      mockExams: isFirstTry(mockExams),
+                    }}
                   />
                 )}
               </QueryState>

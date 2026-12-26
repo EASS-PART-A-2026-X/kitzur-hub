@@ -23,6 +23,3 @@ export const HALF = 2;
 
 /** Full width of the timeline track in percent. */
 export const TRACK_END_PCT = 100;
-
-/** Minimum width in percent so two sections with identical start times stay reachable. */
-export const MIN_TOPIC_WIDTH_PCT = 1;

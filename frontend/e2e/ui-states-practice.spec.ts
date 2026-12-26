@@ -13,6 +13,7 @@ const GENERATING = "יוצרים עבורך תרגול חדש";
 const QUESTION = /שאלה 1 מתוך/;
 /** The browser reopens the served stream every few seconds; this leaves room for two rounds. */
 const FINISH_TIMEOUT_MS = 15_000;
+const PHONE = { width: 390, height: 844 };
 
 /**
  * Open a lecture of the seeded EASS course and its practice tab.
@@ -104,4 +105,22 @@ test("the practice page picks a running generation up again after a reload", asy
   await expect(page.getByText(GENERATING)).toBeVisible();
   finish();
   await expect(page.getByText(QUESTION)).toBeVisible({ timeout: FINISH_TIMEOUT_MS });
+});
+
+test("on a phone the fixed practice bar leaves the lecture tab's last button free", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await openLecturePractice(page, /EASS שיעור 1/);
+  await expect(page.getByText(QUESTION)).toBeVisible();
+  const another = page.getByRole("button", { name: "יצירת תרגול נוסף" });
+  // As far down as the page goes: whatever the bar covers here can never be reached.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect
+    .poll(async () => {
+      const button = await another.boundingBox();
+      const bar = await page.locator(".kh-practice-bar").boundingBox();
+      return button !== null && bar !== null && button.y + button.height <= bar.y;
+    })
+    .toBe(true);
 });

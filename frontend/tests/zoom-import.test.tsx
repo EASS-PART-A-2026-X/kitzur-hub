@@ -127,6 +127,35 @@ describe("Zoom import page", () => {
     ).toEqual([ROUTES.lecture(1, 5), ROUTES.lecture(1, 12)]);
   });
 
+  it("retries a failed file in the course it was dropped for", async () => {
+    showTouchScreen();
+    serveFrame({ courses: [COURSE, { ...COURSE, id: 2, name: "אלגוריתמים 1" }] });
+    const sentTo: unknown[] = [];
+    server.use(
+      http.post(apiUrl("/courses/:courseId/lectures/import"), ({ params }) => {
+        sentTo.push(params.courseId);
+        return sentTo.length === 1
+          ? HttpResponse.json({ detail: "boom" }, { status: 500 })
+          : HttpResponse.json({ detail: { lecture_id: 5 } }, { status: 409 });
+      }),
+    );
+    renderRoute(ROUTES.zoomImport);
+    const course = await screen.findByRole("combobox", { name: "לאיזה קורס לייבא" });
+    const input = document.querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    await userEvent.upload(input, new File(["a"], "a.md"));
+    const retry = await screen.findByRole("button", { name: "נסו שוב: a.md" });
+    await userEvent.click(course);
+    await userEvent.click(await screen.findByRole("option", { name: "אלגוריתמים 1" }));
+    await userEvent.click(retry);
+    expect(await screen.findByRole("link", { name: "פתיחה" })).toHaveAttribute(
+      "href",
+      ROUTES.lecture(1, 5),
+    );
+    expect(sentTo).toEqual(["1", "1"]);
+  });
+
   it("imports a handed-off transcript into the course and opens the new lecture", async () => {
     const imported = { ...LECTURE, id: 9 };
     let sent: unknown = null;

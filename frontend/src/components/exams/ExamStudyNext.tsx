@@ -8,7 +8,8 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { MockExamAttemptDetail } from "../../api/types";
 import { ROUTES } from "../../config/constants";
-import { studyNextGaps, ungradedSummary } from "../../lib/examResults";
+import { ungradedSummary } from "../../lib/examOpenPoints";
+import { studyNextGaps } from "../../lib/examResults";
 import { formatPoints } from "../../lib/format";
 import { dirOf } from "../../lib/text";
 import { PartRewatch } from "../practice/PartRewatch";
@@ -28,7 +29,7 @@ interface ExamStudyNextProps {
 export function ExamStudyNext({ attempt, courseId }: ExamStudyNextProps) {
   const { t } = useTranslation();
   const gaps = studyNextGaps(attempt);
-  const ungraded = ungradedSummary(attempt.question_results);
+  const ungraded = ungradedSummary(attempt);
   if (gaps.length === 0 && ungraded.count === 0) return null;
 
   return (

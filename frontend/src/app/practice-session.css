@@ -1,15 +1,15 @@
 /* Practice session fixed bottom action bar, keyboard hints and end screen. Logical CSS only. */
 
-.kh-practice-session {
-  padding-block-end: calc(
-    var(--kh-space-48) +
-    var(--kh-space-48) +
-    env(safe-area-inset-bottom, 0rem)
-  );
+/* The fixed bar covers the end of the page, and the lecture tab has controls after the session, so
+   the whole panel makes room for it: enough for a bar whose buttons wrap to two rows. */
+@media (max-width: 52.5em) {
+  .kh-content:has(.kh-practice-bar) {
+    padding-block-end: calc(3 * var(--kh-space-48) + env(safe-area-inset-bottom, 0rem));
+  }
 }
 
 /* Keep focused controls clear of the fixed bottom action bar when scrolling into view. */
-.kh-practice-session :is(button, a, input, textarea, select, summary, [tabindex]) {
+.kh-content:has(.kh-practice-bar) :is(button, a, input, textarea, select, summary, [tabindex]) {
   scroll-margin-block-end: calc(
     var(--kh-space-48) +
     var(--kh-space-48) +
@@ -124,7 +124,6 @@
 @media (min-width: 52.5625em) {
   .kh-practice-session {
     min-block-size: calc(100dvh - 5 * var(--kh-space-48));
-    padding-block-end: 0;
   }
 
   .kh-practice-bar {

@@ -185,6 +185,27 @@ describe("buildLectureTimeline and groupTimelineMarks", () => {
     expect(timeline?.marks[0].centerPct).toBe(40);
   });
 
+  it("splits the span of topics that start together evenly between them", () => {
+    const sections = [0, 200, 200, 600, 600].map((start_sec) => ({
+      ...SUMMARY.sections[0],
+      start_sec,
+    }));
+    const timeline = buildLectureTimeline(
+      1000,
+      [],
+      { ...ANALYSIS, summary: { ...SUMMARY, sections }, radar_hits: [] },
+      DESKTOP_MARK_GAP_PCT,
+    );
+    expect(timeline?.topics.map(({ startPct, widthPct }) => [startPct, widthPct])).toEqual([
+      [0, 20],
+      [20, 20],
+      [40, 20],
+      [60, 20],
+      [80, 20],
+    ]);
+    expect(timeline?.topics.map((topic) => topic.startSec)).toEqual([0, 200, 200, 600, 600]);
+  });
+
   it("keeps 20 topic segments proportional and ending exactly at the track edge", () => {
     const sections = Array.from({ length: 20 }, (_, index) => ({
       ...SUMMARY.sections[0],

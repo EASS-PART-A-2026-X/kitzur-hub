@@ -16,7 +16,8 @@ from sqlalchemy import Engine, or_, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, col, select
 
-from app.ai_client import AIClient, AIServiceBadOutput, AIServiceUnavailable
+from app.ai_client import AIClient
+from app.ai_errors import AIServiceBadOutput, AIServiceRejected, AIServiceUnavailable
 from app.models.search_chunk import LectureChunk
 from app.search.chunk import pack_vector
 from app.search.job_ai import RetrievalAI
@@ -78,8 +79,8 @@ def embed_missing_chunks(
 ) -> None:
     """Embed every chunk in scope that has no embedding, or one from another model.
 
-    A batch with an unusable reply is skipped; an outage or a failed write ends the run. The
-    chunks left over are tried again next time.
+    A batch with an unusable reply is skipped; an outage, a refusal or a failed write ends the
+    run. The chunks left over are tried again next time.
 
     Args:
         session: Open session used to read chunk ids and texts; left untouched and un-committed.
@@ -112,7 +113,7 @@ def embed_missing_chunks(
                 (chunk, pack_vector(vector))
                 for chunk, vector in zip(batch, reply.vectors, strict=True)
             ]
-        except AIServiceUnavailable as exc:
+        except (AIServiceUnavailable, AIServiceRejected) as exc:
             logger.warning(SKIPPED, exc)
             return
         except (AIServiceBadOutput, ValueError) as exc:

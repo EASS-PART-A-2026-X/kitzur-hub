@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { ROUTES } from "../src/config/constants";
-import { LECTURE, MATERIAL, TASK } from "./fixtures";
+import { COURSE, LECTURE, MATERIAL, TASK } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
@@ -142,6 +142,37 @@ describe("Dialogs with a request running", () => {
     send(HttpResponse.json({}, { status: 500 }));
     expect(await screen.findByText(/משהו השתבש בשרת/)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("keeps the course delete dialog open until the delete ends", async () => {
+    const { reply, send } = heldReply();
+    serveFrame();
+    server.use(http.delete(apiUrl("/courses/1"), () => reply));
+    renderRoute(ROUTES.course(COURSE.id));
+    await userEvent.click(
+      await screen.findByRole("button", { name: `פעולות לקורס ${COURSE.name}` }),
+    );
+    await userEvent.click(await screen.findByRole("menuitem", { name: "מחיקה" }));
+    const dialog = await screen.findByRole("dialog", { name: "מחיקת קורס" });
+    await userEvent.type(within(dialog).getByRole("textbox"), `${COURSE.code}{Enter}`);
+    await expectLocked(dialog);
+    send(HttpResponse.json({}, { status: 500 }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("asks before dropping a changed past exam date", async () => {
+    const exam = { ...MATERIAL, kind: "past_exam" as const, exam_year: 2025 };
+    serveFrame();
+    server.use(http.get(apiUrl("/courses/1/materials"), () => HttpResponse.json([exam])));
+    renderRoute("/courses/1/materials");
+    await userEvent.click(await screen.findByRole("button", { name: /עריכת המועד/ }));
+    const dialog = await screen.findByRole("dialog");
+    const year = within(dialog).getByDisplayValue("2025");
+    await userEvent.clear(year);
+    await userEvent.type(year, "2024");
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByRole("dialog", { name: DISCARD })).toBeInTheDocument();
+    expect(year).toHaveValue("2024");
   });
 
   it("keeps the past exam date dialog open until its save ends", async () => {

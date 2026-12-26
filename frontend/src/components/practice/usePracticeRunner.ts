@@ -21,7 +21,7 @@ import {
   type PartDraft,
   rubricParts,
 } from "../../lib/practice";
-import { activeChoicePart, longestOptionCount } from "./practiceSessionHelpers";
+import { activeChoicePart, needsAnswers } from "./practiceSessionHelpers";
 
 /** Active session state and handlers returned by `usePracticeRunner`. */
 interface PracticeRunner {
@@ -94,7 +94,7 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
   const result = question ? (results[question.id] ?? null) : null;
   const answers = question ? collectAnswers(question.parts, drafts) : [];
   const rubrics = question ? rubricParts(question.parts) : [];
-  const primaryChoice = question ? activeChoicePart(question, null) : null;
+  const primaryChoice = question ? activeChoicePart(question, null, drafts) : null;
   const canCheck = Boolean(
     question && !result && !answer.isPending && (answers.length > 0 || rubrics.length > 0),
   );
@@ -121,10 +121,10 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
     updateDraft(primaryChoice.id, { chosen: index });
   };
 
-  /** Pick an option via a number key on the focused or single choice part. */
+  /** Pick an option via a number key on the focused or first unanswered choice part. */
   const pickByKey = (index: number, activeElement: Element | null): boolean => {
     if (!question) return false;
-    const part = activeChoicePart(question, activeElement);
+    const part = activeChoicePart(question, activeElement, drafts);
     if (!part?.options || index >= part.options.length) return false;
     updateDraft(part.id, { chosen: index });
     syncOptionFocus(part.id, index, activeElement, frameRef.current);
@@ -198,6 +198,7 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
     canPick: Boolean(question && !result && !answer.isPending),
     onPick: pickByKey,
     onEnter: enterAction,
+    needsAnswers: Boolean(question && !result && needsAnswers(question, drafts)),
   });
 
   return {
@@ -213,7 +214,7 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
     problem: gradingProblemOf(answer.error),
     canCheck,
     needsRubricSave,
-    optionCount: question ? longestOptionCount(question) : 0,
+    optionCount: primaryChoice?.options?.length ?? 0,
     updateDraft,
     pickChoice,
     submitCurrent,

@@ -54,7 +54,7 @@ def check_exam_meta(kind: MaterialKind, exam_year: int | None, exam_term: ExamTe
 
 
 def shorten_filename(name: str) -> str:
-    """Cut a file name to the stored limit, keeping its extension.
+    """Cut a file name to the stored limit, keeping its extension when that fits.
 
     Args:
         name: The uploaded file's name.
@@ -65,6 +65,8 @@ def shorten_filename(name: str) -> str:
     if len(name) <= FILENAME_MAX:
         return name
     suffix = PurePath(name).suffix
+    if len(suffix) >= FILENAME_MAX:
+        return name[:FILENAME_MAX]
     return name[: FILENAME_MAX - len(suffix)] + suffix
 
 

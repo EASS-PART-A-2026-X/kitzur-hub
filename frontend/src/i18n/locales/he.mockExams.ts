@@ -108,7 +108,7 @@ const mock = {
     studyNextPractice: "תרגול הנושא",
     topics: "לפי נושא",
     topicPoints: "{{earned}} מתוך {{max}}",
-    topicSoFar: "{{earned}} נק׳ בינתיים",
+    earnedSoFar: "{{earned}} נק׳ בינתיים",
     topicWaiting_one: "ממתין סעיף אחד לסימון",
     topicWaiting_two: "ממתינים שני סעיפים לסימון",
     topicWaiting_other: "ממתינים {{count}} סעיפים לסימון",

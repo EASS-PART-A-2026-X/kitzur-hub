@@ -1,6 +1,5 @@
 /* Timed mock exam runner: focus-mode slim header, sticky stimuli split, phone toggles and paper-done checks. */
 .kh-runner,
-.kh-runner-bar,
 .kh-runner-identity,
 .kh-exam-question,
 .kh-exam-parts-col,
@@ -14,6 +13,8 @@
 
 .kh-runner {
   gap: var(--kh-space-24);
+  /* Auto margins would shrink the runner to its question's width, so it fills the page first. */
+  inline-size: 100%;
   max-inline-size: var(--kh-page-max);
   margin-inline: auto;
 }
@@ -22,14 +23,21 @@
   position: sticky;
   inset-block-start: 0;
   z-index: var(--kh-z-sticky);
-  gap: var(--kh-space-10);
+  gap: var(--kh-space-10) var(--kh-space-16);
   padding: var(--kh-space-12) var(--kh-space-16);
   background: var(--kh-ground);
   border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);
+  box-sizing: border-box;
 }
 
-.kh-runner-top,
+/* Wide screens lay the controls out in the bar itself: actions beside the title, pills below. */
+.kh-runner-controls {
+  display: contents;
+}
+
+.kh-runner-bar,
+.kh-runner-intro,
 .kh-runner-exit-group,
 .kh-runner-pills,
 .kh-runner-actions,
@@ -39,13 +47,20 @@
   align-items: center;
 }
 
-.kh-runner-top {
+.kh-runner-intro {
+  flex: 1 1 auto;
   justify-content: space-between;
   gap: var(--kh-space-10) var(--kh-space-16);
+  min-inline-size: 0;
 }
 
 .kh-runner-identity {
   gap: var(--kh-space-4);
+}
+
+/* A long title gives way to the rules button, not the other way round. */
+.kh-runner-intro > button {
+  flex-shrink: 0;
 }
 
 .kh-runner-exit-group {
@@ -86,6 +101,7 @@
 }
 
 .kh-runner-pills {
+  flex-basis: 100%;
   gap: var(--kh-space-6);
 }
 
@@ -190,15 +206,53 @@
   padding-block-start: var(--kh-space-6);
 }
 
+/* Many questions scroll sideways in one line on phones and wide screens, and wrap between them.
+   The padding keeps a pill's focus ring inside the scrolling line. */
+@media (min-width: 64em), (max-width: 37.5em) {
+  .kh-runner-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: var(--kh-space-4);
+  }
+
+  .kh-runner-pill {
+    flex-shrink: 0;
+  }
+}
+
+/* The stimuli column stops right below the sticky bar, so the bar's height is fixed here and used
+   by both. The title and the pills keep to one line each, or the bar would outgrow it. */
 @media (min-width: 64em) {
+  .kh-runner {
+    --kh-runner-bar-size: calc(var(--kh-space-48) * 2 + var(--kh-space-40));
+    --kh-runner-stimuli-start: calc(var(--kh-runner-bar-size) + var(--kh-space-12));
+  }
+
+  .kh-runner-bar {
+    block-size: var(--kh-runner-bar-size);
+    align-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .kh-runner-intro {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+  }
+
+  .kh-runner-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .kh-exam-question-split {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
   }
 
   .kh-exam-stimuli-sticky {
     position: sticky;
-    inset-block-start: calc(var(--kh-space-48) + var(--kh-space-48) + var(--kh-space-20));
-    max-block-size: calc(100dvh - var(--kh-space-48) - var(--kh-space-48) - var(--kh-space-40));
+    inset-block-start: var(--kh-runner-stimuli-start);
+    max-block-size: calc(100dvh - var(--kh-runner-stimuli-start) - var(--kh-space-12));
     overflow-y: auto;
   }
 
@@ -207,25 +261,36 @@
   }
 }
 
+/* Touch targets are 44px tall (theme-shell.css), so the exit link and the pills make a taller bar. */
+@media (min-width: 64em) and (pointer: coarse) {
+  .kh-runner {
+    --kh-runner-bar-size: calc(var(--kh-space-48) * 3 + var(--kh-space-20));
+  }
+}
+
 @media (max-width: 37.5em) {
+  /* The title, exit and rules scroll away; only the controls stay over the question. */
   .kh-runner-bar {
-    padding: var(--kh-space-10) var(--kh-space-12);
+    display: contents;
+  }
+
+  .kh-runner-controls {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--kh-z-sticky);
     gap: var(--kh-space-8);
-  }
-
-  .kh-runner-pills {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-
-  .kh-runner-pill {
-    flex-shrink: 0;
+    min-inline-size: 0;
+    padding: var(--kh-space-8) var(--kh-space-12);
+    background: var(--kh-ground);
+    border: var(--kh-border-1) solid var(--kh-line);
+    border-radius: var(--kh-radius);
   }
 
   .kh-runner-actions {
     margin-inline-start: 0;
-    inline-size: 100%;
-    justify-content: flex-end;
+    justify-content: space-between;
   }
 
   .kh-exam-question {

@@ -5,13 +5,13 @@
 import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import type { SummarySection } from "../../../api/types";
+import { summarySectionId } from "../../../lib/lectureAnalysis";
 import { keyed } from "../../../lib/listKeys";
 import { dirOf } from "../../../lib/text";
 import { FormulaText } from "../../FormulaText";
 import { TimestampJump } from "../TimestampJump";
 import { SummaryExampleBlock } from "./SummaryExampleBlock";
 import { SummaryFlowSteps } from "./SummaryFlowSteps";
-import { summarySectionId } from "./sectionId";
 
 interface SummarySectionCardProps {
   section: SummarySection;

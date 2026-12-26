@@ -2,18 +2,21 @@
  * Ask page UX: keeping the submitted question visible while working, preserving unsent drafts
  * per course for the browser session, and aligning the page title like other course pages.
  */
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskJob } from "../src/api/types";
+import { AskWorkspace } from "../src/components/AskWorkspace";
 import { ROUTES } from "../src/config/constants";
+import { clearAskDraft } from "../src/hooks/useAskDraft";
 import { FakeEventSource } from "./fakeEventSource";
 import { COURSE, LECTURE } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
-import { renderRoute } from "./render";
+import { renderRoute, renderWithProviders } from "./render";
 
+const OTHER_LECTURE = { ...LECTURE, id: 6, title: "EASS שיעור 3: בדיקות" };
 const OTHER_COURSE = { ...COURSE, id: 2, name: "אלגוריתמים 1", code: "ALG1" };
 
 /**
@@ -46,6 +49,28 @@ function askJob(overrides: Partial<AskJob> = {}): AskJob {
 function serveAsk(jobs: AskJob[]) {
   serveFrame({ courses: [COURSE, OTHER_COURSE], lectures: [LECTURE] });
   server.use(http.get(apiUrl("/jobs"), () => HttpResponse.json(jobs)));
+}
+
+/** The question box, once it is on the page. */
+const questionBox = () => screen.findByRole("textbox", { name: "השאלה שלכם" });
+
+/** The lecture picker of the course Ask page. */
+const scopePicker = () => screen.getByRole("combobox", { name: "איפה לחפש" });
+
+/**
+ * Record the body of every question sent in course 1, each one refused by a full queue.
+ *
+ * @returns The bodies, filled as they arrive.
+ */
+function recordSent(): unknown[] {
+  const sent: unknown[] = [];
+  server.use(
+    http.post(apiUrl("/courses/1/ask"), async ({ request }) => {
+      sent.push(await request.json());
+      return HttpResponse.json({ detail: "full" }, { status: 429 });
+    }),
+  );
+  return sent;
 }
 
 beforeEach(() => {
@@ -243,5 +268,118 @@ describe("Ask page UX", () => {
     const heading = await screen.findByRole("heading", { level: 1, name: "יש לי שאלה" });
     expect(heading.closest(".kh-ask-page")).toBeNull();
     expect(heading.closest(".kh-page-narrow")).not.toBeNull();
+  });
+});
+
+describe("Ask draft scope", () => {
+  it("keeps a lecture tab's draft out of other lectures and the course page", async () => {
+    serveAsk([]);
+    /** Open a lecture's Ask tab. @param id The lecture. */
+    const openTab = (id: number) =>
+      renderWithProviders(
+        <AskWorkspace courseId={1} lectures={[LECTURE, OTHER_LECTURE]} fixedLectureId={id} />,
+      );
+    const first = openTab(5);
+    await userEvent.type(await questionBox(), "על הרצאה 5");
+    first.unmount();
+
+    const second = openTab(6);
+    expect(await questionBox()).toHaveValue("");
+    second.unmount();
+
+    const again = openTab(5);
+    expect(await questionBox()).toHaveValue("על הרצאה 5");
+    again.unmount();
+
+    renderRoute(ROUTES.section(1, "ask"));
+    expect(await questionBox()).toHaveValue("");
+  });
+
+  it("restores the picked lecture with the text and sends to it", async () => {
+    serveAsk([]);
+    const sent = recordSent();
+    const { router } = renderRoute(ROUTES.section(1, "ask"));
+    await userEvent.type(await questionBox(), "שאלה");
+    await userEvent.click(scopePicker());
+    await userEvent.click(await screen.findByRole("option", { name: LECTURE.title }));
+
+    await router.navigate(ROUTES.section(1, "tasks"));
+    await screen.findByRole("heading", { level: 1, name: "המשימות שלי" });
+    await router.navigate(ROUTES.section(1, "ask"));
+    const box = await questionBox();
+    expect(box).toHaveValue("שאלה");
+    expect(scopePicker()).toHaveValue(LECTURE.title);
+    await userEvent.type(box, "{Enter}");
+    await waitFor(() => expect(sent).toEqual([{ question: "שאלה", lecture_id: 5 }]));
+  });
+
+  it("keeps a question written for the whole course so when a link names a lecture", async () => {
+    serveAsk([]);
+    const { router } = renderRoute(ROUTES.section(1, "ask"));
+    await userEvent.type(await questionBox(), "שאלה");
+    await router.navigate(ROUTES.section(1, "tasks"));
+    await screen.findByRole("heading", { level: 1, name: "המשימות שלי" });
+    await router.navigate(`${ROUTES.section(1, "ask")}?lectureId=5`);
+    const box = await questionBox();
+    expect(scopePicker()).toHaveValue("כל ההרצאות");
+    // With no draft left, the link decides.
+    await userEvent.clear(box);
+    await router.navigate(ROUTES.section(1, "tasks"));
+    await screen.findByRole("heading", { level: 1, name: "המשימות שלי" });
+    await router.navigate(`${ROUTES.section(1, "ask")}?lectureId=5`);
+    await questionBox();
+    await waitFor(() => expect(scopePicker()).toHaveValue(LECTURE.title));
+  });
+
+  it.each([
+    ["the course page", ROUTES.section(1, "ask"), undefined],
+    ["a lecture's tab", "", 5],
+  ])(
+    "returns to an empty box after a send that ended while away from %s",
+    async (_place, path, fixed) => {
+      serveAsk([]);
+      let release = () => {};
+      const reply = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let answered = false;
+      server.use(
+        http.post(apiUrl("/courses/1/ask"), async () => {
+          await reply;
+          answered = true;
+          return HttpResponse.json(askJob(), { status: 202 });
+        }),
+      );
+      /** Open the Ask place under test. */
+      const open = () =>
+        fixed === undefined
+          ? renderRoute(path)
+          : renderWithProviders(
+              <AskWorkspace courseId={1} lectures={[LECTURE]} fixedLectureId={fixed} />,
+            );
+      const first = open();
+      await screen.findByText(/עוד לא נשאלו שאלות/);
+      await userEvent.type(await questionBox(), "נשלחה{Enter}");
+      first.unmount();
+      expect(window.sessionStorage).toHaveLength(1);
+      release();
+      await waitFor(() => expect(answered).toBe(true));
+      await waitFor(() => expect(window.sessionStorage).toHaveLength(0));
+      open();
+      expect(await questionBox()).toHaveValue("");
+    },
+  );
+
+  it("forgets every lecture's draft with its course", async () => {
+    serveAsk([]);
+    const tab = renderWithProviders(
+      <AskWorkspace courseId={1} lectures={[LECTURE]} fixedLectureId={5} />,
+    );
+    await userEvent.type(await questionBox(), "שאלה");
+    clearAskDraft(OTHER_COURSE.id);
+    expect(await questionBox()).toHaveValue("שאלה");
+    act(() => clearAskDraft(COURSE.id));
+    await waitFor(async () => expect(await questionBox()).toHaveValue(""));
+    tab.unmount();
   });
 });

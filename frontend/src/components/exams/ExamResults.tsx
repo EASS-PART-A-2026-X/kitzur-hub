@@ -6,10 +6,10 @@ import { Stack, Title } from "@mantine/core";
 import { type Ref, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import type { MockExamAttemptDetail } from "../../api/types";
+import type { MockExamAttemptDetail, MockExamQuestion } from "../../api/types";
 import { ROUTES } from "../../config/constants";
 import { clearExamDraft } from "../../lib/examDraft";
-import { questionNeedsGrading } from "../../lib/examResults";
+import { questionNeedsGrading } from "../../lib/examOpenPoints";
 import { dirOf } from "../../lib/text";
 import { ExamQuestionResult } from "./ExamQuestionResult";
 import { ExamScoreHero } from "./ExamScoreHero";
@@ -33,11 +33,14 @@ interface ExamResultsProps {
 export function ExamResults({ attempt, courseId, titleRef }: ExamResultsProps) {
   const { t } = useTranslation();
   const { exam } = attempt;
+  /** Whether self-grading can still change a question's points. */
+  const needsGrading = (question: MockExamQuestion) =>
+    questionNeedsGrading(
+      question,
+      attempt.question_results.find((item) => item.question_id === question.id),
+    );
   const [openIds, setOpenIds] = useState<Set<number>>(
-    () =>
-      new Set(
-        attempt.question_results.filter(questionNeedsGrading).map((result) => result.question_id),
-      ),
+    () => new Set(exam.questions.filter(needsGrading).map((question) => question.id)),
   );
 
   // Drop any leftover draft from another tab once the submitted attempt renders.
@@ -71,25 +74,19 @@ export function ExamResults({ attempt, courseId, titleRef }: ExamResultsProps) {
       </Title>
       <ExamScoreHero attempt={attempt} />
       <ExamStudyNext attempt={attempt} courseId={courseId} />
-      <ExamTopicBreakdown
-        topics={attempt.topic_scores}
-        questionResults={attempt.question_results}
-      />
-      {exam.questions.map((question) => {
-        const graded = attempt.question_results.find((item) => item.question_id === question.id);
-        return (
-          <ExamQuestionResult
-            key={question.id}
-            attempt={attempt}
-            question={question}
-            courseId={courseId}
-            expanded={openIds.has(question.id)}
-            needsGrading={questionNeedsGrading(graded)}
-            onToggle={() => toggleQuestion(question.id)}
-            onFinishGrading={() => collapseQuestion(question.id)}
-          />
-        );
-      })}
+      <ExamTopicBreakdown attempt={attempt} />
+      {exam.questions.map((question) => (
+        <ExamQuestionResult
+          key={question.id}
+          attempt={attempt}
+          question={question}
+          courseId={courseId}
+          expanded={openIds.has(question.id)}
+          needsGrading={needsGrading(question)}
+          onToggle={() => toggleQuestion(question.id)}
+          onFinishGrading={() => collapseQuestion(question.id)}
+        />
+      ))}
     </Stack>
   );
 }

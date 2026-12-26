@@ -3,10 +3,9 @@
  * start times, and gold exam-hint marks grouped when neighbours would overlap.
  */
 import type { LectureAnalysis, RadarHit, Segment } from "../api/types";
-import { summarySectionId } from "../components/lecture/summary/sectionId";
 import { PERCENT } from "../config/constants";
-import { HALF, MIN_TOPIC_WIDTH_PCT, TRACK_END_PCT } from "../config/lectureTimeline";
-import { hasAnalysis } from "./lectureAnalysis";
+import { HALF, TRACK_END_PCT } from "../config/lectureTimeline";
+import { hasAnalysis, summarySectionId } from "./lectureAnalysis";
 import { scrollToElement } from "./motion";
 
 /** One topic span along the lecture timeline. */
@@ -133,22 +132,20 @@ export function buildLectureTimeline(
     .map((section, index) => ({ section, sectionNumber: index + 1 }))
     .sort((a, b) => a.section.start_sec - b.section.start_sec || a.sectionNumber - b.sectionNumber);
 
+  const starts = indexed.map(({ section }) => Math.max(0, section.start_sec));
   const topics: TimelineTopic[] = indexed.map(({ section, sectionNumber }, index) => {
-    const startSec = Math.max(0, section.start_sec);
-    const isLast = index === indexed.length - 1;
-    const nextStart = isLast ? endSec : Math.max(startSec, indexed[index + 1].section.start_sec);
-    const startPct = clamp((startSec / endSec) * PERCENT, 0, TRACK_END_PCT);
-    const remainingPct = Math.max(0, TRACK_END_PCT - startPct);
-    const rawWidth = isLast
-      ? remainingPct
-      : clamp(((nextStart - startSec) / endSec) * PERCENT, 0, remainingPct);
-    const widthPct = rawWidth > 0 ? rawWidth : Math.min(MIN_TOPIC_WIDTH_PCT, remainingPct);
+    const startSec = starts[index];
+    // Topics that start together share the span up to the next start evenly, so none hides another.
+    const first = starts.indexOf(startSec);
+    const sharing = starts.lastIndexOf(startSec) - first + 1;
+    const spanSec = (starts[first + sharing] ?? endSec) - startSec;
+    const widthPct = ((spanSec / endSec) * PERCENT) / sharing;
     return {
       sectionNumber,
       title: section.title,
       startSec,
       segmentIndex: section.segment_index,
-      startPct,
+      startPct: (startSec / endSec) * PERCENT + (index - first) * widthPct,
       widthPct,
     };
   });

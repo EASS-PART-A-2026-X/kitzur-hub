@@ -222,11 +222,12 @@ def exam_public(
     )
 
 
-def attempt_summary(attempt: MockExamAttempt) -> MockExamAttemptSummary:
+def attempt_summary(attempt: MockExamAttempt, exam: MockExamPublic) -> MockExamAttemptSummary:
     """Build an attempt's list entry.
 
     Args:
         attempt: Stored attempt.
+        exam: Its exam's public view.
 
     Returns:
         Its status and score.
@@ -240,7 +241,7 @@ def attempt_summary(attempt: MockExamAttempt) -> MockExamAttemptSummary:
         earned_points=attempt.earned_points,
         capped_points=attempt.capped_points,
         max_points=attempt.max_points,
-        fully_graded=is_fully_graded(attempt),
+        fully_graded=is_fully_graded(attempt, exam.questions),
     )
 
 
@@ -256,7 +257,7 @@ def attempt_detail(attempt: MockExamAttempt, exam: MockExamPublic) -> MockExamAt
     """
     submitted = attempt.status == ExamAttemptStatus.SUBMITTED
     return MockExamAttemptDetail(
-        **attempt_summary(attempt).model_dump(),
+        **attempt_summary(attempt, exam).model_dump(),
         exam=exam,
         answers=attempt.answers if submitted else {},
         question_results=attempt.question_results if submitted else [],

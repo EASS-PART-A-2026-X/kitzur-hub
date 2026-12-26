@@ -2,7 +2,7 @@
  * The session's bottom bar and keys never skip a step: a double click or a held key stays on the
  * result, Enter works from the answer box and the lecture tab, and Next keeps ticked items.
  */
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
@@ -19,6 +19,21 @@ const SIX_OPTIONS_Q: PracticeQuestion = {
   id: 24,
   prompt: "שש אפשרויות",
   parts: [{ ...CHOICE_Q.parts[0], options: ["a", "b", "c", "d", "e", "f"] }],
+};
+const NINE_OPTIONS_Q: PracticeQuestion = {
+  ...CHOICE_Q,
+  id: 25,
+  prompt: "תשע אפשרויות",
+  parts: [{ ...CHOICE_Q.parts[0], options: ["a", "b", "c", "d", "e", "f", "g", "h", "i"] }],
+};
+const TWO_CHOICES_Q: PracticeQuestion = {
+  ...CHOICE_Q,
+  id: 26,
+  prompt: "שני סעיפי בחירה",
+  parts: [
+    { ...CHOICE_Q.parts[0], id: "p1", options: ["a1", "a2", "a3"] },
+    { ...CHOICE_Q.parts[0], id: "p2", label: "ב", options: ["b1", "b2", "b3", "b4", "b5"] },
+  ],
 };
 const ITEM = { id: "1", text: "התשובה תואמת", points: 1 };
 
@@ -117,19 +132,44 @@ describe("staying on the result", () => {
 });
 
 describe("Enter and number keys", () => {
-  it("checks from the answer box", async () => {
+  it("goes to the next blank part from an answer box, and checks once all are filled", async () => {
     const sent = serveRound([NUMBER_Q]);
     await startSession();
-    const [box] = await screen.findAllByRole("textbox", { name: "התשובה שלכם" });
-    await userEvent.type(box, "42{Enter}");
+    const [first, second] = await screen.findAllByRole("textbox", { name: "התשובה שלכם" });
+    await userEvent.type(second, "7{Enter}");
+    expect(first).toHaveFocus();
+    expect(sent).toEqual([]);
+    await userEvent.keyboard("42{Enter}");
     await waitFor(() =>
       expect(sent).toEqual([
         {
           method: "POST",
-          body: { answers: [{ answer_type: "final", part_id: "1", value: "42" }] },
+          body: {
+            answers: [
+              { answer_type: "final", part_id: "1", value: "42" },
+              { answer_type: "final", part_id: "2", value: "7" },
+            ],
+          },
         },
       ]),
     );
+  });
+
+  it("goes from an answer box to a choice part without a pick", async () => {
+    const mixed = { ...NUMBER_Q, parts: [NUMBER_Q.parts[0], { ...CHOICE_Q.parts[0], id: "2" }] };
+    const sent = serveRound([mixed]);
+    await startSession();
+    await userEvent.type(await screen.findByRole("textbox", { name: "התשובה שלכם" }), "42{Enter}");
+    expect(screen.getByRole("button", { name: "200" })).toHaveFocus();
+    expect(sent).toEqual([]);
+  });
+
+  it("checks from the answer box once enough parts of a choose-k question are answered", async () => {
+    const sent = serveRound([{ ...NUMBER_Q, choose_k: 1, choice_mode: "choose_k" }]);
+    await startSession();
+    const [box] = await screen.findAllByRole("textbox", { name: "התשובה שלכם" });
+    await userEvent.type(box, "42{Enter}");
+    await waitFor(() => expect(sent).toHaveLength(1));
   });
 
   it("checks after a number key while the lecture's tab still had focus", async () => {
@@ -153,6 +193,63 @@ describe("Enter and number keys", () => {
     await userEvent.keyboard("6");
     expect(screen.getByRole("button", { name: "f" })).toHaveAttribute("aria-pressed", "true");
   });
+
+  it("fills the first unanswered choice part when none is focused, as the hint says", async () => {
+    const sent = serveRound([TWO_CHOICES_Q]);
+    await startSession();
+    expect(await screen.findByText("1-3 לבחירה · Enter לבדיקה")).toBeInTheDocument();
+    await userEvent.keyboard("2");
+    expect(screen.getByRole("button", { name: "a2" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("1-5 לבחירה · Enter לבדיקה")).toBeInTheDocument();
+    await userEvent.keyboard("5");
+    expect(screen.getByRole("button", { name: "b5" })).toHaveAttribute("aria-pressed", "true");
+    // Every part has a pick, so a number key has nothing left to fill and the hint drops it.
+    expect(screen.getByText("Enter לבדיקה")).toBeInTheDocument();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].body).toEqual({
+      answers: [
+        { answer_type: "choice", part_id: "p1", chosen_index: 1 },
+        { answer_type: "choice", part_id: "p2", chosen_index: 4 },
+      ],
+    });
+  });
+
+  it.each(["dialog", "menu"])("leaves every key to an open %s", async (role) => {
+    const sent = serveRound([NINE_OPTIONS_Q]);
+    await startSession();
+    await userEvent.click(await screen.findByRole("button", { name: "a" }));
+    const overlay = document.createElement("div");
+    overlay.setAttribute("role", role);
+    document.body.appendChild(overlay);
+    for (const key of ["2", "3", "4", "5", "6", "7", "8", "9"]) {
+      fireEvent.keyDown(window, { key });
+      expect(screen.getByRole("button", { name: "a" })).toHaveAttribute("aria-pressed", "true");
+    }
+    await userEvent.click(screen.getByRole("button", { name: "b" }));
+    fireEvent.keyDown(window, { key: "1" });
+    fireEvent.keyDown(window, { key: "Enter" });
+    overlay.remove();
+    // Only this check is sent, still with the clicked option.
+    fireEvent.keyDown(window, { key: "Enter" });
+    await screen.findByRole("button", { name: "סיכום" });
+    expect(sent.map(({ body }) => body)).toEqual([
+      { answers: [{ answer_type: "choice", part_id: "1", chosen_index: 1 }] },
+    ]);
+  });
+
+  it("leaves the keys to the open course menu", async () => {
+    serveRound([CHOICE_Q]);
+    await startSession();
+    await screen.findByText(CHOICE_Q.prompt);
+    await userEvent.click(screen.getByRole("button", { name: /החלפת קורס/ }));
+    await screen.findByRole("menu");
+    await userEvent.keyboard("2");
+    expect(screen.getByRole("button", { name: "201", hidden: true })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
 });
 
 it("saves ticked rubric items before moving on", async () => {
@@ -167,4 +264,33 @@ it("saves ticked rubric items before moving on", async () => {
     method: "PATCH",
     body: { rubric: [{ answer_type: "rubric", part_id: "1", ticked: ["1"] }] },
   });
+});
+
+it("saves ticked rubric items with Enter, from the ticked box", async () => {
+  const sent = serveRound([RUBRIC_Q]);
+  await startSession();
+  await screen.findByText(RUBRIC_Q.prompt);
+  await clickBar("בדיקה");
+  const item = await screen.findByRole("checkbox", { name: /התשובה תואמת/ });
+  await userEvent.click(item);
+  expect(item).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  expect(await screen.findByText("קיבלתם 1 מתוך 1 נקודות.")).toBeInTheDocument();
+  expect(sent[1]).toEqual({
+    method: "PATCH",
+    body: { rubric: [{ answer_type: "rubric", part_id: "1", ticked: ["1"] }] },
+  });
+});
+
+it("lists an unticked rubric question as waiting, not as a mistake to retry", async () => {
+  serveRound([RUBRIC_Q]);
+  await startSession();
+  await screen.findByText(RUBRIC_Q.prompt);
+  await clickBar("בדיקה");
+  await screen.findByRole("checkbox", { name: /התשובה תואמת/ });
+  await clickBar("סיכום");
+  const waiting = await screen.findByRole("region", { name: "שאלות שמחכות לסימון לפי המחוון" });
+  expect(within(waiting).getByText(RUBRIC_Q.prompt)).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "שאלות שטעיתם בהן" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /תרגול מחדש/ })).toBeNull();
 });

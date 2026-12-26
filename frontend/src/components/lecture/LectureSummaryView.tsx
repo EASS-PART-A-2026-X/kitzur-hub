@@ -9,6 +9,7 @@ import { useActiveSection } from "../../hooks/useActiveSection";
 import { sectionKey } from "../../lib/lectureAnalysis";
 import { keyed } from "../../lib/listKeys";
 import { dirOf } from "../../lib/text";
+import { FormulaText } from "../FormulaText";
 import { SummaryAdminBox } from "./summary/SummaryAdminBox";
 import { SummaryClassQa } from "./summary/SummaryClassQa";
 import { SummaryGlossary } from "./summary/SummaryGlossary";
@@ -43,7 +44,7 @@ export function LectureSummaryView({ summary, onJump }: LectureSummaryViewProps)
           <SummaryAdminBox items={summary.admin} />
           <SummaryPanel title={t("lectureAnalysis.overview")}>
             <p className="kh-la-overview" dir={dirOf(summary.overview)}>
-              {summary.overview}
+              <FormulaText>{summary.overview}</FormulaText>
             </p>
           </SummaryPanel>
           <ol className="kh-sum-cards" aria-label={t("lectureAnalysis.topics")}>

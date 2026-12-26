@@ -155,6 +155,56 @@ describe("Dirty-form close guard and Hebrew date fields", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it.each([
+    { link: "יש לכם הקלטה ב-Zoom? ייבוא בלי קובץ", target: ROUTES.zoomImport },
+    { link: "פתיחה", target: ROUTES.lecture(1, LECTURE.id) },
+  ])("asks before the $link link drops a typed video link", async ({ link, target }) => {
+    serveFrame();
+    server.use(
+      http.post(apiUrl("/courses/1/lectures/import-link"), () =>
+        HttpResponse.json(LECTURE, { status: 201 }),
+      ),
+      http.get(apiUrl(`/lectures/${LECTURE.id}`), () => HttpResponse.json(LECTURE_DETAIL)),
+    );
+    const { router } = renderRoute(ROUTES.lectures(1));
+    await userEvent.click((await screen.findAllByRole("button", { name: "הוספת הרצאה" }))[0]);
+    const dialog = await screen.findByRole("dialog", { name: "הוספת הרצאה" });
+    const field = within(dialog).getByLabelText("קישור לסרטון ב-YouTube");
+    await userEvent.type(field, "https://youtu.be/one{Enter}");
+    await within(dialog).findByRole("link", { name: "פתיחה" });
+    await userEvent.type(field, "https://youtu.be/two");
+
+    // Keeping the text stays on the page.
+    await userEvent.click(within(dialog).getByRole("link", { name: link }));
+    const first = await screen.findByRole("dialog", { name: "לסגור בלי לשמור?" });
+    expect(router.state.location.pathname).toBe(ROUTES.lectures(1));
+    await userEvent.click(within(first).getByRole("button", { name: "המשך עריכה" }));
+    await waitFor(() => expect(first).not.toBeInTheDocument());
+    expect(field).toHaveValue("https://youtu.be/two");
+
+    await userEvent.click(within(dialog).getByRole("link", { name: link }));
+    const second = await screen.findByRole("dialog", { name: "לסגור בלי לשמור?" });
+    await userEvent.click(within(second).getByRole("button", { name: "סגירה בלי שמירה" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(target));
+  });
+
+  it("closes without leaving when the discard follows a refused link", async () => {
+    serveFrame();
+    const { router } = renderRoute(ROUTES.lectures(1));
+    await userEvent.click((await screen.findAllByRole("button", { name: "הוספת הרצאה" }))[0]);
+    const dialog = await screen.findByRole("dialog", { name: "הוספת הרצאה" });
+    await userEvent.type(within(dialog).getByLabelText("קישור לסרטון ב-YouTube"), "https://a.b");
+    await userEvent.click(within(dialog).getByRole("link", { name: /ייבוא בלי קובץ/ }));
+    const first = await screen.findByRole("dialog", { name: "לסגור בלי לשמור?" });
+    await userEvent.click(within(first).getByRole("button", { name: "המשך עריכה" }));
+    await waitFor(() => expect(first).not.toBeInTheDocument());
+    await userEvent.keyboard("{Escape}");
+    const second = await screen.findByRole("dialog", { name: "לסגור בלי לשמור?" });
+    await userEvent.click(within(second).getByRole("button", { name: "סגירה בלי שמירה" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.state.location.pathname).toBe(ROUTES.lectures(1));
+  });
+
   it("shows Hebrew date and time beside the native task due_at input", async () => {
     serveFrame();
     renderRoute("/courses/1/tasks");

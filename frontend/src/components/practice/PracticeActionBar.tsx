@@ -20,7 +20,7 @@ interface PracticeActionBarProps {
   savingTicks: boolean;
   /** True on the last question of the session. */
   isLast: boolean;
-  /** How many options the number keys can pick from; 0 when the question has no choice part. */
+  /** How many options the number keys can pick from; 0 when they have no part to act on. */
   optionCount: number;
   onCheck: () => void;
   onSaveTicks: () => void;

@@ -5,7 +5,7 @@
 import { Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import type { MockExamAttemptDetail } from "../../api/types";
-import { ungradedSummary } from "../../lib/examResults";
+import { ungradedSummary } from "../../lib/examOpenPoints";
 import { formatClock, formatPoints } from "../../lib/format";
 import { secondsBetween } from "../../lib/mockExam";
 
@@ -21,7 +21,7 @@ export function ExamScoreHero({ attempt }: { attempt: MockExamAttemptDetail }) {
   const { t } = useTranslation();
   const capped = attempt.capped_points ?? 0;
   const earned = attempt.earned_points ?? 0;
-  const ungraded = ungradedSummary(attempt.question_results);
+  const ungraded = ungradedSummary(attempt);
   const partial = ungraded.count > 0;
   const label = partial ? t("exams.mock.results.scoreSoFarTitle") : t("exams.mock.results.score");
 

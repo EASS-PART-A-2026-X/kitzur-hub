@@ -1,6 +1,7 @@
 /**
  * Pure practice helpers: the answerable parts of a question, the student's draft per part, the
- * answers sent for grading, the rubric ticks sent after it, and how a revealed final key reads.
+ * answers sent for grading, the rubric ticks sent after it, how a revealed final key reads, and the
+ * round ids.
  */
 import { ANSWER_TYPE, FINAL_FORMAT } from "../api/generated";
 import type {
@@ -185,4 +186,14 @@ export function formatFinalKey(key: FinalKey): string {
     default:
       return "";
   }
+}
+
+/**
+ * Produce a strictly increasing round id so rapid restarts or retries always remount the session.
+ *
+ * @param current Previous round id, or null when no round is open.
+ * @returns A fresh positive integer greater than `current`.
+ */
+export function nextRoundId(current: number | null): number {
+  return Math.max(Date.now(), (current ?? 0) + 1);
 }

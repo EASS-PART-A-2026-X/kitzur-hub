@@ -45,7 +45,9 @@ export function SegmentRow({ segment, highlight, linked, ref }: SegmentRowProps)
           </Highlight>
         </p>
         <div className="kh-linked-meta">
-          <span className="kh-ts">{formatClock(segment.start_sec)}</span>
+          <span className="kh-ts" dir="ltr">
+            {formatClock(segment.start_sec)}
+          </span>
           {speaker !== SPEAKER_ROLE.UNKNOWN && (
             <>
               <span aria-hidden>{" · "}</span>
@@ -59,7 +61,9 @@ export function SegmentRow({ segment, highlight, linked, ref }: SegmentRowProps)
 
   return (
     <li ref={ref}>
-      <span className="kh-ts">{formatClock(segment.start_sec)}</span>
+      <span className="kh-ts" dir="ltr">
+        {formatClock(segment.start_sec)}
+      </span>
       <p dir={dirOf(segment.text)}>
         {speaker !== DEFAULT_SPEAKER && (
           <>

@@ -1,15 +1,16 @@
 /**
  * Keyboard shortcuts for an active practice session: a number picks an option, Enter checks then
- * continues.
+ * continues. In an answer box, Enter first goes through the parts that are still blank.
  */
 import { useEffect } from "react";
 import { KEY } from "../config/constants";
 import {
   ARIA_ATTR,
+  CHOICE_PART_SELECTOR,
   CONTENT_EDITABLE_SELECTOR,
   ENTER_OWNER_SELECTOR,
   NON_TEXT_INPUT_TYPES,
-  OPEN_DIALOG_SELECTOR,
+  OPEN_OVERLAY_SELECTOR,
   OPTION_KEY,
   PRACTICE_ANSWER_SELECTOR,
   PRACTICE_OPTION_SELECTOR,
@@ -25,7 +26,12 @@ interface PracticeKeyHandlers {
   onPick: (index: number, activeElement: Element | null) => boolean;
   /** Primary bar action (check, save rubric, or next) when enabled, or null. */
   onEnter: (() => void) | null;
+  /** Whether the question still needs answers, so Enter in an answer box must not check it yet. */
+  needsAnswers: boolean;
 }
+
+/** An answer box or a group of options, in the order the question shows them. */
+const ANSWER_PLACE_SELECTOR = `${PRACTICE_ANSWER_SELECTOR}, ${CHOICE_PART_SELECTOR}`;
 
 /**
  * Whether an HTML input type is non-textual (such as radio or checkbox).
@@ -89,6 +95,37 @@ function isPickedOption(element: Element): boolean {
 }
 
 /**
+ * Where a blank part takes its answer.
+ *
+ * @param place An answer box or a group of options.
+ * @returns The empty box or the group's first option, or null when the part is answered.
+ */
+function blankTarget(place: Element): HTMLElement | null {
+  if (place instanceof HTMLInputElement) return place.value.trim() === "" ? place : null;
+  const options = Array.from(place.querySelectorAll<HTMLElement>(PRACTICE_OPTION_SELECTOR));
+  return options.some(isPickedOption) ? null : (options[0] ?? null);
+}
+
+/**
+ * Move focus from an answer box to the next blank part, going back to the first after the last.
+ *
+ * @param box The answer box in use.
+ * @returns False when no other part is blank.
+ */
+function focusNextBlank(box: Element): boolean {
+  const places = Array.from(document.querySelectorAll(ANSWER_PLACE_SELECTOR));
+  const at = places.indexOf(box);
+  for (const place of [...places.slice(at + 1), ...places.slice(0, at)]) {
+    const target = blankTarget(place);
+    if (target) {
+      target.focus();
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Whether an element is an enabled interactive control that should handle Enter itself.
  * Disabled controls and already-picked answer options yield Enter to the session bar.
  *
@@ -116,11 +153,17 @@ function optionIndexForKey(key: string): number {
 
 /**
  * Bind window keydown shortcuts for practice questions, supporting mixed mouse and keyboard flow
- * while respecting text inputs, dialogs, modifiers, and focused buttons or links.
+ * while respecting text inputs, dialogs, menus, modifiers, and focused buttons or links.
  *
  * @param handlers Current question state and action handlers.
  */
-export function usePracticeKeys({ active, canPick, onPick, onEnter }: PracticeKeyHandlers): void {
+export function usePracticeKeys({
+  active,
+  canPick,
+  onPick,
+  onEnter,
+  needsAnswers,
+}: PracticeKeyHandlers): void {
   useEffect(() => {
     if (!active) return;
 
@@ -134,7 +177,7 @@ export function usePracticeKeys({ active, canPick, onPick, onEnter }: PracticeKe
       if (event.defaultPrevented || event.isComposing || event.repeat) return;
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       if (isTextEntryTarget(event.target) && !isAnswerEnter(event)) return;
-      if (document.querySelector(OPEN_DIALOG_SELECTOR) !== null) return;
+      if (document.querySelector(OPEN_OVERLAY_SELECTOR) !== null) return;
 
       const optionIndex = optionIndexForKey(event.key);
       if (optionIndex >= 0) {
@@ -144,8 +187,13 @@ export function usePracticeKeys({ active, canPick, onPick, onEnter }: PracticeKe
         return;
       }
 
-      if (event.key !== KEY.ENTER || !onEnter) return;
+      if (event.key !== KEY.ENTER) return;
       const targetEl = event.target instanceof Element ? event.target : null;
+      if (needsAnswers && targetEl && isAnswerEnter(event) && focusNextBlank(targetEl)) {
+        event.preventDefault();
+        return;
+      }
+      if (!onEnter) return;
       if (isEnterOwner(targetEl) || isEnterOwner(document.activeElement)) return;
       event.preventDefault();
       onEnter();
@@ -153,5 +201,5 @@ export function usePracticeKeys({ active, canPick, onPick, onEnter }: PracticeKe
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [active, canPick, onPick, onEnter]);
+  }, [active, canPick, onPick, onEnter, needsAnswers]);
 }

@@ -2,7 +2,10 @@
  * Pure practice helpers: leaf parts, drafts to answers, key display, points and graph geometry.
  */
 import { describe, expect, it } from "vitest";
-import { missedGroundings } from "../src/components/practice/practiceSessionHelpers";
+import {
+  awaitsSelfGrading,
+  missedGroundings,
+} from "../src/components/practice/practiceSessionHelpers";
 import { GRAPH_LAYOUT } from "../src/config/constants";
 import { formatPoints } from "../src/lib/format";
 import { edgeLine, placeNodes } from "../src/lib/graphLayout";
@@ -17,7 +20,7 @@ import {
   toAnswer,
 } from "../src/lib/practice";
 import { LECTURE } from "./fixtures";
-import { RICH_Q, RICH_RESULT } from "./practiceFixtures";
+import { RICH_Q, RICH_RESULT, RICH_SUBMITTED } from "./practiceFixtures";
 
 const [CHOICE_PART, CONTAINER, NUMBER_PART] = RICH_Q.parts;
 
@@ -54,6 +57,40 @@ describe("toAnswer", () => {
       part_id: "a",
       chosen_index: 0,
     });
+  });
+});
+
+describe("awaitsSelfGrading", () => {
+  it("waits only when the unsaved rubric is all that is missing", () => {
+    // Its edge list is wrong, so the question is a mistake whatever the rubric gives.
+    expect(awaitsSelfGrading(RICH_Q, RICH_SUBMITTED)).toBe(false);
+    const onlyRubricLeft = {
+      ...RICH_SUBMITTED,
+      part_results: RICH_SUBMITTED.part_results.map((part) =>
+        part.part_id === "b1" ? { ...part, correct: true, earned: 6 } : part,
+      ),
+    };
+    expect(awaitsSelfGrading(RICH_Q, onlyRubricLeft)).toBe(true);
+    expect(awaitsSelfGrading(RICH_Q, RICH_RESULT)).toBe(false);
+    expect(awaitsSelfGrading(RICH_Q, undefined)).toBe(false);
+  });
+
+  it("waits when ticking a rubric would push out the wrong part that counts now", () => {
+    const [choice, final] = RICH_RESULT.part_results;
+    const proof = { id: "p", label: "ב", points: 10, answer_type: "rubric" as const };
+    const question = { ...RICH_Q, choose_k: 1, parts: [CHOICE_PART, proof] };
+    const wrong = { ...choice, correct: false, earned: 0 };
+    const unticked = {
+      ...final,
+      part_id: "p",
+      answer_type: "rubric" as const,
+      answered: false,
+      counted: false,
+      points: 10,
+    };
+    const result = { ...RICH_SUBMITTED, earned_points: 0, part_results: [wrong, unticked] };
+    expect(awaitsSelfGrading(question, result)).toBe(true);
+    expect(awaitsSelfGrading({ ...question, choose_k: null }, result)).toBe(false);
   });
 });
 

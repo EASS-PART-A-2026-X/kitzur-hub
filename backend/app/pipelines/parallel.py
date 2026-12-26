@@ -1,11 +1,14 @@
 """Run a pipeline's independent AI calls at the same time, each on its own AI client."""
 
+import logging
 from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_EXCEPTION, Future, ThreadPoolExecutor, wait
 
 from app.ai_client import AIClient
 from app.pipelines.registry import Context
 from app.queue.errors import LeaseLost
+
+logger = logging.getLogger(__name__)
 
 
 def start[T](pool: ThreadPoolExecutor, call: Callable[[], T]) -> Future[T]:
@@ -27,6 +30,7 @@ def start[T](pool: ThreadPoolExecutor, call: Callable[[], T]) -> Future[T]:
     try:
         return pool.submit(call)
     except RuntimeError as error:
+        logger.warning("pool refused a call, giving the job up: %s", error)
         raise LeaseLost from error
 
 

@@ -150,6 +150,20 @@ describe("Deleting", () => {
     expect(client.getQueryState(tasks)?.isInvalidated).toBe(true);
   });
 
+  it("a lecture forgets its unsent question, and the course page's loses its scope", async () => {
+    server.use(http.delete(apiUrl("/lectures/5"), () => new HttpResponse(null, { status: 204 })));
+    const { sessionStorage } = window;
+    sessionStorage.setItem("kh.askDraft.1.5", JSON.stringify({ question: "א", lectureId: 5 }));
+    sessionStorage.setItem("kh.askDraft.1.6", JSON.stringify({ question: "ב", lectureId: 6 }));
+    sessionStorage.setItem("kh.askDraft.1", JSON.stringify({ question: "ג", lectureId: 5 }));
+    const { result } = renderQueryHook(() => useDeleteLecture(5));
+    await act(() => result.current.mutateAsync());
+    expect(sessionStorage.getItem("kh.askDraft.1.5")).toBeNull();
+    expect(sessionStorage.getItem("kh.askDraft.1.6")).toContain('"lectureId":6');
+    expect(sessionStorage.getItem("kh.askDraft.1")).toBe(JSON.stringify({ question: "ג" }));
+    sessionStorage.clear();
+  });
+
   it("a course forgets its unsent question", async () => {
     server.use(http.delete(apiUrl("/courses/1"), () => new HttpResponse(null, { status: 204 })));
     window.sessionStorage.setItem("kh.askDraft.1", "שאלה ישנה");

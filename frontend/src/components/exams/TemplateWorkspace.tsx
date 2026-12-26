@@ -13,8 +13,10 @@ import {
   useSaveExamTemplate,
 } from "../../hooks/useExamTemplate";
 import { useNotify } from "../../hooks/useNotify";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { validateTemplate } from "../../lib/templateValidation";
 import { ConfirmDialog } from "../ConfirmDialog";
+import { DiscardChangesDialog } from "../DiscardChangesDialog";
 import { TemplateEditor } from "./TemplateEditor";
 import { TemplateStatusBar } from "./TemplateStatusBar";
 
@@ -60,6 +62,7 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
     onDirtyChange(dirty);
     return () => onDirtyChange(false);
   }, [dirty, onDirtyChange]);
+  const leaving = useUnsavedChanges(dirty, props.onLeaveNew, template === null);
   const status =
     template === null
       ? TEMPLATE_STATUS.UNSAVED
@@ -96,7 +99,7 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
         }
         onDiscard={() => {
           if (template === null) {
-            props.onLeaveNew();
+            leaving.requestClose();
           } else {
             setDraft(initial);
             setResets((n) => n + 1);
@@ -133,6 +136,11 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
           })
         }
         onClose={remove.close}
+      />
+      <DiscardChangesDialog
+        opened={leaving.confirmOpen}
+        onKeepEditing={leaving.cancelDiscard}
+        onDiscard={leaving.confirmDiscard}
       />
     </Stack>
   );

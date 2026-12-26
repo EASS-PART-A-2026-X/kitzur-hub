@@ -50,13 +50,12 @@ export function useExamDraft(attemptId: number, startedAt: string) {
   }, []);
 
   useEffect(() => {
-    /** Take over what another tab changed; a removed draft means that tab may have submitted. */
+    /** Take over what another tab changed; a removed draft means that tab cleared its last answer or submitted. */
     const onStorage = (event: StorageEvent) => {
       if (event.key !== examDraftKey(attemptId)) return;
       const after = parseExamDraft(parseJson(event.newValue, null), startedAt);
       if (Object.keys(after).length === 0) {
         void client.invalidateQueries({ queryKey: queryKeys.mockExams.attempt(attemptId) });
-        return;
       }
       const before = parseExamDraft(parseJson(event.oldValue, null), startedAt);
       const { drafts, saved } = current.current;
