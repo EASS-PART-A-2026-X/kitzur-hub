@@ -1,7 +1,7 @@
 /**
  * Under a checked part: a link that opens the lecture where the part is taught, with the
- * lecturer's words from that moment. It opens in a new tab, because an open practice round lives
- * only on this page.
+ * words said at that moment. It opens in a new tab, because an open practice round lives only on
+ * this page.
  */
 import { Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
@@ -40,8 +40,9 @@ export function PartRewatch({ courseId, grounding }: PartRewatchProps) {
       >
         {t("practice.rewatch", { time: timestamp })}
       </Link>
+      {/* The grounding does not say who spoke, so the quote keeps the neutral voice. */}
       {quote && (
-        <Text className="kh-quote" dir={dirOf(quote)}>
+        <Text className="kh-quote kh-quote-other" dir={dirOf(quote)}>
           {quote}
         </Text>
       )}

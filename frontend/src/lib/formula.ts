@@ -15,13 +15,32 @@ interface TextPiece {
 }
 
 const NON_HEBREW_RUN = /[^֐-׿\n]+/g;
-/** An operator, an arrow, a call such as O(n), a spaced minus or times, or a negative number. */
-const FORMULA_SIGN = /[=<>≤≥≠+^∈∪∩≈√∑←-⇿]|[\p{L}\d_][([]|\s[-−*/]\s|^[-−]\d/u;
+/** Comparisons, sums, set relations, products and arrows, as the body of a character class. */
+const SIGNS = "=<>≤≥≠+^∈∪∩⊂-⊇≈×←-⇿";
+/** Functions that are often written without brackets, as regex alternatives. */
+const FUNCTION_NAMES = "log|ln|lg|exp|sin|cos|tan|min|max";
+/**
+ * An operator, a call such as O(n), a spaced times, or a negative number. A spaced minus counts
+ * unless a word follows it: "2 - TCP handshake" is a title, "n - 1", "2 - f(x)" and "2 - log n" are
+ * formulas.
+ */
+const FORMULA_SIGN = new RegExp(
+  `[${SIGNS}√∑]|[\\p{L}\\d_][([]|\\s[*/]\\s|\\s[-−]\\s(?!(?!(?:${FUNCTION_NAMES})\\b)\\p{L}{2,}(?![\\p{L}\\d_([]))|^[-−]\\d`,
+  "u",
+);
 /** What an operator needs on both of its sides; a formula has at least one of these. */
 const OPERAND = /[\p{L}\d]/u;
 /** Prose around a formula: spaces, an operator whose other side is a Hebrew word, punctuation. */
-const LEADING_PROSE = /^(?:[\s,;:.?!=<>≤≥≠+*/^∈∪∩≈←-⇿]|[-−](?!\d))+/;
-const TRAILING_PROSE = /[\s,;:.?!=<>≤≥≠+*/^∈∪∩≈←-⇿\-−]+$/;
+const LEADING_PROSE = new RegExp(`^(?:[\\s,;:.?!*/${SIGNS}]|[-−](?!\\d))+`);
+const TRAILING_PROSE = new RegExp(`[\\s,;:.?!*/${SIGNS}\\-−]+$`);
+const FACTORIAL = "!";
+/** Text up to a "!" that an operator follows, so the sign is a factorial and not punctuation. */
+const FACTORIAL_THEN_OPERATOR = new RegExp(`^[\\p{L}\\d)]!\\s+[*/${SIGNS}\\-−]`, "u");
+/**
+ * A closing "!" that is a factorial: of a lone letter, of a bracket group that is no call, or after
+ * another factorial.
+ */
+const ENDS_IN_FACTORIAL = /(?<![\p{L}\d_])(?:\p{L}|\([^()]*\))!$|[\p{L}\d)]!.*[\p{L}\d)]!$/u;
 /** A Hebrew prefix is joined to a formula with a hyphen, which is not a minus sign. */
 const PREFIX_HYPHEN = /^-/;
 const HEBREW_LETTER = /[א-ת]/;
@@ -32,44 +51,70 @@ const CLOSERS = ")]}";
 const QUOTE = '"';
 
 /**
+ * Find the brackets a text opens and never closes, or closes without opening.
+ *
+ * @param chars The text's characters.
+ * @returns Their positions.
+ */
+function unmatchedBrackets(chars: string[]): Set<number> {
+  const open: number[] = [];
+  const unmatched = new Set<number>();
+  chars.forEach((char, index) => {
+    if (OPENERS.includes(char)) open.push(index);
+    else if (CLOSERS.includes(char) && open.pop() === undefined) unmatched.add(index);
+  });
+  for (const index of open) unmatched.add(index);
+  return unmatched;
+}
+
+/**
  * Split a run at punctuation that ends a clause, outside brackets: "2 + 3 = 5, 5 + 6 = 11" is two
  * formulas, "d(s, u)" is one.
+ *
+ * Developer note: a bracket whose other half is past a Hebrew word belongs to the sentence, so it
+ * ends a clause too. The opener of a call stays with its name ("O("), which marks the clause as
+ * half a formula.
  *
  * @param run Text without Hebrew.
  * @returns Its clauses, which join back to the run.
  */
 function clausesOf(run: string): string[] {
+  const chars = [...run];
+  const unmatched = unmatchedBrackets(chars);
   const clauses: string[] = [];
   let depth = 0;
   let from = 0;
-  [...run].forEach((char, index, chars) => {
-    if (OPENERS.includes(char)) depth += 1;
-    else if (CLOSERS.includes(char)) depth = Math.max(0, depth - 1);
+  /** End the clause before a position. @param end The position. */
+  const endClause = (end: number) => {
+    clauses.push(chars.slice(from, end).join(""));
+    from = end;
+  };
+  chars.forEach((char, index) => {
+    const before = chars[index - 1] ?? "";
+    if (unmatched.has(index)) {
+      if (CLOSERS.includes(char)) endClause(index + 1);
+      else if (!OPERAND.test(before)) endClause(index);
+    } else if (OPENERS.includes(char)) depth += 1;
+    else if (CLOSERS.includes(char)) depth -= 1;
     else if (depth === 0 && SEPARATOR.test(char) && SPACE.test(chars[index + 1] ?? "")) {
-      clauses.push(chars.slice(from, index + 1).join(""));
-      from = index + 1;
+      const rest = before + chars.slice(index).join("");
+      if (!FACTORIAL_THEN_OPERATOR.test(rest)) endClause(index + 1);
     }
   });
-  return [...clauses, [...run].slice(from).join("")];
+  endClause(chars.length);
+  return clauses;
 }
 
 /**
- * How many brackets a text opens and never closes, and closes without opening.
+ * Trim closing prose, keeping a factorial sign.
  *
- * @param text The text.
- * @returns Both counts.
+ * @param text The end of a clause.
+ * @returns The trimmed text.
  */
-function unmatched(text: string): { open: number; close: number } {
-  let open = 0;
-  let close = 0;
-  for (const char of text) {
-    if (OPENERS.includes(char)) open += 1;
-    else if (CLOSERS.includes(char)) {
-      if (open > 0) open -= 1;
-      else close += 1;
-    }
-  }
-  return { open, close };
+function trimEnd(text: string): string {
+  const trimmed = text.replace(TRAILING_PROSE, "");
+  const factorial = trimmed + FACTORIAL;
+  return text.startsWith(factorial) && ENDS_IN_FACTORIAL.test(factorial) ? factorial : trimmed;
 }
 
 /**
@@ -82,10 +127,12 @@ function trimProse(clause: string): string {
   let text = clause;
   for (;;) {
     const before = text;
-    text = text.replace(LEADING_PROSE, "").replace(TRAILING_PROSE, "");
-    const { open, close } = unmatched(text);
-    if (open > 0 && OPENERS.includes(text[0])) text = text.slice(1);
-    if (close > 0 && CLOSERS.includes(text.slice(-1))) text = text.slice(0, -1);
+    text = trimEnd(text.replace(LEADING_PROSE, ""));
+    const unmatched = unmatchedBrackets([...text]);
+    if (CLOSERS.includes(text.slice(-1)) && unmatched.has([...text].length - 1)) {
+      text = text.slice(0, -1);
+    }
+    if (unmatched.has(0)) text = text.slice(1);
     if (text.split(QUOTE).length % 2 === 0) {
       if (text.startsWith(QUOTE)) text = text.slice(1);
       else if (text.endsWith(QUOTE)) text = text.slice(0, -1);
@@ -108,7 +155,8 @@ export function splitFormulas(text: string): TextPiece[] {
     for (const clause of clausesOf(match[0])) {
       const joined = HEBREW_LETTER.test(text[at - 1] ?? "");
       const formula = trimProse(joined ? clause.replace(PREFIX_HYPHEN, " ") : clause);
-      if (OPERAND.test(formula) && FORMULA_SIGN.test(formula)) {
+      const whole = unmatchedBrackets([...formula]).size === 0;
+      if (whole && OPERAND.test(formula) && FORMULA_SIGN.test(formula)) {
         const start = at + clause.indexOf(formula, joined && clause.startsWith("-") ? 1 : 0);
         if (start > done) {
           pieces.push({ text: text.slice(done, start), formula: false, start: done });

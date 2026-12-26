@@ -1,7 +1,7 @@
 /**
  * Transcript drop zone with the outcome of every queued import below it.
  */
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/errors";
 import type { Lecture } from "../api/types";
@@ -30,6 +30,8 @@ interface TranscriptUploadProps {
   uploads: ReturnType<typeof useTranscriptUploads>;
   /** Shown between the drop zone and the results. */
   children?: ReactNode;
+  /** Called when a result's lecture link is clicked, before it is followed. */
+  onLinkClick?: (event: MouseEvent, to: string) => void;
 }
 
 /**
@@ -38,7 +40,7 @@ interface TranscriptUploadProps {
  * @param props The upload queue and optional content under the drop zone.
  * @returns The drop zone and results.
  */
-export function TranscriptUpload({ uploads, children }: TranscriptUploadProps) {
+export function TranscriptUpload({ uploads, children, onLinkClick }: TranscriptUploadProps) {
   const { t } = useTranslation();
   return (
     <>
@@ -56,6 +58,7 @@ export function TranscriptUpload({ uploads, children }: TranscriptUploadProps) {
       <UploadResults
         rows={uploads.rows}
         linkFor={lectureLink}
+        onLinkClick={onLinkClick}
         describeSuccess={(lecture) =>
           t("lectures.imported", { count: lecture.segment_count, title: lecture.title })
         }

@@ -4,6 +4,7 @@
 import { useTranslation } from "react-i18next";
 import { keyed } from "../../../lib/listKeys";
 import { dirOf } from "../../../lib/text";
+import { FormulaText } from "../../FormulaText";
 import { SummaryPanel } from "./SummaryPanel";
 
 /**
@@ -20,7 +21,7 @@ export function SummaryAdminBox({ items }: { items: string[] }) {
       <ul className="kh-sum-bullets">
         {keyed(items, (item) => item).map(({ key, item }) => (
           <li key={key} dir={dirOf(item)}>
-            {item}
+            <FormulaText>{item}</FormulaText>
           </li>
         ))}
       </ul>

@@ -4,6 +4,7 @@
 import { STIMULUS_KIND } from "../../api/generated";
 import type { Stimulus } from "../../api/types";
 import { dirOf } from "../../lib/text";
+import { FormulaText } from "../FormulaText";
 import { StimulusGraph } from "./StimulusGraph";
 import { StimulusMath } from "./StimulusMath";
 import { StimulusString } from "./StimulusString";
@@ -20,7 +21,7 @@ function StimulusBody({ stimulus }: { stimulus: Stimulus }) {
     case STIMULUS_KIND.TEXT:
       return (
         <p className="kh-pre-wrap" dir={dirOf(stimulus.body)}>
-          {stimulus.body}
+          <FormulaText>{stimulus.body}</FormulaText>
         </p>
       );
     case STIMULUS_KIND.TABLE:
@@ -45,7 +46,9 @@ function StimulusBody({ stimulus }: { stimulus: Stimulus }) {
 export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
   return (
     <figure className="kh-stimulus" data-kind={stimulus.kind}>
-      <figcaption dir={dirOf(stimulus.title)}>{stimulus.title}</figcaption>
+      <figcaption dir={dirOf(stimulus.title)}>
+        <FormulaText>{stimulus.title}</FormulaText>
+      </figcaption>
       <StimulusBody stimulus={stimulus} />
     </figure>
   );

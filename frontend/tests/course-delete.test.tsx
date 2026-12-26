@@ -2,16 +2,20 @@
  * Safe course deletion: lists real counts from existing endpoints, names unavailable kinds in
  * words instead of numbers, requires typing the course code, and leaves other dialogs one click.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { notifications } from "@mantine/notifications";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { ROUTES } from "../src/config/constants";
 import { COURSE, LECTURE, MATERIAL, TASK } from "./fixtures";
 import { MOCK_EXAM_SUMMARY } from "./mockExamFixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
+
+/** Toasts live outside React, so they would show up in the next test. */
+afterEach(() => notifications.clean());
 
 /** Open the course delete dialog from the Desk settings gear. */
 async function openCourseDelete() {
@@ -71,6 +75,109 @@ describe("Safe course deletion", () => {
 
     await userEvent.click(deleteButton);
     await waitFor(() => expect(deleted).toBe(true));
+  });
+
+  it("lands on Home with a toast once the course is gone", async () => {
+    let courses = [COURSE];
+    serveFrame();
+    server.use(
+      http.get(apiUrl("/courses"), () => HttpResponse.json(courses)),
+      http.delete(apiUrl("/courses/1"), () => {
+        courses = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { router } = renderRoute(ROUTES.course(COURSE.id));
+    const dialog = await openCourseDelete();
+    await userEvent.type(
+      within(dialog).getByLabelText(new RegExp(COURSE.code)),
+      `${COURSE.code}{Enter}`,
+    );
+    expect(await screen.findByText("הקורס נמחק.")).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe(ROUTES.home));
+    // The URL changes before Home is drawn.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByText(COURSE.name)).toBeNull());
+  });
+
+  it("sends one delete for a double submit, and stays on the course when it fails", async () => {
+    let requests = 0;
+    let fail = () => {};
+    const held = new Promise<void>((resolve) => {
+      fail = resolve;
+    });
+    serveFrame();
+    server.use(
+      http.delete(apiUrl("/courses/1"), async () => {
+        requests += 1;
+        await held;
+        return HttpResponse.json({ detail: "boom" }, { status: 500 });
+      }),
+    );
+    const { router } = renderRoute(ROUTES.course(COURSE.id));
+    const dialog = await openCourseDelete();
+    await userEvent.type(within(dialog).getByLabelText(new RegExp(COURSE.code)), COURSE.code);
+    const form = dialog.querySelector("form");
+    if (!form) throw new Error("no delete form");
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(requests).toBeGreaterThan(0));
+    fireEvent.submit(form);
+    fail();
+    expect(await screen.findByText(/משהו השתבש בשרת/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(requests).toBe(1);
+    expect(router.state.location.pathname).toBe(ROUTES.course(COURSE.id));
+    expect(screen.getByRole("heading", { level: 1, name: COURSE.name })).toBeInTheDocument();
+  });
+
+  it.each([
+    { stored: "\u200fCS\u200e  101\u2069", typed: "CS 101" },
+    { stored: "CS 101", typed: "\u202bCS   101\u202c " },
+  ])("accepts the code as it looks on screen ($typed)", async ({ stored, typed }) => {
+    serveFrame({ courses: [{ ...COURSE, code: stored }] });
+    renderRoute(ROUTES.course(COURSE.id));
+    const dialog = await openCourseDelete();
+    const input = within(dialog).getByRole("textbox");
+    const deleteButton = within(dialog).getByRole("button", { name: "מחיקה" });
+    await userEvent.type(input, "cs 101");
+    expect(deleteButton).toBeDisabled();
+    fireEvent.change(input, { target: { value: typed } });
+    expect(deleteButton).toBeEnabled();
+  });
+
+  it("never accepts an empty code, even for a course whose code shows nothing", async () => {
+    serveFrame({ courses: [{ ...COURSE, code: "\u200f" }] });
+    renderRoute(ROUTES.course(COURSE.id));
+    const dialog = await openCourseDelete();
+    const deleteButton = within(dialog).getByRole("button", { name: "מחיקה" });
+    expect(deleteButton).toBeDisabled();
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: " \u200e " } });
+    expect(deleteButton).toBeDisabled();
+  });
+
+  it("counts everything when a kind fills more than one page", async () => {
+    const total = 230;
+    /** One page of a list, cut the way the server cuts it. */
+    const page = <T extends { id: number }>(request: Request, item: T) => {
+      const params = new URL(request.url).searchParams;
+      const offset = Number(params.get("offset") ?? 0);
+      const limit = Number(params.get("limit") ?? 50);
+      const rows = Array.from({ length: total }, (_, index) => ({ ...item, id: index + 1 }));
+      return HttpResponse.json(rows.slice(offset, offset + limit));
+    };
+    serveFrame();
+    server.use(
+      http.get(apiUrl("/courses/1/lectures"), ({ request }) => page(request, LECTURE)),
+      http.get(apiUrl("/courses/1/tasks"), ({ request }) => page(request, TASK)),
+      http.get(apiUrl("/courses/1/materials"), ({ request }) => page(request, MATERIAL)),
+    );
+    renderRoute(ROUTES.course(COURSE.id));
+    const dialog = await openCourseDelete();
+    const list = await within(dialog).findByRole("list", { name: "מה יימחק עם הקורס" });
+    expect(await within(list).findByText("230 הרצאות")).toBeInTheDocument();
+    expect(await within(list).findByText("230 משימות")).toBeInTheDocument();
+    expect(await within(list).findByText("230 קבצי חומר")).toBeInTheDocument();
   });
 
   it("names any kind without a count in words instead of a number", async () => {

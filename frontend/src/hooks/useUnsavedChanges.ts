@@ -9,6 +9,8 @@ interface UnsavedChangesGuard {
   confirmOpen: boolean;
   /** Attempt to close: closes immediately if clean, otherwise asks to discard. */
   requestClose: () => void;
+  /** Close as `requestClose` does, then run `leave` (such as opening another page). */
+  requestLeave: (leave: () => void) => void;
   /** Close immediately without prompting (use after a successful save). */
   closeClean: () => void;
   /** Keep editing and hide the discard dialog. */
@@ -33,23 +35,33 @@ export function useUnsavedChanges(
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const askTimer = useRef<number | undefined>(undefined);
+  /** What to do once the form has closed, kept while the question is open. */
+  const afterClose = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (!opened) setConfirmOpen(false);
     return () => window.clearTimeout(askTimer.current);
   }, [opened]);
 
-  const requestClose = useCallback(() => {
-    if (!dirty) {
-      setConfirmOpen(false);
-      onClose();
-      return;
-    }
-    // Both dialogs listen for Escape on the window. Opened inside the same key press, the discard
-    // dialog would hear that Escape too and close at once, so it opens after the event is over.
-    window.clearTimeout(askTimer.current);
-    askTimer.current = window.setTimeout(() => setConfirmOpen(true), 0);
-  }, [dirty, onClose]);
+  /** Close now when clean, else ask first; `leave` runs only if the form really closes. */
+  const ask = useCallback(
+    (leave: (() => void) | null) => {
+      if (!dirty) {
+        setConfirmOpen(false);
+        onClose();
+        leave?.();
+        return;
+      }
+      afterClose.current = leave;
+      // Both dialogs listen for Escape on the window. Opened inside the same key press, the discard
+      // dialog would hear that Escape too and close at once, so it opens after the event is over.
+      window.clearTimeout(askTimer.current);
+      askTimer.current = window.setTimeout(() => setConfirmOpen(true), 0);
+    },
+    [dirty, onClose],
+  );
+
+  const requestClose = useCallback(() => ask(null), [ask]);
 
   const closeClean = useCallback(() => {
     setConfirmOpen(false);
@@ -63,11 +75,14 @@ export function useUnsavedChanges(
   const confirmDiscard = useCallback(() => {
     setConfirmOpen(false);
     onClose();
+    afterClose.current?.();
+    afterClose.current = null;
   }, [onClose]);
 
   return {
     confirmOpen: opened && confirmOpen,
     requestClose,
+    requestLeave: ask,
     closeClean,
     cancelDiscard,
     confirmDiscard,

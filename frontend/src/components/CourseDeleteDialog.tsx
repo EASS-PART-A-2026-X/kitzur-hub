@@ -50,6 +50,20 @@ const LOSS_ITEMS = [
   unknownKey: string;
 }>;
 
+/** Invisible direction marks, which a code pasted from Hebrew text often carries. */
+const DIRECTION_MARKS = /\p{Bidi_Control}/gu;
+const WHITESPACE_RUN = /\s+/g;
+
+/**
+ * Reduce a course code to what is visible on screen.
+ *
+ * @param code The stored or typed code.
+ * @returns The code without direction marks, with single spaces.
+ */
+function visibleCode(code: string): string {
+  return code.replace(DIRECTION_MARKS, "").replace(WHITESPACE_RUN, " ").trim();
+}
+
 /**
  * Confirm permanent deletion of a course by showing what will be lost and requiring its code.
  *
@@ -71,7 +85,8 @@ export function CourseDeleteDialog({
     if (!opened) setTypedCode("");
   }, [opened]);
 
-  const matches = typedCode.trim() === course.code.trim();
+  const typed = visibleCode(typedCode);
+  const matches = typed !== "" && typed === visibleCode(course.code);
   const visibleItems = LOSS_ITEMS.filter((item) => counts[item.key] !== 0);
   const intro = t("courses.deleteConfirm", { name: course.name });
   const emptyNote = t("forms.courseDelete.emptyNote", { name: course.name });

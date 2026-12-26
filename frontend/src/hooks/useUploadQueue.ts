@@ -4,7 +4,13 @@
  * resending items that already succeeded.
  */
 import { useCallback, useRef, useState } from "react";
-import { UPLOAD_STATUS, type UploadStatus } from "../config/constants";
+import { ApiError } from "../api/errors";
+import {
+  API_ERROR_KIND,
+  type ApiErrorKind,
+  UPLOAD_STATUS,
+  type UploadStatus,
+} from "../config/constants";
 
 /** State of one file in the queue. */
 export interface UploadRow<T, I = unknown> {
@@ -15,11 +21,28 @@ export interface UploadRow<T, I = unknown> {
   status: UploadStatus;
   result?: T;
   error?: unknown;
-  /** True when the row failed during upload and can be retried by the user. */
+  /** True when the row failed during upload and sending it again could succeed. */
   retryable?: boolean;
 }
 
 let nextKey = 0;
+
+/** Errors that sending the same file again can never fix. */
+const FINAL_ERROR_KINDS = new Set<ApiErrorKind>([
+  API_ERROR_KIND.CONFLICT,
+  API_ERROR_KIND.TOO_LARGE,
+  API_ERROR_KIND.UNSUPPORTED,
+]);
+
+/**
+ * Whether sending the same item again could succeed.
+ *
+ * @param error What the upload threw.
+ * @returns False for a refusal of the file itself.
+ */
+function canRetry(error: unknown): boolean {
+  return !(error instanceof ApiError && FINAL_ERROR_KINDS.has(error.kind));
+}
 
 /**
  * Hook managing a sequential upload queue with explicit per-file and batch retries.
@@ -70,7 +93,7 @@ export function useUploadQueue<I, T>(upload: (item: I) => Promise<T>, nameOf: (i
         itemsRef.current.delete(key);
         patch(key, { status: UPLOAD_STATUS.DONE, result, error: undefined, retryable: false });
       } catch (error) {
-        patch(key, { status: UPLOAD_STATUS.ERROR, error, retryable: true });
+        patch(key, { status: UPLOAD_STATUS.ERROR, error, retryable: canRetry(error) });
       } finally {
         inFlightRef.current.delete(key);
       }

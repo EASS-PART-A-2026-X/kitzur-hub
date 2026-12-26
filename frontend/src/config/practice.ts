@@ -16,8 +16,9 @@ export const FLASHCARD_OPTION_STATE = {
   WRONG: "wrong",
 } as const;
 
-/** Selector matching any open modal or dialog that must absorb keyboard shortcuts. */
-export const OPEN_DIALOG_SELECTOR = '[role="dialog"], [aria-modal="true"], dialog[open]';
+/** Selector matching any open dialog or menu that must absorb keyboard shortcuts. */
+export const OPEN_OVERLAY_SELECTOR =
+  '[role="dialog"], [aria-modal="true"], dialog[open], [role="menu"]';
 
 /** Selector matching focused controls that already handle Enter on their own. */
 export const ENTER_OWNER_SELECTOR =

@@ -1,5 +1,5 @@
 /**
- * One flagged lecture moment: its lecture, kind of hint, topic, reason, the lecturer's words
+ * One flagged lecture moment: its lecture, kind of hint, topic, reason, the quoted words
  * and a link that opens the lecture at that moment.
  */
 import { Text } from "@mantine/core";
@@ -43,7 +43,8 @@ export function RadarHitRow({ courseId, hit }: { courseId: number; hit: CourseRa
       <Text fw={500} dir={dirOf(hit.topic)}>
         {hit.topic}
       </Text>
-      <Text className="kh-quote" dir={dirOf(hit.quote)}>
+      {/* The hit does not say who spoke, so the quote keeps the neutral voice. */}
+      <Text className="kh-quote kh-quote-other" dir={dirOf(hit.quote)}>
         {hit.quote}
       </Text>
       <Text size="sm" className="kh-muted" dir={dirOf(hit.reason)}>

@@ -1,7 +1,7 @@
 /**
  * The course Desk: exam countdown and the one next step.
  */
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -196,5 +196,37 @@ describe("Desk", () => {
     const next = await screen.findByRole("region", { name: "הצעד הבא" });
     expect(await within(next).findByText(LECTURE.title)).toBeInTheDocument();
     expect(within(next).getByText("רמז אחד למבחן")).toHaveClass("kh-on-exam");
+  });
+
+  it("holds the next step's place in exam week until the mock exams are known", async () => {
+    localStorage.setItem(STORAGE_KEYS.openedLectures, JSON.stringify([LECTURE.id]));
+    serveFrame({ courses: [{ ...COURSE, exam_date: "2026-12-14" }], lectures: [LECTURE] });
+    let fail = () => {};
+    const held = new Promise<void>((resolve) => {
+      fail = resolve;
+    });
+    let templateSent = false;
+    server.use(
+      http.get(apiUrl("/courses/1/exam-template"), () => {
+        templateSent = true;
+        return HttpResponse.json({ template: TEMPLATE, past_exam_count: 1 });
+      }),
+      http.get(apiUrl("/courses/1/mock-exams"), async () => {
+        await held;
+        return HttpResponse.json({}, { status: 404 });
+      }),
+    );
+    renderRoute("/courses/1");
+    // The lecture table comes from the same lectures the next step waits for.
+    const lectures = await screen.findByRole("region", { name: "הרצאות" });
+    await within(lectures).findByRole("table");
+    await waitFor(() => expect(templateSent).toBe(true));
+    expect(screen.getByLabelText("בטעינה...")).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByRole("region", { name: "הצעד הבא" })).not.toBeInTheDocument();
+
+    fail();
+    const next = await screen.findByRole("region", { name: "הצעד הבא" });
+    expect(within(next).getByRole("link", { name: "התחלת תרגול" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "מעבר למבחנים לדוגמה" })).not.toBeInTheDocument();
   });
 });

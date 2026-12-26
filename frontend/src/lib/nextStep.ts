@@ -27,6 +27,15 @@ interface NextStepContext {
   radar?: CourseRadar;
   /** Course mock exams, when loaded. */
   mockExams?: MockExamSummary[];
+  /** What is still loading, so the rule can tell "none" from "not known yet". */
+  pending?: PendingContext;
+}
+
+/** Which parts of the exam context are still on their first load. */
+export interface PendingContext {
+  examState: boolean;
+  radar: boolean;
+  mockExams: boolean;
 }
 
 /**
@@ -96,20 +105,32 @@ function isExamWeek(examDate: string | null | undefined, now: Date): boolean {
 }
 
 /**
+ * Whether the student submitted at least one mock exam.
+ *
+ * @param mockExams The course's mock exams.
+ * @returns True once an attempt was submitted.
+ */
+function hasSubmittedMockExam(mockExams: MockExamSummary[]): boolean {
+  // best_capped_points is only populated once an attempt is submitted; in-progress attempts stay null.
+  return mockExams.some((exam) => exam.best_capped_points != null);
+}
+
+/**
  * Pick the next step during exam week (0 to 7 days before the exam):
  * a task due today or tomorrow, else the newest unopened analyzed lecture with exam hints,
  * else a mock exam when the template is confirmed and none was submitted, else add a first
  * lecture when the course has none, else general practice.
  *
  * Developer note: weakest-topic practice is skipped because no course-level endpoint returns
- * per-topic scores and practice sessions do not filter by topic.
+ * per-topic scores and practice sessions do not filter by topic. A step waits only for the data
+ * that could still replace it, and data that failed to load is skipped.
  *
  * @param tasks The course's tasks.
  * @param lectures The course's lectures.
  * @param opened Ids of lectures opened on this device.
  * @param now Current instant.
  * @param context Loaded course context.
- * @returns The suggested step.
+ * @returns The suggested step, or null while it still depends on data that is loading.
  */
 function pickExamWeekStep(
   tasks: Task[],
@@ -117,10 +138,11 @@ function pickExamWeekStep(
   opened: ReadonlySet<number>,
   now: Date,
   context: NextStepContext,
-): NextStep {
+): NextStep | null {
   const imminent = earliestUpcomingTask(tasks, TASK_IMMINENT_DAYS, now);
   if (imminent) return { kind: NEXT_STEP_KIND.TASK, task: imminent };
 
+  if (context.pending?.radar) return null;
   const hints = countHintsByLecture(context.radar);
   const hinted = newestLecture(
     lectures.filter((lecture) => !opened.has(lecture.id) && hints.has(lecture.id)),
@@ -133,11 +155,12 @@ function pickExamWeekStep(
     };
   }
 
-  // best_capped_points is only populated once an attempt is submitted; in-progress attempts stay null.
-  const hasSubmittedMockExam = (context.mockExams ?? []).some(
-    (exam) => exam.best_capped_points != null,
-  );
-  if (context.examState?.template?.confirmed && !hasSubmittedMockExam) {
+  if (context.pending?.examState || context.pending?.mockExams) return null;
+  if (
+    context.examState?.template?.confirmed &&
+    context.mockExams &&
+    !hasSubmittedMockExam(context.mockExams)
+  ) {
     return { kind: NEXT_STEP_KIND.MOCK_EXAM };
   }
 
@@ -157,7 +180,7 @@ function pickExamWeekStep(
  * @param opened Ids of lectures opened on this device.
  * @param now Current instant (injectable for tests).
  * @param context Exam date, template state, radar and mock exams when loaded.
- * @returns The suggested step.
+ * @returns The suggested step, or null while it still depends on data that is loading.
  */
 export function pickNextStep(
   tasks: Task[],
@@ -165,7 +188,7 @@ export function pickNextStep(
   opened: ReadonlySet<number>,
   now: Date,
   context: NextStepContext = {},
-): NextStep {
+): NextStep | null {
   if (isExamWeek(context.examDate, now)) {
     return pickExamWeekStep(tasks, lectures, opened, now, context);
   }
@@ -176,11 +199,11 @@ export function pickNextStep(
   const unopened = newestLecture(lectures.filter((lecture) => !opened.has(lecture.id)));
   if (unopened) return { kind: NEXT_STEP_KIND.LECTURE, lecture: unopened };
 
-  if (context.examState?.template?.confirmed) return { kind: NEXT_STEP_KIND.MOCK_EXAM };
-  if (
-    context.examState &&
-    (context.examState.template != null || context.examState.past_exam_count > 0)
-  ) {
+  const { examState, mockExams, pending } = context;
+  if (examState?.template?.confirmed) {
+    if (pending?.mockExams) return null;
+    if (mockExams && !hasSubmittedMockExam(mockExams)) return { kind: NEXT_STEP_KIND.MOCK_EXAM };
+  } else if (examState && (examState.template != null || examState.past_exam_count > 0)) {
     return { kind: NEXT_STEP_KIND.CONFIRM_TEMPLATE };
   }
   if (lectures.length === 0) return { kind: NEXT_STEP_KIND.ADD_LECTURE };

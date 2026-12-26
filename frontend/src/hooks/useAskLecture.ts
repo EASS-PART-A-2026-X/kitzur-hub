@@ -62,16 +62,17 @@ export function useAskJobs(courseId: number) {
  * skips when the user leaves the page while the question is being sent.
  *
  * @param courseId Course to ask in.
+ * @param fixedLectureId The lecture whose Ask tab asks, or undefined for the course page.
  * @returns The mutation; call `mutate({ question, lecture_id })`.
  */
-export function useAskLecture(courseId: number) {
+export function useAskLecture(courseId: number, fixedLectureId?: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: AskLectureCreate): Promise<Job> =>
       request(HTTP_METHOD.POST, () =>
         api.POST("/courses/{course_id}/ask", { params: { path: { course_id: courseId } }, body }),
       ),
-    onSuccess: (_job, { question }) => clearSentAskDraft(courseId, question),
+    onSuccess: (_job, { question }) => clearSentAskDraft(courseId, fixedLectureId, question),
     onSettled: () => client.invalidateQueries({ queryKey: queryKeys.jobs.ask(courseId) }),
   });
 }

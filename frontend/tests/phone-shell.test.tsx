@@ -91,6 +91,22 @@ describe("Phone header and navigation drawer", () => {
     expect(router.state.location.pathname).toBe(ROUTES.status);
   });
 
+  it("closes only the course menu on Escape, and the drawer on the next one", async () => {
+    serveFrame({ courses: [COURSE, OTHER] });
+    renderRoute("/courses/1");
+    await userEvent.click(await screen.findByRole("button", { name: "תפריט הקורס" }));
+    const drawer = await screen.findByRole("dialog", { name: "תפריט הקורס" });
+    await userEvent.click(within(drawer).getByRole("button", { name: /החלפת קורס/ }));
+    await screen.findByRole("menu");
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(drawer).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(drawer).not.toBeInTheDocument());
+  });
+
   it.each([
     { route: "/courses/1", menu: "תפריט הקורס" },
     { route: "/", menu: "ניווט ראשי" },

@@ -72,6 +72,7 @@ const practice = {
   done: "סיימתם את התרגול",
   score: "עניתם נכון על {{correct}} מתוך {{total}}.",
   missedTitle: "שאלות שטעיתם בהן",
+  awaitingTitle: "שאלות שמחכות לסימון לפי המחוון",
   retryMissed_one: "תרגול מחדש של השאלה שטעיתם בה",
   retryMissed_two: "תרגול מחדש של שתי השאלות שטעיתם בהן",
   retryMissed_other: "תרגול מחדש של {{count}} השאלות שטעיתם בהן",

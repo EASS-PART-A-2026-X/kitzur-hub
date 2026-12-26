@@ -2,12 +2,15 @@
  * One graded exam question: collapsible summary when finished, open when rubric parts need
  * grading, live rubric ticks, and one clear action row per open question.
  */
-import { Text, UnstyledButton } from "@mantine/core";
-import { useId, useMemo, useState } from "react";
+import { Text } from "@mantine/core";
+import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ANSWER_TYPE } from "../../api/generated";
 import type { MockExamAttemptDetail, MockExamQuestion } from "../../api/types";
-import { useGradeMockExamRubric, useSaveExamPartToPractice } from "../../hooks/useMockExamAttempt";
+import {
+  useGradeMockExamRubric,
+  useSaveExamQuestionToPractice,
+} from "../../hooks/useMockExamAttempt";
 import { useNotify } from "../../hooks/useNotify";
 import {
   mergedDrafts,
@@ -16,7 +19,6 @@ import {
   submittedDrafts,
   ungradedRubricAnswers,
 } from "../../lib/examResults";
-import { formatPoints } from "../../lib/format";
 import type { PartDraft } from "../../lib/practice";
 import { dirOf } from "../../lib/text";
 import { FormulaText } from "../FormulaText";
@@ -24,6 +26,7 @@ import { PartCard } from "../practice/PartCard";
 import { ExamPartActions } from "./ExamPartActions";
 import { ExamPartStimuliToggle } from "./ExamPartStimuliToggle";
 import { ExamQuestionResultActions } from "./ExamQuestionResultActions";
+import { ExamQuestionResultHead } from "./ExamQuestionResultHead";
 import { ExamStimuliBlock } from "./ExamStimuliBlock";
 
 interface ExamQuestionResultProps {
@@ -55,8 +58,9 @@ export function ExamQuestionResult({
   const { t } = useTranslation();
   const notify = useNotify();
   const bodyId = useId();
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const grade = useGradeMockExamRubric(attempt.id, attempt.mock_exam_id, courseId);
-  const save = useSaveExamPartToPractice(courseId);
+  const practice = useSaveExamQuestionToPractice(courseId, attempt.mock_exam_id, question);
   const graded = attempt.question_results.find((q) => q.question_id === question.id);
   const results = useMemo(
     () => Object.fromEntries((graded?.part_results ?? []).map((part) => [part.part_id, part])),
@@ -67,8 +71,6 @@ export function ExamQuestionResult({
     [attempt.answers, question.id],
   );
   const [pending, setPending] = useState<PendingTick | null>(null);
-  const [savingAll, setSavingAll] = useState(false);
-  const [savedAll, setSavedAll] = useState(false);
   const drafts = useMemo(
     () => mergedDrafts(baseDrafts, results, pending),
     [baseDrafts, results, pending],
@@ -88,37 +90,23 @@ export function ExamQuestionResult({
     );
   };
 
+  /** Collapse the question, and move focus off the finish button that goes with it. */
+  const closeGraded = () => {
+    onFinishGrading();
+    toggleRef.current?.focus();
+  };
+
   /** Mark any remaining ungraded rubric parts of this question as graded (even with 0 ticks). */
   const finishGrading = () => {
     const rubric = ungradedRubricAnswers(graded, drafts);
     if (rubric.length === 0) {
-      onFinishGrading();
+      closeGraded();
       return;
     }
     grade.mutate(
       { question_id: question.id, rubric },
-      { onSuccess: onFinishGrading, onError: notify.error },
+      { onSuccess: closeGraded, onError: notify.error },
     );
-  };
-
-  /** Save this question's top-level parts to the course's practice bank in one action. */
-  const saveQuestion = async () => {
-    if (savingAll || savedAll) return;
-    setSavingAll(true);
-    try {
-      for (const part of question.parts) {
-        await save.mutateAsync({
-          examId: attempt.mock_exam_id,
-          questionId: question.id,
-          partId: part.id,
-        });
-      }
-      setSavedAll(true);
-    } catch (error) {
-      notify.error(error);
-    } finally {
-      setSavingAll(false);
-    }
   };
 
   const hasStimuli = question.shared_stimuli.length > 0 || question.stimuli.length > 0;
@@ -128,37 +116,15 @@ export function ExamQuestionResult({
       data-expanded={expanded || undefined}
       aria-label={t("exams.mock.runner.question", { n: question.position })}
     >
-      <header className="kh-result-question-head">
-        <UnstyledButton
-          type="button"
-          className="kh-result-question-toggle"
-          aria-expanded={expanded}
-          aria-controls={bodyId}
-          onClick={onToggle}
-        >
-          <Text fw={600} className="kh-figures">
-            {t("exams.mock.runner.question", { n: question.position })}
-          </Text>
-          <Text size="sm" className="kh-muted kh-truncate" dir={dirOf(question.topic)}>
-            {question.topic}
-          </Text>
-          <span className={needsGrading ? "kh-tag kh-tag-accent" : "kh-tag"}>
-            {t(
-              needsGrading
-                ? "exams.mock.results.questionNeedsGrading"
-                : "exams.mock.results.questionDone",
-            )}
-          </span>
-          {graded && (
-            <span className="kh-figures kh-result-question-score">
-              {t("exams.mock.results.questionScore", {
-                earned: formatPoints(graded.earned_points),
-                max: formatPoints(graded.max_points),
-              })}
-            </span>
-          )}
-        </UnstyledButton>
-      </header>
+      <ExamQuestionResultHead
+        question={question}
+        graded={graded}
+        expanded={expanded}
+        needsGrading={needsGrading}
+        bodyId={bodyId}
+        toggleRef={toggleRef}
+        onToggle={onToggle}
+      />
       {expanded && (
         <div id={bodyId} className="kh-result-question-body">
           <Text fw={500} className="kh-pre-wrap" dir={dirOf(question.prompt)}>
@@ -184,10 +150,10 @@ export function ExamQuestionResult({
             courseId={courseId}
             needsGrading={needsGrading}
             grading={grade.isPending}
-            saving={savingAll}
-            saved={savedAll}
+            saving={practice.saving}
+            saved={practice.saved}
             onFinishGrading={finishGrading}
-            onSaveQuestion={saveQuestion}
+            onSaveQuestion={practice.save}
           />
         </div>
       )}

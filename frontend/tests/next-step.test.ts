@@ -115,12 +115,12 @@ describe("pickNextStep outside exam week", () => {
 
   it("ignores a done task due tomorrow", () => {
     const step = pickNextStep([task(1, "2026-12-11T09:00:00", "done")], [SEEN], SEEN_IDS, NOW);
-    expect(step.kind).toBe("practice");
+    expect(step?.kind).toBe("practice");
   });
 
   it("ignores a task without a due date", () => {
     const step = pickNextStep([task(1, null)], [SEEN], SEEN_IDS, NOW);
-    expect(step.kind).toBe("practice");
+    expect(step?.kind).toBe("practice");
   });
 
   it("chooses the newest unopened lecture when no task is due within three days", () => {
@@ -166,16 +166,33 @@ describe("pickNextStep outside exam week", () => {
   });
 
   it("suggests mock exams once the template is confirmed", () => {
-    expect(pickNextStep([], [], NONE, NOW, { examState: CONFIRMED })).toEqual({
-      kind: "mockExam",
+    const context = { examState: CONFIRMED, mockExams: [] };
+    expect(pickNextStep([], [], NONE, NOW, context)).toEqual({ kind: "mockExam" });
+  });
+
+  it("waits for the mock exams, and skips them when they failed to load", () => {
+    const loaded = { examState: false, radar: false, mockExams: false };
+    /** The step with every lecture opened. @param context The loaded context. */
+    const pick = (context: Parameters<typeof pickNextStep>[4]) =>
+      pickNextStep([], [SEEN], SEEN_IDS, NOW, context);
+    const confirmed = { examState: CONFIRMED };
+    expect(pick({ ...confirmed, pending: { ...loaded, mockExams: true } })).toBeNull();
+    expect(pick({ ...confirmed, pending: loaded })).toEqual({ kind: "practice" });
+  });
+
+  it("moves on to practice once a mock exam was submitted", () => {
+    const step = pickNextStep([], [SEEN], SEEN_IDS, NOW, {
+      examState: CONFIRMED,
+      mockExams: [mockExam(10, false), mockExam(11, true)],
     });
+    expect(step).toEqual({ kind: "practice" });
   });
 
   it("keeps an urgent task ahead of a confirmed template", () => {
     const step = pickNextStep([task(1, "2026-12-11T09:00:00")], [], NONE, NOW, {
       examState: CONFIRMED,
     });
-    expect(step.kind).toBe("task");
+    expect(step?.kind).toBe("task");
   });
 
   it("uses the regular rules when the exam is 8 days away or already passed", () => {
@@ -270,5 +287,48 @@ describe("pickNextStep when the exam is 0 to 7 days away", () => {
   it("keeps the add-first-lecture step during exam week when a course has no lectures or template", () => {
     const step = pickNextStep([], [], NONE, NOW, { examDate: EXAM_IN_5_DAYS });
     expect(step).toEqual({ kind: "addLecture" });
+  });
+
+  describe("while its data loads", () => {
+    const LOADED = { examState: false, radar: false, mockExams: false };
+    const context = { examDate: EXAM_IN_5_DAYS, examState: CONFIRMED };
+
+    it("suggests nothing yet while the radar or the mock exams are loading", () => {
+      const waitsForRadar = { ...context, mockExams: [], pending: { ...LOADED, radar: true } };
+      expect(pickNextStep([], [SEEN], NONE, NOW, waitsForRadar)).toBeNull();
+      const waitsForExams = {
+        ...context,
+        radar: radarWith([]),
+        pending: { ...LOADED, mockExams: true },
+      };
+      expect(pickNextStep([], [SEEN], NONE, NOW, waitsForExams)).toBeNull();
+      const waitsForTemplate = {
+        examDate: EXAM_IN_5_DAYS,
+        radar: radarWith([]),
+        mockExams: [],
+        pending: { ...LOADED, examState: true },
+      };
+      expect(pickNextStep([], [SEEN], NONE, NOW, waitsForTemplate)).toBeNull();
+    });
+
+    it("does not wait when what is loading cannot change the step", () => {
+      const pending = { examState: true, radar: true, mockExams: true };
+      const urgent = pickNextStep([task(1, "2026-12-11T18:00:00")], [SEEN], NONE, NOW, {
+        ...context,
+        pending,
+      });
+      expect(urgent).toMatchObject({ kind: "task", task: { id: 1 } });
+      const hinted = pickNextStep([], [SEEN], NONE, NOW, {
+        ...context,
+        radar: radarWith([SEEN.id]),
+        pending: { ...pending, radar: false },
+      });
+      expect(hinted).toMatchObject({ kind: "lecture", lecture: { id: SEEN.id } });
+    });
+
+    it("falls back to practice, not a mock exam, when the mock exams failed to load", () => {
+      const step = pickNextStep([], [SEEN], NONE, NOW, { ...context, pending: LOADED });
+      expect(step).toEqual({ kind: "practice", examWeek: true });
+    });
   });
 });

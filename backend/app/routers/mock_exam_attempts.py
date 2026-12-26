@@ -88,13 +88,13 @@ def start_attempt(exam_id: ItemId, session: SessionDep, clock: ClockDep) -> Mock
 )
 def list_attempts(exam_id: ItemId, session: SessionDep) -> list[MockExamAttemptSummary]:
     """List a mock exam's attempts newest first."""
-    get_or_404(session, MockExam, exam_id)
+    public = read_exam(session, exam_id)[1]
     attempts = session.exec(
         select(MockExamAttempt)
         .where(MockExamAttempt.mock_exam_id == exam_id)
         .order_by(col(MockExamAttempt.started_at).desc(), col(MockExamAttempt.id).desc())
     ).all()
-    return [attempt_summary(attempt) for attempt in attempts]
+    return [attempt_summary(attempt, public) for attempt in attempts]
 
 
 @router.get(

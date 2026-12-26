@@ -105,18 +105,29 @@
   color: var(--kh-muted);
 }
 
-/* Touch and phone screens: 44px track/topic height and 44px hint marks, proportional topic widths. */
+/* Touch and phone screens: topics keep their proportional widths and a 44px height. A 44px mark
+   would cover a short topic, so marks move to their own 44px strip under the topics. */
 @media (pointer: coarse), (max-width: 52.5em) {
   .kh-lbar-track {
     block-size: var(--kh-touch-min);
   }
 
+  .kh-lbar-track:has(.kh-lbar-topic):has(.kh-lbar-mark) {
+    block-size: calc(2 * var(--kh-touch-min));
+  }
+
+  .kh-lbar-rail {
+    inset-block-start: calc(var(--kh-touch-min) / 2);
+  }
+
   .kh-lbar-track .kh-lbar-topic {
-    min-inline-size: 0;
-    min-block-size: var(--kh-touch-min);
+    inset-block-end: auto;
+    block-size: var(--kh-touch-min);
   }
 
   .kh-lbar-track .kh-lbar-mark {
+    inset-block-start: auto;
+    align-items: flex-start;
     inline-size: var(--kh-touch-min);
     min-inline-size: var(--kh-touch-min);
     min-block-size: var(--kh-touch-min);

@@ -5,7 +5,7 @@
 import { ANSWER_TYPE } from "../../api/generated";
 import type { AttemptResult, PartGrounding, PracticePart, PracticeQuestion } from "../../api/types";
 import { CHOICE_PART_ATTR } from "../../config/practice";
-import { leafParts } from "../../lib/practice";
+import { EMPTY_DRAFT, leafParts, type PartDraft } from "../../lib/practice";
 
 /**
  * All choice leaf parts of a question that have at least one option.
@@ -20,27 +20,19 @@ function choiceLeafParts(question: PracticeQuestion): PracticePart[] {
 }
 
 /**
- * How many options the number keys can pick from: those of the longest choice part.
- *
- * @param question The current practice question.
- * @returns The option count, or 0 when the question has no choice part.
- */
-export function longestOptionCount(question: PracticeQuestion): number {
-  return Math.max(0, ...choiceLeafParts(question).map((part) => part.options?.length ?? 0));
-}
-
-/**
  * Resolve the choice part targeted by the number keys: prefers the choice group holding focus
- * (so multi-part cards pick inside the active part) and falls back to the question's single
- * choice part when focus is elsewhere.
+ * (so multi-part cards pick inside the active part). When focus is elsewhere it is the question's
+ * single choice part, or the first of several that has no pick yet.
  *
  * @param question The current practice question.
  * @param activeElement The currently focused DOM element, if any.
- * @returns The targeted choice part, or null when ambiguous or absent.
+ * @param drafts What the student entered, by part id.
+ * @returns The targeted choice part, or null when there is none.
  */
 export function activeChoicePart(
   question: PracticeQuestion,
   activeElement: Element | null,
+  drafts: Record<string, PartDraft>,
 ): PracticePart | null {
   const parts = choiceLeafParts(question);
   if (parts.length === 0) return null;
@@ -49,7 +41,48 @@ export function activeChoicePart(
     const match = parts.find((part) => part.id === focusedId);
     if (match) return match;
   }
-  return parts.length === 1 ? parts[0] : null;
+  if (parts.length === 1) return parts[0];
+  return parts.find((part) => (drafts[part.id] ?? EMPTY_DRAFT).chosen === null) ?? null;
+}
+
+/**
+ * Whether a checked question still waits for the student's own rubric grading: with every unsaved
+ * rubric counted in full, all the parts that count would be correct. A question that lost points on
+ * another part that counts is a mistake whatever the rubric says.
+ *
+ * Developer note: "choose k" counts the parts that earned most, so ticking a rubric can push out a
+ * wrong part that counts only because nothing is ticked yet.
+ *
+ * @param question The practice question.
+ * @param result The graded attempt, if any.
+ * @returns True when only unsaved rubric ticks keep the question from being decided.
+ */
+export function awaitsSelfGrading(
+  question: PracticeQuestion,
+  result: AttemptResult | undefined,
+): boolean {
+  if (!result || result.correct) return false;
+  const byPart = new Map(result.part_results.map((item) => [item.part_id, item]));
+  const waiting = new Set(
+    result.part_results
+      .filter((item) => item.answer_type === ANSWER_TYPE.RUBRIC && !item.answered)
+      .map((item) => item.part_id),
+  );
+  /** Points a part ends with when its waiting rubrics earn everything. @param part The part. */
+  const bestPoints = (part: PracticePart) =>
+    leafParts([part]).reduce((sum, leaf) => {
+      const item = byPart.get(leaf.id);
+      return sum + ((waiting.has(leaf.id) ? item?.points : item?.earned) ?? 0);
+    }, 0);
+  const counted = leafParts(
+    [...question.parts]
+      .sort((a, b) => bestPoints(b) - bestPoints(a))
+      .slice(0, question.choose_k ?? question.parts.length),
+  );
+  return (
+    counted.some((leaf) => waiting.has(leaf.id)) &&
+    counted.every((leaf) => waiting.has(leaf.id) || byPart.get(leaf.id)?.correct)
+  );
 }
 
 /**

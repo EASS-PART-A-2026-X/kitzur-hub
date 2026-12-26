@@ -9,7 +9,7 @@ import {
   CONTENT_EDITABLE_SELECTOR,
   ENTER_OWNER_SELECTOR,
   NON_TEXT_INPUT_TYPES,
-  OPEN_DIALOG_SELECTOR,
+  OPEN_OVERLAY_SELECTOR,
   OPTION_KEY,
   PRACTICE_ANSWER_SELECTOR,
   PRACTICE_OPTION_SELECTOR,
@@ -116,7 +116,7 @@ function optionIndexForKey(key: string): number {
 
 /**
  * Bind window keydown shortcuts for practice questions, supporting mixed mouse and keyboard flow
- * while respecting text inputs, dialogs, modifiers, and focused buttons or links.
+ * while respecting text inputs, dialogs, menus, modifiers, and focused buttons or links.
  *
  * @param handlers Current question state and action handlers.
  */
@@ -134,7 +134,7 @@ export function usePracticeKeys({ active, canPick, onPick, onEnter }: PracticeKe
       if (event.defaultPrevented || event.isComposing || event.repeat) return;
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       if (isTextEntryTarget(event.target) && !isAnswerEnter(event)) return;
-      if (document.querySelector(OPEN_DIALOG_SELECTOR) !== null) return;
+      if (document.querySelector(OPEN_OVERLAY_SELECTOR) !== null) return;
 
       const optionIndex = optionIndexForKey(event.key);
       if (optionIndex >= 0) {

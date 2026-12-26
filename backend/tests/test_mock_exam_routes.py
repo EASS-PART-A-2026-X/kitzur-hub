@@ -212,6 +212,27 @@ def test_a_choose_k_question_at_full_marks_is_fully_graded(
     assert submit(client, attempt["id"], {q2: [FINAL_RIGHT]}).json()["fully_graded"] is True
 
 
+def test_a_skipped_rubric_part_that_cannot_win_leaves_the_score_final(
+    client: TestClient, course_id: int
+) -> None:
+    """Under "choose 1", ticks worth 1 point cannot beat the 2 points already counted."""
+    exam_id, q1, q2 = store_exam(client, course_id)
+    with Session(engine_of(client)) as session:
+        first, second = session.get_one(MockExamQuestion, q1), session.get_one(MockExamQuestion, q2)
+        item = first.parts[2].rubric[0].model_copy(update={"points": 1.0})
+        proof = first.parts[2].model_copy(update={"points": 1.0, "rubric": [item]})
+        first.parts, second.parts = first.parts[:2], [second.parts[0], proof]
+        session.add_all([first, second])
+        session.commit()
+    attempt = start(client, exam_id)
+
+    half = submit(client, attempt["id"], {q2: [{**FINAL_RIGHT, "part_id": "d1"}]}).json()
+
+    assert (half["question_results"][1]["earned_points"], half["fully_graded"]) == (2, True)
+    [listed] = client.get(f"/mock-exams/{exam_id}/attempts").json()
+    assert listed["fully_graded"] is True
+
+
 def test_save_part_copies_it_with_shared_stimulus_and_grounding(
     client: TestClient, course_id: int, exam: tuple[int, int, int]
 ) -> None:

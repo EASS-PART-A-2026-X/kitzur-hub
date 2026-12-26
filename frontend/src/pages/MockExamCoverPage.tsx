@@ -4,7 +4,7 @@
  */
 import { Navigate, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/errors";
-import type { MockExamPublic } from "../api/types";
+import type { MockExamPublic, MockExamSummary } from "../api/types";
 import { ExamCover } from "../components/exams/ExamCover";
 import { QueryState } from "../components/QueryState";
 import { API_ERROR_KIND, ROUTES, SKELETON_ROWS } from "../config/constants";
@@ -28,7 +28,8 @@ export function MockExamCoverPage() {
 
 /**
  * Load the mock exam, redirect directly to an active attempt if one exists, and start a fresh
- * attempt only when the student clicks the cover's start button.
+ * attempt only when the student clicks the cover's start button. The button waits for the exam
+ * list, since only the list tells whether an attempt is already running.
  *
  * @param props The mock exam id from the URL.
  * @returns The cover, redirect, or not-found page.
@@ -41,11 +42,6 @@ function LoadedCover({ examId }: { examId: number }) {
   const exams = useMockExams(course.id);
   const start = useStartMockExam(course.id);
   usePageTitle(exam.data?.title ?? null, course.name);
-  const activeAttemptId = exams.data?.find((item) => item.id === examId)?.active_attempt_id ?? null;
-
-  if (activeAttemptId !== null) {
-    return <Navigate to={ROUTES.mockExamAttempt(course.id, examId, activeAttemptId)} replace />;
-  }
 
   if (exam.error instanceof ApiError && exam.error.kind === API_ERROR_KIND.NOT_FOUND) {
     return <NotFoundPage />;
@@ -69,10 +65,23 @@ function LoadedCover({ examId }: { examId: number }) {
     );
   };
 
-  return (
-    <div className="kh-page">
+  /** Open the attempt in progress, or load the cover when the list shows there is none. */
+  const renderEntry = (list: MockExamSummary[]) => {
+    const active = list.find((item) => item.id === examId)?.active_attempt_id ?? null;
+    if (active !== null) {
+      return <Navigate to={ROUTES.mockExamAttempt(course.id, examId, active)} replace />;
+    }
+    return (
       <QueryState query={exam} skeletonRows={SKELETON_ROWS.DETAIL}>
         {renderCover}
+      </QueryState>
+    );
+  };
+
+  return (
+    <div className="kh-page">
+      <QueryState query={exams} skeletonRows={SKELETON_ROWS.DETAIL}>
+        {renderEntry}
       </QueryState>
     </div>
   );

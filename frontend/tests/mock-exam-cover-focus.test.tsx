@@ -8,6 +8,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
+import he from "../src/i18n/locales/he";
 import {
   EXAM_Q1,
   EXAM_Q2,
@@ -20,6 +21,7 @@ import { serveMockExamAttempt, serveMockExamHub } from "./msw/mockExams";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 
+const START = he.exams.mock.cover.startAction;
 const ATTEMPT_ROUTE = "/courses/1/exams/50/attempts/90";
 
 afterEach(() => window.localStorage.clear());
@@ -56,6 +58,55 @@ describe("Exam cover page and focus mode", () => {
     expect(await screen.findByRole("timer", { name: "זמן שנותר" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/courses/1/exams/51/attempts/91");
     expect(calls.starts).toEqual([]);
+  });
+
+  it("offers no start before the exam list tells whether an attempt is running", async () => {
+    const calls = serveMockExamHub([{ ...PARTIAL_EXAM_SUMMARY }]);
+    let reads = 0;
+    server.use(
+      http.get(apiUrl("/courses/1/mock-exams"), () => {
+        reads += 1;
+        if (reads === 1) return HttpResponse.json({ detail: "busy" }, { status: 429 });
+        return HttpResponse.json([PARTIAL_EXAM_SUMMARY]);
+      }),
+      http.get(apiUrl("/mock-exam-attempts/91"), () =>
+        HttpResponse.json(inProgressAttempt({ id: 91, mock_exam_id: 51 })),
+      ),
+    );
+    renderRoute("/courses/1/exams/51");
+
+    const retry = await screen.findByRole("button", { name: he.common.retry });
+    expect(screen.queryByRole("button", { name: START })).toBeNull();
+    await userEvent.click(retry);
+    expect(await screen.findByRole("timer", { name: "זמן שנותר" })).toBeInTheDocument();
+    expect(calls.starts).toEqual([]);
+  });
+
+  it("waits for a slow exam list before showing the cover", async () => {
+    serveMockExamHub([{ ...MOCK_EXAM_SUMMARY }]);
+    const list: { send: () => void } = { send: () => undefined };
+    const held = new Promise<void>((resolve) => {
+      list.send = resolve;
+    });
+    let examRead = false;
+    server.use(
+      http.get(apiUrl("/courses/1/mock-exams"), async () => {
+        await held;
+        return HttpResponse.json([MOCK_EXAM_SUMMARY]);
+      }),
+      http.get(apiUrl("/mock-exams/50"), () => {
+        examRead = true;
+        return HttpResponse.json(MOCK_EXAM_PUBLIC);
+      }),
+    );
+    renderRoute("/courses/1/exams/50");
+
+    await waitFor(() => expect(examRead).toBe(true));
+    // The page title follows the loaded exam, so the cover had everything but the list.
+    await waitFor(() => expect(document.title).toContain(MOCK_EXAM_PUBLIC.title));
+    expect(screen.queryByRole("button", { name: START })).toBeNull();
+    list.send();
+    expect(await screen.findByRole("button", { name: START })).toBeEnabled();
   });
 
   it("hides the course sidebar in focus mode and restores it on results", async () => {
