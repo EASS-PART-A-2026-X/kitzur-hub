@@ -15,10 +15,6 @@
   margin: 0;
 }
 
-.kh-muted {
-  color: var(--kh-muted);
-}
-
 .kh-small {
   font-size: var(--kh-font-14);
 }

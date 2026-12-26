@@ -166,6 +166,13 @@
   align-items: start;
 }
 
+/* The sticky phone bar covers the top of the page, so a jump to a topic stops below it. */
+@media (max-width: 52.5em) {
+  .kh-sum-card {
+    scroll-margin-block-start: calc(var(--kh-phone-bar-height) + var(--kh-space-24));
+  }
+}
+
 @media (max-width: 34rem) {
   .kh-sum {
     padding: var(--kh-space-16);

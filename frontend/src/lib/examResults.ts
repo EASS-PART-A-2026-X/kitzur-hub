@@ -12,7 +12,7 @@ import type {
   RubricAnswer,
   Stimulus,
 } from "../api/types";
-import { EXAM_POINTS_ROUND_FACTOR, STUDY_NEXT_MAX_GAPS } from "../config/exams";
+import { EXAM_POINTS_ROUND_FACTOR, POINTS_TOLERANCE, STUDY_NEXT_MAX_GAPS } from "../config/exams";
 import { EMPTY_DRAFT, leafParts, type PartDraft } from "./practice";
 
 /** One optimistic rubric toggle waiting on the server's regraded attempt. */
@@ -33,8 +33,6 @@ interface UngradedSummary {
 interface StudyGap {
   topic: string;
   lostPoints: number;
-  earnedPoints: number;
-  maxPoints: number;
   /** Best available lecture moment for this topic, if grounded. */
   grounding: PartGrounding | null;
 }
@@ -50,21 +48,19 @@ function roundPoints(value: number): number {
 }
 
 /**
- * Tell whether a graded question still has at least one rubric part awaiting self-grading.
+ * Tell whether self-grading can still change a question's points.
  *
  * @param result One question's grade result, if present.
- * @returns True when any rubric part has not been graded yet.
+ * @returns True when an ungraded rubric part can still add points.
  */
 export function questionNeedsGrading(result: QuestionGradeResult | undefined): boolean {
-  if (!result) return false;
-  return result.part_results.some(
-    (part) => part.answer_type === ANSWER_TYPE.RUBRIC && !part.answered,
-  );
+  return result !== undefined && questionUngraded(result).count > 0;
 }
 
 /**
  * Count ungraded rubric parts and open points for one question, capped by its remaining
- * headroom (`max_points - earned_points`) so choose-k rubric parts never over-count.
+ * headroom (`max_points - earned_points`) so choose-k rubric parts never over-count. A question
+ * already at full marks has nothing left to grade.
  *
  * @param question One graded question result.
  * @returns Count and open points for that question.
@@ -73,9 +69,9 @@ function questionUngraded(question: QuestionGradeResult): UngradedSummary {
   const ungraded = question.part_results.filter(
     (part) => part.answer_type === ANSWER_TYPE.RUBRIC && !part.answered,
   );
-  if (ungraded.length === 0) return { count: 0, openPoints: 0 };
+  const headroom = question.max_points - question.earned_points;
+  if (ungraded.length === 0 || headroom < POINTS_TOLERANCE) return { count: 0, openPoints: 0 };
   const rawOpen = ungraded.reduce((sum, part) => sum + part.points, 0);
-  const headroom = Math.max(0, question.max_points - question.earned_points);
   return { count: ungraded.length, openPoints: Math.min(rawOpen, headroom) };
 }
 
@@ -182,8 +178,6 @@ export function studyNextGaps(
       return {
         topic: score.topic,
         lostPoints: roundPoints(Math.max(0, score.max_points - score.earned_points - openPoints)),
-        earnedPoints: score.earned_points,
-        maxPoints: score.max_points,
         grounding: topicGrounding(attempt, score.topic),
       };
     })

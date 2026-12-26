@@ -55,7 +55,7 @@ describe("Reused ids", () => {
   it("opens a new exam attempt empty when it reuses a deleted attempt's id", async () => {
     serveMockExamAttempt(inProgressAttempt());
     const old = renderRoute(ATTEMPT_ROUTE);
-    const box = await screen.findByRole("textbox", { name: "התשובה שלך" });
+    const box = await screen.findByRole("textbox", { name: "התשובה שלכם" });
     fireEvent.change(box, { target: { value: "old-answer" } });
     expect(window.localStorage.getItem(examDraftKey(90))).toContain("old-answer");
     old.unmount();
@@ -69,14 +69,14 @@ describe("Reused ids", () => {
     renderRoute(ATTEMPT_ROUTE);
 
     await screen.findByRole("heading", { name: "מבחן חדש" });
-    expect(screen.getByRole("textbox", { name: "התשובה שלך" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "התשובה שלכם" })).toHaveValue("");
   });
 
   it("starts empty when a background read replaces the open attempt with a new one", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     serveMockExamAttempt(inProgressAttempt());
     renderRoute(ATTEMPT_ROUTE);
-    const box = await screen.findByRole("textbox", { name: "התשובה שלך" });
+    const box = await screen.findByRole("textbox", { name: "התשובה שלכם" });
     fireEvent.change(box, { target: { value: "old-answer" } });
 
     serveMockExamAttempt(inProgressAttempt({ started_at: "2026-12-20T09:00:00Z" }));
@@ -84,7 +84,7 @@ describe("Reused ids", () => {
     window.dispatchEvent(new Event("visibilitychange"));
 
     await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "התשובה שלך" })).toHaveValue(""),
+      expect(screen.getByRole("textbox", { name: "התשובה שלכם" })).toHaveValue(""),
     );
   });
 

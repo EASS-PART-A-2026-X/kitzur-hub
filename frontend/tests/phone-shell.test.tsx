@@ -28,7 +28,7 @@ describe("Phone header and navigation drawer", () => {
     expect(menuButton).toHaveAttribute("aria-expanded", "true");
 
     const dialog = await screen.findByRole("dialog", { name: "תפריט הקורס" });
-    expect(within(dialog).getByRole("button", { name: "החלפת קורס" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /החלפת קורס/ })).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: "ראשי" })).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: "הרצאות" })).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: "יש לי שאלה" })).toBeInTheDocument();
@@ -71,7 +71,7 @@ describe("Phone header and navigation drawer", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "ניווט ראשי" });
     expect(within(dialog).getByRole("link", { name: "הקורסים שלי" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "החלפת קורס" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /החלפת קורס/ })).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: "ייבוא מ-Zoom" })).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: "מצב המערכת" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "מצב כהה" })).toBeInTheDocument();
@@ -90,4 +90,27 @@ describe("Phone header and navigation drawer", () => {
     await userEvent.click(within(secondOpen).getByRole("link", { name: "מצב המערכת" }));
     expect(router.state.location.pathname).toBe(ROUTES.status);
   });
+
+  it.each([
+    { route: "/courses/1", menu: "תפריט הקורס" },
+    { route: "/", menu: "ניווט ראשי" },
+  ])(
+    "asks before dropping a new course typed over the drawer of $route",
+    async ({ route, menu }) => {
+      serveFrame({ courses: [COURSE, OTHER] });
+      renderRoute(route);
+      await userEvent.click(await screen.findByRole("button", { name: menu }));
+      const drawer = await screen.findByRole("dialog", { name: menu });
+      await userEvent.click(within(drawer).getByRole("button", { name: /החלפת קורס/ }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: "קורס חדש" }));
+      const form = await screen.findByRole("dialog", { name: "קורס חדש" });
+      await userEvent.type(within(form).getByLabelText(/שם הקורס/), "לוגיקה");
+
+      await userEvent.keyboard("{Escape}");
+      const question = await screen.findByRole("dialog", { name: "לסגור בלי לשמור?" });
+      await userEvent.click(within(question).getByRole("button", { name: "המשך עריכה" }));
+      expect(within(form).getByLabelText(/שם הקורס/)).toHaveValue("לוגיקה");
+      expect(drawer).toBeInTheDocument();
+    },
+  );
 });

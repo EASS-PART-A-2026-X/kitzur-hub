@@ -40,7 +40,7 @@ const status = {
     queued: "בתור",
     running: "רצים",
     oldestWait: "ההמתנה הארוכה",
-    seconds: "{{count}} שנ׳",
+    seconds: "שנ׳",
   },
   timeline: {
     title: "ציר ההתאוששות",

@@ -6,7 +6,7 @@ import { Text, TextInput } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { FINAL_FORMAT } from "../../api/generated";
 import type { FinalFormat, PartResult } from "../../api/types";
-import { ANSWER_PAIR_SEPARATOR, TEXT_DIR } from "../../config/practice";
+import { ANSWER_PAIR_SEPARATOR, ARIA_ATTR, TEXT_DIR } from "../../config/practice";
 import { formatFinalKey } from "../../lib/practice";
 import { dirOf } from "../../lib/text";
 
@@ -89,6 +89,7 @@ export function FinalInput({ format, value, result, error, disabled, onChange }:
       onChange={(event) => onChange(event.currentTarget.value)}
       disabled={disabled}
       dir="auto"
+      data-practice-answer={ARIA_ATTR.TRUE}
       classNames={{ input: "kh-final-input" }}
       error={error ?? undefined}
     />

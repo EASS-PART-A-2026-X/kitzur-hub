@@ -95,8 +95,6 @@ const exams = {
     partCount_two: "שני סעיפים",
     partCount_other: "{{count}} סעיפים",
     chooseKSummary: "בחירה {{k}} מתוך {{n}}",
-    openQuestion: "פתיחת שאלה {{n}} לעריכה",
-    closeQuestion: "סגירת שאלה {{n}}",
     issueBadge_one: "בעיה אחת",
     issueBadge_two: "2 בעיות",
     issueBadge_other: "{{count}} בעיות",

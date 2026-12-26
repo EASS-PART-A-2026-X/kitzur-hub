@@ -17,6 +17,7 @@ import { useGeneratePractice } from "../hooks/useGeneratePractice";
 import { useLectures } from "../hooks/useLectures";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { type PracticeOptions, usePracticeSession, usePracticeSummary } from "../hooks/usePractice";
+import { EMPTY_BUILDER_FORM } from "../lib/practice";
 
 /**
  * Read a lecture id from the URL (`?lectureId=5`, from "practice this lecture").
@@ -53,11 +54,13 @@ export function PracticePage() {
   });
   const [round, setRound] = useState<number | null>(null);
   const [browsing, setBrowsing] = useState(false);
+  const [form, setForm] = useState(EMPTY_BUILDER_FORM);
   const session = usePracticeSession(course.id, options, round);
   const gen = useGeneratePractice({
     courseId: course.id,
     lectureId: null,
     onGenerated: ({ input, result }) => {
+      setForm(EMPTY_BUILDER_FORM);
       // A session opened meanwhile (from a lecture's link) is not replaced.
       if (round !== null) return;
       setOptions({
@@ -121,11 +124,14 @@ export function PracticePage() {
                 options={options}
                 onChange={setOptions}
                 onStart={() => setRound((current) => nextRoundId(current))}
+                onCreateNew={() => setBrowsing(false)}
                 lectures={items}
                 summary={summary.data}
               />
             ) : (
               <ExerciseBuilder
+                form={form}
+                onFormChange={setForm}
                 lectures={items}
                 hasExisting={hasExisting}
                 summary={summary.data}

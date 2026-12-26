@@ -108,7 +108,8 @@ describe("Status page", () => {
     const queue = await tile(LABEL.jobs);
     expect(await within(queue).findByText(LABEL.degraded)).toBeInTheDocument();
     expect(within(queue).getByText("20/20")).toBeInTheDocument();
-    expect(within(queue).getByText("12 שנ׳")).toBeInTheDocument();
+    expect(queue).toHaveTextContent("12 שנ׳");
+    expect(within(queue).getByText("12")).toHaveClass("kh-num");
     expect(await screen.findByText("התור מלא")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("המערכת עמוסה");
   });

@@ -82,7 +82,11 @@ test("a lecture practice card shows its origin and links back after checking", a
   await expect(rewatch).toHaveText(/^▶ \d{2}:\d{2}$/);
   await expectNoPhoneOverflow(page);
 
+  // The lecture opens in a new tab, so the round stays open here.
+  const opened = page.waitForEvent("popup");
   await rewatch.click();
-  await expect(page).toHaveURL(/\/courses\/\d+\/lectures\/\d+\?seg=\d+$/);
-  await expect(page.locator("[data-highlighted]")).toBeVisible();
+  const lecture = await opened;
+  await expect(lecture).toHaveURL(/\/courses\/\d+\/lectures\/\d+\?seg=\d+$/);
+  await expect(lecture.locator("[data-highlighted]")).toBeVisible();
+  await expect(card).toBeVisible();
 });

@@ -53,9 +53,7 @@ export function CourseBreadcrumb({ course }: { course: Course }) {
       </Link>
       {label && (
         <>
-          <span className="kh-breadcrumb-sep" aria-hidden>
-            /
-          </span>
+          <span aria-hidden>/</span>
           <span className="kh-breadcrumb-current" aria-current="page">
             {label}
           </span>

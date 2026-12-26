@@ -301,14 +301,20 @@ export const JOB_EVENT_TYPE = {
 } as const;
 
 export const FieldLimits = {
-  AskLectureCreate: { question: 500 },
+  AskLectureCreate: { question: 500, lecture_id: 9223372036854776000 },
   CourseCreate: { name: 80, code: 20, semester: 20 },
   CourseUpdate: { name: 80, code: 20, semester: 20 },
   GeneralAnswerCreate: { question: 500 },
-  GeneratePracticeCreate: { count: 20 },
+  GeneratePracticeCreate: { lecture_id: 9223372036854776000, count: 20 },
   LectureUpdate: { title: 200 },
   MaterialUpdate: { filename: 200, exam_year: 2100 },
-  QuestionCreate: { prompt: 500, topic: 80, source_quote: 300 },
+  QuestionCreate: {
+    prompt: 500,
+    lecture_id: 9223372036854776000,
+    topic: 80,
+    shared_stimulus_from_id: 9223372036854776000,
+    source_quote: 300,
+  },
   TaskCreate: { title: 200, weight_pct: 100 },
   TaskUpdate: { title: 200, weight_pct: 100 },
 } as const;

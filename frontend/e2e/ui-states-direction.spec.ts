@@ -29,7 +29,7 @@ test("a sequence answer key reads left to right in the order it is typed", async
   await page.goto(`/courses/${id}/practice`);
   await page.getByRole("button", { name: "תרגול שאלות קיימות" }).click();
   await page.getByRole("button", { name: "התחלת תרגול" }).click();
-  await page.getByRole("textbox", { name: "התשובה שלך" }).fill("0→-1→3→2");
+  await page.getByRole("textbox", { name: "התשובה שלכם" }).fill("0→-1→3→2");
   await page.getByRole("button", { name: "בדיקה", exact: true }).click();
   const key = page.getByText("0, -1, 2, 3", { exact: true });
   await expect(key).toBeVisible();

@@ -7,24 +7,6 @@
   gap: var(--kh-space-16);
 }
 
-.kh-la-cta,
-.kh-la-cards {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--kh-space-12) var(--kh-space-20);
-  padding: var(--kh-space-16);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
-}
-
-.kh-la-cta {
-  background: var(--kh-ground);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
-}
-
 .kh-la-block {
   display: flex;
   flex-direction: column;

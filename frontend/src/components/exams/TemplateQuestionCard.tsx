@@ -7,6 +7,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { TemplatePart, TemplateQuestion } from "../../api/types";
 import { MAX_PARTS } from "../../config/exams";
+import { formatPoints } from "../../lib/format";
 import { newQuestionPart, partIds, removePart } from "../../lib/templateEditor";
 import { templateQuestionPoints } from "../../lib/templatePoints";
 import type { TemplateIssue } from "../../lib/templateValidation";
@@ -67,9 +68,6 @@ export function TemplateQuestionCard(props: TemplateQuestionCardProps) {
           className="kh-template-question-toggle"
           aria-expanded={expanded}
           aria-controls={bodyId}
-          aria-label={t(expanded ? "exams.editor.closeQuestion" : "exams.editor.openQuestion", {
-            n: number,
-          })}
           disabled={hasIssues}
           onClick={onToggle}
         >
@@ -79,7 +77,9 @@ export function TemplateQuestionCard(props: TemplateQuestionCardProps) {
           </span>
           <span className="kh-muted kh-small">{partsSummary}</span>
           <span className="kh-muted kh-small kh-figures">
-            {t("exams.editor.questionPoints", { points: templateQuestionPoints(question) })}
+            {t("exams.editor.questionPoints", {
+              points: formatPoints(templateQuestionPoints(question)),
+            })}
           </span>
           {hasIssues && (
             <span className="kh-tag kh-error">

@@ -9,7 +9,7 @@ interface ConfirmDialogProps {
   opened: boolean;
   title: string;
   message: string;
-  /** Shows a spinner on the confirm button while the action runs. */
+  /** The action is running: the confirm button spins and the dialog stays open until it ends. */
   loading?: boolean;
   /** The cancel button's text; "cancel" when not given. */
   cancelLabel?: string;
@@ -37,11 +37,23 @@ export function ConfirmDialog({
   onClose,
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
+
+  /** Close on request, unless the action is running. */
+  const requestClose = () => {
+    if (!loading) onClose();
+  };
+
   return (
-    <Modal opened={opened} onClose={onClose} title={title} centered>
+    <Modal
+      opened={opened}
+      onClose={requestClose}
+      closeButtonProps={{ disabled: loading }}
+      title={title}
+      centered
+    >
       <Text dir={dirOf(message)}>{message}</Text>
       <Group justify="flex-end" mt="lg">
-        <Button variant="default" onClick={onClose} data-autofocus>
+        <Button variant="default" disabled={loading} onClick={requestClose} data-autofocus>
           {cancelLabel ?? t("common.cancel")}
         </Button>
         <Button

@@ -83,4 +83,8 @@
   .kh-lecture-card {
     transition: none;
   }
+
+  .kh-lecture-card:hover {
+    transform: none;
+  }
 }

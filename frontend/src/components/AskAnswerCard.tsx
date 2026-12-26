@@ -17,8 +17,8 @@ interface AskAnswerCardProps {
   courseId: number;
   /** A finished ask_lecture job. */
   job: AskJob;
-  /** Title of the lecture the question was limited to, or null for all lectures. */
-  scopeTitle: string | null;
+  /** Title of the lecture the question was limited to, when it was limited and is still known. */
+  scopeTitle?: string;
 }
 
 /**
@@ -31,6 +31,8 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
   const { t, i18n } = useTranslation();
   const question = job.input.question;
   const result = job.result;
+  const scoped = typeof job.input.lecture_id === "number";
+  const unnamedScope = scoped ? t("ask.unknownScope") : t("ask.allScope");
 
   return (
     <article className="kh-ask-card">
@@ -41,7 +43,7 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
           </Text>
           <Group gap={6}>
             <Text size="xs" c="dimmed" dir={dirOf(scopeTitle)}>
-              {scopeTitle ? t("ask.scopedTo", { title: scopeTitle }) : t("ask.allScope")}
+              {scopeTitle ? t("ask.scopedTo", { title: scopeTitle }) : unnamedScope}
             </Text>
             <Text size="xs" c="dimmed" aria-hidden="true">
               ·

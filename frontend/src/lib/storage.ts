@@ -7,6 +7,22 @@
  */
 
 /**
+ * Parse a stored JSON text without throwing.
+ *
+ * @param raw The stored text, or null when nothing is stored.
+ * @param fallback Returned when there is no text or it is malformed.
+ * @returns The parsed value, or the fallback.
+ */
+export function parseJson(raw: string | null, fallback: unknown): unknown {
+  if (raw === null) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+/**
  * Read a JSON value from localStorage.
  *
  * Returns `unknown`: storage is user-editable, so callers check the shape themselves.
@@ -17,8 +33,7 @@
  */
 export function readJson(key: string, fallback: unknown): unknown {
   try {
-    const raw = window.localStorage.getItem(key);
-    return raw === null ? fallback : JSON.parse(raw);
+    return parseJson(window.localStorage.getItem(key), fallback);
   } catch {
     return fallback;
   }
@@ -29,12 +44,15 @@ export function readJson(key: string, fallback: unknown): unknown {
  *
  * @param key Storage key.
  * @param value Any JSON-serializable value.
+ * @returns False when the value was not stored, for callers that promised to keep it.
  */
-export function writeJson(key: string, value: unknown): void {
+export function writeJson(key: string, value: unknown): boolean {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
     // Storage is optional: the app works the same without it.
+    return false;
   }
 }
 

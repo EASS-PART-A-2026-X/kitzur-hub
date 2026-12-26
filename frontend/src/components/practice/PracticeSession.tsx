@@ -8,7 +8,6 @@ import { useTranslation } from "react-i18next";
 import type { PracticeQuestion } from "../../api/types";
 import { PERCENT } from "../../config/constants";
 import { PRACTICE_OPTION_SELECTOR } from "../../config/practice";
-import { useTopOnChange } from "../../hooks/useTopOnChange";
 import { isFlashcardQuestion } from "../../lib/practice";
 import { FlashcardQuestion } from "./FlashcardQuestion";
 import { PracticeActionBar } from "./PracticeActionBar";
@@ -21,7 +20,8 @@ interface PracticeSessionProps {
   questions: PracticeQuestion[];
   onRetryMissed: (questionIds: number[]) => void;
   onRestart: () => void;
-  onExit: () => void;
+  /** Leave the round for the setup screen; omit where there is none. */
+  onExit?: () => void;
 }
 
 /**
@@ -39,7 +39,7 @@ export function PracticeSession({
 }: PracticeSessionProps) {
   const { t } = useTranslation();
   const runner = usePracticeRunner(courseId, questions);
-  const focusRef = useTopOnChange<HTMLDivElement>(runner.position);
+  const { frameRef } = runner;
 
   // Move focus off a now-disabled option after grading so Enter advances instead of sticking.
   useEffect(() => {
@@ -49,17 +49,19 @@ export function PracticeSession({
       active === document.body ||
       (active instanceof Element && active.closest(PRACTICE_OPTION_SELECTOR) !== null)
     ) {
-      focusRef.current?.focus({ preventScroll: true });
+      frameRef.current?.focus({ preventScroll: true });
     }
-  }, [runner.result, focusRef]);
+  }, [runner.result, frameRef]);
 
   if (questions.length === 0) {
     return (
       <Stack gap="xs" align="flex-start">
         <Text c="dimmed">{t("practice.noQuestions")}</Text>
-        <UnstyledButton className="kh-text-action" onClick={onExit}>
-          {t("practice.back")}
-        </UnstyledButton>
+        {onExit && (
+          <UnstyledButton className="kh-text-action" onClick={onExit}>
+            {t("practice.back")}
+          </UnstyledButton>
+        )}
       </Stack>
     );
   }
@@ -67,7 +69,7 @@ export function PracticeSession({
   const { question } = runner;
   if (!question) {
     return (
-      <div ref={focusRef} tabIndex={-1} className="kh-practice-question-frame">
+      <div ref={frameRef} tabIndex={-1} className="kh-practice-question-frame">
         <PracticeEndScreen
           courseId={courseId}
           questions={questions}
@@ -86,12 +88,14 @@ export function PracticeSession({
         <Text size="sm" c="dimmed" className="kh-figures">
           {t("practice.progress", { current: runner.position + 1, total: questions.length })}
         </Text>
-        <UnstyledButton className="kh-text-action" onClick={onExit}>
-          {t("practice.stop")}
-        </UnstyledButton>
+        {onExit && (
+          <UnstyledButton className="kh-text-action" onClick={onExit}>
+            {t("practice.stop")}
+          </UnstyledButton>
+        )}
       </Group>
       <Progress value={(runner.position / questions.length) * PERCENT} size="xs" aria-hidden />
-      <div ref={focusRef} tabIndex={-1} className="kh-practice-question-frame">
+      <div ref={frameRef} tabIndex={-1} className="kh-practice-question-frame">
         {isFlashcardQuestion(question) ? (
           <FlashcardQuestion
             key={question.id}
@@ -113,7 +117,6 @@ export function PracticeSession({
             savingTicks={runner.savingTicks}
             problem={runner.problem}
             onDraft={runner.updateDraft}
-            onEdit={runner.clearError}
           />
         )}
       </div>
@@ -124,10 +127,10 @@ export function PracticeSession({
         needsRubricSave={runner.needsRubricSave}
         savingTicks={runner.savingTicks}
         isLast={runner.position + 1 >= questions.length}
-        hasChoiceShortcuts={runner.hasChoiceShortcuts}
+        optionCount={runner.optionCount}
         onCheck={runner.submitCurrent}
         onSaveTicks={runner.saveRubricTicks}
-        onNext={runner.advance}
+        onNext={runner.next}
       />
     </Stack>
   );

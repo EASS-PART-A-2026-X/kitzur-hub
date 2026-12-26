@@ -14,28 +14,20 @@
   --kh-muted: #625f59;
   --kh-accent: #7a6000;
   --kh-error: #b53826;
-  --kh-ok: #2f7d43;
+  --kh-ok: #2b763e;
   --kh-accent-soft: rgba(122, 96, 0, 0.1);
   --kh-error-soft: rgba(181, 56, 38, 0.08);
-  --kh-ok-soft: rgba(47, 125, 67, 0.1);
-  /* Backdrop behind the loader's readout, so the figures stay readable over the wave. */
-  --kh-scrim: rgba(255, 255, 255, 0.72);
+  --kh-ok-soft: rgba(43, 118, 62, 0.1);
   /* Lecture loader wave: a deeper gold, since pale yellow vanishes on the light ground. */
   --kh-wave-front: rgba(214, 178, 24, 0.85);
   --kh-wave-back: rgba(166, 143, 43, 0.42);
-  --kh-wave-done: rgba(214, 178, 24, 0.24);
-  --kh-wave-glow: rgba(214, 178, 24, 0.2);
-  --kh-ll-sheen: rgba(255, 255, 255, 0.4);
-  --kh-ll-glow-strong: rgba(214, 178, 24, 0.38);
+  --kh-on-wave: #131416;
   /* Loader radar scope and strip, and the summary card's softer text. */
   --kh-scope-line: rgba(166, 128, 10, 0.5);
   --kh-scope-faint: rgba(166, 128, 10, 0.18);
   --kh-scope-beam: rgba(214, 178, 24, 0.55);
   --kh-strip-candidate: #b5b0a5;
   --kh-sum-soft-text: #3a3a3e;
-  /* Summary admin box: a warm paper tone that stays apart from the white topic cards. */
-  --kh-sum-admin-bg: #fbf3dc;
-  --kh-sum-admin-line: #e6d3a0;
   --kh-on-accent: #ffffff;
 }
 
@@ -53,23 +45,16 @@
   --kh-accent-soft: rgba(242, 217, 78, 0.1);
   --kh-error-soft: rgba(255, 122, 107, 0.1);
   --kh-ok-soft: rgba(143, 207, 154, 0.12);
-  --kh-scrim: rgba(19, 20, 22, 0.62);
   /* Lecture loader wave: warm gold and amber. */
   --kh-wave-front: rgba(242, 217, 78, 0.88);
   --kh-wave-back: rgba(217, 166, 46, 0.42);
-  --kh-wave-done: rgba(242, 217, 78, 0.22);
-  --kh-wave-glow: rgba(242, 217, 78, 0.18);
-  --kh-ll-sheen: rgba(255, 244, 196, 0.16);
-  --kh-ll-glow-strong: rgba(242, 217, 78, 0.38);
+  --kh-on-wave: #131416;
   /* Loader radar scope and strip, and the summary card's softer text. */
   --kh-scope-line: rgba(242, 217, 78, 0.45);
   --kh-scope-faint: rgba(242, 217, 78, 0.18);
   --kh-scope-beam: rgba(242, 217, 78, 0.55);
   --kh-strip-candidate: #5b5a52;
   --kh-sum-soft-text: #d9d4cb;
-  /* Summary admin box: a warm paper tone that stays apart from the white topic cards. */
-  --kh-sum-admin-bg: #2a2414;
-  --kh-sum-admin-line: #4d3f1c;
   --kh-on-accent: #131416;
 }
 
@@ -120,10 +105,6 @@
   /* Wide screens: the content panel stops growing here, and prose stops at a readable line length. */
   --kh-page-max: 1100px;
   --kh-measure: 70ch;
-  --kh-cal-rail-width: 300px;
-  --kh-badge-min: 20px;
-  --kh-stat-min: 150px;
-  --kh-tool-min: 140px;
   --kh-course-button-min: 56px;
   --kh-time-column: 70px;
 
@@ -144,8 +125,6 @@
   --kh-string-cell: 28px;
 
   /* Lecture analysis liquid-wave loader sizes (its colours sit in the scheme blocks above). */
-  --kh-step-dot: 10px;
-  --kh-loader-radius: 10px;
   --kh-loader-font: 13px;
   /* Lecture analysis loader lanes (stage 3.10d). */
   --kh-lane-icon: 64px;
@@ -171,9 +150,7 @@
   --kh-ll-pulse: 2.4s;
   --kh-ll-pulse-low: 0.55;
   /* Summary topic cards. */
-  --kh-sum-key: 96px;
   --kh-sum-term: 160px;
-  --kh-sum-num: 26px;
 
   /* Flashcard practice UI: elevated card surface and option letter badge. */
   --kh-flashcard-max: 720px;
@@ -181,8 +158,7 @@
   --kh-border-3: 3px;
   /* Zoom import page: narrowest step card before the two steps stack. */
   --kh-step-min: 280px;
-  /* Calendar: the course rail's widest size, a day circle, the wide Control Center calendar. */
-  --kh-rail-max: 340px;
+  /* Calendar: a day circle, the wide Control Center calendar. */
   --kh-cal-day: 34px;
   --kh-cal-wide-max: 760px;
   /* Control Center: narrowest course card before the grid drops a column. */

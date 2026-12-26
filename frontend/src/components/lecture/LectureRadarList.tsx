@@ -28,7 +28,7 @@ interface LectureRadarListProps {
 export function LectureRadarList({ hits, segments, onJump }: LectureRadarListProps) {
   const { t } = useTranslation();
   return (
-    <section className="kh-la-block kh-radar-block" aria-label={t("lectureAnalysis.radar")}>
+    <section className="kh-la-block" aria-label={t("lectureAnalysis.radar")}>
       <h2 className="kh-la-heading">{t("lectureAnalysis.radar")}</h2>
       {hits.length === 0 ? (
         <Text className="kh-muted">{t("lectureAnalysis.radarEmpty")}</Text>
@@ -37,7 +37,7 @@ export function LectureRadarList({ hits, segments, onJump }: LectureRadarListPro
           {hits.map((hit) => {
             const speaker = segments[hit.segment_index]?.speaker ?? SPEAKER_ROLE.UNKNOWN;
             return (
-              <li key={hit.id} className="kh-la-item kh-radar-item">
+              <li key={hit.id} className="kh-la-item">
                 <div className="kh-la-item-head">
                   <span
                     className={

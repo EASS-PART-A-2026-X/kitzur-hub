@@ -54,6 +54,33 @@ describe("Lecture page text tabs", () => {
     expect(tabs[1]).toHaveAttribute("data-active", "true");
     expect(tabs[0]).not.toHaveAttribute("data-active");
   });
+
+  it("names the open panel after its tab and moves between tabs with the arrow keys", async () => {
+    serveLecture();
+    renderRoute(PAGE);
+    const summary = await screen.findByRole("tab", { name: "סיכום ההרצאה" });
+    const ask = screen.getByRole("tab", { name: "יש לי שאלה" });
+    expect(screen.getByRole("tabpanel", { name: "סיכום ההרצאה" })).toHaveAttribute(
+      "id",
+      summary.getAttribute("aria-controls"),
+    );
+    expect(ask).toHaveAttribute("tabindex", "-1");
+
+    // The page is right to left, so the next tab is on the left.
+    summary.focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(ask).toHaveFocus();
+    expect(ask).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "יש לי שאלה" })).toBeInTheDocument();
+  });
+
+  it("selects no tab for the transcript and keeps the tabs reachable by keyboard", async () => {
+    serveLecture();
+    renderRoute(`${PAGE}?seg=0`);
+    await screen.findByRole("list", { name: "תמלול" });
+    expect(screen.queryByRole("tabpanel")).toBeNull();
+    for (const tab of screen.getAllByRole("tab")) expect(tab).toHaveAttribute("tabindex", "0");
+  });
 });
 
 describe("Exam hints above the summary with inline quotes", () => {

@@ -6,45 +6,18 @@ import { TextInput } from "@mantine/core";
 import type { ChangeEventHandler, FocusEventHandler, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { DATE_INPUT_TYPE, type DateInputType, ISO_DATE_VALUE_PATTERN } from "../config/forms";
-
-/** Length of an ISO date prefix "YYYY-MM-DD" without a time part. */
-const ISO_DATE_LENGTH = 10;
-
-/** Length of an ISO datetime prefix "YYYY-MM-DDTHH:mm" without seconds. */
-const ISO_MINUTES_LENGTH = 16;
+import { formatLocal } from "../lib/dates";
 
 interface DateFieldProps {
   type: DateInputType;
+  /** The form field's key, so a half-filled value can be reported on it. */
+  name: string;
   label: string;
   value?: string;
   onChange: ChangeEventHandler<HTMLInputElement>;
   onFocus?: FocusEventHandler<HTMLInputElement>;
   onBlur?: FocusEventHandler<HTMLInputElement>;
   error?: ReactNode;
-}
-
-/**
- * Format a native ISO date or datetime-local value in long Hebrew day/month/year format.
- *
- * @param value Raw input value ("YYYY-MM-DD" or "YYYY-MM-DDTHH:mm[:ss]").
- * @param language Active UI language code.
- * @returns Formatted date string, or null when empty or invalid.
- */
-function formatChosenDate(value: string, language: string): string | null {
-  if (!ISO_DATE_VALUE_PATTERN.test(value)) return null;
-  const hasTime = value.length > ISO_DATE_LENGTH;
-  const iso = hasTime
-    ? value.length === ISO_MINUTES_LENGTH
-      ? `${value}:00Z`
-      : `${value}Z`
-    : `${value}T00:00:00Z`;
-  const instant = new Date(iso);
-  if (Number.isNaN(instant.getTime())) return null;
-  return new Intl.DateTimeFormat(language, {
-    timeZone: "UTC",
-    dateStyle: "long",
-    ...(hasTime ? { timeStyle: "short" } : {}),
-  }).format(instant);
 }
 
 /**
@@ -56,6 +29,7 @@ function formatChosenDate(value: string, language: string): string | null {
  */
 export function DateField({
   type,
+  name,
   label,
   value = "",
   onChange,
@@ -64,7 +38,9 @@ export function DateField({
   error,
 }: DateFieldProps) {
   const { t, i18n } = useTranslation();
-  const formatted = formatChosenDate(value, i18n.language);
+  const formatted = ISO_DATE_VALUE_PATTERN.test(value)
+    ? formatLocal(value, i18n.language, "long")
+    : null;
   const hint =
     type === DATE_INPUT_TYPE.DATETIME_LOCAL
       ? t("forms.date.dateTimeHint")
@@ -74,6 +50,7 @@ export function DateField({
       <TextInput
         className="kh-date-input"
         type={type}
+        name={name}
         lang={i18n.language}
         label={label}
         value={value}

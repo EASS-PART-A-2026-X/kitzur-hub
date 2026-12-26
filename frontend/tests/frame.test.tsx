@@ -144,7 +144,7 @@ describe("Course side column", () => {
     expect(within(nav).getByRole("link", { name: "המשימות שלי" })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: "הרחבת התפריט" })).toBeInTheDocument();
     // The course can still be switched from the rail.
-    expect(within(nav).getByRole("button", { name: "החלפת קורס" })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: /החלפת קורס/ })).toBeInTheDocument();
   });
 
   it("starts collapsed from storage and ignores a stored value that is not a boolean", async () => {
@@ -217,7 +217,7 @@ describe("Course side column", () => {
   it("switches to another course from the course menu", async () => {
     serveFrame({ courses: [COURSE, OTHER] });
     const { router } = renderRoute("/courses/1");
-    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "החלפת קורס" }));
+    await userEvent.click(within(await sideColumn()).getByRole("button", { name: /החלפת קורס/ }));
     await userEvent.click(await screen.findByRole("menuitem", { name: new RegExp(OTHER.name) }));
     expect(await screen.findByRole("heading", { level: 1, name: OTHER.name })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/courses/2");
@@ -235,7 +235,7 @@ describe("Course frame lifecycle", () => {
     );
     // Course 2 is visited first, so its data is cached and switching back renders at once.
     renderRoute("/courses/2");
-    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "החלפת קורס" }));
+    await userEvent.click(within(await sideColumn()).getByRole("button", { name: /החלפת קורס/ }));
     await userEvent.click(await screen.findByRole("menuitem", { name: new RegExp(COURSE.name) }));
     expect(await screen.findByRole("heading", { level: 1, name: COURSE.name })).toBeInTheDocument();
     await userEvent.click(within(await sideColumn()).getByRole("link", { name: "הרצאות" }));
@@ -245,7 +245,7 @@ describe("Course frame lifecycle", () => {
     await userEvent.upload(input, new File(["x"], "a.md", { type: "text/plain" }));
     expect(await within(dialog).findByRole("link", { name: "פתיחה" })).toBeInTheDocument();
 
-    await userEvent.click(within(await sideColumn()).getByRole("button", { name: "החלפת קורס" }));
+    await userEvent.click(within(await sideColumn()).getByRole("button", { name: /החלפת קורס/ }));
     await userEvent.click(await screen.findByRole("menuitem", { name: new RegExp(OTHER.name) }));
     expect(await screen.findByRole("heading", { level: 1, name: OTHER.name })).toBeInTheDocument();
     await userEvent.click(within(await sideColumn()).getByRole("link", { name: "הרצאות" }));

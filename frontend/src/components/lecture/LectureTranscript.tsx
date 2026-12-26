@@ -38,6 +38,7 @@ export function LectureTranscript({ segments, target }: LectureTranscriptProps) 
       : Math.max(TRANSCRIPT_PAGE_SIZE, target + DEEP_LINK_MARGIN);
   const [shown, setShown] = useState(firstPage);
   const targetRef = useRef<HTMLLIElement>(null);
+  const targetShown = target !== null && target < shown;
 
   // Filtering 1000+ segments is cheap; rendering them all is not, so the list
   // is shown in pages and the search is debounced.
@@ -66,11 +67,12 @@ export function LectureTranscript({ segments, target }: LectureTranscriptProps) 
   }, [target]);
   // Aligned to the block's start (with the margin of .kh-linked), not its center: a block taller
   // than a phone screen would open on its middle, with its time and first words out of view.
+  // A far block is rendered only after the effect above, so its appearance triggers the scroll.
   useEffect(() => {
-    if (target !== null && !debounced) {
+    if (target !== null && targetShown && !debounced) {
       targetRef.current?.scrollIntoView({ behavior: "instant", block: "start" });
     }
-  }, [target, debounced]);
+  }, [target, targetShown, debounced]);
 
   return (
     <>

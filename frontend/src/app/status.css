@@ -135,10 +135,6 @@
   border-block-start: var(--kh-border-1) solid var(--kh-raised);
 }
 
-.kh-incident[data-live="false"] {
-  opacity: 0.6;
-}
-
 .kh-incident-head {
   margin: 0;
   font-size: var(--kh-font-14);
@@ -163,7 +159,7 @@
   grid-template-columns: var(--kh-time-column) minmax(0, 1fr);
   column-gap: var(--kh-space-12);
   align-items: baseline;
-  animation: kh-step-in 0.35s ease-out;
+  animation: kh-trace-step-in 0.35s ease-out;
 }
 
 .kh-trace-step[data-tone="bad"] {
@@ -205,7 +201,7 @@
   }
 }
 
-@keyframes kh-step-in {
+@keyframes kh-trace-step-in {
   from {
     opacity: 0;
     transform: translateY(var(--kh-space-4));

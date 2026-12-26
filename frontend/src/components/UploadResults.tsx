@@ -12,10 +12,10 @@ import type { UploadRow } from "../hooks/useUploadQueue";
 import { dirOf } from "../lib/text";
 import { BRAND_LOADER_SIZE, BrandLoader } from "./BrandLoader";
 
-interface UploadResultsProps<T> {
-  rows: UploadRow<T>[];
+interface UploadResultsProps<T, I> {
+  rows: UploadRow<T, I>[];
   /** Link for a finished upload (or for the existing item on a 409). */
-  linkFor: (row: UploadRow<T>) => string | null;
+  linkFor: (row: UploadRow<T, I>) => string | null;
   /** Text for a finished upload. */
   describeSuccess: (result: T) => ReactNode;
   /** Retry one failed item by its row key. */
@@ -31,14 +31,14 @@ interface UploadResultsProps<T> {
  * @param props Rows and how to describe and retry them.
  * @returns The list, or nothing when the queue is empty.
  */
-export function UploadResults<T>({
+export function UploadResults<T, I>({
   rows,
   linkFor,
   describeSuccess,
   onRetry,
   onRetryFailed,
   onClear,
-}: UploadResultsProps<T>) {
+}: UploadResultsProps<T, I>) {
   const { t } = useTranslation();
   const describeError = useErrorMessage();
   if (rows.length === 0) return null;

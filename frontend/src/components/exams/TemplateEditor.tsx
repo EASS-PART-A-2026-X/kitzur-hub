@@ -11,6 +11,7 @@ import {
   TEMPLATE_DURATION_MIN,
   TEMPLATE_QUESTIONS_MAX,
 } from "../../config/exams";
+import { formatPoints } from "../../lib/format";
 import {
   inputValue,
   moveItem,
@@ -70,7 +71,7 @@ export function TemplateEditor({ spec, issues, onChange }: TemplateEditorProps) 
         <div>
           <p className="kh-field-label">{t("exams.editor.total")}</p>
           <p className="kh-template-total kh-num" data-testid="template-total">
-            {templateTotalPoints(spec)}
+            {formatPoints(templateTotalPoints(spec))}
           </p>
         </div>
       </div>

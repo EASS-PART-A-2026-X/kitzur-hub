@@ -61,7 +61,7 @@ test("an AI outage on a question shows the AI unavailable message", async ({ pag
       : route.continue(),
   );
   await page.goto("/courses/1/ask");
-  await page.getByLabel(/השאלה שלך/).fill("מה זה REST?");
+  await page.getByLabel(/השאלה שלכם/).fill("מה זה REST?");
   await page.getByRole("button", { name: "שליחה" }).click();
   await expect(page.getByText("שירות ה-AI לא זמין כרגע. נסו שוב מאוחר יותר.")).toBeVisible();
 });

@@ -1,23 +1,21 @@
 /**
  * The ask workspace: question composer, live progress of the running job, and past answers.
  */
-import { Button, Select, Stack, Text, Textarea, Title } from "@mantine/core";
-import { type FormEvent, useState } from "react";
+import { Button, Stack, Text, Textarea, Title } from "@mantine/core";
+import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiError } from "../api/errors";
+import { isConflict } from "../api/errors";
 import { FieldLimits } from "../api/generated";
 import type { AskJob, Lecture } from "../api/types";
-import { API_ERROR_KIND, ASK_QUESTION_ROWS, KEY } from "../config/constants";
+import { ASK_QUESTION_ROWS, KEY } from "../config/constants";
 import { useAskDraft } from "../hooks/useAskDraft";
 import { isActiveJob, useAskJobs, useAskLecture } from "../hooks/useAskLecture";
 import { useErrorMessage } from "../hooks/useErrorMessage";
 import { useJobEvents } from "../hooks/useJobEvents";
 import { AskAnswerCard } from "./AskAnswerCard";
 import { AskProgress } from "./AskProgress";
+import { LectureSelect } from "./LectureSelect";
 import { QueryState } from "./QueryState";
-
-/** Select value for "all lectures" (Mantine options need a non-empty value). */
-const ALL = "all";
 
 interface AskWorkspaceProps {
   /** The course questions are asked in. */
@@ -49,8 +47,9 @@ export function AskWorkspace({
   const jobs = useAskJobs(courseId);
   const ask = useAskLecture(courseId);
   const describeError = useErrorMessage();
-  const { draft: question, setDraft: setQuestion, clearDraft } = useAskDraft(courseId);
-  const [picked, setPicked] = useState<string | null>(null);
+  const { draft: question, setDraft: setQuestion } = useAskDraft(courseId);
+  // Undefined until the user picks a scope; null is their choice of all lectures.
+  const [picked, setPicked] = useState<number | null>();
   // The server allows one question per course, so any running job blocks, whatever its lecture.
   const active = jobs.data?.find(isActiveJob) ?? null;
   const progress = useJobEvents(active?.id ?? null);
@@ -61,14 +60,18 @@ export function AskWorkspace({
       : null;
   const workingQuestion = active?.input.question ?? pendingQuestion;
 
-  const fromUrl =
-    initialLectureId && lectures.some((l) => String(l.id) === initialLectureId)
-      ? initialLectureId
-      : ALL;
-  const scope = fixedLectureId === undefined ? (picked ?? fromUrl) : String(fixedLectureId);
+  const fromUrl = lectures.find((l) => String(l.id) === initialLectureId)?.id ?? null;
+  const scope = fixedLectureId ?? (picked === undefined ? fromUrl : picked);
   const busy = ask.isPending || active !== null;
-  const conflict = ask.error instanceof ApiError && ask.error.kind === API_ERROR_KIND.CONFLICT;
+  const conflict = isConflict(ask.error);
   const trimmed = question.trim();
+
+  // A "still being answered" refusal is only true until the job that caused it ends.
+  const activeId = active?.id ?? null;
+  const resetAsk = ask.reset;
+  useEffect(() => {
+    if (activeId !== null) return resetAsk;
+  }, [activeId, resetAsk]);
 
   /**
    * Whether a job belongs in this workspace's list.
@@ -87,10 +90,7 @@ export function AskWorkspace({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!trimmed || busy) return;
-    ask.mutate(
-      { question: trimmed, lecture_id: scope === ALL ? null : Number(scope) },
-      { onSuccess: clearDraft },
-    );
+    ask.mutate({ question: trimmed, lecture_id: scope });
   };
 
   return (
@@ -112,19 +112,15 @@ export function AskWorkspace({
           minRows={ASK_QUESTION_ROWS.MIN}
           maxRows={ASK_QUESTION_ROWS.MAX}
           dir={question ? "auto" : "rtl"}
-          className="kh-ask-input"
         />
         <div className="kh-ask-composer-foot">
           {fixedLectureId === undefined && (
-            <Select
+            <LectureSelect
               label={t("ask.scope")}
+              lectures={lectures}
               value={scope}
-              allowDeselect={false}
-              data={[
-                { value: ALL, label: t("ask.allLectures") },
-                ...lectures.map((lecture) => ({ value: String(lecture.id), label: lecture.title })),
-              ]}
               onChange={setPicked}
+              allLabel={t("ask.allLectures")}
               className="kh-ask-scope"
             />
           )}
@@ -191,7 +187,7 @@ function AnswerList({
     <Stack gap="md">
       {jobs.map((job) => {
         const lectureId = job.input.lecture_id;
-        const scopeTitle = typeof lectureId === "number" ? (titles.get(lectureId) ?? null) : null;
+        const scopeTitle = typeof lectureId === "number" ? titles.get(lectureId) : undefined;
         return <AskAnswerCard key={job.id} courseId={courseId} job={job} scopeTitle={scopeTitle} />;
       })}
     </Stack>

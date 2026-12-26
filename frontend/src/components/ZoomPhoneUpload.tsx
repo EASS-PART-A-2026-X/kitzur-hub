@@ -2,27 +2,17 @@
  * Phone and touch fallback on the Zoom import page: a short note that the bookmarklet needs a
  * computer, followed by the existing transcript file upload path into a chosen course.
  */
-import { Select, Stack, Text } from "@mantine/core";
-import { useState } from "react";
+import { Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { ApiError } from "../api/errors";
-import type { Course, Lecture } from "../api/types";
-import {
-  API_ERROR_KIND,
-  ROUTES,
-  SKELETON_ROWS,
-  TRANSCRIPT_EXTENSIONS,
-  UPLOAD_STATUS,
-} from "../config/constants";
+import type { Course } from "../api/types";
+import { ROUTES, SKELETON_ROWS } from "../config/constants";
+import { useCourseChoice } from "../hooks/useCourseChoice";
 import { useCourses } from "../hooks/useCourses";
-import { useImportLecture } from "../hooks/useLectures";
-import { useLastCourse } from "../hooks/useLocalMemory";
-import { fileName, type UploadRow, useUploadQueue } from "../hooks/useUploadQueue";
-import { isRecord } from "../lib/guards";
-import { FileDropZone } from "./FileDropZone";
+import { useTranscriptUploads } from "../hooks/useTranscriptUploads";
+import { CourseSelect } from "./CourseSelect";
 import { QueryState } from "./QueryState";
-import { UploadResults } from "./UploadResults";
+import { TranscriptUpload } from "./TranscriptUpload";
 
 /**
  * Load courses and render the transcript file upload controls for phones and touch devices.
@@ -56,62 +46,12 @@ export function ZoomPhoneUpload() {
  * @returns The upload form.
  */
 function PhoneCourseUpload({ courses }: { courses: Course[] }) {
-  const { t } = useTranslation();
-  const { lastCourseId } = useLastCourse();
-  const initial = courses.find((course) => course.id === lastCourseId) ?? courses[0];
-  const [courseId, setCourseId] = useState(initial.id);
-  const importFile = useImportLecture(courseId).mutateAsync;
-  const queue = useUploadQueue((file: File) => importFile(file), fileName);
-
-  /**
-   * Link a finished upload to the new lecture, or to the existing lecture on a 409 conflict.
-   *
-   * @param row Upload row.
-   * @returns A lecture URL or null.
-   */
-  const lectureLink = (row: UploadRow<Lecture>): string | null => {
-    if (row.status === UPLOAD_STATUS.DONE && row.result) {
-      return ROUTES.lecture(row.result.course_id, row.result.id);
-    }
-    if (row.error instanceof ApiError && row.error.kind === API_ERROR_KIND.CONFLICT) {
-      const existing = isRecord(row.error.detail) ? row.error.detail.lecture_id : null;
-      if (typeof existing === "number") return ROUTES.lecture(courseId, existing);
-    }
-    return null;
-  };
-
+  const [courseId, setCourseId] = useCourseChoice(courses);
+  const uploads = useTranscriptUploads(courseId);
   return (
     <Stack gap="md">
-      <Select
-        label={t("zoomImport.course")}
-        data={courses.map((course) => ({ value: String(course.id), label: course.name }))}
-        value={String(courseId)}
-        onChange={(value) => {
-          const picked = courses.find((course) => String(course.id) === value);
-          if (picked) setCourseId(picked.id);
-        }}
-        allowDeselect={false}
-      />
-      <FileDropZone
-        title={t("lectures.dropTitle")}
-        hint={t("lectures.dropHint", { formats: TRANSCRIPT_EXTENSIONS.join(" ") })}
-        extensions={TRANSCRIPT_EXTENSIONS}
-        onFiles={(files) => void queue.add(files)}
-        onTooLarge={(names) => queue.reject(names, new ApiError(API_ERROR_KIND.TOO_LARGE, null))}
-        onUnsupported={(names) =>
-          queue.reject(names, new ApiError(API_ERROR_KIND.UNSUPPORTED, null))
-        }
-      />
-      <UploadResults
-        rows={queue.rows}
-        linkFor={lectureLink}
-        describeSuccess={(lecture) =>
-          t("lectures.imported", { count: lecture.segment_count, title: lecture.title })
-        }
-        onRetry={(key) => void queue.retry(key)}
-        onRetryFailed={() => void queue.retryFailed()}
-        onClear={queue.clearFinished}
-      />
+      <CourseSelect courses={courses} value={courseId} onChange={setCourseId} />
+      <TranscriptUpload uploads={uploads} />
     </Stack>
   );
 }

@@ -11,8 +11,8 @@ import type { AttemptResult, PracticeQuestion, PracticeSummary } from "../src/ap
 import { LECTURE } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
+import { clickBar, startSession } from "./practiceActions";
 import { CHOICE_Q, RUBRIC_Q } from "./practiceFixtures";
-import { renderRoute } from "./render";
 
 const FLASHCARD_1: PracticeQuestion = {
   ...CHOICE_Q,
@@ -173,13 +173,6 @@ function serveRound(questions: PracticeQuestion[], results: Record<number, Attem
   return submitted;
 }
 
-/** Open the practice page and start a session. */
-async function startSession() {
-  renderRoute("/courses/1/practice");
-  await userEvent.click(await screen.findByRole("button", { name: "תרגול שאלות קיימות" }));
-  await userEvent.click(screen.getByRole("button", { name: "התחלת תרגול" }));
-}
-
 describe("mixed mouse and keyboard practice flow", () => {
   it("flashcard: click option, Enter checks, Enter moves to next question and focuses it", async () => {
     const submitted = serveRound([FLASHCARD_1, FLASHCARD_2], { 61: FLASHCARD_1_RESULT });
@@ -258,7 +251,7 @@ describe("mixed mouse and keyboard practice flow", () => {
     );
 
     // Typing "1" inside the final text input enters text and does not change the choice part.
-    const box = screen.getByRole("textbox", { name: "התשובה שלך" });
+    const box = screen.getByRole("textbox", { name: "התשובה שלכם" });
     await userEvent.click(box);
     await userEvent.keyboard("1");
     expect(box).toHaveValue("1");
@@ -332,9 +325,9 @@ describe("mixed mouse and keyboard practice flow", () => {
     expect(screen.getByText(FLASHCARD_1.prompt)).toBeInTheDocument();
 
     // Advance to the rubric question and verify Enter on model-solution summary does not advance.
-    await userEvent.click(screen.getByRole("button", { name: "השאלה הבאה" }));
+    await clickBar("השאלה הבאה");
     expect(await screen.findByText(RUBRIC_Q.prompt)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "בדיקה" }));
+    await clickBar("בדיקה");
     const summary = await screen.findByText("פתרון המודל");
     summary.focus();
     fireEvent.keyDown(summary, { key: "Enter" });

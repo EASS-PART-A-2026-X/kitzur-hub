@@ -7,6 +7,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { QUERY_RETRY_COUNT, QUERY_STALE_MS } from "../src/config/constants";
 import { examDraftKey } from "../src/lib/examDraft";
 import { EXAM_Q1, EXAM_Q2, inProgressAttempt, MOCK_EXAM_PUBLIC } from "./mockExamFixtures";
 import { serveMockExamAttempt } from "./msw/mockExams";
@@ -14,6 +15,8 @@ import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 
 const ATTEMPT_ROUTE = "/courses/1/exams/50/attempts/90";
+/** Longer than TanStack Query waits before any of the app's retries. */
+const RETRY_WAIT_MS = 5000;
 
 afterEach(() => {
   vi.useRealTimers();
@@ -35,14 +38,14 @@ describe("Mock exam runner", () => {
       vi.advanceTimersByTime(5000);
     });
     expect(timer).toHaveClass("kh-runner-timer-warn");
-    expect(screen.queryByText(/הזמן הסתיים/)).toBeNull();
+    expect(screen.queryByText(/הזמן נגמר/)).toBeNull();
 
     act(() => {
       vi.advanceTimersByTime(15 * 60 * 1000);
     });
     expect(timer).toHaveTextContent("0:00");
     expect(screen.getByRole("status")).toHaveTextContent("הזמן נגמר, אפשר עדיין להגיש");
-    expect(screen.getByRole("textbox", { name: "התשובה שלך" })).toBeEnabled();
+    expect(screen.getByRole("textbox", { name: "התשובה שלכם" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "הגשת המבחן" })).toBeEnabled();
     // Once time reaches 0, the countdown interval stops instead of ticking forever.
     expect(vi.getTimerCount()).toBe(0);
@@ -89,7 +92,7 @@ describe("Mock exam runner", () => {
       screen.getByText("סעיף הוכחה או כתיבה: פותרים על דף ובודקים מול הפתרון אחרי ההגשה"),
     ).toBeInTheDocument();
 
-    await userEvent.type(screen.getByRole("textbox", { name: "התשובה שלך" }), "A, B");
+    await userEvent.type(screen.getByRole("textbox", { name: "התשובה שלכם" }), "A, B");
     await userEvent.click(screen.getByRole("button", { name: "לא" }));
     expect(screen.getByText("עונים על 2 מתוך 3 סעיפים · נענו 2")).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: "שאלה 2, נענתה" })).toHaveAttribute(
@@ -128,7 +131,7 @@ describe("Mock exam runner", () => {
     const calls = serveMockExamAttempt(inProgressAttempt());
     const first = renderRoute(ATTEMPT_ROUTE);
 
-    const input = await screen.findByRole("textbox", { name: "התשובה שלך" });
+    const input = await screen.findByRole("textbox", { name: "התשובה שלכם" });
     // Opening an untouched exam writes nothing to localStorage.
     expect(window.localStorage.getItem(examDraftKey(90))).toBeNull();
     await userEvent.type(input, "15");
@@ -140,7 +143,7 @@ describe("Mock exam runner", () => {
     // Simulate a page reload by unmounting and mounting fresh on the same route.
     first.unmount();
     renderRoute(ATTEMPT_ROUTE);
-    expect(await screen.findByRole("textbox", { name: "התשובה שלך" })).toHaveValue("15");
+    expect(await screen.findByRole("textbox", { name: "התשובה שלכם" })).toHaveValue("15");
     expect(screen.getByRole("button", { name: "O(nW)" })).toHaveAttribute("aria-pressed", "true");
 
     await userEvent.click(screen.getByRole("button", { name: "הגשת המבחן" }));
@@ -156,19 +159,26 @@ describe("Mock exam runner", () => {
     window.localStorage.setItem(examDraftKey(90), "{not valid json");
     serveMockExamAttempt(inProgressAttempt());
     renderRoute(ATTEMPT_ROUTE);
-    expect(await screen.findByRole("textbox", { name: "התשובה שלך" })).toHaveValue("");
+    expect(await screen.findByRole("textbox", { name: "התשובה שלכם" })).toHaveValue("");
   });
 
   it("jumps to the failing question and renders 422 GradingErrorCode inline under the part", async () => {
     serveMockExamAttempt(inProgressAttempt(), () =>
       HttpResponse.json(
-        { detail: { code: "number_invalid", part_id: "p1", message: "bad number" } },
+        {
+          detail: {
+            code: "number_invalid",
+            question_id: 101,
+            part_id: "p1",
+            message: "bad number",
+          },
+        },
         { status: 422 },
       ),
     );
     renderRoute(ATTEMPT_ROUTE);
 
-    const input = await screen.findByRole("textbox", { name: "התשובה שלך" });
+    const input = await screen.findByRole("textbox", { name: "התשובה שלכם" });
     fireEvent.change(input, { target: { value: "not-a-number" } });
     // Jump away to question 2 before submitting so we verify jump-back to question 1.
     await userEvent.click(screen.getByRole("button", { name: "שאלה 2" }));
@@ -275,7 +285,7 @@ describe("Mock exam runner", () => {
     );
     renderRoute(ATTEMPT_ROUTE);
 
-    const input = await screen.findByRole("textbox", { name: "התשובה שלך" });
+    const input = await screen.findByRole("textbox", { name: "התשובה שלכם" });
     await userEvent.type(input, "15");
     expect(window.localStorage.getItem(examDraftKey(90))).not.toBeNull();
 
@@ -291,6 +301,8 @@ describe("Mock exam runner", () => {
   });
 
   it("keeps ExamRunner mounted when a background refetch of the attempt fails", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let failedReads = 0;
     serveMockExamAttempt(inProgressAttempt());
     renderRoute(ATTEMPT_ROUTE);
 
@@ -298,13 +310,19 @@ describe("Mock exam runner", () => {
     expect(screen.getByText("נתונים משאלה 1")).toBeInTheDocument();
 
     server.use(
-      http.get(apiUrl("/mock-exam-attempts/90"), () =>
-        HttpResponse.json({ detail: "boom" }, { status: 500 }),
-      ),
+      http.get(apiUrl("/mock-exam-attempts/90"), () => {
+        failedReads += 1;
+        return HttpResponse.json({ detail: "boom" }, { status: 500 });
+      }),
     );
-    // Simulate returning to the tab after a transient backend outage.
+    // Simulate returning to the tab after the data went stale, during a backend outage.
+    vi.setSystemTime(Date.now() + QUERY_STALE_MS + 1);
     window.dispatchEvent(new Event("visibilitychange"));
-    window.dispatchEvent(new Event("focus"));
+    // The query reports an error only after its last retry fails.
+    for (let reads = 1; reads <= QUERY_RETRY_COUNT + 1; reads += 1) {
+      await waitFor(() => expect(failedReads).toBe(reads));
+      await act(() => vi.advanceTimersByTimeAsync(RETRY_WAIT_MS));
+    }
 
     expect(screen.getByText("נתונים משאלה 1")).toBeInTheDocument();
     expect(screen.getByRole("timer", { name: "זמן שנותר" })).toBeInTheDocument();

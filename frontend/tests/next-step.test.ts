@@ -249,7 +249,7 @@ describe("pickNextStep when the exam is 0 to 7 days away", () => {
       examState: CONFIRMED,
       mockExams: [mockExam(10, true)],
     });
-    expect(step).toEqual({ kind: "practice" });
+    expect(step).toEqual({ kind: "practice", examWeek: true });
   });
 
   it("still treats an in-progress mock exam attempt as not submitted", () => {

@@ -78,8 +78,8 @@ function QueueFacts({ jobs }: { jobs: JobsHealth }) {
       </span>
       {wait !== null && (
         <span>
-          {t("status.queue.oldestWait")}{" "}
-          <span className="kh-num">{t("status.queue.seconds", { count: Math.round(wait) })}</span>
+          {t("status.queue.oldestWait")} <span className="kh-num">{Math.round(wait)}</span>{" "}
+          {t("status.queue.seconds")}
         </span>
       )}
     </>

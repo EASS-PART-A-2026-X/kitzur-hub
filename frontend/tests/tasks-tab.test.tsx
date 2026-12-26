@@ -164,6 +164,32 @@ describe("Course frame and Tasks page", () => {
     );
   });
 
+  it("reports a failed change and keeps its row busy while a later change succeeds", async () => {
+    const other: Task = { ...TASK, id: 11, title: "EX2" };
+    let failFirst: () => void = () => {};
+    const firstReply = new Promise<Response>((resolve) => {
+      failFirst = () => resolve(HttpResponse.json({}, { status: 500 }));
+    });
+    const tasks = [TASK, other];
+    serveCourse(tasks);
+    server.use(
+      http.patch(apiUrl(`/tasks/${TASK.id}`), () => firstReply),
+      http.patch(apiUrl("/tasks/11"), () => {
+        tasks[1] = { ...other, status: "done" };
+        return HttpResponse.json(tasks[1]);
+      }),
+    );
+    renderRoute("/courses/1/tasks");
+    const first = await screen.findByRole("checkbox", { name: `סימון כבוצע: ${TASK.title}` });
+    await userEvent.click(first);
+    await userEvent.click(screen.getByRole("checkbox", { name: "סימון כבוצע: EX2" }));
+    expect(await screen.findByRole("checkbox", { name: "פתיחה מחדש: EX2" })).toBeChecked();
+    expect(first).toBeDisabled();
+    failFirst();
+    expect(await screen.findByText(/משהו השתבש בשרת/)).toBeInTheDocument();
+    await waitFor(() => expect(first).toBeEnabled());
+  });
+
   it("marks a task done and reopens it in one click through the row checkbox", async () => {
     const patches: unknown[] = [];
     const tasks: Task[] = [TASK];

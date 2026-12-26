@@ -7,7 +7,7 @@
  */
 import { STORAGE_KEYS } from "../config/storage";
 import { isRecord } from "./guards";
-import type { PartDraft } from "./practice";
+import { EMPTY_DRAFT, type PartDraft } from "./practice";
 import { readJson, removeKey, writeJson } from "./storage";
 
 /** One part's draft in a mock exam: practice fields plus a paper-done flag for rubric parts. */
@@ -63,15 +63,14 @@ function isEmptyPartDraft(draft: ExamPartDraft): boolean {
 }
 
 /**
- * Read an attempt's saved draft, keeping only well-formed part drafts.
+ * Check a stored draft, keeping only well-formed part drafts.
  *
- * @param attemptId Attempt id.
+ * @param stored A parsed value.
  * @param startedAt When the attempt began, as the server sent it.
  * @returns The drafts, empty when none are stored, they belong to an earlier attempt with this
  *   id, or the stored value is corrupt.
  */
-export function readExamDraft(attemptId: number, startedAt: string): ExamDrafts {
-  const stored = readJson(examDraftKey(attemptId), null);
+export function parseExamDraft(stored: unknown, startedAt: string): ExamDrafts {
   if (!isRecord(stored) || stored.startedAt !== startedAt || !isRecord(stored.answers)) return {};
   const drafts: ExamDrafts = {};
   for (const [questionId, parts] of Object.entries(stored.answers)) {
@@ -85,13 +84,54 @@ export function readExamDraft(attemptId: number, startedAt: string): ExamDrafts 
 }
 
 /**
+ * Read an attempt's saved draft.
+ *
+ * @param attemptId Attempt id.
+ * @param startedAt When the attempt began, as the server sent it.
+ * @returns The valid stored drafts, see `parseExamDraft`.
+ */
+export function readExamDraft(attemptId: number, startedAt: string): ExamDrafts {
+  return parseExamDraft(readJson(examDraftKey(attemptId), null), startedAt);
+}
+
+/**
+ * Apply the parts that differ between two versions of a stored draft to the answers on screen.
+ * Every other answer on screen stays, also one that could not be stored.
+ *
+ * @param drafts The answers on screen.
+ * @param before The older stored version; empty to take every part of `after`.
+ * @param after The newer stored version.
+ * @returns The merged answers.
+ */
+export function applyDraftChanges(
+  drafts: ExamDrafts,
+  before: ExamDrafts,
+  after: ExamDrafts,
+): ExamDrafts {
+  const next = { ...drafts };
+  for (const questionId of Object.keys({ ...before, ...after })) {
+    const old = before[questionId] ?? {};
+    const now = after[questionId] ?? {};
+    const changed = Object.keys({ ...old, ...now }).filter(
+      (partId) => JSON.stringify(old[partId]) !== JSON.stringify(now[partId]),
+    );
+    next[questionId] = {
+      ...drafts[questionId],
+      ...Object.fromEntries(changed.map((partId) => [partId, now[partId] ?? EMPTY_DRAFT])),
+    };
+  }
+  return next;
+}
+
+/**
  * Save an attempt's draft, or remove the key when every part draft is empty.
  *
  * @param attemptId Attempt id.
  * @param startedAt When the attempt began, as the server sent it.
  * @param drafts The drafts to keep.
+ * @returns False when the browser did not store them.
  */
-export function writeExamDraft(attemptId: number, startedAt: string, drafts: ExamDrafts): void {
+export function writeExamDraft(attemptId: number, startedAt: string, drafts: ExamDrafts): boolean {
   const nonEmpty: ExamDrafts = {};
   for (const [questionId, parts] of Object.entries(drafts)) {
     if (!QUESTION_ID_PATTERN.test(questionId)) continue;
@@ -100,9 +140,9 @@ export function writeExamDraft(attemptId: number, startedAt: string, drafts: Exa
   }
   if (Object.keys(nonEmpty).length === 0) {
     removeKey(examDraftKey(attemptId));
-    return;
+    return true;
   }
-  writeJson(examDraftKey(attemptId), { startedAt, answers: nonEmpty });
+  return writeJson(examDraftKey(attemptId), { startedAt, answers: nonEmpty });
 }
 
 /**

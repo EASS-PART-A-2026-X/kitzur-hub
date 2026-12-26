@@ -133,7 +133,6 @@ test("the practice builder reveals steps progressively and generates flashcards 
 }) => {
   await page.goto("/courses/1/practice");
   await page.getByRole("button", { name: "יצירת תרגול חדש" }).click();
-  await page.getByRole("button", { name: "בחירה", exact: true }).click();
   await page.getByRole("button", { name: "5", exact: true }).click();
   await page.getByRole("button", { name: "יצירה!" }).click();
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible({ timeout: GENERATE_TIMEOUT_MS });
@@ -160,9 +159,9 @@ test("tasks empty state has one add CTA and filtered-empty offers show all", asy
   await page.goto("/courses/1/tasks");
   await page
     .getByRole("radiogroup", { name: "סינון לפי סטטוס" })
-    .getByText("בוצע", { exact: true })
+    .getByText("בתהליך", { exact: true })
     .click();
-  await expect(page.getByText('אין משימות בסטטוס "בוצע".')).toBeVisible();
+  await expect(page.getByText('אין משימות בסטטוס "בתהליך".')).toBeVisible();
   await page.getByRole("button", { name: "הצגת כל המשימות" }).click();
   await expect(page.getByRole("list", { name: "רשימת המשימות" })).toBeVisible();
 });

@@ -48,7 +48,7 @@ export interface paths {
          *         require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
          *
          *     Returns:
-         *         ``{"status": "ok"}`` when the AI service is up.
+         *         The ``ok`` status when the AI service is up.
          *
          *     Raises:
          *         AIServiceUnavailable: The AI service is down or slow (503).
@@ -129,7 +129,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Course
-         * @description Delete a course together with its lectures, tasks and search index rows.
+         * @description Delete a course with everything it owns, and its search index rows.
          */
         delete: operations["delete_course_courses__course_id__delete"];
         options?: never;
@@ -211,6 +211,8 @@ export interface paths {
         /**
          * Delete Lecture
          * @description Delete a lecture and its search index rows, and end its queued and running jobs.
+         *
+         *     Its questions go with it; questions sharing their stimuli get copies of them first.
          */
         delete: operations["delete_lecture_lectures__lecture_id__delete"];
         options?: never;
@@ -261,10 +263,11 @@ export interface paths {
         put?: never;
         /**
          * Analyze Lecture
-         * @description Enqueue a job that writes the lecture's summary, exam-hint radar and practice cards.
+         * @description Enqueue a job that writes the lecture's summary, exam-hint radar and tasks.
          *
          *     Raises:
-         *         HTTPException: 404 unknown lecture, 422 a lecture without transcript segments.
+         *         HTTPException: 404 unknown lecture, 422 a lecture without transcript
+         *             segments or too long to summarize.
          *         JobActive: The lecture is already being analyzed (409).
          *         AIServiceUnavailable: The AI service is down (503).
          *         QueueFull: The queue is full (429).
@@ -394,7 +397,7 @@ export interface paths {
          *     Raises:
          *         HTTPException: 404 unknown course, 409 same text already in this course,
          *             413 file too large, 415 unsupported format, 422 no usable text or an exam
-         *             year or term on a syllabus.
+         *             year or term on a syllabus, 503 too many PDFs being read at once.
          */
         post: operations["upload_material_courses__course_id__materials_post"];
         delete?: never;
@@ -503,11 +506,7 @@ export interface paths {
          *     Args:
          *         course_id: Course to extract for.
          *         session: Open session.
-         *         require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
-         *         engine: The app's database engine.
-         *         queue_settings: The app's queue settings.
-         *         clock: The app's clock.
-         *         workers: The app's worker pool, woken after the enqueue.
+         *         submit_job: Checks the AI service, queues the job and wakes a worker.
          *
          *     Returns:
          *         The queued job; follow it at ``/jobs/{id}/events``.
@@ -780,6 +779,8 @@ export interface paths {
          * Save Part To Practice
          * @description Copy one top-level part of a mock exam question into the course's practice questions.
          *
+         *     Saving the same part again returns the practice question it already became.
+         *
          *     Raises:
          *         HTTPException: 404 unknown exam, a question of another exam, or an unknown part.
          *         QuestionInvalid: 422 when the part shows more stimuli than a practice question holds.
@@ -806,7 +807,9 @@ export interface paths {
         put?: never;
         /**
          * Start Attempt
-         * @description Start an attempt: the server records when it began, and the exam comes back without keys.
+         * @description Start an attempt, or return the one already in progress; the exam comes without keys.
+         *
+         *     The server records when the attempt began. Starting from two tabs opens one attempt.
          */
         post: operations["start_attempt_mock_exams__exam_id__attempts_post"];
         delete?: never;
@@ -931,11 +934,7 @@ export interface paths {
          *
          *     Args:
          *         body: The question.
-         *         require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
-         *         engine: The app's database engine.
-         *         queue_settings: The app's queue settings.
-         *         clock: The app's clock.
-         *         workers: The app's worker pool, woken after the enqueue.
+         *         submit_job: Checks the AI service, queues the job and wakes a worker.
          *
          *     Returns:
          *         The queued job; follow it at ``/jobs/{id}/events``.
@@ -1030,11 +1029,7 @@ export interface paths {
          *         course_id: Course to search in.
          *         body: The question and an optional single lecture scope.
          *         session: Open session.
-         *         require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
-         *         engine: The app's database engine.
-         *         queue_settings: The app's queue settings.
-         *         clock: The app's clock.
-         *         workers: The app's worker pool, woken after the enqueue.
+         *         submit_job: Checks the AI service, queues the job and wakes a worker.
          *
          *     Returns:
          *         The queued job; follow it at ``/jobs/{id}/events``.
@@ -1182,8 +1177,15 @@ export interface components {
             mode: components["schemas"]["AnswerMode"];
         };
         /**
+         * AIServiceHealth
+         * @description Answer of GET /health/ai while the AI service is up; when it is down, that is a 503.
+         */
+        AIServiceHealth: {
+            status: components["schemas"]["HealthStatus"];
+        };
+        /**
          * AnalyzeLectureInput
-         * @description What a lecture analysis job was asked: the lecture to summarize, scan and quiz.
+         * @description What a lecture analysis job was asked: the lecture to summarize and scan.
          */
         AnalyzeLectureInput: {
             /** Lecture Id */
@@ -1229,11 +1231,6 @@ export interface components {
             sections: number;
             /** Radar Hits */
             radar_hits: number;
-            /**
-             * Cards Saved
-             * @default 0
-             */
-            cards_saved: number;
             /**
              * Tasks Saved
              * @default 0
@@ -1997,22 +1994,18 @@ export interface components {
         GeneratePracticeCreate: {
             /** Lecture Id */
             lecture_id?: number | null;
-            /** Answer Types */
-            answer_types: components["schemas"]["AnswerType"][];
             /** Count */
             count: number;
         };
         /**
          * GeneratePracticeInput
-         * @description What a practice generation job was asked: how many cards, of which answer types.
+         * @description What a practice generation job was asked: how many cards, from which lecture.
          *
          *     ``lecture_id`` None means the course's newest lecture with a transcript.
          */
         GeneratePracticeInput: {
             /** Lecture Id */
             lecture_id?: number | null;
-            /** Answer Types */
-            answer_types: components["schemas"]["AnswerType"][];
             /** Count */
             count: number;
         };
@@ -2074,9 +2067,13 @@ export interface components {
         /**
          * GradingProblem
          * @description The ``detail`` of a 422 for an answer that does not fit its part.
+         *
+         *     ``question_id`` is the mock exam question the part belongs to, null in practice.
          */
         GradingProblem: {
             code: components["schemas"]["GradingErrorCode"];
+            /** Question Id */
+            question_id: number | null;
             /** Part Id */
             part_id: string;
             /** Message */
@@ -2230,8 +2227,6 @@ export interface components {
             summary: components["schemas"]["LectureSummaryPublic"] | null;
             /** Radar Hits */
             radar_hits: components["schemas"]["RadarHitPublic"][];
-            /** Card Count */
-            card_count: number;
             /** Tasks */
             tasks?: components["schemas"]["TaskPublic"][];
             /** Active Job Id */
@@ -2239,7 +2234,7 @@ export interface components {
         };
         /**
          * LectureAnalyzed
-         * @description The lecture's summary, radar hits, flashcards and tasks were saved.
+         * @description The lecture's summary, radar hits and tasks were saved.
          */
         LectureAnalyzed: {
             /**
@@ -2520,6 +2515,8 @@ export interface components {
             capped_points: number | null;
             /** Max Points */
             max_points: number;
+            /** Fully Graded */
+            fully_graded: boolean;
             exam: components["schemas"]["MockExamPublic"];
             /** Answers */
             answers: {
@@ -2532,7 +2529,7 @@ export interface components {
         };
         /**
          * MockExamAttemptSummary
-         * @description An attempt in its exam's list.
+         * @description An attempt in its exam's list; ``fully_graded`` is False while its score may still rise.
          */
         MockExamAttemptSummary: {
             /** Id */
@@ -2553,6 +2550,8 @@ export interface components {
             capped_points: number | null;
             /** Max Points */
             max_points: number;
+            /** Fully Graded */
+            fully_graded: boolean;
         };
         /**
          * MockExamGenerate
@@ -2598,7 +2597,7 @@ export interface components {
          * @description A question as shown while taking the exam: no key, explanation, solution or rubric.
          *
          *     ``stimuli`` are the question's own; ``shared_stimuli`` are those of the earlier question it
-         *     builds on (empty when it builds on none).
+         *     builds on, with the ones that question shares itself (empty when it builds on none).
          */
         MockExamQuestionPublic: {
             /** Id */
@@ -3097,6 +3096,17 @@ export interface components {
             double_solved_parts: number;
             /** Citations */
             citations: number;
+        };
+        /**
+         * QueueFullBody
+         * @description 429 body when the job queue itself is full.
+         */
+        QueueFullBody: {
+            /**
+             * Detail
+             * @default Job queue is full, try again soon
+             */
+            detail: string;
         };
         /**
          * Queued
@@ -3793,9 +3803,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["AIServiceHealth"];
                 };
             };
         };
@@ -4270,7 +4278,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RateLimitBody"];
+                    "application/json": components["schemas"]["QueueFullBody"] | components["schemas"]["RateLimitBody"];
                 };
             };
             /** @description Service Unavailable */
@@ -4610,6 +4618,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     read_material_materials__material_id__get: {
@@ -4897,7 +4912,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RateLimitBody"];
+                    "application/json": components["schemas"]["QueueFullBody"] | components["schemas"]["RateLimitBody"];
                 };
             };
             /** @description Service Unavailable */
@@ -5067,7 +5082,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RateLimitBody"];
+                    "application/json": components["schemas"]["QueueFullBody"] | components["schemas"]["RateLimitBody"];
                 };
             };
             /** @description Service Unavailable */
@@ -5291,7 +5306,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RateLimitBody"];
+                    "application/json": components["schemas"]["QueueFullBody"] | components["schemas"]["RateLimitBody"];
                 };
             };
             /** @description Service Unavailable */
@@ -5730,7 +5745,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RateLimitBody"];
+                    "application/json": components["schemas"]["QueueFullBody"] | components["schemas"]["RateLimitBody"];
                 };
             };
             /** @description Service Unavailable */
@@ -5859,7 +5874,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RateLimitBody"];
+                    "application/json": components["schemas"]["QueueFullBody"] | components["schemas"]["RateLimitBody"];
                 };
             };
             /** @description Service Unavailable */

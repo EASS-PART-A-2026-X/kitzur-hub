@@ -12,7 +12,7 @@ import { ZoomImportForm } from "../components/ZoomImportForm";
 import { ZoomInstallSteps } from "../components/ZoomInstallSteps";
 import { ZoomPhoneUpload } from "../components/ZoomPhoneUpload";
 import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
-import { TOUCH_OR_PHONE_QUERY } from "../config/zoomImport";
+import { TOUCH_OR_PHONE_QUERY } from "../config/touch";
 import { useCourses } from "../hooks/useCourses";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useZoomHandoff } from "../hooks/useZoomHandoff";

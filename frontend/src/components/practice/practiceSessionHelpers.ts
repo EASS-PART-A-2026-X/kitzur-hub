@@ -20,17 +20,17 @@ function choiceLeafParts(question: PracticeQuestion): PracticePart[] {
 }
 
 /**
- * Whether a question has at least one choice part that keys 1-4 can pick from.
+ * How many options the number keys can pick from: those of the longest choice part.
  *
  * @param question The current practice question.
- * @returns True when number-key selection applies.
+ * @returns The option count, or 0 when the question has no choice part.
  */
-export function hasChoicePart(question: PracticeQuestion): boolean {
-  return choiceLeafParts(question).length > 0;
+export function longestOptionCount(question: PracticeQuestion): number {
+  return Math.max(0, ...choiceLeafParts(question).map((part) => part.options?.length ?? 0));
 }
 
 /**
- * Resolve the choice part targeted by number keys 1-4: prefers the choice group holding focus
+ * Resolve the choice part targeted by the number keys: prefers the choice group holding focus
  * (so multi-part cards pick inside the active part) and falls back to the question's single
  * choice part when focus is elsewhere.
  *
@@ -68,7 +68,8 @@ function hasUsableGrounding(
 
 /**
  * Collect unique lecture moments for a missed question, preferring missed leaf parts and falling
- * back to any grounded part of the question.
+ * back to any grounded part of the question. Parts left out by choose-k did not cost the student
+ * anything, so their moments are not listed.
  *
  * @param question The missed question.
  * @param result The graded attempt for that question, if any.
@@ -78,8 +79,8 @@ export function missedGroundings(
   question: PracticeQuestion,
   result: AttemptResult | undefined,
 ): PartGrounding[] {
-  const leaves = leafParts(question.parts);
   const byPart = new Map((result?.part_results ?? []).map((item) => [item.part_id, item]));
+  const leaves = leafParts(question.parts).filter((part) => byPart.get(part.id)?.counted !== false);
   const missedLeaves = leaves.filter((part) => !byPart.get(part.id)?.correct);
   const preferred = missedLeaves.filter((part) => hasUsableGrounding(part.grounding));
   const source = preferred.length > 0 ? preferred : leaves;

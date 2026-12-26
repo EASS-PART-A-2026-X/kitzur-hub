@@ -10,7 +10,7 @@ const forms = {
   },
   upload: {
     retryFile: "נסו שוב: {{name}}",
-    retryAllFailed: "נסו שוב את כל שנכשלו",
+    retryAllFailed: "נסו שוב את כל מה שנכשל",
   },
   materials: {
     fromPages_one: "מעמוד אחד",
@@ -20,6 +20,7 @@ const forms = {
   date: {
     formatHint: "יום/חודש/שנה",
     dateTimeHint: "יום/חודש/שנה · שעה",
+    incomplete: "התאריך לא מלא. השלימו את כל החלקים או נקו את השדה.",
   },
   courseDelete: {
     emptyNote: 'למחוק את "{{name}}"? אין כרגע תכנים בקורס, אך המחיקה היא לצמיתות.',

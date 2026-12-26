@@ -1,6 +1,7 @@
 /**
  * Exams page: the course's exam template, extracted from past exams or built by hand, and
- * once it is confirmed, the mock exams written from it. The course-wide exam radar sits below.
+ * once it is confirmed, the mock exam generator. The generated exams and the course-wide exam
+ * radar sit below.
  */
 import { Text } from "@mantine/core";
 import { useState } from "react";
@@ -10,6 +11,7 @@ import type { ExamTemplatePublic, ExtractTemplateJob } from "../api/types";
 import { CourseRadarSection } from "../components/exams/CourseRadarSection";
 import { ExamsEmptyState } from "../components/exams/ExamsEmptyState";
 import { MockExamHub } from "../components/exams/MockExamHub";
+import { MockExamList } from "../components/exams/MockExamList";
 import { OfflineExamsNotice } from "../components/exams/OfflineExamsNotice";
 import { TemplateExtractProgress } from "../components/exams/TemplateExtractProgress";
 import { TemplateWorkspace } from "../components/exams/TemplateWorkspace";
@@ -42,8 +44,9 @@ function failedSinceSave(
 
 /**
  * Show the template's empty state or workspace, with live extraction progress above it; a
- * confirmed template shows its summary and the mock exams instead, the editor on request. The
- * radar shows in every state, since its topic weights also shape the mock exams.
+ * confirmed template shows its summary and the generator instead, the editor on request. The
+ * generated exams show in every state, since they stay usable without a confirmed template, and
+ * so does the radar, since its topic weights also shape the mock exams.
  *
  * @returns The page content.
  */
@@ -56,6 +59,7 @@ export function ExamsPage() {
   const radar = useCourseRadar(course.id);
   const aiMode = useAIMode();
   const [manual, setManual] = useState(false);
+  const [editorDirty, setEditorDirty] = useState(false);
   const extracting = extraction.progress !== null;
   const { start } = extraction;
   const { busy: conflict, run: extract } = useBusyStart(
@@ -96,10 +100,18 @@ export function ExamsPage() {
               extracting={extracting || start.isPending}
               onReextract={extract}
               onLeaveNew={() => setManual(false)}
+              onDirtyChange={setEditorDirty}
             />
           );
           if (template?.confirmed) {
-            return <MockExamHub courseId={course.id} template={template} editor={workspace} />;
+            return (
+              <MockExamHub
+                courseId={course.id}
+                template={template}
+                editor={workspace}
+                editorDirty={editorDirty}
+              />
+            );
           }
           return (
             <>
@@ -109,6 +121,7 @@ export function ExamsPage() {
           );
         }}
       </QueryState>
+      <MockExamList courseId={course.id} />
       <CourseRadarSection courseId={course.id} radar={radar} />
     </div>
   );

@@ -1,5 +1,6 @@
 /**
- * Keyboard shortcuts for an active practice session: 1-4 pick an option, Enter checks then continues.
+ * Keyboard shortcuts for an active practice session: a number picks an option, Enter checks then
+ * continues.
  */
 import { useEffect } from "react";
 import { KEY } from "../config/constants";
@@ -9,7 +10,8 @@ import {
   ENTER_OWNER_SELECTOR,
   NON_TEXT_INPUT_TYPES,
   OPEN_DIALOG_SELECTOR,
-  OPTION_KEYS,
+  OPTION_KEY,
+  PRACTICE_ANSWER_SELECTOR,
   PRACTICE_OPTION_SELECTOR,
 } from "../config/practice";
 
@@ -60,6 +62,20 @@ function isTextEntryTarget(target: EventTarget | null): boolean {
 }
 
 /**
+ * Whether a key press is Enter in a single-line answer box, which checks the question.
+ *
+ * @param event The key press.
+ * @returns True when the session handles it although the box is a text field.
+ */
+function isAnswerEnter(event: KeyboardEvent): boolean {
+  return (
+    event.key === KEY.ENTER &&
+    event.target instanceof Element &&
+    event.target.matches(PRACTICE_ANSWER_SELECTOR)
+  );
+}
+
+/**
  * Whether an element is an already-picked practice answer option.
  *
  * @param element The candidate element.
@@ -89,16 +105,13 @@ function isEnterOwner(element: Element | null): boolean {
 }
 
 /**
- * Map a pressed key to its 0-based option index (0..3), or -1 if it is not 1-4.
+ * Map a pressed key to its 0-based option index, or -1 if it is not a number key.
  *
  * @param key The `KeyboardEvent.key` string.
- * @returns Index 0..3, or -1.
+ * @returns The index, which may be past the question's last option, or -1.
  */
 function optionIndexForKey(key: string): number {
-  for (let index = 0; index < OPTION_KEYS.length; index += 1) {
-    if (OPTION_KEYS[index] === key) return index;
-  }
-  return -1;
+  return OPTION_KEY.test(key) ? Number(key) - 1 : -1;
 }
 
 /**
@@ -117,9 +130,10 @@ export function usePracticeKeys({ active, canPick, onPick, onEnter }: PracticeKe
      * @param event Window keyboard event.
      */
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing) return;
+      // A held key repeats: without this, Enter would run through check, save and next.
+      if (event.defaultPrevented || event.isComposing || event.repeat) return;
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-      if (isTextEntryTarget(event.target)) return;
+      if (isTextEntryTarget(event.target) && !isAnswerEnter(event)) return;
       if (document.querySelector(OPEN_DIALOG_SELECTOR) !== null) return;
 
       const optionIndex = optionIndexForKey(event.key);

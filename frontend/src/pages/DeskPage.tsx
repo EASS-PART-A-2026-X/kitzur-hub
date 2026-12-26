@@ -1,9 +1,9 @@
 /**
  * The course Desk: exam countdown, the one suggested next step, upcoming deadlines and lectures.
  */
-import { ActionIcon, Button, Menu } from "@mantine/core";
+import { Button } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconBook, IconPencil, IconSettings, IconTrash } from "@tabler/icons-react";
+import { IconBook } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { CourseDeleteDialog } from "../components/CourseDeleteDialog";
@@ -13,6 +13,7 @@ import { DeskLectures } from "../components/DeskLectures";
 import { ExamCountdown } from "../components/ExamCountdown";
 import { NextStepRow } from "../components/NextStepRow";
 import { QueryState } from "../components/QueryState";
+import { RowActionsMenu } from "../components/RowActionsMenu";
 import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
 import { useCourseRadar } from "../hooks/useCourseRadar";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
@@ -25,11 +26,6 @@ import { useNotify } from "../hooks/useNotify";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useTasks } from "../hooks/useTasks";
 import { dirOf } from "../lib/text";
-
-/** A short pop keeps the menu feeling attached to the gear without slowing the user down. */
-const MENU_TRANSITION_MS = 150;
-
-const MENU_TRANSITION = { transition: "pop", duration: MENU_TRANSITION_MS } as const;
 
 /**
  * Show the open course's Desk with its edit and delete actions.
@@ -85,35 +81,17 @@ export function DeskPage() {
               <h1 className="kh-desk-title" dir={dirOf(course.name)}>
                 {course.name}
               </h1>
-              <Menu position="bottom-end" transitionProps={MENU_TRANSITION}>
-                <Menu.Target>
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    aria-label={t("courses.settingsLabel", { name: course.name })}
-                  >
-                    <IconSettings size={ICON_SIZE.NAV} aria-hidden />
-                  </ActionIcon>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Item leftSection={<IconPencil size={ICON_SIZE.MENU} />} onClick={edit.open}>
-                    {t("common.edit")}
-                  </Menu.Item>
-                  <Menu.Item
-                    color="red"
-                    leftSection={<IconTrash size={ICON_SIZE.MENU} />}
-                    onClick={confirm.open}
-                  >
-                    {t("common.delete")}
-                  </Menu.Item>
-                </Menu.Dropdown>
-              </Menu>
+              <RowActionsMenu
+                iconSize={ICON_SIZE.NAV}
+                label={t("courses.settingsLabel", { name: course.name })}
+                onEdit={edit.open}
+                onDelete={confirm.open}
+              />
             </div>
             <Button
               component={Link}
               to={ROUTES.section(course.id, "materials")}
               variant="default"
-              className="kh-syllabus-button"
               leftSection={<IconBook size={ICON_SIZE.TEXT} aria-hidden />}
             >
               {t("desk.syllabusButton")}

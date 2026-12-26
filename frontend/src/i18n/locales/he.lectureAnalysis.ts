@@ -2,6 +2,8 @@
  * Hebrew strings of a lecture's analysis: the Summary & Radar tab, the Analyze button, its live
  * progress and the re-run confirmation, kept apart so `he.ts` stays small.
  */
+import { RADAR_SIGNAL_LABELS } from "./he.courseRadar";
+
 const lectureAnalysis = {
   tabs: {
     analysis: "סיכום ההרצאה",
@@ -31,7 +33,7 @@ const lectureAnalysis = {
   failed: "ניתוח ההרצאה נכשל. אפשר לנסות שוב.",
   rerunTitle: "ניתוח מחדש של ההרצאה",
   rerunConfirm:
-    "הסיכום, הרדאר, כרטיסיות שעוד לא תרגלתם ומשימות שעוד לא התחלתם יוחלפו בתוצאות חדשות. מה שכבר עבדתם עליו יישאר כמו שהוא.",
+    "הסיכום, הרדאר ומשימות מההרצאה שעוד לא התחלתם יוחלפו בתוצאות חדשות. משימות שהסרתם עשויות לחזור. שאלות התרגול ומשימות שכבר התחלתם יישארו כמו שהן.",
   summary: "סיכום ההרצאה",
   topics: "נושאי ההרצאה",
   why: "למה צריך:",
@@ -80,10 +82,10 @@ const lectureAnalysis = {
     },
     radar: {
       waiting: "ממתין להתחלה",
-      scanning: "סורק את התמלול",
-      checking_one: "בודק רגע חשוד אחד",
-      checking_two: "בודק שני רגעים חשודים",
-      checking_other: "בודק {{count}} רגעים חשודים",
+      scanning: "סורקים את התמלול",
+      checking_one: "בודקים רגע חשוד אחד",
+      checking_two: "בודקים שני רגעים חשודים",
+      checking_other: "בודקים {{count}} רגעים חשודים",
       hits_zero: "לא נמצאו רמזים למבחן",
       hits_one: "רמז אחד למבחן · נבדקו: {{candidates}}",
       hits_two: "שני רמזים למבחן · נבדקו: {{candidates}}",
@@ -109,12 +111,7 @@ const lectureAnalysis = {
       found_other: "{{count}} משימות נוספו לרשימה",
     },
   },
-  signals: {
-    explicit_exam: "נאמר שיופיע במבחן",
-    emphasis: "הודגש במיוחד",
-    common_trap: "טעות נפוצה",
-    student_qa: "שאלה מהכיתה",
-  },
+  signals: RADAR_SIGNAL_LABELS,
   jump: "{{time}}",
   jumpLabel: "מעבר לתמלול בדקה {{time}}",
 } as const;

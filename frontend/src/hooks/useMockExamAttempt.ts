@@ -14,6 +14,7 @@ import type {
 } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
 import { clearExamDraft } from "../lib/examDraft";
+import { noteServerTime } from "../lib/serverClock";
 
 /**
  * An attempt with its exam; once submitted, its graded results with every key.
@@ -27,9 +28,11 @@ export function useMockExamAttempt(attemptId: number | null) {
     enabled: attemptId !== null,
     queryFn: (): Promise<MockExamAttemptDetail> =>
       request(HTTP_METHOD.GET, () =>
-        api.GET("/mock-exam-attempts/{attempt_id}", {
-          params: { path: { attempt_id: attemptId ?? 0 } },
-        }),
+        noteServerTime(
+          api.GET("/mock-exam-attempts/{attempt_id}", {
+            params: { path: { attempt_id: attemptId ?? 0 } },
+          }),
+        ),
       ),
   });
 }

@@ -1,46 +1,49 @@
 /**
- * The open course as a menu button that lists the other courses and "new course".
+ * The open course (or a "choose a course" prompt) as a menu button that lists the other courses
+ * and "new course".
  */
-import { Menu, UnstyledButton } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
+import { Menu, UnstyledButton, VisuallyHidden } from "@mantine/core";
 import { IconChevronDown, IconPlus } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import type { Course } from "../../api/types";
 import { ICON_SIZE, ROUTES } from "../../config/constants";
 import { COURSE_MENU_POSITION, RAIL_MENU_WIDTH } from "../../config/shell";
 import { dirOf } from "../../lib/text";
-import { CourseFormModal } from "../CourseFormModal";
+
+interface CourseSwitcherProps {
+  /** The open course; none in the Control Center. */
+  course?: Course;
+  /** Every course. */
+  courses: Course[];
+  /** The sidebar is a rail: only the chevron shows, and the menu opens beside it. */
+  rail?: boolean;
+  /** Open the "new course" form. */
+  onCreate: () => void;
+}
 
 /**
  * Render the course switcher.
  *
- * @param props The open course, every course, and whether the sidebar is a rail (the button shows
- *   only its chevron, and the menu opens beside it at a fixed width).
+ * @param props The open course, every course, the rail state and the "new course" action.
  * @returns The switcher.
  */
-export function CourseSwitcher({
-  course,
-  courses,
-  rail,
-}: {
-  course: Course;
-  courses: Course[];
-  rail: boolean;
-}) {
+export function CourseSwitcher({ course, courses, rail = false, onCreate }: CourseSwitcherProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const [creating, create] = useDisclosure(false);
-  const others = courses.filter((other) => other.id !== course.id);
+  const others = courses.filter((other) => other.id !== course?.id);
 
   return (
-    <>
-      <Menu
-        position={rail ? COURSE_MENU_POSITION.RAIL : COURSE_MENU_POSITION.FULL}
-        width={rail ? RAIL_MENU_WIDTH : "target"}
-      >
-        <Menu.Target>
-          <UnstyledButton className="kh-switcher" aria-label={t("nav.switchCourse")}>
+    <Menu
+      position={rail ? COURSE_MENU_POSITION.RAIL : COURSE_MENU_POSITION.FULL}
+      width={rail ? RAIL_MENU_WIDTH : "target"}
+    >
+      <Menu.Target>
+        <UnstyledButton className="kh-switcher">
+          {/* The rail hides the visible text, so there the hidden one names the course. */}
+          <VisuallyHidden>
+            {t("nav.switchCourse")}: {rail && course?.name}
+          </VisuallyHidden>
+          {course ? (
             <span className="kh-switcher-text">
               <span className="kh-truncate kh-strong" dir={dirOf(course.name)}>
                 {course.name}
@@ -49,33 +52,30 @@ export function CourseSwitcher({
                 {course.code}
               </span>
             </span>
-            <IconChevronDown size={ICON_SIZE.TEXT} className="kh-switcher-chevron" aria-hidden />
-          </UnstyledButton>
-        </Menu.Target>
-        <Menu.Dropdown>
-          {others.map((other) => (
-            <Menu.Item
-              key={other.id}
-              component={Link}
-              to={ROUTES.course(other.id)}
-              classNames={{ itemLabel: "kh-shrink" }}
-            >
-              <span className="kh-truncate" dir={dirOf(other.name)}>
-                {other.name}
-              </span>
-            </Menu.Item>
-          ))}
-          {others.length > 0 && <Menu.Divider />}
-          <Menu.Item leftSection={<IconPlus size={ICON_SIZE.MENU} />} onClick={create.open}>
-            {t("nav.newCourse")}
+          ) : (
+            <span className="kh-switcher-text kh-strong">{t("home.chooseCourse")}</span>
+          )}
+          <IconChevronDown size={ICON_SIZE.TEXT} className="kh-switcher-chevron" aria-hidden />
+        </UnstyledButton>
+      </Menu.Target>
+      <Menu.Dropdown>
+        {others.map((other) => (
+          <Menu.Item
+            key={other.id}
+            component={Link}
+            to={ROUTES.course(other.id)}
+            classNames={{ itemLabel: "kh-shrink" }}
+          >
+            <span className="kh-truncate" dir={dirOf(other.name)}>
+              {other.name}
+            </span>
           </Menu.Item>
-        </Menu.Dropdown>
-      </Menu>
-      <CourseFormModal
-        opened={creating}
-        onClose={create.close}
-        onSaved={(saved) => navigate(ROUTES.course(saved.id))}
-      />
-    </>
+        ))}
+        {others.length > 0 && <Menu.Divider />}
+        <Menu.Item leftSection={<IconPlus size={ICON_SIZE.MENU} />} onClick={onCreate}>
+          {t("nav.newCourse")}
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   );
 }

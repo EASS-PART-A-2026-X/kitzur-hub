@@ -1,51 +1,70 @@
 /**
  * A rich question card: every stimulus kind, the choose-k hint, sub-parts, every answer type,
- * the answers it sends, the rubric ticks it saves after, and how a graded attempt reads.
+ * the drafts it reports, the running rubric total, and how a graded attempt reads.
  */
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect, useState } from "react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { QUESTION_SOURCE, STIMULUS_KIND } from "../src/api/generated";
 import type { AttemptResult, GradingProblem, PracticeQuestion } from "../src/api/types";
 import { QuestionCard } from "../src/components/practice/QuestionCard";
+import { collectAnswers, collectTicks, EMPTY_DRAFT, type PartDraft } from "../src/lib/practice";
 import { RICH_Q, RICH_RESULT, RICH_SUBMITTED } from "./practiceFixtures";
 import { renderWithProviders } from "./render";
 
 /** The rich question's formula source. */
 const RICH_MATH = String.raw`\frac{a}{b}`;
 
+/** The latest drafts of the rendered card, as a session would send them. */
+let drafts: Record<string, PartDraft> = {};
+
+interface HarnessProps {
+  question: PracticeQuestion;
+  result: AttemptResult | null;
+  problem: GradingProblem | null;
+}
+
+/** A question card that keeps its drafts the way a session does. @param props What to show. */
+function Harness({ question, result, problem }: HarnessProps) {
+  const [current, setCurrent] = useState<Record<string, PartDraft>>({});
+  useEffect(() => {
+    drafts = current;
+  }, [current]);
+  return (
+    <QuestionCard
+      question={question}
+      drafts={current}
+      result={result}
+      sending={false}
+      savingTicks={false}
+      problem={problem}
+      onDraft={(id, change) =>
+        setCurrent((all) => ({ ...all, [id]: { ...(all[id] ?? EMPTY_DRAFT), ...change } }))
+      }
+    />
+  );
+}
+
 /**
- * Render a question card with spies for every handler.
+ * Render a question card in a router, because a checked part with a grounding links to its lecture.
  *
  * @param result The graded attempt, or null before checking.
  * @param problem A grading problem to show, or null.
  * @param question The question (the rich one by default).
- * @returns The spies and the render result.
+ * @returns The render result.
  */
 function renderRich(
   result: AttemptResult | null = null,
   problem: GradingProblem | null = null,
   question: PracticeQuestion = RICH_Q,
 ) {
-  const onSubmit = vi.fn();
-  const onSaveTicks = vi.fn();
-  // A router, because a checked part with a grounding links to its lecture.
-  const view = renderWithProviders(
+  return renderWithProviders(
     <MemoryRouter>
-      <QuestionCard
-        question={question}
-        result={result}
-        sending={false}
-        savingTicks={false}
-        problem={problem}
-        onSubmit={onSubmit}
-        onSaveTicks={onSaveTicks}
-        onEdit={vi.fn()}
-      />
+      <Harness question={question} result={result} problem={problem} />
     </MemoryRouter>,
   );
-  return { onSubmit, onSaveTicks, ...view };
 }
 
 describe("QuestionCard stimuli", () => {
@@ -94,46 +113,40 @@ describe("QuestionCard parts", () => {
     expect(screen.getByText("מספר, למשל 42 או 3.5")).toBeInTheDocument();
   });
 
-  it("sends only the answered choice and final parts, and hides every solution", async () => {
-    const { onSubmit } = renderRich();
+  it("collects only the answered choice and final parts, and hides every solution", async () => {
+    renderRich();
     expect(screen.queryByText("לפי תכונת החתך.")).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.getByText(/פתרו על דף/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "O(nW)" }));
-    const [edges, number] = screen.getAllByRole("textbox", { name: "התשובה שלך" });
+    const [edges, number] = screen.getAllByRole("textbox", { name: "התשובה שלכם" });
     await userEvent.type(edges, "  A-B, B-C ");
     expect(number).toHaveValue("");
-    await userEvent.click(screen.getByRole("button", { name: "בדיקה" }));
-    expect(onSubmit).toHaveBeenCalledWith([
+    expect(collectAnswers(RICH_Q.parts, drafts)).toEqual([
       { answer_type: "choice", part_id: "a", chosen_index: 1 },
       { answer_type: "final", part_id: "b1", value: "A-B, B-C" },
     ]);
   });
 
-  it("checks a question of rubric parts only with no answers", async () => {
-    const rubricOnly = { ...RICH_Q, choose_k: null, parts: [RICH_Q.parts[1]] };
-    const { onSubmit } = renderRich(null, null, {
-      ...rubricOnly,
-      parts: [{ ...RICH_Q.parts[1], sub_parts: RICH_Q.parts[1].sub_parts?.slice(1) }],
-    });
-    await userEvent.click(screen.getByRole("button", { name: "בדיקה" }));
-    expect(onSubmit).toHaveBeenCalledWith([]);
-  });
-
-  it("after checking, shows the model solution and saves the ticks", async () => {
-    const { onSaveTicks } = renderRich(RICH_SUBMITTED);
+  it("after checking, shows the model solution and collects the ticks, with no score yet", async () => {
+    renderRich(RICH_SUBMITTED);
     expect(screen.getByText("לפי תכונת החתך.")).toBeInTheDocument();
     expect(screen.getByText("סימנתם 0 מתוך 4 נק׳")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: /הצלע הקלה ביותר/ }));
     expect(screen.getByText("סימנתם 3 מתוך 4 נק׳")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "שמירת הסימון" }));
-    expect(onSaveTicks).toHaveBeenCalledWith([
+    expect(screen.queryByText(/^קיבלתם/)).toBeNull();
+    expect(collectTicks(RICH_Q.parts, drafts)).toEqual([
       { answer_type: "rubric", part_id: "b2", ticked: ["light"] },
     ]);
   });
 
   it("shows a grading problem under the part it belongs to", () => {
-    renderRich(null, { code: "edge_invalid", part_id: "b1", message: "Part 'b1' expects edges" });
+    renderRich(null, {
+      code: "edge_invalid",
+      question_id: null,
+      part_id: "b1",
+      message: "Part 'b1' expects edges",
+    });
     const part = screen.getByRole("region", { name: "סעיף 1" });
     expect(within(part).getByText(/לא הצלחנו לקרוא את הצלעות/)).toBeInTheDocument();
     const other = screen.getByRole("region", { name: "סעיף ג" });
@@ -143,7 +156,6 @@ describe("QuestionCard parts", () => {
   it("shows the score, the revealed keys and a part that did not count", () => {
     renderRich(RICH_RESULT);
     expect(screen.getByText("קיבלתם 13 מתוך 20 נקודות.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "בדיקה" })).not.toBeInTheDocument();
     expect(screen.getByText("טבלה בגודל n על W.")).toBeInTheDocument();
     expect(screen.getByText("A-B, B-C")).toBeInTheDocument();
     expect(screen.getByText("7")).toBeInTheDocument();
@@ -154,7 +166,6 @@ describe("QuestionCard parts", () => {
     expect(within(choice).getByRole("button", { name: /O\(nW\)/ })).toBeDisabled();
     expect(within(choice).getByText("נכון", { selector: "span" })).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /הצלע הקלה ביותר/ })).toBeChecked();
-    expect(screen.queryByRole("button", { name: "שמירת הסימון" })).not.toBeInTheDocument();
   });
 });
 

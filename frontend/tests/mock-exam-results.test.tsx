@@ -67,6 +67,7 @@ function fullyGradedAttempt(overrides: Partial<MockExamAttemptDetail> = {}): Moc
   const base = submittedAttempt();
   return {
     ...base,
+    fully_graded: true,
     question_results: base.question_results.map((q) => ({
       ...q,
       part_results: q.part_results.map((part) =>
@@ -216,14 +217,18 @@ describe("Mock exam results", () => {
     // Q1 is finished so it starts collapsed; Q2 needs self-grading so it starts open.
     const q1 = screen.getByRole("region", { name: "שאלה 1" });
     const q2 = screen.getByRole("region", { name: "שאלה 2" });
-    expect(within(q1).getByRole("button", { name: "פתיחת שאלה 1" })).toHaveAttribute(
+    expect(within(q1).getByRole("button", { name: /^שאלה 1/ })).toHaveAttribute(
       "aria-expanded",
       "false",
     );
-    expect(within(q2).getByRole("button", { name: "סגירת שאלה 2" })).toHaveAttribute(
+    expect(within(q2).getByRole("button", { name: /^שאלה 2/ })).toHaveAttribute(
       "aria-expanded",
       "true",
     );
+    // The toggle's name carries what is on it, so a screen reader hears the state and the score.
+    expect(
+      within(q2).getByRole("button", { name: /^שאלה 2.*ממתין לסימון.*30 מתוך 55 נק׳/ }),
+    ).toBeInTheDocument();
     expect(within(q2).getByText("נתונים משאלה 1")).toBeInTheDocument();
     expect(within(q2).getAllByRole("button", { name: "שמירה לתרגול" })).toHaveLength(1);
 
@@ -235,14 +240,14 @@ describe("Mock exam results", () => {
       rubric: [{ answer_type: "rubric", part_id: "q2c", ticked: [] }],
     });
     await waitFor(() =>
-      expect(within(q2).getByRole("button", { name: "פתיחת שאלה 2" })).toHaveAttribute(
+      expect(within(q2).getByRole("button", { name: /^שאלה 2/ })).toHaveAttribute(
         "aria-expanded",
         "false",
       ),
     );
 
     // Expanding Q1 shows rewatch link and one single Save to Practice button for the question.
-    await userEvent.click(within(q1).getByRole("button", { name: "פתיחת שאלה 1" }));
+    await userEvent.click(within(q1).getByRole("button", { name: /^שאלה 1/ }));
     const rewatch = within(q1).getByRole("link", { name: "לקטע בתמלול ב-04:15" });
     expect(rewatch).toHaveTextContent("▶ 04:15");
     expect(rewatch).toHaveAttribute("dir", "ltr");

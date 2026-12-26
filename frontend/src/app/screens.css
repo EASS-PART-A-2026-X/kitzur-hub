@@ -217,6 +217,10 @@
   border-inline-start: var(--kh-border-2) solid var(--kh-line);
 }
 
+.kh-pre-wrap {
+  white-space: pre-wrap;
+}
+
 /* Prose keeps a readable line length on wide screens; tables and rows still use the full panel. */
 .kh-ask-card .kh-pre-wrap,
 .kh-answer,
@@ -228,9 +232,6 @@
 }
 
 /* Small utilities that replace inline styles in components. */
-.kh-pre-wrap {
-  white-space: pre-wrap;
-}
 
 /* Long unbroken names (a pasted link) wrap instead of pushing their row off a phone screen. */
 .kh-break-anywhere {
@@ -243,10 +244,6 @@
 
 .kh-self-start {
   align-self: flex-start;
-}
-
-.kh-self-end {
-  align-self: flex-end;
 }
 
 .kh-shrink {

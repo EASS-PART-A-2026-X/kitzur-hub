@@ -225,7 +225,7 @@
 
 .kh-cal-item-time {
   flex-shrink: 0;
-  min-inline-size: var(--kh-index-column);
+  min-inline-size: var(--kh-space-48);
   color: var(--kh-muted);
 }
 

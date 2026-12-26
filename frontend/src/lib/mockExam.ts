@@ -1,16 +1,12 @@
 /**
  * Pure mock exam helpers: how far a question is answered (respecting choose-k), the answers
- * sent on submit, the question a grading error belongs to, and the exam clock.
+ * sent on submit, graph traversal parts, and the exam clock.
  */
-import { ANSWER_TYPE, FINAL_FORMAT, GRADING_ERROR_CODE } from "../api/generated";
-import type {
-  GradingProblem,
-  MockExamQuestion,
-  MockExamSubmitBody,
-  PracticePart,
-} from "../api/types";
+import { ANSWER_TYPE, FINAL_FORMAT, STIMULUS_KIND } from "../api/generated";
+import type { MockExamQuestion, MockExamSubmitBody, PracticePart } from "../api/types";
 import { EXAM_TIME_WARNING_MINUTES } from "../config/exams";
 import type { ExamDrafts, ExamPartDraft } from "./examDraft";
+import { partStimuliFor } from "./examResults";
 import { collectAnswers, EMPTY_DRAFT, leafParts, toAnswer } from "./practice";
 
 const MS_PER_SECOND = 1000;
@@ -22,8 +18,6 @@ export interface QuestionProgress {
   answered: number;
   /** Top-level parts that need an answer: k under choose-k, else every part. */
   required: number;
-  /** Total top-level parts in the question. */
-  answerable: number;
 }
 
 /**
@@ -43,7 +37,7 @@ function isLeafDone(leaf: PracticePart, draft: ExamPartDraft): boolean {
  *
  * @param question The question.
  * @param drafts The question's drafts by part id.
- * @returns Answered, required and total part counts.
+ * @returns Answered and required part counts.
  */
 export function questionProgress(
   question: MockExamQuestion,
@@ -53,7 +47,7 @@ export function questionProgress(
     leafParts([part]).every((leaf) => isLeafDone(leaf, drafts[leaf.id] ?? EMPTY_DRAFT)),
   ).length;
   const required = question.choose_k ?? question.parts.length;
-  return { answered, required, answerable: question.parts.length };
+  return { answered, required };
 }
 
 /**
@@ -86,58 +80,17 @@ export function collectExamAnswers(
 }
 
 /**
- * Whether a leaf part's answer type and format can produce a given grading error code.
+ * Whether a part asks for an order of a graph's nodes or items, such as a BFS or DFS visit.
  *
- * @param leaf A leaf part.
- * @param code The server's grading error code.
- * @returns True when the error code is compatible with the leaf part.
+ * @param question The question.
+ * @param part One of its top-level parts.
+ * @returns True when a sequence is answered from a graph.
  */
-function problemMatchesLeaf(leaf: PracticePart, code: GradingProblem["code"]): boolean {
-  switch (code) {
-    case GRADING_ERROR_CODE.NUMBER_INVALID:
-      return leaf.answer_type === ANSWER_TYPE.FINAL && leaf.final_format === FINAL_FORMAT.NUMBER;
-    case GRADING_ERROR_CODE.EDGE_INVALID:
-      return leaf.answer_type === ANSWER_TYPE.FINAL && leaf.final_format === FINAL_FORMAT.EDGE_LIST;
-    case GRADING_ERROR_CODE.SEQUENCE_EMPTY:
-    case GRADING_ERROR_CODE.SEQUENCE_UNCLEAR:
-      return leaf.answer_type === ANSWER_TYPE.FINAL && leaf.final_format === FINAL_FORMAT.SEQUENCE;
-    case GRADING_ERROR_CODE.CHOICE_OUT_OF_RANGE:
-      return leaf.answer_type === ANSWER_TYPE.CHOICE;
-    case GRADING_ERROR_CODE.UNKNOWN_RUBRIC_ITEMS:
-    case GRADING_ERROR_CODE.DUPLICATE_TICKS:
-      return leaf.answer_type === ANSWER_TYPE.RUBRIC;
-    default:
-      return true;
-  }
-}
-
-/**
- * Find the question a grading error belongs to.
- *
- * Developer note: the error names only a part id, and part ids may repeat across questions,
- * so a question whose matching leaf is compatible with the error code and actually sent a
- * non-empty answer is preferred over cleared drafts or incompatible part types.
- *
- * @param questions The exam's questions.
- * @param problem The grading error.
- * @param drafts The drafts by question id.
- * @returns The question's id, or null when no question has the part.
- */
-export function questionOfProblem(
-  questions: MockExamQuestion[],
-  problem: GradingProblem,
-  drafts: ExamDrafts,
-): number | null {
-  const candidates = questions.flatMap((question) => {
-    const leaf = leafParts(question.parts).find((part) => part.id === problem.part_id);
-    return leaf ? [{ question, leaf }] : [];
-  });
-  const compatible = candidates.filter(({ leaf }) => problemMatchesLeaf(leaf, problem.code));
-  const hasAnswer = ({ question, leaf }: { question: MockExamQuestion; leaf: PracticePart }) =>
-    toAnswer(leaf, drafts[question.id]?.[leaf.id] ?? EMPTY_DRAFT) !== null;
-  const pick =
-    compatible.find(hasAnswer) ?? compatible[0] ?? candidates.find(hasAnswer) ?? candidates[0];
-  return pick?.question.id ?? null;
+export function isTraversalPart(question: MockExamQuestion, part: PracticePart): boolean {
+  return (
+    leafParts([part]).some((leaf) => leaf.final_format === FINAL_FORMAT.SEQUENCE) &&
+    partStimuliFor(question, part).some((stimulus) => stimulus.kind === STIMULUS_KIND.GRAPH)
+  );
 }
 
 /**

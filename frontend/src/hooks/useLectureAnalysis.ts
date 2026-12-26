@@ -1,5 +1,5 @@
 /**
- * Lecture analysis hooks: the saved summary, exam radar and card count of one lecture, and its
+ * Lecture analysis hooks: the saved summary and exam radar of one lecture, and its
  * analysis as a background job with live progress.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -50,7 +50,7 @@ function failedSinceSave(job: AnalyzeLectureJob | null, summary: LectureSummary 
  * one is this lecture's job. The analysis also names the running job: when it names one the job
  * list does not start with (it was started from another tab after the list loaded), the list is
  * refetched once for that id so the page follows it. A finished job refetches the analysis, the
- * practice cards it wrote and the course radar.
+ * tasks it found and the course data, which includes the course radar.
  *
  * @param lecture The lecture.
  * @returns The analysis query, the newest job, live progress, whether the newest job failed,
@@ -83,8 +83,6 @@ export function useLectureAnalysis(lecture: Lecture) {
       ),
     doneKey: queryKeys.lectures.analysis(lectureId),
     alsoDoneKeys: [
-      queryKeys.practice.all,
-      queryKeys.courses.radar(courseId),
       queryKeys.tasks.byCourse(courseId),
       queryKeys.lectures.byCourse(courseId),
       queryKeys.courses.all,

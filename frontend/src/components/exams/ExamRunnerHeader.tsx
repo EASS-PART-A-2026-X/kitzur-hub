@@ -21,6 +21,8 @@ interface ExamRunnerHeaderProps {
   active: number;
   /** Per question, in order: whether it has every answer it requires. */
   complete: boolean[];
+  /** False when the browser could not store the answers, so leaving would lose them. */
+  answersKept: boolean;
   onJump: (index: number) => void;
   onSubmit: () => void;
 }
@@ -41,10 +43,14 @@ export function ExamRunnerHeader(props: ExamRunnerHeaderProps) {
       <div className="kh-runner-top">
         <div className="kh-runner-identity">
           <div className="kh-runner-exit-group">
-            <Link className="kh-text-action kh-runner-exit" to={ROUTES.section(courseId, "exams")}>
+            <Link className="kh-text-action" to={ROUTES.section(courseId, "exams")}>
               {t("exams.mock.runner.exit")}
             </Link>
-            <span className="kh-muted kh-runner-exit-note">{t("exams.mock.runner.exitKept")}</span>
+            {props.answersKept && (
+              <span className="kh-muted kh-runner-exit-note">
+                {t("exams.mock.runner.exitKept")}
+              </span>
+            )}
           </div>
           <Title order={1} size="h3" className="kh-runner-title" dir={dirOf(exam.title)}>
             {exam.title}

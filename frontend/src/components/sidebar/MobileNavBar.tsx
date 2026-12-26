@@ -17,6 +17,8 @@ interface MobileNavBarProps {
   menuLabel: string;
   /** Accessible label of the `<nav>` landmark inside the Drawer. */
   navLabel: string;
+  /** A form is open over the Drawer: Escape belongs to the form, and the Drawer stays. */
+  covered: boolean;
   /** Render the navigation items inside the Drawer, receiving a callback that closes it. */
   renderNav: (onNavigate: () => void) => ReactNode;
 }
@@ -27,7 +29,13 @@ interface MobileNavBarProps {
  * @param props Bar title, accessible labels, and drawer navigation renderer.
  * @returns The phone bar and Drawer.
  */
-export function MobileNavBar({ title, menuLabel, navLabel, renderNav }: MobileNavBarProps) {
+export function MobileNavBar({
+  title,
+  menuLabel,
+  navLabel,
+  covered,
+  renderNav,
+}: MobileNavBarProps) {
   const { pathname } = useLocation();
   const [opened, { open, close }] = useDisclosure(false);
 
@@ -60,7 +68,7 @@ export function MobileNavBar({ title, menuLabel, navLabel, renderNav }: MobileNa
         position={DRAWER_START_POSITION}
         size={PHONE_DRAWER_SIZE}
         title={menuLabel}
-        closeOnEscape
+        closeOnEscape={!covered}
         returnFocus
         trapFocus
       >

@@ -58,14 +58,13 @@ describe("Exam cover page and focus mode", () => {
     expect(calls.starts).toEqual([]);
   });
 
-  it("hides course sidebar and calendar rail in focus mode and restores them on results", async () => {
+  it("hides the course sidebar in focus mode and restores it on results", async () => {
     serveMockExamAttempt(inProgressAttempt());
     renderRoute(ATTEMPT_ROUTE);
 
     expect(await screen.findByRole("timer", { name: "זמן שנותר" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "הקורס" })).toBeNull();
     expect(screen.queryByRole("navigation", { name: "נתיב ניווט" })).toBeNull();
-    expect(screen.queryByRole("complementary", { name: "לוח זמנים" })).toBeNull();
 
     const exitLink = screen.getByRole("link", { name: "יציאה למבחנים" });
     expect(exitLink).toHaveAttribute("href", "/courses/1/exams");

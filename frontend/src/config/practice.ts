@@ -2,8 +2,11 @@
  * Constants for the practice session flow: keyboard shortcuts, option states and DOM selectors.
  */
 
-/** Option number keys mapped in order to option indices 0..3. */
-export const OPTION_KEYS = ["1", "2", "3", "4"] as const;
+/** Number keys that pick an option by its place; a question has far fewer than nine options. */
+export const OPTION_KEY = /^[1-9]$/;
+
+/** How long a new bar button ignores clicks, so a double click never reaches the next step. */
+export const BAR_BUTTON_GUARD_MS = 400;
 
 /** Visual states of a flashcard option tile, mirrored in `practice-flashcard.css`. */
 export const FLASHCARD_OPTION_STATE = {
@@ -30,6 +33,9 @@ export const NON_TEXT_INPUT_TYPES = ["radio", "checkbox", "button", "submit", "r
 export const PRACTICE_OPTION_SELECTOR = '[data-practice-option="true"]';
 export const CHOICE_PART_ATTR = "data-choice-part-id";
 export const OPTION_INDEX_ATTR = "data-option-index";
+
+/** Selector matching single-line answer boxes, where Enter checks the question. */
+export const PRACTICE_ANSWER_SELECTOR = '[data-practice-answer="true"]';
 
 /** ARIA attribute names and truthy token inspected by keyboard guards. */
 export const ARIA_ATTR = {

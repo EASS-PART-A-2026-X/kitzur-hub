@@ -4,13 +4,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, request } from "../api/client";
 import { queryKeys } from "../api/keys";
+import { practiceSummaryQuery } from "../api/queries";
 import type {
   AnswerType,
   AttemptCreate,
   AttemptResult,
   AttemptRubricUpdate,
   PracticeQuestion,
-  PracticeSummary,
 } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
 
@@ -30,15 +30,7 @@ export interface PracticeOptions {
  * @returns The query for the summary.
  */
 export function usePracticeSummary(courseId: number) {
-  return useQuery({
-    queryKey: queryKeys.practice.summary(courseId),
-    queryFn: (): Promise<PracticeSummary> =>
-      request(HTTP_METHOD.GET, () =>
-        api.GET("/courses/{course_id}/practice/summary", {
-          params: { path: { course_id: courseId } },
-        }),
-      ),
-  });
+  return useQuery(practiceSummaryQuery(courseId));
 }
 
 /**

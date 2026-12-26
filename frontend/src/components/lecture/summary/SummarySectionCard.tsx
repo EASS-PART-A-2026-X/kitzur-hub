@@ -5,6 +5,7 @@
 import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import type { SummarySection } from "../../../api/types";
+import { keyed } from "../../../lib/listKeys";
 import { dirOf } from "../../../lib/text";
 import { FormulaText } from "../../FormulaText";
 import { TimestampJump } from "../TimestampJump";
@@ -50,9 +51,9 @@ export function SummarySectionCard({ section, number, onJump, ref }: SummarySect
         </p>
       )}
       {section.how.length > 0 && (
-        <ul className="kh-sum-bullets kh-sum-how" aria-label={t("lectureAnalysis.how")}>
-          {section.how.map((step) => (
-            <li key={step} dir={dirOf(step)}>
+        <ul className="kh-sum-bullets" aria-label={t("lectureAnalysis.how")}>
+          {keyed(section.how, (step) => step).map(({ key, item: step }) => (
+            <li key={key} dir={dirOf(step)}>
               <FormulaText>{step}</FormulaText>
             </li>
           ))}

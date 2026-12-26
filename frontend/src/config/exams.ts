@@ -86,7 +86,7 @@ export const EXAM_TIME_WARNING_MINUTES = 15;
 export const EXAM_TICK_MS = 1000;
 /** Maximum number of weak topics highlighted under "what to study next" in exam results. */
 export const STUDY_NEXT_MAX_GAPS = 3;
-/** Decimal places kept when rounding open or lost exam points to avoid float noise. */
+/** Open or lost exam points are rounded to 1/100 of a point, which hides float noise. */
 export const EXAM_POINTS_ROUND_FACTOR = 100;
 
 /** Route patterns owned by the mock-exam flow (relative to the course route). */

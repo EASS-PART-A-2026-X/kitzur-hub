@@ -4,7 +4,7 @@
  * On desktop it collapses to an icon rail; on phones a sticky 56px bar opens it in a start Drawer.
  */
 import { Tooltip } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
   type Icon,
   IconCards,
@@ -27,6 +27,7 @@ import { useSidebarCollapsed } from "../hooks/useLocalMemory";
 import { SidebarFoot } from "./SidebarFoot";
 import { CourseSwitcher } from "./sidebar/CourseSwitcher";
 import { MobileNavBar } from "./sidebar/MobileNavBar";
+import { NewCourseModal } from "./sidebar/NewCourseModal";
 import { SidebarLogo } from "./sidebar/SidebarLogo";
 import { SideLink } from "./sidebar/SideLink";
 
@@ -49,6 +50,8 @@ interface CourseSidebarProps {
 interface CourseNavBodyProps extends CourseSidebarProps {
   /** Whether links are shown as an icon-only rail. */
   rail: boolean;
+  /** Open the "new course" form. */
+  onCreate: () => void;
   /** Close the phone Drawer when a link is activated. */
   onNavigate?: () => void;
 }
@@ -56,10 +59,10 @@ interface CourseNavBodyProps extends CourseSidebarProps {
 /**
  * Shared course navigation links and footer, rendered in the desktop column and the phone Drawer.
  *
- * @param props Course list, rail mode and optional navigation callback.
+ * @param props Course list, rail mode, "new course" action and optional navigation callback.
  * @returns The navigation items.
  */
-function CourseNavBody({ course, courses, rail, onNavigate }: CourseNavBodyProps) {
+function CourseNavBody({ course, courses, rail, onCreate, onNavigate }: CourseNavBodyProps) {
   const { t } = useTranslation();
   return (
     <>
@@ -67,7 +70,7 @@ function CourseNavBody({ course, courses, rail, onNavigate }: CourseNavBodyProps
         <NavLink to={ROUTES.home} end className="kh-side-label kh-side-home" onClick={onNavigate}>
           {t("nav.myCourses")}
         </NavLink>
-        <CourseSwitcher course={course} courses={courses} rail={rail} />
+        <CourseSwitcher course={course} courses={courses} rail={rail} onCreate={onCreate} />
       </div>
       <SideLink
         to={ROUTES.course(course.id)}
@@ -113,6 +116,7 @@ function CourseNavBody({ course, courses, rail, onNavigate }: CourseNavBodyProps
 export function CourseSidebar({ course, courses }: CourseSidebarProps) {
   const { t } = useTranslation();
   const { collapsed, toggle } = useSidebarCollapsed();
+  const [creating, create] = useDisclosure(false);
   // The stored choice outlives a switch to a phone, where the CSS ignores it; only a real rail
   // hides the labels, so only then do tooltips repeat them.
   const desktop = useMediaQuery(RAIL_MEDIA_QUERY);
@@ -126,12 +130,19 @@ export function CourseSidebar({ course, courses }: CourseSidebarProps) {
         title={course.name}
         menuLabel={t("nav.menu")}
         navLabel={t("nav.label")}
+        covered={creating}
         renderNav={(onNavigate) => (
           <>
             <div className="kh-side-head">
               <SidebarLogo onNavigate={onNavigate} />
             </div>
-            <CourseNavBody course={course} courses={courses} rail={false} onNavigate={onNavigate} />
+            <CourseNavBody
+              course={course}
+              courses={courses}
+              rail={false}
+              onCreate={create.open}
+              onNavigate={onNavigate}
+            />
           </>
         )}
       />
@@ -149,8 +160,9 @@ export function CourseSidebar({ course, courses }: CourseSidebarProps) {
             </button>
           </Tooltip>
         </div>
-        <CourseNavBody course={course} courses={courses} rail={rail} />
+        <CourseNavBody course={course} courses={courses} rail={rail} onCreate={create.open} />
       </nav>
+      <NewCourseModal opened={creating} onClose={create.close} />
     </>
   );
 }

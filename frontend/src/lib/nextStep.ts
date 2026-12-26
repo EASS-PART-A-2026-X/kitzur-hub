@@ -15,7 +15,7 @@ export type NextStep =
   | { kind: typeof NEXT_STEP_KIND.MOCK_EXAM }
   | { kind: typeof NEXT_STEP_KIND.CONFIRM_TEMPLATE }
   | { kind: typeof NEXT_STEP_KIND.ADD_LECTURE }
-  | { kind: typeof NEXT_STEP_KIND.PRACTICE };
+  | { kind: typeof NEXT_STEP_KIND.PRACTICE; examWeek?: true };
 
 /** Optional course context that refines the next step once loaded. */
 interface NextStepContext {
@@ -142,7 +142,7 @@ function pickExamWeekStep(
   }
 
   if (lectures.length === 0) return { kind: NEXT_STEP_KIND.ADD_LECTURE };
-  return { kind: NEXT_STEP_KIND.PRACTICE };
+  return { kind: NEXT_STEP_KIND.PRACTICE, examWeek: true };
 }
 
 /**

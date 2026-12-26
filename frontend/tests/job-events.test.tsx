@@ -2,12 +2,16 @@
  * Job progress over SSE: how steps fold into progress, and reconnect backoff per job.
  */
 import { renderHook, waitFor } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Providers } from "../src/app/Providers";
 import { createQueryClient } from "../src/app/queryClient";
+import { useCourseJob } from "../src/hooks/useCourseJob";
 import { applyStep, type JobProgress, type JobStep, useJobEvents } from "../src/hooks/useJobEvents";
 import { FakeEventSource } from "./fakeEventSource";
+import { analyzeJob } from "./lectureAnalysisFixtures";
+import { apiUrl, server } from "./msw/server";
 
 /**
  * App providers for hook tests.
@@ -105,5 +109,70 @@ describe("useJobEvents", () => {
       timers.mockRestore();
       vi.useRealTimers();
     }
+  });
+});
+
+describe("a job that ended while /jobs cannot be read", () => {
+  const RUNNING = { ...analyzeJob(), status: "running" as const };
+
+  /**
+   * Follow a running job, then end its stream while every `/jobs` read fails.
+   *
+   * @returns The rendered hook, the read counter, and a switch that makes reads work again.
+   */
+  async function endDuringOutage() {
+    const state = { reads: 0, down: false };
+    server.use(
+      http.get(apiUrl("/jobs"), () => {
+        state.reads += 1;
+        if (state.down) return new HttpResponse(null, { status: 502 });
+        return HttpResponse.json([state.reads === 1 ? RUNNING : { ...RUNNING, status: "done" }]);
+      }),
+    );
+    const hook = renderHook(
+      () =>
+        useCourseJob({
+          courseId: 1,
+          kind: RUNNING.kind,
+          jobsKey: ["jobs", "test"],
+          isKind: (job): job is typeof job => true,
+          startJob: async () => RUNNING,
+          doneKey: ["done"],
+        }),
+      { wrapper: Wrapper },
+    );
+    await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
+    state.down = true;
+    FakeEventSource.instances[0].emit("lecture_analyzed", {
+      lecture_id: 5,
+      sections: 1,
+      radar_hits: 0,
+      cards_saved: 0,
+    });
+    // The first read and its one automatic retry both fail.
+    await waitFor(() => expect(state.reads).toBe(3), { timeout: 5000 });
+    return { hook, state };
+  }
+
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  it("keeps reading until the job is no longer active, then stops", async () => {
+    const { hook, state } = await endDuringOutage();
+    expect(hook.result.current.progress).not.toBeNull();
+    state.down = false;
+    await vi.advanceTimersByTimeAsync(3000);
+    await waitFor(() => expect(hook.result.current.latest?.status).toBe("done"));
+    expect(hook.result.current.progress).toBeNull();
+    const settled = state.reads;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(state.reads).toBe(settled);
+  });
+
+  it("stops reading once the page is left", async () => {
+    const { hook, state } = await endDuringOutage();
+    hook.unmount();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(state.reads).toBe(3);
   });
 });

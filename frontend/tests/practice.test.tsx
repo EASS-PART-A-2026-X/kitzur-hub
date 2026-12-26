@@ -11,6 +11,7 @@ import type { AttemptResult, PracticeSummary } from "../src/api/types";
 import { LECTURE, LECTURE_DETAIL } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
+import { clickBar, openSetup } from "./practiceActions";
 import { CHOICE_Q, NUMBER_Q, RUBRIC_Q } from "./practiceFixtures";
 import { renderRoute } from "./render";
 
@@ -130,11 +131,6 @@ function serveTicks(attemptId: number, result: AttemptResult, sent: unknown[]) {
   );
 }
 
-/** Leave the builder for the setup of the course's existing questions. */
-async function openSetup() {
-  await userEvent.click(await screen.findByRole("button", { name: "תרגול שאלות קיימות" }));
-}
-
 describe("Practice page", () => {
   it("runs a session: a checked choice, then a self-graded rubric, then the score", async () => {
     const seen = servePractice([CHOICE_Q, RUBRIC_Q]);
@@ -154,25 +150,27 @@ describe("Practice page", () => {
     expect(check).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "200" }));
     expect(screen.getByRole("button", { name: "200" })).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(check);
+    await clickBar("בדיקה");
     expect(await screen.findByText("204 בלי גוף.")).toBeInTheDocument();
     expect(screen.getByText("לא בדיוק")).toBeInTheDocument();
     expect(screen.queryByText("קיבלתם 0 מתוך 1 נקודות.")).toBeNull();
     expect(screen.getByRole("button", { name: /^נכון.*204$/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /^לא נכון.*200$/ })).toBeDisabled();
 
-    await userEvent.click(screen.getByRole("button", { name: "השאלה הבאה" }));
+    await clickBar("השאלה הבאה");
     expect(await screen.findByText(RUBRIC_Q.prompt)).toBeInTheDocument();
     expect(screen.queryByText("Problem, Actions, Result, Desired")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "בדיקה" }));
+    await clickBar("בדיקה");
     expect(await screen.findByText("Problem, Actions, Result, Desired")).toBeInTheDocument();
     expect(screen.getByText("סימנתם 0 מתוך 1 נק׳")).toBeInTheDocument();
+    // Not graded yet, so there is no score to show.
+    expect(screen.queryByText(/^קיבלתם/)).toBeNull();
     await userEvent.click(screen.getByRole("checkbox", { name: /התשובה שלי תואמת/ }));
     expect(screen.getByText("סימנתם 1 מתוך 1 נק׳")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "שמירת הסימון" }));
+    await clickBar("שמירת הסימון");
     expect(await screen.findByText("קיבלתם 1 מתוך 1 נקודות.")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /התשובה שלי תואמת/ })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "סיכום" }));
+    await clickBar("סיכום");
 
     expect(await screen.findByText("עניתם נכון על 1 מתוך 2.")).toBeInTheDocument();
     expect(screen.queryByText(/סך הכול/)).toBeNull();
@@ -196,10 +194,10 @@ describe("Practice page", () => {
     renderRoute("/courses/1/practice");
     await openSetup();
     await userEvent.click(await screen.findByRole("button", { name: "התחלת תרגול" }));
-    const [first, second] = await screen.findAllByRole("textbox", { name: "התשובה שלך" });
+    const [first, second] = await screen.findAllByRole("textbox", { name: "התשובה שלכם" });
     await userEvent.type(first, "4");
     await userEvent.type(second, "1_000");
-    await userEvent.click(screen.getByRole("button", { name: "בדיקה" }));
+    await clickBar("בדיקה");
     const failing = screen.getByRole("region", { name: "סעיף ב" });
     expect(await within(failing).findByText(/לא הצלחנו לקרוא מספר/)).toBeInTheDocument();
     const fine = screen.getByRole("region", { name: "סעיף א" });
@@ -218,6 +216,19 @@ describe("Practice page", () => {
     await userEvent.click(within(screen.getByRole("main")).getByText("5"));
     await userEvent.click(screen.getByRole("button", { name: "התחלת תרגול" }));
     await waitFor(() => expect(seen.query).toBe("?count=5&lecture_id=5&answer_type=rubric"));
+  });
+
+  it("goes back from the setup to creating new practice", async () => {
+    servePractice([CHOICE_Q]);
+    renderRoute("/courses/1/practice");
+    await openSetup();
+    await userEvent.click(await screen.findByRole("button", { name: "יצירת תרגול חדש" }));
+    expect(screen.queryByRole("button", { name: "התחלת תרגול" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "יצירת תרגול חדש" }));
+    expect(screen.getByText("כמה שאלות ליצור?")).toBeInTheDocument();
+    // The open form still leads back to the existing questions.
+    await openSetup();
+    expect(screen.getByRole("button", { name: "התחלת תרגול" })).toBeInTheDocument();
   });
 
   it("offers every answer type in the setup", async () => {

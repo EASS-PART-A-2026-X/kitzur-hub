@@ -7,9 +7,11 @@ import { useCallback, useRef, useState } from "react";
 import { UPLOAD_STATUS, type UploadStatus } from "../config/constants";
 
 /** State of one file in the queue. */
-export interface UploadRow<T> {
+export interface UploadRow<T, I = unknown> {
   key: string;
   name: string;
+  /** The queued item; missing on files refused before they were queued. */
+  item?: I;
   status: UploadStatus;
   result?: T;
   error?: unknown;
@@ -33,13 +35,13 @@ let nextKey = 0;
  * @returns The rows, enqueue, local reject, retry, retry-all-failed and clear handlers.
  */
 export function useUploadQueue<I, T>(upload: (item: I) => Promise<T>, nameOf: (item: I) => string) {
-  const [rows, setRows] = useState<UploadRow<T>[]>([]);
-  const rowsRef = useRef<UploadRow<T>[]>([]);
+  const [rows, setRows] = useState<UploadRow<T, I>[]>([]);
+  const rowsRef = useRef<UploadRow<T, I>[]>([]);
   const itemsRef = useRef<Map<string, I>>(new Map());
   const inFlightRef = useRef<Set<string>>(new Set());
 
   /** Update rows state and keep rowsRef synced for sequential retry callbacks. */
-  const updateRows = useCallback((updater: (current: UploadRow<T>[]) => UploadRow<T>[]) => {
+  const updateRows = useCallback((updater: (current: UploadRow<T, I>[]) => UploadRow<T, I>[]) => {
     setRows((current) => {
       const next = updater(current);
       rowsRef.current = next;
@@ -49,7 +51,7 @@ export function useUploadQueue<I, T>(upload: (item: I) => Promise<T>, nameOf: (i
 
   /** Replace one row by key. */
   const patch = useCallback(
-    (key: string, changes: Partial<UploadRow<T>>) => {
+    (key: string, changes: Partial<UploadRow<T, I>>) => {
       updateRows((current) =>
         current.map((row) => (row.key === key ? { ...row, ...changes } : row)),
       );
@@ -85,6 +87,7 @@ export function useUploadQueue<I, T>(upload: (item: I) => Promise<T>, nameOf: (i
         ...queued.map(({ item, key }) => ({
           key,
           name: nameOf(item),
+          item,
           status: UPLOAD_STATUS.WAITING,
         })),
         ...current,
@@ -150,7 +153,7 @@ export function useUploadQueue<I, T>(upload: (item: I) => Promise<T>, nameOf: (i
   /** Remove rows that are no longer in progress and release their held items. */
   const clearFinished = useCallback(() => {
     updateRows((current) => {
-      const active: UploadRow<T>[] = [];
+      const active: UploadRow<T, I>[] = [];
       for (const row of current) {
         if (row.status === UPLOAD_STATUS.WAITING || row.status === UPLOAD_STATUS.UPLOADING) {
           active.push(row);
@@ -163,14 +166,4 @@ export function useUploadQueue<I, T>(upload: (item: I) => Promise<T>, nameOf: (i
   }, [updateRows]);
 
   return { rows, add, reject, retry, retryFailed, clearFinished };
-}
-
-/**
- * Row name for a dropped file.
- *
- * @param file The file.
- * @returns Its name.
- */
-export function fileName(file: File): string {
-  return file.name;
 }

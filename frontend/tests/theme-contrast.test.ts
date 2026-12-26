@@ -2,12 +2,14 @@
  * Contrast and design-token guards: WCAG ratios computed from `tokens.css`, Mantine theme
  * mappings (`theme.ts`), five-size headings, and removal of decorative gold.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_THEME, defaultCssVariablesResolver, mergeMantineTheme } from "@mantine/core";
 import { describe, expect, it } from "vitest";
 import { cssVariablesResolver, theme } from "../src/app/theme";
 
-const APP_DIR = join(import.meta.dirname, "..", "src", "app");
+const SRC_DIR = join(import.meta.dirname, "..", "src");
+const APP_DIR = join(SRC_DIR, "app");
 const ALLOWED_HEADING_SIZES = new Set([
   "var(--kh-font-14)",
   "var(--kh-font-16)",
@@ -17,6 +19,10 @@ const ALLOWED_HEADING_SIZES = new Set([
 ]);
 const HEX_PAIR = /(--kh-[a-z-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g;
 const RGBA_PAIR = /(--kh-[a-z-]+)\s*:\s*rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([0-9.]+)\s*\)\s*;/g;
+
+/** WCAG AA contrast for normal text. */
+const AA_TEXT = 4.5;
+const SCHEMES = ["light", "dark"] as const;
 
 type Rgb = readonly [number, number, number];
 
@@ -116,7 +122,90 @@ function requireHex(map: Map<string, string>, name: string): string {
   return value;
 }
 
+/**
+ * Follow a Mantine colour variable to the hex value the browser paints in one scheme.
+ *
+ * @param scheme Scheme name.
+ * @param name Mantine variable name.
+ * @returns Hex colour.
+ */
+function mantineColour(scheme: "light" | "dark", name: string): string {
+  const merged = mergeMantineTheme(DEFAULT_THEME, theme);
+  const defaults = defaultCssVariablesResolver(merged);
+  const own = cssVariablesResolver(merged);
+  const values: Record<string, string> = {
+    ...defaults.variables,
+    ...defaults[scheme],
+    ...own[scheme],
+    ...Object.fromEntries(readSchemeTokens(scheme).hex),
+  };
+  let value = values[name];
+  while (value?.startsWith("var(")) value = values[value.slice("var(".length, -1)];
+  if (!value) throw new Error(`Cannot resolve ${name}`);
+  return value;
+}
+
+/**
+ * Read the declarations of one CSS rule.
+ *
+ * @param file File name in `src/app`.
+ * @param selector The rule's last selector.
+ * @returns The text between its braces.
+ */
+function ruleBody(file: string, selector: string): string {
+  const css = readFileSync(join(APP_DIR, file), "utf8");
+  const start = css.indexOf(`${selector} {`);
+  if (start < 0) throw new Error(`Missing rule ${selector}`);
+  return css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
+}
+
 describe("Token contrast ratios", () => {
+  it.each(SCHEMES)("keeps dimmed text readable on every %s surface", (scheme) => {
+    const { hex } = readSchemeTokens(scheme);
+    const dimmed = hexToRgb(mantineColour(scheme, "--mantine-color-dimmed"));
+    for (const name of ["--kh-surface", "--kh-ground", "--kh-raised"]) {
+      expect(contrastRatio(dimmed, hexToRgb(requireHex(hex, name)))).toBeGreaterThanOrEqual(
+        AA_TEXT,
+      );
+    }
+  });
+
+  it.each(SCHEMES)("keeps placeholders readable on %s fields and panels", (scheme) => {
+    const { hex } = readSchemeTokens(scheme);
+    const placeholder = hexToRgb(mantineColour(scheme, "--mantine-color-placeholder"));
+    for (const name of ["--kh-surface", "--kh-ground"]) {
+      expect(contrastRatio(placeholder, hexToRgb(requireHex(hex, name)))).toBeGreaterThanOrEqual(
+        AA_TEXT,
+      );
+    }
+  });
+
+  it.each(SCHEMES)("keeps the loader's chunk times and check readable on the %s wave", (scheme) => {
+    const { hex, rgba } = readSchemeTokens(scheme);
+    const back = rgba.get("--kh-wave-back");
+    const front = rgba.get("--kh-wave-front");
+    if (!back || !front) throw new Error(`Missing wave tokens in ${scheme}`);
+    const behind = composite(back[0], hexToRgb(requireHex(hex, "--kh-ground")), back[1]);
+    const wave = composite(front[0], behind, front[1]);
+    for (const selector of [
+      ".kh-vessel-check",
+      '.kh-vessel[data-status="done"] .kh-vessel-label',
+    ]) {
+      const token = ruleBody("liquid-vessel.css", selector).match(/\bcolor: var\((.+?)\)/)?.[1];
+      const text = hexToRgb(requireHex(hex, token ?? selector));
+      expect(contrastRatio(text, wave)).toBeGreaterThanOrEqual(AA_TEXT);
+    }
+  });
+
+  it.each(SCHEMES)("keeps the green verdict readable on its soft %s background", (scheme) => {
+    const { hex, rgba } = readSchemeTokens(scheme);
+    const soft = rgba.get("--kh-ok-soft");
+    if (!soft) throw new Error(`Missing --kh-ok-soft in ${scheme}`);
+    const surface = hexToRgb(requireHex(hex, "--kh-surface"));
+    const ok = hexToRgb(requireHex(hex, "--kh-ok"));
+    expect(contrastRatio(ok, composite(soft[0], surface, soft[1]))).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
   it("gives light-mode field borders at least 3:1 contrast against surface and ground", () => {
     const { hex } = readSchemeTokens("light");
     const border = hexToRgb(requireHex(hex, "--kh-field-border"));
@@ -191,6 +280,43 @@ describe("Mantine theme variables and headings", () => {
 });
 
 describe("Shell CSS rules", () => {
+  it("defines every --kh- token the stylesheets use, and uses every token it defines", () => {
+    const css = readdirSync(APP_DIR)
+      .filter((name) => name.endsWith(".css"))
+      .map((name) => readFileSync(join(APP_DIR, name), "utf8"))
+      .join("\n");
+    const defined = new Set([...css.matchAll(/(--kh-[a-z0-9-]+)\s*:/g)].map((match) => match[1]));
+    const used = new Set([...css.matchAll(/var\((--kh-[a-z0-9-]+)/g)].map((match) => match[1]));
+    const sources = readdirSync(SRC_DIR, { recursive: true, encoding: "utf8" })
+      .filter((name) => /\.tsx?$/.test(name))
+      .map((name) => readFileSync(join(SRC_DIR, name), "utf8"))
+      .join("\n");
+    expect([...used].filter((name) => !defined.has(name))).toEqual([]);
+    expect(
+      [...defined].filter((name) => !used.has(name) && !new RegExp(`${name}\\b`).test(sources)),
+    ).toEqual([]);
+  });
+
+  it("defines each keyframe name once, since a later copy silently replaces the first", () => {
+    const names = readdirSync(APP_DIR)
+      .filter((name) => name.endsWith(".css"))
+      .flatMap((name) => [
+        ...readFileSync(join(APP_DIR, name), "utf8").matchAll(/@keyframes\s+([\w-]+)/g),
+      ])
+      .map((match) => match[1]);
+    expect(names).toHaveLength(new Set(names).size);
+  });
+
+  it("stops a jump to a summary topic below the sticky phone bar", () => {
+    const css = readFileSync(join(APP_DIR, "lecture-summary.css"), "utf8");
+    expect(css).toMatch(/max-width: 52\.5em\) \{\s*\.kh-sum-card \{[^}]*--kh-phone-bar-height/);
+  });
+
+  it("keeps closed incidents at full opacity, so their muted text stays readable", () => {
+    const css = readFileSync(join(APP_DIR, "status.css"), "utf8");
+    expect(css).not.toMatch(/\.kh-incident\[[^{]*\{[^}]*opacity/);
+  });
+
   it("keeps decorative gold out of owned CSS files", () => {
     const calendarCss = readFileSync(join(APP_DIR, "calendar.css"), "utf8");
     const homeCss = readFileSync(join(APP_DIR, "home.css"), "utf8");

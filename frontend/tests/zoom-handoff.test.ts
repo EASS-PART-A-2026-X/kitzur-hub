@@ -74,6 +74,30 @@ describe("Zoom bookmarklet", () => {
   });
 });
 
+/**
+ * Encode a one-line transcript the way the bookmarklet does.
+ *
+ * @param result Fields to add to the reply's `result`.
+ * @returns The URL fragment.
+ */
+async function fragmentOf(result: Record<string, unknown>): Promise<string> {
+  const json = JSON.stringify({
+    result: { ...result, transcriptList: [{ ts: "00:00:01", text: "x" }] },
+  });
+  const gzip = new ReadableStream<BufferSource>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(json));
+      controller.close();
+    },
+  }).pipeThrough(new CompressionStream(ZOOM_HANDOFF.COMPRESSION));
+  const bytes = new Uint8Array(await new Response(gzip).arrayBuffer());
+  const base64url = btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+  return `#${ZOOM_HANDOFF.PREFIX}${base64url}`;
+}
+
 describe("Zoom handoff decoder", () => {
   it.each(["", "#v2.abc", "#v1.!!!", "#v1.aGVsbG8", "#v1."])("rejects %j", async (fragment) => {
     expect(await decodeHandoff(fragment)).toBeNull();
@@ -82,23 +106,15 @@ describe("Zoom handoff decoder", () => {
   it.each([{ topic: { a: 1 } }, { topic: 7 }, { meetingStartTimeStr: [] }])(
     "rejects a transcript whose meeting fields have the wrong type: %j",
     async (meet) => {
-      const json = JSON.stringify({
-        result: { meet, transcriptList: [{ ts: "00:00:01", text: "x" }] },
-      });
-      const gzip = new ReadableStream<BufferSource>({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode(json));
-          controller.close();
-        },
-      }).pipeThrough(new CompressionStream(ZOOM_HANDOFF.COMPRESSION));
-      const bytes = new Uint8Array(await new Response(gzip).arrayBuffer());
-      const base64url = btoa(String.fromCharCode(...bytes))
-        .replaceAll("+", "-")
-        .replaceAll("/", "_")
-        .replace(/=+$/, "");
-      expect(await decodeHandoff(`#${ZOOM_HANDOFF.PREFIX}${base64url}`)).toBeNull();
+      expect(await decodeHandoff(await fragmentOf({ meet }))).toBeNull();
     },
   );
+
+  it("accepts a transcript whose meeting fields are null", async () => {
+    const meet = { topic: null, meetingStartTimeStr: null };
+    const transcript = await decodeHandoff(await fragmentOf({ meet, duration: null }));
+    expect(transcript?.result.transcriptList).toHaveLength(1);
+  });
 
   it("names the uploaded file after the topic, in a format the import endpoint accepts", () => {
     const line = { ts: "00:00:01", text: "שלום" };

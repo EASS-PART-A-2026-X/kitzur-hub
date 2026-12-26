@@ -2,6 +2,8 @@
  * Lecture timeline bar: pure geometry, mark grouping for non-overlapping touch targets,
  * keyboard and click navigation, and empty-state omission when analysis or timestamps are absent.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -272,5 +274,15 @@ describe("LectureTimelineBar on the lecture page", () => {
     expect(
       within(touchBar).getByRole("button", { name: "שני רמזים למבחן סביב 1:40" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("TIMELINE_TOUCH_QUERY", () => {
+  it("is the query under which the stylesheet enlarges the marks", () => {
+    const css = readFileSync(
+      resolve(import.meta.dirname, "../src/app/lecture-timeline.css"),
+      "utf8",
+    );
+    expect(css).toContain(`@media ${TIMELINE_TOUCH_QUERY} {`);
   });
 });

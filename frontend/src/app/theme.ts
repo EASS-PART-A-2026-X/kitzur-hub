@@ -53,6 +53,7 @@ const radius = "var(--kh-radius)";
 const noShadow = { defaultProps: { shadow: undefined } };
 
 export const theme = createTheme({
+  respectReducedMotion: true,
   colors: { accent, dark, gray },
   primaryColor: "accent",
   primaryShade: 6,
@@ -95,6 +96,7 @@ export const theme = createTheme({
 const LIGHT_SURFACE = "#FFFFFF";
 const LIGHT_ACCENT_TEXT = "#7A6000";
 const ERROR_TOKEN = "var(--kh-error)";
+const MUTED_TOKEN = "var(--kh-muted)";
 
 /** Error and red text variables mapped to `--kh-error` in both schemes. */
 const ERROR_VARS = {
@@ -108,7 +110,8 @@ const ERROR_VARS = {
 /**
  * Scheme-specific Mantine variables. Mantine paints bodies, default buttons, inputs, links and
  * accent text from `theme.white` and accent shade 6; both are tuned for the dark scheme (a beige
- * surface, yellow text on white), so the light scheme overrides them. Error and red text colours
+ * surface, yellow text on white), so the light scheme overrides them. Its dimmed and placeholder
+ * grays are too pale to read, so they become `--kh-muted`. Error and red text colours
  * point at `--kh-error` in both schemes for >= 4.5:1 contrast.
  *
  * @returns Variables to merge over Mantine's defaults.
@@ -119,6 +122,8 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
     "--mantine-color-white": LIGHT_SURFACE,
     "--mantine-color-body": LIGHT_SURFACE,
     "--mantine-color-default": LIGHT_SURFACE,
+    "--mantine-color-dimmed": MUTED_TOKEN,
+    "--mantine-color-placeholder": MUTED_TOKEN,
     "--mantine-color-anchor": LIGHT_ACCENT_TEXT,
     "--mantine-color-accent-text": LIGHT_ACCENT_TEXT,
     "--mantine-color-accent-light-color": LIGHT_ACCENT_TEXT,

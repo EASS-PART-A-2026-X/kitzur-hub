@@ -58,7 +58,7 @@
   inset-block-start: var(--kh-space-4);
   inset-inline-end: var(--kh-space-4);
   display: inline-flex;
-  color: var(--kh-ground);
+  color: var(--kh-on-wave);
 }
 
 .kh-vessel-label {
@@ -73,7 +73,7 @@
 
 .kh-vessel[data-status="active"] .kh-vessel-label,
 .kh-vessel[data-status="done"] .kh-vessel-label {
-  color: var(--kh-ground);
+  color: var(--kh-on-wave);
 }
 
 @keyframes kh-wave-drift-front {

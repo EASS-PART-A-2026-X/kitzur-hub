@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ROUTES } from "../src/config/constants";
 import { ZOOM_HANDOFF } from "../src/config/zoomHandoff";
 import { captureZoomTranscript } from "../src/lib/zoomBookmarklet";
-import { LECTURE, LECTURE_DETAIL } from "./fixtures";
+import { COURSE, LECTURE, LECTURE_DETAIL } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
@@ -29,6 +29,23 @@ async function handoffPath(): Promise<string> {
   await captureZoomTranscript({ hubUrl, handoff: ZOOM_HANDOFF, messages: NO_MESSAGES }, zoom.page);
   const url = new URL(zoom.tab.location.href);
   return `${url.pathname}${url.hash}`;
+}
+
+/** Report a touch or phone screen, where the page offers file upload. */
+function showTouchScreen() {
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    (query: string) =>
+      ({
+        matches: query.includes("pointer: coarse") || query.includes("max-width: 52.5em"),
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList,
+  );
 }
 
 describe("Zoom import page", () => {
@@ -52,19 +69,7 @@ describe("Zoom import page", () => {
   });
 
   it("replaces desktop bookmark steps with file upload and a computer note on touch or phone width", async () => {
-    vi.spyOn(window, "matchMedia").mockImplementation(
-      (query: string) =>
-        ({
-          matches: query.includes("pointer: coarse") || query.includes("max-width: 52.5em"),
-          media: query,
-          onchange: null,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          addListener: () => {},
-          removeListener: () => {},
-          dispatchEvent: () => false,
-        }) as MediaQueryList,
-    );
+    showTouchScreen();
     const imported = { ...LECTURE, id: 12 };
     serveFrame();
     server.use(
@@ -87,6 +92,39 @@ describe("Zoom import page", () => {
       "href",
       ROUTES.lecture(1, 12),
     );
+  });
+
+  it("keeps waiting files, and links, in the course they were dropped for", async () => {
+    showTouchScreen();
+    serveFrame({ courses: [COURSE, { ...COURSE, id: 2, name: "אלגוריתמים 1" }] });
+    let release = () => {};
+    const firstReply = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sentTo: unknown[] = [];
+    server.use(
+      http.post(apiUrl("/courses/:courseId/lectures/import"), async ({ params }) => {
+        sentTo.push(params.courseId);
+        if (sentTo.length > 1) return HttpResponse.json({ ...LECTURE, id: 12 }, { status: 201 });
+        await firstReply;
+        return HttpResponse.json({ detail: { lecture_id: 5 } }, { status: 409 });
+      }),
+    );
+    renderRoute(ROUTES.zoomImport);
+    const course = await screen.findByRole("combobox", { name: "לאיזה קורס לייבא" });
+    const input = document.querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    await userEvent.upload(input, [new File(["a"], "a.md"), new File(["b"], "b.md")]);
+    await waitFor(() => expect(sentTo).toHaveLength(1));
+    await userEvent.click(course);
+    await userEvent.click(await screen.findByRole("option", { name: "אלגוריתמים 1" }));
+    release();
+    await waitFor(() => expect(screen.getAllByRole("link", { name: "פתיחה" })).toHaveLength(2));
+    expect(sentTo).toEqual(["1", "1"]);
+    expect(
+      screen.getAllByRole("link", { name: "פתיחה" }).map((link) => link.getAttribute("href")),
+    ).toEqual([ROUTES.lecture(1, 5), ROUTES.lecture(1, 12)]);
   });
 
   it("imports a handed-off transcript into the course and opens the new lecture", async () => {

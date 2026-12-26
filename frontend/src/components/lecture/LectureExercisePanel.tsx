@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { SKELETON_ROWS } from "../../config/constants";
 import { useGeneratePractice } from "../../hooks/useGeneratePractice";
 import { type PracticeOptions, usePracticeSession } from "../../hooks/usePractice";
+import { EMPTY_BUILDER_FORM } from "../../lib/practice";
 import { ExerciseBuilder } from "../practice/ExerciseBuilder";
 import { ExerciseGeneratingView } from "../practice/ExerciseGeneratingView";
 import { PracticeSession } from "../practice/PracticeSession";
@@ -39,7 +40,7 @@ interface LectureExercisePanelProps {
 export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePanelProps) {
   const { t } = useTranslation();
   const [round, setRound] = useState(() => Date.now());
-  const [building, setBuilding] = useState(false);
+  const [form, setForm] = useState(EMPTY_BUILDER_FORM);
   const [questionIds, setQuestionIds] = useState<number[] | null>(null);
   const options: PracticeOptions = {
     count: LECTURE_PRACTICE_LIMIT,
@@ -60,7 +61,7 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
     courseId,
     lectureId,
     onGenerated: ({ result }) => {
-      setBuilding(false);
+      setForm(EMPTY_BUILDER_FORM);
       nextRound(result?.question_ids);
     },
   });
@@ -71,11 +72,13 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
   /**
    * The builder locked to this lecture.
    *
-   * @param initiallyExpanded Open its steps at once.
+   * @param expanded Whether its steps are open.
    * @returns The builder.
    */
-  const builder = (initiallyExpanded: boolean) => (
+  const builder = (expanded: boolean) => (
     <ExerciseBuilder
+      form={{ ...form, expanded }}
+      onFormChange={setForm}
       lectures={NO_LECTURES}
       fixedLectureId={lectureId}
       hasExisting={false}
@@ -83,7 +86,6 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
       starting={gen.starting}
       failed={gen.failed}
       busy={gen.busy}
-      initiallyExpanded={initiallyExpanded}
     />
   );
 
@@ -98,18 +100,21 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
               questions={questions}
               onRetryMissed={(ids) => nextRound(ids)}
               onRestart={() => nextRound()}
-              onExit={() => nextRound()}
             />
-            {building || gen.failed ? (
+            {form.expanded || gen.failed ? (
               builder(true)
             ) : (
-              <Button variant="subtle" className="kh-self-start" onClick={() => setBuilding(true)}>
+              <Button
+                variant="subtle"
+                className="kh-self-start"
+                onClick={() => setForm({ ...form, expanded: true })}
+              >
                 {t("practice.builder.createAnother")}
               </Button>
             )}
           </Stack>
         ) : (
-          builder(false)
+          builder(form.expanded)
         )
       }
     </QueryState>

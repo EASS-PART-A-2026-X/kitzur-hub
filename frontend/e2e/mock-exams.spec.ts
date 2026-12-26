@@ -65,13 +65,13 @@ test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 
   // Focus mode hides the course sidebar during an active attempt.
   await expect(side).toBeHidden();
 
-  const firstInput = page.getByRole("textbox", { name: "התשובה שלך" }).first();
+  const firstInput = page.getByRole("textbox", { name: "התשובה שלכם" }).first();
   await expect(firstInput).toBeVisible();
   await firstInput.fill("42");
   await expectNoOverflow(page);
 
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "התשובה שלך" }).first()).toHaveValue("42");
+  await expect(page.getByRole("textbox", { name: "התשובה שלכם" }).first()).toHaveValue("42");
 
   // Submit the exam and verify results render.
   await page.getByRole("button", { name: "הגשת המבחן" }).click();

@@ -110,8 +110,8 @@ describe("Lecture analysis tabs", () => {
     expect(screen.queryByRole("list", { name: "תמלול" })).toBeNull();
   });
 
-  it("still invites to summarize when the lecture only has practice cards", async () => {
-    serveLecture({ analysis: { ...emptyAnalysis(5), card_count: 5 } });
+  it("still invites to summarize when the lecture was never analyzed", async () => {
+    serveLecture({ analysis: emptyAnalysis(5) });
     renderRoute(PAGE);
     expect(await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" })).toBeInTheDocument();
   });
@@ -164,7 +164,7 @@ describe("Lecture analysis tabs", () => {
   });
 
   it("notes a lecture without exam hints", async () => {
-    serveLecture({ analysis: { ...ANALYSIS, radar_hits: [], card_count: 0 } });
+    serveLecture({ analysis: { ...ANALYSIS, radar_hits: [] } });
     renderRoute(PAGE);
     expect(await screen.findByText("בהרצאה הזו לא נמצאו רמזים למבחן.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "תרגול ההרצאה" })).toBeNull();
@@ -339,7 +339,8 @@ describe("Lecture analysis job", () => {
     await openGear();
     await userEvent.click(await screen.findByRole("menuitem", { name: "ניתוח מחדש" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/מה שכבר עבדתם עליו/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/משימות שהסרתם עשויות לחזור/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/שאלות התרגול .* יישארו/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "ביטול" }));
     expect(calls.analyses).toBe(0);
 

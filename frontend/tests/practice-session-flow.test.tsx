@@ -10,8 +10,8 @@ import type { AttemptResult, PracticeQuestion, PracticeSummary } from "../src/ap
 import { LECTURE } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
+import { clickBar, startSession } from "./practiceActions";
 import { CHOICE_Q, NUMBER_Q } from "./practiceFixtures";
-import { renderRoute } from "./render";
 
 const GROUNDED_Q1: PracticeQuestion = {
   ...CHOICE_Q,
@@ -139,13 +139,6 @@ function serveSession(all: PracticeQuestion[], results: Record<number, AttemptRe
   return { requests, submitted };
 }
 
-/** Open the practice page and start a session from the setup screen. */
-async function startSession() {
-  renderRoute("/courses/1/practice");
-  await userEvent.click(await screen.findByRole("button", { name: "תרגול שאלות קיימות" }));
-  await userEvent.click(screen.getByRole("button", { name: "התחלת תרגול" }));
-}
-
 describe("practice action bar and keyboard shortcuts", () => {
   it("puts check then next in one fixed bottom bar with keyboard hints, driven by 1-4 and Enter", async () => {
     const { submitted } = serveSession([GROUNDED_Q1, GROUNDED_Q2], {
@@ -168,7 +161,7 @@ describe("practice action bar and keyboard shortcuts", () => {
       "aria-pressed",
       "true",
     );
-    expect(within(bar).getByRole("button", { name: "בדיקה" })).toBeEnabled();
+    await waitFor(() => expect(within(bar).getByRole("button", { name: "בדיקה" })).toBeEnabled());
 
     fireEvent.keyDown(window, { key: "Enter" });
     await waitFor(() => expect(submitted).toHaveLength(1));
@@ -191,10 +184,14 @@ describe("practice action bar and keyboard shortcuts", () => {
     expect(await screen.findByText(GROUNDED_Q1.prompt)).toBeInTheDocument();
 
     // Modifier keys are ignored.
-    fireEvent.keyDown(window, { key: "1", ctrlKey: true });
-    fireEvent.keyDown(window, { key: "2", metaKey: true });
-    fireEvent.keyDown(window, { key: "3", altKey: true });
-    expect(screen.getByRole("button", { name: "O(n)" })).toHaveAttribute("aria-pressed", "false");
+    for (const modifier of [
+      { key: "1", ctrlKey: true },
+      { key: "2", metaKey: true },
+      { key: "3", altKey: true },
+    ]) {
+      fireEvent.keyDown(window, modifier);
+      expect(screen.queryByRole("button", { pressed: true })).toBeNull();
+    }
 
     // Open dialog blocks 1-4 and Enter.
     const dialog = document.createElement("div");
@@ -218,7 +215,6 @@ describe("practice action bar and keyboard shortcuts", () => {
     link.focus();
     fireEvent.keyDown(link, { key: "Enter" });
     link.remove();
-    expect(submitted).toHaveLength(0);
 
     // Focus an input or textarea and confirm 1 and Enter are ignored.
     for (const tag of ["input", "textarea"] as const) {
@@ -233,7 +229,17 @@ describe("practice action bar and keyboard shortcuts", () => {
       "aria-pressed",
       "true",
     );
-    expect(submitted).toHaveLength(0);
+
+    // Only this check is sent: one let through above would have come first, with option 2.
+    fireEvent.keyDown(window, { key: "3" });
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(await screen.findByRole("button", { name: "השאלה הבאה" })).toBeInTheDocument();
+    expect(submitted).toEqual([
+      {
+        questionId: 41,
+        body: { answers: [{ answer_type: "choice", part_id: "p41", chosen_index: 2 }] },
+      },
+    ]);
   });
 });
 
@@ -269,10 +275,12 @@ describe("practice end screen", () => {
     expect(within(missedRegion).queryByText(GROUNDED_Q2.prompt)).toBeNull();
     const moment = within(missedRegion).getByRole("link", { name: "לקטע בתמלול ב-04:20" });
     expect(moment).toHaveAttribute("href", "/courses/1/lectures/5?seg=4");
+    // The round lives only on this page, so the lecture opens beside it.
+    expect(moment).toHaveAttribute("target", "_blank");
     expect(within(missedRegion).getByText("מיון מיזוג תמיד לוקח n log n")).toBeInTheDocument();
 
     // Primary action retries only the missed question id via question_id query.
-    const retryButton = screen.getByRole("button", { name: "תרגול מחדש של השאלה שטעיתם" });
+    const retryButton = screen.getByRole("button", { name: "תרגול מחדש של השאלה שטעיתם בה" });
     expect(retryButton).toHaveAttribute("data-variant", "filled");
     const newRound = screen.getByRole("button", { name: "תרגול נוסף" });
     expect(newRound).toHaveAttribute("data-variant", "default");
@@ -334,12 +342,12 @@ describe("FinalInput post-grading readability and direction", () => {
     serveSession([SEQUENCE_Q], { 43: wrongResult });
     await startSession();
 
-    await userEvent.type(await screen.findByRole("textbox", { name: "התשובה שלך" }), "0, 2, 1, 3");
-    await userEvent.click(screen.getByRole("button", { name: "בדיקה" }));
+    await userEvent.type(await screen.findByRole("textbox", { name: "התשובה שלכם" }), "0, 2, 1, 3");
+    await clickBar("בדיקה");
 
     const part = await screen.findByRole("region", { name: "סעיף א" });
-    expect(await within(part).findByText(/שלך:/)).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "התשובה שלך" })).toBeNull();
+    expect(await within(part).findByText(/שלכם:/)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "התשובה שלכם" })).toBeNull();
     expect(within(part).getByText("0, 2, 1, 3")).toHaveAttribute("dir", "ltr");
     expect(within(part).getByText("0, 1, 2, 3")).toHaveAttribute("dir", "ltr");
     expect(within(part).getByText(/נכון:/)).toBeInTheDocument();
@@ -375,11 +383,11 @@ describe("FinalInput post-grading readability and direction", () => {
     serveSession([SEQUENCE_Q], { 43: rightResult });
     await startSession();
 
-    await userEvent.type(await screen.findByRole("textbox", { name: "התשובה שלך" }), "0, 1, 2, 3");
-    await userEvent.click(screen.getByRole("button", { name: "בדיקה" }));
+    await userEvent.type(await screen.findByRole("textbox", { name: "התשובה שלכם" }), "0, 1, 2, 3");
+    await clickBar("בדיקה");
 
     const part = await screen.findByRole("region", { name: "סעיף א" });
-    expect(await within(part).findByText(/שלך:/)).toBeInTheDocument();
+    expect(await within(part).findByText(/שלכם:/)).toBeInTheDocument();
     expect(within(part).getAllByText("0, 1, 2, 3")).toHaveLength(1);
     expect(within(part).queryByText(/נכון:/)).toBeNull();
   });

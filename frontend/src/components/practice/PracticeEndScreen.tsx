@@ -18,8 +18,8 @@ interface PracticeEndScreenProps {
   onRetryMissed: (questionIds: number[]) => void;
   /** Start a fresh round with the current filters. */
   onRestart: () => void;
-  /** Return to the setup screen. */
-  onExit: () => void;
+  /** Return to the setup screen; omit where there is none. */
+  onExit?: () => void;
 }
 
 /**
@@ -93,18 +93,22 @@ export function PracticeEndScreen({
             <Button variant="default" onClick={onRestart}>
               {t("practice.again")}
             </Button>
-            <Button variant="subtle" onClick={onExit}>
-              {t("practice.back")}
-            </Button>
+            {onExit && (
+              <Button variant="subtle" onClick={onExit}>
+                {t("practice.back")}
+              </Button>
+            )}
           </>
         ) : (
           <>
             <Button variant="filled" onClick={onRestart}>
               {t("practice.again")}
             </Button>
-            <Button variant="default" onClick={onExit}>
-              {t("practice.back")}
-            </Button>
+            {onExit && (
+              <Button variant="default" onClick={onExit}>
+                {t("practice.back")}
+              </Button>
+            )}
           </>
         )}
       </Group>

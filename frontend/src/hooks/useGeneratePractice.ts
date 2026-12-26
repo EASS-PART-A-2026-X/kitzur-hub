@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { api, request } from "../api/client";
 import { JOB_KIND, JOB_STATUS } from "../api/generated";
 import { queryKeys } from "../api/keys";
-import type { AnswerType, GeneratePracticeJob, Job } from "../api/types";
+import type { GeneratePracticeJob, Job } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
 import { isJobOfLecture } from "../lib/lectureJobs";
 import { useBusyStart } from "./useBusyStart";
@@ -15,8 +15,7 @@ import { useLectures } from "./useLectures";
 
 /** What the student asked to generate. */
 export interface GeneratePracticeRequest {
-  lecture_id: number | null;
-  answer_types: AnswerType[];
+  lecture_id: number;
   count: number;
 }
 

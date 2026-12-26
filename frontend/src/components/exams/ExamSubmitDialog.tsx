@@ -17,8 +17,8 @@ interface ExamSubmitDialogProps {
 }
 
 /**
- * One line per question: answered against required (k under choose-k), or "solved on paper"
- * for a question of rubric parts only. Incomplete lines are marked.
+ * One line per question: answered against required (k under choose-k), counting parts marked as
+ * solved on paper. Incomplete lines are marked.
  *
  * @param props Dialog state, the questions, their progress and handlers.
  * @returns The modal.

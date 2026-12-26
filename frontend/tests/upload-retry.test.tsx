@@ -51,7 +51,7 @@ describe("Upload retries and file acceptance", () => {
     expect(await screen.findByRole("button", { name: "נסו שוב: b.pdf" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "נסו שוב: a.pdf" })).toBeNull();
     // Only one file failed, so "retry all failed" does not appear.
-    expect(screen.queryByRole("button", { name: "נסו שוב את כל שנכשלו" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "נסו שוב את כל מה שנכשל" })).toBeNull();
     // Writes never retry automatically on their own.
     expect(sent).toHaveLength(2);
 
@@ -88,7 +88,7 @@ describe("Upload retries and file acceptance", () => {
     await userEvent.click(screen.getByRole("button", { name: "סילבוס" }));
     await userEvent.click(screen.getByRole("button", { name: "העלאה" }));
 
-    const retryAll = await screen.findByRole("button", { name: "נסו שוב את כל שנכשלו" });
+    const retryAll = await screen.findByRole("button", { name: "נסו שוב את כל מה שנכשל" });
     expect(screen.getByRole("button", { name: "נסו שוב: bad1.pdf" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "נסו שוב: bad2.pdf" })).toBeInTheDocument();
     expect(sent).toEqual(["ok.pdf", "bad1.pdf", "bad2.pdf"]);
@@ -99,7 +99,7 @@ describe("Upload retries and file acceptance", () => {
     expect(sent.slice(3)).toEqual(["bad1.pdf", "bad2.pdf"]);
     expect(sent.filter((name) => name === "ok.pdf")).toHaveLength(1);
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "נסו שוב את כל שנכשלו" })).toBeNull(),
+      expect(screen.queryByRole("button", { name: "נסו שוב את כל מה שנכשל" })).toBeNull(),
     );
   });
 

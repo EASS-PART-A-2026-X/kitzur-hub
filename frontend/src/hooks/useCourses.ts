@@ -4,8 +4,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, request } from "../api/client";
 import { courseDataKeys, queryKeys } from "../api/keys";
+import { coursesQuery } from "../api/queries";
 import type { Course, CourseCreate, CourseUpdate, Lecture } from "../api/types";
-import { HTTP_METHOD, LIST_PAGE_SIZE } from "../config/constants";
+import { HTTP_METHOD } from "../config/constants";
+import { clearAskDraft } from "./useAskDraft";
 import { useDropOnLeave } from "./useDropOnLeave";
 import { forgetOpenedLectures } from "./useLocalMemory";
 
@@ -15,13 +17,7 @@ import { forgetOpenedLectures } from "./useLocalMemory";
  * @returns The query for the course list.
  */
 export function useCourses() {
-  return useQuery({
-    queryKey: queryKeys.courses.list(),
-    queryFn: (): Promise<Course[]> =>
-      request(HTTP_METHOD.GET, () =>
-        api.GET("/courses", { params: { query: { limit: LIST_PAGE_SIZE } } }),
-      ),
-  });
+  return useQuery(coursesQuery());
 }
 
 /**
@@ -102,9 +98,10 @@ export function useDeleteCourse(courseId: number) {
     onSuccess: () => {
       const lectures = client.getQueryData<Lecture[]>(queryKeys.lectures.byCourse(courseId));
       forgetOpenedLectures(lectures?.map((lecture) => lecture.id) ?? []);
+      clearAskDraft(courseId);
       dropOnLeave(courseDataKeys(courseId));
       client.removeQueries({ queryKey: queryKeys.courses.detail(courseId) });
-      // Drop it from the cached list too, so home never redirects to it if the refetch fails.
+      // Drop it from the cached list too, so home and the switcher never offer it if the refetch fails.
       client.setQueryData<Course[]>(queryKeys.courses.list(), (list) =>
         list?.filter((course) => course.id !== courseId),
       );

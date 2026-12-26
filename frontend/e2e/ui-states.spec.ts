@@ -134,7 +134,7 @@ test("a rich question draws its stimuli with real CSS and grades every answer ty
 
   await expect(page.getByText("לפי תכונת החתך.")).toHaveCount(0);
   await page.getByRole("button", { name: "O(nW)" }).click();
-  const answer = page.getByRole("textbox", { name: "התשובה שלך" });
+  const answer = page.getByRole("textbox", { name: "התשובה שלכם" });
   await answer.fill("(A,B) X-Y");
   await page.getByRole("button", { name: "בדיקה", exact: true }).click();
   await expect(
@@ -143,8 +143,9 @@ test("a rich question draws its stimuli with real CSS and grades every answer ty
 
   await answer.fill("B - A");
   await page.getByRole("button", { name: "בדיקה", exact: true }).click();
-  await expect(page.getByText("קיבלתם 6 מתוך 10 נקודות.")).toBeVisible();
   await expect(page.getByText("לפי תכונת החתך.")).toBeVisible();
+  // The total waits for the rubric ticks: until then it would count that part as zero.
+  await expect(page.getByText(/^קיבלתם/)).toHaveCount(0);
   await page.getByRole("checkbox", { name: /חתך מתאים/ }).check();
   await page.getByRole("button", { name: "שמירת הסימון" }).click();
   await expect(page.getByText("קיבלתם 10 מתוך 10 נקודות.")).toBeVisible();
@@ -261,7 +262,7 @@ test("a lecture choice card renders in flashcard UI without exam points chrome",
 
 test("a typed question takes its direction from its own text", async ({ page }) => {
   await page.goto("/courses/1/ask");
-  const question = page.getByLabel(/השאלה שלך/);
+  const question = page.getByLabel(/השאלה שלכם/);
   await question.fill("מה ההבדל בין BFS ל-DFS?");
   await expect(question).toHaveCSS("unicode-bidi", "plaintext");
 });

@@ -1,20 +1,21 @@
 /**
  * A practice form that builds with the student: each answered step reveals the next one.
  */
-import { Button, Group, Select, Stack, Text } from "@mantine/core";
+import { Button, Group, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AnswerTypeValues } from "../../api/generated";
-import type { AnswerType, Lecture, PracticeSummary } from "../../api/types";
+import type { Lecture, PracticeSummary } from "../../api/types";
 import { PRACTICE_COUNTS } from "../../config/constants";
 import type { GeneratePracticeRequest } from "../../hooks/useGeneratePractice";
 import { revealOnMount } from "../../lib/motion";
+import { type BuilderForm, practiceLectures } from "../../lib/practice";
+import { LectureSelect } from "../LectureSelect";
 import { PracticeSummaryLine } from "./PracticeSummaryLine";
 
-/** Select value for "every lecture of the course". */
-const ALL = "all";
-
 interface ExerciseBuilderProps {
+  /** Kept by the caller, because the builder unmounts while a generation runs. */
+  form: BuilderForm;
+  onFormChange: (form: BuilderForm) => void;
   lectures: Lecture[];
   /** Inside a lecture page: generate for this lecture and skip the lecture step. */
   fixedLectureId?: number;
@@ -25,29 +26,17 @@ interface ExerciseBuilderProps {
   starting: boolean;
   failed: boolean;
   busy: boolean;
-  /** Open the steps at once instead of behind the "create new" button. */
-  initiallyExpanded?: boolean;
 }
 
 /**
- * Add or remove one answer type from the chosen set, keeping the display order.
+ * Intro, the practice-or-create choice, then lecture, count and "generate".
  *
- * @param chosen The types chosen so far.
- * @param type The type clicked.
- * @returns The new set.
- */
-function toggleType(chosen: AnswerType[], type: AnswerType): AnswerType[] {
-  const next = chosen.includes(type) ? chosen.filter((t) => t !== type) : [...chosen, type];
-  return AnswerTypeValues.filter((t) => next.includes(t));
-}
-
-/**
- * Intro, the practice-or-create choice, then lecture, question types, count and "generate".
- *
- * @param props Lectures, existing practice, the generate handler and the start state.
+ * @param props The form, lectures, existing practice, the generate handler and the start state.
  * @returns The builder.
  */
 export function ExerciseBuilder({
+  form,
+  onFormChange,
   lectures,
   fixedLectureId,
   hasExisting,
@@ -57,69 +46,52 @@ export function ExerciseBuilder({
   starting,
   failed,
   busy,
-  initiallyExpanded = false,
 }: ExerciseBuilderProps) {
   const { t } = useTranslation();
-  const [expanded, setExpanded] = useState(initiallyExpanded);
-  const [lectureId, setLectureId] = useState<number | null>(fixedLectureId ?? null);
-  const [types, setTypes] = useState<AnswerType[]>([]);
-  const [count, setCount] = useState<number | null>(null);
+  // Steps already open on mount are where the page is: only a step opened by a click is revealed.
+  const [opened] = useState(form);
+  const { usable, newest } = practiceLectures(lectures);
+  const lectureId = fixedLectureId ?? form.lectureId ?? newest;
+  const { count } = form;
+  const canPractice = hasExisting && onPracticeExisting !== undefined;
 
   return (
     <Stack className="kh-builder" gap="lg">
       <Text className="kh-builder-intro">{t("practice.builder.intro")}</Text>
       {summary && <PracticeSummaryLine summary={summary} />}
-      {!expanded && (
+      {(canPractice || !form.expanded) && (
         <Group gap="sm">
-          {hasExisting && onPracticeExisting && (
-            <Button onClick={onPracticeExisting}>{t("practice.builder.practiceExisting")}</Button>
+          {canPractice && (
+            <Button variant={form.expanded ? "default" : "filled"} onClick={onPracticeExisting}>
+              {t("practice.builder.practiceExisting")}
+            </Button>
           )}
-          <Button
-            variant={hasExisting && onPracticeExisting ? "default" : "filled"}
-            size={hasExisting ? "sm" : "md"}
-            onClick={() => setExpanded(true)}
-          >
-            {t("practice.builder.createNew")}
-          </Button>
+          {!form.expanded && (
+            <Button
+              variant={canPractice ? "default" : "filled"}
+              size={hasExisting ? "sm" : "md"}
+              onClick={() => onFormChange({ ...form, expanded: true })}
+            >
+              {t("practice.builder.createNew")}
+            </Button>
+          )}
         </Group>
       )}
 
-      {expanded && (
-        // Opened on mount, the first step is where the page already is: only a click reveals it.
-        <section className="kh-builder-step" ref={initiallyExpanded ? undefined : revealOnMount}>
-          {fixedLectureId === undefined && (
-            <Select
-              label={t("practice.builder.stepLecture")}
-              value={lectureId === null ? ALL : String(lectureId)}
-              allowDeselect={false}
-              data={[
-                { value: ALL, label: t("practice.allLectures") },
-                ...lectures.map((lecture) => ({ value: String(lecture.id), label: lecture.title })),
-              ]}
-              onChange={(value) => setLectureId(value && value !== ALL ? Number(value) : null)}
-            />
-          )}
-          <Text fw={600} className="kh-builder-question">
-            {t("practice.builder.stepTypes")}
-          </Text>
-          <div className="kh-builder-options">
-            {AnswerTypeValues.map((type) => (
-              <button
-                key={type}
-                type="button"
-                className="kh-builder-option"
-                aria-pressed={types.includes(type)}
-                onClick={() => setTypes((chosen) => toggleType(chosen, type))}
-              >
-                {t(`practice.types.${type}`)}
-              </button>
-            ))}
-          </div>
-        </section>
+      {form.expanded && lectureId === null && (
+        <Text className="kh-muted">{t("practice.builder.noTranscripts")}</Text>
       )}
 
-      {expanded && types.length > 0 && (
-        <section className="kh-builder-step" ref={revealOnMount}>
+      {form.expanded && lectureId !== null && (
+        <section className="kh-builder-step" ref={opened.expanded ? undefined : revealOnMount}>
+          {fixedLectureId === undefined && (
+            <LectureSelect
+              label={t("practice.builder.stepLecture")}
+              lectures={usable}
+              value={lectureId}
+              onChange={(id) => onFormChange({ ...form, lectureId: id })}
+            />
+          )}
           <Text fw={600} className="kh-builder-question">
             {t("practice.builder.stepCount")}
           </Text>
@@ -130,7 +102,7 @@ export function ExerciseBuilder({
                 type="button"
                 className="kh-builder-count"
                 aria-pressed={count === n}
-                onClick={() => setCount(n)}
+                onClick={() => onFormChange({ ...form, count: n })}
               >
                 {n}
               </button>
@@ -139,13 +111,16 @@ export function ExerciseBuilder({
         </section>
       )}
 
-      {expanded && types.length > 0 && count !== null && (
-        <section className="kh-builder-step" ref={revealOnMount}>
+      {form.expanded && lectureId !== null && count !== null && (
+        <section
+          className="kh-builder-step"
+          ref={opened.count === null ? revealOnMount : undefined}
+        >
           <Button
             size="lg"
             className="kh-self-start"
             loading={starting}
-            onClick={() => onGenerate({ lecture_id: lectureId, answer_types: types, count })}
+            onClick={() => onGenerate({ lecture_id: lectureId, count })}
           >
             {t("practice.builder.generate")}
           </Button>

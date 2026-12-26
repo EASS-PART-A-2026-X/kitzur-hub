@@ -6,15 +6,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, request } from "../api/client";
 import { JOB_KIND, JOB_STATUS } from "../api/generated";
 import { queryKeys } from "../api/keys";
+import { mockExamsQuery } from "../api/queries";
 import type {
   GenerateMockExamJob,
   Job,
   MockExamAttemptDetail,
   MockExamAttemptSummary,
   MockExamPublic,
-  MockExamSummary,
 } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
+import { noteServerTime } from "../lib/serverClock";
 import { useCourseJob } from "./useCourseJob";
 
 /**
@@ -40,15 +41,7 @@ export function useMockExam(examId: number) {
  * @returns The query for the list.
  */
 export function useMockExams(courseId: number) {
-  return useQuery({
-    queryKey: queryKeys.mockExams.byCourse(courseId),
-    queryFn: (): Promise<MockExamSummary[]> =>
-      request(HTTP_METHOD.GET, () =>
-        api.GET("/courses/{course_id}/mock-exams", {
-          params: { path: { course_id: courseId } },
-        }),
-      ),
-  });
+  return useQuery(mockExamsQuery(courseId));
 }
 
 /**
@@ -80,7 +73,9 @@ export function useStartMockExam(courseId: number) {
   return useMutation({
     mutationFn: (examId: number): Promise<MockExamAttemptDetail> =>
       request(HTTP_METHOD.POST, () =>
-        api.POST("/mock-exams/{exam_id}/attempts", { params: { path: { exam_id: examId } } }),
+        noteServerTime(
+          api.POST("/mock-exams/{exam_id}/attempts", { params: { path: { exam_id: examId } } }),
+        ),
       ),
     onSettled: (_data, _error, examId) =>
       Promise.all([
@@ -94,6 +89,8 @@ export function useStartMockExam(courseId: number) {
 /**
  * Delete a mock exam with its attempts.
  *
+ * Developer note: the next exam can get the deleted one's id, so its cached cover is dropped.
+ *
  * @param courseId Course whose exam list changes.
  * @returns The mutation; call `mutate(examId)`.
  */
@@ -104,6 +101,8 @@ export function useDeleteMockExam(courseId: number) {
       request(HTTP_METHOD.DELETE, () =>
         api.DELETE("/mock-exams/{exam_id}", { params: { path: { exam_id: examId } } }),
       ),
+    onSuccess: (_data, examId) =>
+      client.removeQueries({ queryKey: queryKeys.mockExams.detail(examId) }),
     onSettled: (_data, _error, examId) =>
       Promise.all([
         client.invalidateQueries({ queryKey: queryKeys.mockExams.byCourse(courseId) }),

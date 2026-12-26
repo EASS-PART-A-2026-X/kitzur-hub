@@ -45,18 +45,6 @@
   color: var(--kh-text);
 }
 
-/* Desktop: the sidebar stays in view while a long page scrolls, so its foot (status, theme switch)
-   and the rail toggle are always reachable. */
-@media (width > 52.5em) {
-  .kh-side {
-    position: sticky;
-    inset-block-start: var(--kh-space-8);
-    align-self: flex-start;
-    block-size: calc(100dvh - 2 * var(--kh-space-8));
-    overflow-y: auto;
-  }
-}
-
 /* Desktop rail: icons only, labels kept for screen readers and shown as tooltips. The width
    change slides instead of jumping. */
 @media (width > 52.5em) {

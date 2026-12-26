@@ -17,6 +17,7 @@ interface MaterialDateValues {
 interface MaterialDateModalProps {
   /** The past exam being edited, or null when the dialog is closed. */
   material: Material | null;
+  /** A save is running: the dialog stays open until it ends. */
   saving: boolean;
   /** Save the date; `onError` puts a failed save's field errors under the inputs. */
   onSave: (changes: MaterialDateValues, onError: (error: unknown) => void) => void;
@@ -39,8 +40,20 @@ export function MaterialDateModal({ material, saving, onSave, onClose }: Materia
     },
   });
   const values = form.getValues();
+
+  /** Close on request, unless a save is running. */
+  const requestClose = () => {
+    if (!saving) onClose();
+  };
+
   return (
-    <Modal opened={material !== null} onClose={onClose} title={t("exams.editDate")} centered>
+    <Modal
+      opened={material !== null}
+      onClose={requestClose}
+      closeButtonProps={{ disabled: saving }}
+      title={t("exams.editDate")}
+      centered
+    >
       <form
         onSubmit={form.onSubmit((changes) =>
           onSave(changes, (error) => applyServerErrors(form, error)),
@@ -55,7 +68,7 @@ export function MaterialDateModal({ material, saving, onSave, onClose }: Materia
           }
         />
         <Group justify="flex-end" mt="lg">
-          <Button variant="default" onClick={onClose}>
+          <Button variant="default" disabled={saving} onClick={requestClose}>
             {t("common.cancel")}
           </Button>
           <Button type="submit" loading={saving}>

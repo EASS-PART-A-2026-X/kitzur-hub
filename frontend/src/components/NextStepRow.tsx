@@ -187,7 +187,7 @@ function describeStep(
   }
   return {
     title: t("desk.practiceTitle"),
-    facts: <span>{t("desk.practiceFacts")}</span>,
+    facts: <span>{t(step.examWeek ? "desk.practiceExamWeekFacts" : "desk.practiceFacts")}</span>,
     action: t("desk.practice"),
     href: ROUTES.section(courseId, "practice"),
   };

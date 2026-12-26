@@ -2,7 +2,7 @@
  * State and actions for an active practice session: current question, per-question drafts,
  * server grading, rubric saving, advancing and keyboard shortcut wiring.
  */
-import { useState } from "react";
+import { type RefObject, useState } from "react";
 import { gradingProblemOf } from "../../api/errors";
 import type { AttemptResult, GradingProblem, PracticeQuestion } from "../../api/types";
 import {
@@ -13,6 +13,7 @@ import {
 import { useNotify } from "../../hooks/useNotify";
 import { useAnswerQuestion, useSaveRubric } from "../../hooks/usePractice";
 import { usePracticeKeys } from "../../hooks/usePracticeKeys";
+import { useTopOnChange } from "../../hooks/useTopOnChange";
 import {
   collectAnswers,
   collectTicks,
@@ -20,10 +21,12 @@ import {
   type PartDraft,
   rubricParts,
 } from "../../lib/practice";
-import { activeChoicePart, hasChoicePart } from "./practiceSessionHelpers";
+import { activeChoicePart, longestOptionCount } from "./practiceSessionHelpers";
 
 /** Active session state and handlers returned by `usePracticeRunner`. */
 interface PracticeRunner {
+  /** The element around the open question, focused when no control inside it should be. */
+  frameRef: RefObject<HTMLDivElement | null>;
   position: number;
   question: PracticeQuestion | null;
   result: AttemptResult | null;
@@ -35,26 +38,35 @@ interface PracticeRunner {
   problem: GradingProblem | null;
   canCheck: boolean;
   needsRubricSave: boolean;
-  hasChoiceShortcuts: boolean;
+  optionCount: number;
   updateDraft: (partId: string, change: Partial<PartDraft>) => void;
   pickChoice: (index: number) => void;
   submitCurrent: () => void;
   saveRubricTicks: () => void;
-  advance: () => void;
-  clearError: () => void;
+  next: () => void;
 }
 
 /**
- * Keep focus on the newly picked option when a number key switches away from a focused option,
- * so pressing Enter next submits instead of re-picking the old option.
+ * Move focus after a number key picked an option, so pressing Enter next submits: to the new
+ * option when an old one was focused, else to the question, away from a control that keeps Enter
+ * (such as the lecture page's focused tab).
  *
  * @param partId The choice part whose option changed.
  * @param index Newly picked 0-based option index.
  * @param activeElement The element focused before the key press.
+ * @param frame The element around the question.
  */
-function syncOptionFocus(partId: string, index: number, activeElement: Element | null): void {
+function syncOptionFocus(
+  partId: string,
+  index: number,
+  activeElement: Element | null,
+  frame: HTMLElement | null,
+): void {
   const group = activeElement?.closest(`[${CHOICE_PART_ATTR}]`);
-  if (!group || group.getAttribute(CHOICE_PART_ATTR) !== partId) return;
+  if (!group || group.getAttribute(CHOICE_PART_ATTR) !== partId) {
+    frame?.focus({ preventScroll: true });
+    return;
+  }
   const target = group.querySelector(
     `${PRACTICE_OPTION_SELECTOR}[${OPTION_INDEX_ATTR}="${index}"]`,
   );
@@ -75,6 +87,7 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
   const [position, setPosition] = useState(0);
   const [results, setResults] = useState<Record<number, AttemptResult>>({});
   const [drafts, setDrafts] = useState<Record<string, PartDraft>>({});
+  const frameRef = useTopOnChange<HTMLDivElement>(position);
 
   const active = questions.length > 0 && position < questions.length;
   const question = active ? questions[position] : null;
@@ -108,13 +121,13 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
     updateDraft(primaryChoice.id, { chosen: index });
   };
 
-  /** Pick an option via number keys 1-4 on the focused or single choice part. */
+  /** Pick an option via a number key on the focused or single choice part. */
   const pickByKey = (index: number, activeElement: Element | null): boolean => {
     if (!question) return false;
     const part = activeChoicePart(question, activeElement);
     if (!part?.options || index >= part.options.length) return false;
     updateDraft(part.id, { chosen: index });
-    syncOptionFocus(part.id, index, activeElement);
+    syncOptionFocus(part.id, index, activeElement, frameRef.current);
     return true;
   };
 
@@ -133,20 +146,39 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
     );
   };
 
-  /** Save rubric self-grading ticks for the current question. */
-  const saveRubricTicks = () => {
+  /**
+   * Save rubric self-grading ticks for the current question.
+   *
+   * @param onSaved Runs once the server has regraded the attempt.
+   */
+  const saveTicksThen = (onSaved?: () => void) => {
     if (!question || !result || saveTicks.isPending) return;
     saveTicks.mutate(
       { attemptId: result.id, update: { rubric: collectTicks(question.parts, drafts) } },
-      { onSuccess: keep, onError: notify.error },
+      {
+        onSuccess: (graded) => {
+          keep(graded);
+          onSaved?.();
+        },
+        onError: notify.error,
+      },
     );
   };
+  /** Save the ticks and stay on the question. */
+  const saveRubricTicks = () => saveTicksThen();
 
   /** Move to the next question (or the end screen) and clear drafts. */
   const advance = () => {
     answer.reset();
     setDrafts({});
     setPosition((current) => current + 1);
+  };
+
+  /** Continue, first saving ticks the student made but did not save. */
+  const next = () => {
+    const ticked = rubrics.some((part) => drafts[part.id]?.ticked.length);
+    if (needsRubricSave && ticked) saveTicksThen(advance);
+    else advance();
   };
 
   const enterAction = !active
@@ -169,6 +201,7 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
   });
 
   return {
+    frameRef,
     position,
     question,
     result,
@@ -180,12 +213,11 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
     problem: gradingProblemOf(answer.error),
     canCheck,
     needsRubricSave,
-    hasChoiceShortcuts: Boolean(question && hasChoicePart(question)),
+    optionCount: question ? longestOptionCount(question) : 0,
     updateDraft,
     pickChoice,
     submitCurrent,
     saveRubricTicks,
-    advance,
-    clearError: answer.reset,
+    next,
   };
 }

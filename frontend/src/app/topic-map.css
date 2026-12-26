@@ -12,10 +12,6 @@
   min-inline-size: 0;
 }
 
-.kh-sum-card {
-  scroll-margin-block-start: var(--kh-space-24);
-}
-
 .kh-sum-aside {
   display: none;
 }

@@ -44,7 +44,7 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
   const navigate = useNavigate();
   const notify = useNotify();
   const remove = useDeleteLecture(lecture.id);
-  const dismissTask = useDeleteTask(lecture.course_id);
+  const dismissTask = useDeleteTask(lecture.course_id, notify.error);
   const lab = useLectureAnalysis(lecture);
   const [editing, edit] = useDisclosure(false);
   const [confirming, confirm] = useDisclosure(false);
@@ -125,8 +125,7 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
         onSelectTopic={selectTopic}
         onSelectHit={(hit) => openQuotePreview(hit.segment_index, hit.quote)}
       />
-      <LectureModeBoxes activeTab={tab} onSelect={show} />
-      <div key={tab} className="kh-lecture-panel">
+      <LectureModeBoxes activeTab={tab} onSelect={show}>
         {tab === LECTURE_TAB.ANALYSIS && (
           <LectureAnalysisPanel
             courseId={lecture.course_id}
@@ -139,7 +138,6 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
             onDismissTask={(taskId) =>
               dismissTask.mutate(taskId, {
                 onSuccess: () => notify.success(t("lectureAnalysis.taskDismissed")),
-                onError: notify.error,
               })
             }
             onJump={openQuotePreview}
@@ -165,7 +163,7 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
             <LectureTranscript segments={lecture.segments} target={target} />
           </div>
         )}
-      </div>
+      </LectureModeBoxes>
       <TranscriptSnippetModal
         opened={preview !== null}
         segments={lecture.segments}

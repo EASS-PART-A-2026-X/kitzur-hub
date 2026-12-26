@@ -15,13 +15,13 @@ interface TextPiece {
 }
 
 const NON_HEBREW_RUN = /[^֐-׿\n]+/g;
-/** An operator, a call such as O(n), a spaced minus or times, or a negative number. */
-const FORMULA_SIGN = /[=<>≤≥≠+^∈∪∩≈√∑]|[\p{L}\d_][([]|\s[-−*/]\s|^[-−]\d/u;
+/** An operator, an arrow, a call such as O(n), a spaced minus or times, or a negative number. */
+const FORMULA_SIGN = /[=<>≤≥≠+^∈∪∩≈√∑←-⇿]|[\p{L}\d_][([]|\s[-−*/]\s|^[-−]\d/u;
 /** What an operator needs on both of its sides; a formula has at least one of these. */
 const OPERAND = /[\p{L}\d]/u;
 /** Prose around a formula: spaces, an operator whose other side is a Hebrew word, punctuation. */
-const LEADING_PROSE = /^(?:[\s,;:.?!=<>≤≥≠+*/^∈∪∩≈]|[-−](?!\d))+/;
-const TRAILING_PROSE = /[\s,;:.?!=<>≤≥≠+*/^∈∪∩≈\-−]+$/;
+const LEADING_PROSE = /^(?:[\s,;:.?!=<>≤≥≠+*/^∈∪∩≈←-⇿]|[-−](?!\d))+/;
+const TRAILING_PROSE = /[\s,;:.?!=<>≤≥≠+*/^∈∪∩≈←-⇿\-−]+$/;
 /** A Hebrew prefix is joined to a formula with a hyphen, which is not a minus sign. */
 const PREFIX_HYPHEN = /^-/;
 const HEBREW_LETTER = /[א-ת]/;

@@ -10,7 +10,7 @@ import type { GradingProblem, MockExamQuestion } from "../../api/types";
 import type { ExamPartDraft } from "../../lib/examDraft";
 import { partStimuliFor } from "../../lib/examResults";
 import { formatPoints } from "../../lib/format";
-import { questionProgress } from "../../lib/mockExam";
+import { isTraversalPart, questionProgress } from "../../lib/mockExam";
 import { rubricParts } from "../../lib/practice";
 import { dirOf } from "../../lib/text";
 import { FormulaText } from "../FormulaText";
@@ -101,12 +101,16 @@ export function ExamQuestionView({
                   rubricNote={t("exams.mock.runner.rubricNote")}
                   onDraft={onDraft}
                 />
+                {isTraversalPart(question, part) && (
+                  <Text size="sm" className="kh-muted">
+                    {t("exams.mock.runner.traversalOrder")}
+                  </Text>
+                )}
                 {paperLeaves.length > 0 && (
                   <div className="kh-paper-done-list">
                     {paperLeaves.map((leaf) => (
                       <Checkbox
                         key={leaf.id}
-                        className="kh-paper-done-check"
                         checked={drafts[leaf.id]?.paperDone === true}
                         onChange={(event) =>
                           onDraft(leaf.id, { paperDone: event.currentTarget.checked })

@@ -59,7 +59,7 @@ describe("Home calendar", () => {
     expect(item).toHaveAttribute("href", ROUTES.section(1, "tasks"));
     expect(within(item).getByText("23:59")).toHaveAttribute("dir", "ltr");
     expect(within(item).getByText("לביצוע")).toBeInTheDocument();
-    expect(within(item).getByText("20% מהציון")).toBeInTheDocument();
+    expect(within(item).getByText("20% מהציון")).not.toHaveClass("kh-num");
     expect(within(item).getByText("EASS")).toBeInTheDocument();
   });
 

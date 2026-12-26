@@ -1,6 +1,7 @@
 /**
  * Under a checked part: a link that opens the lecture where the part is taught, with the
- * lecturer's words from that moment.
+ * lecturer's words from that moment. It opens in a new tab, because an open practice round lives
+ * only on this page.
  */
 import { Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
@@ -33,6 +34,8 @@ export function PartRewatch({ courseId, grounding }: PartRewatchProps) {
         className="kh-text-action kh-figures kh-self-start"
         dir="ltr"
         to={ROUTES.lectureSegment(courseId, lectureId, segmentIndex)}
+        target="_blank"
+        rel="noopener"
         aria-label={t("practice.rewatchLabel", { time: timestamp })}
       >
         {t("practice.rewatch", { time: timestamp })}

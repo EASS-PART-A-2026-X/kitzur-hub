@@ -7,6 +7,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { ExamTemplateSpec } from "../../api/types";
 import { TEMPLATE_STATUS, type TemplateStatus } from "../../config/exams";
+import { formatPoints } from "../../lib/format";
 import { formatTemplateIssue } from "../../lib/templateIssues";
 import { templateTotalPoints } from "../../lib/templatePoints";
 import type { TemplateIssue } from "../../lib/templateValidation";
@@ -60,9 +61,9 @@ export function TemplateStatusBar(props: TemplateStatusBarProps) {
           {Number.isFinite(spec.duration_minutes) && (
             <span>{t("exams.facts.duration", { minutes: spec.duration_minutes })}</span>
           )}
-          <span>{t("exams.facts.total", { points: templateTotalPoints(spec) })}</span>
+          <span>{t("exams.facts.total", { points: formatPoints(templateTotalPoints(spec)) })}</span>
           {Number.isFinite(spec.cap_points) && (
-            <span>{t("exams.facts.cap", { points: spec.cap_points })}</span>
+            <span>{t("exams.facts.cap", { points: formatPoints(spec.cap_points) })}</span>
           )}
           <span>{t("exams.facts.questions", { count: spec.questions.length })}</span>
         </p>

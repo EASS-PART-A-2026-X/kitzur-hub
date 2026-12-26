@@ -134,10 +134,6 @@ export function ExamQuestionResult({
           className="kh-result-question-toggle"
           aria-expanded={expanded}
           aria-controls={bodyId}
-          aria-label={t(
-            expanded ? "exams.mock.results.collapseQuestion" : "exams.mock.results.expandQuestion",
-            { n: question.position },
-          )}
           onClick={onToggle}
         >
           <Text fw={600} className="kh-figures">

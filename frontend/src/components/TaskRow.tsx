@@ -1,20 +1,18 @@
 /**
  * One task row in the task table, with inline status change; edit and delete sit in a row menu.
  */
-import { ActionIcon, Checkbox, Menu, Select, Text } from "@mantine/core";
-import { IconPencil, IconSettings, IconTrash } from "@tabler/icons-react";
+import { Checkbox, Select, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { TASK_ORIGIN, TASK_STATUS, TaskStatusValues } from "../api/generated";
 import type { Task, TaskStatus } from "../api/types";
-import { ICON_SIZE, ROUTES } from "../config/constants";
-import { MENU_TRANSITION } from "../config/menu";
-import { formatLocal } from "../lib/dates";
+import { ROUTES } from "../config/constants";
 import { formatClock } from "../lib/format";
 import { isTaskStatus } from "../lib/guards";
 import { dirOf } from "../lib/text";
-import { DaysLeftBadge } from "./DaysLeftBadge";
+import { RowActionsMenu } from "./RowActionsMenu";
 import { TaskCalendarMenu } from "./TaskCalendarMenu";
+import { TaskDueFacts } from "./TaskDueFacts";
 
 /** Fits the longest status label inside the bordered pill padding without truncating it. */
 const STATUS_SELECT_WIDTH = 120;
@@ -42,7 +40,7 @@ interface TaskRowProps {
  * @returns The row.
  */
 export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }: TaskRowProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const done = task.status === TASK_STATUS.DONE;
   const fromLecture = task.origin === TASK_ORIGIN.LECTURE;
   const lectureTime =
@@ -68,13 +66,7 @@ export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }
           </div>
           <div className="kh-row-meta">
             <span>{t(`tasks.kinds.${task.kind}`)}</span>
-            <span className="kh-figures">
-              {task.due_at ? formatLocal(task.due_at, i18n.language) : t("tasks.noDueDate")}
-            </span>
-            {task.due_at && <DaysLeftBadge dueAt={task.due_at} done={done} />}
-            {task.weight_pct != null && (
-              <span className="kh-figures">{t("tasks.weight", { weight: task.weight_pct })}</span>
-            )}
+            <TaskDueFacts task={task} />
             {lectureTime && task.lecture_id != null && task.segment_index != null && (
               <Link
                 className="kh-text-action kh-ts"
@@ -107,30 +99,11 @@ export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }
           classNames={{ input: `kh-task-status kh-strong ${STATUS_CLASS[task.status]}` }}
         />
         {task.due_at && !done && <TaskCalendarMenu task={task} dueAt={task.due_at} />}
-        {/* Edit and delete sit behind a menu so a stray click cannot start a delete. */}
-        <Menu position="bottom-end" transitionProps={MENU_TRANSITION}>
-          <Menu.Target>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              aria-label={t("tasks.actions", { title: task.title })}
-            >
-              <IconSettings size={ICON_SIZE.TEXT} aria-hidden />
-            </ActionIcon>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item leftSection={<IconPencil size={ICON_SIZE.MENU} />} onClick={onEdit}>
-              {t("common.edit")}
-            </Menu.Item>
-            <Menu.Item
-              color="red"
-              leftSection={<IconTrash size={ICON_SIZE.MENU} />}
-              onClick={onDelete}
-            >
-              {t("common.delete")}
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
+        <RowActionsMenu
+          label={t("tasks.actions", { title: task.title })}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
       </div>
     </li>
   );

@@ -109,7 +109,7 @@ describe("Ask page", () => {
     );
     renderRoute("/courses/1/ask");
     await screen.findByText(/עוד לא נשאלו שאלות/);
-    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "מה זה PATCH?");
+    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלכם" }), "מה זה PATCH?");
     await userEvent.click(submitButton());
 
     const stream = await openStream();
@@ -125,7 +125,7 @@ describe("Ask page", () => {
     stream.emit("chars_received", { chars: 120 });
     stream.emit("heartbeat");
     const card = screen.getByTestId("job-progress");
-    expect(within(card).getByText("נמצאו 3 קטעים מ-2 הרצאות")).toBeInTheDocument();
+    expect(within(card).getByText("נמצאו קטעים: 3 · הרצאות: 2")).toBeInTheDocument();
     expect(within(card).getByText("התקבלו 120 תווים...")).toBeInTheDocument();
     expect(within(card).queryByText("התקבלו 40 תווים...")).not.toBeInTheDocument();
 
@@ -155,8 +155,8 @@ describe("Ask page", () => {
     stream.emit("attempt_started", { attempt: 2 });
     expect(within(card).getByText("ניסיון 2")).toBeInTheDocument();
     expect(within(card).queryByText("התקבלו 50 תווים...")).not.toBeInTheDocument();
-    expect(within(card).queryByText("נמצאו 4 קטעים מ-1 הרצאות")).not.toBeInTheDocument();
-    expect(within(card).queryByText(/מתזמן ניסיון נוסף/)).not.toBeInTheDocument();
+    expect(within(card).queryByText("נמצאו קטעים: 4 · הרצאות: 1")).not.toBeInTheDocument();
+    expect(within(card).queryByText(/תקלה זמנית/)).not.toBeInTheDocument();
 
     stream.emit("segments_retrieved", { segments: 0, lectures: 0 });
     stream.emit("ai_request_sent", { model: "m", mode: "general" });
@@ -169,7 +169,7 @@ describe("Ask page", () => {
     renderRoute("/courses/1/ask");
     const stream = await openStream();
     expect(stream.url).toBe("/api/jobs/9/events");
-    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "עוד שאלה");
+    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלכם" }), "עוד שאלה");
     expect(submitButton()).toBeDisabled();
   });
 
@@ -227,7 +227,7 @@ describe("Ask page", () => {
     );
     renderRoute("/courses/1/ask");
     await screen.findByText(/עוד לא נשאלו שאלות/);
-    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "שאלה");
+    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלכם" }), "שאלה");
     await userEvent.click(submitButton());
     expect(await screen.findByText(/השאלה הקודמת עוד בטיפול/)).toBeInTheDocument();
     expect(screen.queryByText("הפריט כבר קיים.")).not.toBeInTheDocument();
@@ -294,14 +294,14 @@ describe("Ask page", () => {
     );
     renderRoute("/courses/1/ask");
     await screen.findByText(/עוד לא נשאלו שאלות/);
-    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "שאלה");
+    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלכם" }), "שאלה");
     await userEvent.click(submitButton());
     expect(await screen.findByText("יש עומס כרגע. חכו כמה שניות ונסו שוב.")).toBeInTheDocument();
 
     status = 503;
     await userEvent.click(submitButton());
     expect(await screen.findByText(/שירות ה-AI לא זמין כרגע/)).toBeInTheDocument();
-    expect(screen.queryByText(/התור מלא/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/יש עומס כרגע/)).not.toBeInTheDocument();
   });
 
   it("limits the question to the lecture given in the URL", async () => {
@@ -318,7 +318,7 @@ describe("Ask page", () => {
     await waitFor(() =>
       expect(screen.getByRole("combobox", { name: "איפה לחפש" })).toHaveValue(LECTURE.title),
     );
-    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "שאלה{Enter}");
+    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלכם" }), "שאלה{Enter}");
     await waitFor(() => expect(sent).toEqual({ question: "שאלה", lecture_id: 5 }));
   });
 
@@ -343,7 +343,7 @@ describe("Ask page", () => {
     expect(await screen.findByText("על ההרצאה")).toBeInTheDocument();
     expect(screen.queryByText("על כל הקורס")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "איפה לחפש" })).not.toBeInTheDocument();
-    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלך" }), "שאלה{Enter}");
+    await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלכם" }), "שאלה{Enter}");
     await waitFor(() => expect(sent).toEqual({ question: "שאלה", lecture_id: 5 }));
   });
 });
