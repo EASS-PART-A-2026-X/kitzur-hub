@@ -8,9 +8,10 @@ import { PageTitle } from "../components/PageTitle";
 import { SEARCH_PARAMS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useLectures } from "../hooks/useLectures";
+import { usePageTitle } from "../hooks/usePageTitle";
 
 /**
- * The ask page: a centered title and the workspace, preselecting the lecture from the URL.
+ * The ask page: shared page title and the workspace, preselecting the lecture from the URL.
  *
  * @returns The page content.
  */
@@ -19,9 +20,10 @@ export function AskPage() {
   const course = useCurrentCourse();
   const [params] = useSearchParams();
   const lectures = useLectures(course.id);
+  usePageTitle(t("nav.sections.ask"), course.name);
 
   return (
-    <div className="kh-page kh-ask-page">
+    <div className="kh-page kh-page-narrow">
       <PageTitle>{t("nav.sections.ask")}</PageTitle>
       <AskWorkspace
         courseId={course.id}

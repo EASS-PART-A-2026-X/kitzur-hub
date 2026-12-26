@@ -6,18 +6,18 @@ from datetime import datetime
 from kitzur_contracts.enums import QuestionSource
 from kitzur_contracts.lecture_analysis import LectureTaskDraft, RadarHitDraft
 from kitzur_contracts.lecture_summary import ClassQuestion, SummaryOverviewDraft, SummarySection
-from sqlalchemy import delete, exists
+from sqlalchemy import delete
 from sqlmodel import Session, col, select
 
 from app.events import LectureAnalyzed
 from app.job_payloads import AnalyzeLectureResult
-from app.models.attempt import Attempt
+from app.match_key import match_key
 from app.models.lecture_analysis import LectureSummary, RadarHit
 from app.models.question import Question, QuestionCreate
 from app.models.task import Task, TaskOrigin, TaskStatus
 from app.pipelines.lecture_analysis.sources import LectureSnapshot, require_same_lecture
 from app.pipelines.registry import Context
-from app.question_build import build_question, detach_dependents
+from app.question_build import build_question
 from app.queue.transitions import OnCommit, SavedCompletion
 
 
@@ -30,7 +30,6 @@ class LectureAnalysis:
         overview: The summary's overview, glossary, admin, grouped notes and self-check.
         class_qa: Class questions with the lecturer's answers, in lecture order.
         hits: The grounded radar hits.
-        cards: The grounded practice question bodies; empty from the job, set by the seed.
         tasks: The grounded student tasks extracted from the lecture.
     """
 
@@ -38,7 +37,6 @@ class LectureAnalysis:
     overview: SummaryOverviewDraft
     class_qa: list[ClassQuestion]
     hits: list[RadarHitDraft]
-    cards: list[QuestionCreate]
     tasks: list[LectureTaskDraft] = field(default_factory=list)
 
 
@@ -62,36 +60,14 @@ def add_cards(session: Session, course_id: int, cards: list[QuestionCreate]) -> 
     return rows
 
 
-def _replace_cards(session: Session, lecture: LectureSnapshot, cards: list[QuestionCreate]) -> None:
-    """Swap the lecture's unattempted pipeline cards for the new ones.
-
-    Developer note: hand-written and mock exam questions, and any card a student already
-    answered, are kept: the re-run must never erase practice history. An analysis without cards
-    (the job no longer writes them) keeps every card, so cards made on demand survive a re-run.
-    """
-    if not cards:
-        return
-    answered = exists().where(col(Attempt.question_id) == col(Question.id))
-    stale = session.exec(
-        select(Question).where(
-            Question.lecture_id == lecture.lecture_id,
-            Question.source == QuestionSource.LECTURE_PIPELINE,
-            ~answered,
-        )
-    ).all()
-    for question in stale:
-        detach_dependents(session, question)
-        session.delete(question)
-    add_cards(session, lecture.course_id, cards)
-
-
 def _replace_tasks(
     session: Session, lecture: LectureSnapshot, tasks: list[LectureTaskDraft]
 ) -> int:
     """Replace untouched auto-extracted tasks for this lecture, keeping started/done ones.
 
     Developer note: tasks already moved to ``doing`` or ``done`` (and all manual/syllabus tasks)
-    are preserved across re-runs; duplicates matching a preserved task's title are skipped.
+    are preserved across re-runs; a draft with a preserved task's title, or its
+    segment and quote (the model or the student may have reworded the title), is skipped.
     """
     existing = session.exec(
         select(Task).where(
@@ -100,14 +76,17 @@ def _replace_tasks(
         )
     ).all()
     preserved_titles: set[str] = set()
+    preserved_moments: set[tuple[int | None, str | None]] = set()
     for row in existing:
         if row.status == TaskStatus.TODO:
             session.delete(row)
         else:
-            preserved_titles.add(" ".join(row.title.casefold().split()))
+            preserved_titles.add(match_key(row.title))
+            preserved_moments.add((row.segment_index, row.quote))
     added = 0
     for draft in tasks:
-        if " ".join(draft.title.casefold().split()) in preserved_titles:
+        moment = (draft.segment_index, draft.quote)
+        if match_key(draft.title) in preserved_titles or moment in preserved_moments:
             continue
         session.add(
             Task(
@@ -134,18 +113,18 @@ def write_analysis(
     analysis: LectureAnalysis,
     now: datetime,
 ) -> AnalyzeLectureResult:
-    """Replace the lecture's summary, radar hits and unattempted pipeline cards.
+    """Replace the lecture's summary, radar hits and untouched tasks; questions are kept.
 
     Args:
         session: Open session; the caller commits.
         lecture: The lecture snapshot.
-        analysis: The checked summary, hits and cards.
+        analysis: The checked summary, hits and tasks.
         now: When the analysis is saved.
 
     Returns:
         What was saved, in numbers.
     """
-    sections, hits, cards = analysis.sections, analysis.hits, analysis.cards
+    sections, hits = analysis.sections, analysis.hits
     row = session.exec(
         select(LectureSummary).where(LectureSummary.lecture_id == lecture.lecture_id)
     ).first()
@@ -177,14 +156,12 @@ def write_analysis(
         )
         for hit in hits
     )
-    _replace_cards(session, lecture, cards)
     tasks_saved = _replace_tasks(session, lecture, analysis.tasks)
     session.flush()
     return AnalyzeLectureResult(
         lecture_id=lecture.lecture_id,
         sections=len(sections),
         radar_hits=len(hits),
-        cards_saved=len(cards),
         tasks_saved=tasks_saved,
     )
 
@@ -195,7 +172,7 @@ def save_analysis(ctx: Context, lecture: LectureSnapshot, analysis: LectureAnaly
     Args:
         ctx: Pipeline execution context (supplies the clock).
         lecture: The lecture snapshot.
-        analysis: The checked summary, hits and cards.
+        analysis: The checked summary, hits and tasks.
 
     Returns:
         An ``on_commit`` writer that returns the job result and the ``lecture_analyzed`` event.

@@ -36,28 +36,19 @@ function TranscriptUnit({ top, middle, bottom }: { top: string; middle: string; 
  * Animated KitzurHub loader in pure SVG and CSS. Motion stops under reduced motion, leaving the
  * middle unit centered with the highlight pill on.
  *
- * @param props The preset size and, when the loader is the only status cue, its spoken label.
+ * @param props The preset size.
  * @returns The loader SVG.
  */
-export function BrandLoader({
-  size = BRAND_LOADER_SIZE.MD,
-  label,
-}: {
-  size?: BrandLoaderSize;
-  label?: string;
-}) {
+export function BrandLoader({ size = BRAND_LOADER_SIZE.MD }: { size?: BrandLoaderSize }) {
   // A unique id per instance, so several loaders on one screen never share a clip path.
   const clipId = useId();
-  const labelled = label !== undefined;
   return (
     <svg
       className={`kh-loader ${SIZE_CLASS[size]}`}
       viewBox="0 0 120 120"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      role={labelled ? "status" : undefined}
-      aria-label={label}
-      aria-hidden={labelled ? undefined : true}
+      aria-hidden
     >
       <defs>
         <clipPath id={clipId}>

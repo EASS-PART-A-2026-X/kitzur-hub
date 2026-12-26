@@ -1,9 +1,12 @@
 """Kitzur study parts: chunk admin, class Q&A and notes reach the overview call and the save."""
 
 from fastapi.testclient import TestClient
+from kitzur_contracts.lecture_summary import ClassQuestion
 from kitzur_contracts.limits import CHUNK_CLASS_QA_MAX, CLASS_QA_MAX
 
 from app.ai_lecture import LECTURE_OVERVIEW_PATH
+from app.pipelines.lecture_analysis.summary import share_questions
+from tests.app_helpers import engine_of
 from tests.fake_ai import ndjson
 from tests.lecture_analysis_helpers import (
     STARTED,
@@ -13,9 +16,8 @@ from tests.lecture_analysis_helpers import (
     analyze,
     section,
 )
-from tests.test_search import engine_of
 
-# Two 1900-character segments fill most of one chunk's budget, so 20 split into three chunks.
+# Nine 1900-character segments fill a summary chunk, so twenty make three chunks.
 LONG_TEXT_CHARS = 1900
 LONG_SEGMENTS = 20
 CHUNK_FIRSTS = (0, 9, 18)
@@ -53,7 +55,7 @@ def _overview() -> bytes:
 def test_chunk_extras_reach_the_overview_and_the_saved_summary(
     client: TestClient, course_id: int
 ) -> None:
-    """Admin and notes go to the overview call; Q&A keeps lecture order capped at the limit."""
+    """Admin and notes go to the overview call; the Q&A cap is shared by all chunks."""
     rows = [
         (TRANSCRIPT[0][0], f"קטע {i:02d} " + "א" * LONG_TEXT_CHARS) for i in range(LONG_SEGMENTS)
     ]
@@ -69,10 +71,18 @@ def test_chunk_extras_reach_the_overview_and_the_saved_summary(
     assert request["admin"] == [ADMIN_LINE] * len(CHUNK_FIRSTS)
     assert request["lecturer_notes"] == [f"הערה {first}" for first in CHUNK_FIRSTS]
     saved = client.get(f"/lectures/{lecture_id}/analysis").json()["summary"]
-    expected = [f"שאלה {first}-{i}" for first in CHUNK_FIRSTS for i in range(CHUNK_CLASS_QA_MAX)][
-        :CLASS_QA_MAX
-    ]
+    share = CLASS_QA_MAX // len(CHUNK_FIRSTS)
+    expected = [f"שאלה {first}-{i}" for first in CHUNK_FIRSTS for i in range(share)]
     assert [qa["question"] for qa in saved["class_qa"]] == expected
     assert saved["admin"] == [ADMIN_LINE]
     assert saved["lecturer_notes"] == NOTES
     assert saved["self_check"] == SELF_CHECK
+
+
+def test_a_quiet_chunk_leaves_its_question_share_to_the_others() -> None:
+    """Unused turns go to chunks with more questions, and the result stays in lecture order."""
+    asked = [ClassQuestion(question=f"שאלה {i}", answer="תשובה") for i in range(CLASS_QA_MAX + 1)]
+
+    kept = share_questions([asked[:-1], [], asked[-1:]])
+
+    assert kept == [*asked[: CLASS_QA_MAX - 1], asked[-1]]

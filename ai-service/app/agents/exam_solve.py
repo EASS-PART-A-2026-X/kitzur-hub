@@ -6,9 +6,10 @@ from dataclasses import dataclass
 from kitzur_contracts.exam_stream import SolvePartsRequest
 from kitzur_contracts.mock_exams import SolvedPartAnswer, SolvePartsDraft
 from kitzur_contracts.questions import PartPublic
-from pydantic_ai import Agent, ModelRetry, RunContext
+from pydantic_ai import Agent, RunContext
 
 from app import exam_prompts
+from app.agents.retry import rejected
 from app.exam_shapes import public_leaves
 from app.mode import ModelPlan
 from app.offline_exam_drafts import offline_solve_args
@@ -94,7 +95,5 @@ def answers_targets(ctx: RunContext[SolveAgentDeps], output: SolvePartsDraft) ->
     """
     issues = answer_issues(ctx.deps.request, output)
     if issues:
-        reason = exam_prompts.RETRY_REASON_SEPARATOR.join(issues)
-        ctx.deps.on_retry(reason)
-        raise ModelRetry(reason)
+        raise rejected(ctx.deps.on_retry, *issues)
     return output

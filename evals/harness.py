@@ -34,7 +34,7 @@ from evals import messages
 from evals.recording_files import RecordingError, RecordingKey, embeddings_key
 from evals.seeding import CaseFailed, SeededCourse, seed_case, seed_course
 from evals.transport import CaseTransport
-from evals.types import CourseSpec, Segments, StoredSegment
+from evals.types import CourseSpec, ReplayedRecording, Segments, StoredSegment
 
 DB_FILE = "eval.db"
 SQLITE_URL = "sqlite:///{path}"
@@ -71,6 +71,7 @@ class EvalEnv:
         """
         self.transport_for = transport_for
         self.ai_url = ai_url
+        self.replayed: list[ReplayedRecording] = []
         self._workdir = workdir
         self._templates: dict[tuple[str, bool], CourseTemplate] = {}
         self._failures: dict[tuple[str, bool], RecordingError] = {}
@@ -150,6 +151,10 @@ def case_transport(env: EvalEnv, key: RecordingKey) -> Iterator[CaseTransport]:
         yield transport
         completed = True
     finally:
+        if transport.replayed_calls:
+            env.replayed.append(
+                ReplayedRecording(str(key), transport.replayed_calls, transport.drifted_calls)
+            )
         transport.finish(completed=completed)
 
 

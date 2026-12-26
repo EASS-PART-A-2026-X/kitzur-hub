@@ -7,10 +7,14 @@ inserted directly so these tests only cover the CRUD routes.
 from datetime import UTC, datetime
 
 from fastapi.testclient import TestClient
-from kitzur_contracts.enums import SpeakerRole
+from kitzur_contracts.enums import QuestionSource, RadarSignalKind, SpeakerRole
+from sqlalchemy import event
 from sqlmodel import Session
 
 from app.models.lecture import Lecture, Segment, SourceFormat
+from app.models.lecture_analysis import LectureSummary, RadarHit
+from app.models.question import Question
+from app.models.task import Task, TaskOrigin
 
 SEGMENTS = [
     Segment(start_sec=0, end_sec=30, speaker=SpeakerRole.LECTURER, text="שלום לכולם"),
@@ -79,3 +83,84 @@ def test_delete(client: TestClient, course_id: int) -> None:
     lecture_id = insert_lecture(client, course_id)
     assert client.delete(f"/lectures/{lecture_id}").status_code == 204
     assert client.get(f"/courses/{course_id}/lectures").json() == []
+
+
+def test_list_reports_analyzed_flag_in_batch(client: TestClient, course_id: int) -> None:
+    """Summary, radar hit, or lecture-linked task mark a lecture analyzed; cards alone do not."""
+    plain_id = insert_lecture(client, course_id, "הרצאה ריקה")
+    cards_id = insert_lecture(client, course_id, "הרצאה עם כרטיסיות בלבד")
+    summary_id = insert_lecture(client, course_id, "הרצאה עם סיכום")
+    radar_id = insert_lecture(client, course_id, "הרצאה עם רמז מבחן")
+    task_id = insert_lecture(client, course_id, "הרצאה עם משימה")
+
+    engine = client.app.state.services.engine
+    with Session(engine) as session:
+        session.add(
+            Question(
+                course_id=course_id,
+                lecture_id=cards_id,
+                prompt="שאלה",
+                points=1.0,
+                stimuli=[],
+                parts=[],
+                source=QuestionSource.LECTURE_PIPELINE,
+            )
+        )
+        session.add(
+            LectureSummary(
+                lecture_id=summary_id,
+                overview="סקירה קצרה",
+                sections=[],
+                updated_at=datetime.now(UTC),
+            )
+        )
+        session.add(
+            RadarHit(
+                course_id=course_id,
+                lecture_id=radar_id,
+                segment_index=0,
+                start_sec=0.0,
+                quote="זה במבחן",
+                topic="נושא",
+                reason="דגש מרצה",
+                signal_kind=RadarSignalKind.EXPLICIT_EXAM,
+                created_at=datetime.now(UTC),
+            )
+        )
+        session.add(
+            Task(
+                course_id=course_id,
+                lecture_id=task_id,
+                title="תרגיל בית",
+                origin=TaskOrigin.LECTURE,
+            )
+        )
+        session.commit()
+
+    queries: list[str] = []
+
+    def count_query(*_args: object) -> None:
+        queries.append("sql")
+
+    event.listen(engine, "before_cursor_execute", count_query)
+    try:
+        response = client.get(f"/courses/{course_id}/lectures")
+    finally:
+        event.remove(engine, "before_cursor_execute", count_query)
+
+    assert response.status_code == 200
+    by_id = {item["id"]: item["analyzed"] for item in response.json()}
+    assert by_id == {
+        plain_id: False,
+        cards_id: False,
+        summary_id: True,
+        radar_id: True,
+        task_id: True,
+    }
+    # Course lookup + lecture list + one batch analysis query (not one per lecture).
+    assert len(queries) <= 3
+
+    # Single-item read and patch also reflect analyzed status.
+    assert client.get(f"/lectures/{summary_id}").json()["analyzed"] is True
+    assert client.get(f"/lectures/{cards_id}").json()["analyzed"] is False
+    assert client.patch(f"/lectures/{radar_id}", json={"title": "עודכן"}).json()["analyzed"] is True

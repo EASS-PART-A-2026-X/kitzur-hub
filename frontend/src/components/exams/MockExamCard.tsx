@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { EXAM_ATTEMPT_STATUS } from "../../api/generated";
 import type { MockExamSummary } from "../../api/types";
 import { ROUTES } from "../../config/constants";
+import { EXAM_ROUTES } from "../../config/exams";
 import { useMockExamAttempts } from "../../hooks/useMockExams";
 import { formatInstantDate } from "../../lib/dates";
 import { formatPoints } from "../../lib/format";
@@ -14,32 +15,26 @@ import { dirOf } from "../../lib/text";
 
 interface MockExamCardProps {
   exam: MockExamSummary;
-  /** An attempt of this exam is being started. */
-  starting: boolean;
-  /** Another exam is currently starting an attempt. */
-  startDisabled: boolean;
-  onStart: () => void;
   onDelete: () => void;
 }
 
 /**
- * Title, date, duration, question count and cap, a partial-exam badge, the best score, and
- * "start", "resume" or "latest result".
+ * Title, date, duration, question count and cap, a partial-exam badge, the best final score, a
+ * note while the last attempt still waits for self-grading, and
+ * "start" (opens the cover page), "resume" (opens the active attempt directly) or "latest result".
  *
- * @param props The exam and its handlers.
+ * @param props The exam and its delete handler.
  * @returns The card.
  */
-export function MockExamCard({
-  exam,
-  starting,
-  startDisabled,
-  onStart,
-  onDelete,
-}: MockExamCardProps) {
+export function MockExamCard({ exam, onDelete }: MockExamCardProps) {
   const { t, i18n } = useTranslation();
   const attempts = useMockExamAttempts(exam.id, exam.best_capped_points !== null);
-  const latestSubmitted = attempts.data?.find(
-    (attempt) => attempt.status === EXAM_ATTEMPT_STATUS.SUBMITTED,
+  const submitted =
+    attempts.data?.filter((attempt) => attempt.status === EXAM_ATTEMPT_STATUS.SUBMITTED) ?? [];
+  const latestSubmitted = submitted[0];
+  // A score with rubric parts still to mark is not final, so it never counts as the best one.
+  const finalScores = submitted.flatMap((attempt) =>
+    attempt.fully_graded && attempt.capped_points !== null ? [attempt.capped_points] : [],
   );
   const resume = exam.active_attempt_id;
   return (
@@ -65,10 +60,13 @@ export function MockExamCard({
       {exam.attempt_count > 0 && (
         <p className="kh-facts">
           <span>{t("exams.mock.attempts", { count: exam.attempt_count })}</span>
-          {exam.best_capped_points !== null && (
+          {finalScores.length > 0 && (
             <span className="kh-figures">
-              {t("exams.mock.best", { points: formatPoints(exam.best_capped_points) })}
+              {t("exams.mock.best", { points: formatPoints(Math.max(...finalScores)) })}
             </span>
+          )}
+          {latestSubmitted?.fully_graded === false && (
+            <span>{t("exams.mock.awaitingGrading")}</span>
           )}
         </p>
       )}
@@ -82,7 +80,11 @@ export function MockExamCard({
             {t("exams.mock.resume")}
           </Button>
         ) : (
-          <Button variant="filled" loading={starting} disabled={startDisabled} onClick={onStart}>
+          <Button
+            component={Link}
+            to={EXAM_ROUTES.mockExamCover(exam.course_id, exam.id)}
+            variant="filled"
+          >
             {t("exams.mock.start")}
           </Button>
         )}

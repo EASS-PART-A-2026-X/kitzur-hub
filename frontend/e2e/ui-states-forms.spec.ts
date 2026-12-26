@@ -85,3 +85,20 @@ test("a dated task offers Google Calendar and an .ics download", async ({ page }
   await page.getByRole("menuitem", { name: /הורדת קובץ יומן/ }).click();
   expect((await download).suggestedFilename()).toMatch(/^task-\d+\.ics$/);
 });
+
+test("Escape on a filled task form asks before discarding, and keeps the text", async ({
+  page,
+}) => {
+  await page.goto("/courses/1/tasks");
+  await page.getByRole("button", { name: "משימה חדשה" }).click();
+  const form = page.getByRole("dialog", { name: "משימה חדשה" });
+  await form.getByLabel(/כותרת/).fill("טיוטה");
+  await page.keyboard.press("Escape");
+  const discard = page.getByRole("dialog", { name: "לסגור בלי לשמור?" });
+  const keepEditing = discard.getByRole("button", { name: "המשך עריכה" });
+  // A question that closes on the same key press fades out without ever taking the focus.
+  await expect(keepEditing).toBeFocused();
+  await keepEditing.click();
+  await expect(discard).toHaveCount(0);
+  await expect(form.getByLabel(/כותרת/)).toHaveValue("טיוטה");
+});

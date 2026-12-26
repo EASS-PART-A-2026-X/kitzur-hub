@@ -13,9 +13,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.ai_client import EMBEDDINGS_PATH, RERANK_PATH
+from tests.app_helpers import add_lecture, engine_of
 from tests.exam_bundles import KNAPSACK
 from tests.fake_ai import ndjson, use_ai
-from tests.test_search import add_lecture, engine_of
 
 LECTURE_TEXT = "Today knapsack dynamic programming greedy graphs traversal and huffman codes"
 QUOTE = "knapsack dynamic programming"
@@ -195,17 +195,6 @@ SOLVED = {
     ],
 }
 STARTED = {"type": "started", "model": "test"}
-# Fields that hold a key; none may reach a student before the attempt is submitted.
-KEY_FIELDS = frozenset({"correct_index", "final_key", "model_solution", "rubric", "explanation"})
-
-
-def field_names(value: object) -> set[str]:
-    """Return every object key anywhere in a JSON value."""
-    if isinstance(value, dict):
-        return set(value).union(*(field_names(v) for v in value.values()))
-    if isinstance(value, list):
-        return set().union(*(field_names(v) for v in value))
-    return set()
 
 
 def generated(draft: dict[str, Any]) -> bytes:

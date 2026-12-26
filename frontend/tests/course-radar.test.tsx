@@ -3,12 +3,15 @@
  * topic weights that filter the flagged moments, deep links into lectures, the empty state
  * and the show or hide toggle.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { RADAR_SIGNAL_KIND } from "../src/api/generated";
 import type { CourseRadar, CourseRadarHit } from "../src/api/types";
+import { hitsOfTopic } from "../src/lib/radar";
 import { TEMPLATE } from "./examFixtures";
 import { serveExams } from "./msw/exams";
 import { apiUrl, server } from "./msw/server";
@@ -148,13 +151,13 @@ describe("Course radar on the exams page", () => {
     renderRoute("/courses/1/exams");
     const section = await radarSection();
     const link = await within(section).findByRole("link", {
-      name: "צפייה בהרצאה 2: גרפים ב-01:05",
+      name: "לקטע בתמלול של הרצאה 2: גרפים ב-01:05",
     });
     expect(link).toHaveAttribute("href", "/courses/1/lectures/8?seg=2");
     expect(link).toHaveAttribute("dir", "ltr");
     expect(link).toHaveTextContent("▶ 01:05");
     expect(
-      within(section).getByRole("link", { name: "צפייה בהרצאה 1: תכנות דינמי ב-03:10" }),
+      within(section).getByRole("link", { name: "לקטע בתמלול של הרצאה 1: תכנות דינמי ב-03:10" }),
     ).toHaveAttribute("href", "/courses/1/lectures/7?seg=8");
   });
 
@@ -183,5 +186,19 @@ describe("Course radar on the exams page", () => {
     await waitFor(() =>
       expect(within(section).getByText("עכשיו מלכודת קלאסית")).toBeInTheDocument(),
     );
+  });
+});
+
+describe("hitsOfTopic", () => {
+  // Also read by backend/tests/test_radar_topic_pairs.py, so neither side can change its key alone.
+  const pairs: { topics: [string, string]; same: boolean }[] = JSON.parse(
+    readFileSync(
+      resolve(import.meta.dirname, "../../backend/tests/fixtures/radar_topic_pairs.json"),
+      "utf8",
+    ),
+  );
+
+  it.each(pairs)("groups $topics as the server does", ({ topics: [chosen, other], same }) => {
+    expect(hitsOfTopic([{ ...HIT, topic: other }], chosen)).toHaveLength(same ? 1 : 0);
   });
 });

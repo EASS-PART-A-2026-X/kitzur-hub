@@ -207,7 +207,8 @@ describe("Mock exam hub", () => {
     const card = await screen.findByRole("article", { name: "מבחן לדוגמה #1" });
     expect(calls.attemptReads).toEqual([]);
 
-    await userEvent.click(within(card).getByRole("button", { name: "התחלת מבחן" }));
+    await userEvent.click(within(card).getByRole("link", { name: "התחלת מבחן" }));
+    await userEvent.click(await screen.findByRole("button", { name: "התחלת המבחן והפעלת השעון" }));
     await screen.findByRole("timer", { name: "זמן שנותר" });
 
     await userEvent.click(screen.getByRole("button", { name: "הגשת המבחן" }));
@@ -231,7 +232,7 @@ describe("Mock exam hub", () => {
     expect(within(partial).getByText("Algorithms Mock #2")).toHaveAttribute("dir", "ltr");
     expect(within(partial).getByText("מבחן חלקי: שני שינויים מהתבנית")).toBeInTheDocument();
     expect(within(partial).getByText("שני ניסיונות")).toBeInTheDocument();
-    expect(within(partial).getByText("הציון הכי טוב: 88")).toBeInTheDocument();
+    expect(await within(partial).findByText("הציון הכי טוב: 88")).toBeInTheDocument();
     expect(within(partial).getByRole("link", { name: "המשך המבחן" })).toHaveAttribute(
       "href",
       "/courses/1/exams/51/attempts/91",
@@ -252,13 +253,42 @@ describe("Mock exam hub", () => {
     );
   });
 
-  it("starts a new attempt from the exam card and opens the runner", async () => {
+  it("shows no best score while the only submitted attempt waits for self-grading", async () => {
+    const waiting = { ...SUBMITTED_ATTEMPT_SUMMARY, capped_points: 0, fully_graded: false };
+    serveMockExamHub([{ ...PARTIAL_EXAM_SUMMARY, best_capped_points: 0 }], [], { 51: [waiting] });
+    renderRoute("/courses/1/exams");
+    expect(await screen.findByText("הניסיון האחרון ממתין לסימון עצמי")).toBeInTheDocument();
+    expect(screen.queryByText(/הציון הכי טוב/)).toBeNull();
+  });
+
+  it("shows a new exam's own cover when it reuses a deleted exam's id", async () => {
+    const exams = [{ ...MOCK_EXAM_SUMMARY }];
+    serveMockExamHub(exams);
+    const { router } = renderRoute("/courses/1/exams/50");
+    await screen.findByRole("heading", { level: 1, name: "מבחן לדוגמה #1" });
+    await router.navigate("/courses/1/exams");
+    await userEvent.click(await screen.findByRole("button", { name: "מחיקת מבחן" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
+    await waitFor(() => expect(screen.queryByRole("article")).toBeNull());
+
+    exams.push({ ...MOCK_EXAM_SUMMARY, title: "מבחן חדש" });
+    await router.navigate("/courses/1/exams/50");
+    expect(await screen.findByRole("heading", { level: 1, name: "מבחן חדש" })).toBeInTheDocument();
+    expect(screen.queryByText("מבחן לדוגמה #1")).toBeNull();
+  });
+
+  it("opens the cover page first and starts the attempt only from the cover button", async () => {
     const calls = serveMockExamHub([{ ...MOCK_EXAM_SUMMARY }]);
     renderRoute("/courses/1/exams");
 
     const card = await screen.findByRole("article", { name: "מבחן לדוגמה #1" });
-    await userEvent.click(within(card).getByRole("button", { name: "התחלת מבחן" }));
+    await userEvent.click(within(card).getByRole("link", { name: "התחלת מבחן" }));
 
+    expect(await screen.findByRole("heading", { level: 1, name: "מבחן לדוגמה #1" })).toBeVisible();
+    expect(calls.starts).toEqual([]);
+
+    await userEvent.click(screen.getByRole("button", { name: "התחלת המבחן והפעלת השעון" }));
     await waitFor(() => expect(calls.starts).toEqual([50]));
     expect(await screen.findByRole("timer", { name: "זמן שנותר" })).toBeInTheDocument();
   });

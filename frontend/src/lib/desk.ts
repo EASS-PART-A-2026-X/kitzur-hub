@@ -4,20 +4,82 @@
 
 import { TASK_STATUS } from "../api/generated";
 import type { Task } from "../api/types";
+import { DEADLINE_KIND, DESK_DEADLINES_LIMIT } from "../config/desk";
+import { daysUntil } from "./dates";
+
+/** One upcoming deadline row on the course Desk. */
+type DeskDeadline =
+  | {
+      id: string;
+      kind: typeof DEADLINE_KIND.TASK;
+      title: string;
+      date: string;
+      sortKey: string;
+      days: number;
+    }
+  | {
+      id: string;
+      kind: typeof DEADLINE_KIND.EXAM;
+      date: string;
+      sortKey: string;
+      days: number;
+    };
 
 /**
- * Open tasks, earliest deadline first, undated last.
+ * Collect up to DESK_DEADLINES_LIMIT deadlines for the course Desk: at most one overdue task
+ * (the most recently overdue) first so old overdue tasks never crowd out real deadlines, then
+ * upcoming open tasks and the upcoming exam date earliest first, then any further overdue tasks
+ * if slots remain.
  *
  * @param tasks All of a course's tasks.
- * @returns The open ones, sorted.
+ * @param examDate The course's exam date ("YYYY-MM-DD"), or null/undefined.
+ * @param now Current instant (injectable for tests).
+ * @returns Up to three deadlines in display order.
  */
-export function openByDueDate(tasks: Task[]): Task[] {
-  // Deadlines are zone-less wall-clock strings, so string order is time order.
-  return tasks
-    .filter((task) => task.status !== TASK_STATUS.DONE)
-    .sort((a, b) => {
-      if (a.due_at == null && b.due_at == null) return 0;
-      if (a.due_at == null || b.due_at == null) return a.due_at == null ? 1 : -1;
-      return a.due_at.localeCompare(b.due_at);
-    });
+export function upcomingDeadlines(
+  tasks: Task[],
+  examDate: string | null | undefined,
+  now: Date = new Date(),
+): DeskDeadline[] {
+  const overdue: DeskDeadline[] = [];
+  const upcoming: DeskDeadline[] = [];
+
+  for (const task of tasks) {
+    if (task.status === TASK_STATUS.DONE || task.due_at == null) continue;
+    const days = daysUntil(task.due_at, now);
+    const entry: DeskDeadline = {
+      id: `task-${task.id}`,
+      kind: DEADLINE_KIND.TASK,
+      title: task.title,
+      date: task.due_at,
+      sortKey: task.due_at,
+      days,
+    };
+    if (days < 0) overdue.push(entry);
+    else upcoming.push(entry);
+  }
+
+  if (examDate) {
+    const examDays = daysUntil(examDate, now);
+    if (examDays >= 0) {
+      upcoming.push({
+        id: "exam",
+        kind: DEADLINE_KIND.EXAM,
+        date: examDate,
+        sortKey: examDate,
+        days: examDays,
+      });
+    }
+  }
+
+  // Deadlines are zone-less wall-clock strings, so string order is chronological order.
+  overdue.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+  upcoming.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+
+  const leadOverdue = overdue.slice(0, 1);
+  const nextUpcoming = upcoming.slice(0, DESK_DEADLINES_LIMIT - leadOverdue.length);
+  const freeSlots = DESK_DEADLINES_LIMIT - leadOverdue.length - nextUpcoming.length;
+  const extraOverdue = overdue.slice(leadOverdue.length, leadOverdue.length + freeSlots);
+
+  return [...leadOverdue, ...nextUpcoming, ...extraOverdue];
 }

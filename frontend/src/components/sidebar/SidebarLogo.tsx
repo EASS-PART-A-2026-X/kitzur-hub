@@ -12,12 +12,13 @@ import { ROUTES } from "../../config/constants";
 /**
  * Render the logo as the link home. CSS shows the image that matches the scheme and the rail state.
  *
+ * @param props Optional callback invoked when the link is clicked (for closing a mobile Drawer).
  * @returns The link.
  */
-export function SidebarLogo() {
+export function SidebarLogo({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation();
   return (
-    <Link to={ROUTES.home} className="kh-app-name" aria-label={t("app.name")}>
+    <Link to={ROUTES.home} className="kh-app-name" aria-label={t("app.name")} onClick={onNavigate}>
       <img src={logoLight} alt="" className="kh-logo kh-logo-full kh-logo-light" />
       <img src={logoDark} alt="" className="kh-logo kh-logo-full kh-logo-dark" />
       <img src={markLight} alt="" className="kh-logo kh-logo-mark kh-logo-light" />

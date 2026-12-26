@@ -4,17 +4,16 @@
 import { Stack, Title } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import type { MockExamSummary } from "../../api/types";
-import { ROUTES, SKELETON_ROWS } from "../../config/constants";
-import { useDeleteMockExam, useMockExams, useStartMockExam } from "../../hooks/useMockExams";
+import { SKELETON_ROWS } from "../../config/constants";
+import { useDeleteMockExam, useMockExams } from "../../hooks/useMockExams";
 import { useNotify } from "../../hooks/useNotify";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { QueryState } from "../QueryState";
 import { MockExamCard } from "./MockExamCard";
 
 /**
- * List the exams; starting one opens its new attempt, deleting one asks first.
+ * List the exams; starting one opens its cover page, deleting one asks first.
  *
  * @param props The course id.
  * @returns The list section.
@@ -22,9 +21,7 @@ import { MockExamCard } from "./MockExamCard";
 export function MockExamList({ courseId }: { courseId: number }) {
   const { t } = useTranslation();
   const notify = useNotify();
-  const navigate = useNavigate();
   const exams = useMockExams(courseId);
-  const start = useStartMockExam(courseId);
   const destroy = useDeleteMockExam(courseId);
   const [deleting, setDeleting] = useState<MockExamSummary | null>(null);
 
@@ -37,20 +34,7 @@ export function MockExamList({ courseId }: { courseId: number }) {
         {(list) => (
           <Stack gap="md">
             {list.map((exam) => (
-              <MockExamCard
-                key={exam.id}
-                exam={exam}
-                starting={start.isPending && start.variables === exam.id}
-                startDisabled={start.isPending && start.variables !== exam.id}
-                onStart={() =>
-                  start.mutate(exam.id, {
-                    onSuccess: (attempt) =>
-                      navigate(ROUTES.mockExamAttempt(courseId, exam.id, attempt.id)),
-                    onError: notify.error,
-                  })
-                }
-                onDelete={() => setDeleting(exam)}
-              />
+              <MockExamCard key={exam.id} exam={exam} onDelete={() => setDeleting(exam)} />
             ))}
           </Stack>
         )}

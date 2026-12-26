@@ -5,6 +5,7 @@
 import { ANSWER_TYPE, FINAL_FORMAT } from "../api/generated";
 import type {
   FinalKey,
+  Lecture,
   PartAnswer,
   PracticePart,
   PracticeQuestion,
@@ -22,6 +23,17 @@ export interface PartDraft {
 
 export const EMPTY_DRAFT: PartDraft = { chosen: null, value: "", ticked: [] };
 
+/** What the student filled in the "create new practice" form. */
+export interface BuilderForm {
+  /** Whether the steps are open instead of behind the "create new" button. */
+  expanded: boolean;
+  /** The lecture they picked; null keeps the suggested one. */
+  lectureId: number | null;
+  count: number | null;
+}
+
+export const EMPTY_BUILDER_FORM: BuilderForm = { expanded: false, lectureId: null, count: null };
+
 /** Separator between list items and edges when a key is shown. */
 const LIST_SEPARATOR = ", ";
 /** Joins the two ends of an edge when a key is shown. */
@@ -30,6 +42,25 @@ const EDGE_JOIN = "-";
 const TOLERANCE_JOIN = " ± ";
 /** Enough decimals for any typed key, few enough to hide float noise such as 0.1 + 0.2. */
 const KEY_DECIMALS = 6;
+/** Below this size, fixed decimals would cut a key's digits or show it as 0. */
+const SMALL_KEY = 0.001;
+/** Digits kept in such a small key. */
+const SMALL_KEY_DIGITS = 6;
+
+/**
+ * The lectures new practice can be written from, and the one to suggest: the newest added, which
+ * is also what the backend takes when no lecture is named.
+ *
+ * @param lectures The course's lectures.
+ * @returns The lectures that have a transcript, and the newest one's id or null.
+ */
+export function practiceLectures(lectures: Lecture[]): {
+  usable: Lecture[];
+  newest: number | null;
+} {
+  const usable = lectures.filter((lecture) => lecture.segment_count > 0);
+  return { usable, newest: usable.length ? Math.max(...usable.map(({ id }) => id)) : null };
+}
 
 /**
  * The parts a student answers: each part without sub-parts, and every sub-part.
@@ -122,6 +153,18 @@ export function collectTicks(
 }
 
 /**
+ * Write a number of a revealed key without float noise, keeping the digits of tiny values.
+ *
+ * @param value The key's value or tolerance.
+ * @returns The number as text, such as `0.3` or `1e-7`.
+ */
+function formatKeyNumber(value: number): string {
+  return Math.abs(value) < SMALL_KEY
+    ? String(Number(value.toPrecision(SMALL_KEY_DIGITS)))
+    : formatDecimal(value, KEY_DECIMALS);
+}
+
+/**
  * Write a revealed final key the way a student would type it.
  *
  * @param key The key.
@@ -130,10 +173,8 @@ export function collectTicks(
 export function formatFinalKey(key: FinalKey): string {
   switch (key.format) {
     case FINAL_FORMAT.NUMBER: {
-      const value = formatDecimal(key.value, KEY_DECIMALS);
-      return key.tolerance
-        ? `${value}${TOLERANCE_JOIN}${formatDecimal(key.tolerance, KEY_DECIMALS)}`
-        : value;
+      const value = formatKeyNumber(key.value);
+      return key.tolerance ? `${value}${TOLERANCE_JOIN}${formatKeyNumber(key.tolerance)}` : value;
     }
     case FINAL_FORMAT.SEQUENCE:
       return key.items.join(LIST_SEPARATOR);

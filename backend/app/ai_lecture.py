@@ -107,7 +107,7 @@ class LectureAnalysisCalls:
         """Ask for grounded practice cards written from a lecture.
 
         Args:
-            body: Compact summary sections, representative segments and radar hits.
+            body: The lecture's segments and how many cards to write.
 
         Yields:
             ``started``, ``progress`` and ``validator_retry`` events, then exactly one ``result``.

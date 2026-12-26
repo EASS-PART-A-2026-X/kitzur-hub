@@ -10,13 +10,13 @@ from kitzur_contracts.final_keys import (
     NumberFinalKey,
     SequenceFinalKey,
 )
+from kitzur_contracts.solver_inputs import DEFAULT_VARIABLE_LABEL
 
 from app import messages
 from app.solvers.types import SolverInputError, WeightedGraph, solver_key
 from app.solvers.validation import exact, format_number, require_vertex, to_float
 from app.solvers.weighted import WeightedAdjacency, reachable, undirected_adjacency
 
-DEFAULT_VARIABLE = "X"
 # Answer texts for the threshold question: "X < 5" (every MST) and "X <= 5" (some MST).
 EVERY_MST_CONDITION = "{variable} < {threshold}"
 SOME_MST_CONDITION = "{variable} <= {threshold}"
@@ -177,7 +177,7 @@ def _drop_joined(frontier: list[_Crossing], vertex_order: list[str]) -> None:
 
 
 def solve_mst_edge_threshold(
-    graph: WeightedGraph, u: str, v: str, variable_name: str = DEFAULT_VARIABLE
+    graph: WeightedGraph, u: str, v: str, variable_name: str = DEFAULT_VARIABLE_LABEL
 ) -> MstThresholdResult:
     """Find for which weights ``X`` the edge ``(u, v)`` is in every MST, or in some MST.
 

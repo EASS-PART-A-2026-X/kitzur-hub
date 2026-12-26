@@ -128,7 +128,6 @@ async function emit(jobId: number, type: string) {
  */
 async function generate(opener: string) {
   await userEvent.click(await screen.findByRole("button", { name: opener }));
-  await userEvent.click(screen.getByRole("button", { name: "בחירה" }));
   await userEvent.click(screen.getByRole("button", { name: "5" }));
   await userEvent.click(screen.getByRole("button", { name: "יצירה!" }));
 }
@@ -308,7 +307,7 @@ describe("several lectures and courses", () => {
 });
 
 describe("an open round", () => {
-  it("keeps its question and pick when a re-analysis finishes; the next round is new", async () => {
+  it("keeps its question and pick when a re-analysis finishes, with nothing to go back to", async () => {
     const state = serveBackend({
       analyses: [analyzeJob({ status: JOB_STATUS.RUNNING })],
       questions: [OLD, SECOND],
@@ -322,8 +321,8 @@ describe("an open round", () => {
     await settle();
     expectPickKept();
     expect(screen.getByText("שאלה 1 מתוך 2")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "סיום עכשיו" }));
-    expect(await screen.findByText(NEW.prompt)).toBeInTheDocument();
+    // The lecture page has no selection screen, so it does not offer to stop and return to one.
+    expect(screen.queryByRole("button", { name: "סיום עכשיו" })).toBeNull();
   });
 
   it("stays open when a re-analysis leaves the lecture without questions", async () => {
@@ -336,20 +335,6 @@ describe("an open round", () => {
     await emit(40, JOB_EVENT_TYPE.LECTURE_ANALYZED);
     await settle();
     expectPickKept();
-  });
-
-  it("opens the first questions a finished analysis wrote", async () => {
-    const state = serveBackend({
-      analyses: [analyzeJob({ status: JOB_STATUS.RUNNING })],
-      questions: [],
-    });
-    renderRoute(LECTURE_PAGE);
-    await openTab(PRACTICE_TAB);
-    expect(await screen.findByRole("button", { name: CREATE })).toBeInTheDocument();
-    state.questions = [NEW];
-    state.analyses = [analyzeJob({ status: JOB_STATUS.DONE })];
-    await emit(40, JOB_EVENT_TYPE.LECTURE_ANALYZED);
-    expect(await screen.findByText(NEW.prompt)).toBeInTheDocument();
   });
 
   it("is not replaced by a generation started in another window", async () => {

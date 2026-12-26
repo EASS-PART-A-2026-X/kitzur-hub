@@ -5,8 +5,9 @@ import type { CourseRadarHit } from "../api/types";
 
 /**
  * The grouping key of a radar topic: lowercase with whitespace collapsed. Mirrors
- * `_topic_key` in `backend/app/radar_weights.py`, so a weighted topic matches every hit the
- * server counted under it even when their spelling differs in case or spacing.
+ * `match_key` in `backend/app/match_key.py`, so a weighted topic matches every hit the
+ * server counted under it even when their spelling differs in case or spacing. Both sides are
+ * tested on `backend/tests/fixtures/radar_topic_pairs.json`.
  *
  * @param topic A topic as written by the model.
  * @returns The key.

@@ -1,37 +1,31 @@
 /**
- * The course Desk: a dashboard with the exam countdown, the one suggested next step, course stats,
- * every course tool and the lectures. The course calendar rail beside every course page holds
- * the schedule.
+ * The course Desk: exam countdown, the one suggested next step, upcoming deadlines and lectures.
  */
-import { ActionIcon, Button, Menu } from "@mantine/core";
+import { Button } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconBook, IconPencil, IconSettings, IconTrash } from "@tabler/icons-react";
+import { IconBook } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
-import { ConfirmDialog } from "../components/ConfirmDialog";
+import { CourseDeleteDialog } from "../components/CourseDeleteDialog";
 import { CourseFormModal } from "../components/CourseFormModal";
+import { DeskDeadlines } from "../components/DeskDeadlines";
 import { DeskLectures } from "../components/DeskLectures";
-import { DeskStats } from "../components/DeskStats";
-import { DeskToolsHub } from "../components/DeskToolsHub";
 import { ExamCountdown } from "../components/ExamCountdown";
 import { NextStepRow } from "../components/NextStepRow";
 import { QueryState } from "../components/QueryState";
+import { RowActionsMenu } from "../components/RowActionsMenu";
 import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
+import { useCourseRadar } from "../hooks/useCourseRadar";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useDeleteCourse } from "../hooks/useCourses";
 import { useExamTemplate } from "../hooks/useExamTemplate";
 import { useLectures } from "../hooks/useLectures";
 import { useLastCourse } from "../hooks/useLocalMemory";
-import { useMaterials } from "../hooks/useMaterials";
 import { useMockExams } from "../hooks/useMockExams";
 import { useNotify } from "../hooks/useNotify";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { useTasks } from "../hooks/useTasks";
 import { dirOf } from "../lib/text";
-
-/** A short pop keeps the menu feeling attached to the gear without slowing the user down. */
-const MENU_TRANSITION_MS = 150;
-
-const MENU_TRANSITION = { transition: "pop", duration: MENU_TRANSITION_MS } as const;
 
 /**
  * Show the open course's Desk with its edit and delete actions.
@@ -41,16 +35,17 @@ const MENU_TRANSITION = { transition: "pop", duration: MENU_TRANSITION_MS } as c
 export function DeskPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
+  usePageTitle(t("nav.desk"), course.name);
   const navigate = useNavigate();
   const notify = useNotify();
   const { forget } = useLastCourse();
   const remove = useDeleteCourse(course.id);
   const tasks = useTasks(course.id, null);
   const lectures = useLectures(course.id);
-  const materials = useMaterials(course.id);
-  const mockExams = useMockExams(course.id);
-  // Only refines the next step, so it never holds back or replaces the Desk while it loads.
+  // Only refine the next step, so they never hold back or replace the Desk while loading.
   const examState = useExamTemplate(course.id);
+  const radar = useCourseRadar(course.id);
+  const mockExams = useMockExams(course.id);
   const [editing, edit] = useDisclosure(false);
   const [confirming, confirm] = useDisclosure(false);
 
@@ -86,35 +81,17 @@ export function DeskPage() {
               <h1 className="kh-desk-title" dir={dirOf(course.name)}>
                 {course.name}
               </h1>
-              <Menu position="bottom-end" transitionProps={MENU_TRANSITION}>
-                <Menu.Target>
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    aria-label={t("courses.settingsLabel", { name: course.name })}
-                  >
-                    <IconSettings size={ICON_SIZE.NAV} aria-hidden />
-                  </ActionIcon>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Item leftSection={<IconPencil size={ICON_SIZE.MENU} />} onClick={edit.open}>
-                    {t("common.edit")}
-                  </Menu.Item>
-                  <Menu.Item
-                    color="red"
-                    leftSection={<IconTrash size={ICON_SIZE.MENU} />}
-                    onClick={confirm.open}
-                  >
-                    {t("common.delete")}
-                  </Menu.Item>
-                </Menu.Dropdown>
-              </Menu>
+              <RowActionsMenu
+                iconSize={ICON_SIZE.NAV}
+                label={t("courses.settingsLabel", { name: course.name })}
+                onEdit={edit.open}
+                onDelete={confirm.open}
+              />
             </div>
             <Button
               component={Link}
               to={ROUTES.section(course.id, "materials")}
               variant="default"
-              className="kh-syllabus-button"
               leftSection={<IconBook size={ICON_SIZE.TEXT} aria-hidden />}
             >
               {t("desk.syllabusButton")}
@@ -125,34 +102,30 @@ export function DeskPage() {
 
         <QueryState query={tasks} skeletonRows={SKELETON_ROWS.SHORT}>
           {(taskList) => (
-            <QueryState query={lectures} skeletonRows={SKELETON_ROWS.SINGLE}>
-              {(lectureList) => (
-                <NextStepRow
-                  course={course}
-                  tasks={taskList}
-                  lectures={lectureList}
-                  examState={examState.data}
-                />
-              )}
-            </QueryState>
+            <>
+              <QueryState query={lectures} skeletonRows={SKELETON_ROWS.SINGLE}>
+                {(lectureList) => (
+                  <NextStepRow
+                    course={course}
+                    tasks={taskList}
+                    lectures={lectureList}
+                    examState={examState.data}
+                    radar={radar.data}
+                    mockExams={mockExams.data}
+                  />
+                )}
+              </QueryState>
+              <DeskDeadlines course={course} tasks={taskList} />
+            </>
           )}
         </QueryState>
-        <DeskStats
-          courseId={course.id}
-          lectures={lectures}
-          tasks={tasks}
-          materials={materials}
-          mockExams={mockExams}
-        />
-        <DeskToolsHub courseId={course.id} />
         <DeskLectures courseId={course.id} lectures={lectures} />
       </div>
 
       <CourseFormModal opened={editing} onClose={edit.close} course={course} />
-      <ConfirmDialog
+      <CourseDeleteDialog
+        course={course}
         opened={confirming}
-        title={t("courses.deleteTitle")}
-        message={t("courses.deleteConfirm", { name: course.name })}
         loading={remove.isPending}
         onConfirm={deleteCourse}
         onClose={confirm.close}

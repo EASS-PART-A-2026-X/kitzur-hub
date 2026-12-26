@@ -1,0 +1,8 @@
+[
+  { "topics": ["Knapsack DP", "knapsack dp"], "same": true },
+  { "topics": ["מקרי בסיס", " מקרי \t בסיס\n"], "same": true },
+  { "topics": ["מקרי בסיס", "מקרי\u00a0בסיס"], "same": true },
+  { "topics": ["מקרי בסיס", "מקרה בסיס"], "same": false },
+  { "topics": ["knapsack dp", "knapsackdp"], "same": false },
+  { "topics": ["B-tree", "B tree"], "same": false }
+]

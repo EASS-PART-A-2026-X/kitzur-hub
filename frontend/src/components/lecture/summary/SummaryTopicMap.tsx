@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { SummarySection } from "../../../api/types";
 import { formatClock } from "../../../lib/format";
 import { sectionKey } from "../../../lib/lectureAnalysis";
+import { keyed } from "../../../lib/listKeys";
 import { dirOf } from "../../../lib/text";
 
 interface SummaryTopicMapProps {
@@ -29,8 +30,8 @@ export function SummaryTopicMap({ sections, active, onSelect }: SummaryTopicMapP
     <nav className="kh-topic-map" aria-label={t("lectureAnalysis.topicMap")}>
       <p className="kh-topic-map-title">{t("lectureAnalysis.topicMap")}</p>
       <ol className="kh-topic-map-list">
-        {sections.map((section, index) => (
-          <li key={sectionKey(section)}>
+        {keyed(sections, sectionKey).map(({ key, item: section }, index) => (
+          <li key={key}>
             <button
               type="button"
               className="kh-topic-map-item"

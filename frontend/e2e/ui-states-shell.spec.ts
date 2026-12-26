@@ -133,22 +133,9 @@ test("the practice builder reveals steps progressively and generates flashcards 
 }) => {
   await page.goto("/courses/1/practice");
   await page.getByRole("button", { name: "יצירת תרגול חדש" }).click();
-  await page.getByRole("button", { name: "בחירה", exact: true }).click();
   await page.getByRole("button", { name: "5", exact: true }).click();
   await page.getByRole("button", { name: "יצירה!" }).click();
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible({ timeout: GENERATE_TIMEOUT_MS });
-});
-
-test("the lectures stat card on the course dashboard navigates to the lectures page", async ({
-  page,
-}) => {
-  await page.goto("/courses/1");
-  const stats = page
-    .getByRole("main")
-    .getByRole("list")
-    .filter({ has: page.getByRole("link", { name: "משימות פתוחות" }) });
-  await stats.getByRole("link", { name: "הרצאות", exact: true }).click();
-  await expect(page).toHaveURL(/\/courses\/1\/lectures$/);
 });
 
 test("course edit and delete sit inside the settings gear menu next to the title", async ({
@@ -172,9 +159,9 @@ test("tasks empty state has one add CTA and filtered-empty offers show all", asy
   await page.goto("/courses/1/tasks");
   await page
     .getByRole("radiogroup", { name: "סינון לפי סטטוס" })
-    .getByText("בוצע", { exact: true })
+    .getByText("בתהליך", { exact: true })
     .click();
-  await expect(page.getByText('אין משימות בסטטוס "בוצע".')).toBeVisible();
+  await expect(page.getByText('אין משימות בסטטוס "בתהליך".')).toBeVisible();
   await page.getByRole("button", { name: "הצגת כל המשימות" }).click();
   await expect(page.getByRole("list", { name: "רשימת המשימות" })).toBeVisible();
 });
@@ -191,8 +178,12 @@ test("dashboard next-step and calendar agenda cards use uniform hairline borders
     data: { title: "משימת היום", due_at: todayLocal },
   });
   await page.setViewportSize(DESKTOP);
-  await page.goto(`/courses/${id}`);
-  for (const selector of [".kh-next", ".kh-cal-item"]) {
+  // The next step sits on the Desk; the calendar agenda only on the Control Center.
+  for (const [path, selector] of [
+    [`/courses/${id}`, ".kh-next"],
+    ["/", ".kh-cal-item"],
+  ]) {
+    await page.goto(path);
     const card = page.locator(selector).first();
     await expect(card).toBeVisible();
     const widths = await card.evaluate((el) => {

@@ -18,6 +18,8 @@ interface SideLinkProps {
   end?: boolean;
   /** The sidebar is a rail: the label is hidden and becomes a tooltip. */
   collapsed: boolean;
+  /** Optional callback invoked on click, e.g. to close the phone Drawer. */
+  onNavigate?: () => void;
 }
 
 /**
@@ -26,10 +28,10 @@ interface SideLinkProps {
  * @param props Target, icon, label, matching mode and the rail state.
  * @returns The link.
  */
-export function SideLink({ to, icon: LinkIcon, label, end, collapsed }: SideLinkProps) {
+export function SideLink({ to, icon: LinkIcon, label, end, collapsed, onNavigate }: SideLinkProps) {
   return (
     <Tooltip label={label} position={RAIL_TOOLTIP_POSITION} disabled={!collapsed}>
-      <NavLink to={to} end={end} className="kh-side-link kh-side-item">
+      <NavLink to={to} end={end} className="kh-side-link kh-side-item" onClick={onNavigate}>
         <LinkIcon size={ICON_SIZE.NAV} aria-hidden className="kh-side-icon" />
         <span className="kh-side-text">{label}</span>
       </NavLink>

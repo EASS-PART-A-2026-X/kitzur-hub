@@ -1,25 +1,15 @@
 /**
  * A lecture's title block: its facts, its title and a settings gear with the lecture's actions.
  */
-import { ActionIcon, Menu } from "@mantine/core";
-import {
-  IconFileText,
-  IconPencil,
-  IconRefresh,
-  IconSettings,
-  IconTrash,
-} from "@tabler/icons-react";
+import { Menu } from "@mantine/core";
+import { IconFileText, IconRefresh } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import type { LectureDetail } from "../../api/types";
 import { ICON_SIZE } from "../../config/constants";
 import { formatLocal } from "../../lib/dates";
 import { formatClock } from "../../lib/format";
 import { dirOf } from "../../lib/text";
-
-/** A short pop keeps the menu feeling attached to the gear without slowing the user down. */
-const MENU_TRANSITION_MS = 150;
-
-const MENU_TRANSITION = { transition: "pop", duration: MENU_TRANSITION_MS } as const;
+import { RowActionsMenu } from "../RowActionsMenu";
 
 /** The Analyze action, once the lecture's analysis state is known. */
 interface AnalyzeAction {
@@ -65,45 +55,28 @@ export function LectureHeader({
       </p>
       <div className="kh-lecture-title-row">
         <h1 dir={dirOf(lecture.title)}>{lecture.title}</h1>
-        <Menu position="bottom-end" transitionProps={MENU_TRANSITION}>
-          <Menu.Target>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              aria-label={t("lectures.settingsLabel", { title: lecture.title })}
-            >
-              <IconSettings size={ICON_SIZE.NAV} aria-hidden />
-            </ActionIcon>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item leftSection={<IconPencil size={ICON_SIZE.MENU} />} onClick={onEdit}>
-              {t("common.edit")}
-            </Menu.Item>
+        <RowActionsMenu
+          iconSize={ICON_SIZE.NAV}
+          label={t("lectures.settingsLabel", { title: lecture.title })}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        >
+          {analyze?.analyzed && (
             <Menu.Item
-              color="red"
-              leftSection={<IconTrash size={ICON_SIZE.MENU} />}
-              onClick={onDelete}
+              leftSection={<IconRefresh size={ICON_SIZE.MENU} />}
+              disabled={analyze.working}
+              onClick={analyze.onClick}
             >
-              {t("common.delete")}
+              {t("lectureAnalysis.reanalyze")}
             </Menu.Item>
-            <Menu.Divider />
-            {analyze?.analyzed && (
-              <Menu.Item
-                leftSection={<IconRefresh size={ICON_SIZE.MENU} />}
-                disabled={analyze.working}
-                onClick={analyze.onClick}
-              >
-                {t("lectureAnalysis.reanalyze")}
-              </Menu.Item>
-            )}
-            <Menu.Item
-              leftSection={<IconFileText size={ICON_SIZE.MENU} />}
-              onClick={onOpenTranscript}
-            >
-              {t("lectureAnalysis.viewTranscript")}
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
+          )}
+          <Menu.Item
+            leftSection={<IconFileText size={ICON_SIZE.MENU} />}
+            onClick={onOpenTranscript}
+          >
+            {t("lectureAnalysis.viewTranscript")}
+          </Menu.Item>
+        </RowActionsMenu>
       </div>
     </header>
   );

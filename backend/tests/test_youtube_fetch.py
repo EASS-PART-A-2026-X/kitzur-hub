@@ -1,6 +1,7 @@
 """Unit tests for the YouTube network calls, with the library and httpx replaced (no network)."""
 
 from dataclasses import dataclass
+from xml.etree.ElementTree import ParseError
 
 import httpx
 import pytest
@@ -95,6 +96,21 @@ def test_fetch_captions_maps_library_errors(monkeypatch: pytest.MonkeyPatch) -> 
     with pytest.raises(LinkImportError) as info:
         fetch_captions(VIDEO)
     assert info.value.reason is LinkImportReason.BLOCKED
+
+
+def test_fetch_captions_with_an_empty_reply_is_fetch_failed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A 200 reply without caption XML is a failed fetch, not a server error."""
+    fake_api(monkeypatch, Tracks(["he"]))
+
+    def fetch(_: Track) -> list[Snippet]:
+        raise ParseError("no element found")
+
+    monkeypatch.setattr(Track, "fetch", fetch)
+    with pytest.raises(LinkImportError) as info:
+        fetch_captions(VIDEO)
+    assert info.value.reason is LinkImportReason.FETCH_FAILED
 
 
 @pytest.mark.parametrize(

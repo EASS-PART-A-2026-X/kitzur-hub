@@ -13,8 +13,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-DB=/app/data/app.db
-TMP=/app/data/backup-in-progress.db
+# Where the volume is mounted; only a database inside it can be restored.
+VOLUME=/app/data
+TMP=$VOLUME/backup-in-progress.db
 BACKUP_DIR=backups
 HEALTH_URL=http://127.0.0.1:8000/health
 HEALTH_TRIES=60
@@ -24,9 +25,21 @@ SAFETY_NOTE="Saved the current database to"
 NO_DATABASE=44
 SAVED_RAW=45
 
+# Prints the database file DATABASE_URL names inside the container, as the backend resolves it.
+DB_PATH_PY='import os, sys
+from sqlalchemy import make_url
+from app.settings import get_settings
+url = make_url(get_settings().database_url)
+if url.get_backend_name() != "sqlite" or url.database in (None, "", ":memory:"):
+    sys.exit("DATABASE_URL does not name a SQLite file")
+print(os.path.abspath(url.database))'
+
 # SQLite's online backup API copies a consistent snapshot while the backend keeps writing;
-# a plain file copy could miss pages still in the WAL file.
-BACKUP_PY='import sqlite3, sys
+# a plain file copy could miss pages still in the WAL file. Connecting creates a missing file, so
+# without the check a wrong path would give an empty "backup".
+BACKUP_PY='import os, sqlite3, sys
+if not os.path.exists(sys.argv[1]) or os.path.getsize(sys.argv[1]) == 0:
+    sys.exit(f"No database to back up at {sys.argv[1]}")
 src = sqlite3.connect(sys.argv[1])
 dst = sqlite3.connect(sys.argv[2])
 src.backup(dst)
@@ -96,6 +109,7 @@ new_backup_path() {
 }
 
 backup() {
+  DB="$(docker compose exec -T backend python -c "$DB_PATH_PY")"
   docker compose exec -T backend python -c "$BACKUP_PY" "$DB" "$TMP"
   local out
   out="$(new_backup_path)"
@@ -160,6 +174,12 @@ restore() {
     local answer
     read -r -p "Type yes to overwrite the current database: " answer
     [[ "$answer" == yes ]] || { echo "Cancelled, nothing changed."; exit 1; }
+  fi
+  DB="$(one_off python -c "$DB_PATH_PY" </dev/null)"
+  # Anywhere else, the one-off container would write to its own disk and lose it.
+  if [[ "$DB" != "$VOLUME"/* ]]; then
+    echo "Cannot restore, nothing changed: $DB is not on the volume $VOLUME" >&2
+    exit 1
   fi
   # Checked on the volume before anything stops, so a bad file costs nothing.
   if ! one_off python -c "$STAGE_PY" "$DB.restore" <"$file"; then

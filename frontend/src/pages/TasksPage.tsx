@@ -16,6 +16,7 @@ import { TaskRow } from "../components/TaskRow";
 import { ICON_SIZE } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useNotify } from "../hooks/useNotify";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { useDeleteTask, useTasks, useUpdateTask } from "../hooks/useTasks";
 import { isTaskStatus } from "../lib/guards";
 
@@ -29,13 +30,16 @@ const ALL = "all";
 export function TasksPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
+  usePageTitle(t("nav.sections.tasks"), course.name);
   const notify = useNotify();
   const [filter, setFilter] = useState<TaskStatus | typeof ALL>(ALL);
   const tasks = useTasks(course.id, filter === ALL ? null : filter);
-  const update = useUpdateTask(course.id);
-  const remove = useDeleteTask(course.id);
+  const update = useUpdateTask(course.id, notify.error);
+  const remove = useDeleteTask(course.id, notify.error);
   const [formOpen, form] = useDisclosure(false);
   const [editing, setEditing] = useState<Task | undefined>();
+  /** Tasks whose status is being saved; several rows can be in flight at once. */
+  const [savingIds, setSavingIds] = useState<readonly number[]>([]);
   const [deleting, setDeleting] = useState<Task | null>(null);
 
   /** Open the form, empty for a new task or filled for an existing one. */
@@ -44,12 +48,19 @@ export function TasksPage() {
     form.open();
   };
 
+  /** Save a row's new status, keeping its controls disabled until its own request ends. */
+  const changeStatus = async (taskId: number, status: TaskStatus) => {
+    setSavingIds((ids) => [...ids, taskId]);
+    // The hook already reported a failure, so the row only has to be released.
+    await update.mutateAsync({ taskId, changes: { status } }).catch(() => undefined);
+    setSavingIds((ids) => ids.filter((id) => id !== taskId));
+  };
+
   /** Delete the task chosen in the confirmation dialog. */
   const confirmDelete = () => {
     if (!deleting) return;
     remove.mutate(deleting.id, {
       onSuccess: () => notify.success(t("tasks.deleted")),
-      onError: notify.error,
       onSettled: () => setDeleting(null),
     });
   };
@@ -92,10 +103,8 @@ export function TasksPage() {
               <TaskRow
                 key={task.id}
                 task={task}
-                busy={update.isPending && update.variables?.taskId === task.id}
-                onStatusChange={(status) =>
-                  update.mutate({ taskId: task.id, changes: { status } }, { onError: notify.error })
-                }
+                busy={savingIds.includes(task.id)}
+                onStatusChange={(status) => void changeStatus(task.id, status)}
                 onEdit={() => openForm(task)}
                 onDelete={() => setDeleting(task)}
               />

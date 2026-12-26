@@ -55,4 +55,5 @@ def run_all(
         The run report.
     """
     summaries = [run_suite(suite, env, courses) for suite in suites]
-    return RunReport(mode, model, summaries, all(summary.passed for summary in summaries))
+    passed = all(summary.passed for summary in summaries)
+    return RunReport(mode, model, summaries, passed, env.replayed)

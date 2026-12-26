@@ -5,7 +5,9 @@ The AI service owns the mode; the backend proxies it to the frontend unchanged.
 
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
+
+from kitzur_contracts.stimuli import FORBID
 
 
 class AIMode(StrEnum):
@@ -38,6 +40,6 @@ class AIModeUpdate(BaseModel):
         mode: The mode to switch to.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = FORBID
 
     mode: AIMode

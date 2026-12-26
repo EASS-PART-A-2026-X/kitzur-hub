@@ -62,7 +62,7 @@ describe("LectureAnalysisLoader", () => {
     expect(lanes).toHaveLength(3);
     const [radar, summary, tasks] = lanes;
     expect(radar).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
-    expect(within(radar).getByText("בודק 4 רגעים חשודים")).toBeInTheDocument();
+    expect(within(radar).getByText("בודקים 4 רגעים חשודים")).toBeInTheDocument();
     expect(summary).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
     expect(tasks).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
     expect(screen.queryByText("כרטיסיות")).toBeNull();

@@ -1,20 +1,23 @@
 """The ask-the-lecture pipeline: retrieve segments, ask the AI, keep only grounded citations."""
 
-from kitzur_contracts.ai_stream import LectureResult, LectureSegmentInput, Result
+from kitzur_contracts.ai_stream import LectureResult, LectureSegmentInput
 from kitzur_contracts.enums import AnswerMode
 from sqlmodel import Session
 
 from app import messages
-from app.ai_client import AIClient, AIServiceBadOutput, AIServiceUnavailable
+from app.ai_client import AIClient
 from app.events import AnswerSaved, FailureReason, SegmentsRetrieved
 from app.job_payloads import (
     AskLectureInput,
     AskLectureResult,
 )
+from app.pipelines.ai_failures import ai_errors_as_job_errors
 from app.pipelines.ai_stream import relay_ai_stream
 from app.pipelines.citations import validate_lecture_result
+from app.pipelines.general_answer import ask_general
 from app.pipelines.registry import Context, JobError, PipelineResult
 from app.search.excerpt import format_time
+from app.search.job_ai import LeaseKeepingAI
 from app.search.retrieve import RetrievedSegment, search_segments
 
 # Excerpts are sent to the model as S1, S2, ...; citations come back with the same refs.
@@ -35,12 +38,7 @@ def _general_fallback(ctx: Context, ai: AIClient, question: str) -> PipelineResu
     Raises:
         JobError: ``ai_bad_output`` when the model returned no text.
     """
-    stream = ai.stream_general_answer(question)
-    answer = relay_ai_stream(ctx, stream, AnswerMode.GENERAL, Result).answer.strip()
-    if not answer:
-        raise JobError(
-            FailureReason.AI_BAD_OUTPUT, messages.GENERAL_FALLBACK_EMPTY, retryable=False
-        )
+    answer = ask_general(ctx, ai, question)
     return PipelineResult(
         result=AskLectureResult(supported=False, answer=None, citations=[], general_answer=answer),
         final=AnswerSaved(chars=len(answer), supported=False, citations=0),
@@ -110,21 +108,19 @@ def ask_lecture(ctx: Context) -> PipelineResult:
         raise JobError(FailureReason.CRASH, messages.QUESTION_JOB_NO_COURSE, retryable=False)
     ai = ctx.make_ai()
     try:
-        with Session(ctx.engine) as session:
-            hits = search_segments(
-                session, course_id, question, lecture_id=lecture_id, ai_client=ai
-            )
-        ctx.event(SegmentsRetrieved(segments=len(hits), lectures=len({h.lecture_id for h in hits})))
-        if not hits:
-            return _general_fallback(ctx, ai, question)
-        return _grounded_answer(ctx, ai, question, hits)
-    except AIServiceUnavailable as exc:
-        raise JobError(
-            FailureReason.AI_UNAVAILABLE, messages.AI_UNAVAILABLE, retryable=True
-        ) from exc
-    except AIServiceBadOutput as exc:
-        raise JobError(
-            FailureReason.AI_BAD_OUTPUT, messages.AI_INVALID_OUTPUT, retryable=False
-        ) from exc
+        with ai_errors_as_job_errors():
+            with Session(ctx.engine) as session:
+                hits = search_segments(
+                    session,
+                    course_id,
+                    question,
+                    lecture_id=lecture_id,
+                    ai_client=LeaseKeepingAI(ai, lambda: ctx.wait(0)),
+                )
+            lectures = len({hit.lecture_id for hit in hits})
+            ctx.event(SegmentsRetrieved(segments=len(hits), lectures=lectures))
+            if not hits:
+                return _general_fallback(ctx, ai, question)
+            return _grounded_answer(ctx, ai, question, hits)
     finally:
         ai.close()

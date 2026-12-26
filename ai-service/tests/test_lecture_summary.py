@@ -54,6 +54,18 @@ def test_summary_returns_kitzur_sections(client: TestClient) -> None:
     assert result["sections"]["lecturer_notes"]
 
 
+def test_offline_titles_stay_unique_across_chunks(client: TestClient) -> None:
+    """Two chunks of one lecture never share a section title."""
+    chunks = [body(SEGMENTS[:3]), body(SEGMENTS[3:])]
+    titles = [
+        section["title"]
+        for chunk in chunks
+        for section in summarize(client, chunk)[-1]["sections"]["sections"]
+    ]
+
+    assert len(titles) == len(set(titles))
+
+
 def test_summary_has_no_quote_retry(client: TestClient) -> None:
     """A section on any sent segment is accepted at once: no verbatim-quote validator."""
     reworded = {"sections": [{**SECTION, "what": "ניסוח חופשי שלא מופיע בתמליל."}]}

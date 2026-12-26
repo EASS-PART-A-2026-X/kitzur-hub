@@ -4,6 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, postMultipart, request } from "../api/client";
 import { queryKeys } from "../api/keys";
+import { materialsQuery } from "../api/queries";
 import type {
   ExamTerm,
   Material,
@@ -11,7 +12,7 @@ import type {
   MaterialKind,
   MaterialUpdate,
 } from "../api/types";
-import { HTTP_METHOD, LIST_PAGE_SIZE } from "../config/constants";
+import { HTTP_METHOD } from "../config/constants";
 
 /**
  * List a course's materials, newest first.
@@ -20,19 +21,11 @@ import { HTTP_METHOD, LIST_PAGE_SIZE } from "../config/constants";
  * @returns The query for the material list.
  */
 export function useMaterials(courseId: number) {
-  return useQuery({
-    queryKey: queryKeys.materials.byCourse(courseId),
-    queryFn: (): Promise<Material[]> =>
-      request(HTTP_METHOD.GET, () =>
-        api.GET("/courses/{course_id}/materials", {
-          params: { path: { course_id: courseId }, query: { limit: LIST_PAGE_SIZE } },
-        }),
-      ),
-  });
+  return useQuery(materialsQuery(courseId));
 }
 
 /**
- * Load one material with its extracted text, only while `enabled`.
+ * Load one material with its extracted text, only while one is selected.
  *
  * @param materialId Material id, or null when nothing is selected.
  * @returns The query for that material.
@@ -116,9 +109,11 @@ interface MaterialUpdateVars {
  * Change a material's kind, display name or past exam year and term.
  *
  * @param courseId The course the material belongs to.
+ * @param onError Told about every failure. Pass it here and not to `mutate`, which reports only
+ *   the latest of several quick calls.
  * @returns The mutation; call `mutate({ materialId, changes })`.
  */
-export function useUpdateMaterial(courseId: number) {
+export function useUpdateMaterial(courseId: number, onError?: (error: Error) => void) {
   const invalidate = useInvalidateMaterials(courseId);
   return useMutation({
     mutationFn: ({ materialId, changes }: MaterialUpdateVars): Promise<Material> =>
@@ -128,6 +123,7 @@ export function useUpdateMaterial(courseId: number) {
           body: changes,
         }),
       ),
+    onError: (error) => onError?.(error),
     onSettled: invalidate,
   });
 }
@@ -136,15 +132,18 @@ export function useUpdateMaterial(courseId: number) {
  * Delete a material.
  *
  * @param courseId The course the material belongs to.
+ * @param onError Told about every failure. Pass it here and not to `mutate`, which reports only
+ *   the latest of several quick calls.
  * @returns The mutation; call `mutate(materialId)`.
  */
-export function useDeleteMaterial(courseId: number) {
+export function useDeleteMaterial(courseId: number, onError?: (error: Error) => void) {
   const invalidate = useInvalidateMaterials(courseId);
   return useMutation({
     mutationFn: (materialId: number): Promise<void> =>
       request(HTTP_METHOD.DELETE, () =>
         api.DELETE("/materials/{material_id}", { params: { path: { material_id: materialId } } }),
       ),
+    onError: (error) => onError?.(error),
     onSettled: invalidate,
   });
 }

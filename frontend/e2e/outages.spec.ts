@@ -30,8 +30,8 @@ test("the status page turns red when the backend stops answering and green after
 
   backend = FAKE_BACKEND.DOWN;
   await expect(tile.getByText("לא זמין")).toBeVisible();
-  await expect(page.getByText("השרת לא עונה")).toBeVisible();
-  await expect(tile.getByText("לא זמין")).toHaveCSS("color", "rgb(194, 65, 47)"); // --kh-error, light scheme
+  await expect(page.getByText("השרת לא עונה", { exact: true })).toBeVisible();
+  await expect(tile.getByText("לא זמין")).toHaveCSS("color", "rgb(181, 56, 38)"); // --kh-error, light scheme
   await expect(page.getByRole("status")).toHaveText("חלק מהמערכת לא זמין כרגע");
 
   backend = FAKE_BACKEND.RESTARTED;
@@ -61,7 +61,7 @@ test("an AI outage on a question shows the AI unavailable message", async ({ pag
       : route.continue(),
   );
   await page.goto("/courses/1/ask");
-  await page.getByLabel(/השאלה שלך/).fill("מה זה REST?");
+  await page.getByLabel(/השאלה שלכם/).fill("מה זה REST?");
   await page.getByRole("button", { name: "שליחה" }).click();
   await expect(page.getByText("שירות ה-AI לא זמין כרגע. נסו שוב מאוחר יותר.")).toBeVisible();
 });

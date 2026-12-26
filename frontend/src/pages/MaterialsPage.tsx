@@ -22,6 +22,7 @@ import {
   useUploadMaterial,
 } from "../hooks/useMaterials";
 import { useNotify } from "../hooks/useNotify";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { useUploadQueue } from "../hooks/useUploadQueue";
 
 /**
@@ -32,11 +33,14 @@ import { useUploadQueue } from "../hooks/useUploadQueue";
 export function MaterialsPage() {
   const { t } = useTranslation();
   const course = useCurrentCourse();
+  usePageTitle(t("nav.sections.materials"), course.name);
   const notify = useNotify();
   const materials = useMaterials(course.id);
   const upload = useUploadMaterial(course.id);
-  const update = useUpdateMaterial(course.id);
-  const remove = useDeleteMaterial(course.id);
+  const updateKind = useUpdateMaterial(course.id, notify.error);
+  // Its own mutation: the date dialog shows its errors under the inputs, not in a toast.
+  const updateDate = useUpdateMaterial(course.id);
+  const remove = useDeleteMaterial(course.id, notify.error);
   // Each queued item carries the kind and date bound at the "upload" click, not the form's later state.
   const queue = useUploadQueue(upload.mutateAsync, (item) => item.file.name);
   const [previewId, setPreviewId] = useState<number | null>(null);
@@ -48,7 +52,6 @@ export function MaterialsPage() {
     if (!deleting) return;
     remove.mutate(deleting.id, {
       onSuccess: () => notify.success(t("materials.deleted")),
-      onError: notify.error,
       onSettled: () => setDeleting(null),
     });
   };
@@ -60,6 +63,9 @@ export function MaterialsPage() {
         key={course.id}
         onUpload={(items) => void queue.add(items)}
         onTooLarge={(names) => queue.reject(names, new ApiError(API_ERROR_KIND.TOO_LARGE, null))}
+        onUnsupported={(names) =>
+          queue.reject(names, new ApiError(API_ERROR_KIND.UNSUPPORTED, null))
+        }
       />
       <UploadResults
         rows={queue.rows}
@@ -67,11 +73,13 @@ export function MaterialsPage() {
         describeSuccess={(material) =>
           material.page_count
             ? t("materials.extractedFromPages", {
-                count: material.char_count,
-                pages: material.page_count,
+                extracted: t("materials.extracted", { count: material.char_count }),
+                pages: t("forms.materials.fromPages", { count: material.page_count }),
               })
             : t("materials.extracted", { count: material.char_count })
         }
+        onRetry={(key) => void queue.retry(key)}
+        onRetryFailed={() => void queue.retryFailed()}
         onClear={queue.clearFinished}
       />
       <QueryState query={materials} empty={t("materials.empty")}>
@@ -82,10 +90,7 @@ export function MaterialsPage() {
                 key={material.id}
                 material={material}
                 onKindChange={(value) =>
-                  update.mutate(
-                    { materialId: material.id, changes: { kind: value } },
-                    { onError: notify.error },
-                  )
+                  updateKind.mutate({ materialId: material.id, changes: { kind: value } })
                 }
                 onEditDate={() => setDating(material)}
                 onPreview={() => setPreviewId(material.id)}
@@ -100,10 +105,10 @@ export function MaterialsPage() {
       <MaterialDateModal
         key={dating?.id ?? 0}
         material={dating}
-        saving={update.isPending}
+        saving={updateDate.isPending}
         onSave={(changes, onError) =>
           dating &&
-          update.mutate(
+          updateDate.mutate(
             { materialId: dating.id, changes },
             {
               onSuccess: () => {

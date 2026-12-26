@@ -17,9 +17,9 @@ from app.search.embeddings import embed_missing_chunks
 from app.search.hybrid import RERANK_MIN_SCORE, SearchContext, _rerank
 from app.search.retrieve import search_segments
 from app.search.tokenize import tokenize
+from tests.app_helpers import add_lecture, engine_of
 from tests.conftest import COURSE
 from tests.fake_ai import SearchAI, fake, refused, use_ai
-from tests.test_search import add_lecture, engine_of
 
 
 def _run(
@@ -203,8 +203,7 @@ def test_embed_survives_lecture_deleted_mid_call(client: TestClient, course_id: 
     ai = fake(SearchAI(embed=embed_while_deleting, embed_model="bge-safe"))
     try:
         with Session(engine) as session:
-            model = embed_missing_chunks(session, ai, course_id)
-        assert model == "bge-safe"
+            embed_missing_chunks(session, ai, course_id)
     finally:
         ai.close()
 
@@ -224,7 +223,7 @@ def test_embed_multi_batch_backfills_over_batch_limit(client: TestClient, course
     ai = fake(handler)
     try:
         with Session(engine) as session:
-            assert embed_missing_chunks(session, ai, course_id, lec) == "bge-multi"
+            embed_missing_chunks(session, ai, course_id, lec)
         assert [len(call) for call in handler.embed_calls] == [
             EMBED_BATCH_MAX,
             total - EMBED_BATCH_MAX,
@@ -298,7 +297,7 @@ def test_rerank_skips_deleted_candidate_and_reranks_remaining(
     try:
         with Session(engine) as session:
             ctx = SearchContext(session, ai, course_id, None, "doc", ("doc",))
-            result = _rerank(ctx, [(999999, 0), (l1, 0), (l2, 0)])
+            result = _rerank(ctx, [(999999, 0), (l1, 0), (l2, 0)], {})
         assert result == [(l2, 0), (l1, 0)]
         assert len(handler.rerank_calls) == 1
         assert len(handler.rerank_calls[0][1]) == 2

@@ -17,7 +17,8 @@ SAVED = "Saved the current database to "
 ROWS = 500
 UP, DOWN = "up", "down"
 # The restore's Docker commands in order, as ``docker_stub`` counts them.
-CHECK, STOP, SAFETY_COPY, REPLACE = "run 1", "stop 1", "run 2", "run 3"
+LOCATE, CHECK, STOP, SAFETY_COPY, REPLACE = "run 1", "run 2", "stop 1", "run 3", "run 4"
+DEFAULT_URL = "sqlite:////app/data/app.db"
 
 
 def make_db(path: Path, name: str, revision: str | None = None) -> None:
@@ -62,13 +63,22 @@ class Stack:
         make_db(self.current, "current")
         make_db(self.backup, "backup", revision="0001")
 
-    def restore(self, file: Path, fail: str = "") -> subprocess.CompletedProcess[str]:
+    def restore(
+        self, file: Path, fail: str = "", url: str = DEFAULT_URL
+    ) -> subprocess.CompletedProcess[str]:
         """Run the restore of ``file`` without the question.
 
         Args:
             file: The backup to restore.
             fail: The Compose command the stub makes fail.
+            url: The containers' ``DATABASE_URL``.
         """
+        return self.run("restore", str(file), fail=fail, url=url)
+
+    def run(
+        self, *args: str, fail: str = "", url: str = DEFAULT_URL
+    ) -> subprocess.CompletedProcess[str]:
+        """Run the script with ``args`` against the stub Docker."""
         env = {
             **os.environ,
             "PATH": f"{self.root / 'bin'}:{os.environ['PATH']}",
@@ -78,9 +88,10 @@ class Stack:
             "STUB_STATE": str(self.state),
             "STUB_LOG": str(self.log),
             "STUB_FAIL": fail,
+            "DATABASE_URL": url,
         }
         return subprocess.run(
-            ["bash", str(self.root / "scripts" / "backup_db.sh"), "restore", str(file)],
+            ["bash", str(self.root / "scripts" / "backup_db.sh"), *args],
             env=env,
             capture_output=True,
             text=True,
@@ -119,7 +130,7 @@ def test_restore_saves_the_current_database_first(stack: Stack, state: str) -> N
 
 
 @pytest.mark.parametrize("state", [UP, DOWN])
-@pytest.mark.parametrize("fail", [CHECK, STOP, SAFETY_COPY, REPLACE])
+@pytest.mark.parametrize("fail", [LOCATE, CHECK, STOP, SAFETY_COPY, REPLACE])
 def test_restore_changes_nothing_when_docker_fails(stack: Stack, fail: str, state: str) -> None:
     """Whichever step fails, the database stays, the backend is up and a named copy exists."""
     stack.state.write_text(state)
@@ -130,7 +141,7 @@ def test_restore_changes_nothing_when_docker_fails(stack: Stack, fail: str, stat
     assert "Restored" not in done.stdout
     assert read_name(stack.current) == "current"
     assert stack.leftovers() == []
-    assert stack.state.read_text() == (state if fail == CHECK else UP)
+    assert stack.state.read_text() == (state if fail in {LOCATE, CHECK} else UP)
     if fail == REPLACE:
         assert read_name(stack.safety_copy(done)) == "current"
     else:
@@ -212,3 +223,55 @@ def test_restore_into_an_empty_volume_claims_no_copy(stack: Stack) -> None:
     assert done.returncode == 0, done.stderr
     assert "No current database to save" in done.stdout and SAVED not in done.stdout
     assert read_name(stack.current) == "backup"
+
+
+@pytest.mark.parametrize("name", ["app.db", "other.db"])
+def test_backup_copies_the_database_the_url_names(stack: Stack, name: str) -> None:
+    """The copy comes from ``DATABASE_URL``, also when it is not the default file."""
+    make_db(stack.data / "other.db", "other")
+
+    done = stack.run("backup", url=f"sqlite:////app/data/{name}")
+
+    assert done.returncode == 0, done.stderr
+    expected = "current" if name == "app.db" else "other"
+    assert read_name(stack.root / done.stdout.strip()) == expected
+
+
+def test_backup_fails_when_the_database_is_missing(stack: Stack) -> None:
+    """No empty "backup" is written, and no empty database is created in its place."""
+    done = stack.run("backup", url="sqlite:////app/data/missing.db")
+
+    assert done.returncode != 0 and done.stdout == ""
+    assert "No database to back up at" in done.stderr
+    assert not (stack.data / "missing.db").exists()
+    assert not list(stack.root.glob("backups/*"))
+
+
+def test_restore_replaces_the_database_the_url_names(stack: Stack) -> None:
+    """Only the configured database is replaced; the file at the default path stays."""
+    other = stack.data / "other.db"
+    make_db(other, "other")
+
+    done = stack.restore(stack.backup, url="sqlite:////app/data/other.db")
+
+    assert done.returncode == 0, done.stderr
+    assert read_name(stack.safety_copy(done)) == "other"
+    assert read_name(other) == "backup"
+    assert read_name(stack.current) == "current"
+
+
+@pytest.mark.parametrize(
+    ("url", "reason"),
+    [
+        ("sqlite:////tmp/elsewhere.db", "is not on the volume"),
+        ("sqlite://", "does not name a SQLite file"),
+        ("postgresql://db/kitzur", "does not name a SQLite file"),
+    ],
+)
+def test_restore_refuses_a_database_it_cannot_replace(stack: Stack, url: str, reason: str) -> None:
+    """A path a one-off container cannot persist, or no file at all, stops before any change."""
+    done = stack.restore(stack.backup, url=url)
+
+    assert done.returncode != 0 and reason in done.stderr
+    assert "stop" not in stack.log.read_text().split()
+    assert read_name(stack.current) == "current"

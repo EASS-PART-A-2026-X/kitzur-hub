@@ -19,6 +19,7 @@ from app.pipelines.registry import Context, JobError
 from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.settings import QueueSettings
 from app.queue.transitions import complete
+from tests.app_helpers import engine_of
 from tests.conftest import FakeClock
 from tests.fake_ai import fake
 from tests.mock_exam_helpers import (
@@ -32,7 +33,6 @@ from tests.mock_exam_helpers import (
     solved,
 )
 from tests.queue_helpers import job_events
-from tests.test_search import engine_of
 
 TIMEOUT_SECONDS = 300
 

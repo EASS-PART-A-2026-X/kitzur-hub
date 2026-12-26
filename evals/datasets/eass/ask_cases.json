@@ -9,7 +9,7 @@
     "id": "eass_open_source_prs",
     "question": "כמה PR צריך למזג לפרויקט קוד פתוח עם עשרת אלפים כוכבים?",
     "expected_supported": true,
-    "expected_lectures": ["eass-lecture-01.transcript.md", "eass-lecture-02.transcript.md"]
+    "expected_lectures": ["eass-lecture-01.transcript.md"]
   },
   {
     "id": "eass_language_model_prediction",
@@ -21,7 +21,7 @@
     "id": "eass_cross_lingual_microservices",
     "question": "What is a microservice?",
     "expected_supported": true,
-    "expected_lectures": ["eass-lecture-01.transcript.md", "eass-lecture-02.transcript.md"]
+    "expected_lectures": ["eass-lecture-02.transcript.md"]
   },
   {
     "id": "eass_off_topic_hummus",

@@ -19,7 +19,7 @@ from app.models.job import Job, JobEvent, JobKind, JobStatus
 from app.queue.enqueue import JobRequest, enqueue
 from app.queue.settings import QueueSettings, utcnow
 from tests.job_helpers import QUESTION, parse_message
-from tests.live_server import connect, live_server, open_stream
+from tests.live_server import connect, live_server, open_stream, upload_signal
 
 # The old pool held 15 connections: 5 kept open and 10 more.
 STREAMS = 20
@@ -30,6 +30,17 @@ FAST_SECONDS = 1.0
 # Docker sends SIGKILL this long after SIGTERM.
 DOCKER_GRACE_SECONDS = 10.0
 SLOW_AI_APP = "tests.slow_ai_app:app"
+UPLOAD_SIGNAL_APP = "tests.upload_signal_app:app"
+# Far more than an upload needs to reach its write, yet under SQLite's 5 s wait for the lock.
+UPLOAD_START_SECONDS = 3.0
+POLL_SECONDS = 0.01
+
+
+async def wait_for_file(path: Path) -> None:
+    """Return as soon as another process has created ``path``."""
+    async with asyncio.timeout(UPLOAD_START_SECONDS):
+        while not path.exists():
+            await asyncio.sleep(POLL_SECONDS)
 
 
 def add_running_job(db_url: str) -> int:
@@ -118,15 +129,15 @@ def test_upload_waiting_for_the_database_does_not_stop_other_requests(db_url: st
                 )
             )
             try:
-                # Half a second is ample for the upload to reach its write and wait there.
-                await asyncio.sleep(0.5)
+                await wait_for_file(upload_signal(db_url))
+                health = await client.get("/health", timeout=FAST_SECONDS)
+                assert health.status_code == 200
                 assert not upload.done()
-                await client.get("/health", timeout=FAST_SECONDS)
             finally:
                 lock.close()
             assert (await upload).status_code == 201
 
-    with live_server(db_url) as (_, socket):
+    with live_server(db_url, UPLOAD_SIGNAL_APP) as (_, socket):
         asyncio.run(scenario(socket))
 
 

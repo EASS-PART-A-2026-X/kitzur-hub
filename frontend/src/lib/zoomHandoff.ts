@@ -15,8 +15,8 @@ interface ZoomLine {
 /** What the bookmarklet keeps of Zoom's play-info reply, in the shape the Zoom parser reads. */
 export interface ZoomTranscript {
   result: {
-    meet: { topic?: string; meetingStartTimeStr?: string };
-    duration?: number;
+    meet: { topic?: string | null; meetingStartTimeStr?: string | null };
+    duration?: number | null;
     transcriptList: ZoomLine[];
   };
 }
@@ -38,7 +38,7 @@ function isZoomTranscript(value: unknown): value is ZoomTranscript {
   const { meet, duration, transcriptList: lines } = value.result;
   // The fragment can come from any page, so every field the import page renders is type-checked.
   const optional = (field: unknown, type: "string" | "number") =>
-    field === undefined || typeof field === type;
+    field === undefined || field === null || typeof field === type;
   return (
     optional(meet.topic, "string") &&
     optional(meet.meetingStartTimeStr, "string") &&

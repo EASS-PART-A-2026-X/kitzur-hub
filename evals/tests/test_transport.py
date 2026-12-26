@@ -270,11 +270,12 @@ def test_replay_matches_out_of_order_calls_by_request_body(tmp_path: Path) -> No
 
     assert client.embed_texts(["abc"]).vectors == [[3.0]]
     assert client.embed_texts(["a"]).vectors == [[1.0]]
+    assert (replay.replayed_calls, replay.drifted_calls) == (2, 0)
     replay.finish(completed=True)
 
 
 def test_replay_falls_back_to_the_next_call_on_the_same_path(tmp_path: Path) -> None:
-    """A changed request body still gets the next reply recorded for its own endpoint."""
+    """A changed request body gets the next reply of its own endpoint, and counts as drifted."""
     recorder = RecordingTransport(KEY, "m", tmp_path, httpx.MockTransport(_service))
     live = AIClient(base_url=BASE_URL, transport=recorder)
     live.embed_texts(["a"])
@@ -286,4 +287,5 @@ def test_replay_falls_back_to_the_next_call_on_the_same_path(tmp_path: Path) -> 
 
     assert client.rerank_documents("other", ["e"]).scores == [0.9]
     assert client.embed_texts(["b"]).vectors == [[0.5, 0.5]]
+    assert (replay.replayed_calls, replay.drifted_calls) == (2, 2)
     replay.finish(completed=True)

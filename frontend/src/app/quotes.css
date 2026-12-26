@@ -2,25 +2,34 @@
 /* Words from a lecture, the lecturer's by default. */
 .kh-quote {
   font-family: var(--kh-font-quote);
-  font-size: var(--kh-font-17);
+  font-size: var(--kh-font-16);
   line-height: 1.5;
 }
 
 /* The serif is the lecturer's voice; a student's words stay in the interface font. */
 .kh-quote-other {
-  font-family: inherit;
+  font-family: var(--kh-font-ui);
 }
 
 .kh-quote-text {
   margin: 0;
 }
 
-/* Who said a quote, on its own line above the words. */
+/* Who said a quote, on its own line above the words (or beneath in featured moments). */
 .kh-speaker {
   display: block;
   font-family: var(--kh-font-ui);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   color: var(--kh-muted);
+}
+
+/* Featured moment (exam hints): larger quote on top, speaker directly beneath. */
+.kh-quote-featured {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--kh-space-4);
+  font-size: var(--kh-font-20);
+  line-height: 1.45;
 }
 
 /* A formula inside Hebrew text: its own left-to-right box, moved whole to the next line. */

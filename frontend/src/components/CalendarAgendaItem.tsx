@@ -53,9 +53,7 @@ export function CalendarAgendaItem({ item, today, showCourse }: CalendarAgendaIt
         <span className="kh-cal-item-meta">
           {exam && <span dir={dirOf(item.course_name)}>{item.course_name}</span>}
           {item.task_status && <span>{t(`tasks.statuses.${item.task_status}`)}</span>}
-          {item.weight_pct != null && (
-            <span className="kh-num">{t("tasks.weight", { weight: item.weight_pct })}</span>
-          )}
+          {item.weight_pct != null && <span>{t("tasks.weight", { weight: item.weight_pct })}</span>}
         </span>
       </span>
       {showCourse && (

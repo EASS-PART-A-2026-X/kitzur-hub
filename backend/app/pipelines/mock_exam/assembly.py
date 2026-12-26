@@ -1,13 +1,14 @@
 """Decide whether enough of a template's questions survived, and save the mock exam."""
 
 import math
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from kitzur_contracts.limits import EXAM_WARNING_DETAIL_MAX
 from kitzur_contracts.mock_exams import ExamWarning, ExamWarningCode
 from kitzur_contracts.questions import POINTS_TOLERANCE
 from kitzur_contracts.templates import ExamTemplateSpec, template_question_points
-from sqlalchemy import func
 from sqlmodel import Session, select
 
 from app import messages
@@ -25,6 +26,7 @@ SURVIVAL_RATIO = 0.5
 # The default title of a course's n-th mock exam, stored as display text because the student
 # may rename it; the frontend shows the stored title as is.
 DEFAULT_TITLE = "מבחן לדוגמה #{number}"
+DEFAULT_TITLE_PATTERN = re.compile(re.escape(DEFAULT_TITLE.format(number="")) + r"([0-9]+)")
 
 
 @dataclass(frozen=True)
@@ -108,6 +110,24 @@ def assemble(
     )
 
 
+def next_default_title(titles: Sequence[str]) -> str:
+    """Number a course's new exam after its existing ones, never repeating a default title.
+
+    Developer note: counting the exams is not enough. After #1 of two is deleted, the count
+    would name the next exam #2 again.
+
+    Args:
+        titles: The titles of the course's exams.
+
+    Returns:
+        The next default title.
+    """
+    matches = (DEFAULT_TITLE_PATTERN.fullmatch(title) for title in titles)
+    highest = max((int(match[1]) for match in matches if match), default=0)
+    number = max(highest, len(titles)) + 1
+    return DEFAULT_TITLE.format(number=number)
+
+
 def save_exam(
     ctx: Context, course_id: int, template_id: int, title: str | None, draft: ExamDraft
 ) -> OnCommit:
@@ -129,12 +149,12 @@ def save_exam(
 
     def save(session: Session) -> SavedCompletion:
         """Insert the exam and its questions inside the completing commit."""
-        count = session.exec(select(func.count()).where(MockExam.course_id == course_id)).one()
+        titles = session.exec(select(MockExam.title).where(MockExam.course_id == course_id)).all()
         spec = draft.spec
         exam = MockExam(
             course_id=course_id,
             template_id=template_id if session.get(ExamTemplate, template_id) else None,
-            title=title or DEFAULT_TITLE.format(number=count + 1),
+            title=title or next_default_title(titles),
             duration_minutes=spec.duration_minutes,
             total_points=draft.total_points,
             cap_points=draft.cap_points,

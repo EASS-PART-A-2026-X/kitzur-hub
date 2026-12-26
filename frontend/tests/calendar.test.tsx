@@ -1,5 +1,6 @@
 /**
- * The course calendar rail: month grid, day markers, the day agenda and month navigation.
+ * The Control Center month calendar: month grid, day markers, day agenda and month navigation,
+ * and verification that course pages no longer render a calendar rail.
  */
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,7 +13,7 @@ import { renderRoute } from "./render";
 // 2026-12-10 12:00 in Israel (UTC+2 in December), a Thursday.
 const NOW = new Date("2026-12-10T10:00:00Z");
 
-/** The calendar section of the course rail. */
+/** The calendar section on Home. */
 const calendar = () => screen.findByRole("region", { name: "לוח שנה ומשימות" });
 
 beforeEach(() => {
@@ -23,10 +24,10 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
-describe("Course calendar", () => {
+describe("Home calendar", () => {
   it("shows the month, the weekdays from Sunday, and today selected", async () => {
     serveFrame();
-    renderRoute("/courses/1");
+    renderRoute("/");
     const region = await calendar();
     expect(within(region).getByText("דצמבר 2026")).toBeInTheDocument();
     expect(await within(region).findByText("יום א'")).toBeInTheDocument();
@@ -42,7 +43,7 @@ describe("Course calendar", () => {
 
   it("marks task and overdue days and lists a day's tasks with a link to the tasks page", async () => {
     serveFrame({ calendar: [OVERDUE_ITEM, TASK_ITEM] });
-    renderRoute("/courses/1");
+    renderRoute("/");
     const region = await calendar();
     const overdue = await within(region).findByRole("button", {
       name: "יום שלישי, 8 בדצמבר, יש משימה באיחור ביום הזה",
@@ -58,14 +59,13 @@ describe("Course calendar", () => {
     expect(item).toHaveAttribute("href", ROUTES.section(1, "tasks"));
     expect(within(item).getByText("23:59")).toHaveAttribute("dir", "ltr");
     expect(within(item).getByText("לביצוע")).toBeInTheDocument();
-    expect(within(item).getByText("20% מהציון")).toBeInTheDocument();
-    // A single course's rail does not tag items with their course.
-    expect(within(item).queryByText("EASS")).not.toBeInTheDocument();
+    expect(within(item).getByText("20% מהציון")).not.toHaveClass("kh-num");
+    expect(within(item).getByText("EASS")).toBeInTheDocument();
   });
 
   it("moves between months, marks an exam day and jumps back to today", async () => {
     serveFrame({ calendar: [{ ...EXAM_ITEM, course_id: 1 }] });
-    renderRoute("/courses/1");
+    renderRoute("/");
     const region = await calendar();
     await within(region).findByRole("button", { name: /10 בדצמבר/ });
     await userEvent.click(within(region).getByRole("button", { name: "החודש הבא" }));
@@ -81,17 +81,11 @@ describe("Course calendar", () => {
     expect(within(region).getByText("נובמבר 2026")).toBeInTheDocument();
   });
 
-  it("folds and unfolds the rail", async () => {
+  it("does not render a calendar rail on course pages", async () => {
     serveFrame();
-    renderRoute("/courses/1");
-    await calendar();
-    const toggle = screen.getByRole("button", { name: "הסתרת לוח השנה" });
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await userEvent.click(toggle);
+    renderRoute("/courses/1/tasks");
+    await screen.findByRole("heading", { level: 1, name: "המשימות שלי" });
     expect(screen.queryByRole("region", { name: "לוח שנה ומשימות" })).not.toBeInTheDocument();
-    const show = screen.getByRole("button", { name: "הצגת לוח השנה" });
-    expect(show).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(show);
-    expect(await calendar()).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "הסתרת לוח השנה" })).not.toBeInTheDocument();
   });
 });

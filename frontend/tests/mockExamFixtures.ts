@@ -177,6 +177,7 @@ export function inProgressAttempt(
     earned_points: null,
     capped_points: null,
     max_points: 100,
+    fully_graded: false,
     exam: MOCK_EXAM_PUBLIC,
     answers: {},
     question_results: [],
@@ -203,6 +204,7 @@ export function submittedAttempt(
     earned_points: 80,
     capped_points: 80,
     max_points: 100,
+    fully_graded: false,
     exam: MOCK_EXAM_PUBLIC,
     answers: {
       101: [
@@ -311,6 +313,7 @@ export const SUBMITTED_ATTEMPT_SUMMARY: MockExamAttemptSummary = {
   earned_points: 88,
   capped_points: 88,
   max_points: 100,
+  fully_graded: true,
 };
 
 export const SAVED_PRACTICE_QUESTION: PracticeQuestion = {

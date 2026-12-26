@@ -9,6 +9,7 @@ from collections.abc import Callable
 
 from sqlalchemy import Engine
 
+from app import messages
 from app.ai_client import AIClient
 from app.events import FailureReason
 from app.models.job import JobKind
@@ -25,7 +26,7 @@ from app.queue.transitions import Completion, Failure, complete, retry_or_fail
 BOOT_ID_BYTES = 4
 # Long enough for an idle worker to wake and exit, short enough not to stall shutdown.
 STOP_TIMEOUT_SECONDS = 5.0
-# Each try already waits ``BUSY_TIMEOUT_MS``; three stay well inside the 60 s lease.
+# Each try already waits ``BUSY_TIMEOUT_MS``; three stay well inside the lease.
 COMPLETE_TRIES = 3
 
 logger = logging.getLogger(__name__)
@@ -177,7 +178,8 @@ class WorkerPool:
         pipeline = PIPELINES.get(lease.kind)
         if pipeline is None:
             logger.error("No pipeline registered for %s (job %s)", lease.kind, lease.job_id)
-            self._finish_error(lease, FailureReason.CRASH, f"Unknown job kind: {lease.kind}", False)
+            error = messages.JOB_KIND_UNKNOWN.format(kind=lease.kind)
+            self._finish_error(lease, FailureReason.CRASH, error, False)
             return True
 
         ctx = Context(
@@ -191,13 +193,15 @@ class WorkerPool:
         try:
             self._complete(lease, pipeline.run(ctx))
         except JobError as exc:
+            # The stored error is generic; the chained cause says what the AI service did.
+            logger.warning("Job %s (%s) failed", lease.job_id, lease.kind, exc_info=exc)
             self._finish_error(lease, exc.reason, exc.error, exc.retryable and pipeline.retry_safe)
         except LeaseLost:
             pass
         except Exception as exc:
             logger.exception("Unhandled error running job %s (%s)", lease.job_id, lease.kind)
             retryable = is_database_busy(exc) and pipeline.retry_safe
-            self._finish_error(lease, FailureReason.CRASH, "Unexpected job error", retryable)
+            self._finish_error(lease, FailureReason.CRASH, messages.JOB_CRASHED, retryable)
         return True
 
     def _loop(self, worker: str) -> None:

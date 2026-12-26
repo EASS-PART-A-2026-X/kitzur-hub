@@ -1,12 +1,13 @@
 /**
- * The Desk's next-step rule: urgent task, then newest unopened lecture, then exam readiness,
- * then a first lecture, then practice.
+ * The Desk's next-step rule: exam-week priority (0 to 7 days), regular priority outside exam
+ * week, overdue tasks never taking the first spot, and the first-lecture fallback.
  */
 import { describe, expect, it } from "vitest";
-import type { Lecture, Task } from "../src/api/types";
+import type { CourseRadar, Lecture, MockExamSummary, Task } from "../src/api/types";
 import { pickNextStep } from "../src/lib/nextStep";
 import { TEMPLATE } from "./examFixtures";
 import { LECTURE, TASK } from "./fixtures";
+import { MOCK_EXAM_SUMMARY } from "./mockExamFixtures";
 
 // 2026-12-10 12:00 in Israel (UTC+2 in December).
 const NOW = new Date("2026-12-10T10:00:00Z");
@@ -21,12 +22,42 @@ function lecture(id: number, heldOn: string | null, createdAt = "2026-11-01T10:0
   return { ...LECTURE, id, held_on: heldOn, created_at: createdAt };
 }
 
+/** A course radar fixture with hits on the given lecture ids. */
+function radarWith(lectureIds: number[]): CourseRadar {
+  return {
+    hits: lectureIds.map((lectureId, index) => ({
+      id: index + 1,
+      lecture_id: lectureId,
+      lecture_title: `הרצאה ${lectureId}`,
+      segment_index: index,
+      start_sec: 60,
+      timestamp: "01:00",
+      quote: "זה יופיע במבחן",
+      topic: "נושא",
+      reason: "המרצה הדגיש",
+      signal_kind: "explicit_exam",
+    })),
+    topic_weights: [],
+  };
+}
+
+/** A mock exam fixture, optionally with a submitted attempt. */
+function mockExam(id: number, submitted: boolean): MockExamSummary {
+  return {
+    ...MOCK_EXAM_SUMMARY,
+    id,
+    attempt_count: submitted ? 1 : 0,
+    best_capped_points: submitted ? 82 : null,
+  };
+}
+
 const NONE: ReadonlySet<number> = new Set();
 /** A lecture the student already opened, so it is never the next step. */
 const SEEN = lecture(5, "2026-12-01");
 const SEEN_IDS: ReadonlySet<number> = new Set([SEEN.id]);
+const CONFIRMED = { template: TEMPLATE, past_exam_count: 1 };
 
-describe("pickNextStep", () => {
+describe("pickNextStep outside exam week", () => {
   it("prefers an open task due within three days over an unopened lecture", () => {
     const step = pickNextStep(
       [task(1, "2026-12-12T23:59:00")],
@@ -37,14 +68,19 @@ describe("pickNextStep", () => {
     expect(step).toEqual({ kind: "task", task: task(1, "2026-12-12T23:59:00") });
   });
 
-  it("prefers an overdue open task", () => {
+  it("never puts an overdue task in the first spot", () => {
     const step = pickNextStep(
       [task(1, "2026-12-08T23:59:00")],
       [lecture(5, "2026-12-01")],
       NONE,
       NOW,
     );
-    expect(step.kind).toBe("task");
+    expect(step).toMatchObject({ kind: "lecture", lecture: { id: 5 } });
+  });
+
+  it("falls through to practice when the only task is overdue and all lectures were opened", () => {
+    const step = pickNextStep([task(1, "2026-12-08T23:59:00")], [SEEN], SEEN_IDS, NOW);
+    expect(step).toEqual({ kind: "practice" });
   });
 
   it("counts a task due on the third day as urgent", () => {
@@ -110,27 +146,129 @@ describe("pickNextStep", () => {
 
   it("suggests practice when the course has no past exam and no template", () => {
     const state = { template: null, past_exam_count: 0 };
-    expect(pickNextStep([], [SEEN], SEEN_IDS, NOW, state)).toEqual({ kind: "practice" });
+    expect(pickNextStep([], [SEEN], SEEN_IDS, NOW, { examState: state })).toEqual({
+      kind: "practice",
+    });
   });
 
   it("suggests confirming a template when the course has a past exam", () => {
     const state = { template: null, past_exam_count: 2 };
-    expect(pickNextStep([], [], NONE, NOW, state)).toEqual({ kind: "confirmTemplate" });
+    expect(pickNextStep([], [], NONE, NOW, { examState: state })).toEqual({
+      kind: "confirmTemplate",
+    });
   });
 
   it("suggests confirming a draft template", () => {
     const state = { template: { ...TEMPLATE, confirmed: false }, past_exam_count: 0 };
-    expect(pickNextStep([], [], NONE, NOW, state)).toEqual({ kind: "confirmTemplate" });
+    expect(pickNextStep([], [], NONE, NOW, { examState: state })).toEqual({
+      kind: "confirmTemplate",
+    });
   });
 
   it("suggests mock exams once the template is confirmed", () => {
-    const state = { template: TEMPLATE, past_exam_count: 1 };
-    expect(pickNextStep([], [], NONE, NOW, state)).toEqual({ kind: "mockExam" });
+    expect(pickNextStep([], [], NONE, NOW, { examState: CONFIRMED })).toEqual({
+      kind: "mockExam",
+    });
   });
 
   it("keeps an urgent task ahead of a confirmed template", () => {
-    const state = { template: TEMPLATE, past_exam_count: 1 };
-    const step = pickNextStep([task(1, "2026-12-11T09:00:00")], [], NONE, NOW, state);
+    const step = pickNextStep([task(1, "2026-12-11T09:00:00")], [], NONE, NOW, {
+      examState: CONFIRMED,
+    });
     expect(step.kind).toBe("task");
+  });
+
+  it("uses the regular rules when the exam is 8 days away or already passed", () => {
+    const lectures = [lecture(5, "2026-12-01"), lecture(6, "2026-12-05")];
+    const far = pickNextStep([], lectures, NONE, NOW, {
+      examDate: "2026-12-18",
+      radar: radarWith([5]),
+      examState: CONFIRMED,
+    });
+    // Outside exam week, newest unopened lecture (6) wins even though lecture 5 has hints.
+    expect(far).toMatchObject({ kind: "lecture", lecture: { id: 6 } });
+
+    const passed = pickNextStep([], lectures, NONE, NOW, {
+      examDate: "2026-12-09",
+      radar: radarWith([5]),
+      examState: CONFIRMED,
+    });
+    expect(passed).toMatchObject({ kind: "lecture", lecture: { id: 6 } });
+  });
+});
+
+describe("pickNextStep when the exam is 0 to 7 days away", () => {
+  const EXAM_IN_5_DAYS = "2026-12-15";
+
+  it("lets a task due today or tomorrow win over exam-week steps", () => {
+    const step = pickNextStep(
+      [task(1, "2026-12-11T18:00:00")],
+      [lecture(5, "2026-12-01")],
+      NONE,
+      NOW,
+      { examDate: EXAM_IN_5_DAYS, radar: radarWith([5]), examState: CONFIRMED },
+    );
+    expect(step).toMatchObject({ kind: "task", task: { id: 1 } });
+  });
+
+  it("does not let an overdue task or a task due in 2 days beat exam-week steps", () => {
+    const step = pickNextStep(
+      [task(1, "2026-12-09T18:00:00"), task(2, "2026-12-12T18:00:00")],
+      [lecture(5, "2026-12-01")],
+      NONE,
+      NOW,
+      { examDate: EXAM_IN_5_DAYS, radar: radarWith([5]), examState: CONFIRMED },
+    );
+    expect(step).toMatchObject({ kind: "lecture", lecture: { id: 5 }, examHintCount: 1 });
+  });
+
+  it("picks the newest unopened lecture with exam hints first, ignoring newer unhinted ones", () => {
+    const lectures = [lecture(5, "2026-12-01"), lecture(6, "2026-12-04"), lecture(7, "2026-12-09")];
+    const step = pickNextStep([], lectures, NONE, NOW, {
+      examDate: "2026-12-17",
+      radar: radarWith([5, 6, 6]),
+      examState: CONFIRMED,
+    });
+    expect(step).toMatchObject({ kind: "lecture", lecture: { id: 6 }, examHintCount: 2 });
+  });
+
+  it("skips a hinted lecture once it was opened and falls to mock exam when none was submitted", () => {
+    const step = pickNextStep([], [lecture(5, "2026-12-01")], new Set([5]), NOW, {
+      examDate: "2026-12-10",
+      radar: radarWith([5]),
+      examState: CONFIRMED,
+      mockExams: [mockExam(10, false)],
+    });
+    expect(step).toEqual({ kind: "mockExam" });
+  });
+
+  it("falls through to general practice once a mock exam was submitted", () => {
+    const step = pickNextStep([], [lecture(5, "2026-12-01")], new Set([5]), NOW, {
+      examDate: EXAM_IN_5_DAYS,
+      radar: radarWith([5]),
+      examState: CONFIRMED,
+      mockExams: [mockExam(10, true)],
+    });
+    expect(step).toEqual({ kind: "practice", examWeek: true });
+  });
+
+  it("still treats an in-progress mock exam attempt as not submitted", () => {
+    const inProgress: MockExamSummary = {
+      ...MOCK_EXAM_SUMMARY,
+      attempt_count: 1,
+      active_attempt_id: 99,
+      best_capped_points: null,
+    };
+    const step = pickNextStep([], [SEEN], SEEN_IDS, NOW, {
+      examDate: EXAM_IN_5_DAYS,
+      examState: CONFIRMED,
+      mockExams: [inProgress],
+    });
+    expect(step).toEqual({ kind: "mockExam" });
+  });
+
+  it("keeps the add-first-lecture step during exam week when a course has no lectures or template", () => {
+    const step = pickNextStep([], [], NONE, NOW, { examDate: EXAM_IN_5_DAYS });
+    expect(step).toEqual({ kind: "addLecture" });
   });
 });

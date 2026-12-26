@@ -20,6 +20,15 @@ export const RAIL_MENU_WIDTH = 240;
 export const COURSE_MENU_POSITION = { FULL: "bottom-start", RAIL: "left-start" } as const;
 
 /**
+ * Mantine Drawer side for the phone menu. Mantine maps "left" to `justify-content: flex-start` and
+ * flips the slide transition in RTL, so "left" opens from the start side (right in Hebrew).
+ */
+export const DRAWER_START_POSITION = "left";
+
+/** Width of the phone navigation Drawer, matching the desktop sidebar's widest size. */
+export const PHONE_DRAWER_SIZE = "var(--kh-sidebar-max)";
+
+/**
  * Course sections in the sidebar, split into visual groups with a divider between them. The first
  * group follows the desk and lectures links; together the groups list every course section once.
  */

@@ -1,29 +1,24 @@
 """Tests for WorkerPool: run_once, retries, crash isolation, shutdown, and recovery."""
 
+import logging
 import threading
 import time
 
 import httpx
+import pytest
 from sqlalchemy import Engine
-from sqlmodel import Session, col, select
+from sqlmodel import Session
 
+from app import messages
 from app.ai_client import AIClient
 from app.job_payloads import GeneralAnswerInput
-from app.models.job import Job, JobEvent, JobKind, JobStatus
-from app.queue.enqueue import JobRequest, enqueue
+from app.models.job import Job, JobKind, JobStatus
+from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.settings import QueueSettings, utcnow
 from app.worker import WorkerPool
 from tests.conftest import FakeClock
 from tests.fake_ai import FAILED_RUN, GOOD, fake, streaming
-
-
-def _events(engine: Engine, job_id: int) -> list[tuple[int, str, dict]]:
-    """Return stored (seq, type, data) tuples for a job."""
-    with Session(engine) as session:
-        rows = session.exec(
-            select(JobEvent).where(JobEvent.job_id == job_id).order_by(col(JobEvent.seq))
-        ).all()
-        return [(row.seq, row.type, row.data) for row in rows]
+from tests.queue_helpers import job_events
 
 
 def _wait_until(predicate: object, timeout: float = 2.0) -> None:
@@ -69,7 +64,7 @@ def test_run_once_completes_a_job(engine: Engine) -> None:
         assert done.lease_until is None
         assert done.result == {"answer": "תשובה כללית"}
 
-    assert [ev[1] for ev in _events(engine, job.id)] == [
+    assert [ev[1] for ev in job_events(engine, job.id)] == [
         "queued",
         "attempt_started",
         "ai_request_sent",
@@ -120,7 +115,7 @@ def test_retryable_error_requeues_then_succeeds(engine: Engine) -> None:
         assert done.attempt == 2
         assert done.result == {"answer": "תשובה כללית"}
 
-    assert [ev[1] for ev in _events(engine, job.id)] == [
+    assert [ev[1] for ev in job_events(engine, job.id)] == [
         "queued",
         "attempt_started",
         "ai_request_sent",
@@ -191,7 +186,7 @@ def test_crash_fails_the_job_and_the_loop_survives(engine: Engine) -> None:
         assert done.status == JobStatus.DONE
         assert done.result == {"answer": "תשובה כללית"}
 
-    assert _events(engine, job1.id)[-1][1:] == ("failed", {"reason": "crash"})
+    assert job_events(engine, job1.id)[-1][1:] == ("failed", {"reason": "crash"})
 
 
 def test_stop_wakes_idle_workers_immediately(engine: Engine) -> None:
@@ -271,7 +266,7 @@ def test_stop_leaves_running_job_for_startup_recovery(engine: Engine) -> None:
             assert done.attempt == 2
             assert done.result == {"answer": "תשובה כללית"}
 
-        event_types = [ev[1] for ev in _events(engine, job.id)]
+        event_types = [ev[1] for ev in job_events(engine, job.id)]
         assert event_types == [
             "queued",
             "attempt_started",
@@ -324,3 +319,64 @@ def test_pool_threads_process_jobs_end_to_end(engine: Engine) -> None:
             assert done is not None
             assert done.status == JobStatus.DONE
             assert done.result == {"answer": "תשובה כללית"}
+
+
+def test_worker_survives_an_error_while_polling(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An error outside a job is logged and the same thread runs the next job."""
+    settings = QueueSettings(workers=1, poll_seconds=0.01)
+    request = JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"))
+    job = enqueue(engine, request, settings, utcnow)
+    pool = WorkerPool(engine, lambda: streaming(GOOD), settings, clock=utcnow, boot_id="poll")
+    run_once, calls = pool.run_once, []
+
+    def fail_first(worker: str) -> bool:
+        """Raise on the first poll only."""
+        calls.append(worker)
+        if len(calls) == 1:
+            raise RuntimeError("database went away")
+        return run_once(worker)
+
+    def is_done() -> bool:
+        """Read the job's status in a fresh session."""
+        with Session(engine) as session:
+            stored = session.get(Job, job.id)
+            return stored is not None and stored.status == JobStatus.DONE
+
+    monkeypatch.setattr(pool, "run_once", fail_first)
+    pool.start()
+    try:
+        _wait_until(is_done)
+    finally:
+        pool.stop(timeout=2.0)
+
+
+def test_recovery_switched_off_leaves_a_live_lease_alone(engine: Engine) -> None:
+    """With ``recover_on_startup`` off, a job of another boot keeps its unexpired lease."""
+    clock = FakeClock()
+    settings = QueueSettings(recover_on_startup=False)
+    request = JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"))
+    enqueue(engine, request, settings, clock)
+    assert claim(engine, "boot1-w1", settings, clock) is not None
+    pool = WorkerPool(engine, lambda: streaming(GOOD), settings, clock=clock, boot_id="boot2")
+
+    assert pool.recover_on_startup() == 0
+    clock.advance(settings.lease_seconds + 1)
+    assert pool.recover_on_startup() == 1
+
+
+def test_failed_job_logs_its_cause(engine: Engine, caplog: pytest.LogCaptureFixture) -> None:
+    """The log names what the AI service did; the stored error stays generic."""
+    settings = QueueSettings()
+    request = JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question="q"))
+    job = enqueue(engine, request, settings, utcnow)
+    pool = WorkerPool(
+        engine, lambda: fake(lambda _: httpx.Response(500)), settings, clock=utcnow, boot_id="log"
+    )
+
+    with caplog.at_level(logging.WARNING, logger="app.worker"):
+        assert pool.run_once("log-w1") is True
+
+    assert f"Job {job.id} (general_answer) failed" in caplog.text
+    assert messages.AI_RETURNED_STATUS.format(code=500) in caplog.text

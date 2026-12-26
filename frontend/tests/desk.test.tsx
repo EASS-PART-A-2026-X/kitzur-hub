@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Course } from "../src/api/types";
 import { STORAGE_KEYS } from "../src/config/storage";
 import { TEMPLATE } from "./examFixtures";
-import { COURSE, LECTURE } from "./fixtures";
+import { COURSE, LECTURE, TASK } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
@@ -101,6 +101,18 @@ describe("Desk", () => {
     );
   });
 
+  it("does not claim a clear schedule when exam week skips a task and an unopened lecture", async () => {
+    serveFrame({
+      courses: [{ ...COURSE, exam_date: "2026-12-15" }],
+      lectures: [LECTURE],
+      tasks: [{ ...TASK, due_at: "2026-12-12T23:59:00" }],
+    });
+    renderRoute("/courses/1");
+    const next = await screen.findByRole("region", { name: "הצעד הבא" });
+    expect(await within(next).findByText(/המבחן ממש קרוב/)).toBeInTheDocument();
+    expect(within(next).queryByText(/אין הגשות קרובות/)).not.toBeInTheDocument();
+  });
+
   it("starts a course without lectures by adding the first one", async () => {
     serveFrame();
     server.use(http.get(apiUrl("/courses/1/tasks"), () => HttpResponse.json([])));
@@ -149,5 +161,40 @@ describe("Desk", () => {
     renderRoute("/courses/1");
     const next = await screen.findByRole("region", { name: "הצעד הבא" });
     expect(await within(next).findByRole("link", { name: "התחלת תרגול" })).toBeInTheDocument();
+  });
+
+  it("prioritizes an unopened lecture with exam hints during exam week", async () => {
+    serveFrame({
+      courses: [{ ...COURSE, exam_date: "2026-12-14" }],
+      lectures: [
+        LECTURE,
+        { ...LECTURE, id: 6, title: "הרצאה חדשה בלי רמזים", held_on: "2026-12-09" },
+      ],
+    });
+    server.use(
+      http.get(apiUrl("/courses/1/radar"), () =>
+        HttpResponse.json({
+          hits: [
+            {
+              id: 1,
+              lecture_id: LECTURE.id,
+              lecture_title: LECTURE.title,
+              segment_index: 0,
+              start_sec: 10,
+              timestamp: "00:10",
+              quote: "יופיע במבחן",
+              topic: "HTTP",
+              reason: "דגש",
+              signal_kind: "explicit_exam",
+            },
+          ],
+          topic_weights: [],
+        }),
+      ),
+    );
+    renderRoute("/courses/1");
+    const next = await screen.findByRole("region", { name: "הצעד הבא" });
+    expect(await within(next).findByText(LECTURE.title)).toBeInTheDocument();
+    expect(within(next).getByText("רמז אחד למבחן")).toHaveClass("kh-on-exam");
   });
 });

@@ -24,6 +24,10 @@ describe("theme", () => {
     expect(document.documentElement).toHaveAttribute("data-mantine-color-scheme", "light");
   });
 
+  it("stops Mantine's own transitions for users who ask for less motion", () => {
+    expect(theme.respectReducedMotion).toBe(true);
+  });
+
   it("uses the accent palette, never indigo", () => {
     expect(theme.primaryColor).toBe("accent");
     expect(theme.colors?.accent?.[6]).toBe("#F2D94E");

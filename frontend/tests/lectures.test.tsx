@@ -1,10 +1,10 @@
 /**
  * The lecture page inside the course frame: the settings gear, the transcript and deep links.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { STORAGE_KEYS } from "../src/config/storage";
 import { LECTURE, LECTURE_DETAIL } from "./fixtures";
 import { serveFrame } from "./msw/frame";
@@ -165,7 +165,7 @@ describe("Lecture page", () => {
     renderRoute(PAGE);
     await userEvent.click(await screen.findByRole("tab", { name: /^יש לי שאלה/ }));
     expect(await screen.findByRole("button", { name: "שליחה" })).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "איפה לחפש" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "איפה לחפש" })).toBeNull();
   });
 
   it("opens a deep link past the first page and highlights the block", async () => {
@@ -183,6 +183,34 @@ describe("Lecture page", () => {
     const block = await screen.findByText("קטע מספר 215");
     expect(block.closest("[data-highlighted]")).toHaveAttribute("data-highlighted", "true");
     expect(document.querySelectorAll("[data-highlighted]")).toHaveLength(1);
+  });
+
+  it("scrolls to a far block when the open transcript has not rendered it yet", async () => {
+    const segments = Array.from({ length: 600 }, (_, i) => ({
+      start_sec: i,
+      end_sec: i + 1,
+      speaker: "lecturer" as const,
+      text: `קטע מספר ${i}`,
+    }));
+    const scrolled: (string | null)[] = [];
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+      this: Element,
+    ) {
+      scrolled.push(this.textContent);
+    });
+    serveFrame({ lectures: [LECTURE] });
+    server.use(
+      http.get(apiUrl("/lectures/5"), () => HttpResponse.json({ ...LECTURE_DETAIL, segments })),
+    );
+    const { router } = renderRoute(`${PAGE}?seg=0`);
+    await screen.findByText("קטע מספר 0");
+    scrolled.length = 0;
+    await act(() => router.navigate(`${PAGE}?seg=450`));
+    expect(scrolled).toEqual([expect.stringContaining("קטע מספר 450")]);
+
+    await userEvent.click(screen.getByRole("button", { name: /^הצגת עוד/ }));
+    expect(scrolled).toHaveLength(1);
+    scroll.mockRestore();
   });
 
   it("falls back to the block at a time given in seconds", async () => {

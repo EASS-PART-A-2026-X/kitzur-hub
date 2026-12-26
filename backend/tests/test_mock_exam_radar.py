@@ -8,8 +8,8 @@ from sqlalchemy import Engine
 from sqlmodel import Session
 
 from app.models.lecture_analysis import RadarHit
+from tests.app_helpers import add_lecture, engine_of
 from tests.mock_exam_helpers import generate, happy_ai, setup_course
-from tests.test_search import add_lecture, engine_of
 
 GENERATE = "/exams/generate-question"
 SECOND_LECTURE = ["welcome everyone", "remember the base cases of the bag table"]

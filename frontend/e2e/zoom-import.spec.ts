@@ -143,7 +143,8 @@ test("the bookmarklet run outside Zoom explains where it works", async ({ page }
   await page.goto("/import/zoom");
   const code = await bookmarkletCode(page);
   const dialog = page.waitForEvent("dialog");
-  const run = page.addScriptTag({ content: code });
+  // The app's CSP blocks an injected script tag; evaluate runs the code as a bookmark does.
+  const run = page.evaluate(code);
   const shown = await dialog;
   expect(shown.message()).toContain("zoom.us");
   await shown.dismiss();

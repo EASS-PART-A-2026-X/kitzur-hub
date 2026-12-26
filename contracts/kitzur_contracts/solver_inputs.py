@@ -10,7 +10,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, Field, model_validator
 
 from kitzur_contracts import messages
-from kitzur_contracts.final_keys import EDGE_NODE_PATTERN, SEQUENCE_ITEM_PATTERN
+from kitzur_contracts.final_keys import SEQUENCE_ITEM_PATTERN, EdgeNode
 from kitzur_contracts.limits import (
     EDGE_WEIGHT_MAX,
     GRAPH_EDGES_MAX,
@@ -34,17 +34,14 @@ from kitzur_contracts.templates import SolverKind
 
 # Solver keys name graph nodes in edge lists and sequences, and items and symbols in sequences,
 # so an id holding a separator the key parser splits on could never be matched.
-SolverNodeId = Annotated[
-    str, Field(min_length=1, max_length=SHORT_ID_MAX, pattern=EDGE_NODE_PATTERN)
-]
 SolverItemId = Annotated[
     str, Field(min_length=1, max_length=SHORT_ID_MAX, pattern=SEQUENCE_ITEM_PATTERN)
 ]
 Title = Annotated[str, Field(min_length=1, max_length=STIMULUS_TITLE_MAX)]
 Column = Annotated[str, Field(min_length=1, max_length=TABLE_CELL_MAX)]
-Nodes = Annotated[list[SolverNodeId], Field(min_length=1, max_length=GRAPH_NODES_MAX)]
+Nodes = Annotated[list[EdgeNode], Field(min_length=1, max_length=GRAPH_NODES_MAX)]
 Adjacency = Annotated[
-    dict[SolverNodeId, Annotated[list[SolverNodeId], Field(max_length=GRAPH_NODES_MAX)]],
+    dict[EdgeNode, Annotated[list[EdgeNode], Field(max_length=GRAPH_NODES_MAX)]],
     Field(max_length=GRAPH_NODES_MAX),
 ]
 ItemNumber = Annotated[int, Field(le=SOLVER_ITEM_NUMBER_MAX)]
@@ -111,8 +108,8 @@ class WeightedEdgeSpec(BaseModel):
 
     model_config = FORBID
 
-    u: SolverNodeId
-    v: SolverNodeId
+    u: EdgeNode
+    v: EdgeNode
     weight: float = Field(ge=-SOLVER_WEIGHT_MAX, le=SOLVER_WEIGHT_MAX, allow_inf_nan=False)
 
 
@@ -124,7 +121,7 @@ class PrimSolverInput(BaseModel):
     kind: Literal[SolverInputKind.PRIM]
     nodes: Nodes
     edges: list[WeightedEdgeSpec] = Field(min_length=1, max_length=GRAPH_EDGES_MAX)
-    start: SolverNodeId
+    start: EdgeNode
     title: Title
 
 
@@ -136,8 +133,8 @@ class MstThresholdSolverInput(BaseModel):
     kind: Literal[SolverInputKind.MST_THRESHOLD]
     nodes: Nodes
     edges: list[WeightedEdgeSpec] = Field(max_length=SOLVER_MST_FIXED_EDGES_MAX)
-    variable_u: SolverNodeId
-    variable_v: SolverNodeId
+    variable_u: EdgeNode
+    variable_v: EdgeNode
     variable_label: str = Field(
         default=DEFAULT_VARIABLE_LABEL, min_length=1, max_length=EDGE_WEIGHT_MAX
     )
@@ -201,7 +198,7 @@ class BfsSolverInput(BaseModel):
     nodes: Nodes
     adjacency: Adjacency
     directed: bool = False
-    start: SolverNodeId
+    start: EdgeNode
     title: Title
 
     @model_validator(mode="after")
@@ -220,7 +217,7 @@ class DfsSolverInput(BaseModel):
     nodes: Nodes
     adjacency: Adjacency
     directed: bool = False
-    start: SolverNodeId
+    start: EdgeNode
     visit_all: bool = False
     title: Title
 

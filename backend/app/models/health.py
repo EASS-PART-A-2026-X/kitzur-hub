@@ -12,6 +12,12 @@ class HealthStatus(StrEnum):
     OK = "ok"
 
 
+class AIServiceHealth(SQLModel):
+    """Answer of GET /health/ai while the AI service is up; when it is down, that is a 503."""
+
+    status: HealthStatus
+
+
 class ServiceHealth(SQLModel):
     """Liveness plus the identity of this process boot.
 

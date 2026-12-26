@@ -7,11 +7,16 @@ from kitzur_contracts.limits import RADAR_CANDIDATES_MAX, RADAR_WINDOW_SEGMENTS_
 from app.importers import build_lecture
 from app.models.lecture import Segment
 from app.pipelines.lecture_analysis.radar import has_exam_cue, scan_radar_candidates
+from app.pipelines.lecture_analysis.segments import AI_TEXT_BUDGET
+from app.pipelines.lecture_analysis.tasks import scan_task_candidates
 from app.seed import ALG_DIR, ALG_LECTURES
 
 LECTURER, STUDENT = SpeakerRole.LECTURER, SpeakerRole.STUDENT
 FILLER = "ממשיכים בחומר"
 CUE = "שימו לב לזה"
+# Nine such segments fill the text budget of one call.
+LONG_TEXT_CHARS = 1900
+LONG_SEGMENTS = 40
 
 # Every exam hint planted in the seeded Algorithms 1 lectures, by segment index, with whether a
 # student said it. Lecturer hints and student exam questions must both be caught.
@@ -98,11 +103,31 @@ def test_far_apart_matches_get_separate_windows() -> None:
 
 
 def test_windows_are_capped() -> None:
-    """A lecture full of cues sends at most ``RADAR_CANDIDATES_MAX`` windows, earliest first."""
+    """A lecture full of cues sends at most ``RADAR_CANDIDATES_MAX`` windows, in time order."""
     rows = ([(LECTURER, CUE)] + [(LECTURER, FILLER)] * 3) * (RADAR_CANDIDATES_MAX + 5)
     windows = scan_radar_candidates(_segments(rows))
     assert len(windows) == RADAR_CANDIDATES_MAX
-    assert windows[0].matched_indices == [0]
+    starts = [window.segments[0].segment_index for window in windows]
+    assert starts == sorted(starts)
+
+
+def test_hints_near_the_end_survive_the_cap() -> None:
+    """The windows left out of a lecture full of cues are not all its last ones."""
+    dropped = 5
+    rows = ([(LECTURER, CUE)] + [(LECTURER, FILLER)] * 3) * (RADAR_CANDIDATES_MAX + dropped)
+    sent = {index for w in scan_radar_candidates(_segments(rows)) for index in w.matched_indices}
+    cues = range(0, len(rows), 4)
+    assert sent & set(cues[-dropped:])
+
+
+def test_tasks_near_the_end_survive_the_text_budget() -> None:
+    """A lecture full of long task mentions still sends some from its last quarter, in order."""
+    segments = _segments([(LECTURER, "הפרויקט " + "א" * LONG_TEXT_CHARS)] * LONG_SEGMENTS)
+    sent = scan_task_candidates(segments)
+    indices = [item.segment_index for item in sent]
+    assert indices == sorted(indices)
+    assert indices[0] == 0 and indices[-1] >= LONG_SEGMENTS * 3 // 4
+    assert sum(len(item.text) for item in sent) <= AI_TEXT_BUDGET
 
 
 def test_a_lecture_without_cues_has_no_candidates() -> None:

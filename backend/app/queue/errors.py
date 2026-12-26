@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
+from app import messages
 from app.models.job import JobKind
 
 if TYPE_CHECKING:
@@ -21,17 +22,31 @@ class QueueFull(Exception):
 
 
 class JobActive(Exception):
-    """Raised when ``enqueue`` is asked for one active job per course and one already exists."""
+    """Raised when the course or lecture already has its one active job of this kind."""
 
     def __init__(self, message: str, kind: JobKind) -> None:
         """Record which kind of job is already active.
 
         Args:
             message: Internal log message.
-            kind: The job kind the course already has active; picks the 409 text.
+            kind: The job kind that is already active; picks the 409 text.
         """
         super().__init__(message)
         self.kind = kind
+
+
+class JobCourseMissing(Exception):
+    """Raised when the course was deleted between the route's check and the enqueue."""
+
+    def __init__(self, course_id: int, kind: JobKind) -> None:
+        """Record which course is gone.
+
+        Args:
+            course_id: The course the job was for.
+            kind: The job kind that was refused, for the log message.
+        """
+        super().__init__(messages.JOB_COURSE_MISSING.format(course_id=course_id, kind=kind))
+        self.course_id = course_id
 
 
 class RateLimitExceeded(Exception):

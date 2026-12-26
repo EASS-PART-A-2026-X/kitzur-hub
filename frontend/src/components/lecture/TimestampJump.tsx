@@ -1,5 +1,5 @@
 /**
- * A `▶ M:SS` time chip that opens the transcript at one block.
+ * A `M:SS` timestamp action that opens the transcript snippet at one block.
  */
 import { UnstyledButton } from "@mantine/core";
 import { useTranslation } from "react-i18next";

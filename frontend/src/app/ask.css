@@ -1,19 +1,10 @@
-/* Ask workspace ("יש לי שאלה"): centered composer and past Q&A cards. */
+/* Ask workspace ("יש לי שאלה"): composer, in-flight progress, and past Q&A cards. */
 
 /* One symmetric column, so RTL pages keep no dead space on the left. */
-.kh-ask-page > .kh-title-block,
 .kh-ask-shell {
   inline-size: 100%;
   max-inline-size: var(--kh-page-narrow);
   margin-inline: auto;
-}
-
-.kh-ask-page > .kh-title-block {
-  justify-content: center;
-  text-align: center;
-}
-
-.kh-ask-shell {
   display: flex;
   flex-direction: column;
   gap: var(--kh-space-24);
@@ -31,7 +22,7 @@
   padding: var(--kh-space-16);
   background: var(--kh-ground);
   border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-card-radius);
+  border-radius: var(--kh-radius);
   transition: border-color var(--kh-duration-fast) var(--kh-ease-out);
 }
 
@@ -64,7 +55,7 @@
   padding: var(--kh-space-20);
   background: var(--kh-surface);
   border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-card-radius);
+  border-radius: var(--kh-radius);
   animation: kh-ask-enter var(--kh-duration-med) var(--kh-ease-out);
   transition: border-color var(--kh-duration-fast) var(--kh-ease-out);
 }
@@ -78,6 +69,19 @@
 .kh-ask-card .kh-answer,
 .kh-ask-card .kh-quote {
   max-inline-size: none;
+}
+
+/* Keep the live progress flat inside the working question card (no box inside a box). */
+.kh-ask-working .kh-answer {
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+.kh-ask-jump {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--kh-space-6);
 }
 
 @keyframes kh-ask-enter {

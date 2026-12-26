@@ -1,47 +1,58 @@
 /**
- * Per-file outcome of an upload queue.
+ * Per-file outcome of an upload queue, with explicit per-file and batch retry for failed items.
  */
 import { Anchor, Group, Stack, Text, UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { UPLOAD_STATUS } from "../config/constants";
+import { MIN_RETRY_ALL_COUNT } from "../config/forms";
 import { useErrorMessage } from "../hooks/useErrorMessage";
 import type { UploadRow } from "../hooks/useUploadQueue";
 import { dirOf } from "../lib/text";
 import { BRAND_LOADER_SIZE, BrandLoader } from "./BrandLoader";
 
-interface UploadResultsProps<T> {
-  rows: UploadRow<T>[];
+interface UploadResultsProps<T, I> {
+  rows: UploadRow<T, I>[];
   /** Link for a finished upload (or for the existing item on a 409). */
-  linkFor: (row: UploadRow<T>) => string | null;
+  linkFor: (row: UploadRow<T, I>) => string | null;
   /** Text for a finished upload. */
   describeSuccess: (result: T) => ReactNode;
+  /** Retry one failed item by its row key. */
+  onRetry?: (key: string) => void;
+  /** Retry all failed items at once. */
+  onRetryFailed?: () => void;
   onClear: () => void;
 }
 
 /**
- * Show each file with a spinner, a success line or the translated error in red.
+ * Show each file with a spinner, a success line or the translated error with an explicit retry.
  *
- * @param props Rows and how to describe them.
+ * @param props Rows and how to describe and retry them.
  * @returns The list, or nothing when the queue is empty.
  */
-export function UploadResults<T>({
+export function UploadResults<T, I>({
   rows,
   linkFor,
   describeSuccess,
+  onRetry,
+  onRetryFailed,
   onClear,
-}: UploadResultsProps<T>) {
+}: UploadResultsProps<T, I>) {
   const { t } = useTranslation();
   const describeError = useErrorMessage();
   if (rows.length === 0) return null;
   const busy = rows.some(
     (row) => row.status === UPLOAD_STATUS.WAITING || row.status === UPLOAD_STATUS.UPLOADING,
   );
+  const retryableCount = rows.filter(
+    (row) => row.status === UPLOAD_STATUS.ERROR && row.retryable,
+  ).length;
   return (
     <Stack gap="xs" aria-live="polite">
       {rows.map((row) => {
         const link = linkFor(row);
+        const canRetry = row.status === UPLOAD_STATUS.ERROR && row.retryable && onRetry;
         return (
           <Group key={row.key} gap="sm" wrap="nowrap" align="baseline">
             {(row.status === UPLOAD_STATUS.WAITING || row.status === UPLOAD_STATUS.UPLOADING) && (
@@ -60,6 +71,15 @@ export function UploadResults<T>({
               {row.status === UPLOAD_STATUS.ERROR && describeError(row.error).summary}
               {row.status === UPLOAD_STATUS.WAITING && t("upload.waiting")}
             </Text>
+            {canRetry && (
+              <UnstyledButton
+                className="kh-text-action"
+                aria-label={t("forms.upload.retryFile", { name: row.name })}
+                onClick={() => onRetry(row.key)}
+              >
+                {t("common.retry")}
+              </UnstyledButton>
+            )}
             {link && (
               <Anchor component={Link} to={link} size="sm" c="var(--kh-text)" underline="always">
                 {t("upload.open")}
@@ -69,9 +89,16 @@ export function UploadResults<T>({
         );
       })}
       {!busy && (
-        <UnstyledButton className="kh-text-action kh-self-start" onClick={onClear}>
-          {t("upload.clear")}
-        </UnstyledButton>
+        <div className="kh-upload-actions">
+          {onRetryFailed && retryableCount >= MIN_RETRY_ALL_COUNT && (
+            <UnstyledButton className="kh-text-action" onClick={onRetryFailed}>
+              {t("forms.upload.retryAllFailed")}
+            </UnstyledButton>
+          )}
+          <UnstyledButton className="kh-text-action" onClick={onClear}>
+            {t("upload.clear")}
+          </UnstyledButton>
+        </div>
       )}
     </Stack>
   );

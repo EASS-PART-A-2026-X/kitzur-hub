@@ -37,7 +37,7 @@ services:
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-8501}:8080"
     depends_on:
-      # nginx resolves "backend" at startup, so wait until the API answers /health.
+      # Start only when the API answers /health, so the first page load already has data.
       backend:
         condition: service_healthy
     restart: unless-stopped

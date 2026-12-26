@@ -3,24 +3,150 @@
  */
 
 import { TASK_STATUS } from "../api/generated";
-import type { ExamTemplateState, Lecture, Task } from "../api/types";
+import type { CourseRadar, ExamTemplateState, Lecture, MockExamSummary, Task } from "../api/types";
 import { DEADLINE_SOON_DAYS, NEXT_STEP_KIND } from "../config/constants";
+import { EXAM_PREP_DAYS, TASK_IMMINENT_DAYS } from "../config/desk";
 import { daysUntil } from "./dates";
 
 /** What the student should do next. */
 export type NextStep =
   | { kind: typeof NEXT_STEP_KIND.TASK; task: Task & { due_at: string } }
-  | { kind: typeof NEXT_STEP_KIND.LECTURE; lecture: Lecture }
+  | { kind: typeof NEXT_STEP_KIND.LECTURE; lecture: Lecture; examHintCount?: number }
   | { kind: typeof NEXT_STEP_KIND.MOCK_EXAM }
   | { kind: typeof NEXT_STEP_KIND.CONFIRM_TEMPLATE }
   | { kind: typeof NEXT_STEP_KIND.ADD_LECTURE }
-  | { kind: typeof NEXT_STEP_KIND.PRACTICE };
+  | { kind: typeof NEXT_STEP_KIND.PRACTICE; examWeek?: true };
+
+/** Optional course context that refines the next step once loaded. */
+interface NextStepContext {
+  /** Course exam date ("YYYY-MM-DD"), when set. */
+  examDate?: string | null;
+  /** Exam template state, when loaded. */
+  examState?: ExamTemplateState;
+  /** Course-wide exam radar, when loaded. */
+  radar?: CourseRadar;
+  /** Course mock exams, when loaded. */
+  mockExams?: MockExamSummary[];
+}
 
 /**
- * Pick the next step: an open task due within DEADLINE_SOON_DAYS (overdue included,
- * earliest first), else the newest unopened lecture, else the exams section when a template
- * is confirmed (mock exams) or can be confirmed (a draft or a past exam), else a first lecture
- * when the course has none (there is nothing to practice yet), else practice.
+ * Earliest open task due between today and `maxDays` ahead (inclusive). Overdue tasks are
+ * excluded: they stay visible in the deadlines list instead of holding the first spot.
+ *
+ * @param tasks All course tasks.
+ * @param maxDays Inclusive upper bound in Israel calendar days.
+ * @param now Current instant.
+ * @returns The earliest qualifying task, or null.
+ */
+function earliestUpcomingTask(
+  tasks: Task[],
+  maxDays: number,
+  now: Date,
+): (Task & { due_at: string }) | null {
+  const matching = tasks
+    .filter((task): task is Task & { due_at: string } => {
+      if (task.status === TASK_STATUS.DONE || task.due_at == null) return false;
+      const days = daysUntil(task.due_at, now);
+      return days >= 0 && days <= maxDays;
+    })
+    .sort((a, b) => a.due_at.localeCompare(b.due_at));
+  return matching[0] ?? null;
+}
+
+/**
+ * Newest lecture by held_on (undated last), then by upload time.
+ *
+ * @param lectures Candidate lectures.
+ * @returns The newest lecture, or null when empty.
+ */
+function newestLecture(lectures: Lecture[]): Lecture | null {
+  if (lectures.length === 0) return null;
+  const sorted = [...lectures].sort(
+    (a, b) =>
+      (b.held_on ?? "").localeCompare(a.held_on ?? "") || b.created_at.localeCompare(a.created_at),
+  );
+  return sorted[0] ?? null;
+}
+
+/**
+ * Count radar exam hints per lecture id.
+ *
+ * @param radar Course radar response, if loaded.
+ * @returns Map from lecture id to its exam-hint count.
+ */
+function countHintsByLecture(radar?: CourseRadar): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const hit of radar?.hits ?? []) {
+    counts.set(hit.lecture_id, (counts.get(hit.lecture_id) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/**
+ * Whether the course exam is 0 to EXAM_PREP_DAYS days away in Israel calendar time.
+ *
+ * @param examDate Exam date ("YYYY-MM-DD"), or null/undefined.
+ * @param now Current instant.
+ * @returns True during exam week.
+ */
+function isExamWeek(examDate: string | null | undefined, now: Date): boolean {
+  if (!examDate) return false;
+  const days = daysUntil(examDate, now);
+  return days >= 0 && days <= EXAM_PREP_DAYS;
+}
+
+/**
+ * Pick the next step during exam week (0 to 7 days before the exam):
+ * a task due today or tomorrow, else the newest unopened analyzed lecture with exam hints,
+ * else a mock exam when the template is confirmed and none was submitted, else add a first
+ * lecture when the course has none, else general practice.
+ *
+ * Developer note: weakest-topic practice is skipped because no course-level endpoint returns
+ * per-topic scores and practice sessions do not filter by topic.
+ *
+ * @param tasks The course's tasks.
+ * @param lectures The course's lectures.
+ * @param opened Ids of lectures opened on this device.
+ * @param now Current instant.
+ * @param context Loaded course context.
+ * @returns The suggested step.
+ */
+function pickExamWeekStep(
+  tasks: Task[],
+  lectures: Lecture[],
+  opened: ReadonlySet<number>,
+  now: Date,
+  context: NextStepContext,
+): NextStep {
+  const imminent = earliestUpcomingTask(tasks, TASK_IMMINENT_DAYS, now);
+  if (imminent) return { kind: NEXT_STEP_KIND.TASK, task: imminent };
+
+  const hints = countHintsByLecture(context.radar);
+  const hinted = newestLecture(
+    lectures.filter((lecture) => !opened.has(lecture.id) && hints.has(lecture.id)),
+  );
+  if (hinted) {
+    return {
+      kind: NEXT_STEP_KIND.LECTURE,
+      lecture: hinted,
+      examHintCount: hints.get(hinted.id),
+    };
+  }
+
+  // best_capped_points is only populated once an attempt is submitted; in-progress attempts stay null.
+  const hasSubmittedMockExam = (context.mockExams ?? []).some(
+    (exam) => exam.best_capped_points != null,
+  );
+  if (context.examState?.template?.confirmed && !hasSubmittedMockExam) {
+    return { kind: NEXT_STEP_KIND.MOCK_EXAM };
+  }
+
+  if (lectures.length === 0) return { kind: NEXT_STEP_KIND.ADD_LECTURE };
+  return { kind: NEXT_STEP_KIND.PRACTICE, examWeek: true };
+}
+
+/**
+ * Pick the next step for the course Desk.
  *
  * Developer note: "within N days" counts Israel calendar days with `daysUntil`, the same
  * rule `DaysLeftBadge` colours by, so the Desk and the badge never disagree. Deadlines are
@@ -30,7 +156,7 @@ export type NextStep =
  * @param lectures The course's lectures.
  * @param opened Ids of lectures opened on this device.
  * @param now Current instant (injectable for tests).
- * @param examState The course's exam template state, when it has loaded.
+ * @param context Exam date, template state, radar and mock exams when loaded.
  * @returns The suggested step.
  */
 export function pickNextStep(
@@ -38,30 +164,23 @@ export function pickNextStep(
   lectures: Lecture[],
   opened: ReadonlySet<number>,
   now: Date,
-  examState?: ExamTemplateState,
+  context: NextStepContext = {},
 ): NextStep {
-  const urgent = tasks
-    .filter(
-      (task): task is Task & { due_at: string } =>
-        task.status !== TASK_STATUS.DONE &&
-        task.due_at != null &&
-        daysUntil(task.due_at, now) <= DEADLINE_SOON_DAYS,
-    )
-    .sort((a, b) => a.due_at.localeCompare(b.due_at));
-  if (urgent.length > 0) return { kind: NEXT_STEP_KIND.TASK, task: urgent[0] };
+  if (isExamWeek(context.examDate, now)) {
+    return pickExamWeekStep(tasks, lectures, opened, now, context);
+  }
 
-  // Newest by held_on (undated last), then by upload time.
-  const unopened = lectures
-    .filter((lecture) => !opened.has(lecture.id))
-    .sort(
-      (a, b) =>
-        (b.held_on ?? "").localeCompare(a.held_on ?? "") ||
-        b.created_at.localeCompare(a.created_at),
-    );
-  if (unopened.length > 0) return { kind: NEXT_STEP_KIND.LECTURE, lecture: unopened[0] };
+  const urgent = earliestUpcomingTask(tasks, DEADLINE_SOON_DAYS, now);
+  if (urgent) return { kind: NEXT_STEP_KIND.TASK, task: urgent };
 
-  if (examState?.template?.confirmed) return { kind: NEXT_STEP_KIND.MOCK_EXAM };
-  if (examState && (examState.template != null || examState.past_exam_count > 0)) {
+  const unopened = newestLecture(lectures.filter((lecture) => !opened.has(lecture.id)));
+  if (unopened) return { kind: NEXT_STEP_KIND.LECTURE, lecture: unopened };
+
+  if (context.examState?.template?.confirmed) return { kind: NEXT_STEP_KIND.MOCK_EXAM };
+  if (
+    context.examState &&
+    (context.examState.template != null || context.examState.past_exam_count > 0)
+  ) {
     return { kind: NEXT_STEP_KIND.CONFIRM_TEMPLATE };
   }
   if (lectures.length === 0) return { kind: NEXT_STEP_KIND.ADD_LECTURE };

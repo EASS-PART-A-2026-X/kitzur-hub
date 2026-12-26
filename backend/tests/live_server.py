@@ -17,6 +17,8 @@ from pathlib import Path
 
 import httpx
 
+from app.settings import SQLITE_FILE_PREFIX
+
 DOCKERFILE = Path(__file__).resolve().parents[1] / "Dockerfile"
 START_SECONDS = 30.0
 REAL_APP = "app.main:app"
@@ -31,6 +33,11 @@ def server_flags() -> list[str]:
     return [
         part for flag, value in pairs if flag not in ("--host", "--port") for part in (flag, value)
     ]
+
+
+def upload_signal(db_url: str) -> Path:
+    """Return the file ``tests.upload_signal_app`` creates once an upload starts writing."""
+    return Path(db_url.removeprefix(SQLITE_FILE_PREFIX) + ".upload-writing")
 
 
 def connect(path: Path) -> httpx.AsyncClient:

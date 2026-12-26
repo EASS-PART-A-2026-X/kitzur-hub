@@ -10,7 +10,6 @@ from typing import Annotated, Literal, Self
 
 from kitzur_contracts.enums import SpeakerRole
 from kitzur_contracts.limits import MAX_CITATIONS, PRACTICE_GENERATE_MAX, QUESTION_MAX
-from kitzur_contracts.questions import AnswerType
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
 from app import messages
@@ -95,7 +94,7 @@ class GenerateMockExamResult(BaseModel):
 
 
 class AnalyzeLectureInput(BaseModel):
-    """What a lecture analysis job was asked: the lecture to summarize, scan and quiz."""
+    """What a lecture analysis job was asked: the lecture to summarize and scan."""
 
     lecture_id: int = Field(ge=1)
 
@@ -106,18 +105,16 @@ class AnalyzeLectureResult(BaseModel):
     lecture_id: int = Field(ge=1)
     sections: int = Field(ge=1)
     radar_hits: int = Field(ge=0)
-    cards_saved: int = Field(default=0, ge=0)
     tasks_saved: int = Field(default=0, ge=0)
 
 
 class GeneratePracticeInput(BaseModel):
-    """What a practice generation job was asked: how many cards, of which answer types.
+    """What a practice generation job was asked: how many cards, from which lecture.
 
     ``lecture_id`` None means the course's newest lecture with a transcript.
     """
 
     lecture_id: int | None = Field(default=None, ge=1)
-    answer_types: list[AnswerType] = Field(min_length=1, max_length=len(AnswerType))
     count: int = Field(ge=1, le=PRACTICE_GENERATE_MAX)
 
 

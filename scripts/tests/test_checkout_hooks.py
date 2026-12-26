@@ -24,7 +24,11 @@ cd "$(dirname "$0")/.." || exit 1
 printf 'FAILED (1):\\n  - %s\\n' "$PWD"
 exit 1
 """
-FAKE_DOC_REFS = "raise SystemExit('stale reference')\n"
+# The edit hook imports DOCS from it and runs it as a script.
+FAKE_DOC_REFS = f"""DOCS = ("{DOC}",)
+if __name__ == "__main__":
+    raise SystemExit("stale reference")
+"""
 
 
 @pytest.fixture

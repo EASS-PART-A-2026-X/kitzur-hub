@@ -5,10 +5,14 @@ the cap over all questions (the exam's "105 points, the grade is at most 100"), 
 total is kept next to the capped one.
 """
 
+from kitzur_contracts.questions import AnswerType
+
 from app.grading import ROUND_DIGITS, grade
+from app.grading_errors import GradingError
 from app.models.attempt import PartAnswer
 from app.models.common import saved_id
 from app.models.mock_exam import (
+    ExamAttemptStatus,
     MockExamAttempt,
     MockExamQuestion,
     QuestionGradeResult,
@@ -27,11 +31,17 @@ def grade_question(question: MockExamQuestion, answers: list[PartAnswer]) -> Que
         The question's score and part results.
 
     Raises:
-        GradingError: An answer names an unknown part or does not fit its part.
+        GradingError: An answer names an unknown part or does not fit its part; its problem
+            names the question.
     """
-    graded = grade(question.parts, question.choose_k, answers)
+    question_id = saved_id(question.id, "mock exam question")
+    try:
+        graded = grade(question.parts, question.choose_k, answers)
+    except GradingError as error:
+        error.problem.question_id = question_id
+        raise
     return QuestionGradeResult(
-        question_id=saved_id(question.id, "mock exam question"),
+        question_id=question_id,
         position=question.position,
         topic=question.topic,
         correct=graded.correct,
@@ -62,6 +72,33 @@ def topic_scores(results: list[QuestionGradeResult]) -> list[TopicScore]:
         )
         for topic, (earned, possible) in totals.items()
     ]
+
+
+def _awaits_ticks(result: QuestionGradeResult) -> bool:
+    """Whether a question has an unticked rubric part that can still add points.
+
+    Developer note: under ``choose_k`` a question at full marks keeps its skipped rubric part
+    unticked forever, and that part can no longer change the score.
+    """
+    if result.earned_points >= round(result.max_points, ROUND_DIGITS):
+        return False
+    return any(
+        part.answer_type == AnswerType.RUBRIC and not part.answered for part in result.part_results
+    )
+
+
+def is_fully_graded(attempt: MockExamAttempt) -> bool:
+    """Whether an attempt's score is final: submitted, with no rubric part left to tick.
+
+    Args:
+        attempt: Stored attempt.
+
+    Returns:
+        False while the attempt is in progress or its score is still partial.
+    """
+    return attempt.status == ExamAttemptStatus.SUBMITTED and not any(
+        _awaits_ticks(result) for result in attempt.question_results
+    )
 
 
 def apply_results(

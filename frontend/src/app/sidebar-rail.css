@@ -45,18 +45,6 @@
   color: var(--kh-text);
 }
 
-/* Desktop: the sidebar stays in view while a long page scrolls, so its foot (status, theme switch)
-   and the rail toggle are always reachable. */
-@media (width > 52.5em) {
-  .kh-side {
-    position: sticky;
-    inset-block-start: var(--kh-space-8);
-    align-self: flex-start;
-    block-size: calc(100dvh - 2 * var(--kh-space-8));
-    overflow-y: auto;
-  }
-}
-
 /* Desktop rail: icons only, labels kept for screen readers and shown as tooltips. The width
    change slides instead of jumping. */
 @media (width > 52.5em) {
@@ -132,26 +120,18 @@
   display: none;
 }
 
-/* Every sidebar motion (rail, links, phone fold, chevron) stops for users who ask for less motion. */
+/* Every sidebar motion (rail, links) stops for users who ask for less motion. */
 @media (prefers-reduced-motion: reduce) {
   .kh-side,
   .kh-side .kh-side-link,
-  .kh-side-rail-toggle,
-  .kh-side-toggle svg,
-  .kh-side-more,
-  .kh-side-more-inner,
-  .kh-side-more[data-open] .kh-side-more-inner {
+  .kh-side-rail-toggle {
     transition: none;
   }
 }
 
-/* Phones fold the sidebar behind its menu toggle instead (frame.css), so there is no rail. */
+/* Phones use the sticky bar + Drawer instead (theme-shell.css), so there is no rail. */
 @media (max-width: 52.5em) {
   .kh-side-rail-toggle {
     display: none;
-  }
-
-  .kh-side-head {
-    margin-block-end: 0;
   }
 }

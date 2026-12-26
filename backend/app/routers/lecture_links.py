@@ -44,10 +44,10 @@ def get_title_fetcher() -> TitleFetcher:
     response_model=LecturePublic,
     status_code=http_status.HTTP_201_CREATED,
     responses={
-        409: {},
-        422: {"model": LinkImportFailure},
-        502: {"model": LinkImportFailure},
-        503: {"model": LinkImportFailure},
+        http_status.HTTP_409_CONFLICT: {},
+        http_status.HTTP_422_UNPROCESSABLE_CONTENT: {"model": LinkImportFailure},
+        http_status.HTTP_502_BAD_GATEWAY: {"model": LinkImportFailure},
+        http_status.HTTP_503_SERVICE_UNAVAILABLE: {"model": LinkImportFailure},
     },
 )
 def import_lecture_link(

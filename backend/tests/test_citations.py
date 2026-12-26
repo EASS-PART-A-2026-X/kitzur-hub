@@ -47,6 +47,23 @@ def test_validator_dedupes_and_trims_quotes() -> None:
     assert result.citations[0].quote == "א" * QUOTE_MAX
 
 
+def test_an_invented_quote_does_not_hide_a_real_one_for_the_same_segment() -> None:
+    """The invented quote is dropped and the real one after it is kept."""
+    raw = LectureResult(
+        type="result",
+        supported=True,
+        answer="תשובה",
+        citations=[
+            LectureCitation(segment_ref="S1", quote="מומצא"),
+            LectureCitation(segment_ref="S1", quote="אאא"),
+        ],
+    )
+
+    result, dropped = validate_lecture_result(raw, {"S1": SEGMENT})
+
+    assert ([c.quote for c in result.citations], dropped) == (["אאא"], 1)
+
+
 @pytest.mark.parametrize(
     "raw",
     [

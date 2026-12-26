@@ -20,7 +20,8 @@ export function hasAnalysis(analysis: LectureAnalysis): boolean {
 }
 
 /**
- * A summary topic's React key: its segment and title, unique within one summary.
+ * What identifies a summary topic: its segment and title. Two topics of one summary may share
+ * it, so lists key by it through `keyed`.
  *
  * @param section The summary topic.
  * @returns The key, such as `12-Binary search`.

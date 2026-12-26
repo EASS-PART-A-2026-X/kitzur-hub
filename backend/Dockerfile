@@ -1,5 +1,5 @@
 # Kitzur Hub backend image.
-FROM python:3.14-slim
+FROM python:3.14.11-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.4 /uv /bin/uv
 
@@ -9,7 +9,7 @@ ENV UV_COMPILE_BYTECODE=1 \
     PATH="/app/backend/.venv/bin:$PATH" \
     DATABASE_URL=sqlite:////app/data/app.db
 
-# Built from the repo root (see docker-compose.yml) so the shared contracts package is in reach.
+# Built from the repo root (see compose.yaml) so the shared contracts package is in reach.
 COPY contracts /app/contracts
 WORKDIR /app/backend
 

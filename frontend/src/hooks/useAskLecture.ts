@@ -11,6 +11,7 @@ import {
   ASK_JOB_KIND,
   HTTP_METHOD,
 } from "../config/constants";
+import { clearSentAskDraft } from "./useAskDraft";
 
 /**
  * Whether a job is an ask-the-lecture job.
@@ -57,6 +58,9 @@ export function useAskJobs(courseId: number) {
 /**
  * Ask a question about the course's lectures. The answer arrives as a background job.
  *
+ * Developer note: the draft is cleared here and not in a per-call callback, which TanStack
+ * skips when the user leaves the page while the question is being sent.
+ *
  * @param courseId Course to ask in.
  * @returns The mutation; call `mutate({ question, lecture_id })`.
  */
@@ -67,6 +71,7 @@ export function useAskLecture(courseId: number) {
       request(HTTP_METHOD.POST, () =>
         api.POST("/courses/{course_id}/ask", { params: { path: { course_id: courseId } }, body }),
       ),
+    onSuccess: (_job, { question }) => clearSentAskDraft(courseId, question),
     onSettled: () => client.invalidateQueries({ queryKey: queryKeys.jobs.ask(courseId) }),
   });
 }

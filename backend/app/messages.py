@@ -66,6 +66,9 @@ FIELD_NOT_NULL = "{name} cannot be null"
 # Course materials (shown as 415/422 details)
 PDF_PASSWORD = "The PDF is password protected"
 PDF_UNREADABLE = "The PDF cannot be read: {reason}"
+PDF_TOO_MANY_PAGES = "The PDF has more than {limit} pages"
+PDF_TOO_COMPLEX = "The PDF is too complex to read. Upload a simpler PDF or a .txt file"
+PDF_BUSY = "Other PDFs are being read, try again soon"
 PDF_NO_TEXT = "The PDF has no text layer (scanned?). Upload a text PDF or a .txt file"
 FILE_EMPTY = "The file is empty"
 MATERIAL_FORMATS = "Supported formats: .pdf, .txt, .md"
@@ -83,9 +86,13 @@ LECTURE_JOB_ACTIVE = "Lecture {lecture_id} already has an active {kind} job"
 CLAIMED_ROW_UNSAVED = "Claimed job row has no id or start time"
 LEASE_LOST = "Lost lease on job {job_id}"
 COMPLETION_WITHOUT_FINAL = "Job {job_id} completed without a final event"
+JOB_COURSE_MISSING = "Course {course_id} was deleted before its {kind} job was queued"
 
 # Job pipelines (stored as the failed job's error)
 JOB_TIMED_OUT = "Job timed out"
+JOB_LEASE_EXPIRED = "Job lease expired"
+JOB_KIND_UNKNOWN = "Unknown job kind: {kind}"
+JOB_CRASHED = "Unexpected job error"
 AI_INVALID_OUTPUT = "AI service returned invalid output"
 AI_NO_RESULT = "AI stream ended without a result"
 GENERAL_FALLBACK_EMPTY = "General fallback returned no text"
@@ -153,7 +160,12 @@ STIMULUS_INVALID = "Solver bundle {bundle!r} does not draw as a valid stimulus: 
 STIMULUS_SELF_LOOP = "Solver bundle {bundle!r} lists a self-loop at {node!r}, which cannot be drawn"
 STIMULUS_UNSORTED_NEIGHBORS = (
     "Solver bundle {bundle!r} lists the neighbours of {node!r} out of order; list every"
-    " neighbour list alphabetically, because the drawn graph cannot show a scan order"
+    " neighbour list alphabetically, numbers by value (2 before 10), because the drawn graph"
+    " cannot show a scan order"
+)
+STIMULUS_UNSORTED_NODES = (
+    "Solver bundle {bundle!r} visits every node but lists nodes out of order; list them"
+    " alphabetically, numbers by value (2 before 10), because the search restarts in that order"
 )
 SOLVER_WRONG_BUNDLE = "Solver {solver} needs a {expected} bundle, got {got}"
 SOLVER_REJECTED_INPUT = "Solver {solver} rejected its bundle: {reason}"

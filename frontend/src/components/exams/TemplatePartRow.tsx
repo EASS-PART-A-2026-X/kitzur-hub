@@ -11,6 +11,7 @@ import {
   PART_POINTS_MAX,
   TEMPLATE_PATTERN_MAX,
 } from "../../config/exams";
+import { formatPoints } from "../../lib/format";
 import { isStimulusKind } from "../../lib/guards";
 import { addSubPart, inputValue, removeSubPart, toNumber } from "../../lib/templateEditor";
 import { subPartSum } from "../../lib/templatePoints";
@@ -89,7 +90,9 @@ export function TemplatePartRow({
         onChange={(event) => onChange({ ...part, pattern: event.currentTarget.value })}
       />
       {sum !== null && (
-        <p className="kh-muted kh-small kh-figures">{t("exams.editor.subPartSum", { sum })}</p>
+        <p className="kh-muted kh-small kh-figures">
+          {t("exams.editor.subPartSum", { sum: formatPoints(sum) })}
+        </p>
       )}
       {subs.map((sub, index) => (
         <TemplatePartRow

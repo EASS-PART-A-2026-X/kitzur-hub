@@ -4,6 +4,7 @@ import hashlib
 from collections import Counter
 
 from kitzur_contracts.enums import SpeakerRole
+from kitzur_contracts.limits import LECTURE_TITLE_MAX
 from kitzur_contracts.speakers import SPEAKER_LABELS
 
 from app import messages
@@ -41,8 +42,6 @@ def merge(segments: list[RawSegment]) -> list[RawSegment]:
     for seg in segments:
         last = merged[-1] if merged else None
 
-        # If the last segment is the same speaker and the gap is less than the merge gap, merge the
-        # segments.
         if (
             last is not None
             and last.name is not None
@@ -75,16 +74,13 @@ def speaker_roles(segments: list[RawSegment]) -> dict[str | None, SpeakerRole]:
     labels = {label: role for role, label in SPEAKER_LABELS.items()}
     volume: Counter[str] = Counter()
 
-    # Count the volume of each speaker (counting array).
     for seg in segments:
         if seg.name and seg.name not in labels:
             volume[seg.name] += len(seg.text)
 
-    # Create a mapping from name (or None) to a role.
     roles: dict[str | None, SpeakerRole] = {None: SpeakerRole.UNKNOWN, **labels}
     lecturer = volume.most_common(1)[0][0] if volume else None
     for name in volume:
-        # If the name is the lecturer, set the role to LECTURER, otherwise set the role to STUDENT.
         roles[name] = SpeakerRole.LECTURER if name == lecturer else SpeakerRole.STUDENT
     return roles
 
@@ -102,7 +98,6 @@ def split_text(text: str, limit: int = MERGE_MAX_CHARS) -> list[str]:
     chunks: list[str] = []
     current = ""
 
-    # Split the text into words and split the words into chunks.
     for word in text.split(" "):
         while len(word) > limit:  # a single "word" longer than the limit
             if current:
@@ -117,7 +112,6 @@ def split_text(text: str, limit: int = MERGE_MAX_CHARS) -> list[str]:
             chunks.append(current)
             current = word
 
-    # If there is any text left, add it to the chunks.
     if current:
         chunks.append(current)
     return chunks
@@ -133,9 +127,9 @@ def normalize(raw: RawTranscript) -> NormalizedTranscript:
         The normalized transcript.
 
     Raises:
-        TranscriptError: If nothing usable remains or the text is too long.
+        TranscriptError: If nothing usable remains, the text is too long, or it cannot be
+            stored as UTF-8.
     """
-    # Create a list of RawSegment objects from the raw segments.
     blocks = [
         RawSegment(
             s.start_sec, max(s.end_sec, s.start_sec), clean(s.name or "") or None, clean(s.text)
@@ -143,38 +137,37 @@ def normalize(raw: RawTranscript) -> NormalizedTranscript:
         for s in raw.segments
     ]
 
-    # Sort the blocks by start time.
     blocks = sorted((b for b in blocks if b.text), key=lambda b: b.start_sec)
 
-    # If there are no blocks, raise an error.
     if not blocks:
         raise TranscriptError(messages.TRANSCRIPT_EMPTY)
 
-    # If the total length of the blocks is greater than the maximum allowed length, raise an error.
     if sum(len(b.text) for b in blocks) > MAX_TRANSCRIPT_CHARS:
         raise TranscriptError(messages.TRANSCRIPT_TOO_LONG.format(limit=MAX_TRANSCRIPT_CHARS))
 
-    # Merge the blocks.
+    title = clean(raw.title or "")[:LECTURE_TITLE_MAX]
+    # A JSON escape such as "\ud83d" gives half a character, which SQLite cannot store.
+    try:
+        "".join((title, *(b.text for b in blocks))).encode("utf-8")
+    except UnicodeEncodeError:
+        raise TranscriptError(messages.NOT_UTF8) from None
+
     blocks = merge(blocks)
 
-    # Create a mapping from name (or None) to a role.
     roles = speaker_roles(blocks)
 
-    # Create a list of Segment objects from the blocks.
     segments = [
         Segment(start_sec=b.start_sec, end_sec=b.end_sec, speaker=roles[b.name], text=chunk)
         for b in blocks
         for chunk in split_text(b.text)
     ]
 
-    # Create a fingerprint of the segments.
     # Developer note: hashed with the Hebrew label, as before roles were stored in English,
     # so lectures imported earlier keep their hash and are still found as duplicates.
     fingerprint = "\n".join(f"{SPEAKER_LABELS[s.speaker]}|{s.text}" for s in segments)
 
-    # Create a NormalizedTranscript object from the raw transcript.
     return NormalizedTranscript(
-        title=clean(raw.title or "")[:200] or None,
+        title=title or None,
         held_on=raw.held_on,
         segments=segments,
         duration_sec=max(raw.duration_sec or 0.0, max(s.end_sec for s in segments)),

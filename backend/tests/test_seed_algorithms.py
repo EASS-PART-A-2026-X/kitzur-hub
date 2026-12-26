@@ -41,17 +41,19 @@ def _demo_course(client: TestClient) -> dict[str, Any]:
 
 def test_seed_adds_algorithms_next_to_eass_once(db_url: str) -> None:
     """A fresh database gets EASS first, then the demo; a second seed inserts nothing."""
+    first_day = utcnow().date()
     with TestClient(create_app(db_url, start_workers=False)) as client:
+        last_day = utcnow().date()
         courses = client.get("/courses").json()
         assert isinstance(client.app, FastAPI)
         assert seed(client.app.state.services.engine) is False
         assert client.get("/courses").json() == courses
     assert [c["code"] for c in courses] == ["EASS", ALG_COURSE.code]
-    assert (courses[1]["name"], courses[1]["semester"], courses[1]["exam_date"]) == (
-        ALG_COURSE.name,
-        ALG_COURSE.semester,
-        (utcnow().date() + timedelta(days=ALG_EXAM_IN_DAYS)).isoformat(),
-    )
+    assert (courses[1]["name"], courses[1]["semester"]) == (ALG_COURSE.name, ALG_COURSE.semester)
+    # Two days, because midnight can pass while the app starts.
+    assert courses[1]["exam_date"] in {
+        (day + timedelta(days=ALG_EXAM_IN_DAYS)).isoformat() for day in (first_day, last_day)
+    }
 
 
 def test_demo_lectures_are_searchable(db_url: str) -> None:

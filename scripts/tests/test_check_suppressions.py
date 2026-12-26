@@ -28,6 +28,9 @@ def test_reasoned_suppression_passes(line: str) -> None:
     "line",
     [
         "x = 1  # noqa",
+        "# ruff: noqa",
+        "# ruff: noqa: E501",
+        "# flake8: noqa",
         "x = 1  # noqa: E501",
         "// biome-ignore lint/style/noMagicNumbers: ok",
         "// biome-ignore lint/style/noMagicNumbers",

@@ -36,7 +36,7 @@ from kitzur_contracts.lecture_stream import (
     RadarStreamEvent,
     TranscriptSegmentInput,
 )
-from kitzur_contracts.lecture_summary import CardSummarySection, SummarySection
+from kitzur_contracts.lecture_summary import SummarySection
 from kitzur_contracts.questions import AnswerType, PartSpec, RubricItem
 from kitzur_contracts.templates import TemplatePart, TemplateQuestion
 
@@ -183,11 +183,10 @@ def test_stream_event_unions_round_trip() -> None:
     cards_req = PracticeCardsRequest(
         course_name="אלגוריתמים 1",
         lecture_title="הרצאה 1",
-        sections=[CardSummarySection(title="תרמיל", what="מקרי בסיס.", segment_index=0)],
         segments=[_segment()],
-        radar_hits=[radar_hit],
+        count=1,
     )
-    assert len(cards_req.radar_hits) == 1
+    assert cards_req.count == 1
 
     card = PracticeCardDraft(
         prompt="שאלה לדוגמה",

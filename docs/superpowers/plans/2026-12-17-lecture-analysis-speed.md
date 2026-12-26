@@ -52,7 +52,7 @@ TanStack Query, i18next, Playwright.
   (add the row to `docs/plan.md` and `docs/progress.json` via `progress.py sync` if needed), and
   create branch `ex3/3.10d-lecture-analysis-speed` from the current worktree branch.
 - [ ] **Step 2:** If a key works, run the stack with the main checkout's `.env`
-  (`docker compose --env-file /Users/gitam/Documents/Gitam/KitzurHub/.env up --build --wait`,
+  (`docker compose --env-file <main checkout>/.env up --build --wait`,
   never printing the file), analyze one fixed long lecture (EASS lecture 1) and record wall time
   from `attempt_started` to `lecture_analyzed` in the job events. Note model id and time in the
   scratchpad. If no key works, record that and skip Task 8's live timing.

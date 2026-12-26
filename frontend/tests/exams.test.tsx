@@ -5,7 +5,10 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ExamTemplateState } from "../src/api/types";
+import he from "../src/i18n/locales/he";
+import { newTemplate } from "../src/lib/templateEditor";
 import { TEMPLATE } from "./examFixtures";
+import { MOCK_EXAM_SUMMARY } from "./mockExamFixtures";
 import { serveExams } from "./msw/exams";
 import { renderRoute } from "./render";
 
@@ -28,6 +31,54 @@ async function retype(input: HTMLElement, value: string) {
 }
 
 describe("Exams page", () => {
+  it.each([
+    { name: "missing", template: null },
+    { name: "unconfirmed", template: { ...TEMPLATE, confirmed: false } },
+  ])("keeps the generated exams reachable while the template is $name", async ({ template }) => {
+    serveExams(
+      { template, past_exam_count: 1 },
+      [],
+      [{ ...MOCK_EXAM_SUMMARY, active_attempt_id: 91 }],
+    );
+    renderRoute("/courses/1/exams");
+    const card = await screen.findByRole("article", { name: MOCK_EXAM_SUMMARY.title });
+    expect(within(card).getByRole("link", { name: "המשך המבחן" })).toBeInTheDocument();
+  });
+
+  it("asks before closing the editor with unsaved edits", async () => {
+    serveExams({ template: TEMPLATE, past_exam_count: 1 });
+    renderRoute("/courses/1/exams");
+    await openEditor();
+    await retype(await screen.findByLabelText("תקרת ניקוד"), "55");
+    await userEvent.click(screen.getByRole("button", { name: "סגירת העריכה" }));
+    const dialog = await screen.findByRole("dialog", { name: he.forms.discard.title });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: he.forms.discard.keepEditing }),
+    );
+    expect(screen.getByLabelText("תקרת ניקוד")).toHaveValue("55");
+
+    await userEvent.click(screen.getByRole("button", { name: "סגירת העריכה" }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: he.forms.discard.discard,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByLabelText("תקרת ניקוד")).toBeNull());
+  });
+
+  it("shows point sums without float noise", async () => {
+    const [question] = newTemplate().questions;
+    const parts = ["p1", "p2", "p3"].map((id) => ({ ...question.parts[0], id, points: 3.3 }));
+    const spec = { ...TEMPLATE.spec, cap_points: 50, questions: [{ ...question, parts }] };
+    serveExams({ template: { ...TEMPLATE, spec, confirmed: false }, past_exam_count: 1 });
+    renderRoute("/courses/1/exams");
+    const bar = await statusBar();
+    expect(within(bar).getByText("9.9 נק׳ בסך הכול")).toBeInTheDocument();
+    expect(screen.getByTestId("template-total")).toHaveTextContent(/^9\.9$/);
+    expect(screen.getByText("תקרת הניקוד (50) גבוהה מסך הנקודות (9.9).")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("9.89");
+  });
+
   it("offers extraction when the course has past exams", async () => {
     serveExams({ template: null, past_exam_count: 2 });
     renderRoute("/courses/1/exams");
@@ -98,6 +149,7 @@ describe("Exams page", () => {
     renderRoute("/courses/1/exams");
     await openEditor();
     const q2 = await screen.findByRole("region", { name: "שאלה 2" });
+    await userEvent.click(within(q2).getByRole("button", { name: /^שאלה 2/ }));
     await retype(within(q2).getByLabelText("נושא"), "BFS");
     await userEvent.click(screen.getByRole("button", { name: "שמירה ואישור" }));
     await waitFor(() => expect(calls.puts).toHaveLength(1));
@@ -117,19 +169,52 @@ describe("Exams page", () => {
     expect(within(q2).getByText("35 נק׳")).toBeInTheDocument();
   });
 
-  it("explains an invalid cap and sub-part sum and blocks saving", async () => {
+  it("explains an invalid cap and sub-part sum next to disabled Save", async () => {
     serveExams({ template: TEMPLATE, past_exam_count: 1 });
     renderRoute("/courses/1/exams");
     await openEditor();
-    await retype(await screen.findByLabelText("תקרת ניקוד"), "70");
-    expect(await screen.findByText("תקרת הניקוד (70) גבוהה מסך הנקודות (65).")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "שמירת השינויים" })).toBeDisabled();
+    await retype(await screen.findByLabelText("תקרת ניקוד"), "80");
+    expect(await screen.findByText("תקרת הניקוד (80) גבוהה מסך הנקודות (65).")).toBeInTheDocument();
+    const bar = await statusBar();
+    const save = within(bar).getByRole("button", { name: "שמירת השינויים" });
+    expect(save).toBeDisabled();
+    expect(within(bar).getByRole("status")).toHaveTextContent(
+      "לא ניתן לשמור: תקרת הניקוד (80) גבוהה מסך הנקודות (65).",
+    );
 
     const q1 = screen.getByRole("region", { name: "שאלה 1" });
+    await userEvent.click(within(q1).getByRole("button", { name: /^שאלה 1/ }));
     await retype(within(q1).getAllByLabelText("נקודות")[0], "25");
     expect(
       await within(q1).findByText("סעיף p1: סכום תתי-הסעיפים (20) שונה מניקוד הסעיף (25)."),
     ).toBeInTheDocument();
+    expect(within(bar).getByRole("status")).toHaveTextContent(/לא ניתן לשמור: יש 2 בעיות לתיקון/);
+  });
+
+  it("collapses valid questions to one line, opens one at a time, and keeps invalid questions open", async () => {
+    serveExams({ template: TEMPLATE, past_exam_count: 1 });
+    renderRoute("/courses/1/exams");
+    await openEditor();
+
+    const q1 = await screen.findByRole("region", { name: "שאלה 1" });
+    const q2 = screen.getByRole("region", { name: "שאלה 2" });
+    expect(within(q1).queryByLabelText("נושא")).toBeNull();
+    expect(within(q2).queryByLabelText("נושא")).toBeNull();
+    expect(within(q2).getByText("בחירה 2 מתוך 3")).toBeInTheDocument();
+
+    // Opening Q1 expands it; opening Q2 collapses Q1 (one at a time).
+    await userEvent.click(within(q1).getByRole("button", { name: /^שאלה 1/ }));
+    expect(within(q1).getByLabelText("נושא")).toBeInTheDocument();
+    await userEvent.click(within(q2).getByRole("button", { name: /^שאלה 2/ }));
+    expect(within(q1).queryByLabelText("נושא")).toBeNull();
+    expect(within(q2).getByLabelText("נושא")).toBeInTheDocument();
+
+    // Making Q2 invalid keeps Q2 open even when opening Q1.
+    await userEvent.clear(within(q2).getByLabelText("נושא"));
+    expect(within(q2).getByRole("button", { name: /^שאלה 2/ })).toBeDisabled();
+    await userEvent.click(within(q1).getByRole("button", { name: /^שאלה 1/ }));
+    expect(within(q1).getByLabelText("נושא")).toBeInTheDocument();
+    expect(within(q2).getByLabelText("נושא")).toBeInTheDocument();
   });
 
   it("locks the final format to the chosen solver", async () => {
@@ -137,6 +222,7 @@ describe("Exams page", () => {
     renderRoute("/courses/1/exams");
     await openEditor();
     const q1 = await screen.findByRole("region", { name: "שאלה 1" });
+    await userEvent.click(within(q1).getByRole("button", { name: /^שאלה 1/ }));
     const format = within(q1).getByRole("combobox", { name: "פורמט התשובה" });
     expect(format).toBeDisabled();
     expect(format).toHaveValue("מספר");
@@ -183,8 +269,10 @@ describe("Exams page", () => {
     await userEvent.clear(await screen.findByLabelText("משך המבחן (דקות)"));
     await userEvent.clear(screen.getByLabelText("תקרת ניקוד"));
     const q1 = screen.getByRole("region", { name: "שאלה 1" });
+    await userEvent.click(within(q1).getByRole("button", { name: /^שאלה 1/ }));
     for (const input of within(q1).getAllByLabelText("נקודות")) await userEvent.clear(input);
     const q2 = screen.getByRole("region", { name: "שאלה 2" });
+    await userEvent.click(within(q2).getByRole("button", { name: /^שאלה 2/ }));
     await userEvent.clear(within(q2).getByLabelText("על כמה סעיפים עונים"));
     expect(await screen.findByText("תקרת הניקוד צריכה להיות גדולה מאפס.")).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("NaN");

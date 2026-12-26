@@ -11,6 +11,7 @@ from kitzur_contracts.templates import ExamTemplateSpec
 from sqlalchemy import Engine
 from sqlmodel import Session, select
 
+from app import messages
 from app.ai_client import AIClient
 from app.job_payloads import ExtractTemplateInput
 from app.models.course import Course
@@ -22,7 +23,7 @@ from app.pipelines.extract_template import (
     OLDER_EXAM_MAX_CHARS,
     extract_template,
 )
-from app.pipelines.registry import Context
+from app.pipelines.registry import Context, JobError
 from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.errors import LeaseLost
 from app.queue.lease import Lease
@@ -221,6 +222,26 @@ def test_lost_lease_saves_no_template(engine: Engine) -> None:
         complete(engine, stale, done, clock)
 
     assert _template(engine, course_id) is None
+
+
+def test_past_exam_deleted_while_queued_fails_the_job(engine: Engine) -> None:
+    """With nothing left to read the job fails for good, before any AI call."""
+    clock, settings = FakeClock(), QueueSettings(lease_seconds=LEASE_SECONDS)
+    course_id = _course(engine)
+    exam_id = _exam(engine, course_id, "a", 2026)
+    lease = _claim(engine, clock, settings, course_id)
+    with Session(engine) as session:
+        session.delete(session.get_one(Material, exam_id))
+        session.commit()
+
+    def make_ai() -> AIClient:
+        """Fail the test: no AI call is expected."""
+        pytest.fail("the AI service was called")
+
+    with pytest.raises(JobError, match=messages.TEMPLATE_NEEDS_PAST_EXAM) as failed:
+        extract_template(_ctx(engine, lease, clock, settings, make_ai))
+
+    assert not failed.value.retryable
 
 
 def _worker_run(engine: Engine, stream: bytes) -> tuple[Job, list[str]]:

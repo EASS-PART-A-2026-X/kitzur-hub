@@ -1,96 +1,169 @@
 /**
  * Uploads dropped files (or other items, such as links) one at a time and keeps a result row per item.
+ * Failed items stay in memory so the user can explicitly retry one or all failed items without
+ * resending items that already succeeded.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { UPLOAD_STATUS, type UploadStatus } from "../config/constants";
 
 /** State of one file in the queue. */
-export interface UploadRow<T> {
+export interface UploadRow<T, I = unknown> {
   key: string;
   name: string;
+  /** The queued item; missing on files refused before they were queued. */
+  item?: I;
   status: UploadStatus;
   result?: T;
   error?: unknown;
+  /** True when the row failed during upload and can be retried by the user. */
+  retryable?: boolean;
 }
 
 let nextKey = 0;
 
 /**
- * Hook managing a sequential upload queue.
+ * Hook managing a sequential upload queue with explicit per-file and batch retries.
  *
  * Developer note: files are sent one by one instead of in parallel. Each
  * upload is parsed synchronously by the backend, so parallel requests would
  * only queue up on the server, and sequential order keeps the result rows in
- * the order the user dropped the files.
+ * the order the user dropped the files. Failed items remain in `itemsRef` until
+ * they succeed or the user clears the list; nothing ever retries on its own.
  *
  * @param upload Sends one item and resolves with the server's result.
  * @param nameOf The name shown on an item's row.
- * @returns The rows, a function to enqueue items, a function to record local
- *   rejections, and a function to clear finished rows.
+ * @returns The rows, enqueue, local reject, retry, retry-all-failed and clear handlers.
  */
 export function useUploadQueue<I, T>(upload: (item: I) => Promise<T>, nameOf: (item: I) => string) {
-  const [rows, setRows] = useState<UploadRow<T>[]>([]);
+  const [rows, setRows] = useState<UploadRow<T, I>[]>([]);
+  const rowsRef = useRef<UploadRow<T, I>[]>([]);
+  const itemsRef = useRef<Map<string, I>>(new Map());
+  const inFlightRef = useRef<Set<string>>(new Set());
+
+  /** Update rows state and keep rowsRef synced for sequential retry callbacks. */
+  const updateRows = useCallback((updater: (current: UploadRow<T, I>[]) => UploadRow<T, I>[]) => {
+    setRows((current) => {
+      const next = updater(current);
+      rowsRef.current = next;
+      return next;
+    });
+  }, []);
 
   /** Replace one row by key. */
-  const patch = useCallback((key: string, changes: Partial<UploadRow<T>>) => {
-    setRows((current) => current.map((row) => (row.key === key ? { ...row, ...changes } : row)));
-  }, []);
+  const patch = useCallback(
+    (key: string, changes: Partial<UploadRow<T, I>>) => {
+      updateRows((current) =>
+        current.map((row) => (row.key === key ? { ...row, ...changes } : row)),
+      );
+    },
+    [updateRows],
+  );
+
+  /** Send one queued item once; keeps it in itemsRef on error so the user can retry. */
+  const sendOne = useCallback(
+    async (key: string, item: I) => {
+      if (inFlightRef.current.has(key)) return;
+      inFlightRef.current.add(key);
+      patch(key, { status: UPLOAD_STATUS.UPLOADING, error: undefined });
+      try {
+        const result = await upload(item);
+        itemsRef.current.delete(key);
+        patch(key, { status: UPLOAD_STATUS.DONE, result, error: undefined, retryable: false });
+      } catch (error) {
+        patch(key, { status: UPLOAD_STATUS.ERROR, error, retryable: true });
+      } finally {
+        inFlightRef.current.delete(key);
+      }
+    },
+    [upload, patch],
+  );
 
   /** Queue items and upload them in order. */
   const add = useCallback(
     async (items: I[]) => {
       const queued = items.map((item) => ({ item, key: `upload-${nextKey++}` }));
-      setRows((current) => [
+      for (const { item, key } of queued) itemsRef.current.set(key, item);
+      updateRows((current) => [
         ...queued.map(({ item, key }) => ({
           key,
           name: nameOf(item),
+          item,
           status: UPLOAD_STATUS.WAITING,
         })),
         ...current,
       ]);
       for (const { item, key } of queued) {
-        patch(key, { status: UPLOAD_STATUS.UPLOADING });
-        try {
-          patch(key, { status: UPLOAD_STATUS.DONE, result: await upload(item) });
-        } catch (error) {
-          patch(key, { status: UPLOAD_STATUS.ERROR, error });
-        }
+        await sendOne(key, item);
       }
     },
-    [upload, nameOf, patch],
+    [nameOf, updateRows, sendOne],
   );
 
-  /** Show files the drop zone refused (for example too large) as failed rows. */
-  const reject = useCallback((names: string[], error: unknown) => {
-    setRows((current) => [
-      ...names.map((name) => ({
-        key: `upload-${nextKey++}`,
-        name,
-        status: UPLOAD_STATUS.ERROR,
-        error,
-      })),
-      ...current,
-    ]);
-  }, []);
+  /** Retry one failed upload row explicitly requested by the user. */
+  const retry = useCallback(
+    async (key: string) => {
+      const item = itemsRef.current.get(key);
+      if (item === undefined || inFlightRef.current.has(key)) return;
+      await sendOne(key, item);
+    },
+    [sendOne],
+  );
 
-  /** Remove rows that are no longer in progress. */
-  const clearFinished = useCallback(() => {
-    setRows((current) =>
-      current.filter(
-        (row) => row.status === UPLOAD_STATUS.WAITING || row.status === UPLOAD_STATUS.UPLOADING,
+  /** Retry every currently failed upload row sequentially without resending succeeded rows. */
+  const retryFailed = useCallback(async () => {
+    const failed = rowsRef.current
+      .filter(
+        (row) =>
+          row.status === UPLOAD_STATUS.ERROR &&
+          row.retryable &&
+          itemsRef.current.has(row.key) &&
+          !inFlightRef.current.has(row.key),
+      )
+      .map((row) => ({ key: row.key, item: itemsRef.current.get(row.key) }))
+      .filter((entry): entry is { key: string; item: I } => entry.item !== undefined);
+    if (failed.length === 0) return;
+    const keys = new Set(failed.map((entry) => entry.key));
+    updateRows((current) =>
+      current.map((row) =>
+        keys.has(row.key) ? { ...row, status: UPLOAD_STATUS.WAITING, error: undefined } : row,
       ),
     );
-  }, []);
+    for (const { key, item } of failed) {
+      await sendOne(key, item);
+    }
+  }, [updateRows, sendOne]);
 
-  return { rows, add, reject, clearFinished };
-}
+  /** Show files the drop zone refused locally (too large or unsupported) as failed rows. */
+  const reject = useCallback(
+    (names: string[], error: unknown) => {
+      updateRows((current) => [
+        ...names.map((name) => ({
+          key: `upload-${nextKey++}`,
+          name,
+          status: UPLOAD_STATUS.ERROR,
+          error,
+          retryable: false,
+        })),
+        ...current,
+      ]);
+    },
+    [updateRows],
+  );
 
-/**
- * Row name for a dropped file.
- *
- * @param file The file.
- * @returns Its name.
- */
-export function fileName(file: File): string {
-  return file.name;
+  /** Remove rows that are no longer in progress and release their held items. */
+  const clearFinished = useCallback(() => {
+    updateRows((current) => {
+      const active: UploadRow<T, I>[] = [];
+      for (const row of current) {
+        if (row.status === UPLOAD_STATUS.WAITING || row.status === UPLOAD_STATUS.UPLOADING) {
+          active.push(row);
+        } else {
+          itemsRef.current.delete(row.key);
+        }
+      }
+      return active;
+    });
+  }, [updateRows]);
+
+  return { rows, add, reject, retry, retryFailed, clearFinished };
 }

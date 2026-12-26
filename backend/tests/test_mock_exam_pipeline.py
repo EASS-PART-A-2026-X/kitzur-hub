@@ -19,17 +19,17 @@ from app.queue.errors import LeaseLost
 from app.queue.recovery import sweep_expired
 from app.queue.settings import QueueSettings
 from app.queue.transitions import complete
+from tests.answer_keys import KEY_FIELDS, field_names
+from tests.app_helpers import engine_of
 from tests.conftest import FakeClock
 from tests.fake_ai import fake, use_ai
 from tests.mock_exam_helpers import (
     COPIED_PROMPT,
-    KEY_FIELDS,
     SOLVED,
     TEMPLATE_CAP,
     TEMPLATE_TOTAL,
     ExamAI,
     drafts,
-    field_names,
     generate,
     generated,
     grounding,
@@ -38,7 +38,6 @@ from tests.mock_exam_helpers import (
     solved,
 )
 from tests.queue_helpers import job_events
-from tests.test_search import engine_of
 
 GENERATE = "/exams/generate-question"
 SOLVE = "/exams/solve-parts"
@@ -120,12 +119,14 @@ def test_full_generation_saves_four_questions_with_a_shared_table(
 def test_solver_never_sees_keys_and_gets_the_parent_table(
     client: TestClient, course_id: int
 ) -> None:
-    """The second solve gets public parts only, plus the shared parent's drawn table."""
+    """The second solve gets public parts only, plus the shared parent's stem and table."""
     lecture_id = setup_course(client, course_id)
     ai = happy_ai(lecture_id)
     generate(client, course_id, ai)
 
-    first_solve = ai.bodies(SOLVE)[0]
+    first_solve, unshared = ai.bodies(SOLVE)
+    parents = (first_solve["parent_prompt"], unshared["parent_prompt"])
+    assert parents == (drafts(lecture_id)["q1"]["prompt"], None)
     assert [s["id"] for s in first_solve["stimuli"]] == ["s1"]
     assert first_solve["target_part_ids"] == ["q2a"]
     assert not field_names(first_solve["parts"]) & KEY_FIELDS

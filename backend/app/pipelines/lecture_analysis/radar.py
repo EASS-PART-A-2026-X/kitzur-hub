@@ -13,7 +13,7 @@ from kitzur_contracts.lecture_stream import RadarCandidateWindow
 from kitzur_contracts.limits import RADAR_CANDIDATES_MAX, RADAR_WINDOW_SEGMENTS_MAX
 
 from app.models.lecture import Segment
-from app.pipelines.lecture_analysis.segments import segment_input
+from app.pipelines.lecture_analysis.segments import segment_input, spread_order
 
 # Hebrew attaches prepositions and conjunctions to the next word ("ובמבחן", "שבבחינה").
 # "מ" and "כ" are left out on purpose: "מבחינת" means "in terms of", not "exam".
@@ -108,10 +108,11 @@ def scan_radar_candidates(segments: list[Segment]) -> list[RadarCandidateWindow]
 
     Returns:
         At most ``RADAR_CANDIDATES_MAX`` windows in time order, each at most
-        ``RADAR_WINDOW_SEGMENTS_MAX`` segments long.
+        ``RADAR_WINDOW_SEGMENTS_MAX`` segments long, taken from all over the lecture.
     """
     matches = [index for index, segment in enumerate(segments) if has_exam_cue(segment.text)]
-    windows = _windows(matches, len(segments) - 1)[:RADAR_CANDIDATES_MAX]
+    found = _windows(matches, len(segments) - 1)
+    windows = sorted(spread_order(found)[:RADAR_CANDIDATES_MAX], key=lambda window: window.start)
     return [
         RadarCandidateWindow(
             matched_indices=window.matched,

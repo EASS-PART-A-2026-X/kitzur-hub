@@ -2,16 +2,19 @@
 
 from pathlib import Path
 
-from sqlalchemy import Engine, inspect, text
-from sqlmodel import SQLModel
+from sqlalchemy import Engine
 
 from app.migrate import upgrade_database
-from tests.test_migration_0008 import LECTURE_TASK_ROW
-from tests.test_migration_0009 import COURSE_ROW, LECTURE_ROW, RADAR_ROW
-from tests.test_migrations import (
-    EX1_TABLES,
+from tests.migration_helpers import (
+    LECTURE_TASK_ROW,
+    QUESTION_ROW,
+    RADAR_ROW,
+    add_rows,
+    assert_ex1_rows_kept,
+    columns_of,
+    count_of,
     current_revision,
-    engine_for,
+    ex1_engine,
     head_revision,
     migrate_to,
 )
@@ -20,62 +23,38 @@ SUMMARY_ROW = (
     "INSERT INTO lecture_summary (id, lecture_id, overview, sections, glossary, updated_at)"
     " VALUES (1, 1, 'old', '[]', '[]', '2026-12-18 10:00:00')"
 )
-QUESTION_ROW = "INSERT INTO question (id, course_id, lecture_id, prompt) VALUES (1, 1, 1, 'Q')"
 STUDY_COLUMNS = {"admin", "class_qa", "lecturer_notes", "self_check"}
-KEPT_TABLES = ("radar_hit", "question", "task")
+# Rows each table holds at 0009 and must still hold after it: one added here, plus the EX1 task.
+KEPT_ROWS = {"radar_hit": 1, "question": 1, "task": 2}
 
 
 def _fill_at_0009(engine: Engine) -> None:
-    """Migrate an EX1-era database to 0009 and add a summary, a radar hit, a card and a task."""
-    early = [SQLModel.metadata.tables[name] for name in EX1_TABLES]
-    SQLModel.metadata.create_all(engine, tables=early)
+    """Migrate an EX1 database to 0009 and add a summary, a radar hit, a card and a task."""
     migrate_to(engine, "0009")
-    with engine.begin() as conn:
-        for row in (
-            COURSE_ROW,
-            LECTURE_ROW,
-            SUMMARY_ROW,
-            RADAR_ROW,
-            QUESTION_ROW,
-            LECTURE_TASK_ROW,
-        ):
-            conn.execute(text(row))
-
-
-def _count(engine: Engine, table: str) -> int:
-    """Count the rows of one table."""
-    with engine.connect() as conn:
-        return conn.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar_one()
-
-
-def _summary_columns(engine: Engine) -> set[str]:
-    """Return the column names ``lecture_summary`` has now."""
-    return {c["name"] for c in inspect(engine).get_columns("lecture_summary")}
+    add_rows(engine, SUMMARY_ROW, RADAR_ROW, QUESTION_ROW, LECTURE_TASK_ROW)
 
 
 def test_0010_drops_summaries_keeps_radar_cards_and_tasks(tmp_path: Path) -> None:
     """Summaries are deleted, other analysis rows stay, the study columns appear and go back."""
-    with engine_for(f"sqlite:///{tmp_path / 'at_0009.db'}") as engine:
+    with ex1_engine(tmp_path) as engine:
         _fill_at_0009(engine)
         upgrade_database(engine)
         assert current_revision(engine) == head_revision()
-        assert _count(engine, "lecture_summary") == 0
-        assert [_count(engine, table) for table in KEPT_TABLES] == [1, 1, 1]
-        assert _summary_columns(engine) >= STUDY_COLUMNS
+        assert count_of(engine, "lecture_summary") == 0
+        assert {table: count_of(engine, table) for table in KEPT_ROWS} == KEPT_ROWS
+        assert_ex1_rows_kept(engine)
+        assert columns_of(engine, "lecture_summary") >= STUDY_COLUMNS
 
         migrate_to(engine, "0009", down=True)
-        assert not STUDY_COLUMNS & _summary_columns(engine)
+        assert not STUDY_COLUMNS & columns_of(engine, "lecture_summary")
 
 
 def test_0010_keeps_summaries_when_the_study_columns_exist(tmp_path: Path) -> None:
     """A table that already has every study column holds study summaries; none is deleted."""
-    with engine_for(f"sqlite:///{tmp_path / 'has_study.db'}") as engine:
+    with ex1_engine(tmp_path) as engine:
         _fill_at_0009(engine)
-        with engine.begin() as conn:
-            for name in sorted(STUDY_COLUMNS):
-                conn.execute(
-                    text(f"ALTER TABLE lecture_summary ADD COLUMN {name} JSON DEFAULT '[]'")
-                )
+        for name in sorted(STUDY_COLUMNS):
+            add_rows(engine, f"ALTER TABLE lecture_summary ADD COLUMN {name} JSON DEFAULT '[]'")
         upgrade_database(engine)
         assert current_revision(engine) == head_revision()
-        assert _count(engine, "lecture_summary") == 1
+        assert count_of(engine, "lecture_summary") == 1

@@ -128,3 +128,19 @@ test("an unanalyzed lecture defaults to summary CTA and is analyzed live", async
   await page.keyboard.press("Escape");
   await expectNoOverflow(page);
 });
+
+test("on a phone the lecture timeline bar stays within its track with proportional topics", async ({
+  page,
+}) => {
+  await openAlgorithmsLecture(page, /שיעור 1: תכנות דינמי/);
+  await page.setViewportSize(PHONE);
+  const track = page.getByRole("region", { name: "ציר הזמן של ההרצאה" }).locator(".kh-lbar-track");
+  const topics = track.locator(".kh-lbar-topic");
+  await expect(topics.first()).toBeVisible();
+  const trackBox = await track.boundingBox();
+  const lastTopicBox = await topics.last().boundingBox();
+  if (!trackBox || !lastTopicBox) throw new Error("timeline boxes missing");
+  // Allow 1px for sub-pixel rounding at fractional percentage widths.
+  expect(lastTopicBox.x + lastTopicBox.width).toBeLessThanOrEqual(trackBox.x + trackBox.width + 1);
+  expect(lastTopicBox.height).toBeGreaterThanOrEqual(44);
+});

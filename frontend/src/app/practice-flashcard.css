@@ -10,7 +10,7 @@
   padding: var(--kh-space-24);
   background: var(--kh-surface);
   border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-flashcard-radius);
+  border-radius: var(--kh-radius);
 }
 
 .kh-flashcard-meta {
@@ -47,9 +47,9 @@
   background: var(--kh-ground);
   color: var(--kh-text);
   border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-flashcard-option-radius);
+  border-radius: var(--kh-radius);
   font-family: var(--kh-font-ui);
-  font-size: var(--kh-font-15);
+  font-size: var(--kh-font-16);
   line-height: 1.45;
   text-align: start;
   cursor: pointer;
@@ -79,8 +79,8 @@
 }
 
 .kh-fc-option[data-state="correct"] {
-  border-color: var(--kh-accent);
-  background: var(--kh-accent-soft);
+  border-color: var(--kh-ok);
+  background: var(--kh-ok-soft);
 }
 
 .kh-fc-option[data-state="wrong"] {
@@ -97,15 +97,19 @@
   border-radius: 50%;
   background: var(--kh-raised);
   color: var(--kh-muted);
-  font-size: var(--kh-font-13);
+  font-size: var(--kh-font-14);
   font-weight: 600;
   flex-shrink: 0;
 }
 
-.kh-fc-option[data-state="picked"] .kh-fc-badge,
-.kh-fc-option[data-state="correct"] .kh-fc-badge {
+.kh-fc-option[data-state="picked"] .kh-fc-badge {
   background: var(--kh-accent);
   color: var(--kh-ground);
+}
+
+.kh-fc-option[data-state="correct"] .kh-fc-badge {
+  background: var(--kh-ok);
+  color: var(--kh-on-accent);
 }
 
 .kh-fc-option[data-state="wrong"] .kh-fc-badge {
@@ -117,24 +121,19 @@
   min-inline-size: 0;
 }
 
-.kh-flashcard-actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
 .kh-flashcard-feedback {
   display: flex;
   flex-direction: column;
   gap: var(--kh-space-12);
   padding: var(--kh-space-16);
-  border-radius: var(--kh-flashcard-option-radius);
+  border-radius: var(--kh-radius);
   background: var(--kh-ground);
   border: var(--kh-border-1) solid var(--kh-line);
 }
 
 .kh-flashcard-feedback[data-correct="true"] {
-  background: var(--kh-accent-soft);
-  border-color: var(--kh-scope-line);
+  background: var(--kh-ok-soft);
+  border-color: var(--kh-ok);
 }
 
 .kh-flashcard-feedback[data-correct="false"] {
@@ -149,7 +148,7 @@
 }
 
 .kh-flashcard-feedback[data-correct="true"] .kh-fc-verdict {
-  color: var(--kh-accent);
+  color: var(--kh-ok);
 }
 
 .kh-flashcard-feedback[data-correct="false"] .kh-fc-verdict {
@@ -164,4 +163,10 @@
 .kh-fc-explanation {
   color: var(--kh-text);
   line-height: 1.6;
+}
+
+@media (max-width: 37.5em) {
+  .kh-fc-option {
+    min-block-size: var(--kh-space-48);
+  }
 }

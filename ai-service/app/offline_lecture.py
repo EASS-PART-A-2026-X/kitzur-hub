@@ -21,16 +21,13 @@ from kitzur_contracts.lecture_stream import (
     RadarClassifyRequest,
     TranscriptSegmentInput,
 )
-from kitzur_contracts.limits import (
-    LECTURE_CARDS_MIN,
-    RADAR_HITS_MAX,
-    TOPIC_MAX,
-)
+from kitzur_contracts.limits import QUOTE_MAX, RADAR_HITS_MAX, TOPIC_MAX
 from kitzur_contracts.questions import AnswerType, PartSpec
 from kitzur_contracts.quotes import clip_quote
 from pydantic_ai.messages import ModelMessage
 
 from app import lecture_prompts, messages
+from app.offline_quotes import cue_quote, spoken_sentences
 from app.offline_tasks import offline_tasks
 
 RADAR_REQUEST: ContextVar[RadarClassifyRequest | None] = ContextVar("radar_request", default=None)
@@ -64,9 +61,12 @@ def offline_radar(request: RadarClassifyRequest) -> RadarClassifyDraft:
             segment = segments.get(index)
             if segment is None or index in hits:
                 continue
-            cue = next((c for c in lecture_prompts.OFFLINE_RADAR_CUES if c in segment.text), None)
-            if cue is None:
+            sentences = spoken_sentences(segment.text)
+            cues = ((c, s) for c in lecture_prompts.OFFLINE_RADAR_CUES for s in sentences if c in s)
+            found = next(cues, None)
+            if found is None:
                 continue
+            cue, sentence = found
             kind = lecture_prompts.OFFLINE_RADAR_CUES[cue]
             if segment.speaker == SpeakerRole.STUDENT:
                 kind = RadarSignalKind.STUDENT_QA
@@ -75,28 +75,22 @@ def offline_radar(request: RadarClassifyRequest) -> RadarClassifyDraft:
                 topic=_topic(request.lecture_title),
                 signal_kind=kind,
                 reason=lecture_prompts.OFFLINE_RADAR_REASON.format(cue=cue),
-                quote=segment_quote(segment),
+                quote=cue_quote(sentence, cue, QUOTE_MAX),
             )
     return RadarClassifyDraft(hits=list(hits.values())[:RADAR_HITS_MAX])
 
 
 def _card_sources(request: PracticeCardsRequest) -> list[TranscriptSegmentInput]:
-    """Pick the card segments: radar hits first, then section starts, then the transcript.
+    """Pick the card segments in lecture order: one per distinct quote, at most the count.
 
     Developer note: small talk is skipped. A lecture that is all small talk still gets cards
-    on it, so the quality gate rejects them as it would a live model's. Segments repeat in turn
-    when the request asks for more cards than the lecture has segments.
+    on it, so the quality gate rejects them as it would a live model's.
     """
     content = [s for s in request.segments if not is_small_talk(s.text)]
-    by_index = {s.segment_index: s for s in content or request.segments}
-    preferred = [
-        *(hit.segment_index for hit in request.radar_hits),
-        *(section.segment_index for section in request.sections),
-        *by_index,
-    ]
-    unique = [by_index[i] for i in dict.fromkeys(preferred) if i in by_index]
-    count = request.count or LECTURE_CARDS_MIN
-    return [unique[n % len(unique)] for n in range(count)]
+    by_quote: dict[str, TranscriptSegmentInput] = {}
+    for segment in content or request.segments:
+        by_quote.setdefault(segment_quote(segment), segment)
+    return list(by_quote.values())[: request.count]
 
 
 def _choice_part(segment: TranscriptSegmentInput, quotes: list[str], number: int) -> PartSpec:
@@ -108,10 +102,12 @@ def _choice_part(segment: TranscriptSegmentInput, quotes: list[str], number: int
         number: The card's position, which rotates where the correct option sits.
 
     Returns:
-        A choice part whose options are all real quotes of the lecture.
+        A choice part whose wrong options are other quotes of the lecture, then canned ones when
+        the lecture is too short to fill them.
     """
     quote = segment_quote(segment)
-    distractors = [q for q in quotes if q != quote][: lecture_prompts.FLASHCARD_OPTIONS - 1]
+    candidates = [*quotes, *lecture_prompts.OFFLINE_FALLBACK_DISTRACTORS]
+    distractors = [q for q in candidates if q != quote][: lecture_prompts.FLASHCARD_OPTIONS - 1]
     correct = number % (len(distractors) + 1)
     options = [*distractors[:correct], quote, *distractors[correct:]]
     return PartSpec(
@@ -126,7 +122,7 @@ def _choice_part(segment: TranscriptSegmentInput, quotes: list[str], number: int
 
 
 def offline_cards(request: PracticeCardsRequest) -> PracticeCardsDraft:
-    """Write the requested count (default ``LECTURE_CARDS_MIN``) of choice flashcards.
+    """Write choice flashcards: the requested count, or fewer for a short lecture.
 
     Args:
         request: The cards request.
@@ -135,13 +131,15 @@ def offline_cards(request: PracticeCardsRequest) -> PracticeCardsDraft:
         Grounded choice cards on real segments of the request, each asking which real quote
         was said at its segment's time.
     """
-    hit_topics = {hit.segment_index: hit.topic for hit in request.radar_hits}
     ordered = sorted(request.segments, key=lambda s: is_small_talk(s.text))
     quotes = list(dict.fromkeys(segment_quote(s) for s in ordered))
     cards = [
         PracticeCardDraft(
-            prompt=lecture_prompts.OFFLINE_CHOICE_PROMPT.format(timestamp=segment.timestamp),
-            topic=hit_topics.get(segment.segment_index, _topic(request.lecture_title)),
+            # Plain text imports put every segment at time 0, so the number tells them apart.
+            prompt=lecture_prompts.OFFLINE_CHOICE_PROMPT.format(
+                timestamp=segment.timestamp, number=segment.segment_index + 1
+            ),
+            topic=_topic(request.lecture_title),
             segment_index=segment.segment_index,
             quote=segment_quote(segment),
             part=_choice_part(segment, quotes, number),

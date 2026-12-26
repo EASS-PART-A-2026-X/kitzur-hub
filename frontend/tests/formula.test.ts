@@ -22,6 +22,8 @@ describe("splitFormulas", () => {
     ["נניח ש-d(s, u) ≤ d(s, v). מכאן", ["d(s, u) ≤ d(s, v)"]],
     ["ו-A-C היא הקלה (X >= 4 > 1), ולכן", ["(X >= 4 > 1)"]],
     ["התשובה היא -5 בלבד", ["-5"]],
+    ["הסדרה 1 → 2 → 3 עולה", ["1 → 2 → 3"]],
+    ["אם A ⇒ B → אז", ["A ⇒ B"]],
     ['מה עושה extra="forbid" במודל?', ['extra="forbid"']],
     ["מה קורה בבקשה GET /courses?limit=101?", ["GET /courses?limit=101"]],
   ])("finds the formulas of %s", (text, expected) => {
@@ -31,6 +33,7 @@ describe("splitFormulas", () => {
   it.each([
     "אלגוריתם BFS (Breadth First Search) סורק",
     "פריטים 1, 2 ו-3",
+    "קובץ → שמירה",
     "הערך = הסכום",
     "ל-5 סטודנטים",
     "עמודים 8-10",

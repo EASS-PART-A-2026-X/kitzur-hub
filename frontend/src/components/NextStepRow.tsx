@@ -7,7 +7,14 @@ import type { TFunction } from "i18next";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import type { Course, ExamTemplateState, Lecture, Task } from "../api/types";
+import type {
+  Course,
+  CourseRadar,
+  ExamTemplateState,
+  Lecture,
+  MockExamSummary,
+  Task,
+} from "../api/types";
 import { NEXT_STEP_KIND, ROUTES } from "../config/constants";
 import { useOpenedLectures } from "../hooks/useLocalMemory";
 import { daysUntil, formatNumericDate } from "../lib/dates";
@@ -25,20 +32,36 @@ interface NextStepRowProps {
   lectures: Lecture[];
   /** The course's exam template state; undefined while loading or after an error. */
   examState?: ExamTemplateState;
+  /** The course's exam radar; undefined while loading or after an error. */
+  radar?: CourseRadar;
+  /** The course's mock exams; undefined while loading or after an error. */
+  mockExams?: MockExamSummary[];
 }
 
 /**
  * The one next step: a title, a line of facts and the page's only primary button.
  *
- * @param props The course with its tasks, lectures and exam template state.
+ * @param props The course with its tasks, lectures and exam prep context.
  * @returns The next-step section.
  */
-export function NextStepRow({ course, tasks, lectures, examState }: NextStepRowProps) {
+export function NextStepRow({
+  course,
+  tasks,
+  lectures,
+  examState,
+  radar,
+  mockExams,
+}: NextStepRowProps) {
   const { t } = useTranslation();
   const { opened } = useOpenedLectures();
   const headingId = useId();
   const [adding, add] = useDisclosure(false);
-  const step = pickNextStep(tasks, lectures, opened, new Date(), examState);
+  const step = pickNextStep(tasks, lectures, opened, new Date(), {
+    examDate: course.exam_date,
+    examState,
+    radar,
+    mockExams,
+  });
   const { title, facts, action, href } = describeStep(step, course.id, t);
 
   return (
@@ -98,7 +121,7 @@ function describeStep(
       facts: (
         <>
           <span>{t(`tasks.kinds.${task.kind}`)}</span>
-          <span className={days < 0 ? "kh-overdue" : undefined}>
+          <span>
             <span className="kh-num">{formatNumericDate(due)}</span> {relativeDays(t, days)}
           </span>
           {task.weight_pct != null && (
@@ -113,11 +136,14 @@ function describeStep(
     };
   }
   if (step.kind === NEXT_STEP_KIND.LECTURE) {
-    const { lecture } = step;
+    const { lecture, examHintCount } = step;
     return {
       title: lecture.title,
       facts: (
         <>
+          {examHintCount != null && examHintCount > 0 && (
+            <span className="kh-on-exam">{t("desk.examHints", { count: examHintCount })}</span>
+          )}
           {lecture.held_on ? (
             <span>
               <span className="kh-num">{formatNumericDate(lecture.held_on, true)}</span>
@@ -161,7 +187,7 @@ function describeStep(
   }
   return {
     title: t("desk.practiceTitle"),
-    facts: <span>{t("desk.practiceFacts")}</span>,
+    facts: <span>{t(step.examWeek ? "desk.practiceExamWeekFacts" : "desk.practiceFacts")}</span>,
     action: t("desk.practice"),
     href: ROUTES.section(courseId, "practice"),
   };

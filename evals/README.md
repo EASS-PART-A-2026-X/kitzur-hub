@@ -8,8 +8,8 @@ course's committed lectures, past exams and template, so a case never depends on
 |---|---|
 | `ask` | support accuracy, citation validity (quotes re-checked against the stored segment), clean refusals, retrieval hit rate, Hebrew output |
 | `template` | question count, points and cap, choose k, shared stimuli, answer types, solver kinds, against a golden template |
-| `mock_exam` | completion, structure, solver-verified keys, grounding, no copying of past exams, Hebrew stems |
-| `radar` | planted exam hints found (a hit one segment away counts, for student Q&A), decoys such as idioms and logistics ignored, quotes re-checked against the stored segment, Hebrew topic and reason |
+| `mock_exam` | completion, structure, solver keys solved again from the saved stimulus by the evals' own code (`exam_keys.py`), grounding, wording not copied from a past exam (`originality.py`), Hebrew stems |
+| `radar` | planted exam hints found (each hit pairs with one hint; one segment away counts, for student Q&A), decoys such as idioms and logistics ignored, quotes re-checked against the stored segment, Hebrew topic and reason |
 
 ## Run
 
@@ -24,7 +24,14 @@ scripts/run_evals.sh --json               # the whole report, every case's score
 Offline mode replays `evals/recordings/<suite>/<case_id>.json` through the pipelines. A recording
 holds every AI service call of a case in order (`/embeddings`, `/rerank`, `/answer/*`,
 `/templates/extract`, `/exams/*`, `/lecture/*`): method, path, request hash, status, content type
-and body. A call the pipeline makes that the recording does not expect fails the case loudly; record again.
+and body.
+
+A call to an endpoint with no unused recorded reply, or a recorded reply left unused, fails the
+case: record again. A call whose request body changed (a new prompt, other excerpts) does not
+fail: it gets the next recorded reply of its endpoint, and the report counts it under "Replay
+drift", in total and per recording (`--json` lists every recording). Scores of drifted calls judge
+replies to the old request, so record again before trusting them; that needs a paid live run.
+The committed recordings already drift: some calls of `ask`, `mock_exam` and every `radar` case.
 
 Each course is seeded once per run into a template database, and the ask and mock exam suites
 embed its lecture chunks once, through `evals/recordings/embeddings/<course>.json.gz` (gzipped:
@@ -51,8 +58,8 @@ The committed recordings come from live OpenRouter runs on 2026-12-16 (`meta/mus
 `ask`, `template` and `mock_exam`, with `baai/bge-m3` embeddings and `typesafe/jev-1.14` reranker)
 over the synthetic and anonymized datasets. See
 [docs/benchmarks/2026-12-16-openrouter-model-eval.md](../docs/benchmarks/2026-12-16-openrouter-model-eval.md)
-for the 7-model comparison that led to this choice. Offline replay reproduces those exact scores
-with no API key and no network calls.
+for the 7-model comparison that led to this choice. Offline replay scores those
+recorded replies again with no API key and no network calls.
 
 ## Add a course
 
@@ -68,7 +75,7 @@ with no API key and no network calls.
 
 ## Recorded results (2026-12-16)
 
-Retrieval used `baai/bge-m3` embeddings and `typesafe/jev-1.14` reranking. All four suites (`ask`, `template`, `mock_exam` and `radar`) were recorded live on a single model, `meta/muse-ember-1.1`, chosen after the 7-model OpenRouter benchmark in [docs/benchmarks/2026-12-16-openrouter-model-eval.md](../docs/benchmarks/2026-12-16-openrouter-model-eval.md) (replacing the earlier `z-ai/glm-5.3-flash` + `deepseek/deepseek-v4.1-flash-1214` split: faster across every suite, lower cost and zero foreign-script leaks). Offline replay reproduces every score below in about 1 s.
+Retrieval used `baai/bge-m3` embeddings and `typesafe/jev-1.14` reranking. All four suites (`ask`, `template`, `mock_exam` and `radar`) were recorded live on a single model, `meta/muse-ember-1.1`, chosen after the 7-model OpenRouter benchmark in [docs/benchmarks/2026-12-16-openrouter-model-eval.md](../docs/benchmarks/2026-12-16-openrouter-model-eval.md) (replacing the earlier `z-ai/glm-5.3-flash` + `deepseek/deepseek-v4.1-flash-1214` split: faster across every suite, lower cost and zero foreign-script leaks). Offline replay gives the scores below in about 1 s. The `mock_exam` key and copy checks and the radar pairing became stricter on 2026-12-24; replaying the same recordings gave the same scores.
 
 | Suite | Model | Cases | Metric | Score | Threshold | Result | Live elapsed |
 | --- | --- | --- | --- | --- | --- | --- | --- |

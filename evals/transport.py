@@ -39,8 +39,10 @@ class CaseTransport(httpx.BaseTransport):
     """A transport used for one recording; ``finish`` runs once its calls are over."""
 
     def __init__(self) -> None:
-        """Start with no requests seen."""
+        """Start with no requests seen and no recorded reply used."""
         self.sent: list[httpx.Request] = []
+        self.replayed_calls = 0
+        self.drifted_calls = 0
 
     def finish(self, *, completed: bool) -> None:
         """Check or save what was done once it is over; the subclass decides which.

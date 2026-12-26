@@ -198,7 +198,7 @@ async def lecture_cards(body: PracticeCardsRequest) -> StreamingResponse:
     """Stream grounded multiple-choice flashcards written from a lecture.
 
     Args:
-        body: The course, the lecture title, its section gists, segments and radar hits.
+        body: The course, the lecture title, its segments and how many cards to write.
 
     Returns:
         An NDJSON stream of ``kitzur_contracts.lecture_stream.PracticeCardsStreamEvent`` lines.

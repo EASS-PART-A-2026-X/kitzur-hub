@@ -10,14 +10,11 @@ from typing import Annotated, Literal
 from kitzur_contracts.enums import AnswerMode
 from pydantic import Field
 
+from app.events_base import EventDataBase, JobEventType
 from app.events_lecture import (
-    CardsWritten,
     ChunkStarted,
     ChunkSummarized,
-    EventDataBase,
-    JobEventType,
     LectureAnalyzed,
-    PracticeGenerated,
     RadarClassified,
     RadarScanned,
     SummaryPlanBuilt,
@@ -218,6 +215,21 @@ class MockExamSaved(EventDataBase):
     questions_saved: int = Field(ge=1)
     questions_total: int = Field(ge=1)
     warnings: int = Field(ge=0)
+
+
+class CardsWritten(EventDataBase):
+    """``cards`` grounded practice cards were written."""
+
+    type: Literal[JobEventType.CARDS_WRITTEN] = JobEventType.CARDS_WRITTEN
+    cards: int = Field(ge=1)
+
+
+class PracticeGenerated(EventDataBase):
+    """``cards_saved`` practice questions made on demand were saved for the lecture."""
+
+    type: Literal[JobEventType.PRACTICE_GENERATED] = JobEventType.PRACTICE_GENERATED
+    lecture_id: int = Field(ge=1)
+    cards_saved: int = Field(ge=1)
 
 
 class JobFailed(EventDataBase):

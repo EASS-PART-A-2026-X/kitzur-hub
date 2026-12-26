@@ -26,6 +26,7 @@ from kitzur_contracts.limits import (
     PART_LABEL_MAX,
     PART_POINTS_MAX,
     PART_PROMPT_MAX,
+    ROW_ID_MAX,
     RUBRIC_ITEMS_MAX,
     RUBRIC_TEXT_MAX,
     SEGMENT_TIME_MAX,
@@ -58,7 +59,7 @@ class PartGrounding(BaseModel):
 
     model_config = FORBID
 
-    lecture_id: int | None = Field(default=None, ge=1)
+    lecture_id: int | None = Field(default=None, ge=1, le=ROW_ID_MAX)
     segment_index: int | None = Field(default=None, ge=0)
     timestamp: str | None = Field(default=None, min_length=1, max_length=SEGMENT_TIME_MAX)
     quote: str | None = Field(default=None, min_length=1, max_length=GROUNDING_QUOTE_MAX)

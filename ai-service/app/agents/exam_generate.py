@@ -13,9 +13,10 @@ from kitzur_contracts.templates import (
     TemplateQuestion,
     template_leaf_parts,
 )
-from pydantic_ai import Agent, ModelRetry, PromptedOutput, RunContext
+from pydantic_ai import Agent, PromptedOutput, RunContext
 
 from app import exam_prompts
+from app.agents.retry import rejected
 from app.exam_shapes import part_shape, shapes_match
 from app.mode import ModelPlan
 from app.offline_exam_drafts import offline_generate_args
@@ -136,7 +137,5 @@ def follows_template(
     """
     issues = template_issues(ctx.deps.template_question, output)
     if issues:
-        reason = exam_prompts.RETRY_REASON_SEPARATOR.join(issues)
-        ctx.deps.on_retry(reason)
-        raise ModelRetry(reason)
+        raise rejected(ctx.deps.on_retry, *issues)
     return output

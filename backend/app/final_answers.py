@@ -20,8 +20,20 @@ from kitzur_contracts.final_keys import (
 )
 
 from app import messages
-from app.final_text import DASH, clean, clean_key, without_full_stop
+from app.final_text import (
+    DASH,
+    FULL_STOP,
+    clean,
+    clean_key,
+    edge_signs,
+    joins_names,
+    normalize_edge,
+    plain_comparisons,
+    plain_number,
+    without_full_stop,
+)
 from app.grading_errors import GradingError, GradingErrorCode
+from app.solvers.validation import exact
 
 # Separators between sequence items and between edges: commas, semicolons and whitespace.
 ITEM_SEPARATORS = re.compile(r"[,;\s]+")
@@ -45,6 +57,9 @@ SPACED_DASH = re.compile(r"(?<=\w)\s*-\s+(?=\w)")
 STRAY = re.compile(
     r"[\[\](){}|\u2190\u21d0]|^[-<>=/.:]+$|-$|^-(?![\d.\u221e])",
 )
+# A label's colon ("order:"), or a full stop that is not a decimal point ("A."). Apart from STRAY,
+# so a key item holding one of these does not excuse a stray dash.
+LABEL_OR_STOP = re.compile(r":|\.$|(?<!\d)\.(?!\d)")
 OPEN_PAIR = "("
 PAIR_SIZE = 2
 # A plain decimal or scientific number. Stricter than float(), which also reads "1_000".
@@ -67,29 +82,23 @@ def _same(given: Sequence[str] | Sequence[tuple[str, str]], key: Sequence, order
     return list(given) == list(key) if ordered else Counter(given) == Counter(key)
 
 
-def _exact(value: float) -> Fraction:
-    """Return the decimal a float is written as, so 0.4 - 0.3 is exactly 0.1.
-
-    Developer note: built from the float and not from the typed text, because the fraction of
-    a text such as ``1e-999999999`` would fill the memory.
-    """
-    return Fraction(str(value))
-
-
 def _number_tolerance(key: NumberFinalKey) -> Fraction:
     """Return the key's tolerance, or a rounding margin for a long decimal with none.
 
     Developer note: nobody can type 7/3 in full, so with zero tolerance such a key had no right
     answer. A key of up to ``EXACT_DECIMALS`` decimals can be typed and stays exact.
     """
-    value = _exact(key.value)
+    value = exact(key.value)
     if key.tolerance or (value * 10**EXACT_DECIMALS).is_integer():
-        return _exact(key.tolerance)
+        return exact(key.tolerance)
     return min(ROUNDING_MARGIN, abs(value) * ROUNDING_SHARE)
 
 
 def match_number(part_id: str, text: str, key: NumberFinalKey) -> bool:
     """A number matches when it is within the key's tolerance, edge included.
+
+    Developer note: the exact value is built from the float and not from the typed text, because
+    the fraction of a text such as ``1e-999999999`` would fill the memory.
 
     Raises:
         GradingError: The text is not a finite number.
@@ -102,7 +111,7 @@ def match_number(part_id: str, text: str, key: NumberFinalKey) -> bool:
             part_id,
             messages.NUMBER_INVALID.format(part_id=part_id, value=text),
         )
-    return abs(_exact(value) - _exact(key.value)) <= _number_tolerance(key)
+    return abs(exact(value) - exact(key.value)) <= _number_tolerance(key)
 
 
 def split_items(text: str) -> list[str]:
@@ -128,13 +137,16 @@ def _unclear(items: list[str], expected: list[str]) -> bool:
     Developer note: only the shape is compared, never the value, so a readable wrong answer is
     still graded wrong. A sign that some key item also holds is part of an item, not a typo.
     One item longer than every key item is several typed together (``ABCD``); a shorter one is
-    a readable, incomplete answer.
+    a readable, incomplete answer. In a longer list that is too short, an item made of key items
+    (``AB, C``) is joined too.
     """
     if len(items) == 1 < len(expected) and len(items[0]) > max(map(len, expected)):
         return True
+    if len(items) < len(expected) and any(joins_names(item, expected) for item in items):
+        return True
     return any(
         any(looks_wrong(item) for item in items) and not any(looks_wrong(item) for item in expected)
-        for looks_wrong in (_joins, STRAY.search)
+        for looks_wrong in (_joins, STRAY.search, LABEL_OR_STOP.search)
     )
 
 
@@ -168,8 +180,8 @@ def match_sequence(part_id: str, text: str, key: SequenceFinalKey) -> bool:
             part_id,
             messages.SEQUENCE_UNCLEAR.format(part_id=part_id, value=text),
         )
-    given = [_fold(item, key.case_sensitive) for item in items]
-    wanted = [_fold(item, key.case_sensitive) for item in expected]
+    given = [_fold(plain_number(item), key.case_sensitive) for item in items]
+    wanted = [_fold(plain_number(item), key.case_sensitive) for item in expected]
     return _same(given, wanted, key.ordered)
 
 
@@ -216,51 +228,45 @@ def parse_edges(part_id: str, text: str) -> list[tuple[str, str]]:
     return edges
 
 
-def normalize_edge(edge: tuple[str, str], directed: bool) -> tuple[str, str]:
-    """Case-fold an edge's ends and, for an undirected edge, sort them.
-
-    Developer note: node names are compared case-insensitively because graph keys use letters
-    and a student typing ``a-b`` for ``A-B`` means the same edge.
-
-    Args:
-        edge: The two ends.
-        directed: Whether ``(u, v)`` and ``(v, u)`` differ.
-
-    Returns:
-        The comparable edge.
-    """
-    source, target = (end.casefold() for end in edge)
-    return (source, target) if directed else (min(source, target), max(source, target))
-
-
 def match_edge_list(part_id: str, text: str, key: EdgeListFinalKey) -> bool:
     """An edge list matches edge for edge (or as a set of edges when the key is unordered).
+
+    Developer note: a sign that no node of the key holds is a typo or a note stuck to a node
+    (``[A``, ``B)``, ``A<``, ``B:5``), so it is an error to fix. An unknown letter is not: that
+    is a readable wrong answer.
 
     Raises:
         GradingError: The text is not an edge list.
     """
-    text = without_full_stop(text, [end for edge in key.edges for end in edge])
-    given = [normalize_edge(edge, key.directed) for edge in parse_edges(part_id, text)]
+    typed = without_full_stop(text, [end for edge in key.edges for end in edge])
+    given = [normalize_edge(edge, key.directed) for edge in parse_edges(part_id, typed)]
     expected = [normalize_edge(edge, key.directed) for edge in key.edges]
+    if edge_signs(given) - edge_signs(expected):
+        raise _edge_error(part_id, text)
     return _same(given, expected, key.ordered)
 
 
 def match_exact_string(part_id: str, text: str, key: ExactStringFinalKey) -> bool:
-    """A string matches after the key's whitespace and case rules are applied."""
+    """A string matches after the key's whitespace and case rules are applied.
+
+    A full stop that closes only the typed text is dropped.
+    """
 
     def normal(value: str) -> str:
         """Apply the key's rules to one side."""
-        spaced = "".join(value.split()) if key.ignore_whitespace else value.strip()
+        plain = plain_comparisons(value)
+        spaced = "".join(plain.split()) if key.ignore_whitespace else plain.strip()
         return _fold(spaced, key.case_sensitive)
 
-    return normal(text) == normal(key.value)
+    given, wanted = normal(text), normal(key.value)
+    return wanted in (given, given.removesuffix(FULL_STOP))
 
 
 def match_final(part_id: str, text: str, key: FinalKey) -> bool:
     """Compare a typed answer with a key of any final format.
 
-    Both sides are cleaned first: invisible marks cannot be seen or fixed, and dashes that look
-    alike count as one.
+    Both sides are cleaned first: invisible marks cannot be seen or fixed, and dashes, quotes
+    and powers that look alike count as one.
 
     Args:
         part_id: Part being graded, for error messages.

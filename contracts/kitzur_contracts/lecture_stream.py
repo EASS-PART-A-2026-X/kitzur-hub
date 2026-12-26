@@ -11,11 +11,9 @@ from kitzur_contracts.lecture_analysis import (
     LectureTasksDraft,
     PracticeCardsDraft,
     RadarClassifyDraft,
-    RadarHitDraft,
 )
 from kitzur_contracts.lecture_summary import (
     AdminItem,
-    CardSummarySection,
     ChunkSectionsDraft,
     NoteItem,
     SummaryOverviewDraft,
@@ -29,14 +27,12 @@ from kitzur_contracts.limits import (
     LECTURE_TITLE_MAX,
     PRACTICE_GENERATE_MAX,
     RADAR_CANDIDATES_MAX,
-    RADAR_HITS_MAX,
     RADAR_WINDOW_SEGMENTS_MAX,
     SEGMENT_TEXT_MAX,
     SEGMENT_TIME_MAX,
     SUMMARY_CHUNK_MAX,
     SUMMARY_SECTIONS_MAX,
 )
-from kitzur_contracts.questions import AnswerType
 from kitzur_contracts.stimuli import FORBID
 
 SegmentIndex = Annotated[int, Field(ge=0)]
@@ -151,21 +147,16 @@ SummaryOverviewStreamEvent = Annotated[
 
 
 class PracticeCardsRequest(BaseModel):
-    """Section gists, excerpts and radar hits used to write grounded practice cards."""
+    """Lecture segments and how many grounded multiple-choice cards to write from them."""
 
     model_config = FORBID
 
     course_name: str = Field(min_length=1, max_length=COURSE_NAME_MAX)
     lecture_title: str = Field(min_length=1, max_length=LECTURE_TITLE_MAX)
-    sections: list[CardSummarySection] = Field(
-        default_factory=list, max_length=SUMMARY_SECTIONS_MAX
-    )
     segments: list[TranscriptSegmentInput] = Field(
         min_length=1, max_length=LECTURE_CHUNK_SEGMENTS_MAX
     )
-    radar_hits: list[RadarHitDraft] = Field(default_factory=list, max_length=RADAR_HITS_MAX)
-    count: int | None = Field(default=None, ge=1, le=PRACTICE_GENERATE_MAX)
-    answer_types: list[AnswerType] = Field(default_factory=lambda: [AnswerType.CHOICE])
+    count: int = Field(ge=1, le=PRACTICE_GENERATE_MAX)
 
 
 class PracticeCardsResult(BaseModel):

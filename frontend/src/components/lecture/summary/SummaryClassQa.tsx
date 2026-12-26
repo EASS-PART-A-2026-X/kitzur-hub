@@ -3,6 +3,7 @@
  */
 import { useTranslation } from "react-i18next";
 import type { ClassQuestion } from "../../../api/types";
+import { keyed } from "../../../lib/listKeys";
 import { dirOf } from "../../../lib/text";
 import { FormulaText } from "../../FormulaText";
 import { SummaryPanel } from "./SummaryPanel";
@@ -19,8 +20,8 @@ export function SummaryClassQa({ items }: { items: ClassQuestion[] }) {
   return (
     <SummaryPanel title={t("lectureAnalysis.classQa")}>
       <dl className="kh-sum-qa">
-        {items.map((item) => (
-          <div key={item.question} className="kh-sum-qa-row">
+        {keyed(items, ({ question }) => question).map(({ key, item }) => (
+          <div key={key} className="kh-sum-qa-row">
             <dt dir={dirOf(item.question)}>
               <FormulaText>{item.question}</FormulaText>
             </dt>

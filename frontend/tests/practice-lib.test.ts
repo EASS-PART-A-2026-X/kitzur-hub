@@ -2,6 +2,7 @@
  * Pure practice helpers: leaf parts, drafts to answers, key display, points and graph geometry.
  */
 import { describe, expect, it } from "vitest";
+import { missedGroundings } from "../src/components/practice/practiceSessionHelpers";
 import { GRAPH_LAYOUT } from "../src/config/constants";
 import { formatPoints } from "../src/lib/format";
 import { edgeLine, placeNodes } from "../src/lib/graphLayout";
@@ -12,9 +13,11 @@ import {
   EMPTY_DRAFT,
   formatFinalKey,
   leafParts,
+  practiceLectures,
   toAnswer,
 } from "../src/lib/practice";
-import { RICH_Q } from "./practiceFixtures";
+import { LECTURE } from "./fixtures";
+import { RICH_Q, RICH_RESULT } from "./practiceFixtures";
 
 const [CHOICE_PART, CONTAINER, NUMBER_PART] = RICH_Q.parts;
 
@@ -78,6 +81,9 @@ describe("formatFinalKey", () => {
     expect(formatFinalKey({ format: "number", value: 9, tolerance: 0.5 })).toBe("9 ± 0.5");
     expect(formatFinalKey({ format: "number", value: 9, tolerance: 0 })).toBe("9");
     expect(formatFinalKey({ format: "number", value: 0.1 + 0.2, tolerance: 0 })).toBe("0.3");
+    expect(formatFinalKey({ format: "number", value: 1e-7, tolerance: 1e-9 })).toBe("1e-7 ± 1e-9");
+    expect(formatFinalKey({ format: "number", value: 0.0000125, tolerance: 0 })).toBe("0.0000125");
+    expect(formatFinalKey({ format: "number", value: 0, tolerance: 0 })).toBe("0");
     expect(
       formatFinalKey({
         format: "sequence",
@@ -105,6 +111,34 @@ describe("formatFinalKey", () => {
         ignore_whitespace: true,
       }),
     ).toBe("abab");
+  });
+});
+
+describe("practiceLectures", () => {
+  it("offers lectures with a transcript and suggests the newest added", () => {
+    const older = { ...LECTURE, id: 3 };
+    const empty = { ...LECTURE, id: 9, segment_count: 0 };
+    expect(practiceLectures([LECTURE, older, empty])).toEqual({
+      usable: [LECTURE, older],
+      newest: LECTURE.id,
+    });
+    expect(practiceLectures([empty])).toEqual({ usable: [], newest: null });
+  });
+});
+
+describe("missedGroundings", () => {
+  it("leaves out a part that choose-k did not count", () => {
+    /** A lecture moment. @param segment_index Its segment. */
+    const moment = (segment_index: number) => ({ lecture_id: 5, segment_index, timestamp: "1:00" });
+    const parts = RICH_Q.parts.map((part) =>
+      part.sub_parts
+        ? {
+            ...part,
+            sub_parts: part.sub_parts.map((sub) => ({ ...sub, grounding: moment(1) })),
+          }
+        : { ...part, grounding: moment(part.id === "c" ? 2 : 3) },
+    );
+    expect(missedGroundings({ ...RICH_Q, parts }, RICH_RESULT)).toEqual([moment(1)]);
   });
 });
 

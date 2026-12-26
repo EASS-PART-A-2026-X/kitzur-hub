@@ -25,6 +25,8 @@ CAPTION_COUNT = 17
         f"https://www.youtube.com/embed/{VIDEO}",
         f"https://www.youtube.com/live/{VIDEO}",
         f"  youtube.com/watch?v={VIDEO}  ",
+        f"youtube.com/watch?v={VIDEO}&u=https://x.y",
+        f"https://www.youtube.com/watch/?v={VIDEO}",
     ],
 )
 def test_video_id_accepts_known_forms(url: str) -> None:

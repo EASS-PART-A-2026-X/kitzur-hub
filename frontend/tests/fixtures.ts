@@ -33,6 +33,7 @@ export const LECTURE: Lecture = {
   source_format: "md",
   duration_sec: 3725,
   segment_count: 3,
+  analyzed: false,
   created_at: "2026-10-30T10:00:00Z",
 };
 

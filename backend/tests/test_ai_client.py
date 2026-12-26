@@ -67,6 +67,18 @@ def test_bad_output(body: bytes) -> None:
         list(fake(lambda r: httpx.Response(200, content=body)).stream_general_answer("q"))
 
 
+def test_unicode_line_breaks_inside_a_string_do_not_split_the_event() -> None:
+    """Only a newline ends an event, wherever the network cuts the body."""
+    answer = "א\u2028ב\u2029ג\u0085ד"
+    result = Result(type="result", answer=answer).model_dump_json().encode()
+    body = b'{"type": "started", "model": "m"}\n\n' + result
+    pieces = [body[i : i + 1] for i in range(len(body))]
+
+    stream = fake(lambda r: httpx.Response(200, content=iter(pieces))).stream_general_answer("q")
+
+    assert list(stream)[-1] == Result(type="result", answer=answer)
+
+
 def test_4xx_is_bad_output_not_unavailable() -> None:
     """A rejected request means the two services disagree about the contract."""
     with pytest.raises(AIServiceBadOutput):

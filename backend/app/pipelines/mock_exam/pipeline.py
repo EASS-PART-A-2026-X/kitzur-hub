@@ -29,12 +29,14 @@ from app.models.common import saved_id
 from app.models.course import Course
 from app.models.exam_template import ExamTemplate
 from app.models.material import list_past_exams
+from app.pipelines.ai_failures import ai_errors_as_job_errors
 from app.pipelines.mock_exam.assembly import assemble, required_questions, save_exam
 from app.pipelines.mock_exam.checks import Phrases, phrases
 from app.pipelines.mock_exam.question import QuestionTask, VerifiedExamQuestion, write_question
 from app.pipelines.registry import Context, JobError, PipelineResult
 from app.radar_weights import course_radar_weights, radar_moments
 from app.search.excerpt import format_time
+from app.search.job_ai import LeaseKeepingAI
 from app.search.retrieve import search_segments
 
 # A template question's retrieval query: its topic and every part's pattern.
@@ -114,7 +116,8 @@ def _excerpts(
     query = QUERY_SEPARATOR.join([question.topic, *patterns])
     with Session(ctx.engine) as session:
         moments = radar_moments(session, course_id, [question.topic, *patterns])
-        hits = search_segments(session, course_id, query, ai_client=ai)
+        searching = LeaseKeepingAI(ai, lambda: ctx.wait(0))
+        hits = search_segments(session, course_id, query, ai_client=searching)
     radar = [
         _excerpt(m.lecture_id, m.lecture_title, m.segment_index, m.start_sec, m.text)
         for m in moments[:RADAR_EXCERPTS_MAX]
@@ -261,12 +264,8 @@ def generate_mock_exam(ctx: Context) -> PipelineResult:
     job = GenerateMockExamInput.model_validate(ctx.lease.input)
     sources = _load(ctx, course_id)
     warnings: list[ExamWarning] = []
-    try:
+    with ai_errors_as_job_errors():
         verified = _write_what_fits(ctx, course_id, sources, warnings)
-    except AIServiceUnavailable as exc:
-        raise JobError(
-            FailureReason.AI_UNAVAILABLE, messages.AI_UNAVAILABLE, retryable=True
-        ) from exc
     draft = assemble(sources.spec, verified, warnings)
     save = save_exam(ctx, course_id, sources.template_id, job.title, draft)
     return PipelineResult(result=None, final=None, on_commit=save)

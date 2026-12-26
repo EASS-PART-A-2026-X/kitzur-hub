@@ -5,13 +5,15 @@ from collections.abc import Iterator
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from sqlmodel import Session, select
 
 from app.main import create_app
+from app.models.job import JobUsage
 from app.queue.settings import QueueSettings
+from tests.app_helpers import engine_of
 from tests.conftest import COURSE, FakeClock
-from tests.fake_ai import refused, use_ai
+from tests.fake_ai import healthy, refused, use_ai
 from tests.lecture_analysis_helpers import TRANSCRIPT, add_transcript
-from tests.test_search import engine_of
 
 WINDOW = 3600
 AI_CALLS = 3
@@ -24,13 +26,8 @@ SETTINGS = QueueSettings(
 )
 GENERAL = ("/jobs/general-answer", {"question": "מה זה BFS?"})
 ASK = {"question": "מה זה Docker?"}
-PRACTICE = {"answer_types": ["choice"], "count": 2}
+PRACTICE = {"count": 2}
 STEP_SECONDS = 600
-
-
-def healthy(request: httpx.Request) -> httpx.Response:
-    """Answer the AI health check; no job runs in these tests."""
-    return httpx.Response(200, json={"status": "ok"})
 
 
 def open_client(db_url: str, clock: FakeClock) -> TestClient:
@@ -128,7 +125,7 @@ def test_window_slides_and_frees_quota(limited: TestClient, clock: FakeClock) ->
 
 
 def test_quota_survives_a_restart(db_url: str, clock: FakeClock) -> None:
-    """The count lives in the job table, so a restarted app still refuses."""
+    """The count lives in the database, so a restarted app still refuses."""
     with open_client(db_url, clock) as client:
         use_ai(client, healthy)
         for _ in range(AI_CALLS):
@@ -157,3 +154,24 @@ def test_refused_requests_do_not_use_quota(limited: TestClient, clock: FakeClock
     clock.advance(WINDOW)
     for _ in range(AI_CALLS):
         assert general(limited).status_code == 202
+
+
+def test_deleting_the_course_gives_no_quota_back(limited: TestClient) -> None:
+    """Jobs go away with their course, but the calls they made stay counted."""
+    for number in range(AI_CALLS):
+        course_id = new_course(limited, f"D-{number}")
+        assert limited.post(f"/courses/{course_id}/ask", json=ASK).status_code == 202
+        assert limited.delete(f"/courses/{course_id}").status_code == 204
+    assert limited.get("/jobs").json() == []
+
+    assert_exhausted(general(limited), "ai_calls", AI_CALLS, WINDOW)
+
+
+def test_usage_rows_older_than_the_window_are_pruned(limited: TestClient, clock: FakeClock) -> None:
+    """The usage table never holds more than one window of calls."""
+    assert general(limited).status_code == 202
+    clock.advance(WINDOW)
+    assert general(limited).status_code == 202
+
+    with Session(engine_of(limited)) as session:
+        assert [row.created_at for row in session.exec(select(JobUsage))] == [clock.now]

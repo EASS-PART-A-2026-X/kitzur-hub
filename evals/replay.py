@@ -24,7 +24,8 @@ class ReplayTransport(CaseTransport):
     any order, so a call first takes the unused recorded call with the same method, path and
     request body hash. A call whose body changed falls back to the next unused call on the same
     endpoint, then in recorded order, so a prompt change still replays whichever parallel call
-    arrives first, and a call the recording lacks still fails loudly.
+    arrives first, and a call the recording lacks still fails loudly. Such a fallback is counted
+    in ``drifted_calls`` and reported, not failed: only a paid live run can record it again.
     """
 
     def __init__(self, key: RecordingKey, recording: Recording) -> None:
@@ -94,6 +95,8 @@ class ReplayTransport(CaseTransport):
                 )
             )
         self._unused.remove(index)
+        self.replayed_calls += 1
+        self.drifted_calls += not same_body
         return index
 
     def finish(self, *, completed: bool) -> None:

@@ -25,6 +25,11 @@ describe("i18n", () => {
     expect(document.documentElement.dir).toBe("rtl");
     expect(document.documentElement.lang).toBe("he");
   });
+
+  it("counts two characters in words instead of showing the raw key", () => {
+    expect(i18n.t("materials.chars", { count: 2 })).toBe("שני תווים");
+    expect(i18n.t("materials.extracted", { count: 2 })).toBe("חולצו שני תווים");
+  });
 });
 
 describe("useErrorMessage", () => {

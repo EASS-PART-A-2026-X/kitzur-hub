@@ -45,7 +45,7 @@ async function serveGeneration(page: Page, lectureId: number) {
           status: done ? "done" : "running",
           course_id: 1,
           attempt: 1,
-          input: { lecture_id: lectureId, answer_types: ["choice"], count: 5 },
+          input: { lecture_id: lectureId, count: 5 },
           result: null,
           error: null,
           created_at: new Date().toISOString(),

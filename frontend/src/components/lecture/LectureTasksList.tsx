@@ -6,12 +6,10 @@ import { Button } from "@mantine/core";
 import { IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { TASK_STATUS } from "../../api/generated";
 import type { Task } from "../../api/types";
 import { ICON_SIZE, ROUTES } from "../../config/constants";
-import { formatLocal } from "../../lib/dates";
 import { dirOf } from "../../lib/text";
-import { DaysLeftBadge } from "../DaysLeftBadge";
+import { TaskDueFacts } from "../TaskDueFacts";
 import { TimestampJump } from "./TimestampJump";
 
 interface LectureTasksListProps {
@@ -38,10 +36,10 @@ export function LectureTasksList({
   onDismiss,
   onJump,
 }: LectureTasksListProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   if (tasks.length === 0) return null;
   return (
-    <section className="kh-la-block kh-la-tasks" aria-label={t("lectureAnalysis.tasksTitle")}>
+    <section className="kh-la-block" aria-label={t("lectureAnalysis.tasksTitle")}>
       <header className="kh-la-tasks-head">
         <h2 className="kh-la-heading">{t("lectureAnalysis.tasksTitle")}</h2>
         <Link className="kh-text-action" to={ROUTES.section(courseId, "tasks")}>
@@ -50,7 +48,6 @@ export function LectureTasksList({
       </header>
       <ul className="kh-la-list">
         {tasks.map((task) => {
-          const done = task.status === TASK_STATUS.DONE;
           return (
             <li key={task.id} className="kh-la-task-item">
               <div className="kh-la-task-main">
@@ -67,15 +64,7 @@ export function LectureTasksList({
                   )}
                 </div>
                 <div className="kh-row-meta">
-                  <span className="kh-figures">
-                    {task.due_at ? formatLocal(task.due_at, i18n.language) : t("tasks.noDueDate")}
-                  </span>
-                  {task.due_at && <DaysLeftBadge dueAt={task.due_at} done={done} />}
-                  {task.weight_pct != null && (
-                    <span className="kh-figures">
-                      {t("tasks.weight", { weight: task.weight_pct })}
-                    </span>
-                  )}
+                  <TaskDueFacts task={task} />
                 </div>
               </div>
               <Button

@@ -23,19 +23,9 @@ describe("BrandLoader", () => {
     }
   });
 
-  it("is a labelled status when given a label and hidden otherwise", () => {
-    const { container } = renderWithProviders(
-      <>
-        <BrandLoader label="loading" />
-        <BrandLoader />
-      </>,
-    );
-    const [labelled, hidden] = Array.from(container.querySelectorAll("svg.kh-loader"));
-    expect(labelled?.getAttribute("role")).toBe("status");
-    expect(labelled?.getAttribute("aria-label")).toBe("loading");
-    expect(labelled?.hasAttribute("aria-hidden")).toBe(false);
-    expect(hidden?.getAttribute("aria-hidden")).toBe("true");
-    expect(hidden?.hasAttribute("role")).toBe(false);
+  it("is decorative", () => {
+    const { container } = renderWithProviders(<BrandLoader />);
+    expect(container.querySelector("svg.kh-loader")?.getAttribute("aria-hidden")).toBe("true");
   });
 
   it("applies the size class", () => {

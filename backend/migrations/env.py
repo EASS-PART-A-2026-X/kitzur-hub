@@ -18,6 +18,7 @@ from app.models import (
     task,
 )
 from app.settings import get_settings
+from app.write_lock import begin_write
 
 # Importing every model module registers its table on SQLModel.metadata for autogenerate.
 MODEL_MODULES = (
@@ -52,5 +53,10 @@ provided = context.config.attributes.get("connection")
 if provided is not None:
     run(provided)
 else:
-    with make_engine(get_settings().database_url).begin() as cli_connection:
-        run(cli_connection)
+    cli_engine = make_engine(get_settings().database_url)
+    try:
+        with cli_engine.begin() as cli_connection:
+            begin_write(cli_connection)
+            run(cli_connection)
+    finally:
+        cli_engine.dispose()

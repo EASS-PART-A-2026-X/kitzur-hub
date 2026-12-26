@@ -6,10 +6,12 @@ pull request check in CI (``scripts/check_pr.py``), so the three can never disag
 
 import re
 
-# Lint configs, Biome plugins, check scripts, hooks, CI and agent settings (AGENTS.md hard rule 10).
+# Lint configs, Biome plugins, check scripts and their limits, eval thresholds, hooks, CI and agent
+# settings (AGENTS.md hard rule 10).
 GUARDED_FILES = re.compile(
     r"(?:^|/)(?:pyproject\.toml|ruff\.toml|biome\.json|tsconfig[\w.]*\.json)$"
-    r"|\.grit$|(?:^|/)scripts/(?:check_\w+\.(?:py|sh)|gates\.py)$"
+    r"|\.grit$|(?:^|/)scripts/(?:check_\w+\.(?:py|sh)|(?:gates|agent_budgets|repo_files)\.py)$"
+    r"|(?:^|/)evals/suites\.py$"
     r"|(?:^|/)(?:scripts/hooks|\.claude/hooks|\.github/workflows)/|(?:^|/)\.claude/settings[\w.]*\.json$"
 )
 AGENTS = "AGENTS.md"

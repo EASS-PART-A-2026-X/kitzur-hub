@@ -15,7 +15,6 @@ from kitzur_contracts.lecture_stream import (
     TranscriptSegmentInput,
 )
 from kitzur_contracts.lecture_summary import (
-    CardSummarySection,
     ChunkSectionsDraft,
     GlossaryTerm,
     LecturerNoteGroup,
@@ -26,8 +25,6 @@ from kitzur_contracts.lecture_summary import (
     SummarySectionDraft,
 )
 from kitzur_contracts.limits import (
-    LECTURE_CARDS_MAX,
-    LECTURE_CARDS_MIN,
     SUMMARY_FLOW_STEPS_MAX,
     SUMMARY_SECTIONS_MAX,
     SUMMARY_WHAT_MAX,
@@ -127,22 +124,20 @@ def test_summary_request_requires_segments() -> None:
         )
 
 
-def test_cards_request_takes_compact_sections() -> None:
-    """The cards call reads each section's title, what and segment index only."""
-    compact = CardSummarySection(title="תרמיל", what="בוחרים פריטים.", segment_index=0)
-    request = PracticeCardsRequest(
-        course_name=COURSE, lecture_title=LECTURE, sections=[compact], segments=[_segment()]
-    )
-    assert request.sections == [compact]
-    with pytest.raises(ValidationError):
-        PracticeCardsRequest.model_validate(
-            {
-                "course_name": COURSE,
-                "lecture_title": LECTURE,
-                "summary": {"overview": "x", "sections": []},
-                "segments": [_segment().model_dump()],
-            }
-        )
+def test_cards_request_needs_a_count_and_no_topics() -> None:
+    """The cards call takes the segments and a required count, never sections or answer types."""
+    valid = {
+        "course_name": COURSE,
+        "lecture_title": LECTURE,
+        "segments": [_segment().model_dump()],
+        "count": 1,
+    }
+    assert PracticeCardsRequest.model_validate(valid).count == 1
+    removed = [{**valid, field: []} for field in ("sections", "radar_hits", "answer_types")]
+    without_count = {key: value for key, value in valid.items() if key != "count"}
+    for invalid in [*removed, without_count]:
+        with pytest.raises(ValidationError):
+            PracticeCardsRequest.model_validate(invalid)
 
 
 def test_stream_results_round_trip() -> None:
@@ -159,10 +154,9 @@ def test_stream_results_round_trip() -> None:
     assert request.sections[0].title == "בעיית התרמיל 0/1"
 
 
-def test_overview_mode_and_card_limits() -> None:
-    """The overview call has its own answer mode, and a lecture gets 6 to 10 cards."""
+def test_overview_mode() -> None:
+    """The overview call has its own answer mode."""
     assert AnswerMode.LECTURE_SUMMARY_OVERVIEW == "lecture_summary_overview"
-    assert (LECTURE_CARDS_MIN, LECTURE_CARDS_MAX) == (6, 10)
 
 
 def test_chunk_study_extras_default_empty() -> None:

@@ -1,12 +1,11 @@
 /**
- * The month calendar with its day agenda, shared by the course rail and the Control Center.
+ * The month calendar with its day agenda, shown in the Control Center.
  */
 import { IconCalendar } from "@tabler/icons-react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CalendarItem } from "../api/types";
-import { CALENDAR_VARIANT, type CalendarVariant } from "../config/calendar";
 import { ICON_SIZE, SKELETON_ROWS } from "../config/constants";
 import { itemsByDate, monthOf, sameMonth, shiftMonth } from "../lib/calendar";
 import { todayInIsrael } from "../lib/dates";
@@ -18,17 +17,15 @@ import { QueryState } from "./QueryState";
 interface CalendarPanelProps {
   /** Dated tasks and exams to show. */
   calendar: UseQueryResult<CalendarItem[]>;
-  /** The course rail, or wide in the Control Center (which also tags items with their course). */
-  variant: CalendarVariant;
 }
 
 /**
  * Render the calendar: today's month and today's agenda first.
  *
- * @param props The calendar query and the placement.
+ * @param props The calendar query.
  * @returns The calendar section.
  */
-export function CalendarPanel({ calendar, variant }: CalendarPanelProps) {
+export function CalendarPanel({ calendar }: CalendarPanelProps) {
   const { t } = useTranslation();
   const headingId = useId();
   const today = todayInIsrael();
@@ -42,7 +39,7 @@ export function CalendarPanel({ calendar, variant }: CalendarPanelProps) {
   };
 
   return (
-    <section className="kh-cal" data-variant={variant} aria-labelledby={headingId}>
+    <section className="kh-cal" aria-labelledby={headingId}>
       <h2 id={headingId} className="kh-cal-title">
         <IconCalendar size={ICON_SIZE.TEXT} aria-hidden />
         {t("calendar.title")}
@@ -68,7 +65,7 @@ export function CalendarPanel({ calendar, variant }: CalendarPanelProps) {
                 date={selected}
                 items={byDate.get(selected) ?? []}
                 today={today}
-                showCourse={variant === CALENDAR_VARIANT.WIDE}
+                showCourse
               />
             </>
           );
