@@ -7,11 +7,10 @@ import { useTranslation } from "react-i18next";
 import { SKELETON_ROWS } from "../../config/constants";
 import { useGeneratePractice } from "../../hooks/useGeneratePractice";
 import { type PracticeOptions, usePracticeSession } from "../../hooks/usePractice";
-import { EMPTY_BUILDER_FORM } from "../../lib/practice";
+import { EMPTY_BUILDER_FORM, nextRoundId } from "../../lib/practice";
 import { ExerciseBuilder } from "../practice/ExerciseBuilder";
 import { ExerciseGeneratingView } from "../practice/ExerciseGeneratingView";
 import { PracticeSession } from "../practice/PracticeSession";
-import { nextRoundId } from "../practice/practiceSessionHelpers";
 import { QueryState } from "../QueryState";
 
 /** Enough questions to cover one lecture's bank in a single sitting. */

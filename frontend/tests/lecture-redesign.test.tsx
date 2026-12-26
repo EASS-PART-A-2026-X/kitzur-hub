@@ -80,6 +80,18 @@ describe("Lecture page text tabs", () => {
     await screen.findByRole("list", { name: "תמלול" });
     expect(screen.queryByRole("tabpanel")).toBeNull();
     for (const tab of screen.getAllByRole("tab")) expect(tab).toHaveAttribute("tabindex", "0");
+    await userEvent.click(screen.getByRole("tab", { name: "סיכום ההרצאה" }));
+    expect(await screen.findByRole("tabpanel", { name: "סיכום ההרצאה" })).toBeInTheDocument();
+  });
+
+  it("writes every transcript time left to right", async () => {
+    serveLecture();
+    renderRoute(`${PAGE}?seg=0`);
+    const list = await screen.findByRole("list", { name: "תמלול" });
+    const times = [...list.querySelectorAll(".kh-ts")];
+    expect(times).toHaveLength(LECTURE_DETAIL.segments.length);
+    expect(times.length).toBeGreaterThan(1);
+    for (const time of times) expect(time).toHaveAttribute("dir", "ltr");
   });
 });
 

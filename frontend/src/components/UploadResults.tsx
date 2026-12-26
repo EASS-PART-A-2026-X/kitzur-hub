@@ -2,7 +2,7 @@
  * Per-file outcome of an upload queue, with explicit per-file and batch retry for failed items.
  */
 import { Anchor, Group, Stack, Text, UnstyledButton } from "@mantine/core";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { UPLOAD_STATUS } from "../config/constants";
@@ -16,6 +16,8 @@ interface UploadResultsProps<T, I> {
   rows: UploadRow<T, I>[];
   /** Link for a finished upload (or for the existing item on a 409). */
   linkFor: (row: UploadRow<T, I>) => string | null;
+  /** Called when a row's link is clicked, before it is followed. */
+  onLinkClick?: (event: MouseEvent, to: string) => void;
   /** Text for a finished upload. */
   describeSuccess: (result: T) => ReactNode;
   /** Retry one failed item by its row key. */
@@ -34,6 +36,7 @@ interface UploadResultsProps<T, I> {
 export function UploadResults<T, I>({
   rows,
   linkFor,
+  onLinkClick,
   describeSuccess,
   onRetry,
   onRetryFailed,
@@ -81,7 +84,14 @@ export function UploadResults<T, I>({
               </UnstyledButton>
             )}
             {link && (
-              <Anchor component={Link} to={link} size="sm" c="var(--kh-text)" underline="always">
+              <Anchor
+                component={Link}
+                to={link}
+                onClick={(event) => onLinkClick?.(event, link)}
+                size="sm"
+                c="var(--kh-text)"
+                underline="always"
+              >
                 {t("upload.open")}
               </Anchor>
             )}

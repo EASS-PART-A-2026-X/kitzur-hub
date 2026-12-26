@@ -2,13 +2,13 @@
  * The ask workspace: question composer, live progress of the running job, and past answers.
  */
 import { Button, Stack, Text, Textarea, Title } from "@mantine/core";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { isConflict } from "../api/errors";
 import { FieldLimits } from "../api/generated";
 import type { AskJob, Lecture } from "../api/types";
 import { ASK_QUESTION_ROWS, KEY } from "../config/constants";
-import { useAskDraft } from "../hooks/useAskDraft";
+import { useAskComposer } from "../hooks/useAskComposer";
 import { isActiveJob, useAskJobs, useAskLecture } from "../hooks/useAskLecture";
 import { useErrorMessage } from "../hooks/useErrorMessage";
 import { useJobEvents } from "../hooks/useJobEvents";
@@ -45,11 +45,14 @@ export function AskWorkspace({
 }: AskWorkspaceProps) {
   const { t } = useTranslation();
   const jobs = useAskJobs(courseId);
-  const ask = useAskLecture(courseId);
+  const ask = useAskLecture(courseId, fixedLectureId);
   const describeError = useErrorMessage();
-  const { draft: question, setDraft: setQuestion } = useAskDraft(courseId);
-  // Undefined until the user picks a scope; null is their choice of all lectures.
-  const [picked, setPicked] = useState<number | null>();
+  const { question, scope, setQuestion, setScope } = useAskComposer({
+    courseId,
+    lectures,
+    fixedLectureId,
+    initialLectureId,
+  });
   // The server allows one question per course, so any running job blocks, whatever its lecture.
   const active = jobs.data?.find(isActiveJob) ?? null;
   const progress = useJobEvents(active?.id ?? null);
@@ -60,8 +63,6 @@ export function AskWorkspace({
       : null;
   const workingQuestion = active?.input.question ?? pendingQuestion;
 
-  const fromUrl = lectures.find((l) => String(l.id) === initialLectureId)?.id ?? null;
-  const scope = fixedLectureId ?? (picked === undefined ? fromUrl : picked);
   const busy = ask.isPending || active !== null;
   const conflict = isConflict(ask.error);
   const trimmed = question.trim();
@@ -119,7 +120,7 @@ export function AskWorkspace({
               label={t("ask.scope")}
               lectures={lectures}
               value={scope}
-              onChange={setPicked}
+              onChange={setScope}
               allLabel={t("ask.allLectures")}
               className="kh-ask-scope"
             />

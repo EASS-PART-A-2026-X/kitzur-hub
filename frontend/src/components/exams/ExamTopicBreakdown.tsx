@@ -4,28 +4,24 @@
  */
 import { Progress, Text, Title } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import type { QuestionGradeResult, TopicScore } from "../../api/types";
+import type { MockExamAttemptDetail } from "../../api/types";
 import { PERCENT } from "../../config/constants";
-import { ungradedByTopic } from "../../lib/examResults";
+import { ungradedByTopic } from "../../lib/examOpenPoints";
 import { formatPoints } from "../../lib/format";
 import { dirOf } from "../../lib/text";
-
-interface ExamTopicBreakdownProps {
-  topics: TopicScore[];
-  questionResults: readonly QuestionGradeResult[];
-}
 
 /**
  * One row per topic: its name, its points (or points so far plus waiting count while rubric
  * parts remain ungraded) and a progress bar once all parts in the topic are graded.
  *
- * @param props The topic scores and graded question results.
+ * @param props The submitted attempt.
  * @returns The breakdown, or nothing without topics.
  */
-export function ExamTopicBreakdown({ topics, questionResults }: ExamTopicBreakdownProps) {
+export function ExamTopicBreakdown({ attempt }: { attempt: MockExamAttemptDetail }) {
   const { t } = useTranslation();
+  const topics = attempt.topic_scores;
   if (topics.length === 0) return null;
-  const ungraded = ungradedByTopic(questionResults);
+  const ungraded = ungradedByTopic(attempt);
 
   return (
     <section className="kh-topic-scores" aria-label={t("exams.mock.results.topics")}>
@@ -44,7 +40,7 @@ export function ExamTopicBreakdown({ topics, questionResults }: ExamTopicBreakdo
                 {waiting > 0 ? (
                   <p className="kh-facts kh-muted">
                     <span className="kh-figures">
-                      {t("exams.mock.results.topicSoFar", {
+                      {t("exams.mock.results.earnedSoFar", {
                         earned: formatPoints(topic.earned_points),
                       })}
                     </span>

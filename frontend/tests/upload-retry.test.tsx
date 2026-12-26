@@ -1,12 +1,12 @@
 /**
  * Upload retry, backend-matched accept lists and plural/copy rules on Materials and AddLectureModal.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { MATERIAL_EXTENSIONS, ROUTES, TRANSCRIPT_EXTENSIONS } from "../src/config/constants";
-import { LECTURE, MATERIAL } from "./fixtures";
+import { COURSE, LECTURE, MATERIAL } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
@@ -130,6 +130,62 @@ describe("Upload retries and file acceptance", () => {
     failSecond = false;
     await userEvent.click(retry);
     await waitFor(() => expect(sent).toEqual(["lec1.md", "lec2.md", "lec2.md"]));
+  });
+
+  it("offers a retry only for errors that another try can fix", async () => {
+    const statuses: Record<string, number> = {
+      "a.pdf": 409,
+      "b.pdf": 413,
+      "c.pdf": 415,
+      "e.pdf": 422,
+    };
+    serveFrame();
+    server.use(
+      http.post(apiUrl("/courses/1/materials"), async ({ request }) => {
+        const { name } = (await request.formData()).get("file") as File;
+        return HttpResponse.json({ detail: "no" }, { status: statuses[name] ?? 500 });
+      }),
+    );
+    renderRoute("/courses/1/materials");
+    await screen.findByText(/העלו סילבוס/);
+    await userEvent.upload(
+      fileInput(),
+      ["a.pdf", "b.pdf", "c.pdf", "e.pdf", "d.pdf"].map(
+        (name) => new File([name], name, { type: "application/pdf" }),
+      ),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "סילבוס" }));
+    await userEvent.click(screen.getByRole("button", { name: "העלאה" }));
+    expect(await screen.findByRole("button", { name: "נסו שוב: d.pdf" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^נסו שוב/ })).toHaveLength(1);
+  });
+
+  it("sends waiting materials to their own course after a course switch", async () => {
+    serveFrame({ courses: [COURSE, { ...COURSE, id: 2 }] });
+    let release = () => {};
+    const firstReply = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sentTo: unknown[] = [];
+    server.use(
+      http.post(apiUrl("/courses/:courseId/materials"), async ({ params }) => {
+        sentTo.push(params.courseId);
+        await firstReply;
+        return HttpResponse.json(MATERIAL, { status: 201 });
+      }),
+    );
+    const { router } = renderRoute("/courses/1/materials");
+    await screen.findByText(/העלו סילבוס/);
+    await userEvent.upload(fileInput(), [
+      new File(["1"], "a.pdf", { type: "application/pdf" }),
+      new File(["2"], "b.pdf", { type: "application/pdf" }),
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: "סילבוס" }));
+    await userEvent.click(screen.getByRole("button", { name: "העלאה" }));
+    await waitFor(() => expect(sentTo).toHaveLength(1));
+    await act(() => router.navigate("/courses/2/materials"));
+    release();
+    await waitFor(() => expect(sentTo).toEqual(["1", "1"]));
   });
 
   it("aligns the materials accept list with backend formats and rejects unsupported drops locally", async () => {

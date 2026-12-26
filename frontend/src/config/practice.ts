@@ -16,8 +16,9 @@ export const FLASHCARD_OPTION_STATE = {
   WRONG: "wrong",
 } as const;
 
-/** Selector matching any open modal or dialog that must absorb keyboard shortcuts. */
-export const OPEN_DIALOG_SELECTOR = '[role="dialog"], [aria-modal="true"], dialog[open]';
+/** Selector matching any open dialog or menu that must absorb keyboard shortcuts. */
+export const OPEN_OVERLAY_SELECTOR =
+  '[role="dialog"], [aria-modal="true"], dialog[open], [role="menu"]';
 
 /** Selector matching focused controls that already handle Enter on their own. */
 export const ENTER_OWNER_SELECTOR =
@@ -32,9 +33,10 @@ export const NON_TEXT_INPUT_TYPES = ["radio", "checkbox", "button", "submit", "r
 /** DOM attributes marking practice choice groups and option buttons for keyboard flow. */
 export const PRACTICE_OPTION_SELECTOR = '[data-practice-option="true"]';
 export const CHOICE_PART_ATTR = "data-choice-part-id";
+export const CHOICE_PART_SELECTOR = `[${CHOICE_PART_ATTR}]`;
 export const OPTION_INDEX_ATTR = "data-option-index";
 
-/** Selector matching single-line answer boxes, where Enter checks the question. */
+/** Selector matching single-line answer boxes, where Enter goes to the next blank part or checks. */
 export const PRACTICE_ANSWER_SELECTOR = '[data-practice-answer="true"]';
 
 /** ARIA attribute names and truthy token inspected by keyboard guards. */

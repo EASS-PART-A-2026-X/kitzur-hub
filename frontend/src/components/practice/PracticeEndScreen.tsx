@@ -1,14 +1,16 @@
 /**
  * End screen of a practice session: shows the score once, lists missed questions with their
- * lecture moments, and leads with retrying the misses (or a new round when none were missed).
+ * lecture moments and questions still waiting for self-grading, and leads with retrying the
+ * misses (or a new round when none were missed).
  */
 import { Button, Group, Stack, Text, Title } from "@mantine/core";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { AttemptResult, PracticeQuestion } from "../../api/types";
 import { dirOf } from "../../lib/text";
 import { FormulaText } from "../FormulaText";
 import { PartRewatch } from "./PartRewatch";
-import { missedGroundings } from "./practiceSessionHelpers";
+import { awaitsSelfGrading, missedGroundings } from "./practiceSessionHelpers";
 
 interface PracticeEndScreenProps {
   courseId: number;
@@ -20,6 +22,44 @@ interface PracticeEndScreenProps {
   onRestart: () => void;
   /** Return to the setup screen; omit where there is none. */
   onExit?: () => void;
+}
+
+interface QuestionListProps {
+  title: string;
+  questions: PracticeQuestion[];
+  /** Shown under a question's prompt. */
+  renderExtra?: (question: PracticeQuestion) => ReactNode;
+}
+
+/**
+ * A titled list of the round's questions.
+ *
+ * @param props Title, questions and optional content per question.
+ * @returns The section.
+ */
+function QuestionList({ title, questions, renderExtra }: QuestionListProps) {
+  return (
+    <section className="kh-practice-missed" aria-label={title}>
+      <Title order={3} size="md">
+        {title}
+      </Title>
+      <ul className="kh-practice-missed-list">
+        {questions.map((question) => (
+          <li key={question.id} className="kh-practice-missed-item">
+            {question.topic && (
+              <Text size="sm" className="kh-muted" dir={dirOf(question.topic)}>
+                {question.topic}
+              </Text>
+            )}
+            <Text fw={500} dir={dirOf(question.prompt)}>
+              <FormulaText>{question.prompt}</FormulaText>
+            </Text>
+            {renderExtra?.(question)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 /**
@@ -38,7 +78,12 @@ export function PracticeEndScreen({
 }: PracticeEndScreenProps) {
   const { t } = useTranslation();
   const correct = questions.filter((question) => results[question.id]?.correct).length;
-  const missed = questions.filter((question) => !results[question.id]?.correct);
+  const awaiting = questions.filter((question) =>
+    awaitsSelfGrading(question, results[question.id]),
+  );
+  const missed = questions.filter(
+    (question) => !results[question.id]?.correct && !awaiting.includes(question),
+  );
 
   return (
     <Stack className="kh-practice-end" align="flex-start" gap="lg">
@@ -50,35 +95,22 @@ export function PracticeEndScreen({
       </Stack>
 
       {missed.length > 0 && (
-        <section className="kh-practice-missed" aria-label={t("practice.missedTitle")}>
-          <Title order={3} size="md">
-            {t("practice.missedTitle")}
-          </Title>
-          <ul className="kh-practice-missed-list">
-            {missed.map((question) => {
-              const moments = missedGroundings(question, results[question.id]);
-              return (
-                <li key={question.id} className="kh-practice-missed-item">
-                  {question.topic && (
-                    <Text size="sm" className="kh-muted" dir={dirOf(question.topic)}>
-                      {question.topic}
-                    </Text>
-                  )}
-                  <Text fw={500} dir={dirOf(question.prompt)}>
-                    <FormulaText>{question.prompt}</FormulaText>
-                  </Text>
-                  {moments.map((grounding) => (
-                    <PartRewatch
-                      key={`${grounding.lecture_id}:${grounding.segment_index}`}
-                      courseId={courseId}
-                      grounding={grounding}
-                    />
-                  ))}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <QuestionList
+          title={t("practice.missedTitle")}
+          questions={missed}
+          renderExtra={(question) =>
+            missedGroundings(question, results[question.id]).map((grounding) => (
+              <PartRewatch
+                key={`${grounding.lecture_id}:${grounding.segment_index}`}
+                courseId={courseId}
+                grounding={grounding}
+              />
+            ))
+          }
+        />
+      )}
+      {awaiting.length > 0 && (
+        <QuestionList title={t("practice.awaitingTitle")} questions={awaiting} />
       )}
 
       <Group className="kh-practice-end-actions" gap="sm">

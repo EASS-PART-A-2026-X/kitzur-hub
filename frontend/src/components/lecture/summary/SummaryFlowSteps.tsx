@@ -24,7 +24,10 @@ export function SummaryFlowSteps({ flow }: { flow: SummaryFlow }) {
       <ol className="kh-sum-flow-steps">
         {keyed(flow.steps, (step) => step).map(({ key, item: step }) => (
           <li key={key} className="kh-sum-step" dir={dirOf(step)}>
-            <FormulaText>{step}</FormulaText>
+            {/* One element: the row is a flex box, where every loose piece becomes a column. */}
+            <span>
+              <FormulaText>{step}</FormulaText>
+            </span>
           </li>
         ))}
       </ol>

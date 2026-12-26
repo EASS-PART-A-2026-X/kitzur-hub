@@ -66,6 +66,19 @@ describe("Exams page", () => {
     await waitFor(() => expect(screen.queryByLabelText("תקרת ניקוד")).toBeNull());
   });
 
+  it("asks before cancelling a new template with unsaved edits", async () => {
+    serveExams({ template: null, past_exam_count: 0 });
+    renderRoute("/courses/1/exams");
+    await userEvent.click(await screen.findByRole("button", { name: he.exams.createManual }));
+    await retype(await screen.findByLabelText("תקרת ניקוד"), "55");
+    await userEvent.click(screen.getByRole("button", { name: he.common.cancel }));
+    const dialog = await screen.findByRole("dialog", { name: he.forms.discard.title });
+    expect(screen.getByLabelText("תקרת ניקוד")).toHaveValue("55");
+
+    await userEvent.click(within(dialog).getByRole("button", { name: he.forms.discard.discard }));
+    await waitFor(() => expect(screen.queryByLabelText("תקרת ניקוד")).toBeNull());
+  });
+
   it("shows point sums without float noise", async () => {
     const [question] = newTemplate().questions;
     const parts = ["p1", "p2", "p3"].map((id) => ({ ...question.parts[0], id, points: 3.3 }));

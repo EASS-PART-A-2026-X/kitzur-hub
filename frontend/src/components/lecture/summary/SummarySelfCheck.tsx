@@ -23,7 +23,10 @@ export function SummarySelfCheck({ items }: { items: SelfCheckItem[] }) {
         {keyed(items, ({ question }) => question).map(({ key, item }) => (
           <details key={key} className="kh-sum-check">
             <summary dir={dirOf(item.question)}>
-              <FormulaText>{item.question}</FormulaText>
+              {/* One element: the row is a flex box, where every loose piece becomes a column. */}
+              <span>
+                <FormulaText>{item.question}</FormulaText>
+              </span>
             </summary>
             <p className="kh-sum-check-answer" dir={dirOf(item.answer)}>
               <FormulaText>{item.answer}</FormulaText>

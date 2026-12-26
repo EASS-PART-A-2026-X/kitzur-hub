@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from kitzur_contracts.limits import TEMPLATE_QUESTIONS_MAX
 from sqlmodel import Session
 
-from app.models.mock_exam import MockExamQuestion
+from app.models.mock_exam import MockExam, MockExamQuestion
 from tests.answer_keys import KEY_FIELDS, field_names
 from tests.app_helpers import add_lecture, engine_of
 from tests.stored_exam import (
@@ -210,6 +210,47 @@ def test_a_choose_k_question_at_full_marks_is_fully_graded(
     attempt = start(client, exam_id)
 
     assert submit(client, attempt["id"], {q2: [FINAL_RIGHT]}).json()["fully_graded"] is True
+
+
+def test_a_skipped_rubric_part_that_cannot_win_leaves_the_score_final(
+    client: TestClient, course_id: int
+) -> None:
+    """Under "choose 1", ticks worth 1 point cannot beat the 2 points already counted."""
+    exam_id, q1, q2 = store_exam(client, course_id)
+    with Session(engine_of(client)) as session:
+        first, second = session.get_one(MockExamQuestion, q1), session.get_one(MockExamQuestion, q2)
+        item = first.parts[2].rubric[0].model_copy(update={"points": 1.0})
+        proof = first.parts[2].model_copy(update={"points": 1.0, "rubric": [item]})
+        first.parts, second.parts = first.parts[:2], [second.parts[0], proof]
+        session.add_all([first, second])
+        session.commit()
+    attempt = start(client, exam_id)
+
+    half = submit(client, attempt["id"], {q2: [{**FINAL_RIGHT, "part_id": "d1"}]}).json()
+
+    assert (half["question_results"][1]["earned_points"], half["fully_graded"]) == (2, True)
+    [listed] = client.get(f"/mock-exams/{exam_id}/attempts").json()
+    assert listed["fully_graded"] is True
+
+
+@pytest.mark.parametrize(("cap", "final"), [(8.0, True), (8.5, False)])
+def test_a_score_at_the_cap_is_final_with_the_rubric_unticked(
+    client: TestClient, course_id: int, cap: float, final: bool
+) -> None:
+    """8 earned points at a cap of 8 cannot rise, so the open rubric keeps nothing partial."""
+    exam_id, q1, _ = store_exam(client, course_id)
+    with Session(engine_of(client)) as session:
+        exam = session.get_one(MockExam, exam_id)
+        exam.cap_points = cap
+        session.add(exam)
+        session.commit()
+    attempt = start(client, exam_id)
+
+    result = submit(client, attempt["id"], {q1: [CHOICE_RIGHT, FINAL_RIGHT]}).json()
+
+    assert (result["capped_points"], result["fully_graded"]) == (8, final)
+    [listed] = client.get(f"/mock-exams/{exam_id}/attempts").json()
+    assert listed["fully_graded"] is final
 
 
 def test_save_part_copies_it_with_shared_stimulus_and_grounding(

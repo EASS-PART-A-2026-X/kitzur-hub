@@ -46,7 +46,7 @@
   gap: var(--kh-space-16);
 }
 
-@media (pointer: coarse), (max-width: 37.5em) {
+@media (pointer: coarse), (max-width: 52.5em) {
   .kh-task-check {
     padding-block-start: 0;
     min-inline-size: var(--kh-touch-min);
@@ -54,6 +54,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+
+  /* Part of the input, so a tap anywhere in the touch box ticks it, not only on the square,
+     which sits at the box's start. */
+  .kh-task-check input::after {
+    content: "";
+    position: absolute;
+    inset-block: calc((var(--checkbox-size) - var(--kh-touch-min)) / 2);
+    inset-inline: 0 calc(var(--checkbox-size) - var(--kh-touch-min));
   }
 
   .kh-upload-actions .kh-text-action {

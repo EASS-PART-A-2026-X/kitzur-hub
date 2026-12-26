@@ -1,6 +1,6 @@
 /**
  * The Desk's upcoming deadlines list: up to three open dated tasks plus the course exam date,
- * rendered as plain hairline rows linking to Tasks.
+ * rendered as plain hairline rows linking to Tasks, or to Exams for the exam date.
  */
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
@@ -34,6 +34,7 @@ export function DeskDeadlines({ course, tasks }: DeskDeadlinesProps) {
   if (deadlines.length === 0) return null;
 
   const tasksHref = ROUTES.section(course.id, "tasks");
+  const examsHref = ROUTES.section(course.id, "exams");
   return (
     <section className="kh-desk-block" aria-labelledby={headingId}>
       <div className="kh-section-head">
@@ -51,7 +52,7 @@ export function DeskDeadlines({ course, tasks }: DeskDeadlinesProps) {
           const daysClass = item.days < 0 ? "kh-overdue" : isExam ? "kh-on-exam" : "kh-muted";
           return (
             <li key={item.id}>
-              <Link to={tasksHref} className="kh-deadline-row">
+              <Link to={isExam ? examsHref : tasksHref} className="kh-deadline-row">
                 <span
                   className={isExam ? "kh-deadline-title kh-on-exam" : "kh-deadline-title"}
                   dir={dirOf(title)}

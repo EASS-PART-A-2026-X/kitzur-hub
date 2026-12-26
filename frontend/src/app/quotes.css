@@ -6,7 +6,8 @@
   line-height: 1.5;
 }
 
-/* The serif is the lecturer's voice; a student's words stay in the interface font. */
+/* The serif is the lecturer's voice; a student's words, and words whose speaker is not known,
+   stay in the interface font. */
 .kh-quote-other {
   font-family: var(--kh-font-ui);
 }

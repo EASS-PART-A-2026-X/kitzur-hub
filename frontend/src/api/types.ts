@@ -93,7 +93,6 @@ export type MockExamAttemptDetail = Readable<Schemas["MockExamAttemptDetail"]>;
 export type MockExamSubmitBody = Schemas["MockExamSubmitBody"];
 export type MockExamRubricBody = Schemas["MockExamRubricBody"];
 export type QuestionGradeResult = MockExamAttemptDetail["question_results"][number];
-export type TopicScore = Schemas["TopicScore"];
 export type ExamWarning = Schemas["ExamWarning"];
 
 export type AskJob = Schemas["AskLectureJobPublic"];

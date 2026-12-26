@@ -9,7 +9,6 @@ import { ExerciseBuilder } from "../components/practice/ExerciseBuilder";
 import { ExerciseGeneratingView } from "../components/practice/ExerciseGeneratingView";
 import { PracticeSession } from "../components/practice/PracticeSession";
 import { PracticeSetup } from "../components/practice/PracticeSetup";
-import { nextRoundId } from "../components/practice/practiceSessionHelpers";
 import { QueryState } from "../components/QueryState";
 import { DEFAULT_PRACTICE_COUNT, SEARCH_PARAMS, SKELETON_ROWS } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
@@ -17,7 +16,7 @@ import { useGeneratePractice } from "../hooks/useGeneratePractice";
 import { useLectures } from "../hooks/useLectures";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { type PracticeOptions, usePracticeSession, usePracticeSummary } from "../hooks/usePractice";
-import { EMPTY_BUILDER_FORM } from "../lib/practice";
+import { EMPTY_BUILDER_FORM, nextRoundId } from "../lib/practice";
 
 /**
  * Read a lecture id from the URL (`?lectureId=5`, from "practice this lecture").
@@ -95,7 +94,7 @@ export function PracticePage() {
   useEffect(() => {
     if (linked === null || !lectures.data) return;
     if (lectures.data.some((lecture) => lecture.id === linked)) {
-      setOptions((current) => ({ ...current, lectureId: linked }));
+      setOptions((current) => ({ ...current, lectureId: linked, questionIds: null }));
       setBrowsing(true);
       setRound((current) => nextRoundId(current));
     }

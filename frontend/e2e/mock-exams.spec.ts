@@ -83,13 +83,16 @@ test("generates, runs, submits, self-grades and saves a mock exam on Algorithms 
   await expect(score).toBeVisible();
   // Normal course frame returns on the results screen.
   await expect(side).toBeVisible();
-  const scoreBefore = await score.textContent();
+  /** The points at the start of the score line, without the words after them. */
+  const points = async () => Number.parseFloat((await score.textContent()) ?? "");
+  const pointsBefore = await points();
+  expect(pointsBefore).toBeGreaterThanOrEqual(0);
 
-  // Tick a rubric item and confirm the score hero updates from the server.
+  // Tick a rubric item: the points themselves must rise, not only the wording around them.
   const rubricBox = page.getByRole("checkbox").first();
   await expect(rubricBox).toBeVisible();
   await rubricBox.check();
-  await expect(score).not.toHaveText(scoreBefore ?? "");
+  await expect.poll(points).toBeGreaterThan(pointsBefore);
 
   // Verify rewatch link targets a lecture segment and keeps LTR directionality.
   const rewatchLink = page.getByRole("link", { name: /לקטע בתמלול/ }).first();

@@ -2,15 +2,25 @@
  * "Add lecture" dialog: YouTube link, transcript drop zone and per-item upload results.
  */
 import { Anchor, Modal, Stack } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { type MouseEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { ROUTES } from "../config/constants";
 import { useTranscriptUploads } from "../hooks/useTranscriptUploads";
 import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { LectureLinkForm } from "./LectureLinkForm";
 import { TranscriptUpload } from "./TranscriptUpload";
+
+/**
+ * Whether a click opens its link in another tab or window, which leaves this page as it is.
+ *
+ * @param event The click on a link.
+ * @returns True for a click with a modifier key.
+ */
+function opensElsewhere(event: MouseEvent): boolean {
+  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+}
 
 interface AddLectureModalProps {
   courseId: number;
@@ -26,6 +36,7 @@ interface AddLectureModalProps {
  */
 export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [linkDirty, setLinkDirty] = useState(false);
   const uploads = useTranscriptUploads(courseId);
 
@@ -34,6 +45,13 @@ export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalPr
   }, [opened]);
 
   const unsaved = useUnsavedChanges(linkDirty, onClose, opened);
+
+  /** Close the dialog and follow a link inside it, asking first when a typed link would be lost. */
+  const followLink = (event: MouseEvent, to: string) => {
+    if (opensElsewhere(event)) return;
+    event.preventDefault();
+    unsaved.requestLeave(() => navigate(to));
+  };
 
   return (
     <>
@@ -50,8 +68,13 @@ export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalPr
             onSubmit={(url) => void uploads.add([url])}
             onDirtyChange={setLinkDirty}
           />
-          <TranscriptUpload uploads={uploads}>
-            <Anchor component={Link} to={ROUTES.zoomImport} onClick={unsaved.closeClean} size="sm">
+          <TranscriptUpload uploads={uploads} onLinkClick={followLink}>
+            <Anchor
+              component={Link}
+              to={ROUTES.zoomImport}
+              onClick={(event) => followLink(event, ROUTES.zoomImport)}
+              size="sm"
+            >
               {t("lectures.fromZoom")}
             </Anchor>
           </TranscriptUpload>

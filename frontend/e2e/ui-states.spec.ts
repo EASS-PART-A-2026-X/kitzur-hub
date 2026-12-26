@@ -215,7 +215,9 @@ test("a summary lists open topics and jumps to a marked block", async ({ page })
   expect(border).toBe(probe);
 });
 
-test("the course radar renders Frank Ruhl quotes and LTR timestamps", async ({ page }) => {
+test("the course radar keeps the serif off unattributed quotes and timestamps LTR", async ({
+  page,
+}) => {
   await page.goto("/");
   const side = page.getByRole("navigation", { name: "הקורס" });
   await page.getByRole("button", { name: "החלפת קורס" }).click();
@@ -223,7 +225,7 @@ test("the course radar renders Frank Ruhl quotes and LTR timestamps", async ({ p
   await side.getByRole("link", { name: "הכנה למבחן" }).click();
   const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
   const quote = radar.locator(".kh-quote").first();
-  await expect(quote).toHaveCSS("font-family", /Frank Ruhl Libre/);
+  await expect(quote).not.toHaveCSS("font-family", /Frank Ruhl Libre/);
   const ts = radar.getByRole("link", { name: /^לקטע בתמלול של / }).first();
   await expect(ts).toHaveAttribute("dir", "ltr");
 });

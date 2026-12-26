@@ -8,6 +8,7 @@ import { formatClock } from "../../../lib/format";
 import { sectionKey } from "../../../lib/lectureAnalysis";
 import { keyed } from "../../../lib/listKeys";
 import { dirOf } from "../../../lib/text";
+import { FormulaText } from "../../FormulaText";
 
 interface SummaryTopicMapProps {
   sections: SummarySection[];
@@ -42,7 +43,7 @@ export function SummaryTopicMap({ sections, active, onSelect }: SummaryTopicMapP
                 {index + 1}
               </span>
               <span className="kh-topic-map-name" dir={dirOf(section.title)}>
-                {section.title}
+                <FormulaText>{section.title}</FormulaText>
               </span>
               <span className="kh-topic-map-time kh-figures" dir="ltr">
                 {formatClock(section.start_sec)}

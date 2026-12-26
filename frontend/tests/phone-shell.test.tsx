@@ -1,6 +1,8 @@
 /**
  * Phone header bar and start-side navigation Drawer for both course pages and the home page.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -91,6 +93,22 @@ describe("Phone header and navigation drawer", () => {
     expect(router.state.location.pathname).toBe(ROUTES.status);
   });
 
+  it("closes only the course menu on Escape, and the drawer on the next one", async () => {
+    serveFrame({ courses: [COURSE, OTHER] });
+    renderRoute("/courses/1");
+    await userEvent.click(await screen.findByRole("button", { name: "תפריט הקורס" }));
+    const drawer = await screen.findByRole("dialog", { name: "תפריט הקורס" });
+    await userEvent.click(within(drawer).getByRole("button", { name: /החלפת קורס/ }));
+    await screen.findByRole("menu");
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(drawer).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(drawer).not.toBeInTheDocument());
+  });
+
   it.each([
     { route: "/courses/1", menu: "תפריט הקורס" },
     { route: "/", menu: "ניווט ראשי" },
@@ -113,4 +131,13 @@ describe("Phone header and navigation drawer", () => {
       expect(drawer).toBeInTheDocument();
     },
   );
+
+  it("gives task checkboxes touch size at every width that uses the phone shell", () => {
+    const css = (name: string) =>
+      readFileSync(resolve(import.meta.dirname, `../src/app/${name}.css`), "utf8");
+    const phone = css("frame").match(/@media \((max-width: [\d.]+em)\)/)?.[1];
+    const [, taskCheck] = css("forms").match(/@media ([^{]+)\{\s*\.kh-task-check \{/) ?? [];
+    expect(phone).toBeDefined();
+    expect(taskCheck).toContain(phone);
+  });
 });

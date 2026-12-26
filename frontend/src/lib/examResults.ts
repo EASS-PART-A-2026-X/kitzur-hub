@@ -12,7 +12,8 @@ import type {
   RubricAnswer,
   Stimulus,
 } from "../api/types";
-import { EXAM_POINTS_ROUND_FACTOR, POINTS_TOLERANCE, STUDY_NEXT_MAX_GAPS } from "../config/exams";
+import { STUDY_NEXT_MAX_GAPS } from "../config/exams";
+import { roundPoints, ungradedByTopic } from "./examOpenPoints";
 import { EMPTY_DRAFT, leafParts, type PartDraft } from "./practice";
 
 /** One optimistic rubric toggle waiting on the server's regraded attempt. */
@@ -21,97 +22,12 @@ export interface PendingTick {
   ticked: string[];
 }
 
-/** Summary of rubric parts still awaiting self-grading. */
-interface UngradedSummary {
-  /** Number of rubric leaf parts not yet self-graded. */
-  count: number;
-  /** Maximum points still open across those ungraded parts. */
-  openPoints: number;
-}
-
 /** One topic gap for the "what to study next" section. */
 interface StudyGap {
   topic: string;
   lostPoints: number;
   /** Best available lecture moment for this topic, if grounded. */
   grounding: PartGrounding | null;
-}
-
-/**
- * Round points to avoid binary floating-point artifacts.
- *
- * @param value Raw point value.
- * @returns Rounded value.
- */
-function roundPoints(value: number): number {
-  return Math.round(value * EXAM_POINTS_ROUND_FACTOR) / EXAM_POINTS_ROUND_FACTOR;
-}
-
-/**
- * Tell whether self-grading can still change a question's points.
- *
- * @param result One question's grade result, if present.
- * @returns True when an ungraded rubric part can still add points.
- */
-export function questionNeedsGrading(result: QuestionGradeResult | undefined): boolean {
-  return result !== undefined && questionUngraded(result).count > 0;
-}
-
-/**
- * Count ungraded rubric parts and open points for one question, capped by its remaining
- * headroom (`max_points - earned_points`) so choose-k rubric parts never over-count. A question
- * already at full marks has nothing left to grade.
- *
- * @param question One graded question result.
- * @returns Count and open points for that question.
- */
-function questionUngraded(question: QuestionGradeResult): UngradedSummary {
-  const ungraded = question.part_results.filter(
-    (part) => part.answer_type === ANSWER_TYPE.RUBRIC && !part.answered,
-  );
-  const headroom = question.max_points - question.earned_points;
-  if (ungraded.length === 0 || headroom < POINTS_TOLERANCE) return { count: 0, openPoints: 0 };
-  const rawOpen = ungraded.reduce((sum, part) => sum + part.points, 0);
-  return { count: ungraded.length, openPoints: Math.min(rawOpen, headroom) };
-}
-
-/**
- * Count ungraded rubric parts and compute how many points remain open across them.
- *
- * @param results All graded question results of an attempt.
- * @returns Total ungraded count and open points.
- */
-export function ungradedSummary(results: readonly QuestionGradeResult[]): UngradedSummary {
-  let count = 0;
-  let openPoints = 0;
-  for (const question of results) {
-    const item = questionUngraded(question);
-    count += item.count;
-    openPoints += item.openPoints;
-  }
-  return { count, openPoints: roundPoints(openPoints) };
-}
-
-/**
- * Aggregate ungraded rubric counts and headroom-capped open points per topic.
- *
- * @param results All graded question results of an attempt.
- * @returns Map from topic name to its ungraded count and open points.
- */
-export function ungradedByTopic(
-  results: readonly QuestionGradeResult[],
-): Map<string, UngradedSummary> {
-  const map = new Map<string, UngradedSummary>();
-  for (const question of results) {
-    const item = questionUngraded(question);
-    if (item.count === 0) continue;
-    const prev = map.get(question.topic) ?? { count: 0, openPoints: 0 };
-    map.set(question.topic, {
-      count: prev.count + item.count,
-      openPoints: roundPoints(prev.openPoints + item.openPoints),
-    });
-  }
-  return map;
 }
 
 /**
@@ -127,8 +43,23 @@ function hasLectureMoment(grounding: PartGrounding | null | undefined): groundin
 }
 
 /**
- * Pick the most relevant lecture moment for a topic: prefer a part that lost points, falling
- * back to any grounded part under the same topic.
+ * Tell whether a graded leaf part really lost points of the score.
+ *
+ * @param result The leaf's result, if present.
+ * @returns False for a part left out by "choose k" or still waiting for self-grading.
+ */
+function isMissed(result: PartResult | undefined): boolean {
+  if (!result?.counted) return false;
+  const awaiting = result.answer_type === ANSWER_TYPE.RUBRIC && !result.answered;
+  return !awaiting && result.earned < result.points;
+}
+
+/**
+ * Pick the most relevant lecture moment for a topic: the first counted part that lost points,
+ * falling back to any grounded part under the same topic.
+ *
+ * Developer note: only leaves are graded. A missed sub-part uses its own moment, or its parent's
+ * when it has none, so a parent's grounding never hides the sub-part that was really missed.
  *
  * @param attempt The submitted attempt.
  * @param topic The topic name.
@@ -146,13 +77,11 @@ function topicGrounding(attempt: MockExamAttemptDetail, topic: string): PartGrou
     if (question.topic !== topic) continue;
     const partResults = resultsByQuestion.get(question.id);
     for (const part of question.parts) {
-      const candidates = [part, ...(part.sub_parts ?? [])];
-      for (const candidate of candidates) {
-        if (!hasLectureMoment(candidate.grounding)) continue;
-        const result = partResults?.get(candidate.id);
-        const awaiting = result?.answer_type === ANSWER_TYPE.RUBRIC && !result.answered;
-        if (result && !awaiting && result.earned < result.points) return candidate.grounding;
-        if (!fallback) fallback = candidate.grounding;
+      for (const leaf of leafParts([part])) {
+        const grounding = [leaf.grounding, part.grounding].find(hasLectureMoment);
+        if (!grounding) continue;
+        if (isMissed(partResults?.get(leaf.id))) return grounding;
+        fallback ??= grounding;
       }
     }
   }
@@ -171,7 +100,7 @@ export function studyNextGaps(
   attempt: MockExamAttemptDetail,
   limit: number = STUDY_NEXT_MAX_GAPS,
 ): StudyGap[] {
-  const openByTopic = ungradedByTopic(attempt.question_results);
+  const openByTopic = ungradedByTopic(attempt);
   return attempt.topic_scores
     .map((score) => {
       const openPoints = openByTopic.get(score.topic)?.openPoints ?? 0;

@@ -21,7 +21,7 @@ from repo_files import repo_files
 ROOT = Path(__file__).resolve().parent.parent
 # Current count. Lower it when a suppression is removed; raise it only with owner approval. R5:
 # the owner approved the two `as T` casts at the API trust boundary and the contracts opt-out.
-BUDGET = 10
+BUDGET = 5
 MIN_REASON_WORDS = 3
 SCANNED_SUFFIXES = (".py", ".ts", ".tsx", ".js", ".mjs", ".css")
 # These files quote the markers on purpose.

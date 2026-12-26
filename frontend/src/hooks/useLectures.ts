@@ -7,6 +7,7 @@ import { queryKeys } from "../api/keys";
 import { lecturesQuery } from "../api/queries";
 import type { Lecture, LectureDetail, LectureUpdate } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
+import { forgetLectureInDrafts } from "./useAskDraft";
 import { useDropOnLeave } from "./useDropOnLeave";
 import { forgetOpenedLectures } from "./useLocalMemory";
 
@@ -85,6 +86,7 @@ export function useDeleteLecture(lectureId: number) {
       ),
     onSuccess: () => {
       forgetOpenedLectures([lectureId]);
+      forgetLectureInDrafts(lectureId);
       client.removeQueries({ queryKey: queryKeys.lectures.detail(lectureId) });
       dropOnLeave([
         queryKeys.lectures.detail(lectureId),
