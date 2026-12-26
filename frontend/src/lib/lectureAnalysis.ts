@@ -1,7 +1,10 @@
 /**
- * Facts about a lecture's saved analysis.
+ * Facts about a lecture's saved analysis, and the ids of its summary's topics.
  */
 import type { LectureAnalysis, SummarySection } from "../api/types";
+
+/** Start of a topic card's DOM id. */
+const SECTION_ID_PREFIX = "kh-sum-s";
 
 /**
  * Whether the lecture has any saved analysis output.
@@ -28,4 +31,14 @@ export function hasAnalysis(analysis: LectureAnalysis): boolean {
  */
 export function sectionKey(section: SummarySection): string {
   return `${section.segment_index}-${section.title}`;
+}
+
+/**
+ * The DOM id of a topic card, shared by the cards and the timeline that scrolls to them.
+ *
+ * @param number The card's 1-based number.
+ * @returns The id, such as `kh-sum-s2`.
+ */
+export function summarySectionId(number: number): string {
+  return `${SECTION_ID_PREFIX}${number}`;
 }

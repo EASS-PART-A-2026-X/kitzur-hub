@@ -143,16 +143,22 @@ export function ungradedByTopic(attempt: MockExamAttemptDetail): Map<string, Ung
 }
 
 /**
- * Sum the ungraded rubric parts and open points of a whole attempt.
+ * Sum the ungraded rubric parts and open points of a whole attempt, up to the exam's cap.
+ *
+ * Developer note: an attempt's `max_points` is the exam's cap. A bonus exam may offer more points
+ * than that, so a score already at the cap is final whatever is still unticked. `is_fully_graded`
+ * in backend/app/mock_exams/grading.py follows the same rule.
  *
  * @param attempt The submitted attempt.
  * @returns Total ungraded count and open points.
  */
 export function ungradedSummary(attempt: MockExamAttemptDetail): UngradedSummary {
+  const headroom = Math.max(0, attempt.max_points - (attempt.capped_points ?? 0));
+  if (headroom <= POINTS_TOLERANCE) return NOTHING_OPEN;
   let { count, openPoints } = NOTHING_OPEN;
   for (const topic of ungradedByTopic(attempt).values()) {
     count += topic.count;
     openPoints += topic.openPoints;
   }
-  return { count, openPoints: roundPoints(openPoints) };
+  return { count, openPoints: roundPoints(Math.min(openPoints, headroom)) };
 }

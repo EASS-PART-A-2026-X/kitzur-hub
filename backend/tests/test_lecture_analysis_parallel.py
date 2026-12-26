@@ -135,13 +135,14 @@ def test_run_all_reraises_first_error_and_skips_pending() -> None:
     assert started == []
 
 
-def test_a_pool_that_is_stopping_gives_the_job_up() -> None:
-    """A call refused at shutdown ends like a lost lease, so the job stays recoverable."""
+def test_a_pool_that_is_stopping_gives_the_job_up(caplog: pytest.LogCaptureFixture) -> None:
+    """A call refused at shutdown ends like a lost lease, and the log says why."""
     pool = ThreadPoolExecutor(max_workers=1)
     pool.shutdown()
 
     with pytest.raises(LeaseLost):
         start(pool, lambda: 1)
+    assert "pool refused a call" in caplog.text
 
 
 def test_context_event_is_thread_safe(client: TestClient, course_id: int) -> None:

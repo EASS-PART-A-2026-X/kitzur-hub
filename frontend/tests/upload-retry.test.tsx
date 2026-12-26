@@ -133,7 +133,12 @@ describe("Upload retries and file acceptance", () => {
   });
 
   it("offers a retry only for errors that another try can fix", async () => {
-    const statuses: Record<string, number> = { "a.pdf": 409, "b.pdf": 413, "c.pdf": 415 };
+    const statuses: Record<string, number> = {
+      "a.pdf": 409,
+      "b.pdf": 413,
+      "c.pdf": 415,
+      "e.pdf": 422,
+    };
     serveFrame();
     server.use(
       http.post(apiUrl("/courses/1/materials"), async ({ request }) => {
@@ -145,7 +150,7 @@ describe("Upload retries and file acceptance", () => {
     await screen.findByText(/העלו סילבוס/);
     await userEvent.upload(
       fileInput(),
-      ["a.pdf", "b.pdf", "c.pdf", "d.pdf"].map(
+      ["a.pdf", "b.pdf", "c.pdf", "e.pdf", "d.pdf"].map(
         (name) => new File([name], name, { type: "application/pdf" }),
       ),
     );

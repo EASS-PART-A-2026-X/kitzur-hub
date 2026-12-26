@@ -86,7 +86,7 @@ describe("Course Desk", () => {
     // 3. Exam date.
     expect(within(rows[2]).getByRole("link")).toHaveAttribute(
       "href",
-      ROUTES.section(COURSE.id, "tasks"),
+      ROUTES.section(COURSE.id, "exams"),
     );
     expect(within(rows[2]).getByText("מבחן הקורס")).toBeInTheDocument();
     expect(within(rows[2]).getByText("20.12")).toHaveClass("kh-num");

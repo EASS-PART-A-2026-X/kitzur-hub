@@ -33,9 +33,10 @@ export const NON_TEXT_INPUT_TYPES = ["radio", "checkbox", "button", "submit", "r
 /** DOM attributes marking practice choice groups and option buttons for keyboard flow. */
 export const PRACTICE_OPTION_SELECTOR = '[data-practice-option="true"]';
 export const CHOICE_PART_ATTR = "data-choice-part-id";
+export const CHOICE_PART_SELECTOR = `[${CHOICE_PART_ATTR}]`;
 export const OPTION_INDEX_ATTR = "data-option-index";
 
-/** Selector matching single-line answer boxes, where Enter checks the question. */
+/** Selector matching single-line answer boxes, where Enter goes to the next blank part or checks. */
 export const PRACTICE_ANSWER_SELECTOR = '[data-practice-answer="true"]';
 
 /** ARIA attribute names and truthy token inspected by keyboard guards. */

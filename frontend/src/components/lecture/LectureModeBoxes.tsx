@@ -35,11 +35,18 @@ interface LectureModeBoxesProps {
 export function LectureModeBoxes({ activeTab, onSelect, children }: LectureModeBoxesProps) {
   const { t } = useTranslation();
   const selected = MODES.find(({ tab }) => tab === activeTab)?.tab ?? null;
+
+  /** Open the mode of a clicked or arrowed-to tab. @param value The tab's value. */
+  const select = (value: string | null) => {
+    const mode = MODES.find(({ tab }) => tab === value);
+    if (mode) onSelect(mode.tab);
+  };
+
   return (
-    <Tabs value={selected} keepMounted={false} unstyled className="kh-page">
+    <Tabs value={selected} onChange={select} keepMounted={false} unstyled className="kh-page">
       <Tabs.List className="kh-lecture-tabs" aria-label={t("lectureAnalysis.tabsLabel")}>
         {MODES.map(({ tab, label }) => (
-          <Tabs.Tab key={tab} value={tab} className="kh-lecture-tab" onClick={() => onSelect(tab)}>
+          <Tabs.Tab key={tab} value={tab} className="kh-lecture-tab">
             {t(label)}
           </Tabs.Tab>
         ))}

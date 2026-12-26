@@ -26,6 +26,8 @@ export function AskPage() {
     <div className="kh-page kh-page-narrow">
       <PageTitle>{t("nav.sections.ask")}</PageTitle>
       <AskWorkspace
+        // Another course starts a fresh composer and send state.
+        key={course.id}
         courseId={course.id}
         lectures={lectures.data ?? []}
         initialLectureId={params.get(SEARCH_PARAMS.lecture)}

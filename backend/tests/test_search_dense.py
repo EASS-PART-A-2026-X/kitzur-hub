@@ -66,6 +66,24 @@ def test_a_failed_backfill_keeps_the_chunks_already_embedded(
     assert _hits(client, course_id, fake(handler)) == [(ready, 0)]
 
 
+def test_a_refusal_ends_the_backfill(client: TestClient, course_id: int) -> None:
+    """A 400 (no API key) refuses every batch alike, so the remaining batches are not sent."""
+    engine = engine_of(client)
+    add_lecture(engine, course_id, ["א" * CHUNK_MAX_CHARS] * (EMBED_BATCH_MAX + 1))
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        """Refuse every embedding call."""
+        calls.append(request)
+        return httpx.Response(400)
+
+    with Session(engine) as session:
+        chunks = session.exec(select(LectureChunk.id)).all()
+        embed_missing_chunks(session, fake(handler), course_id)
+    assert len(chunks) > EMBED_BATCH_MAX
+    assert len(calls) == 1
+
+
 def test_an_unusable_vector_leaves_its_chunk_out(client: TestClient, course_id: int) -> None:
     """A vector that overflows float32 is not stored, and search goes on without it."""
     engine = engine_of(client)

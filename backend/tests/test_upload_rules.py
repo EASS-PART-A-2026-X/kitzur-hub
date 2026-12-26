@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 
+import pytest
 from fastapi import status
 from fastapi.testclient import TestClient
 from kitzur_contracts.limits import FILENAME_MAX
@@ -11,6 +12,7 @@ from sqlmodel import Session
 from app.materials import text_sha256
 from app.models.lecture import Lecture
 from app.models.material import Material, MaterialKind
+from app.routers.materials import shorten_filename
 from tests.pdf_factory import make_pdf
 from tests.test_import_endpoint import upload as upload_lecture
 from tests.test_importers import load
@@ -69,3 +71,10 @@ def test_long_filename_keeps_its_extension(client: TestClient, course_id: int) -
     assert response.status_code == status.HTTP_201_CREATED
     name = response.json()["filename"]
     assert (len(name), name[-5:]) == (FILENAME_MAX, "ס.pdf")
+
+
+@pytest.mark.parametrize("suffix_length", [FILENAME_MAX, FILENAME_MAX + 100])
+def test_an_extension_past_the_limit_is_cut_too(suffix_length: int) -> None:
+    """A name that is nearly all extension still comes back within the limit, from its start."""
+    name = "notes." + "x" * (suffix_length - 1)
+    assert shorten_filename(name) == name[:FILENAME_MAX]

@@ -89,6 +89,19 @@ describe("Two tabs on one attempt", () => {
     expect(await answerBox()).toHaveValue("A, B");
   });
 
+  it("clears the answer the other tab cleared when it was the last one", async () => {
+    const answer = { chosen: null, value: "15", ticked: [] };
+    writeExamDraft(90, ATTEMPT.started_at, { 101: { p1: answer } });
+    const oldValue = window.localStorage.getItem(KEY);
+    serveMockExamAttempt(ATTEMPT);
+    renderRoute(ATTEMPT_ROUTE);
+    expect(await answerBox()).toHaveValue("15");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: KEY, oldValue, newValue: null }));
+    });
+    expect(await answerBox()).toHaveValue("");
+  });
+
   it("opens the results once the other tab submitted", async () => {
     serveMockExamAttempt(ATTEMPT);
     renderRoute(ATTEMPT_ROUTE);

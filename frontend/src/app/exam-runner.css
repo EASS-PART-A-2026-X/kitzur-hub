@@ -206,6 +206,20 @@
   padding-block-start: var(--kh-space-6);
 }
 
+/* Many questions scroll sideways in one line on phones and wide screens, and wrap between them.
+   The padding keeps a pill's focus ring inside the scrolling line. */
+@media (min-width: 64em), (max-width: 37.5em) {
+  .kh-runner-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: var(--kh-space-4);
+  }
+
+  .kh-runner-pill {
+    flex-shrink: 0;
+  }
+}
+
 /* The stimuli column stops right below the sticky bar, so the bar's height is fixed here and used
    by both. The title and the pills keep to one line each, or the bar would outgrow it. */
 @media (min-width: 64em) {
@@ -229,10 +243,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .kh-runner-pills {
-    flex-wrap: nowrap;
   }
 
   .kh-exam-question-split {
@@ -276,15 +286,6 @@
     background: var(--kh-ground);
     border: var(--kh-border-1) solid var(--kh-line);
     border-radius: var(--kh-radius);
-  }
-
-  .kh-runner-pills {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-
-  .kh-runner-pill {
-    flex-shrink: 0;
   }
 
   .kh-runner-actions {

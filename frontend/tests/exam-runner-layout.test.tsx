@@ -44,6 +44,11 @@ describe("exam runner layout", () => {
     );
   });
 
+  it("scrolls many question pills in one line instead of shrinking them", () => {
+    expect(rulesOf(WIDE_CSS, ".kh-runner-pills")).toContain("overflow-x: auto");
+    expect(rulesOf(WIDE_CSS, ".kh-runner-pill")).toContain("flex-shrink: 0");
+  });
+
   it("keeps only the timer, submit and pills sticky on phones", async () => {
     expect(rulesOf(PHONE_CSS, ".kh-runner-bar")).toContain("display: contents");
     expect(rulesOf(PHONE_CSS, ".kh-runner-controls")).toContain("position: sticky");

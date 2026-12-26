@@ -92,7 +92,7 @@ describe("Mock exam results", () => {
     expect(within(hero).getByTestId("exam-score")).toHaveTextContent("80נק׳ בינתיים");
     expect(within(hero).queryByText("מתוך 100")).toBeNull();
     expect(within(hero).getByText("נותר סעיף מחוון אחד לסימון")).toBeInTheDocument();
-    expect(within(hero).getByText("עוד 25 נק׳ פתוחות לסימון")).toBeInTheDocument();
+    expect(within(hero).getByText("עוד 20 נק׳ פתוחות לסימון")).toBeInTheDocument();
     expect(within(hero).getByText("זמן פתרון: 42:15")).toBeInTheDocument();
 
     const topics = screen.getByRole("region", { name: "לפי נושא" });

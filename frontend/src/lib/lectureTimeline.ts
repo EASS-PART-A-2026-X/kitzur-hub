@@ -3,10 +3,9 @@
  * start times, and gold exam-hint marks grouped when neighbours would overlap.
  */
 import type { LectureAnalysis, RadarHit, Segment } from "../api/types";
-import { summarySectionId } from "../components/lecture/summary/sectionId";
 import { PERCENT } from "../config/constants";
 import { HALF, TRACK_END_PCT } from "../config/lectureTimeline";
-import { hasAnalysis } from "./lectureAnalysis";
+import { hasAnalysis, summarySectionId } from "./lectureAnalysis";
 import { scrollToElement } from "./motion";
 
 /** One topic span along the lecture timeline. */

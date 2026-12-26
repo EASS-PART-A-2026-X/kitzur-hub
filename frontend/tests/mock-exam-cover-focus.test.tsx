@@ -109,6 +109,24 @@ describe("Exam cover page and focus mode", () => {
     expect(await screen.findByRole("button", { name: START })).toBeEnabled();
   });
 
+  it("never puts another course's exam in the page title", async () => {
+    serveMockExamAttempt(inProgressAttempt());
+    server.use(
+      http.get(apiUrl("/courses/1/mock-exams"), () => HttpResponse.json([])),
+      http.get(apiUrl("/mock-exams/50"), () =>
+        HttpResponse.json({ ...MOCK_EXAM_PUBLIC, course_id: 2 }),
+      ),
+    );
+    const titles: string[] = [];
+    const watcher = new MutationObserver(() => titles.push(document.title));
+    watcher.observe(document.head, { childList: true, subtree: true, characterData: true });
+    renderRoute("/courses/1/exams/50");
+    await screen.findByRole("heading", { name: "העמוד לא נמצא" });
+    await waitFor(() => expect(document.title).toContain("העמוד לא נמצא"));
+    watcher.disconnect();
+    expect(titles.filter((title) => title.includes(MOCK_EXAM_PUBLIC.title))).toEqual([]);
+  });
+
   it("hides the course sidebar in focus mode and restores it on results", async () => {
     serveMockExamAttempt(inProgressAttempt());
     renderRoute(ATTEMPT_ROUTE);

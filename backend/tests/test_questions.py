@@ -2,6 +2,7 @@
 
 from fastapi.testclient import TestClient
 
+from app.routers.questions import PRACTICE_COUNT_MAX
 from tests.answer_keys import KEY_FIELDS, field_names
 from tests.question_bodies import (
     CHOICE,
@@ -248,6 +249,28 @@ def test_practice_serves_only_the_asked_questions(client: TestClient, course_id:
     params = {"question_id": [asked, foreign, asked + 1000]}
     shown = client.get(f"/courses/{course_id}/practice", params=params).json()
     assert [question["id"] for question in shown] == [asked]
+
+
+def test_practice_bounds_the_asked_question_ids(client: TestClient, course_id: int) -> None:
+    """Ids below 1 and more ids than a round can hold are refused."""
+    url = f"/courses/{course_id}/practice"
+    too_many = list(range(1, PRACTICE_COUNT_MAX + 2))
+    assert client.get(url, params={"question_id": 0}).status_code == 422
+    assert client.get(url, params={"question_id": too_many}).status_code == 422
+    assert client.get(url, params={"question_id": too_many[:-1]}).status_code == 200
+
+
+def test_practice_is_empty_when_no_asked_question_is_in_the_course(
+    client: TestClient, course_id: int
+) -> None:
+    """Only foreign or missing ids give an empty round, never the course's other questions."""
+    other = client.post("/courses", json={"name": "B", "code": "B", "semester": "S"}).json()["id"]
+    foreign = create(client, other, ONE_CHOICE)["id"]
+    own = create(client, course_id, ONE_CHOICE)["id"]
+    url = f"/courses/{course_id}/practice"
+    for ids in ([foreign], [own + 1000], [foreign, own + 1000]):
+        response = client.get(url, params={"question_id": ids})
+        assert (response.status_code, response.json()) == (200, [])
 
 
 def test_practice_serves_least_practiced_first(client: TestClient, course_id: int) -> None:

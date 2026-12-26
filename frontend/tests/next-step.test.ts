@@ -329,6 +329,18 @@ describe("pickNextStep when the exam is 0 to 7 days away", () => {
       expect(hinted).toMatchObject({ kind: "lecture", lecture: { id: SEEN.id } });
     });
 
+    it("does not wait for hints without an unopened lecture, or for exams without a template", () => {
+      const noHints = { ...context, mockExams: [], pending: { ...LOADED, radar: true } };
+      expect(pickNextStep([], [SEEN], SEEN_IDS, NOW, noHints)).toEqual({ kind: "mockExam" });
+      const noTemplate = {
+        examDate: EXAM_IN_5_DAYS,
+        examState: { template: null, past_exam_count: 0 },
+        pending: { ...LOADED, mockExams: true },
+      };
+      const step = pickNextStep([], [SEEN], SEEN_IDS, NOW, noTemplate);
+      expect(step).toEqual({ kind: "practice", examWeek: true });
+    });
+
     it("falls back to practice, not a mock exam, when the mock exams failed to load", () => {
       const step = pickNextStep([], [SEEN], NONE, NOW, { ...context, pending: LOADED });
       expect(step).toEqual({ kind: "practice", examWeek: true });

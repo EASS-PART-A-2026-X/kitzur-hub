@@ -2,6 +2,7 @@
  * Mock exam cover route: shows exam details and rules before creating an attempt, or jumps
  * straight into an active attempt when one is already in progress.
  */
+import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/errors";
 import type { MockExamPublic, MockExamSummary } from "../api/types";
@@ -35,13 +36,16 @@ export function MockExamCoverPage() {
  * @returns The cover, redirect, or not-found page.
  */
 function LoadedCover({ examId }: { examId: number }) {
+  const { t } = useTranslation();
   const course = useCurrentCourse();
   const navigate = useNavigate();
   const notify = useNotify();
   const exam = useMockExam(examId);
   const exams = useMockExams(course.id);
   const start = useStartMockExam(course.id);
-  usePageTitle(exam.data?.title ?? null, course.name);
+  // Another course's exam shows not-found, which sets the title itself.
+  const ownTitle = exam.data?.course_id === course.id ? exam.data.title : null;
+  usePageTitle(exam.isPending ? t("nav.sections.exams") : ownTitle, course.name);
 
   if (exam.error instanceof ApiError && exam.error.kind === API_ERROR_KIND.NOT_FOUND) {
     return <NotFoundPage />;

@@ -16,7 +16,7 @@ interface TextPiece {
 
 const NON_HEBREW_RUN = /[^֐-׿\n]+/g;
 /** Comparisons, sums, set relations, products and arrows, as the body of a character class. */
-const SIGNS = "=<>≤≥≠+^∈∪∩⊂-⊇≈×←-⇿";
+const SIGNS = "=<>≤≥≠≡+^∈∉∪∩∧⊂-⊇≈×÷←-⇿";
 /** Functions that are often written without brackets, as regex alternatives. */
 const FUNCTION_NAMES = "log|ln|lg|exp|sin|cos|tan|min|max";
 /**
@@ -30,8 +30,14 @@ const FORMULA_SIGN = new RegExp(
 );
 /** What an operator needs on both of its sides; a formula has at least one of these. */
 const OPERAND = /[\p{L}\d]/u;
-/** Prose around a formula: spaces, an operator whose other side is a Hebrew word, punctuation. */
-const LEADING_PROSE = new RegExp(`^(?:[\\s,;:.?!*/${SIGNS}]|[-−](?!\\d))+`);
+/**
+ * Prose around a formula: spaces, an operator whose other side is a Hebrew word, punctuation. A
+ * minus joined to a number, a one-letter variable or a bracket is part of the formula.
+ */
+const LEADING_PROSE = new RegExp(
+  `^(?:[\\s,;:.?!*/${SIGNS}]|[-−](?!\\d|\\p{L}(?!\\p{L})|\\())+`,
+  "u",
+);
 const TRAILING_PROSE = new RegExp(`[\\s,;:.?!*/${SIGNS}\\-−]+$`);
 const FACTORIAL = "!";
 /** Text up to a "!" that an operator follows, so the sign is a factorial and not punctuation. */
@@ -49,6 +55,8 @@ const SPACE = /\s/;
 const OPENERS = "([{";
 const CLOSERS = ")]}";
 const QUOTE = '"';
+/** Splitting at n quote marks gives n + 1 pieces, so an even count means one mark has no pair. */
+const EVEN_DIVISOR = 2;
 
 /**
  * Find the brackets a text opens and never closes, or closes without opening.
@@ -97,8 +105,9 @@ function clausesOf(run: string): string[] {
     } else if (OPENERS.includes(char)) depth += 1;
     else if (CLOSERS.includes(char)) depth -= 1;
     else if (depth === 0 && SEPARATOR.test(char) && SPACE.test(chars[index + 1] ?? "")) {
-      const rest = before + chars.slice(index).join("");
-      if (!FACTORIAL_THEN_OPERATOR.test(rest)) endClause(index + 1);
+      const factorial =
+        char === FACTORIAL && FACTORIAL_THEN_OPERATOR.test(before + chars.slice(index).join(""));
+      if (!factorial) endClause(index + 1);
     }
   });
   endClause(chars.length);
@@ -133,7 +142,7 @@ function trimProse(clause: string): string {
       text = text.slice(0, -1);
     }
     if (unmatched.has(0)) text = text.slice(1);
-    if (text.split(QUOTE).length % 2 === 0) {
+    if (text.split(QUOTE).length % EVEN_DIVISOR === 0) {
       if (text.startsWith(QUOTE)) text = text.slice(1);
       else if (text.endsWith(QUOTE)) text = text.slice(0, -1);
     }

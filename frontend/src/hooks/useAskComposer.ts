@@ -31,6 +31,13 @@ export function useAskComposer({
   // Undefined until the user picks a scope or writes; null is all lectures. A restored draft's scope
   // counts as picked, so it stays after the draft is sent.
   const [picked, setPicked] = useState(draft.lectureId);
+  // Another course, lecture tab or link starts over, so an earlier pick never beats a new link.
+  const place = `${courseId}.${fixedLectureId}.${initialLectureId}`;
+  const [pickedAt, setPickedAt] = useState(place);
+  if (pickedAt !== place) {
+    setPickedAt(place);
+    setPicked(draft.lectureId);
+  }
   // Undefined while the URL names a lecture that is not in the list (yet).
   const fromUrl =
     initialLectureId === null ? null : lectures.find((l) => String(l.id) === initialLectureId)?.id;
@@ -40,21 +47,22 @@ export function useAskComposer({
   const gone = chosen != null && lectures.length > 0 && !lectures.some((l) => l.id === chosen);
   const settled = chosen === undefined || gone ? fromUrl : chosen;
 
-  /**
-   * Save the question with its scope; the scope stays picked after the question is sent.
-   *
-   * @param next The question's text.
-   * @param lectureId The lecture to ask about, null for all, undefined when not settled yet.
-   */
-  const write = (next: string, lectureId: number | null | undefined) => {
+  /** Save the question with its scope, which stays picked after a send. @param next The text. */
+  const setQuestion = (next: string) => {
+    if (next !== "") setPicked(settled);
+    setDraft({ question: next, lectureId: settled });
+  };
+
+  /** Pick where to search. @param lectureId The lecture to ask about, or null for all. */
+  const setScope = (lectureId: number | null) => {
     setPicked(lectureId);
-    setDraft({ question: next, lectureId });
+    setDraft({ question, lectureId });
   };
 
   return {
     question,
     scope: fixedLectureId ?? settled ?? null,
-    setQuestion: (next: string) => write(next, settled),
-    setScope: (lectureId: number | null) => write(question, lectureId),
+    setQuestion,
+    setScope,
   };
 }

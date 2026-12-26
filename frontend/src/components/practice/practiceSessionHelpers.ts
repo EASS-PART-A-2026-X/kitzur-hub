@@ -1,11 +1,11 @@
 /**
  * Pure helpers for the practice session: resolving which choice part keyboard shortcuts target,
- * collecting unique lecture moments of missed questions, and generating monotonic round ids.
+ * telling whether a question still needs answers, and collecting unique lecture moments of missed questions.
  */
 import { ANSWER_TYPE } from "../../api/generated";
 import type { AttemptResult, PartGrounding, PracticePart, PracticeQuestion } from "../../api/types";
 import { CHOICE_PART_ATTR } from "../../config/practice";
-import { EMPTY_DRAFT, leafParts, type PartDraft } from "../../lib/practice";
+import { EMPTY_DRAFT, leafParts, type PartDraft, toAnswer } from "../../lib/practice";
 
 /**
  * All choice leaf parts of a question that have at least one option.
@@ -43,6 +43,27 @@ export function activeChoicePart(
   }
   if (parts.length === 1) return parts[0];
   return parts.find((part) => (drafts[part.id] ?? EMPTY_DRAFT).chosen === null) ?? null;
+}
+
+/**
+ * Whether a question still has parts to answer. Under "choose k" the k answered parts are enough.
+ * Rubric parts do not count: they are solved on paper and graded after the check.
+ *
+ * @param question The current practice question.
+ * @param drafts What the student entered, by part id.
+ * @returns True while fewer parts are fully answered than the question asks for.
+ */
+export function needsAnswers(
+  question: PracticeQuestion,
+  drafts: Record<string, PartDraft>,
+): boolean {
+  const typed = question.parts
+    .map((part) => leafParts([part]).filter((leaf) => leaf.answer_type !== ANSWER_TYPE.RUBRIC))
+    .filter((leaves) => leaves.length > 0);
+  const answered = typed.filter((leaves) =>
+    leaves.every((leaf) => toAnswer(leaf, drafts[leaf.id] ?? EMPTY_DRAFT) !== null),
+  );
+  return answered.length < Math.min(question.choose_k ?? typed.length, typed.length);
 }
 
 /**
@@ -127,14 +148,4 @@ export function missedGroundings(
     out.push(part.grounding);
   }
   return out;
-}
-
-/**
- * Produce a strictly increasing round id so rapid restarts or retries always remount the session.
- *
- * @param current Previous round id, or null when no round is open.
- * @returns A fresh positive integer greater than `current`.
- */
-export function nextRoundId(current: number | null): number {
-  return Math.max(Date.now(), (current ?? 0) + 1);
 }

@@ -89,8 +89,8 @@ function writeDraft(key: string, draft: AskDraft): void {
     if (draft.question === "") window.sessionStorage.removeItem(key);
     else window.sessionStorage.setItem(key, stored);
   } catch {
-    // Storage is optional: the draft then lives as long as the page.
-    unsaved.set(key, stored);
+    // Storage is optional: the draft then lives as long as the page. A cleared one leaves nothing.
+    if (draft.question !== "") unsaved.set(key, stored);
   }
   for (const listener of listeners) listener();
 }
@@ -98,11 +98,11 @@ function writeDraft(key: string, draft: AskDraft): void {
 /**
  * List the storage keys that hold a value now.
  *
- * @returns The keys, without sessionStorage's own when it is blocked.
+ * @returns Each key once, without sessionStorage's own when it is blocked.
  */
 function storedKeys(): string[] {
   try {
-    return [...unsaved.keys(), ...Object.keys(window.sessionStorage)];
+    return [...new Set([...unsaved.keys(), ...Object.keys(window.sessionStorage)])];
   } catch {
     return [...unsaved.keys()];
   }

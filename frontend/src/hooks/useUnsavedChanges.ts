@@ -63,21 +63,29 @@ export function useUnsavedChanges(
 
   const requestClose = useCallback(() => ask(null), [ask]);
 
-  const closeClean = useCallback(() => {
-    setConfirmOpen(false);
-    onClose();
-  }, [onClose]);
-
-  const cancelDiscard = useCallback(() => {
+  /** Hide the discard dialog, also one that is about to open. */
+  const dropQuestion = useCallback(() => {
+    window.clearTimeout(askTimer.current);
     setConfirmOpen(false);
   }, []);
 
+  const closeClean = useCallback(() => {
+    dropQuestion();
+    afterClose.current = null;
+    onClose();
+  }, [dropQuestion, onClose]);
+
+  const cancelDiscard = useCallback(() => {
+    dropQuestion();
+    afterClose.current = null;
+  }, [dropQuestion]);
+
   const confirmDiscard = useCallback(() => {
-    setConfirmOpen(false);
+    dropQuestion();
     onClose();
     afterClose.current?.();
     afterClose.current = null;
-  }, [onClose]);
+  }, [dropQuestion, onClose]);
 
   return {
     confirmOpen: opened && confirmOpen,

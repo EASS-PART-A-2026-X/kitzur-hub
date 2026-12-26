@@ -65,7 +65,7 @@ export function NextStepRow({
       {step ? (
         <NextStepSection step={step} courseId={course.id} onAddLecture={add.open} />
       ) : (
-        <Stack aria-busy="true" aria-label={t("common.loading")}>
+        <Stack role="status" aria-busy="true" aria-label={t("common.loading")}>
           <Skeleton height="var(--kh-space-48)" animate={false} className="kh-skeleton" />
         </Stack>
       )}

@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from kitzur_contracts.limits import TEMPLATE_QUESTIONS_MAX
 from sqlmodel import Session
 
-from app.models.mock_exam import MockExamQuestion
+from app.models.mock_exam import MockExam, MockExamQuestion
 from tests.answer_keys import KEY_FIELDS, field_names
 from tests.app_helpers import add_lecture, engine_of
 from tests.stored_exam import (
@@ -231,6 +231,26 @@ def test_a_skipped_rubric_part_that_cannot_win_leaves_the_score_final(
     assert (half["question_results"][1]["earned_points"], half["fully_graded"]) == (2, True)
     [listed] = client.get(f"/mock-exams/{exam_id}/attempts").json()
     assert listed["fully_graded"] is True
+
+
+@pytest.mark.parametrize(("cap", "final"), [(8.0, True), (8.5, False)])
+def test_a_score_at_the_cap_is_final_with_the_rubric_unticked(
+    client: TestClient, course_id: int, cap: float, final: bool
+) -> None:
+    """8 earned points at a cap of 8 cannot rise, so the open rubric keeps nothing partial."""
+    exam_id, q1, _ = store_exam(client, course_id)
+    with Session(engine_of(client)) as session:
+        exam = session.get_one(MockExam, exam_id)
+        exam.cap_points = cap
+        session.add(exam)
+        session.commit()
+    attempt = start(client, exam_id)
+
+    result = submit(client, attempt["id"], {q1: [CHOICE_RIGHT, FINAL_RIGHT]}).json()
+
+    assert (result["capped_points"], result["fully_graded"]) == (8, final)
+    [listed] = client.get(f"/mock-exams/{exam_id}/attempts").json()
+    assert listed["fully_graded"] is final
 
 
 def test_save_part_copies_it_with_shared_stimulus_and_grounding(

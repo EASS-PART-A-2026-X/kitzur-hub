@@ -104,6 +104,10 @@ def _awaits_ticks(result: QuestionGradeResult, question: MockExamQuestionPublic)
 def is_fully_graded(attempt: MockExamAttempt, questions: list[MockExamQuestionPublic]) -> bool:
     """Whether an attempt's score is final: submitted, with no rubric part left that can change it.
 
+    Developer note: an attempt's ``max_points`` is the exam's cap. A score already at the cap
+    cannot rise, whatever is still unticked. ``ungradedSummary`` in
+    frontend/src/lib/examOpenPoints.ts follows the same rule.
+
     Args:
         attempt: Stored attempt.
         questions: The exam's questions, which group the graded leaves into parts.
@@ -111,8 +115,12 @@ def is_fully_graded(attempt: MockExamAttempt, questions: list[MockExamQuestionPu
     Returns:
         False while the attempt is in progress or its score is still partial.
     """
+    if attempt.status != ExamAttemptStatus.SUBMITTED:
+        return False
+    if attempt.max_points - (attempt.capped_points or 0) <= POINTS_TOLERANCE:
+        return True
     by_id = {question.id: question for question in questions}
-    return attempt.status == ExamAttemptStatus.SUBMITTED and not any(
+    return not any(
         _awaits_ticks(result, by_id[result.question_id]) for result in attempt.question_results
     )
 

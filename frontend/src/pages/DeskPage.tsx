@@ -29,14 +29,18 @@ import { useTasks } from "../hooks/useTasks";
 import { dirOf } from "../lib/text";
 
 /**
- * Whether a query is still on its first request. One that failed and is retrying does not count, so
- * a broken service never holds the next step back.
+ * Whether a query is still on its first request. One that failed and is retrying, or is loading again
+ * after an error, does not count, so a broken service never holds the next step back.
  *
  * @param query The query's state.
  * @returns True until the first answer or failure.
  */
-function isFirstTry(query: { isPending: boolean; failureCount: number }): boolean {
-  return query.isPending && query.failureCount === 0;
+function isFirstTry(query: {
+  isPending: boolean;
+  failureCount: number;
+  errorUpdateCount: number;
+}): boolean {
+  return query.isPending && query.failureCount === 0 && query.errorUpdateCount === 0;
 }
 
 /**

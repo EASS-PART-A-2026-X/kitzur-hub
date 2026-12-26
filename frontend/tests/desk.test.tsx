@@ -1,7 +1,7 @@
 /**
  * The course Desk: exam countdown and the one next step.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -163,6 +163,26 @@ describe("Desk", () => {
     expect(await within(next).findByRole("link", { name: "התחלת תרגול" })).toBeInTheDocument();
   });
 
+  it("keeps the next step while a failed exam template loads again", async () => {
+    serveOpenedLecture();
+    let requests = 0;
+    server.use(
+      http.get(apiUrl("/courses/1/exam-template"), async () => {
+        requests += 1;
+        if (requests > 1) await new Promise(() => {});
+        return HttpResponse.json({}, { status: 404 });
+      }),
+    );
+    renderRoute("/courses/1");
+    const practice = await screen.findByRole("link", { name: "התחלת תרגול" });
+    // Coming back to the browser tab asks again for whatever failed.
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(requests).toBe(2));
+    expect(practice).toBeInTheDocument();
+  });
+
   it("prioritizes an unopened lecture with exam hints during exam week", async () => {
     serveFrame({
       courses: [{ ...COURSE, exam_date: "2026-12-14" }],
@@ -221,7 +241,7 @@ describe("Desk", () => {
     const lectures = await screen.findByRole("region", { name: "הרצאות" });
     await within(lectures).findByRole("table");
     await waitFor(() => expect(templateSent).toBe(true));
-    expect(screen.getByLabelText("בטעינה...")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("status", { name: "בטעינה..." })).toHaveAttribute("aria-busy", "true");
     expect(screen.queryByRole("region", { name: "הצעד הבא" })).not.toBeInTheDocument();
 
     fail();

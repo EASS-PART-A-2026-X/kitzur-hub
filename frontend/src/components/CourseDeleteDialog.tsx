@@ -12,6 +12,7 @@ import { dirOf } from "../lib/text";
 interface CourseDeleteDialogProps {
   course: Course;
   opened: boolean;
+  /** The delete is running: the dialog stays open until it ends. */
   loading?: boolean;
   onConfirm: () => void;
   onClose: () => void;
@@ -91,6 +92,11 @@ export function CourseDeleteDialog({
   const intro = t("courses.deleteConfirm", { name: course.name });
   const emptyNote = t("forms.courseDelete.emptyNote", { name: course.name });
 
+  /** Close on request, unless the delete is running. */
+  const requestClose = () => {
+    if (!loading) onClose();
+  };
+
   /** Confirm deletion on Enter only when the course code matches. */
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -99,7 +105,13 @@ export function CourseDeleteDialog({
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t("courses.deleteTitle")} centered>
+    <Modal
+      opened={opened}
+      onClose={requestClose}
+      closeButtonProps={{ disabled: loading }}
+      title={t("courses.deleteTitle")}
+      centered
+    >
       <form onSubmit={submit}>
         <Stack gap="md">
           {visibleItems.length > 0 ? (
@@ -128,7 +140,7 @@ export function CourseDeleteDialog({
             data-autofocus
           />
           <Group justify="flex-end">
-            <Button variant="default" onClick={onClose}>
+            <Button variant="default" disabled={loading} onClick={requestClose}>
               {t("common.cancel")}
             </Button>
             <Button

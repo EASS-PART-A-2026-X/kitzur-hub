@@ -172,8 +172,8 @@ export function pickNextStep(
   const imminent = earliestUpcomingTask(tasks, TASK_IMMINENT_DAYS, now);
   if (imminent) return { kind: NEXT_STEP_KIND.TASK, task: imminent };
 
-  if (pending?.radar) return null;
   const unopened = lectures.filter((lecture) => !opened.has(lecture.id));
+  if (pending?.radar && unopened.length > 0) return null;
   const hints = countHintsByLecture(context.radar);
   const hinted = newestLecture(unopened.filter((lecture) => hints.has(lecture.id)));
   if (hinted) {
@@ -184,9 +184,10 @@ export function pickNextStep(
     };
   }
 
-  if (pending?.examState || pending?.mockExams) return null;
-  if (examState?.template?.confirmed && mockExams && !hasSubmittedMockExam(mockExams)) {
-    return { kind: NEXT_STEP_KIND.MOCK_EXAM };
+  if (pending?.examState) return null;
+  if (examState?.template?.confirmed) {
+    if (pending?.mockExams) return null;
+    if (mockExams && !hasSubmittedMockExam(mockExams)) return { kind: NEXT_STEP_KIND.MOCK_EXAM };
   }
 
   const examWeek = isExamWeek(context.examDate, now);

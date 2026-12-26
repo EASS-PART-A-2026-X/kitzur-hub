@@ -21,7 +21,7 @@ import {
   type PartDraft,
   rubricParts,
 } from "../../lib/practice";
-import { activeChoicePart } from "./practiceSessionHelpers";
+import { activeChoicePart, needsAnswers } from "./practiceSessionHelpers";
 
 /** Active session state and handlers returned by `usePracticeRunner`. */
 interface PracticeRunner {
@@ -198,6 +198,7 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
     canPick: Boolean(question && !result && !answer.isPending),
     onPick: pickByKey,
     onEnter: enterAction,
+    needsAnswers: Boolean(question && !result && needsAnswers(question, drafts)),
   });
 
   return {

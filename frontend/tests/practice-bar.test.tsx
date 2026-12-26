@@ -132,19 +132,44 @@ describe("staying on the result", () => {
 });
 
 describe("Enter and number keys", () => {
-  it("checks from the answer box", async () => {
+  it("goes to the next blank part from an answer box, and checks once all are filled", async () => {
     const sent = serveRound([NUMBER_Q]);
     await startSession();
-    const [box] = await screen.findAllByRole("textbox", { name: "התשובה שלכם" });
-    await userEvent.type(box, "42{Enter}");
+    const [first, second] = await screen.findAllByRole("textbox", { name: "התשובה שלכם" });
+    await userEvent.type(second, "7{Enter}");
+    expect(first).toHaveFocus();
+    expect(sent).toEqual([]);
+    await userEvent.keyboard("42{Enter}");
     await waitFor(() =>
       expect(sent).toEqual([
         {
           method: "POST",
-          body: { answers: [{ answer_type: "final", part_id: "1", value: "42" }] },
+          body: {
+            answers: [
+              { answer_type: "final", part_id: "1", value: "42" },
+              { answer_type: "final", part_id: "2", value: "7" },
+            ],
+          },
         },
       ]),
     );
+  });
+
+  it("goes from an answer box to a choice part without a pick", async () => {
+    const mixed = { ...NUMBER_Q, parts: [NUMBER_Q.parts[0], { ...CHOICE_Q.parts[0], id: "2" }] };
+    const sent = serveRound([mixed]);
+    await startSession();
+    await userEvent.type(await screen.findByRole("textbox", { name: "התשובה שלכם" }), "42{Enter}");
+    expect(screen.getByRole("button", { name: "200" })).toHaveFocus();
+    expect(sent).toEqual([]);
+  });
+
+  it("checks from the answer box once enough parts of a choose-k question are answered", async () => {
+    const sent = serveRound([{ ...NUMBER_Q, choose_k: 1, choice_mode: "choose_k" }]);
+    await startSession();
+    const [box] = await screen.findAllByRole("textbox", { name: "התשובה שלכם" });
+    await userEvent.type(box, "42{Enter}");
+    await waitFor(() => expect(sent).toHaveLength(1));
   });
 
   it("checks after a number key while the lecture's tab still had focus", async () => {

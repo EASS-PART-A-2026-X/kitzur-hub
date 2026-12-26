@@ -113,9 +113,15 @@ describe("open points", () => {
   it("counts an ungraded rubric part of the default attempt", () => {
     const attempt = submittedAttempt();
     const [q1, q2] = attempt.exam.questions;
-    expect(ungradedSummary(attempt)).toEqual({ count: 1, openPoints: 25 });
+    // The part is worth 25, but 80 points are only 20 below the exam's cap.
+    expect(ungradedSummary(attempt)).toEqual({ count: 1, openPoints: 20 });
     expect(questionNeedsGrading(q1, attempt.question_results[0])).toBe(false);
     expect(questionNeedsGrading(q2, attempt.question_results[1])).toBe(true);
+  });
+
+  it("leaves nothing open once a bonus exam's score reached its cap", () => {
+    const attempt = submittedAttempt({ earned_points: 105, capped_points: 100 });
+    expect(ungradedSummary(attempt)).toEqual({ count: 0, openPoints: 0 });
   });
 
   it("adds only the best k parts of a blank choose-k question", () => {
