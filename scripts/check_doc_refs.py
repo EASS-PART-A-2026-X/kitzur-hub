@@ -14,9 +14,10 @@ commands, values with spaces and names listed in ``ALLOWED`` are skipped. Run:
 """
 
 import re
-import subprocess
 import sys
 from pathlib import Path
+
+from repo_files import repo_files
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = (
@@ -49,22 +50,6 @@ DOCS_FOLDER = "docs"
 SELF = frozenset({"check_doc_refs.py", "test_check_doc_refs.py"})
 SEP = "/"
 SPACE = " "
-
-
-def repo_files() -> list[Path]:
-    """List tracked and untracked (not ignored) files.
-
-    Returns:
-        Absolute paths.
-    """
-    out = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
-        capture_output=True,
-        text=True,
-        check=True,
-        cwd=ROOT,
-    ).stdout
-    return [ROOT / line for line in out.splitlines() if line]
 
 
 def names_in(span: str, folders: set[str], with_paths: bool) -> list[str]:
@@ -117,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
         1 if any reference is stale, else 0.
     """
     docs = (argv if argv is not None else sys.argv[1:]) or list(DOCS)
-    files = repo_files()
+    files = [ROOT / path for path in repo_files(ROOT)]
     # Neither this checker, its test, nor the docs folder is evidence that a name exists in code.
     code = [
         path

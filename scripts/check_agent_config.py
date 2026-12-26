@@ -23,7 +23,6 @@ Run: ``python3 scripts/check_agent_config.py``.
 
 import json
 import re
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,6 +39,7 @@ from agent_budgets import (
     over_budget,
     skill_problem,
 )
+from repo_files import repo_files
 
 ROOT = Path(__file__).resolve().parent.parent
 CLAUDE = "CLAUDE.md"
@@ -83,18 +83,11 @@ def agent_files(root: Path) -> list[str]:
     Returns:
         Paths relative to the root.
     """
-    out = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
-        capture_output=True,
-        text=True,
-        check=True,
-        cwd=root,
-    ).stdout.splitlines()
     names = (AGENTS, CLAUDE)
     dirs = tuple(BUDGETS)
     return sorted(
         p
-        for p in out
+        for p in repo_files(root)
         if p.rsplit("/", 1)[-1] in names or (p.startswith(dirs) and p.endswith(".md"))
     )
 

@@ -6,6 +6,7 @@
 #   scripts/check_all.sh fast         scoped lint, types and repo scripts (Stop and pre-commit hooks)
 #   scripts/check_all.sh backend      one section: backend | ai-service | contracts | frontend | repo | e2e
 #   scripts/check_all.sh pr           commit messages; in CI also PR title and body, and gate files listed
+#   scripts/check_all.sh docker       compose.yaml and the three images (not part of "all")
 #   scripts/check_all.sh drills       failure drills on a throwaway Compose stack (not part of "all")
 #
 # Local runs stay quiet on pass (one line per step) and print full output on failure.
@@ -176,6 +177,12 @@ pr() {
   step . "commit messages and PR title" python3 scripts/check_pr.py
 }
 
+docker_images() {
+  # The documented way to run the app: compose.yaml is valid and every image builds.
+  step . "compose.yaml is valid" docker compose config --quiet
+  step . "docker images build" docker compose build
+}
+
 drills() {
   # Breaks a separate Compose project from outside and checks it heals; needs Docker, takes minutes.
   step . "failure drills (docker)" uv run --project backend python scripts/run_drills.py
@@ -228,9 +235,10 @@ run_parallel() {
     ) &
     pids+=($!)
   done
-  local i
+  local i status
   for i in "${!pids[@]}"; do
-    wait "${pids[$i]}" || true
+    status=0
+    wait "${pids[$i]}" || status=$?
     sec="${names[$i]}"
     [[ -s "$dir/$sec.out" ]] && cat "$dir/$sec.out"
     if [[ -s "$dir/$sec.fail" ]]; then
@@ -238,6 +246,8 @@ run_parallel() {
         [[ -n "$line" ]] && FAILED+=("$line")
       done <"$dir/$sec.fail"
     fi
+    # Failed steps leave a .fail file and exit 0, so another status means the section itself died.
+    ((status == 0)) || FAILED+=("$sec: stopped before its last step (exit $status)")
   done
   rm -rf "$dir"
 }
@@ -270,6 +280,7 @@ case "$MODE" in
   repo) repo ;;
   e2e) e2e ;;
   pr) pr ;;
+  docker) docker_images ;;
   drills) drills ;;
   *) echo "unknown section: $MODE" >&2; exit 2 ;;
 esac
