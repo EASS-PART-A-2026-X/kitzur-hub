@@ -69,14 +69,14 @@ export function LecturesPage() {
     <div className="kh-page">
       <PageTitle>{t("nav.lectures")}</PageTitle>
       <Group gap="sm">
-        <Button leftSection={<IconPlus size={ICON_SIZE.TEXT} />} onClick={add.open}>
+        <Button leftSection={<IconPlus size={ICON_SIZE.TEXT} aria-hidden />} onClick={add.open}>
           {t("nav.addLecture")}
         </Button>
         <Button
           component={Link}
           to={ROUTES.zoomImport}
           variant="default"
-          leftSection={<IconBrandZoom size={ICON_SIZE.TEXT} />}
+          leftSection={<IconBrandZoom size={ICON_SIZE.TEXT} aria-hidden />}
         >
           {t("nav.importZoom")}
         </Button>

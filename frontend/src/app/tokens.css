@@ -29,6 +29,8 @@
   --kh-strip-candidate: #b5b0a5;
   --kh-sum-soft-text: #3a3a3e;
   --kh-on-accent: #ffffff;
+  /* Brand blue for the KitzurHub mark and wordmark (>= 4.5:1 on --kh-surface). */
+  --kh-brand-blue: #2563eb;
 }
 
 :root[data-mantine-color-scheme="dark"] {
@@ -56,6 +58,8 @@
   --kh-strip-candidate: #5b5a52;
   --kh-sum-soft-text: #d9d4cb;
   --kh-on-accent: #131416;
+  /* Brand blue for the KitzurHub mark and wordmark (>= 4.5:1 on --kh-surface). */
+  --kh-brand-blue: #5b9bff;
 }
 
 :root {
@@ -176,7 +180,6 @@
   --kh-duration-med: 240ms;
 
   /* Brand motion kit loader and mark tokens (exact 33px zero-jump pitch). */
-  --kh-brand-blue: #2e7cf6;
   --kh-loader-sm: 24px;
   --kh-loader-md: 40px;
   --kh-loader-lg: 64px;

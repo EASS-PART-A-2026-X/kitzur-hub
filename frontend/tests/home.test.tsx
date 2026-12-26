@@ -81,7 +81,7 @@ describe("Control Center", () => {
     await router.navigate(ROUTES.course(COURSE.id));
     await userEvent.click(
       within(await screen.findByRole("navigation", { name: "הקורס" })).getByRole("link", {
-        name: "Kitzur Hub",
+        name: "KitzurHub",
       }),
     );
     expect(router.state.location.pathname).toBe(ROUTES.home);

@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/media/kitzurhub-banner.svg" alt="KitzurHub: Your lectures, summarized." width="800">
-
-# Kitzur Hub
-
-**Your lecturer, searchable.**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/kitzurhub-banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/kitzurhub-banner.svg">
+  <img src="docs/media/kitzurhub-banner.svg" alt="KitzurHub: Your lecturer, searchable." width="800">
+</picture>
 
 A Hebrew study hub for one university course. Import lecture transcripts and past exams, ask
 questions answered in the lecturer's own words (each one a link to the right moment in the
@@ -28,7 +28,7 @@ lecture), and practise on mock exams written in the lecturer's style.
 
 A student's course knowledge is spread across hours of Zoom recordings, a syllabus PDF and old
 exams. It is hard to know what was actually said, what is left to do, and what the exam really
-tests. Kitzur Hub turns that material into one place you can search, practise and plan from.
+tests. KitzurHub turns that material into one place you can search, practise and plan from.
 
 ## Features
 

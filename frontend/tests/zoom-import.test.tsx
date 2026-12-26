@@ -54,11 +54,11 @@ describe("Zoom import page", () => {
     renderRoute(ROUTES.zoomImport);
     await screen.findByRole("heading", { level: 1, name: "ייבוא תמלולים מ-Zoom" });
     const nav = screen.getByRole("navigation", { name: "ניווט ראשי" });
-    expect(within(nav).getByRole("link", { name: "Kitzur Hub" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "KitzurHub" })).toHaveAttribute(
       "href",
       ROUTES.home,
     );
-    const bookmark = await screen.findByRole("link", { name: "שליחה ל-Kitzur Hub" });
+    const bookmark = await screen.findByRole("link", { name: "שליחה ל-KitzurHub" });
     expect(bookmark.getAttribute("href")?.startsWith(ZOOM_HANDOFF.SCHEME)).toBe(true);
     expect(screen.getByText("התקנה, פעם אחת")).toBeInTheDocument();
     expect(screen.getByText("שימוש, בכל הרצאה")).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe("Zoom import page", () => {
     renderRoute(ROUTES.zoomImport);
     await screen.findByRole("heading", { level: 1, name: "ייבוא תמלולים מ-Zoom" });
     expect(screen.queryByText(/Ctrl\+Shift\+B/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "שליחה ל-Kitzur Hub" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "שליחה ל-KitzurHub" })).not.toBeInTheDocument();
     expect(await screen.findByText(/זמין ממחשב/)).toBeInTheDocument();
 
     const input = document.querySelector<HTMLInputElement>(

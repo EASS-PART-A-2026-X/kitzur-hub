@@ -10,19 +10,31 @@
 }
 
 .kh-app-name {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kh-space-8);
   padding-inline: var(--kh-space-8);
   border-radius: var(--kh-radius);
+  color: var(--kh-text);
+  text-decoration: none;
 }
 
-.kh-logo {
-  display: block;
+.kh-brand-mark.kh-logo-mark {
+  inline-size: var(--kh-logo-height);
   block-size: var(--kh-logo-height);
-  inline-size: auto;
 }
 
-.kh-side .kh-logo-mark {
-  display: none;
+.kh-logo-wordmark {
+  font-size: var(--kh-font-20);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--kh-text);
+  white-space: nowrap;
+}
+
+.kh-logo-hub {
+  color: var(--kh-brand-blue);
 }
 
 .kh-side-rail-toggle {
@@ -83,7 +95,7 @@
     padding-inline: 0;
   }
 
-  .kh-side[data-collapsed] .kh-logo-full,
+  .kh-side[data-collapsed] .kh-logo-wordmark,
   .kh-side[data-collapsed] .kh-side-course .kh-side-label,
   .kh-side[data-collapsed] .kh-switcher-text {
     display: none;
@@ -94,10 +106,6 @@
     justify-content: center;
     min-block-size: 0;
     padding-inline: var(--kh-space-8);
-  }
-
-  .kh-side[data-collapsed] .kh-logo-mark {
-    display: block;
   }
 
   .kh-side[data-collapsed] .kh-side-item {
@@ -112,12 +120,6 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-}
-
-/* The logo image that matches the scheme; listed after the rail rules so it wins their ties. */
-[data-mantine-color-scheme="dark"] .kh-side .kh-logo-light,
-[data-mantine-color-scheme="light"] .kh-side .kh-logo-dark {
-  display: none;
 }
 
 /* Every sidebar motion (rail, links) stops for users who ask for less motion. */

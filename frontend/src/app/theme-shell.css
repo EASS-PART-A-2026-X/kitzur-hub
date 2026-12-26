@@ -76,6 +76,15 @@
   color: var(--kh-text);
 }
 
+.kh-phone-bar .kh-app-name {
+  padding-inline: 0;
+}
+
+.kh-phone-bar .kh-brand-mark.kh-logo-mark {
+  inline-size: var(--kh-loader-sm);
+  block-size: var(--kh-loader-sm);
+}
+
 /* Navigation rendered inside the phone Drawer reuses all .kh-side link rules without the sticky
    desktop column box. */
 .kh-side.kh-side-in-drawer {

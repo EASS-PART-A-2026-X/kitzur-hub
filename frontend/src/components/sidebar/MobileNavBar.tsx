@@ -9,10 +9,13 @@ import { useLocation } from "react-router";
 import { ICON_SIZE } from "../../config/constants";
 import { DRAWER_START_POSITION, PHONE_DRAWER_SIZE } from "../../config/shell";
 import { dirOf } from "../../lib/text";
+import { SidebarLogo } from "./SidebarLogo";
 
 interface MobileNavBarProps {
-  /** Text shown in the sticky bar: the course name inside a course, or the product name outside. */
-  title: string;
+  /** Text shown in the sticky bar: the course name inside a course, or omitted when `brand` is set. */
+  title?: string;
+  /** Show the KitzurHub SVG brand lockup in the sticky bar instead of plain text. */
+  brand?: boolean;
   /** Accessible label of the menu button and the Drawer dialog. */
   menuLabel: string;
   /** Accessible label of the `<nav>` landmark inside the Drawer. */
@@ -26,11 +29,12 @@ interface MobileNavBarProps {
 /**
  * Render the phone sticky top bar and its start-side navigation Drawer.
  *
- * @param props Bar title, accessible labels, and drawer navigation renderer.
+ * @param props Bar title or brand lockup, accessible labels, and drawer navigation renderer.
  * @returns The phone bar and Drawer.
  */
 export function MobileNavBar({
   title,
+  brand = false,
   menuLabel,
   navLabel,
   covered,
@@ -58,9 +62,13 @@ export function MobileNavBar({
         >
           <IconMenu2 size={ICON_SIZE.NAV} aria-hidden />
         </button>
-        <span className="kh-phone-bar-title kh-truncate" dir={dirOf(title)}>
-          {title}
-        </span>
+        {brand ? (
+          <SidebarLogo />
+        ) : (
+          <span className="kh-phone-bar-title kh-truncate" dir={dirOf(title ?? "")}>
+            {title}
+          </span>
+        )}
       </header>
       <Drawer
         opened={opened}

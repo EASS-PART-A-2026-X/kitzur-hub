@@ -1,17 +1,17 @@
 /**
- * The gear menu of a record: edit, delete and any extra actions.
+ * Overflow action menu of a record: edit, delete and any extra actions.
  */
 import { ActionIcon, Menu } from "@mantine/core";
-import { IconPencil, IconSettings, IconTrash } from "@tabler/icons-react";
+import { IconDotsVertical, IconPencil, IconTrash } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ICON_SIZE } from "../config/constants";
 import { MENU_TRANSITION } from "../config/menu";
 
 interface RowActionsMenuProps {
-  /** The gear's accessible name, which says what the actions apply to. */
+  /** The trigger's accessible name, which says what the actions apply to. */
   label: string;
-  /** Gear size; larger beside a page title. */
+  /** Icon size; larger beside a page title. */
   iconSize?: number;
   className?: string;
   onEdit: () => void;
@@ -21,7 +21,7 @@ interface RowActionsMenuProps {
 }
 
 /**
- * Render the gear menu. Delete sits behind it so a stray click cannot start one.
+ * Render the row overflow menu. Delete sits behind it so a stray click cannot start one.
  *
  * @param props The label, look, handlers and extra items.
  * @returns The menu.
@@ -39,14 +39,18 @@ export function RowActionsMenu({
     <Menu position="bottom-end" transitionProps={MENU_TRANSITION}>
       <Menu.Target>
         <ActionIcon variant="subtle" color="gray" className={className} aria-label={label}>
-          <IconSettings size={iconSize} aria-hidden />
+          <IconDotsVertical size={iconSize} aria-hidden />
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item leftSection={<IconPencil size={ICON_SIZE.MENU} />} onClick={onEdit}>
+        <Menu.Item leftSection={<IconPencil size={ICON_SIZE.MENU} aria-hidden />} onClick={onEdit}>
           {t("common.edit")}
         </Menu.Item>
-        <Menu.Item color="red" leftSection={<IconTrash size={ICON_SIZE.MENU} />} onClick={onDelete}>
+        <Menu.Item
+          color="red"
+          leftSection={<IconTrash size={ICON_SIZE.MENU} aria-hidden />}
+          onClick={onDelete}
+        >
           {t("common.delete")}
         </Menu.Item>
         {children && <Menu.Divider />}

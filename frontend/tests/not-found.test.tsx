@@ -11,12 +11,13 @@ import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 
 describe("Not-found frames", () => {
-  it("renders a top-level unknown URL inside the HomeSidebar frame", async () => {
+  it("renders a top-level unknown URL inside the HomeSidebar frame with BrandMark", async () => {
     serveFrame();
-    renderRoute("/no/such/page");
+    const { container } = renderRoute("/no/such/page");
     expect(await screen.findByRole("heading", { level: 1, name: "העמוד לא נמצא" })).toBeVisible();
+    expect(container.querySelector("main svg.kh-brand-mark")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "ניווט ראשי" });
-    expect(within(nav).getByRole("link", { name: "Kitzur Hub" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "KitzurHub" })).toHaveAttribute(
       "href",
       ROUTES.home,
     );

@@ -134,7 +134,7 @@ describe("Status page", () => {
     expect(await screen.findByText(/הכל שקט/)).toBeInTheDocument();
     expect(screen.queryByText(/scripts\/check_all\.sh/)).not.toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "ניווט ראשי" });
-    expect(within(nav).getByRole("link", { name: "Kitzur Hub" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "KitzurHub" })).toHaveAttribute(
       "href",
       ROUTES.home,
     );

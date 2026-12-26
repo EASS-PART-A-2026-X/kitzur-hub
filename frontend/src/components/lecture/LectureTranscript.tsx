@@ -78,7 +78,7 @@ export function LectureTranscript({ segments, target }: LectureTranscriptProps) 
     <>
       <div>
         <TextInput
-          leftSection={<IconSearch size={ICON_SIZE.TEXT} />}
+          leftSection={<IconSearch size={ICON_SIZE.TEXT} aria-hidden />}
           placeholder={t("lectures.searchPlaceholder")}
           aria-label={t("lectures.searchPlaceholder")}
           value={query}

@@ -4,6 +4,7 @@
 import { Button, Stack } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { Link, useOutletContext } from "react-router";
+import { BrandMark } from "../components/BrandMark";
 import { PageTitle } from "../components/PageTitle";
 import { ROUTES } from "../config/constants";
 import type { CourseOutletContext } from "../hooks/useCourseRoute";
@@ -20,6 +21,7 @@ export function NotFoundPage() {
   usePageTitle(t("notFound.title"), context?.course?.name);
   return (
     <Stack align="flex-start">
+      <BrandMark />
       <PageTitle>{t("notFound.title")}</PageTitle>
       <Button component={Link} to={ROUTES.home} variant="light">
         {t("notFound.back")}

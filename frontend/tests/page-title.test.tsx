@@ -11,7 +11,7 @@ import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 
-const APP = "Kitzur Hub";
+const APP = "KitzurHub";
 
 describe("Browser-tab page titles", () => {
   it("sets the title on Home, Status, Zoom import and top-level not-found", async () => {
@@ -60,7 +60,7 @@ describe("Browser-tab page titles", () => {
     expect(document.title).toBe(`העמוד לא נמצא · ${APP}`);
   });
 
-  it("sets '<page> · <course> · Kitzur Hub' across course pages", async () => {
+  it("sets '<page> · <course> · KitzurHub' across course pages", async () => {
     serveFrame({ lectures: [LECTURE] });
     server.use(
       http.get(apiUrl("/jobs"), () => HttpResponse.json([])),

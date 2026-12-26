@@ -72,7 +72,7 @@ export function CourseSwitcher({ course, courses, rail = false, onCreate }: Cour
           </Menu.Item>
         ))}
         {others.length > 0 && <Menu.Divider />}
-        <Menu.Item leftSection={<IconPlus size={ICON_SIZE.MENU} />} onClick={onCreate}>
+        <Menu.Item leftSection={<IconPlus size={ICON_SIZE.MENU} aria-hidden />} onClick={onCreate}>
           {t("nav.newCourse")}
         </Menu.Item>
       </Menu.Dropdown>

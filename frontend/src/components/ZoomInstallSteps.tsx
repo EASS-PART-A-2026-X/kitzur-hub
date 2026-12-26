@@ -1,12 +1,7 @@
 /**
  * The two-step setup for importing from Zoom, drawn so it reads at a glance.
  */
-import {
-  IconArrowDown,
-  IconBookmark,
-  IconHandFinger,
-  IconPlayerPlayFilled,
-} from "@tabler/icons-react";
+import { IconArrowDown, IconBookmark, IconHandFinger, IconPlayerPlay } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ICON_SIZE } from "../config/constants";
@@ -88,7 +83,7 @@ export function ZoomInstallSteps() {
             </span>
           </div>
           <div className="kh-mock-video">
-            <IconPlayerPlayFilled size={ICON_SIZE.TEXT} aria-hidden />
+            <IconPlayerPlay size={ICON_SIZE.TEXT} aria-hidden />
             <span>{t("zoomImport.zoomPage")}</span>
           </div>
         </>

@@ -1,7 +1,7 @@
 /** Constants of the Zoom transcript handoff (bookmarklet and import page). */
 
 /**
- * The "send to Kitzur Hub" bookmarklet. It runs on a HIT Zoom recording page, reads the
+ * The "send to KitzurHub" bookmarklet. It runs on a HIT Zoom recording page, reads the
  * transcript with the viewer's own Zoom session, and opens the Hub's import page with the
  * transcript in the URL fragment, which the browser never sends to any server.
  */

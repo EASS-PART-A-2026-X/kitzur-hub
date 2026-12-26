@@ -86,7 +86,7 @@ function FirstCourse({ onNew }: { onNew: () => void }) {
   return (
     <Stack align="flex-start">
       <Text c="dimmed">{t("courses.empty")}</Text>
-      <Button leftSection={<IconPlus size={ICON_SIZE.TEXT} />} onClick={onNew}>
+      <Button leftSection={<IconPlus size={ICON_SIZE.TEXT} aria-hidden />} onClick={onNew}>
         {t("courses.new")}
       </Button>
     </Stack>
