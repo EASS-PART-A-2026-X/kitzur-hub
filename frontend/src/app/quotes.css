@@ -1,0 +1,30 @@
+/* Quoted words and formulas inside text. Logical properties only: the UI is RTL. */
+/* Words from a lecture, the lecturer's by default. */
+.kh-quote {
+  font-family: var(--kh-font-quote);
+  font-size: var(--kh-font-17);
+  line-height: 1.5;
+}
+
+/* The serif is the lecturer's voice; a student's words stay in the interface font. */
+.kh-quote-other {
+  font-family: inherit;
+}
+
+.kh-quote-text {
+  margin: 0;
+}
+
+/* Who said a quote, on its own line above the words. */
+.kh-speaker {
+  display: block;
+  font-family: var(--kh-font-ui);
+  font-size: var(--kh-font-13);
+  color: var(--kh-muted);
+}
+
+/* A formula inside Hebrew text: its own left-to-right box, moved whole to the next line. */
+.kh-formula {
+  display: inline-block;
+  max-inline-size: 100%;
+}

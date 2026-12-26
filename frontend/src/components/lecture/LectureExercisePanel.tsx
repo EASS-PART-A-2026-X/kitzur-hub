@@ -25,8 +25,8 @@ interface LectureExercisePanelProps {
 
 /**
  * Load the lecture's questions and show them as a practice session, with a quiet way to generate
- * more; a lecture without questions opens the builder directly. Finished generation starts a new
- * round, so the new questions show up at once.
+ * more; a lecture without questions opens the builder directly. Finished generation starts a
+ * round of exactly the questions it wrote.
  *
  * Developer note: every mount is a new round, so returning to the tab never shows questions cached
  * before a generation finished. The round opens only once the job list is known, because a
@@ -39,15 +39,28 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
   const { t } = useTranslation();
   const [round, setRound] = useState(() => Date.now());
   const [building, setBuilding] = useState(false);
-  const options: PracticeOptions = { count: LECTURE_PRACTICE_LIMIT, lectureId, answerType: null };
-  /** Start a fresh round, which refetches the questions and remounts the session. */
-  const nextRound = () => setRound(Date.now());
+  const [questionIds, setQuestionIds] = useState<number[] | null>(null);
+  const options: PracticeOptions = {
+    count: LECTURE_PRACTICE_LIMIT,
+    lectureId,
+    answerType: null,
+    questionIds,
+  };
+  /**
+   * Start a fresh round, which refetches the questions and remounts the session.
+   *
+   * @param only The questions to limit it to; all of the lecture's when null.
+   */
+  const nextRound = (only: number[] | null = null) => {
+    setQuestionIds(only);
+    setRound(Date.now());
+  };
   const gen = useGeneratePractice({
     courseId,
     lectureId,
-    onGenerated: () => {
+    onGenerated: ({ result }) => {
       setBuilding(false);
-      nextRound();
+      nextRound(result?.question_ids);
     },
   });
   const session = usePracticeSession(courseId, options, gen.loaded ? round : null);
@@ -82,8 +95,8 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
               key={round}
               courseId={courseId}
               questions={questions}
-              onRestart={nextRound}
-              onExit={nextRound}
+              onRestart={() => nextRound()}
+              onExit={() => nextRound()}
             />
             {building || gen.failed ? (
               builder(true)

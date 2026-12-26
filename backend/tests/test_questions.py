@@ -234,6 +234,18 @@ def test_shared_stimuli_rules(client: TestClient, course_id: int) -> None:
         assert (response.status_code, reason in response.json()["detail"]) == (422, True)
 
 
+def test_practice_serves_only_the_asked_questions(client: TestClient, course_id: int) -> None:
+    """Asked ids limit the round, even to practiced questions; other courses' ids never leak in."""
+    other = client.post("/courses", json={"name": "B", "code": "B", "semester": "S"}).json()["id"]
+    foreign = create(client, other, ONE_CHOICE)["id"]
+    asked = create(client, course_id, ONE_CHOICE)["id"]
+    create(client, course_id, ONE_RUBRIC)
+    attempt(client, asked, choice("a", 2))
+    params = {"question_id": [asked, foreign, asked + 1000]}
+    shown = client.get(f"/courses/{course_id}/practice", params=params).json()
+    assert [question["id"] for question in shown] == [asked]
+
+
 def test_practice_serves_least_practiced_first(client: TestClient, course_id: int) -> None:
     """Questions with fewer attempts come first."""
     practiced = create(client, course_id, ONE_CHOICE)["id"]

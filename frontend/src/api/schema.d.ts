@@ -560,6 +560,9 @@ export interface paths {
          * Practice Session
          * @description Pick questions for a practice session, least practiced first, keys stripped.
          *
+         *     ``question_id`` (repeatable) limits the pick to those questions of the course, so a finished
+         *     generation can open exactly the questions it wrote; ids that no longer exist are left out.
+         *
          *     Developer note: ordering by attempt count and then random() means a new
          *     session covers unseen questions before repeating any, while ties are
          *     shuffled so two sessions do not look identical.
@@ -4979,6 +4982,7 @@ export interface operations {
                 count?: number;
                 lecture_id?: number | null;
                 answer_type?: components["schemas"]["AnswerType"] | null;
+                question_id?: number[] | null;
             };
             header?: never;
             path: {

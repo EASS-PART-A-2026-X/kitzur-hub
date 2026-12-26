@@ -10,6 +10,7 @@ import { QueryState } from "../components/QueryState";
 import { SKELETON_ROWS } from "../config/constants";
 import { parseRouteId, useCurrentCourse } from "../hooks/useCourseRoute";
 import { useMockExamAttempt } from "../hooks/useMockExamAttempt";
+import { useTopOnChange } from "../hooks/useTopOnChange";
 import { NotFoundPage } from "./NotFoundPage";
 
 /**
@@ -34,6 +35,7 @@ export function MockExamAttemptPage() {
 function LoadedAttempt({ examId, attemptId }: { examId: number; attemptId: number }) {
   const course = useCurrentCourse();
   const attempt = useMockExamAttempt(attemptId);
+  const resultsRef = useTopOnChange<HTMLHeadingElement>(attempt.data?.status);
 
   /** Render the loaded attempt, or not found if it belongs to another exam or course. */
   const renderAttempt = (data: MockExamAttemptDetail) => {
@@ -43,7 +45,7 @@ function LoadedAttempt({ examId, attemptId }: { examId: number; attemptId: numbe
     return data.status === EXAM_ATTEMPT_STATUS.IN_PROGRESS ? (
       <ExamRunner key={data.started_at} attempt={data} courseId={course.id} />
     ) : (
-      <ExamResults attempt={data} courseId={course.id} />
+      <ExamResults attempt={data} courseId={course.id} titleRef={resultsRef} />
     );
   };
 

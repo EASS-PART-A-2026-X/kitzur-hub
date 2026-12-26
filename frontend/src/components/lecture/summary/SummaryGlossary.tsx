@@ -4,6 +4,7 @@
 import { useTranslation } from "react-i18next";
 import type { GlossaryTerm } from "../../../api/types";
 import { dirOf } from "../../../lib/text";
+import { FormulaText } from "../../FormulaText";
 import { SummaryPanel } from "./SummaryPanel";
 
 /**
@@ -30,7 +31,9 @@ export function SummaryGlossary({ terms }: { terms: GlossaryTerm[] }) {
               <th scope="row" className="kh-sum-term" dir={dirOf(term.term)}>
                 {term.term}
               </th>
-              <td dir={dirOf(term.definition)}>{term.definition}</td>
+              <td dir={dirOf(term.definition)}>
+                <FormulaText>{term.definition}</FormulaText>
+              </td>
             </tr>
           ))}
         </tbody>

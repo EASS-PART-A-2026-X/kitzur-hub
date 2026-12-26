@@ -201,6 +201,8 @@
 
 /* The row a citation link points at. */
 .kh-transcript li.kh-linked {
+  /* Some of the talk before the linked block stays in view above it. */
+  scroll-margin-block-start: 25dvh;
   background: var(--kh-raised);
   border-inline-start: var(--kh-border-2) solid var(--kh-accent);
 }
@@ -213,13 +215,6 @@
 .kh-citation {
   padding-inline-start: var(--kh-space-12);
   border-inline-start: var(--kh-border-2) solid var(--kh-line);
-}
-
-/* The lecturer's own words. */
-.kh-quote {
-  font-family: var(--kh-font-quote);
-  font-size: var(--kh-font-17);
-  line-height: 1.5;
 }
 
 /* Prose keeps a readable line length on wide screens; tables and rows still use the full panel. */

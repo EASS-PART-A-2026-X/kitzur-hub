@@ -13,12 +13,14 @@ export type NextStep =
   | { kind: typeof NEXT_STEP_KIND.LECTURE; lecture: Lecture }
   | { kind: typeof NEXT_STEP_KIND.MOCK_EXAM }
   | { kind: typeof NEXT_STEP_KIND.CONFIRM_TEMPLATE }
+  | { kind: typeof NEXT_STEP_KIND.ADD_LECTURE }
   | { kind: typeof NEXT_STEP_KIND.PRACTICE };
 
 /**
  * Pick the next step: an open task due within DEADLINE_SOON_DAYS (overdue included,
  * earliest first), else the newest unopened lecture, else the exams section when a template
- * is confirmed (mock exams) or can be confirmed (a draft or a past exam), else practice.
+ * is confirmed (mock exams) or can be confirmed (a draft or a past exam), else a first lecture
+ * when the course has none (there is nothing to practice yet), else practice.
  *
  * Developer note: "within N days" counts Israel calendar days with `daysUntil`, the same
  * rule `DaysLeftBadge` colours by, so the Desk and the badge never disagree. Deadlines are
@@ -62,5 +64,6 @@ export function pickNextStep(
   if (examState && (examState.template != null || examState.past_exam_count > 0)) {
     return { kind: NEXT_STEP_KIND.CONFIRM_TEMPLATE };
   }
+  if (lectures.length === 0) return { kind: NEXT_STEP_KIND.ADD_LECTURE };
   return { kind: NEXT_STEP_KIND.PRACTICE };
 }

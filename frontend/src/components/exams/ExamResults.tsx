@@ -2,7 +2,7 @@
  * A submitted mock exam: the score, the topics, and every question with its revealed keys.
  */
 import { Stack, Title } from "@mantine/core";
-import { useEffect } from "react";
+import { type Ref, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { MockExamAttemptDetail } from "../../api/types";
@@ -16,6 +16,8 @@ import { ExamTopicBreakdown } from "./ExamTopicBreakdown";
 interface ExamResultsProps {
   attempt: MockExamAttemptDetail;
   courseId: number;
+  /** The title, focused when the exam was just submitted. */
+  titleRef?: Ref<HTMLHeadingElement>;
 }
 
 /**
@@ -25,7 +27,7 @@ interface ExamResultsProps {
  * @param props The submitted attempt and its course.
  * @returns The results.
  */
-export function ExamResults({ attempt, courseId }: ExamResultsProps) {
+export function ExamResults({ attempt, courseId, titleRef }: ExamResultsProps) {
   const { t } = useTranslation();
   const { exam } = attempt;
 
@@ -37,7 +39,7 @@ export function ExamResults({ attempt, courseId }: ExamResultsProps) {
       <Link className="kh-text-action" to={ROUTES.section(courseId, "exams")}>
         {t("exams.mock.results.back")}
       </Link>
-      <Title order={1} size="h2" dir={dirOf(exam.title)}>
+      <Title ref={titleRef} tabIndex={-1} order={1} size="h2" dir={dirOf(exam.title)}>
         {exam.title}
       </Title>
       <ExamScoreHero attempt={attempt} />

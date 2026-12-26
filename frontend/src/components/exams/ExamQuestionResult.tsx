@@ -12,6 +12,7 @@ import { useNotify } from "../../hooks/useNotify";
 import { formatPoints } from "../../lib/format";
 import { EMPTY_DRAFT, type PartDraft } from "../../lib/practice";
 import { dirOf } from "../../lib/text";
+import { FormulaText } from "../FormulaText";
 import { PartCard } from "../practice/PartCard";
 import { ExamPartActions } from "./ExamPartActions";
 import { ExamStimuliBlock } from "./ExamStimuliBlock";
@@ -141,7 +142,7 @@ export function ExamQuestionResult({ attempt, question, courseId }: ExamQuestion
         )}
       </header>
       <Text fw={500} className="kh-pre-wrap" dir={dirOf(question.prompt)}>
-        {question.prompt}
+        <FormulaText>{question.prompt}</FormulaText>
       </Text>
       <ExamStimuliBlock question={question} />
       {question.parts.map((part) => (

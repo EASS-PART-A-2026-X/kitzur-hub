@@ -9,6 +9,8 @@ import { FAILED_JOB_STATUS, ROUTES } from "../config/constants";
 import { formatInstantDateTime } from "../lib/dates";
 import { formatClock } from "../lib/format";
 import { dirOf } from "../lib/text";
+import { FormulaText } from "./FormulaText";
+import { SpeakerQuote } from "./SpeakerQuote";
 
 interface AskAnswerCardProps {
   /** The course the question was asked in; citation links open its lectures. */
@@ -56,7 +58,7 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
         ) : result.supported ? (
           <>
             <Text className="kh-pre-wrap" dir={dirOf(result.answer)}>
-              {result.answer}
+              <FormulaText>{result.answer ?? ""}</FormulaText>
             </Text>
             <Stack gap="xs">
               <Text size="sm" fw={500}>
@@ -81,7 +83,7 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
                     {t("ask.generalLabel")}
                   </Text>
                   <Text size="sm" className="kh-pre-wrap" dir={dirOf(result.general_answer)}>
-                    {result.general_answer}
+                    <FormulaText>{result.general_answer}</FormulaText>
                   </Text>
                 </Stack>
               </div>
@@ -118,9 +120,7 @@ function CitationRow({ courseId, citation }: { courseId: number; citation: Lectu
           {citation.lecture_title}
         </Anchor>
       </Group>
-      <Text className="kh-quote" dir={dirOf(citation.quote)}>
-        {citation.quote}
-      </Text>
+      <SpeakerQuote speaker={citation.speaker}>{citation.quote}</SpeakerQuote>
     </Stack>
   );
 }

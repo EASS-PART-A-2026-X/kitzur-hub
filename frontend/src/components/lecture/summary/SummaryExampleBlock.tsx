@@ -4,6 +4,7 @@
 import { useTranslation } from "react-i18next";
 import type { SummaryExample } from "../../../api/types";
 import { dirOf } from "../../../lib/text";
+import { FormulaText } from "../../FormulaText";
 
 /**
  * Example box; empty parts are left out.
@@ -25,7 +26,9 @@ export function SummaryExampleBlock({ example }: { example: SummaryExample }) {
         .map((row) => (
           <div key={row.key} className="kh-sum-example-row" data-part={row.key}>
             <dt>{row.label}</dt>
-            <dd dir={dirOf(row.text)}>{row.text}</dd>
+            <dd dir={dirOf(row.text)}>
+              <FormulaText>{row.text}</FormulaText>
+            </dd>
           </div>
         ))}
     </dl>

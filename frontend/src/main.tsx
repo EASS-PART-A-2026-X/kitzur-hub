@@ -21,6 +21,7 @@ import "./app/calendar.css";
 import "./app/calendar-rail.css";
 import "./app/home.css";
 import "./app/screens.css";
+import "./app/quotes.css";
 import "./app/practice.css";
 import "./app/practice-flashcard.css";
 import "./app/practice-builder.css";

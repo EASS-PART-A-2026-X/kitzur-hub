@@ -1817,7 +1817,7 @@
           "questions"
         ],
         "summary": "Practice Session",
-        "description": "Pick questions for a practice session, least practiced first, keys stripped.\n\nDeveloper note: ordering by attempt count and then random() means a new\nsession covers unseen questions before repeating any, while ties are\nshuffled so two sessions do not look identical.",
+        "description": "Pick questions for a practice session, least practiced first, keys stripped.\n\n``question_id`` (repeatable) limits the pick to those questions of the course, so a finished\ngeneration can open exactly the questions it wrote; ids that no longer exist are left out.\n\nDeveloper note: ordering by attempt count and then random() means a new\nsession covers unseen questions before repeating any, while ties are\nshuffled so two sessions do not look identical.",
         "operationId": "practice_session_courses__course_id__practice_get",
         "parameters": [
           {
@@ -1873,6 +1873,28 @@
                 }
               ],
               "title": "Answer Type"
+            }
+          },
+          {
+            "name": "question_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "maximum": 9223372036854775807,
+                    "minimum": 1
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Question Id"
             }
           }
         ],

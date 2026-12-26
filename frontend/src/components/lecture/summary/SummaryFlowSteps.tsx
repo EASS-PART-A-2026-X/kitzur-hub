@@ -4,6 +4,7 @@
 import { useTranslation } from "react-i18next";
 import type { SummaryFlow } from "../../../api/types";
 import { dirOf } from "../../../lib/text";
+import { FormulaText } from "../../FormulaText";
 
 /**
  * Flow of steps with its label.
@@ -22,7 +23,7 @@ export function SummaryFlowSteps({ flow }: { flow: SummaryFlow }) {
       <ol className="kh-sum-flow-steps">
         {flow.steps.map((step) => (
           <li key={step} className="kh-sum-step" dir={dirOf(step)}>
-            {step}
+            <FormulaText>{step}</FormulaText>
           </li>
         ))}
       </ol>

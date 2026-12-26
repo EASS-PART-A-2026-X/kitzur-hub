@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import type { PartResult } from "../../api/types";
 import { formatPoints } from "../../lib/format";
 import { dirOf } from "../../lib/text";
+import { FormulaText } from "../FormulaText";
 
 interface RubricCheckProps {
   /** The graded result, which carries the model solution and rubric, or null before checking. */
@@ -45,7 +46,7 @@ export function RubricCheck({ result, ticked, disabled, note, onToggle }: Rubric
       <details open className="kh-model-solution">
         <summary>{t("practice.modelSolution")}</summary>
         <Text className="kh-answer kh-pre-wrap" dir={dirOf(modelSolution)}>
-          {modelSolution}
+          <FormulaText>{modelSolution}</FormulaText>
         </Text>
       </details>
       {!result.answered && (
@@ -62,7 +63,9 @@ export function RubricCheck({ result, ticked, disabled, note, onToggle }: Rubric
             onChange={() => onToggle(item.id)}
             label={
               <span className="kh-rubric-item">
-                <span dir={dirOf(item.text)}>{item.text}</span>
+                <span dir={dirOf(item.text)}>
+                  <FormulaText>{item.text}</FormulaText>
+                </span>
                 <span className="kh-figures kh-muted">
                   {t("practice.points", { points: formatPoints(item.points) })}
                 </span>

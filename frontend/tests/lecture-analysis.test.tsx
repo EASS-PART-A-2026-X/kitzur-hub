@@ -110,6 +110,12 @@ describe("Lecture analysis tabs", () => {
     expect(screen.queryByRole("list", { name: "תמלול" })).toBeNull();
   });
 
+  it("still invites to summarize when the lecture only has practice cards", async () => {
+    serveLecture({ analysis: { ...emptyAnalysis(5), card_count: 5 } });
+    renderRoute(PAGE);
+    expect(await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" })).toBeInTheDocument();
+  });
+
   it("switches the page body with the ask and practice mode boxes", async () => {
     serveLecture({ analysis: ANALYSIS });
     server.use(http.get(apiUrl("/courses/1/practice"), () => HttpResponse.json([])));

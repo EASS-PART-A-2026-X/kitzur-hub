@@ -19,6 +19,8 @@ export interface PracticeOptions {
   count: number;
   lectureId: number | null;
   answerType: AnswerType | null;
+  /** Only these questions, such as the ones a generation just wrote; null picks from all. */
+  questionIds: number[] | null;
 }
 
 /**
@@ -73,6 +75,7 @@ export function usePracticeSession(
               count: options.count,
               ...(options.lectureId ? { lecture_id: options.lectureId } : {}),
               ...(options.answerType ? { answer_type: options.answerType } : {}),
+              ...(options.questionIds ? { question_id: options.questionIds } : {}),
             },
           },
         }),
