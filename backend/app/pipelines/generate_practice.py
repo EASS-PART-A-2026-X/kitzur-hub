@@ -3,13 +3,13 @@
 from sqlmodel import Session, col, select
 
 from app import messages
-from app.ai_client import AIServiceBadOutput, AIServiceUnavailable
 from app.events import FailureReason, PracticeGenerated
 from app.job_payloads import GeneratePracticeInput, GeneratePracticeResult
 from app.models.common import saved_id
 from app.models.lecture import Lecture
 from app.models.lecture_analysis import LectureSummary, RadarHit
 from app.models.question import QuestionCreate
+from app.pipelines.ai_failures import ai_errors_as_job_errors
 from app.pipelines.lecture_analysis.cards import write_cards
 from app.pipelines.lecture_analysis.save import add_cards
 from app.pipelines.lecture_analysis.sources import (
@@ -67,11 +67,10 @@ def focus_segments(ctx: Context, lecture_id: int) -> list[int]:
     return [*hits, *sections]
 
 
-def save_practice(ctx: Context, lecture: LectureSnapshot, cards: list[QuestionCreate]) -> OnCommit:
+def save_practice(lecture: LectureSnapshot, cards: list[QuestionCreate]) -> OnCommit:
     """Build the writer that adds the cards when the job completes.
 
     Args:
-        ctx: Pipeline execution context.
         lecture: The lecture the cards quote.
         cards: The grounded card bodies.
 
@@ -93,13 +92,13 @@ def save_practice(ctx: Context, lecture: LectureSnapshot, cards: list[QuestionCr
 
 
 def generate_practice(ctx: Context) -> PipelineResult:
-    """Write practice cards of the asked answer types from one lecture's transcript.
+    """Write multiple-choice practice cards from one lecture's transcript.
 
     Developer note: unlike a lecture analysis re-run, this only adds questions, so cards made
     earlier (and their attempts) are never touched. The rows are written by ``on_commit``.
 
     Args:
-        ctx: Pipeline execution context; the lecture, count and answer types are the job input.
+        ctx: Pipeline execution context; the lecture and count are the job input.
 
     Returns:
         The writer that saves the cards and reports their ids.
@@ -112,14 +111,6 @@ def generate_practice(ctx: Context) -> PipelineResult:
     lecture_id = practice.lecture_id or newest_lecture_id(ctx)
     lecture = load_lecture(ctx, lecture_id)
     focus = focus_segments(ctx, lecture_id)
-    try:
+    with ai_errors_as_job_errors():
         cards = with_client(ctx, lambda ai: write_cards(ctx, ai, lecture, practice, focus))()
-    except AIServiceUnavailable as exc:
-        raise JobError(
-            FailureReason.AI_UNAVAILABLE, messages.AI_UNAVAILABLE, retryable=True
-        ) from exc
-    except AIServiceBadOutput as exc:
-        raise JobError(
-            FailureReason.AI_BAD_OUTPUT, messages.AI_INVALID_OUTPUT, retryable=False
-        ) from exc
-    return PipelineResult(result=None, final=None, on_commit=save_practice(ctx, lecture, cards))
+    return PipelineResult(result=None, final=None, on_commit=save_practice(lecture, cards))

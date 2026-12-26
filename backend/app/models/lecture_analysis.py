@@ -107,7 +107,6 @@ class LectureAnalysisPublic(SQLModel):
     lecture_id: int
     summary: LectureSummaryPublic | None
     radar_hits: list[RadarHitPublic]
-    card_count: int
     tasks: list[TaskPublic] = Field(default_factory=list)
     active_job_id: int | None
 

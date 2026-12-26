@@ -2,27 +2,22 @@
 
 from collections.abc import Iterator
 
-import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from kitzur_contracts.limits import LECTURE_CHUNK_SEGMENTS_MAX, SUMMARY_CHUNK_MAX
 
 from app.main import create_app
 from app.queue.settings import QueueSettings
 from app.seed import ALG_COURSE
+from tests.app_helpers import add_lecture, engine_of
 from tests.conftest import COURSE
-from tests.fake_ai import use_ai
+from tests.fake_ai import healthy, use_ai
 from tests.lecture_analysis_helpers import QUIET, TRANSCRIPT, add_transcript, analyze, happy_ai
-from tests.test_search import engine_of
 
 ACTIVE = {"detail": "This lecture is already being analyzed"}
 SEEDED_SECTIONS = 9
 SEEDED_HITS = 7
-
-
-def healthy(request: httpx.Request) -> httpx.Response:
-    """Answer the AI health check; no job runs."""
-    return httpx.Response(200, json={"status": "ok"})
 
 
 @pytest.fixture
@@ -50,6 +45,17 @@ def test_a_lecture_without_segments_is_422(client: TestClient, course_id: int) -
     response = client.post(f"/lectures/{lecture_id}/analyze")
     assert response.status_code == 422
     assert response.json() == {"detail": f"Lecture {lecture_id} has no transcript to analyze"}
+
+
+def test_a_lecture_with_too_many_chunks_is_422(client: TestClient, course_id: int) -> None:
+    """A lecture too long to summarize is refused before a job is queued."""
+    lines = ["שורה"] * (LECTURE_CHUNK_SEGMENTS_MAX * SUMMARY_CHUNK_MAX + 1)
+    lecture_id = add_lecture(engine_of(client), course_id, lines, index=False)
+    use_ai(client, healthy)
+    response = client.post(f"/lectures/{lecture_id}/analyze")
+    assert response.status_code == 422
+    assert f"at most {SUMMARY_CHUNK_MAX}" in response.json()["detail"]
+    assert client.get("/jobs").json() == []
 
 
 def test_ai_down_is_503_and_queues_nothing(client: TestClient, course_id: int) -> None:
@@ -87,7 +93,6 @@ def test_analysis_before_during_and_after_a_run(client: TestClient, course_id: i
         "lecture_id": lecture_id,
         "summary": None,
         "radar_hits": [],
-        "card_count": 0,
         "tasks": [],
         "active_job_id": None,
     }
@@ -100,7 +105,7 @@ def test_analysis_before_during_and_after_a_run(client: TestClient, course_id: i
 
     body = client.get(f"/lectures/{lecture_id}/analysis").json()
 
-    assert (body["card_count"], body["active_job_id"]) == (0, None)
+    assert body["active_job_id"] is None
     assert body["summary"]["overview"] == "סקירה"
     assert [s["start_sec"] for s in body["summary"]["sections"]] == [0.0, 180.0]
     assert [(h["segment_index"], h["timestamp"]) for h in body["radar_hits"]] == [
@@ -141,11 +146,10 @@ def test_fresh_seed_analyzes_algorithms_lecture_one_only(db_url: str) -> None:
 
     first, *rest = analyses
     assert len(first["summary"]["sections"]) == SEEDED_SECTIONS
-    assert (len(first["radar_hits"]), first["card_count"]) == (SEEDED_HITS, 3)
+    assert len(first["radar_hits"]) == SEEDED_HITS
     kinds = {h["signal_kind"] for h in first["radar_hits"]}
     assert {"explicit_exam", "student_qa", "common_trap", "emphasis"} == kinds
     assert all(a["summary"] is None and a["radar_hits"] == [] for a in rest)
-    assert all(a["card_count"] == 0 for a in rest)
     assert sorted(card["parts"][0]["answer_type"] for card in cards) == [
         "choice",
         "choice",

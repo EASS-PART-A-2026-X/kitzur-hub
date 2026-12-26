@@ -16,6 +16,7 @@ from kitzur_contracts.questions import PartGrounding
 from kitzur_contracts.quotes import grounded_quote
 from pydantic import ValidationError
 
+from app.match_key import match_key
 from app.models.lecture import Segment
 from app.models.question import QuestionCreate
 from app.search.excerpt import format_time
@@ -67,7 +68,8 @@ def grounded_cards(
     """Turn the grounded, valid cards into practice question bodies.
 
     Each card's single part gets a ``PartGrounding`` for its "rewatch" link. A card that quotes
-    nothing real, quotes small talk, offers template options or breaks a question rule is dropped.
+    nothing real, quotes small talk, offers template options, breaks a question rule or
+    repeats an earlier card's prompt is dropped.
 
     Args:
         lecture_id: The analyzed lecture.
@@ -77,7 +79,7 @@ def grounded_cards(
     Returns:
         The question bodies, linked to the lecture.
     """
-    bodies: list[QuestionCreate] = []
+    bodies: dict[str, QuestionCreate] = {}
     for card in cards:
         quote = quote_at(segments, card.segment_index, card.quote)
         if quote is None:
@@ -101,8 +103,8 @@ def grounded_cards(
             )
         except ValidationError:
             continue
-        bodies.append(body)
-    return bodies
+        bodies.setdefault(match_key(card.prompt), body)
+    return list(bodies.values())
 
 
 def grounded_tasks(
@@ -116,7 +118,7 @@ def grounded_tasks(
         sent: Indices of the candidate segments sent to the task extractor.
 
     Returns:
-        Grounded tasks in order, with normalized quotes and unique case-folded titles.
+        Grounded tasks in order, with normalized quotes and unique titles.
     """
     kept: list[LectureTaskDraft] = []
     seen_titles: set[str] = set()
@@ -126,7 +128,7 @@ def grounded_tasks(
             if task.segment_index in sent
             else None
         )
-        key = " ".join(task.title.casefold().split())
+        key = match_key(task.title)
         if quote is not None and key not in seen_titles:
             seen_titles.add(key)
             kept.append(task.model_copy(update={"quote": quote}))

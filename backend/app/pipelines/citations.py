@@ -72,11 +72,11 @@ def validate_lecture_result(
         key = (seg.lecture_id, seg.seg_index)
         if key in seen:
             continue
-        seen.add(key)
         quote = grounded_quote(citation.quote, seg.excerpt)
         if quote is None:
             dropped += 1
             continue
+        seen.add(key)
         resolved.append(
             CitationPublic(
                 lecture_id=seg.lecture_id,

@@ -1,15 +1,19 @@
-"""Backend settings: the one place that reads the environment."""
+"""Backend settings read from the environment (``JOB_*`` variables: ``app.queue.settings``)."""
 
 import tomllib
 from functools import cache
 from pathlib import Path
 
+from kitzur_contracts.limits import ROW_ID_MAX
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # SQLAlchemy's dialect name for SQLite, the URL prefix of a SQLite file, and the in-memory path.
 SQLITE_DIALECT = "sqlite"
 SQLITE_FILE_PREFIX = "sqlite:///"
 SQLITE_MEMORY = ":memory:"
+# SQLite stores an integer in at most 8 bytes, and binding a larger Python int raises
+# OverflowError (a 500), so ids and offsets stop at the largest signed 64-bit integer.
+SQLITE_INT_MAX = ROW_ID_MAX
 DEFAULT_DATABASE_URL = f"{SQLITE_FILE_PREFIX}./data/app.db"
 DEFAULT_AI_SERVICE_URL = "http://localhost:8001"
 

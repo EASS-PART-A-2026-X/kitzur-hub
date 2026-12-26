@@ -21,8 +21,8 @@ from app.search.chunk import (
     pack_vector,
     unpack_vector,
 )
+from tests.app_helpers import add_lecture, engine_of
 from tests.conftest import COURSE
-from tests.test_search import add_lecture, engine_of
 
 
 def _seg(body: str, idx: int = 0) -> Segment:
@@ -141,30 +141,19 @@ def test_cosine_similarity_returns_zero_on_non_finite_inputs(
     assert math.isfinite(score)
 
 
-def test_representative_uses_word_boundary_for_short_ascii(
-    client: TestClient, course_id: int
-) -> None:
+def test_representative_uses_word_boundary_for_short_ascii() -> None:
     """Short ASCII tokens like 'dp' do not substring-match 'endpoint' in dense representative."""
-    from app.search.hybrid import SearchContext, _representative
+    from app.search.hybrid import DenseChunk, _representative
     from app.search.rank import token_pattern
-    from tests.fake_ai import SearchAI, fake
 
-    engine = engine_of(client)
-    lec = add_lecture(
-        engine,
-        course_id,
-        ["intro segment", "configure the endpoint url", "solving with dp table"],
-        title="DP",
-    )
-    chunk = _chunk_rows(engine, lec)[0]
-    ai = fake(SearchAI())
-    try:
-        with Session(engine) as session:
-            ctx = SearchContext(session, ai, course_id, lec, "dp", ("dp",))
-            key = _representative(ctx, {}, chunk, {}, (token_pattern("dp"),))
-        assert key == (lec, 2)
-    finally:
-        ai.close()
+    segments = [
+        _seg("intro segment"),
+        _seg("configure the endpoint url", 1),
+        _seg("solving with dp table", 2),
+    ]
+    chunk = DenseChunk(1, 0, 2, "")
+
+    assert _representative(chunk, segments, {}, (token_pattern("dp"),)) == (1, 2)
 
 
 def test_deleting_lecture_or_course_removes_chunks(client: TestClient, course_id: int) -> None:

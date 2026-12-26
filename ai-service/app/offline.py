@@ -20,6 +20,7 @@ from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls
 
 from app.prompts import (
     EXCERPT_LINE_PATTERN,
+    EXCERPTS_HEADER,
     OFFLINE_GENERAL_ANSWER,
     OFFLINE_LECTURE_ANSWER,
     OFFLINE_UNSUPPORTED_MARKER,
@@ -46,7 +47,8 @@ def _offline_output(prompt: str) -> LectureAnswerOutput:
     Returns:
         A supported answer citing the first excerpt, or an unsupported one with a general answer.
     """
-    first = EXCERPT_LINE_PATTERN.search(prompt)
+    # The question comes first and may itself hold a line that looks like an excerpt.
+    first = EXCERPT_LINE_PATTERN.search(prompt.partition(EXCERPTS_HEADER)[2])
     if first is None or OFFLINE_UNSUPPORTED_MARKER in prompt:
         return LectureAnswerOutput(
             supported=False,
@@ -151,25 +153,18 @@ async def chunked_call(args: str, info: AgentInfo) -> AsyncIterator[str | DeltaT
         yield {0: DeltaToolCall(json_args=chunk)}
 
 
-def offline_model(
-    build_args: Callable[[list[ModelMessage]], str], model: str | None = None
-) -> Model | str:
-    """Return the configured model, or a keyless function model when offline.
+def offline_model(build_args: Callable[[list[ModelMessage]], str]) -> Model:
+    """Return the keyless function model that answers with ``build_args``.
 
     Developer note: ``TestModel`` fills every string with "a", which no validator here accepts,
     so the keyless demo returns real arguments instead, as an output tool call or as text.
 
     Args:
         build_args: Builds the output tool arguments, as a JSON object string, from the messages.
-        model: Optional model override (defaults to ``get_settings().ai_model``).
 
     Returns:
-        A ``FunctionModel`` that returns the output once (streamed in chunks), or the
-        configured model name.
+        A ``FunctionModel`` that returns the output once (streamed in chunks).
     """
-    chosen = get_settings().ai_model if model is None else model
-    if chosen != OFFLINE_MODEL:
-        return chosen
 
     def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         """Answer a non-streamed request with a single output tool call or text part."""

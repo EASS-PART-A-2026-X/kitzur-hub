@@ -13,7 +13,6 @@ from kitzur_contracts.limits import (
     MAX_ANSWERS,
     MAX_PARTS,
     MAX_SEGMENTS,
-    MAX_STIMULI,
     PAST_EXAM_EXCERPT_MAX,
     QUESTION_PROMPT_MAX,
     RADAR_TOPIC_HINTS_MAX,
@@ -44,13 +43,16 @@ class ExamExcerpt(BaseModel):
 
 
 class ParentQuestionContext(BaseModel):
-    """The verified question a shared question builds on: its scenario and stimuli."""
+    """The verified question a shared question builds on: its scenario and stimuli.
+
+    ``stimuli`` include the ones that question shares itself, so they follow the solver's limit.
+    """
 
     model_config = FORBID
 
     template_question_id: ShortId
     prompt: str = Field(min_length=1, max_length=QUESTION_PROMPT_MAX)
-    stimuli: list[Stimulus] = Field(default_factory=list, max_length=MAX_STIMULI)
+    stimuli: list[Stimulus] = Field(default_factory=list, max_length=SOLVE_STIMULI_MAX)
 
 
 class GenerateQuestionRequest(BaseModel):
@@ -87,11 +89,15 @@ GenerateQuestionStreamEvent = Annotated[
 
 
 class SolvePartsRequest(BaseModel):
-    """A question without its keys, and the parts an independent solver must answer."""
+    """A question without its keys, and the parts an independent solver must answer.
+
+    ``parent_prompt`` is the stem of the question this one builds on: its scenario may hold data.
+    """
 
     model_config = FORBID
 
     course_name: str = Field(min_length=1, max_length=COURSE_NAME_MAX)
+    parent_prompt: str | None = Field(default=None, min_length=1, max_length=QUESTION_PROMPT_MAX)
     prompt: str = Field(min_length=1, max_length=QUESTION_PROMPT_MAX)
     stimuli: list[Stimulus] = Field(default_factory=list, max_length=SOLVE_STIMULI_MAX)
     parts: list[PartPublic] = Field(min_length=1, max_length=MAX_PARTS)

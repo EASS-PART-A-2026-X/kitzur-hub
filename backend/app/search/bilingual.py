@@ -8,7 +8,7 @@ priority, so an exact match still ranks first.
 
 from dataclasses import dataclass
 
-from app.search.tokenize import HEBREW_PREFIX, STOP_WORDS, WORD
+from app.search.tokenize import HEBREW_PREFIX, STOP_WORDS, split_words
 
 # Each entry lists the Hebrew and English phrases of one term. A phrase is matched as whole
 # words; each Hebrew word may carry attached prefix letters (see ``MAX_PREFIXES``).
@@ -63,20 +63,15 @@ class _CompiledTerm:
     english_words: tuple[str, ...]
 
 
-def _words(phrase: str) -> tuple[str, ...]:
-    """Split a phrase into lowercase words."""
-    return tuple(w.lower() for w in WORD.findall(phrase))
-
-
 def _search_words(phrases: tuple[str, ...]) -> tuple[str, ...]:
     """Return the searchable words of phrases: lowercase, no stop words."""
-    return tuple(w for phrase in phrases for w in _words(phrase) if w not in STOP_WORDS)
+    return tuple(w for phrase in phrases for w in split_words(phrase) if w not in STOP_WORDS)
 
 
 _COMPILED_TERMS: tuple[_CompiledTerm, ...] = tuple(
     _CompiledTerm(
-        hebrew_phrases=tuple(_words(p) for p in hebrew),
-        english_phrases=tuple(_words(p) for p in english),
+        hebrew_phrases=tuple(tuple(split_words(p)) for p in hebrew),
+        english_phrases=tuple(tuple(split_words(p)) for p in english),
         hebrew_words=_search_words(hebrew),
         english_words=_search_words(english),
     )
@@ -119,7 +114,7 @@ def expand(query: str, tokens: list[str]) -> list[str]:
     Returns:
         New search words in first-seen order; empty when the question names no known term.
     """
-    words = _words(query)
+    words = tuple(split_words(query))
     extra: list[str] = []
     for term in _COMPILED_TERMS:
         if any(_contains(words, p) for p in term.hebrew_phrases):

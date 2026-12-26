@@ -12,12 +12,12 @@ from kitzur_contracts.ai_stream import LectureResult
 from app.job_payloads import AskLectureJobPublic
 from app.main import create_app
 from app.pipelines.citations import validate_lecture_result
+from tests.app_helpers import add_lecture, engine_of
 from tests.ask_helpers import ANSWER, EXCERPT, QUESTION, SUPPORTED, FakeAI, ask
 from tests.conftest import COURSE, FakeClock
 from tests.fake_ai import FAILED_RUN, ndjson, refused, use_ai
 from tests.job_helpers import events
 from tests.test_citations import SEGMENT
-from tests.test_search import add_lecture, engine_of
 
 
 @pytest.fixture

@@ -4,9 +4,17 @@ import re
 from pathlib import Path
 
 import pytest
+from kitzur_contracts.limits import PRACTICE_GENERATE_MAX
 from pydantic import ValidationError
 
-from app.settings import OFFLINE_STREAM_DELAY_MAX_MS, Settings, build_model_settings
+from app import messages
+from app.settings import (
+    LECTURE_CARDS_MAX_TOKENS,
+    OFFLINE_STREAM_DELAY_MAX_MS,
+    Settings,
+    build_model_settings,
+    cards_max_tokens,
+)
 
 COMPOSE = Path(__file__).resolve().parents[2] / "compose.yaml"
 
@@ -79,3 +87,26 @@ def test_offline_stream_delay_default_and_bounds(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setenv("OFFLINE_STREAM_DELAY_MS", str(OFFLINE_STREAM_DELAY_MAX_MS + 1))
     with pytest.raises(ValidationError):
         Settings()
+
+
+def test_cards_budget_scales_with_the_count() -> None:
+    """More cards get more tokens, and the largest request gets the plan's full budget."""
+    assert cards_max_tokens(1) < cards_max_tokens(10) < cards_max_tokens(PRACTICE_GENERATE_MAX)
+    assert cards_max_tokens(PRACTICE_GENERATE_MAX) == LECTURE_CARDS_MAX_TOKENS
+
+
+def test_api_key_loses_surrounding_whitespace(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A key pasted with a line ending is cleaned before anything sends it."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", " sk-or-fake\r\n")
+    assert Settings().openrouter_api_key.get_secret_value() == "sk-or-fake"
+
+
+@pytest.mark.parametrize("raw", ["sk-or\rfake", "sk-or fake", "sk-or-מפתח"])
+def test_unusable_api_key_is_dropped_and_never_logged(
+    caplog: pytest.LogCaptureFixture, raw: str
+) -> None:
+    """A key no header can carry counts as missing; the warning does not show it."""
+    settings = Settings.model_validate({"openrouter_api_key": raw})
+
+    assert settings.openrouter_api_key.get_secret_value() == ""
+    assert caplog.messages == [messages.API_KEY_IGNORED]

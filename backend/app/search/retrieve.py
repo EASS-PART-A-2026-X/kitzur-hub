@@ -3,13 +3,13 @@
 from dataclasses import dataclass
 
 from kitzur_contracts.enums import SpeakerRole
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
-from app.ai_client import AIClient
 from app.models.lecture import Lecture
 from app.search.bilingual import expand
 from app.search.excerpt import ELLIPSIS, cut, window
 from app.search.hybrid import Key, SearchContext, fuse, refine
+from app.search.job_ai import RetrievalAI
 from app.search.rank import (
     FALLBACK_MIN,
     TRIGRAM_MIN,
@@ -59,7 +59,7 @@ def search_segments(
     query: str,
     *,
     lecture_id: int | None = None,
-    ai_client: AIClient | None = None,
+    ai_client: RetrievalAI | None = None,
 ) -> list[RetrievedSegment]:
     """Find the transcript segments most relevant to a question, sized for a prompt.
 
@@ -73,7 +73,8 @@ def search_segments(
         course_id: Course to search in.
         query: The student question.
         lecture_id: Optional single lecture scope.
-        ai_client: Optional AI client for dense chunk retrieval and candidate reranking.
+        ai_client: Optional AI client for dense chunk retrieval and candidate reranking; a job
+            wraps its client in ``LeaseKeepingAI``.
 
     Returns:
         Up to ``RESULT_LIMIT`` segments, strongest first, within ``MAX_TOTAL_CHARS``.
@@ -84,16 +85,14 @@ def search_segments(
     bare = bare_forms(tokens)
     tokens += bare_forms(unmatched_words(session, course_id, tokens, lecture_id))
     extras = expand(query, tokens)
-    hits, lectures = _candidates(session, course_id, tokens, lecture_id)
+    hits = _candidates(session, course_id, tokens, lecture_id)
     ranked: list[Key] = [(lec, idx) for lec, idx, _ in hits]
     if bare and len(ranked) < RESULT_LIMIT:
-        bare_hits, bare_lectures = _candidates(session, course_id, bare, lecture_id)
-        lectures.update(bare_lectures)
+        bare_hits = _candidates(session, course_id, bare, lecture_id)
         ranked = list(dict.fromkeys([*ranked, *((lec, idx) for lec, idx, _ in bare_hits)]))
         tokens = list(dict.fromkeys([*tokens, *bare]))
     if extras:
-        extra_hits, extra_lectures = _candidates(session, course_id, extras, lecture_id)
-        lectures.update(extra_lectures)
+        extra_hits = _candidates(session, course_id, extras, lecture_id)
         ranked = fuse([ranked, [(lec, idx) for lec, idx, _ in extra_hits]])
     all_tokens = [*tokens, *extras]
     if ai_client is not None:
@@ -106,12 +105,12 @@ def search_segments(
         extra_weights = token_weights(session, course_id, extras, lecture_id)
         for word in extras:
             weights.setdefault(word, extra_weights.get(word, 1.0) * BILINGUAL_WINDOW_WEIGHT)
-    return _excerpts(session, ranked[:RESULT_LIMIT], all_tokens, weights, lectures)
+    return _excerpts(session, ranked[:RESULT_LIMIT], all_tokens, weights)
 
 
 def _candidates(
     session: Session, course_id: int, tokens: list[str], lecture_id: int | None
-) -> tuple[list[Hit], dict[int, Lecture]]:
+) -> list[Hit]:
     """Rank candidate segments: FTS first, a substring scan for short or unmatched words.
 
     Args:
@@ -121,20 +120,20 @@ def _candidates(
         lecture_id: Optional single lecture scope.
 
     Returns:
-        Ranked hits, and the lectures loaded on the way (reused for excerpts).
+        Ranked hits.
     """
     pool = RESULT_LIMIT * CANDIDATE_FACTOR
     hits = prune_weak_tail(fts_hits(session, course_id, tokens, lecture_id, pool))
     short = [t for t in tokens if FALLBACK_MIN <= len(t) < TRIGRAM_MIN and t.isascii()]
     if hits and not short:
-        return hits, {}
+        return hits
     stmt = select(Lecture).where(Lecture.course_id == course_id)
     if lecture_id is not None:
         stmt = stmt.where(Lecture.id == lecture_id)
-    lectures = {lec.id: lec for lec in session.exec(stmt) if lec.id is not None}
+    lectures = list(session.exec(stmt))
     if not hits:
-        return scan_hits(list(lectures.values()), tokens, pool), lectures
-    return merge_short_hits(hits, list(lectures.values()), tokens, short, pool), lectures
+        return scan_hits(lectures, tokens, pool)
+    return merge_short_hits(hits, lectures, tokens, short, pool)
 
 
 def _excerpts(
@@ -142,28 +141,32 @@ def _excerpts(
     keys: list[Key],
     tokens: list[str],
     weights: dict[str, float],
-    lectures: dict[int, Lecture],
 ) -> list[RetrievedSegment]:
     """Turn ranked ``(lecture_id, seg_index)`` keys into excerpts until the character budget ends.
+
+    Developer note: the lectures are read as columns, not taken from the session's cache, so a
+    lecture deleted while the AI calls ran is dropped instead of cited.
 
     Args:
         session: Open session.
         keys: Ranked ``(lecture_id, seg_index)`` pairs to use, strongest first.
         tokens: Query words, for windowing long segments.
         weights: Word weights, for choosing the window.
-        lectures: Lectures already loaded, by id.
 
     Returns:
         The segments with excerpts, within ``MAX_TOTAL_CHARS``.
     """
+    stmt = select(col(Lecture.id), col(Lecture.title), col(Lecture.segments)).where(
+        col(Lecture.id).in_({lec_id for lec_id, _ in keys})
+    )
+    lectures = {lec_id: (title, segments) for lec_id, title, segments in session.exec(stmt)}
     found: list[RetrievedSegment] = []
     used = 0
     for lec_id, idx in keys:
-        lecture = lectures.get(lec_id) or session.get(Lecture, lec_id)
-        if lecture is None or idx >= len(lecture.segments):
+        title, segments = lectures.get(lec_id, ("", []))
+        if idx >= len(segments):
             continue
-        lectures[lec_id] = lecture
-        seg = lecture.segments[idx]
+        seg = segments[idx]
         excerpt = window(seg.text, tokens, WINDOW_THRESHOLD, weights)
         room = MAX_TOTAL_CHARS - used
         last = len(excerpt) > room
@@ -174,7 +177,7 @@ def _excerpts(
         found.append(
             RetrievedSegment(
                 lecture_id=lec_id,
-                lecture_title=lecture.title,
+                lecture_title=title,
                 seg_index=idx,
                 start_sec=seg.start_sec,
                 end_sec=seg.end_sec,

@@ -1,10 +1,33 @@
 """Run a pipeline's independent AI calls at the same time, each on its own AI client."""
 
 from collections.abc import Callable, Sequence
-from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_EXCEPTION, Future, ThreadPoolExecutor, wait
 
 from app.ai_client import AIClient
 from app.pipelines.registry import Context
+from app.queue.errors import LeaseLost
+
+
+def start[T](pool: ThreadPoolExecutor, call: Callable[[], T]) -> Future[T]:
+    """Start a call on a pool, giving the job up when threads can no longer start.
+
+    Developer note: a pool refuses calls once the interpreter is shutting down. That is not the
+    job's failure, so it ends like a lost lease: the job stays running and is recovered later.
+
+    Args:
+        pool: The pool to run on.
+        call: The call, taking no arguments.
+
+    Returns:
+        The call's future.
+
+    Raises:
+        LeaseLost: The pool cannot start another call.
+    """
+    try:
+        return pool.submit(call)
+    except RuntimeError as error:
+        raise LeaseLost from error
 
 
 def run_all[T](calls: Sequence[Callable[[], T]], workers: int) -> list[T]:
@@ -23,10 +46,11 @@ def run_all[T](calls: Sequence[Callable[[], T]], workers: int) -> list[T]:
 
     Raises:
         Exception: The first exception any call raised.
+        LeaseLost: The process is shutting down.
     """
     pool = ThreadPoolExecutor(max_workers=workers)
     try:
-        futures = [pool.submit(call) for call in calls]
+        futures = [start(pool, call) for call in calls]
         done, _ = wait(futures, return_when=FIRST_EXCEPTION)
         for future in futures:
             error = future.exception() if future in done else None

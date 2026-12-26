@@ -9,6 +9,7 @@ from app.materials import (
     extract_material,
     fix_mirrored_brackets,
     normalize_page,
+    text_sha256,
 )
 from tests.pdf_factory import encrypt, make_pdf
 
@@ -55,6 +56,13 @@ def test_normalize_keeps_structured_lines() -> None:
     """Normal-length lines keep their breaks; inner whitespace runs collapse."""
     raw = "  שבוע 1:   HTTP ו-FastAPI  \n\n שבוע 2: התמדה עם SQLModel \n"
     assert normalize_page(raw) == "שבוע 1: HTTP ו-FastAPI\nשבוע 2: התמדה עם SQLModel"
+
+
+def test_lone_surrogates_are_replaced() -> None:
+    """Half a character from a broken font map is replaced, a full pair is joined."""
+    page = normalize_page("The matrix \ud835 is not \ud835\udc00 here")
+    assert page == "The matrix \ufffd is not \U0001d400 here"
+    assert text_sha256(page)
 
 
 def test_pdf_text_and_page_count() -> None:

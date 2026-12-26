@@ -22,6 +22,7 @@ from app.models.attempt import (
 )
 from app.models.common import saved_id
 from app.models.question import Question
+from app.write_lock import begin_write
 
 router = APIRouter(tags=["questions"])
 
@@ -99,6 +100,8 @@ def tick_rubric(
         HTTPException: 404 unknown attempt.
         GradingError: 422 when a part is unknown or not a rubric part, or an item is unknown.
     """
+    # Locked before reading, so two saves at once cannot drop each other's ticks.
+    begin_write(session.connection())
     attempt = get_or_404(session, Attempt, attempt_id)
     question = get_or_404(session, Question, attempt.question_id)
     answers = with_ticks(attempt.answers, body.rubric)

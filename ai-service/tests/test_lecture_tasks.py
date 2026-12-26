@@ -145,3 +145,19 @@ def test_task_quote_longer_than_a_citation_is_kept_whole(client: TestClient) -> 
         events = extract_tasks(client, body([PROJECT_BLOCK]))
 
     assert events[-1]["tasks"]["tasks"][0]["quote"] == PROJECT_SENTENCE.rstrip(".")
+
+
+def test_offline_task_from_an_unnamed_speaker(client: TestClient) -> None:
+    """A plain text import names no speaker, and its tasks are still found."""
+    unnamed = {**TASK_SEGMENT, "speaker": "unknown"}
+    [task] = extract_tasks(client, body([unnamed]))[-1]["tasks"]["tasks"]
+
+    assert task["segment_index"] == TASK_SEGMENT["segment_index"]
+
+
+def test_offline_task_quote_shows_a_late_cue(client: TestClient) -> None:
+    """In a run-on sentence past the quote limit the quote still holds the task's words."""
+    run_on = {**TASK_SEGMENT, "text": "ואז אנחנו ממשיכים הלאה " * 20 + "ויש תרגיל בית 3 להגשה"}
+    [task] = extract_tasks(client, body([run_on]))[-1]["tasks"]["tasks"]
+
+    assert task["quote"] == "תרגיל בית 3 להגשה"

@@ -8,7 +8,11 @@ from kitzur_contracts.mock_exams import GeneratedQuestionDraft
 from kitzur_contracts.questions import PartSpec
 from kitzur_contracts.templates import ExamTemplateSpec, TemplateQuestion
 
-from app.pipelines.mock_exam.assembly import required_questions
+from app.pipelines.mock_exam.assembly import (
+    DEFAULT_TITLE,
+    next_default_title,
+    required_questions,
+)
 from app.pipelines.mock_exam.checks import (
     MIN_NO_COPY_NGRAMS,
     QuestionRejected,
@@ -134,6 +138,37 @@ def test_drop_parts_keeps_containers_and_clears_choose_k() -> None:
     q3 = _draft("q3").parts
     assert drop_parts(q3, 1, {"q3a"}) == ([q3[1]], None)
     assert drop_parts([PartSpec.model_validate(q3[0].model_dump())], None, {"q3a"}) is None
+
+
+def test_drop_parts_keeps_the_exact_points() -> None:
+    """Points with three decimals are not rounded, so the container stays valid when read back."""
+    container = _draft("q1").parts[0]
+    subs = [container.sub_parts[0].model_copy(update={"id": f"s{n}"}) for n in range(3)]
+    for sub, points in zip(subs, (3.333, 3.333, 3.334), strict=True):
+        sub.points = points
+    part = container.model_copy(update={"points": 10.0, "sub_parts": subs})
+
+    kept = drop_parts([part], None, {"s2"})
+
+    assert kept is not None
+    [smaller] = kept[0]
+    assert smaller.points == pytest.approx(6.666)
+    assert PartSpec.model_validate(smaller.model_dump()) == smaller
+
+
+@pytest.mark.parametrize(
+    ("titles", "expected"),
+    [
+        ([], 1),
+        (["Moed A"], 2),
+        ([DEFAULT_TITLE.format(number=2)], 3),
+        ([DEFAULT_TITLE.format(number=10), DEFAULT_TITLE.format(number=9), "Moed A"], 11),
+    ],
+    ids=["first", "after-a-custom-title", "after-a-delete", "highest-not-newest"],
+)
+def test_default_title_follows_the_highest_number(titles: list[str], expected: int) -> None:
+    """A deleted exam never makes the next one repeat a title that is still in use."""
+    assert next_default_title(titles) == DEFAULT_TITLE.format(number=expected)
 
 
 def test_double_solve_targets_skip_solver_and_rubric_parts() -> None:

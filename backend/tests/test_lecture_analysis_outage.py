@@ -29,6 +29,7 @@ from app.queue.enqueue import JobRequest, claim, enqueue
 from app.queue.recovery import sweep_expired
 from app.queue.settings import QueueSettings
 from app.queue.transitions import complete
+from tests.app_helpers import engine_of
 from tests.conftest import FakeClock
 from tests.fake_ai import fake
 from tests.lecture_analysis_helpers import (
@@ -45,7 +46,6 @@ from tests.lecture_analysis_helpers import (
     wait_for_threads,
 )
 from tests.queue_helpers import job_events
-from tests.test_search import engine_of
 
 DOWN = b'{"type": "error", "detail": "down"}\n'
 TIMEOUT_SECONDS = 600

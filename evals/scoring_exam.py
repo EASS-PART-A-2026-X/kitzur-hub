@@ -5,9 +5,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from app.models.mock_exam import MockExam, MockExamQuestion
-from app.pipelines.mock_exam.checks import QuestionRejected, check_no_copy, phrases
-from kitzur_contracts.mock_exams import GeneratedQuestionDraft
 from kitzur_contracts.questions import POINTS_TOLERANCE, AnswerType, PartGrounding, PartSpec
+from kitzur_contracts.stimuli import TextStimulus
 from kitzur_contracts.templates import (
     SOLVER_FINAL_FORMAT,
     ExamTemplateSpec,
@@ -17,6 +16,8 @@ from kitzur_contracts.templates import (
     template_question_points,
 )
 
+from evals.exam_keys import key_is_right
+from evals.originality import is_original
 from evals.scoring import FAIL, is_hebrew_text, quote_in_segment, score, share
 from evals.types import Scores, Segments
 
@@ -92,27 +93,32 @@ def _structure_matches(evidence: MockExamEvidence) -> bool:
 
 
 def _solver_leaf_ok(question: MockExamQuestion, leaf_id: str, kind: SolverKind) -> bool:
-    """True when a solver leaf is a final part in its solver's format, keyed, with its stimulus.
+    """True when a solver leaf is a final part whose key solves a stimulus it shows.
 
-    Developer note: the backend draws the solver's stimulus and computes the key; a part that
-    refers to no stimulus of the question was never built from a solver instance.
+    Developer note: the key is solved again from the saved stimulus, so a wrong key fails even
+    when the pipeline verified it. A part that shows no stimulus of its question cannot be solved.
     """
-    shown = {stimulus.id for stimulus in question.stimuli}
     for part in question.parts:
         for leaf in part.sub_parts or [part]:
             if leaf.id == leaf_id:
+                key = leaf.final_key
                 refs = {*part.stimulus_refs, *leaf.stimulus_refs}
+                texts = [leaf.prompt or "", part.prompt or "", question.prompt]
                 return (
                     leaf.answer_type == AnswerType.FINAL
                     and leaf.final_format == SOLVER_FINAL_FORMAT[kind]
-                    and leaf.final_key is not None
-                    and bool(refs & shown)
+                    and key is not None
+                    and any(
+                        key_is_right(kind, key, stimulus, texts)
+                        for stimulus in question.stimuli
+                        if stimulus.id in refs
+                    )
                 )
     return False
 
 
 def _solver_keys(evidence: MockExamEvidence) -> list[bool]:
-    """For each solver-backed template leaf: did it reach the exam built and verified?"""
+    """For each solver-backed template leaf: did it reach the exam with the right key?"""
     saved = {q.template_question_id: q for q in evidence.questions}
     return [
         question.id in saved and _solver_leaf_ok(saved[question.id], leaf.id, leaf.solver_kind)
@@ -144,20 +150,17 @@ def _shown_text(question: MockExamQuestion) -> str:
     return WORD_SEPARATOR.join([question.prompt, *prompts])
 
 
-def is_original(question: MockExamQuestion, past_exam_texts: list[str]) -> bool:
-    """True when the backend's own no-copy check accepts the saved question.
-
-    Developer note: ``check_no_copy`` reads only the prompt, parts and stimuli, so the saved
-    question is wrapped as a draft without re-validating fields the database already checked.
-    """
-    draft = GeneratedQuestionDraft.model_construct(
-        prompt=question.prompt, parts=question.parts, stimuli=question.stimuli
+def _prose(question: MockExamQuestion) -> str:
+    """Return all the wording a question could copy: stem, prompts, options and scenarios."""
+    items = _items(question)
+    return WORD_SEPARATOR.join(
+        [
+            question.prompt,
+            *(item.prompt for item in items if item.prompt),
+            *(option for item in items for option in item.options),
+            *(s.body for s in question.stimuli if isinstance(s, TextStimulus)),
+        ]
     )
-    try:
-        check_no_copy(draft, [phrases(text) for text in past_exam_texts])
-    except QuestionRejected:
-        return False
-    return True
 
 
 def score_mock_exam(evidence: MockExamEvidence) -> Scores:
@@ -177,7 +180,7 @@ def score_mock_exam(evidence: MockExamEvidence) -> Scores:
         MockExamMetric.STRUCTURE_MATCH: score(_structure_matches(evidence)),
         MockExamMetric.GROUNDING_RATE: share(_grounded(q, evidence.segments) for q in questions),
         MockExamMetric.NO_COPY_PASS_RATE: share(
-            is_original(q, evidence.past_exam_texts) for q in questions
+            is_original(_prose(q), evidence.past_exam_texts) for q in questions
         ),
         MockExamMetric.HEBREW_RATE: share(is_hebrew_text(_shown_text(q)) for q in questions),
     }

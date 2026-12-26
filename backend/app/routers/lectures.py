@@ -12,7 +12,6 @@ from fastapi import status as http_status
 from sqlalchemy import Engine, union
 from sqlmodel import Session, col, select
 
-from app import messages
 from app.ai_client import AIClient, AIFactoryDep
 from app.deps import PAGE_SIZE_DEFAULT, ItemId, Limit, Offset, SessionDep, get_or_404
 from app.errors import DuplicateLecture
@@ -21,16 +20,14 @@ from app.models.common import saved_id
 from app.models.course import Course
 from app.models.lecture import Lecture, LectureDetail, LecturePublic, LectureUpdate
 from app.models.lecture_analysis import LectureSummary, RadarHit
+from app.models.question import Question
 from app.models.task import Task
+from app.question_build import detach_dependents
 from app.queue.cancel import end_lecture_jobs
 from app.search.embeddings import embed_lecture
 from app.search.index import delete_lecture_index, index_lecture
 from app.state import ClockDep, EngineDep
-
-# Real transcripts and course PDFs stay well under this; larger files are almost always a mistake.
-MAX_UPLOAD_MEGABYTES = 5
-BYTES_PER_MEGABYTE = 1024 * 1024
-MAX_UPLOAD_BYTES = MAX_UPLOAD_MEGABYTES * BYTES_PER_MEGABYTE
+from app.uploads import read_upload, refuse_duplicate
 
 router = APIRouter(tags=["lectures"])
 
@@ -91,6 +88,27 @@ def to_detail(lecture: Lecture, *, analyzed: bool = False) -> LectureDetail:
     )
 
 
+def detach_lecture_questions(session: Session, lecture_id: int) -> None:
+    """Give questions that share stimuli with this lecture's questions their own copies.
+
+    Developer note: the flush comes before the lecture's delete, because the database cascade
+    removes the lecture's questions and an update of one of them would then match no row.
+
+    Args:
+        session: Open session; the caller commits together with the delete.
+        lecture_id: The lecture about to be deleted.
+    """
+    shared_ids = select(Question.shared_stimulus_from_id).where(
+        col(Question.shared_stimulus_from_id).is_not(None)
+    )
+    sources = session.exec(
+        select(Question).where(Question.lecture_id == lecture_id, col(Question.id).in_(shared_ids))
+    ).all()
+    for source in sources:
+        detach_dependents(session, source)
+    session.flush()
+
+
 def save_imported(
     lecture: Lecture,
     session: Session,
@@ -115,21 +133,11 @@ def save_imported(
     Raises:
         HTTPException: 409 when the same transcript is already in this course.
     """
-    # Per-course sha256: same normalized transcript must not become a second row.
-    duplicate = session.exec(
-        select(Lecture.id).where(
-            Lecture.course_id == lecture.course_id, Lecture.sha256 == lecture.sha256
-        )
-    ).first()
-    if duplicate is not None:
-        raise HTTPException(
-            http_status.HTTP_409_CONFLICT, DuplicateLecture(lecture_id=duplicate).model_dump()
-        )
-
-    session.add(lecture)
-    session.flush()
-    index_lecture(session, lecture)
-    session.commit()
+    with refuse_duplicate(session, lecture, lambda row_id: DuplicateLecture(lecture_id=row_id)):
+        session.add(lecture)
+        session.flush()
+        index_lecture(session, lecture)
+        session.commit()
     session.refresh(lecture)
     background.add_task(embed_lecture, engine, make_ai, saved_id(lecture.id, "lecture"))
     return to_public(lecture)
@@ -158,7 +166,12 @@ def list_lectures(
     "/courses/{course_id}/lectures/import",
     response_model=LecturePublic,
     status_code=http_status.HTTP_201_CREATED,
-    responses={409: {}, 413: {}, 415: {}, 422: {}},
+    responses={
+        http_status.HTTP_409_CONFLICT: {},
+        http_status.HTTP_413_CONTENT_TOO_LARGE: {},
+        http_status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: {},
+        http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
+    },
 )
 def import_lecture(
     course_id: ItemId,
@@ -185,12 +198,7 @@ def import_lecture(
     """
     get_or_404(session, Course, course_id)
 
-    data = file.file.read(MAX_UPLOAD_BYTES + 1)
-    if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(
-            http_status.HTTP_413_CONTENT_TOO_LARGE,
-            messages.FILE_TOO_LARGE.format(megabytes=MAX_UPLOAD_MEGABYTES),
-        )
+    data = read_upload(file)
 
     try:
         lecture = build_lecture(course_id, file.filename or "", data)
@@ -224,8 +232,12 @@ def update_lecture(lecture_id: ItemId, body: LectureUpdate, session: SessionDep)
 
 @router.delete("/lectures/{lecture_id}", status_code=http_status.HTTP_204_NO_CONTENT)
 def delete_lecture(lecture_id: ItemId, session: SessionDep, clock: ClockDep) -> Response:
-    """Delete a lecture and its search index rows, and end its queued and running jobs."""
+    """Delete a lecture and its search index rows, and end its queued and running jobs.
+
+    Its questions go with it; questions sharing their stimuli get copies of them first.
+    """
     lecture = get_or_404(session, Lecture, lecture_id)
+    detach_lecture_questions(session, lecture_id)
     end_lecture_jobs(session, lecture_id, clock())
     session.delete(lecture)
     delete_lecture_index(session, lecture_id)

@@ -13,6 +13,7 @@ from sqlmodel import Session, col, select
 from app.ai_lecture import LECTURE_CARDS_PATH
 from app.models.lecture_analysis import RadarHit
 from app.models.question import Question
+from tests.app_helpers import engine_of
 from tests.fake_ai import use_ai
 from tests.lecture_analysis_helpers import (
     CARDS,
@@ -26,9 +27,8 @@ from tests.lecture_analysis_helpers import (
     hit,
 )
 from tests.queue_helpers import job_events
-from tests.test_search import engine_of
 
-CHOICE_ONLY = {"answer_types": ["choice"], "count": 2}
+TWO_CARDS = {"count": 2}
 OTHER_COURSE = {"name": "אחר", "code": "OTHER-1", "semester": "2027A"}
 # Long segments overflow one card call's text budget, so only part of the lecture is sent.
 LONG_TEXT_CHARS = 1900
@@ -64,7 +64,7 @@ def test_route_queues_a_typed_job(client: TestClient, course_id: int) -> None:
     """A valid request answers 202 with the generate-practice job and its input."""
     lecture_id = add_transcript(engine_of(client), course_id, TRANSCRIPT)
     use_ai(client, _ai())
-    body = {"lecture_id": lecture_id, "answer_types": ["choice", "final"], "count": 5}
+    body = {"lecture_id": lecture_id, "count": 5}
 
     response = client.post(f"/courses/{course_id}/practice/generate", json=body)
 
@@ -85,9 +85,9 @@ def test_unknown_course_or_lecture_is_404(client: TestClient, course_id: int) ->
     other = client.post("/courses", json=OTHER_COURSE).json()["id"]
     foreign = add_transcript(engine_of(client), other, TRANSCRIPT)
 
-    assert client.post("/courses/99/practice/generate", json=CHOICE_ONLY).status_code == 404
+    assert client.post("/courses/99/practice/generate", json=TWO_CARDS).status_code == 404
     for lecture_id in (99, foreign):
-        body = {**CHOICE_ONLY, "lecture_id": lecture_id}
+        body = {**TWO_CARDS, "lecture_id": lecture_id}
         response = client.post(f"/courses/{course_id}/practice/generate", json=body)
         assert response.status_code == 404
         assert response.json() == {
@@ -96,18 +96,20 @@ def test_unknown_course_or_lecture_is_404(client: TestClient, course_id: int) ->
 
 
 def test_bad_body_or_empty_transcript_is_422(client: TestClient, course_id: int) -> None:
-    """No answer type, a count out of range, an unknown field or no transcript are 422."""
+    """No count, a count out of range, an unknown field or no transcript are 422."""
     use_ai(client, _ai())
     empty = add_transcript(engine_of(client), course_id, [])
     url = f"/courses/{course_id}/practice/generate"
     for body in (
-        {"answer_types": [], "count": 2},
-        {"answer_types": ["choice"], "count": 0},
-        {"answer_types": ["choice"], "count": 21},
-        {**CHOICE_ONLY, "extra": True},
+        {},
+        {"count": 0},
+        {"count": 21},
+        {**TWO_CARDS, "answer_types": ["choice"]},
+        {**TWO_CARDS, "extra": True},
     ):
         assert client.post(url, json=body).status_code == 422, body
-    response = client.post(url, json={**CHOICE_ONLY, "lecture_id": empty})
+    response = client.post(url, json={**TWO_CARDS, "lecture_id": empty})
+    assert response.status_code == 422
     assert response.json() == {"detail": f"Lecture {empty} has no transcript to analyze"}
 
 
@@ -117,9 +119,9 @@ def test_one_active_generation_per_course(client: TestClient, course_id: int) ->
     use_ai(client, _ai())
     other = client.post("/courses", json=OTHER_COURSE).json()["id"]
 
-    first = client.post(f"/courses/{course_id}/practice/generate", json=CHOICE_ONLY)
-    again = client.post(f"/courses/{course_id}/practice/generate", json=CHOICE_ONLY)
-    elsewhere = client.post(f"/courses/{other}/practice/generate", json=CHOICE_ONLY)
+    first = client.post(f"/courses/{course_id}/practice/generate", json=TWO_CARDS)
+    again = client.post(f"/courses/{course_id}/practice/generate", json=TWO_CARDS)
+    elsewhere = client.post(f"/courses/{other}/practice/generate", json=TWO_CARDS)
 
     assert first.status_code == 202
     assert again.status_code == 409
@@ -139,7 +141,7 @@ def test_generation_adds_grounded_cards_and_keeps_existing_ones(
         f"/courses/{course_id}/questions",
         json={"prompt": "ידני", "lecture_id": lecture_id, "parts": [CARDS[0]["part"]]},
     ).json()
-    body = {"lecture_id": lecture_id, "answer_types": ["choice"], "count": 2}
+    body = {"lecture_id": lecture_id, **TWO_CARDS}
     earlier = _generate(client, course_id, _ai(CARDS[:1]), body)
     assert earlier["status"] == "done", earlier["error"]
     ai = _ai()
@@ -171,8 +173,8 @@ def test_generation_adds_grounded_cards_and_keeps_existing_ones(
         ("practice_generated", {"lecture_id": lecture_id, "cards_saved": 2}),
     ]
     [request] = ai.bodies(LECTURE_CARDS_PATH)
-    assert (request["count"], request["answer_types"]) == (2, ["choice"])
-    assert (request["sections"], request["radar_hits"]) == ([], [])
+    assert request["count"] == 2
+    assert not {"answer_types", "sections", "radar_hits"} & request.keys()
     assert [s["segment_index"] for s in request["segments"]] == [0, 1, 2, 3, 4]
 
 
@@ -182,7 +184,7 @@ def test_no_lecture_uses_the_newest_with_a_transcript(client: TestClient, course
     lecture_id = add_transcript(engine, course_id, TRANSCRIPT)
     add_transcript(engine, course_id, [], title="ריק")
 
-    job = _generate(client, course_id, _ai(), CHOICE_ONLY)
+    job = _generate(client, course_id, _ai(), TWO_CARDS)
 
     assert job["status"] == "done", job["error"]
     assert {q.lecture_id for q in _questions(engine)} == {lecture_id}
@@ -194,7 +196,7 @@ def test_a_course_without_transcripts_fails(client: TestClient, course_id: int) 
     add_transcript(engine, course_id, [])
     ai = _ai()
 
-    job = _generate(client, course_id, ai, CHOICE_ONLY)
+    job = _generate(client, course_id, ai, TWO_CARDS)
 
     error = f"Course {course_id} has no lecture transcript to practice from"
     assert (job["status"], job["error"]) == ("failed", error)
@@ -225,7 +227,7 @@ def test_a_long_lecture_sends_its_radar_hits_first(client: TestClient, course_id
         session.commit()
     ai = _ai([choice_card(HIT_SEGMENT, f"קטע {HIT_SEGMENT}", prompt="מהו תכנות דינמי?")])
 
-    job = _generate(client, course_id, ai, CHOICE_ONLY)
+    job = _generate(client, course_id, ai, TWO_CARDS)
 
     assert job["status"] == "done", job["error"]
     [request] = ai.bodies(LECTURE_CARDS_PATH)
@@ -244,11 +246,26 @@ def test_small_talk_and_placeholder_cards_are_dropped(client: TestClient, course
     ungrounded = [choice_card(3, "ציטוט מומצא"), choice_card(70, "נוסחת הנסיגה")]
 
     job = _generate(
-        client, course_id, _ai([*CARDS, placeholder, small_talk, *ungrounded]), CHOICE_ONLY
+        client, course_id, _ai([*CARDS, placeholder, small_talk, *ungrounded]), TWO_CARDS
     )
 
     assert job["status"] == "done", job["error"]
     assert job["result"]["cards_saved"] == len(CARDS) == len(_questions(engine))
+
+
+def test_repeated_cards_are_saved_once(client: TestClient, course_id: int) -> None:
+    """Cards asking the same thing, up to case and spacing, become one practice question."""
+    engine = engine_of(client)
+    add_transcript(engine, course_id, TRANSCRIPT)
+    quote = "זמן הריצה הוא O(nW)"
+    prompts = ("מה זמן הריצה של DP?", "מה  זמן הריצה של dp?", "מהו פסאודו פולינומי?")
+
+    job = _generate(
+        client, course_id, _ai([choice_card(3, quote, prompt=text) for text in prompts]), TWO_CARDS
+    )
+
+    assert job["status"] == "done", job["error"]
+    assert [q.prompt for q in _questions(engine)] == [prompts[0], prompts[2]]
 
 
 def test_nothing_grounded_fails_and_saves_nothing(client: TestClient, course_id: int) -> None:
@@ -256,7 +273,7 @@ def test_nothing_grounded_fails_and_saves_nothing(client: TestClient, course_id:
     engine = engine_of(client)
     add_transcript(engine, course_id, QUIET)
 
-    job = _generate(client, course_id, _ai([choice_card(0, "לא נאמר")]), CHOICE_ONLY)
+    job = _generate(client, course_id, _ai([choice_card(0, "לא נאמר")]), TWO_CARDS)
 
     error = "No practice card is valid and quotes its transcript segment word for word"
     assert (job["status"], job["error"]) == ("failed", error)
@@ -270,7 +287,7 @@ def test_ai_down_schedules_a_retry(client: TestClient, course_id: int) -> None:
     add_transcript(engine, course_id, TRANSCRIPT)
     down = b'{"type": "error", "detail": "down"}\n'
 
-    job = _generate(client, course_id, LectureAI([], [], [down]), CHOICE_ONLY)
+    job = _generate(client, course_id, LectureAI([], [], [down]), TWO_CARDS)
 
     assert job["status"] == "queued"
     assert job_events(engine, job["id"])[-1][1] == "retry_scheduled"

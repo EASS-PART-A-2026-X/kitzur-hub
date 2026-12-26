@@ -1,9 +1,14 @@
 """Data survives an app restart, and the seed runs exactly once."""
 
+from datetime import datetime
+
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.migrate import upgrade_database
+from app.queue.settings import utcnow
 from tests.conftest import COURSE
+from tests.migration_helpers import engine_for
 
 
 def test_data_survives_restart(db_url: str) -> None:
@@ -22,6 +27,34 @@ def test_seed_is_idempotent(db_url: str) -> None:
     assert [course["code"] for course in courses] == ["EASS", "ALG-101"]
     with TestClient(create_app(db_url)) as client:
         assert len(client.get(f"/courses/{courses[0]['id']}/tasks").json()) == 4
+
+
+def test_deleted_demo_courses_stay_deleted(db_url: str) -> None:
+    """The seed belongs to a new database: an emptied one is not filled again by a restart."""
+    with TestClient(create_app(db_url, start_workers=False)) as client:
+        for course in client.get("/courses").json():
+            assert client.delete(f"/courses/{course['id']}").status_code == 204
+    with TestClient(create_app(db_url, start_workers=False)) as client:
+        assert client.get("/courses").json() == []
+
+
+def test_seed_runs_after_a_crash_between_migration_and_seed(db_url: str) -> None:
+    """A first start that stopped after creating the tables still ends with the demo courses."""
+    with engine_for(db_url) as engine:
+        upgrade_database(engine)
+    with TestClient(create_app(db_url, start_workers=False)) as client:
+        assert len(client.get("/courses").json()) == 2
+
+
+def test_seeded_past_deadlines_are_done(db_url: str) -> None:
+    """No demo task starts out overdue."""
+    with TestClient(create_app(db_url, start_workers=False)) as client:
+        course = client.get("/courses").json()[0]
+        tasks = client.get(f"/courses/{course['id']}/tasks").json()
+    today = utcnow().date()
+    past = [task for task in tasks if datetime.fromisoformat(task["due_at"]).date() < today]
+    assert [task["status"] for task in past] == ["done", "done"]
+    assert {task["status"] for task in tasks if task not in past} == {"todo"}
 
 
 def test_seed_imports_demo_lectures(db_url: str) -> None:

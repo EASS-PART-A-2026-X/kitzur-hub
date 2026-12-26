@@ -17,16 +17,16 @@ from app.deps import (
     ItemIdQuery,
     Limit,
     Offset,
-    RequireAI,
     SessionDep,
     get_or_404,
 )
 from app.job_payloads import GeneralAnswerInput, JobPublic, job_public
+from app.job_submit import JOB_RESPONSES, SubmitJob
 from app.models.job import GeneralAnswerCreate, Job, JobEvent, JobEventPublic, JobKind, JobStatus
-from app.queue.enqueue import JobRequest, enqueue
+from app.queue.enqueue import JobRequest
 from app.queue.settings import FINISHED
-from app.queue.throttle import RateLimitBody
-from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
+from app.settings import SQLITE_INT_MAX
+from app.state import EngineDep
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -84,28 +84,14 @@ def list_jobs(
     "/general-answer",
     status_code=http_status.HTTP_202_ACCEPTED,
     response_model=JobPublic,
-    responses={
-        http_status.HTTP_429_TOO_MANY_REQUESTS: {"model": RateLimitBody},
-        http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
-    },
+    responses=JOB_RESPONSES,
 )
-def create_general_answer(
-    body: GeneralAnswerCreate,
-    require_ai: RequireAI,
-    engine: EngineDep,
-    queue_settings: QueueSettingsDep,
-    clock: ClockDep,
-    workers: WorkersDep,
-) -> JobPublic:
+def create_general_answer(body: GeneralAnswerCreate, submit_job: SubmitJob) -> JobPublic:
     """Enqueue a job that fetches a short general (non-lecture) answer.
 
     Args:
         body: The question.
-        require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
-        engine: The app's database engine.
-        queue_settings: The app's queue settings.
-        clock: The app's clock.
-        workers: The app's worker pool, woken after the enqueue.
+        submit_job: Checks the AI service, queues the job and wakes a worker.
 
     Returns:
         The queued job; follow it at ``/jobs/{id}/events``.
@@ -114,17 +100,8 @@ def create_general_answer(
         AIServiceUnavailable: The AI service is down (503).
         QueueFull: The queue is full (429).
     """
-    require_ai()
-
-    job = enqueue(
-        engine,
-        JobRequest(JobKind.GENERAL_ANSWER, GeneralAnswerInput(question=body.question)),
-        queue_settings,
-        clock,
-    )
-
-    workers.wake()
-    return job_public(job)
+    job_input = GeneralAnswerInput(question=body.question)
+    return job_public(submit_job(JobRequest(JobKind.GENERAL_ANSWER, job_input)))
 
 
 @router.get("/{job_id}", response_model=JobPublic)
@@ -231,7 +208,7 @@ async def event_stream(
 def follow_job(
     job_id: ItemId,
     engine: EngineDep,
-    last_event_id: Annotated[int, Header(ge=0)] = 0,
+    last_event_id: Annotated[int, Header(ge=0, le=SQLITE_INT_MAX)] = 0,
 ) -> EventStreamResponse:
     """Stream a job's progress as Server-Sent Events.
 

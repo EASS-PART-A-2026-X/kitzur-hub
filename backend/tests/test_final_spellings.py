@@ -9,6 +9,7 @@ from kitzur_contracts.final_keys import (
     NumberFinalKey,
     SequenceFinalKey,
 )
+from pydantic import ValidationError
 
 from app.final_answers import match_final
 from app.grading_errors import GradingError, GradingErrorCode
@@ -74,6 +75,22 @@ PATH = edges(("A", "B"), ("B", "C"))
         ("\u22122", number(-2)),
         ("n\u22121", exact("n-1")),
         ("n-1", exact("n\u22121")),
+        ("[A, B, C, D.]", LETTERS),
+        ("[A-B, B-C.]", PATH),
+        ("1.0, 0.50", sequence("1", "0.5")),
+        (".5 1", sequence("0.5", "1")),
+        ("+1, 0, -1.0", sequence("1", "0", "-1")),
+        ("1, 0", sequence("+1", "0.0")),
+        ("עפ״מ", exact('עפ"מ')),
+        ("עפ”מ, ג׳", sequence('עפ"מ', "ג'")),
+        ("שָׁלוֹם", exact("שלום")),
+        ("O(n²)", exact("O(n^2)")),
+        ("O(n^10)", exact("O(n¹⁰)")),
+        ("n², n", sequence("n^2", "n")),
+        ("X ≤ 5", exact("X <= 5")),
+        ("X >= 5", exact("X ≥ 5")),
+        ("O(n log n).", exact("O(n log n)")),
+        ("a.", exact("a.")),
     ],
 )
 def test_right_answers_in_any_spelling(text: str, key: FinalKey) -> None:
@@ -100,6 +117,14 @@ def test_right_answers_in_any_spelling(text: str, key: FinalKey) -> None:
         ("3 - 1 0", SIGNED),
         ("3-1-0", SIGNED),
         ("A -B, B -C", EDGE_ITEMS),
+        ("A. B. C. D.", LETTERS),
+        ("A.B, C, D", LETTERS),
+        ("AB, C, D", LETTERS),
+        ("ab, cd", LETTERS),
+        ("סדר: A, B, C, D", LETTERS),
+        ("0, 01, 2", sequence("0", "0", "1", "2")),
+        ("A≥B≥C≥D", LETTERS),
+        ("a:b - c", sequence("a:b", "c")),
     ],
 )
 def test_unclear_sequences_are_an_error_to_fix(text: str, key: SequenceFinalKey) -> None:
@@ -121,11 +146,53 @@ def test_unclear_sequences_are_an_error_to_fix(text: str, key: SequenceFinalKey)
         ("A-C, B-C", EDGE_ITEMS),
         ("3", sequence("2")),
         ("A→C, B→C", PATH),
+        ("A-B, B-D", PATH),
+        ("10, 2", sequence("1", "2", "3")),
+        ("0.3, 1", sequence("0", "1")),
+        ("01, 1", sequence("1", "01")),
+        ("1, 00", sequence("1", "0")),
+        ("O(n^3)", exact("O(n²)")),
+        ("X < 5", exact("X <= 5")),
+        ("a", exact("a.")),
     ],
 )
 def test_clear_wrong_answers_stay_wrong(text: str, key: FinalKey) -> None:
     """A readable answer that differs from the key is graded wrong, not refused."""
     assert not match_final("p", text, key)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[A-B], [B-C]",
+        "{A-B}, {B-C}",
+        "A<->B, B<->C",
+        "B<-A, C<-B",
+        "A-B, B-C)",
+        "A-B:5, B-C:3",
+        "A-B=5, B-C=3",
+        "1.A-B, 2.B-C",
+    ],
+)
+def test_signs_stuck_to_an_edge_are_an_error_to_fix(text: str) -> None:
+    """A bracket, arrow head, weight or number on an edge's end is a 422, not a wrong grade."""
+    with pytest.raises(GradingError) as raised:
+        match_final("p", text, PATH)
+    assert raised.value.problem.code == GradingErrorCode.EDGE_INVALID
+
+
+def test_a_sign_in_a_node_name_is_part_of_the_name() -> None:
+    """A key whose nodes hold a sign accepts that sign."""
+    key = edges(("v_1", "a:b"), ("a:b", "x²"))
+    assert match_final("p", "v_1-a:b, a:b-x²", key)
+    assert not match_final("p", "v_1-a:b, a:b-v_1", key)
+
+
+@pytest.mark.parametrize("dash", ["-", "\u2010", "\u2013", "\u2212", "\u05be"])
+def test_a_node_name_cannot_hold_a_dash_of_any_kind(dash: str) -> None:
+    """Every such sign is read as the dash between two ends, so the edge could not be typed."""
+    with pytest.raises(ValidationError, match="should match pattern"):
+        edges((f"תל{dash}אביב", "חיפה"))
 
 
 @pytest.mark.parametrize(

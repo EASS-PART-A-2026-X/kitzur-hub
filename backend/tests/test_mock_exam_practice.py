@@ -12,7 +12,7 @@ from sqlmodel import Session
 from app.mock_exams.practice import practice_copy
 from app.models.mock_exam import MockExamQuestion
 from app.question_build import QuestionInvalid
-from tests.test_search import add_lecture, engine_of
+from tests.app_helpers import add_lecture, engine_of
 
 SUB = {
     "id": "a1",
@@ -64,7 +64,7 @@ def test_container_grounding_links_the_lecture(client: TestClient, course_id: in
     lecture_id = add_lecture(engine_of(client), course_id, ["q"])
     question = _question(_container(lecture_id))
     with Session(engine_of(client)) as session:
-        body = practice_copy(session, course_id, question, None, question.parts[0])
+        body = practice_copy(session, course_id, question, [], question.parts[0])
     assert body.lecture_id == lecture_id
 
 
@@ -77,4 +77,4 @@ def test_too_many_shown_stimuli_is_a_clean_error(client: TestClient) -> None:
     part["sub_parts"] = [{**SUB, "stimulus_refs": refs[half:]}]
     question = _question(part, stimuli=count)
     with Session(engine_of(client)) as session, pytest.raises(QuestionInvalid, match="at most"):
-        practice_copy(session, 1, question, None, question.parts[0])
+        practice_copy(session, 1, question, [], question.parts[0])

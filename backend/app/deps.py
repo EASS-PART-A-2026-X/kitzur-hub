@@ -9,15 +9,14 @@ from sqlmodel import Session
 from app import messages
 from app.ai_client import AIFactoryDep
 from app.db import get_session
+from app.models.lecture import Lecture
+from app.settings import SQLITE_INT_MAX
 
 SessionDep = Annotated[Session, Depends(get_session)]
 # One page is enough for a course's lists; a hard cap keeps one request cheap.
 PAGE_SIZE_MAX = 100
 PAGE_SIZE_DEFAULT = 50
 Limit = Annotated[int, Query(ge=1, le=PAGE_SIZE_MAX)]
-# SQLite stores an integer in at most 8 bytes, and binding a larger Python int raises
-# OverflowError (a 500), so ids and offsets stop at the largest signed 64-bit integer.
-SQLITE_INT_MAX = 2**63 - 1
 Offset = Annotated[int, Query(ge=0, le=SQLITE_INT_MAX)]
 # A row id in a path: ids start at 1, so anything else is a 422 before the database is asked.
 ItemId = Annotated[int, Path(ge=1, le=SQLITE_INT_MAX)]
@@ -46,6 +45,29 @@ def get_or_404[T](session: Session, model: type[T], item_id: int) -> T:
             messages.NOT_FOUND.format(resource=model.__name__, item_id=item_id),
         )
     return item
+
+
+def lecture_in_course(session: Session, course_id: int, lecture_id: int) -> Lecture:
+    """Load a lecture a request names inside a course, or raise 404.
+
+    Args:
+        session: Open session.
+        course_id: The course the lecture must belong to.
+        lecture_id: The lecture the request names.
+
+    Returns:
+        The lecture.
+
+    Raises:
+        HTTPException: 404 when the lecture does not exist or belongs to another course.
+    """
+    lecture = session.get(Lecture, lecture_id)
+    if lecture is None or lecture.course_id != course_id:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            messages.LECTURE_NOT_IN_COURSE.format(lecture_id=lecture_id, course_id=course_id),
+        )
+    return lecture
 
 
 def get_ai_check(make_ai: AIFactoryDep) -> Callable[[], None]:

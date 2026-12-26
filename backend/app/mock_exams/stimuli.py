@@ -4,6 +4,8 @@ The stimulus is built from the same instance the solver runs on, so the table or
 page and the answer key can never disagree.
 """
 
+import re
+
 from kitzur_contracts.solver_inputs import (
     BfsSolverInput,
     DfsSolverInput,
@@ -29,6 +31,8 @@ from app import messages
 from app.solvers.validation import format_number
 
 CAPACITY_CAPTION = "W = {capacity}"
+# Splits a name into text and number runs; the numbers always land at the odd positions.
+NUMBER_RUNS = re.compile(r"(\d+)")
 
 type BuiltStimulus = TableStimulus | GraphStimulus | StringStimulus
 
@@ -62,7 +66,7 @@ def build_stimulus(stimulus_id: str, solver_input: SolverInput) -> BuiltStimulus
 
     Raises:
         ExamSolverError: The instance cannot be drawn (a self-loop, an edge to an unknown node,
-            or a neighbour list out of alphabetical order).
+            or neighbours or restart nodes out of natural order).
     """
     try:
         match solver_input:
@@ -155,21 +159,39 @@ def _threshold_graph(stimulus_id: str, bundle: MstThresholdSolverInput) -> Graph
     return _graph(stimulus_id, bundle.title, bundle.nodes, [*edges, variable])
 
 
+def natural_order(name: str) -> tuple[list[str | int], str]:
+    """Return a sort key for the order a student assumes: ``2`` before ``10``, ``a`` before ``B``.
+
+    Args:
+        name: A node name.
+
+    Returns:
+        The name's case-folded text runs and number values, then the name itself to settle ties.
+    """
+    runs = NUMBER_RUNS.split(name.casefold())
+    return [int(run) if index % 2 else run for index, run in enumerate(runs)], name
+
+
 def _adjacency_edges(stimulus_id: str, bundle: BfsSolverInput | DfsSolverInput) -> list[GraphEdge]:
     """List each edge of an adjacency graph once, in first-seen order.
 
     Developer note: an undirected graph lists every edge in both neighbour lists, so ``{u, v}``
     is drawn once; a directed one keeps ``u -> v`` and ``v -> u`` apart. BFS and DFS visit
-    neighbours in list order, which a drawing cannot show, so every list must be alphabetical:
-    the order a student assumes when reading the graph.
+    neighbours in list order, which a drawing cannot show, so every list must be in natural
+    order: the one a student assumes when reading the graph. The same holds for ``nodes`` when a
+    DFS restarts from them.
 
     Raises:
-        ExamSolverError: A neighbour list holds its own node or is not alphabetical.
+        ExamSolverError: A neighbour list holds its own node or is out of order, or a DFS that
+            visits every node lists its nodes out of order.
     """
+    restarts = isinstance(bundle, DfsSolverInput) and bundle.visit_all
+    if restarts and bundle.nodes != sorted(bundle.nodes, key=natural_order):
+        raise ExamSolverError(messages.STIMULUS_UNSORTED_NODES.format(bundle=stimulus_id))
     seen: set[tuple[str, str] | frozenset[str]] = set()
     edges: list[GraphEdge] = []
     for source, neighbors in bundle.adjacency.items():
-        if neighbors != sorted(neighbors):
+        if neighbors != sorted(neighbors, key=natural_order):
             raise ExamSolverError(
                 messages.STIMULUS_UNSORTED_NEIGHBORS.format(bundle=stimulus_id, node=source)
             )

@@ -7,6 +7,7 @@ from kitzur_contracts.lecture_analysis import RadarTopicHint
 from kitzur_contracts.limits import RADAR_TOPIC_HINTS_MAX, RADAR_TOPIC_QUOTES_MAX
 from sqlmodel import Session, col, select
 
+from app.match_key import match_key
 from app.models.lecture import Lecture
 from app.models.lecture_analysis import RadarHit
 from app.search.tokenize import bare_forms, tokenize
@@ -29,11 +30,6 @@ class RadarMoment:
     segment_index: int
     start_sec: float
     text: str
-
-
-def _topic_key(topic: str) -> str:
-    """Return the grouping key of a topic: lowercase with whitespace collapsed."""
-    return " ".join(topic.lower().split())
 
 
 def _stems(text: str) -> set[str]:
@@ -61,7 +57,7 @@ def course_radar_weights(session: Session, course_id: int) -> list[RadarTopicHin
     ).all()
     topics: dict[str, tuple[str, list[str]]] = {}
     for topic, quote in rows:
-        _, quotes = topics.setdefault(_topic_key(topic), (topic, []))
+        _, quotes = topics.setdefault(match_key(topic), (topic, []))
         quotes.append(quote)
     if not topics:
         return []

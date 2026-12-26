@@ -7,9 +7,11 @@ from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from app import messages
-from app.deps import ItemId, RequireAI, SessionDep, get_or_404
+from app.deps import ItemId, SessionDep, get_or_404
 from app.job_payloads import GenerateMockExamInput, JobPublic, job_public
-from app.mock_exams.practice import practice_copy
+from app.job_submit import JOB_RESPONSES, SubmitJob
+from app.mock_exams.practice import practice_copy, saved_copy
+from app.mock_exams.visibility import shared_stimuli
 from app.models.common import saved_id
 from app.models.course import Course
 from app.models.job import JobKind
@@ -22,10 +24,9 @@ from app.models.mock_exam_schemas import (
 )
 from app.models.question import QuestionPublic, to_public
 from app.question_build import build_question
-from app.queue.enqueue import JobRequest, enqueue
-from app.queue.throttle import RateLimitBody
+from app.queue.enqueue import JobRequest
 from app.routers.exam_templates import find_template
-from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
+from app.write_lock import begin_write
 
 router = APIRouter(tags=["mock exams"])
 
@@ -66,18 +67,13 @@ def read_exam(session: Session, exam_id: int) -> tuple[MockExam, MockExamPublic]
         http_status.HTTP_404_NOT_FOUND: {},
         http_status.HTTP_409_CONFLICT: {},
         http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
-        http_status.HTTP_429_TOO_MANY_REQUESTS: {"model": RateLimitBody},
-        http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
+        **JOB_RESPONSES,
     },
 )
 def generate_mock_exam(
     course_id: ItemId,
     session: SessionDep,
-    require_ai: RequireAI,
-    engine: EngineDep,
-    queue_settings: QueueSettingsDep,
-    clock: ClockDep,
-    workers: WorkersDep,
+    submit_job: SubmitJob,
     body: MockExamGenerate | None = None,
 ) -> JobPublic:
     """Enqueue a job that writes a mock exam from the course's confirmed template.
@@ -94,19 +90,14 @@ def generate_mock_exam(
         raise HTTPException(
             http_status.HTTP_422_UNPROCESSABLE_CONTENT, messages.MOCK_EXAM_NEEDS_TEMPLATE
         )
-    require_ai()
-    job = enqueue(
-        engine,
+    job = submit_job(
         JobRequest(
             JobKind.GENERATE_MOCK_EXAM,
             GenerateMockExamInput(title=None if body is None else body.title),
             course_id=course_id,
             one_per_course=True,
-        ),
-        queue_settings,
-        clock,
+        )
     )
-    workers.wake()
     return job_public(job)
 
 
@@ -200,10 +191,13 @@ def save_part_to_practice(
 ) -> QuestionPublic:
     """Copy one top-level part of a mock exam question into the course's practice questions.
 
+    Saving the same part again returns the practice question it already became.
+
     Raises:
         HTTPException: 404 unknown exam, a question of another exam, or an unknown part.
         QuestionInvalid: 422 when the part shows more stimuli than a practice question holds.
     """
+    begin_write(session.connection())
     exam = get_or_404(session, MockExam, exam_id)
     question = session.get(MockExamQuestion, question_id)
     if question is None or question.mock_exam_id != exam_id:
@@ -217,9 +211,15 @@ def save_part_to_practice(
             http_status.HTTP_404_NOT_FOUND,
             messages.MOCK_EXAM_UNKNOWN_PART.format(question_id=question_id, part_id=part_id),
         )
-    source = question.shared_stimulus_from_id
-    parent = None if source is None else session.get(MockExamQuestion, source)
-    copied = practice_copy(session, exam.course_id, question, parent, part)
+    by_id = {saved_id(q.id, "mock exam question"): q for q in exam_questions(session, exam_id)}
+    shared = shared_stimuli(question, by_id)
+    copied = practice_copy(session, exam.course_id, question, shared, part)
+    existing = saved_copy(session, exam.course_id, copied)
+    if existing is not None:
+        saved = to_public(existing, len(existing.attempts), [])
+        # Nothing to save: free the write lock now, not after the response is sent.
+        session.rollback()
+        return saved
     row = build_question(session, exam.course_id, copied)
     row.source = QuestionSource.MOCK_EXAM
     session.add(row)

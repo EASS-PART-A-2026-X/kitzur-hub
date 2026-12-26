@@ -12,7 +12,6 @@ from kitzur_contracts.limits import (
     TOPIC_MAX,
 )
 from kitzur_contracts.questions import (
-    AnswerType,
     ChoiceMode,
     PartPublic,
     PartSpec,
@@ -27,7 +26,7 @@ from sqlalchemy import Column
 from sqlmodel import AutoString, Field, Relationship, SQLModel
 
 from app.models.attempt import Attempt
-from app.models.common import STRICT, TypedJson
+from app.models.common import STRICT, RowId, TypedJson
 
 STIMULI = TypeAdapter(list[Stimulus])
 PARTS = TypeAdapter(list[PartSpec])
@@ -44,10 +43,10 @@ class QuestionBase(SQLModel):
     """
 
     prompt: str = Field(min_length=1, max_length=QUESTION_PROMPT_MAX)
-    lecture_id: int | None = None
+    lecture_id: RowId | None = None
     topic: str | None = Field(default=None, min_length=1, max_length=TOPIC_MAX)
     choose_k: int | None = Field(default=None, ge=1)
-    shared_stimulus_from_id: int | None = None
+    shared_stimulus_from_id: RowId | None = None
 
 
 class Question(QuestionBase, table=True):
@@ -110,8 +109,7 @@ class GeneratePracticeCreate(SQLModel):
 
     model_config = STRICT
 
-    lecture_id: int | None = Field(default=None, ge=1)
-    answer_types: list[AnswerType] = Field(min_length=1, max_length=len(AnswerType))
+    lecture_id: RowId | None = None
     count: int = Field(ge=1, le=PRACTICE_GENERATE_MAX)
 
 

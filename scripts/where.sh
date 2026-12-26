@@ -33,6 +33,8 @@ if (($# == 0)) || [[ "$1" == "-h" || "$1" == "--help" ]]; then
 fi
 
 cd "$ROOT"
+# awk cuts the list itself: "head" would close the pipe early, and pipefail would then end the
+# whole run before the next name.
 for name in "$@"; do
   hits="$(git grep -n -I -w -F -e "$name" -- . "${NOISE[@]}" | cut -c "1-$LINE_CHARS" || true)"
   total="$(printf '%s' "$hits" | grep -c . || true)"
@@ -43,7 +45,7 @@ for name in "$@"; do
   {
     printf '%s\n' "$hits" | grep -E "$defines" || true
     printf '%s\n' "$hits" | grep -vE "$defines" || true
-  } | awk '!seen[$0]++' | head -n "$MAX"
+  } | awk -v max="$MAX" '!seen[$0]++ && ++shown <= max'
   if ((total > MAX)); then
     printf '  ... %s more (WHERE_MAX=%s to see them)\n' "$((total - MAX))" "$total"
   fi

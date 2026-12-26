@@ -6,12 +6,17 @@ Usage (from backend/):
 
 Steps:
     1. Import IN with the app's own pipeline (whitelist, merge, speaker roles).
-    2. Redact every speaker name token and every extra name in --names-file from
-       the text itself, including Hebrew one-letter prefixes (לאורי, ואורי).
-    3. Redact e-mail addresses and Israeli phone numbers.
+    2. Redact e-mail addresses and Israeli phone numbers, then every speaker name and every
+       name in --names-file, from the title and the text, including attached Hebrew
+       prefixes (לאורי, ואורי, כשלאורי).
+    3. Stop without writing if a name or contact detail is still anywhere in the result.
     4. Write OUT in Kitzur's .transcript.md format, which the importer reads back.
 
-The names file is personal data: keep it under private/ (gitignored).
+A file this script wrote can be cleaned again: add the missed names to the names file and pass
+the same path as IN and OUT. Only the redacted words change, its blocks are not merged again.
+
+The names file is personal data: keep it under private/ (gitignored). One name per line; a full
+name also redacts each of its words. Lines starting with # are comments.
 """
 
 import argparse
@@ -22,45 +27,117 @@ from pathlib import Path
 from kitzur_contracts.speakers import SPEAKER_LABELS
 
 from app.importers import PARSERS, import_transcript
+from app.importers.common import NormalizedTranscript, RawTranscript
 from app.importers.parsing import clean
+from app.models.lecture import SourceFormat
+from app.text_normalize import DOUBLE_QUOTES, NIQQUD, SINGLE_QUOTES, normalize_marks
 
+TITLE_LINE = re.compile(r"^# .*$", re.MULTILINE)
 REDACTED = "[שם]"
-HEBREW_PREFIXES = "והבלמשכ"
+REDACTED_EMAIL = "[email]"
+REDACTED_PHONE = "[phone]"
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
-PHONE = re.compile(r"(?<!\d)0[2-9]\d?-?\d{7}(?!\d)")
+
+# Up to three separators, for "050 - 123"; never a line break, which could join two blocks.
+PHONE_GAP = r"(?:[-\u2010-\u2015\u05be./()]|[^\S\n]){0,3}"
+# The last seven digits, in the groups people write. Digits listed one by one ("0 3 5 1 ...",
+# common in an algorithms lecture) are not a phone number.
+PHONE_GROUPS = ((7,), (3, 4), (4, 3), (3, 2, 2), (2, 2, 3), (2, 3, 2))
+PHONE_BODY = "|".join(
+    PHONE_GAP.join(rf"\d{{{size}}}" for size in groups) for groups in PHONE_GROUPS
+)
+PHONE = re.compile(
+    rf"(?<!\d)(?:(?:\+|00)?972{PHONE_GAP}0?{PHONE_GAP}|0)[2-9]\d?{PHONE_GAP}(?:{PHONE_BODY})(?!\d)"
+)
+
+HEBREW_PREFIXES = "והבלמשכ"
+# Enough for stacks such as "וכשלאורי".
+MAX_PREFIXES = 4
+NAME_SEPARATORS = re.compile(r"[\s_()\[\]{},;:|]+")
+NAME_JOINERS = re.compile(r"[\s\-\u05be]+")
+NAME_EDGES = "\"'.-"
+# Words that show up in a speaker's name but name nobody: the role labels of an anonymized file,
+# this script's own placeholders, and "של" from device names ("האייפון של אורי").
+NOT_NAMES = frozenset(
+    {word for label in SPEAKER_LABELS.values() for word in (label, *label.split())}
+    | {placeholder.strip("[]") for placeholder in (REDACTED, REDACTED_EMAIL, REDACTED_PHONE)}
+    | {"סטודנט", "סטודנטית", "של"}
+)
 
 
-def speaker_names(filename: str, data: bytes) -> set[str]:
-    """Collect the name tokens of every speaker in the original file.
+def name_words(name: str) -> set[str]:
+    """Split a full name into everything that must be redacted for it.
 
     Args:
-        filename: Input file name (selects the parser).
-        data: Raw file bytes.
+        name: A speaker name, or one line of the names file.
 
     Returns:
-        Name tokens of two or more characters.
+        The full name and its words of two or more characters, without role words and numbers.
     """
-    raw = PARSERS[Path(filename).suffix.lower()][1](data.decode("utf-8-sig"))
-    return {
-        tok for seg in raw.segments if seg.name for tok in clean(seg.name).split() if len(tok) > 1
-    }
+    full = clean(normalize_marks(name))
+    words = {word.strip(NAME_EDGES) for word in NAME_SEPARATORS.split(full)}
+    found = {full} | {word for word in words if len(word) > 1}
+    return {name for name in found if name and name.lower() not in NOT_NAMES and not name.isdigit()}
+
+
+def read_names(path: Path) -> set[str]:
+    """Read the names file, one name per line, skipping blank lines and # comments."""
+    lines = (line.strip() for line in path.read_text(encoding="utf-8-sig").splitlines())
+    return {word for line in lines if not line.startswith("#") for word in name_words(line)}
+
+
+def _spellings(name: str) -> str:
+    """Build a regex for one name with any quote style, niqqud, and space or hyphen."""
+    quotes = {"'": f"(?:'|{SINGLE_QUOTES.pattern})", '"': f'(?:"|{DOUBLE_QUOTES.pattern})'}
+    return NAME_JOINERS.pattern.join(
+        "".join(f"{quotes.get(char, re.escape(char))}{NIQQUD.pattern}*" for char in part)
+        for part in NAME_JOINERS.split(name)
+    )
 
 
 def name_pattern(names: set[str]) -> re.Pattern[str]:
     """Build one regex matching any name as a whole word.
 
     Developer note: Hebrew attaches prepositions and conjunctions to the next
-    word (ל+אורי = לאורי), so an optional one-letter prefix is allowed before a
-    Hebrew name. Longest names go first so a "Dana K" style pair is not split.
+    word, and stacks them (כש+ל+אורי = כשלאורי), so a few prefix letters are allowed
+    before a name. Longest names go first so a "Dana K" style pair is not split.
 
     Args:
         names: Names to match.
 
     Returns:
-        A compiled, case-insensitive pattern.
+        A compiled, case-insensitive pattern; it matches nothing when there are no names.
     """
-    alternatives = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
-    return re.compile(rf"(?<!\w)[{HEBREW_PREFIXES}]?(?:{alternatives})(?!\w)", re.IGNORECASE)
+    if not names:
+        return re.compile(r"(?!)")
+    alternatives = "|".join(_spellings(n) for n in sorted(names, key=len, reverse=True))
+    prefixes = f"(?:[{HEBREW_PREFIXES}]{NIQQUD.pattern}*){{0,{MAX_PREFIXES}}}"
+    return re.compile(rf"(?<![^\W_]){prefixes}(?:{alternatives})(?![^\W_])", re.IGNORECASE)
+
+
+def redact(document: str, names: re.Pattern[str]) -> tuple[str, int, int]:
+    """Replace contact details and names with placeholders.
+
+    Developer note: contact details go first, because redacting a name inside an address
+    ("dana@example.com") would leave the rest of the address behind.
+
+    Args:
+        document: The whole output file, header included.
+        names: Pattern from ``name_pattern``.
+
+    Returns:
+        The redacted document, the number of names and the number of contact details.
+    """
+    document, emails = EMAIL.subn(REDACTED_EMAIL, document)
+    document, phones = PHONE.subn(REDACTED_PHONE, document)
+    document, hits = names.subn(REDACTED, document)
+    return document, hits, emails + phones
+
+
+def count_leaks(document: str, names: re.Pattern[str]) -> int:
+    """Count names and contact details left in a document, also ones wrapped over two lines."""
+    flat = clean(normalize_marks(document))
+    return sum(len(pattern.findall(flat)) for pattern in (names, EMAIL, PHONE))
 
 
 def to_hms(seconds: float) -> str:
@@ -76,6 +153,32 @@ def to_hms(seconds: float) -> str:
     return f"{total // 3600:02d}:{total % 3600 // 60:02d}:{total % 60:02d}"
 
 
+def render(transcript: NormalizedTranscript) -> str:
+    """Write a transcript in Kitzur's .transcript.md format, not redacted yet."""
+    header = [
+        f"# {transcript.title}",
+        "",
+        f"- **תאריך:** {transcript.held_on.isoformat() if transcript.held_on else '-'}",
+        f"- **אורך:** {to_hms(transcript.duration_sec)}",
+        "",
+        "---",
+        "",
+    ]
+    lines = [
+        f"**[{to_hms(seg.start_sec)}] {SPEAKER_LABELS[seg.speaker]}:** {seg.text}"
+        for seg in transcript.segments
+    ]
+    return "\n".join(header) + "\n\n".join(lines) + "\n"
+
+
+def is_own_output(source_format: SourceFormat, raw: RawTranscript) -> bool:
+    """Tell whether a file is already anonymized: Kitzur markdown whose speakers are all roles."""
+    labels = set(SPEAKER_LABELS.values())
+    return source_format is SourceFormat.KITZUR_MD and all(
+        clean(seg.name or "") in labels for seg in raw.segments
+    )
+
+
 def main() -> None:
     """Anonymize one transcript and report how much was redacted."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -86,45 +189,28 @@ def main() -> None:
     args = parser.parse_args()
 
     data = args.source.read_bytes()
-    extra = {
-        line.strip()
-        for line in args.names_file.read_text(encoding="utf-8").splitlines()
-        if line.strip() and not line.startswith("#")
-    }
-    names = speaker_names(args.source.name, data) | extra
+    text = data.decode("utf-8-sig")
+    source_format, parse = PARSERS[args.source.suffix.lower()]
+    raw = parse(text)
+    names = read_names(args.names_file)
+    names |= {word for seg in raw.segments for word in name_words(seg.name or "")}
+
+    if is_own_output(source_format, raw):
+        document = text
+    else:
+        document = render(import_transcript(args.source.name, data)[1])
+    if args.title:
+        document = TITLE_LINE.sub(lambda _: f"# {clean(args.title)}", document, count=1)
+
     pattern = name_pattern(names)
+    document, name_hits, contact_hits = redact(document, pattern)
+    if leaks := count_leaks(document, pattern):
+        sys.exit(f"names or contact details still present after redaction: {leaks}")
 
-    _, transcript = import_transcript(args.source.name, data)
-    counts = {"names": 0, "contacts": 0}
-    lines = []
-    for seg in transcript.segments:
-        text, hits = pattern.subn(REDACTED, seg.text)
-        counts["names"] += hits
-        text, hits = EMAIL.subn("[email]", text)
-        counts["contacts"] += hits
-        text, hits = PHONE.subn("[phone]", text)
-        counts["contacts"] += hits
-        lines.append(f"**[{to_hms(seg.start_sec)}] {SPEAKER_LABELS[seg.speaker]}:** {text}")
-
-    leaked = [
-        n for n in names if re.search(rf"(?<!\w){re.escape(n)}(?!\w)", "\n".join(lines), re.I)
-    ]
-    if leaked:
-        sys.exit(f"names still present after redaction: {len(leaked)}")
-
-    header = [
-        f"# {args.title or transcript.title or args.source.stem}",
-        "",
-        f"- **תאריך:** {transcript.held_on.isoformat() if transcript.held_on else '-'}",
-        f"- **אורך:** {to_hms(transcript.duration_sec)}",
-        "",
-        "---",
-        "",
-    ]
-    args.target.write_text("\n".join(header) + "\n\n".join(lines) + "\n", encoding="utf-8")
+    args.target.write_bytes(document.encode("utf-8"))
     print(
-        f"{args.target.name}: {len(lines)} segments, {counts['names']} names and "
-        f"{counts['contacts']} contact details redacted"
+        f"{args.target.name}: {len(raw.segments)} source blocks, {name_hits} names and "
+        f"{contact_hits} contact details redacted"
     )
 
 

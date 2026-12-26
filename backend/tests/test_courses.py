@@ -55,6 +55,15 @@ def test_patch_changes_only_sent_fields(client: TestClient, course_id: int) -> N
     assert (body["name"], body["code"], body["exam_date"]) == ("Advanced", COURSE["code"], None)
 
 
+def test_patch_returns_the_real_counts(client: TestClient, course_id: int) -> None:
+    """The PATCH response carries the same counts and deadline as a GET."""
+    task = {"title": "EX1", "due_at": "2099-01-01T23:59:00"}
+    client.post(f"/courses/{course_id}/tasks", json=task)
+    body = client.patch(f"/courses/{course_id}", json={"name": "Advanced"}).json()
+    assert (body["open_task_count"], body["next_due_at"]) == (1, task["due_at"])
+    assert body == client.get(f"/courses/{course_id}").json()
+
+
 def test_patch_rejects_null_and_typos(client: TestClient, course_id: int) -> None:
     """Null on a required field and misspelled fields are 422, not silent no-ops."""
     assert client.patch(f"/courses/{course_id}", json={"name": None}).status_code == 422

@@ -1,6 +1,7 @@
 """NDJSON event streams for the lecture analysis endpoints."""
 
 from collections.abc import AsyncIterator
+from dataclasses import replace
 
 from kitzur_contracts.lecture_stream import (
     LectureSummaryRequest,
@@ -26,6 +27,7 @@ from app.mode import PlannedAgent
 from app.offline_lecture import CARDS_REQUEST, RADAR_REQUEST, TASKS_REQUEST
 from app.offline_summary import OVERVIEW_REQUEST, SUMMARY_REQUEST
 from app.run_events import RetryLog, checked_run_events
+from app.settings import cards_max_tokens
 from app.streams import with_request
 from app.summary_prompts import overview_prompt, summary_prompt
 
@@ -104,8 +106,9 @@ async def practice_cards_events(body: PracticeCardsRequest) -> AsyncIterator[str
         NDJSON ``PracticeCardsStreamEvent`` lines.
     """
     log = RetryLog(LECTURE_ANALYSIS_RETRIES)
+    plan = replace(CARDS_PLAN, max_tokens=cards_max_tokens(body.count))
     run = checked_run_events(
-        PlannedAgent(cards_agent, CARDS_PLAN),
+        PlannedAgent(cards_agent, plan),
         cards_prompt(body),
         GroundingDeps(
             texts={s.segment_index: s.text for s in body.segments},

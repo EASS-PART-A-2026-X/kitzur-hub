@@ -3,7 +3,7 @@
 from fastapi.testclient import TestClient
 from httpx import Response
 
-from app.routers.lectures import MAX_UPLOAD_BYTES
+from app.uploads import MAX_UPLOAD_BYTES
 from tests.pdf_factory import make_pdf
 
 PDF = make_pdf([["Week 1: HTTP", "Week 2: Persistence"]])

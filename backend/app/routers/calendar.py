@@ -3,6 +3,7 @@
 from datetime import datetime, time
 
 from fastapi import APIRouter
+from fastapi import status as http_status
 from sqlmodel import Session, col, select
 
 from app.deps import ItemIdQuery, SessionDep, get_or_404
@@ -66,7 +67,11 @@ def _sort_key(item: CalendarItem) -> tuple[datetime, str]:
     return (item.due_at or datetime.combine(item.date, time.min), item.id)
 
 
-@router.get("/calendar", response_model=list[CalendarItem], responses={404: {}})
+@router.get(
+    "/calendar",
+    response_model=list[CalendarItem],
+    responses={http_status.HTTP_404_NOT_FOUND: {}},
+)
 def list_calendar(session: SessionDep, course_id: ItemIdQuery = None) -> list[CalendarItem]:
     """List dated tasks and exam dates, earliest first.
 

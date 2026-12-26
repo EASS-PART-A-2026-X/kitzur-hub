@@ -48,6 +48,14 @@ def test_where_skips_recordings_and_cuts_long_lines() -> None:
     assert max(len(line) for line in output.splitlines()) <= LINE_CHARS
 
 
+def test_where_goes_on_after_a_name_with_too_many_hits() -> None:
+    """Cutting a long hit list is not an error, so the next name is still searched."""
+    result = where(RECORDED_NAME, KNOWN_CLASS)
+    assert result.returncode == 0
+    assert "more (WHERE_MAX=" in result.stdout
+    assert f"== {KNOWN_CLASS}:" in result.stdout
+
+
 def test_where_reports_no_hits_and_usage() -> None:
     """An unknown name prints a zero count; no argument prints usage and exits 2."""
     result = where(MISSING_NAME)

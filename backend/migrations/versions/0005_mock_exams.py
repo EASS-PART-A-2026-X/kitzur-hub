@@ -26,7 +26,6 @@ depends_on: str | Sequence[str] | None = None
 # Frozen copies: migrations never import app code, so later app edits cannot change them.
 # Before 0005 ``job.kind`` stored the enum name; from 0005 it stores the value (the lowercase name).
 OLD_JOB_KINDS = ("GENERAL_ANSWER", "ASK_LECTURE", "EXTRACT_TEMPLATE")
-GENERATE_MOCK_EXAM = "generate_mock_exam"
 JOB_KIND_LENGTH = 40
 ATTEMPT_STATUSES = ("IN_PROGRESS", "SUBMITTED")
 TITLE_MAX = 120
@@ -154,11 +153,13 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Drop mock exam jobs and the mock exam tables, and store ``job.kind`` as names again."""
-    op.get_bind().execute(
-        sa.text("DELETE FROM job WHERE kind = :kind"), {"kind": GENERATE_MOCK_EXAM}
-    )
+    """Drop jobs of kinds 0004 does not know and the exam tables; store ``job.kind`` as names."""
     op.execute("UPDATE job SET kind = upper(kind)")
+    op.get_bind().execute(
+        sa.text("DELETE FROM job WHERE kind NOT IN :kinds").bindparams(
+            sa.bindparam("kinds", OLD_JOB_KINDS, expanding=True)
+        )
+    )
     _job_kind_type(_text_kind(), _enum_kind())
     op.drop_index(ATTEMPT_EXAM_INDEX, table_name=ATTEMPT_TABLE)
     op.drop_table(ATTEMPT_TABLE)

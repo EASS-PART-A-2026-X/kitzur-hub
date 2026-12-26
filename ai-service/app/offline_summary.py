@@ -69,7 +69,8 @@ def _section(number: int, group: list[TranscriptSegmentInput]) -> SummarySection
 
     Returns:
         A section opening at the group's first segment: the first section has an example, and
-        a group of two or more segments has a flow.
+        a group of two or more segments has a flow. The title carries the first segment's
+        number, which stays unique across the lecture's chunks.
     """
     first = group[0]
     lines = [segment_quote(s) for s in group]
@@ -86,7 +87,7 @@ def _section(number: int, group: list[TranscriptSegmentInput]) -> SummarySection
         ]
         flow = SummaryFlow(label=summary_prompts.OFFLINE_FLOW_LABEL, steps=steps)
     return SummarySectionDraft(
-        title=summary_prompts.OFFLINE_SECTION_TITLE.format(number=number),
+        title=summary_prompts.OFFLINE_SECTION_TITLE.format(number=first.segment_index + 1),
         what=lines[0][:SUMMARY_WHAT_MAX],
         why=summary_prompts.OFFLINE_WHY.format(timestamp=first.timestamp),
         how=lines[:OFFLINE_HOW_LINES][:SUMMARY_HOW_MAX],

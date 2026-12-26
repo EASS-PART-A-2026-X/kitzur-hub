@@ -5,10 +5,12 @@ from dataclasses import dataclass
 
 from kitzur_contracts.ai_stream import CitationOutput, LectureAnswerOutput
 from kitzur_contracts.limits import MAX_CITATIONS
+from kitzur_contracts.messages import LIST_SEPARATOR
 from kitzur_contracts.quotes import clip_quote, grounded_quote
-from pydantic_ai import Agent, ModelRetry, RunContext
+from pydantic_ai import Agent, RunContext
 
 from app import prompts
+from app.agents.retry import rejected
 from app.mode import ModelPlan
 from app.offline import offline_lecture_args
 from app.settings import LECTURE_MAX_TOKENS
@@ -43,18 +45,29 @@ lecture_agent = Agent(
 )
 
 
-def _retry(ctx: RunContext[LectureAgentDeps], reason: str) -> ModelRetry:
-    """Report a rejected answer and build the exception that asks the model to try again.
+def _citation_issue(citations: list[CitationOutput], texts: dict[str, str]) -> str | None:
+    """Return why some citations are not grounded (unknown refs first), or None."""
+    unknown = {c.segment_ref for c in citations} - texts.keys()
+    if unknown:
+        return prompts.RETRY_UNKNOWN_REF.format(
+            unknown=LIST_SEPARATOR.join(sorted(unknown)),
+            allowed=LIST_SEPARATOR.join(sorted(texts)),
+        )
+    invented = {c.segment_ref for c in citations if not _is_grounded(c, texts)}
+    if invented:
+        return prompts.RETRY_NOT_VERBATIM.format(refs=LIST_SEPARATOR.join(sorted(invented)))
+    return None
 
-    Args:
-        ctx: The run context of the output validator.
-        reason: Why the output was rejected; also sent to the model.
 
-    Returns:
-        The ``ModelRetry`` for the caller to raise.
+def _is_grounded(citation: CitationOutput, texts: dict[str, str]) -> bool:
+    """Tell whether a citation quotes a provided excerpt word for word.
+
+    Developer note: the same check as the backend's guard. A quote that normalizes to nothing
+    (such as "...") is a substring of every excerpt, so a plain "in" test would wave it through
+    here and the backend would drop it as a citation the model never got to retry.
     """
-    ctx.deps.on_retry(reason)
-    return ModelRetry(reason)
+    text = texts.get(citation.segment_ref)
+    return text is not None and grounded_quote(citation.quote, text) is not None
 
 
 @lecture_agent.output_validator
@@ -62,6 +75,8 @@ def check_grounding(
     ctx: RunContext[LectureAgentDeps], output: LectureAnswerOutput
 ) -> LectureAnswerOutput:
     """Check the answer shape and that every citation points at a provided excerpt.
+
+    Citations still ungrounded on the last attempt are dropped, as long as one good one is left.
 
     Args:
         ctx: The run context, holding the allowed segment refs.
@@ -71,40 +86,25 @@ def check_grounding(
         The normalized output.
 
     Raises:
-        ModelRetry: The output is missing required parts, cites an unknown segment, or
-            quotes words that are not in the cited excerpt.
+        ModelRetry: The output is missing required parts, or a citation is ungrounded and the
+            model has a retry left or no grounded citation.
     """
     if not output.supported:
         if not (output.general_answer or "").strip():
-            raise _retry(ctx, prompts.RETRY_NO_GENERAL_ANSWER)
+            raise rejected(ctx.deps.on_retry, prompts.RETRY_NO_GENERAL_ANSWER)
         return output.model_copy(update={"answer": None, "citations": []})
 
     if not (output.answer or "").strip():
-        raise _retry(ctx, prompts.RETRY_NO_ANSWER)
+        raise rejected(ctx.deps.on_retry, prompts.RETRY_NO_ANSWER)
     if not output.citations:
-        raise _retry(ctx, prompts.RETRY_NO_CITATIONS)
+        raise rejected(ctx.deps.on_retry, prompts.RETRY_NO_CITATIONS)
     texts = ctx.deps.texts
-    unknown = sorted({c.segment_ref for c in output.citations} - texts.keys())
-    if unknown:
-        allowed = ", ".join(sorted(texts))
-        raise _retry(
-            ctx, prompts.RETRY_UNKNOWN_REF.format(unknown=", ".join(unknown), allowed=allowed)
-        )
-    # The same check as the backend's guard: a quote that normalizes to nothing (such as "...")
-    # is a substring of every excerpt, so a plain "in" test would wave it through here and the
-    # backend would then drop it as an invalid citation that the model never got to retry.
-    invented = sorted(
-        {
-            c.segment_ref
-            for c in output.citations
-            if grounded_quote(c.quote, texts[c.segment_ref]) is None
-        }
-    )
-    if invented:
-        refs = ", ".join(invented)
-        raise _retry(ctx, prompts.RETRY_NOT_VERBATIM.format(refs=refs))
+    grounded = [c for c in output.citations if _is_grounded(c, texts)]
+    issue = _citation_issue(output.citations, texts)
+    if issue is not None and not (ctx.last_attempt and grounded):
+        raise rejected(ctx.deps.on_retry, issue)
     unique: dict[str, CitationOutput] = {}
-    for citation in output.citations:
+    for citation in grounded:
         quote = clip_quote(" ".join(citation.quote.split()))
         unique.setdefault(citation.segment_ref, citation.model_copy(update={"quote": quote}))
     citations = list(unique.values())[:MAX_CITATIONS]

@@ -1,19 +1,19 @@
 """POST /answer/general: the NDJSON contract, run with fake models."""
 
 import json
-from typing import NoReturn
 
 import pytest
 from fastapi.testclient import TestClient
 from kitzur_contracts.ai_stream import StreamEvent
 from kitzur_contracts.limits import QUESTION_MAX
 from pydantic import TypeAdapter
-from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
 
 from app import messages
 from app.agents.general import general_agent
 from app.prompts import OFFLINE_GENERAL_ANSWER
+from tests.helpers import failing_model
 
 EVENTS = TypeAdapter(StreamEvent)
 ANSWER = "רקורסיה היא פונקציה שקוראת לעצמה."
@@ -66,12 +66,7 @@ def test_offline_answer_is_the_demo_text(client: TestClient) -> None:
 
 def test_model_failure_is_a_final_error_event(client: TestClient) -> None:
     """A model that fails mid-run ends the stream with an error, never a result."""
-
-    def broken(_messages: list, _info: AgentInfo) -> NoReturn:
-        """Fail the way a provider outage would."""
-        raise RuntimeError("provider down")
-
-    with general_agent.override(model=FunctionModel(broken)):
+    with general_agent.override(model=failing_model(RuntimeError("provider down"))):
         stream = events(client, "שאלה")
 
     assert stream[0]["type"] == "started"

@@ -101,7 +101,9 @@ class RadarCase(BaseModel):
         lecture: A course lecture's file name, or a repository-relative path of an extra
             transcript seeded only for this case.
         expected_hit_segments: Segment indices of the planted exam hints.
-        decoy_segments: Segment indices with exam-like words that are not exam hints.
+        decoy_segments: Segment indices with exam-like words that are not exam hints. A note for
+            dataset authors, checked by the dataset tests only: a hit on one already lowers
+            precision, like any hit away from a planted hint.
     """
 
     model_config = FORBID
@@ -189,10 +191,30 @@ class SuiteSummary:
 
 
 @dataclass(frozen=True)
+class ReplayedRecording:
+    """How well one recording still fits the pipeline.
+
+    Attributes:
+        recording: ``<suite>/<case_id>``, or ``embeddings/<course>``.
+        calls: How many calls it answered.
+        drifted: How many of them sent another request body than the recorded one, so the
+            replayed reply answers an older question.
+    """
+
+    recording: str
+    calls: int
+    drifted: int
+
+
+@dataclass(frozen=True)
 class RunReport:
-    """The whole run: how it ran, every suite's summary and whether all of them passed."""
+    """The whole run: how it ran, every suite's summary and whether all of them passed.
+
+    ``replayed`` has every recording used offline, in run order; it is empty in live mode.
+    """
 
     mode: RunMode
     model: str | None
     suites: list[SuiteSummary]
     passed: bool
+    replayed: list[ReplayedRecording]

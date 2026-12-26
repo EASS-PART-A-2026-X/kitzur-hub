@@ -15,7 +15,9 @@ from app import messages
 from app.importers.common import RawSegment, RawTranscript, TranscriptError
 from app.importers.parsing import hms_to_sec, parse_loose_date
 
-BLOCK = re.compile(r"^\*\*\[(?P<ts>[\d:.]+)\]\s*(?P<name>[^*]*?):\*\*\s*(?P<text>.*)$")
+# The name keeps its leading spaces (normalize trims it): a separate \s* here would backtrack
+# quadratically on a long run of spaces.
+BLOCK = re.compile(r"^\*\*\[(?P<ts>[\d:.]+)\](?P<name>[^*]*?):\*\*\s*(?P<text>.*)$")
 TITLE = re.compile(r"^#\s+(.+)$")
 DATE = re.compile(r"^-\s*\*\*תאריך:\*\*\s*(.+)$")
 LENGTH = re.compile(r"^-\s*\*\*אורך:\*\*\s*([\d:]+)\s*$")
@@ -43,8 +45,6 @@ def parse(text: str) -> RawTranscript:
     title = held_on = duration = None
     segments: list[RawSegment] = []
 
-    # Extract the segments from the lines, and create a RawTranscript object with the segments,
-    # title, held_on, and duration.
     for line in text.splitlines():
         line = line.strip()
         if block := BLOCK.match(line):
@@ -61,7 +61,6 @@ def parse(text: str) -> RawTranscript:
         elif not segments and (match := LENGTH.match(line)):
             duration = hms_to_sec(match[1])
 
-    # If no segments are found, raise an error.
     if not segments:
         raise TranscriptError(messages.KITZUR_NO_BLOCKS)
 

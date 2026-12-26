@@ -10,7 +10,7 @@ from app.db import make_engine
 from app.deps import RequireAI
 from app.errors import register_error_handlers
 from app.migrate import upgrade_database
-from app.models.health import HealthStatus, ServiceHealth
+from app.models.health import AIServiceHealth, HealthStatus, ServiceHealth
 from app.models.job import JobsHealth
 from app.queue.settings import Clock, QueueSettings, utcnow
 from app.queue.stats import stats as queue_stats
@@ -54,7 +54,7 @@ def create_app(
 
     Args:
         url: Database URL. Defaults to ``DATABASE_URL`` from the environment.
-        seed_demo: Insert demo data into an empty database on startup.
+        seed_demo: Insert demo data into a database this startup created.
         start_workers: Start background worker threads during lifespan startup.
         queue_settings: Optional queue configuration; defaults to ``QueueSettings()``.
         clock: Aware-UTC clock used by the queue, worker pool, and stats endpoints.
@@ -117,21 +117,21 @@ def create_app(
             started_at=services.started_at,
         )
 
-    @app.get("/health/ai", tags=["health"])
-    def health_ai(require_ai: RequireAI) -> dict[str, str]:
+    @app.get("/health/ai", tags=["health"], response_model=AIServiceHealth)
+    def health_ai(require_ai: RequireAI) -> AIServiceHealth:
         """Report whether the AI service answers, without touching the database.
 
         Args:
             require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
 
         Returns:
-            ``{"status": "ok"}`` when the AI service is up.
+            The ``ok`` status when the AI service is up.
 
         Raises:
             AIServiceUnavailable: The AI service is down or slow (503).
         """
         require_ai()
-        return {"status": "ok"}
+        return AIServiceHealth(status=HealthStatus.OK)
 
     @app.get("/health/jobs", tags=["health"], response_model=JobsHealth)
     def health_jobs(services: AppStateDep) -> JobsHealth:

@@ -3,11 +3,10 @@
 import pytest
 from kitzur_contracts.enums import AnswerMode
 from sqlalchemy import Engine
-from sqlmodel import Session, col, select
 
 from app.events import AIRequestSent, AnswerSaved, CharsReceived
 from app.job_payloads import GeneralAnswerInput, GeneralAnswerResult
-from app.models.job import JobEvent, JobKind
+from app.models.job import JobKind
 from app.pipelines.catalog import PIPELINES
 from app.pipelines.general_answer import general_answer
 from app.pipelines.registry import Context, JobError, PipelineResult
@@ -16,15 +15,7 @@ from app.queue.settings import QueueSettings
 from app.queue.transitions import complete
 from tests.conftest import FakeClock
 from tests.fake_ai import FAILED_RUN, GOOD, fake, ndjson, refused, streaming
-
-
-def _events(engine: Engine, job_id: int) -> list[tuple[int, str, dict]]:
-    """Return stored (seq, type, data) tuples for a job."""
-    with Session(engine) as session:
-        rows = session.exec(
-            select(JobEvent).where(JobEvent.job_id == job_id).order_by(col(JobEvent.seq))
-        ).all()
-        return [(row.seq, row.type, row.data) for row in rows]
+from tests.queue_helpers import job_events
 
 
 def test_general_answer_emits_the_3_3_sequence(engine: Engine) -> None:
@@ -58,7 +49,7 @@ def test_general_answer_emits_the_3_3_sequence(engine: Engine) -> None:
         result=GeneralAnswerResult(answer="תשובה כללית"),
         final=AnswerSaved(chars=len("תשובה כללית")),
     )
-    assert _events(engine, lease.job_id) == [
+    assert job_events(engine, lease.job_id) == [
         (1, "queued", {"position": 1}),
         (2, "attempt_started", {"attempt": 1}),
         (3, "ai_request_sent", {"model": "test", "mode": "general"}),
@@ -67,7 +58,7 @@ def test_general_answer_emits_the_3_3_sequence(engine: Engine) -> None:
     ]
 
     complete(engine, lease, res, clock)
-    assert _events(engine, lease.job_id)[-1] == (
+    assert job_events(engine, lease.job_id)[-1] == (
         6,
         "answer_saved",
         {"chars": len("תשובה כללית")},
@@ -125,8 +116,23 @@ def test_unavailable_is_retryable(engine: Engine) -> None:
     assert exc_info2.value.retryable is True
 
 
-def test_bad_output_is_not_retryable(engine: Engine) -> None:
-    """A contract violation raises a non-retryable JobError."""
+@pytest.mark.parametrize(
+    ("stream", "error"),
+    [
+        pytest.param(
+            ndjson({"type": "started", "model": "m"}),
+            "AI service returned invalid output",
+            id="no-result",
+        ),
+        pytest.param(
+            ndjson({"type": "result", "answer": "  "}),
+            "General fallback returned no text",
+            id="blank-answer",
+        ),
+    ],
+)
+def test_bad_output_is_not_retryable(engine: Engine, stream: bytes, error: str) -> None:
+    """A contract violation or a blank answer raises a non-retryable JobError."""
     clock = FakeClock()
     settings = QueueSettings()
     enqueue(
@@ -141,7 +147,7 @@ def test_bad_output_is_not_retryable(engine: Engine) -> None:
     ctx = Context(
         engine=engine,
         lease=lease,
-        make_ai=lambda: streaming(ndjson({"type": "started", "model": "m"})),
+        make_ai=lambda: streaming(stream),
         settings=settings,
         clock=clock,
         timeout_seconds=120,
@@ -150,7 +156,7 @@ def test_bad_output_is_not_retryable(engine: Engine) -> None:
         general_answer(ctx)
 
     assert exc_info.value.reason == "ai_bad_output"
-    assert exc_info.value.error == "AI service returned invalid output"
+    assert exc_info.value.error == error
     assert exc_info.value.retryable is False
 
 
@@ -188,7 +194,7 @@ def test_timeout_raises_non_retryable_job_error(engine: Engine) -> None:
     assert exc_info.value.reason == "timeout"
     assert exc_info.value.error == "Job timed out"
     assert exc_info.value.retryable is False
-    assert [ev[1] for ev in _events(engine, lease.job_id)] == [
+    assert [ev[1] for ev in job_events(engine, lease.job_id)] == [
         "queued",
         "attempt_started",
         "ai_request_sent",

@@ -6,8 +6,9 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 
 from app import messages
-from app.deps import ItemId, RequireAI, SessionDep, get_or_404
+from app.deps import ItemId, SessionDep, get_or_404
 from app.job_payloads import ExtractTemplateInput, JobPublic, job_public
+from app.job_submit import JOB_RESPONSES, SubmitJob
 from app.models.course import Course
 from app.models.exam_template import (
     ExamTemplate,
@@ -18,9 +19,8 @@ from app.models.exam_template import (
 )
 from app.models.job import JobKind
 from app.models.material import Material, MaterialKind
-from app.queue.enqueue import JobRequest, enqueue
-from app.queue.throttle import RateLimitBody
-from app.state import ClockDep, EngineDep, QueueSettingsDep, WorkersDep
+from app.queue.enqueue import JobRequest
+from app.state import ClockDep
 
 router = APIRouter(prefix="/courses/{course_id}/exam-template", tags=["exam templates"])
 
@@ -123,29 +123,20 @@ def confirm_template(course_id: ItemId, session: SessionDep, clock: ClockDep) ->
         http_status.HTTP_404_NOT_FOUND: {},
         http_status.HTTP_409_CONFLICT: {},
         http_status.HTTP_422_UNPROCESSABLE_CONTENT: {},
-        http_status.HTTP_429_TOO_MANY_REQUESTS: {"model": RateLimitBody},
-        http_status.HTTP_503_SERVICE_UNAVAILABLE: {},
+        **JOB_RESPONSES,
     },
 )
 def extract_template(
     course_id: ItemId,
     session: SessionDep,
-    require_ai: RequireAI,
-    engine: EngineDep,
-    queue_settings: QueueSettingsDep,
-    clock: ClockDep,
-    workers: WorkersDep,
+    submit_job: SubmitJob,
 ) -> JobPublic:
     """Enqueue a job that extracts the template from the course's past exams.
 
     Args:
         course_id: Course to extract for.
         session: Open session.
-        require_ai: Raises ``AIServiceUnavailable`` (503) when the AI service is down.
-        engine: The app's database engine.
-        queue_settings: The app's queue settings.
-        clock: The app's clock.
-        workers: The app's worker pool, woken after the enqueue.
+        submit_job: Checks the AI service, queues the job and wakes a worker.
 
     Returns:
         The queued job; follow it at ``/jobs/{id}/events``.
@@ -161,19 +152,14 @@ def extract_template(
         raise HTTPException(
             http_status.HTTP_422_UNPROCESSABLE_CONTENT, messages.TEMPLATE_NEEDS_PAST_EXAM
         )
-    require_ai()
-    job = enqueue(
-        engine,
+    job = submit_job(
         JobRequest(
             JobKind.EXTRACT_TEMPLATE,
             ExtractTemplateInput(),
             course_id=course_id,
             one_per_course=True,
-        ),
-        queue_settings,
-        clock,
+        )
     )
-    workers.wake()
     return job_public(job)
 
 

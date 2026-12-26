@@ -22,6 +22,7 @@ from app.queue.errors import LeaseLost
 from app.queue.recovery import sweep_expired
 from app.queue.settings import QueueSettings
 from app.queue.transitions import complete
+from tests.app_helpers import engine_of
 from tests.conftest import FakeClock
 from tests.fake_ai import fake
 from tests.lecture_analysis_helpers import (
@@ -46,13 +47,9 @@ from tests.lecture_analysis_helpers import (
     tasks,
 )
 from tests.queue_helpers import job_events
-from tests.test_search import engine_of
 
 LEASE_SECONDS = 60
 TIMEOUT_SECONDS = 600
-# Two 1900-character segments fill most of one summary chunk's 18,000-character budget.
-LONG_TEXT_CHARS = 1900
-LONG_SEGMENTS = 20
 
 
 def _summary_row(engine: Engine, lecture_id: int) -> LectureSummary | None:
@@ -89,13 +86,12 @@ def test_full_analysis_saves_grounded_rows_with_exact_events(
         "lecture_id": lecture_id,
         "sections": 2,
         "radar_hits": 2,
-        "cards_saved": 0,
         "tasks_saved": 0,
     }
     assert job["result"] == counts
     events = [(kind, data) for _, kind, data in job_events(engine, job["id"])]
     assert events[:2] == [("queued", {"position": 1}), ("attempt_started", {"attempt": 1})]
-    assert events[-1] == ("lecture_analyzed", counts)
+    assert events[-1] == ("lecture_analyzed", {**counts, "cards_saved": 0})
     middle = events[2:-1]
     # Radar, summary and tasks run at once, so only each step's own order is fixed.
     assert ("radar_scanned", {"segments": 5, "candidates": 1, "candidate_marks": [0.2]}) in middle
@@ -171,7 +167,6 @@ def test_ungrounded_items_are_dropped(client: TestClient, course_id: int) -> Non
         "lecture_id": lecture_id,
         "sections": 3,
         "radar_hits": 2,
-        "cards_saved": 0,
         "tasks_saved": 0,
     }
     assert [h.segment_index for h in _hits(engine)] == [1, 2]
@@ -211,7 +206,6 @@ def test_rerun_keeps_every_question(client: TestClient, course_id: int) -> None:
     job = analyze(client, lecture_id, rerun)
 
     assert job["status"] == "done", job["error"]
-    assert job["result"]["cards_saved"] == 0
     saved = _summary_row(engine, lecture_id)
     assert saved is not None and saved.overview == "חדש"
     assert [h.segment_index for h in _hits(engine)] == [3]

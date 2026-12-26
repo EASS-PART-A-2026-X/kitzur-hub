@@ -9,14 +9,13 @@ from kitzur_contracts.lecture_stream import (
     LectureTasksResult,
     TranscriptSegmentInput,
 )
-from kitzur_contracts.limits import LECTURE_CHUNK_SEGMENTS_MAX
 
 from app.ai_client import AIClient
 from app.events import TasksExtracted
 from app.models.lecture import Segment
 from app.pipelines.ai_stream import relay_with_outage_retries
 from app.pipelines.lecture_analysis.grounding import grounded_tasks
-from app.pipelines.lecture_analysis.segments import AI_TEXT_BUDGET, segment_input, text_size
+from app.pipelines.lecture_analysis.segments import fill_budget, spread_order
 from app.pipelines.lecture_analysis.sources import LectureSnapshot
 from app.pipelines.registry import Context
 
@@ -43,6 +42,9 @@ TASK_CUE_PATTERN = re.compile(
 def scan_task_candidates(segments: list[Segment]) -> list[TranscriptSegmentInput]:
     """Collect segments that mention a task or submission cue, with +-1 neighbour context.
 
+    Developer note: a lecture with too many cues loses some from all over it, not every one near
+    its end, where homework is usually given.
+
     Args:
         segments: Full transcript of one lecture.
 
@@ -51,28 +53,14 @@ def scan_task_candidates(segments: list[Segment]) -> list[TranscriptSegmentInput
         task cue appears in the transcript.
     """
     matched = [i for i, seg in enumerate(segments) if TASK_CUE_PATTERN.search(seg.text)]
-    if not matched:
-        return []
     last = len(segments) - 1
-    indices = sorted(
-        {
-            neighbour
-            for idx in matched
-            for neighbour in range(idx - TASK_CONTEXT_RADIUS, idx + TASK_CONTEXT_RADIUS + 1)
-            if 0 <= neighbour <= last
-        }
-    )
-    chosen: list[TranscriptSegmentInput] = []
-    size = 0
-    for index in indices:
-        if len(chosen) >= LECTURE_CHUNK_SEGMENTS_MAX:
-            break
-        item = segment_input(index, segments[index])
-        if size + text_size(item) > AI_TEXT_BUDGET:
-            break
-        chosen.append(item)
-        size += text_size(item)
-    return chosen
+    near = [
+        neighbour
+        for index in spread_order(matched)
+        for neighbour in range(index - TASK_CONTEXT_RADIUS, index + TASK_CONTEXT_RADIUS + 1)
+        if 0 <= neighbour <= last
+    ]
+    return fill_budget(segments, near)
 
 
 def extract_tasks(ctx: Context, ai: AIClient, lecture: LectureSnapshot) -> list[LectureTaskDraft]:

@@ -1,4 +1,4 @@
-"""Every failure message the AI service streams, defined once. Sentence case, no trailing period."""
+"""Every failure message the AI service streams or logs, once. Sentence case, no trailing period."""
 
 RUN_FAILED = "Model run failed"
 OUTPUT_VALIDATION_FAILED = "Model output validation failed"
@@ -8,3 +8,4 @@ NO_REQUEST = "Offline model called outside a request"
 OPENROUTER_UNREACHABLE = "OpenRouter unreachable or failing"
 OPENROUTER_BAD_REPLY = "OpenRouter reply broke its contract"
 LIVE_MODE_UNAVAILABLE = "Live mode needs OPENROUTER_API_KEY to be set"
+API_KEY_IGNORED = "OPENROUTER_API_KEY holds characters no key can have, so it is ignored"

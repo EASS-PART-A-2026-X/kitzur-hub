@@ -184,13 +184,3 @@ class LectureSummaryDraft(BaseModel):
         default_factory=list, max_length=NOTE_GROUPS_MAX
     )
     self_check: list[SelfCheckItem] = Field(default_factory=list, max_length=SELF_CHECK_MAX)
-
-
-class CardSummarySection(BaseModel):
-    """The part of a section the practice cards call reads: small enough to stay fast."""
-
-    model_config = FORBID
-
-    title: str = Field(min_length=1, max_length=SUMMARY_SECTION_TITLE_MAX)
-    what: str = Field(min_length=1, max_length=SUMMARY_WHAT_MAX)
-    segment_index: int = Field(ge=0)

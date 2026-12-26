@@ -1,5 +1,6 @@
 """Small parsers the format importers share: text cleanup, timestamps and loose dates."""
 
+import math
 import re
 from datetime import date
 
@@ -57,10 +58,11 @@ def hms_to_sec(value: str) -> float:
     if len(numbers) not in TIMESTAMP_PARTS or any(n < 0 for n in numbers):
         raise TranscriptError(messages.INVALID_TIMESTAMP.format(value=value))
     seconds = 0.0
-
-    # Convert the numbers to seconds.
     for number in numbers:
         seconds = seconds * SEXAGESIMAL_BASE + number
+    # float() also reads "nan", "inf" and numbers too long to fit, none of which can be stored.
+    if not math.isfinite(seconds):
+        raise TranscriptError(messages.INVALID_TIMESTAMP.format(value=value))
     return seconds
 
 
@@ -80,14 +82,12 @@ def parse_loose_date(value: str | None) -> date | None:
     """
     if not value:
         return None
-    # If the value is an ISO date, parse it.
     if iso := re.match(r"(\d{4})-(\d{2})-(\d{2})", value.strip()):
         try:
             return date(*map(int, iso.groups()))
         except ValueError:
             return None
 
-    # If the value is a Hebrew date, parse it.
     if heb := re.search(r"(\d{1,2})\s+ב?(\S+)\s+(\d{4})", value):
         month = HEBREW_MONTHS.get(heb.group(2))
         if month:
@@ -96,7 +96,6 @@ def parse_loose_date(value: str | None) -> date | None:
             except ValueError:
                 return None
 
-    # If the value is an English date, parse it.
     if eng := re.match(r"([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})", value.strip()):
         month = ENGLISH_MONTHS.get(eng.group(1).lower())
         if month:
@@ -105,5 +104,4 @@ def parse_loose_date(value: str | None) -> date | None:
             except ValueError:
                 return None
 
-    # If the value is not a date, return None.
     return None

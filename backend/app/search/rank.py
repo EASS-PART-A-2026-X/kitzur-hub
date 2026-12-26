@@ -10,6 +10,7 @@ from app.models.common import saved_id
 from app.models.lecture import Lecture
 from app.search.fts import OR, bm25, matches, phrase, scope, segment_fts
 from app.search.tokenize import HEBREW_PREFIX
+from app.text_normalize import normalize_marks
 
 # The FTS5 trigram index only matches words of at least three characters.
 TRIGRAM_MIN = 3
@@ -75,7 +76,8 @@ def token_pattern(token: str) -> re.Pattern[str]:
 
     Developer note: Latin tokens match whole words, or ``ai`` would hit "again". A short
     Hebrew token must be a whole word with at most one attached prefix letter, or ``שם``
-    would hit "משמעות". Longer Hebrew tokens stay substrings, like the trigram index.
+    would hit "משמעות". Longer Hebrew tokens stay substrings, like the trigram index. A token
+    ending in a symbol (``c++``) has no word boundary to match after it.
 
     Args:
         token: Lowercase query token.
@@ -85,7 +87,7 @@ def token_pattern(token: str) -> re.Pattern[str]:
     """
     escaped = re.escape(token)
     if token.isascii():
-        pattern = rf"\b{escaped}\b"
+        pattern = rf"\b{escaped}\b" if token[-1].isalnum() else rf"\b{escaped}"
     elif len(token) < TRIGRAM_MIN:
         pattern = rf"(?<![א-ת])[{HEBREW_PREFIX}]?{escaped}(?![א-ת])"
     else:
@@ -113,7 +115,8 @@ def scan_hits(
     for lecture in lectures:
         lecture_id = saved_id(lecture.id, "lecture")
         for i, seg in enumerate(lecture.segments):
-            found = sum(p.search(seg.text) is not None for p in patterns)
+            text = normalize_marks(seg.text)
+            found = sum(p.search(text) is not None for p in patterns)
             if found:
                 hits.append((lecture_id, i, -float(found)))
     hits.sort(key=lambda h: h[2])
@@ -152,10 +155,11 @@ def merge_short_hits(
     for lecture in lectures:
         lecture_id = saved_id(lecture.id, "lecture")
         for i, seg in enumerate(lecture.segments):
-            short_count = sum(p.search(seg.text) is not None for p in short_patterns)
+            text = normalize_marks(seg.text)
+            short_count = sum(p.search(text) is not None for p in short_patterns)
             if not short_count:
                 continue
-            other_count = sum(p.search(seg.text) is not None for p in other_patterns)
+            other_count = sum(p.search(text) is not None for p in other_patterns)
             # Negative score keeps the strongest-first convention; FTS BM25 breaks ties.
             tie = fts_scores.get((lecture_id, i), 0.0) * BM25_TIE_WEIGHT
             short_hits.append((lecture_id, i, -float(short_count + other_count) + tie))
