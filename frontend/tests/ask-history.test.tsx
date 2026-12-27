@@ -165,7 +165,7 @@ describe("What a sent question says", () => {
     const status = screen.getAllByRole("status")[0];
     expect(status).toBeEmptyDOMElement();
     await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלכם" }), "שאלה{Enter}");
-    expect(await screen.findByText(/מחפשים תשובה לשאלה שלכם/)).toBeInTheDocument();
+    expect(await screen.findByText(/אפשר לשאול שאלה נוספת/)).toBeInTheDocument();
     expect(screen.queryByText(/קודמת/)).toBeNull();
     await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
     jobs[0] = job(100);

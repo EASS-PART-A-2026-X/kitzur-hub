@@ -71,6 +71,9 @@ async function openStream(): Promise<FakeEventSource> {
   return FakeEventSource.instances[0];
 }
 
+/** The stage the loader marks as running. @param card The loader. @returns Its list item. */
+const runningStage = (card: HTMLElement) => within(card).getByRole("listitem", { current: "step" });
+
 const submitButton = () => screen.getByRole("button", { name: "שליחה" });
 
 beforeEach(() => {
@@ -125,9 +128,9 @@ describe("Ask page", () => {
     stream.emit("chars_received", { chars: 120 });
     stream.emit("heartbeat");
     const card = screen.getByTestId("job-progress");
-    expect(within(card).getByText("נמצאו קטעים: 3 · הרצאות: 2")).toBeInTheDocument();
-    expect(within(card).getByText("התקבלו 120 תווים...")).toBeInTheDocument();
-    expect(within(card).queryByText("התקבלו 40 תווים...")).not.toBeInTheDocument();
+    expect(within(card).getByText("כותבים לכם תשובה")).toBeInTheDocument();
+    expect(within(card).getByText("מצאנו 3 קטעים שקשורים לשאלה.")).toBeInTheDocument();
+    expect(runningStage(card)).toHaveTextContent("כתיבה");
 
     jobs[0] = job({ result: { ...SUPPORTED } });
     stream.emit("answer_saved", { supported: true, citations: 1, chars: 120 });
@@ -141,7 +144,7 @@ describe("Ask page", () => {
     );
   });
 
-  it("resets the step log when a retry starts a new attempt", async () => {
+  it("starts the stages over when a retry starts a new attempt", async () => {
     serveAsk([job({ status: "running", finished_at: null })]);
     renderRoute("/courses/1/ask");
     const stream = await openStream();
@@ -150,18 +153,22 @@ describe("Ask page", () => {
     stream.emit("chars_received", { chars: 50 });
     stream.emit("retry_scheduled", { attempt: 1, delay_seconds: 2, reason: "timeout" });
     const card = screen.getByTestId("job-progress");
-    expect(within(card).getByText("תקלה זמנית, ננסה שוב עוד רגע...")).toBeInTheDocument();
+    expect(within(card).getByText(/ננסה שוב בעצמנו/)).toBeInTheDocument();
 
     stream.emit("attempt_started", { attempt: 2 });
-    expect(within(card).getByText("ניסיון 2")).toBeInTheDocument();
-    expect(within(card).queryByText("התקבלו 50 תווים...")).not.toBeInTheDocument();
-    expect(within(card).queryByText("נמצאו קטעים: 4 · הרצאות: 1")).not.toBeInTheDocument();
-    expect(within(card).queryByText(/תקלה זמנית/)).not.toBeInTheDocument();
+    expect(within(card).getByText(/ניסיון 2/)).toBeInTheDocument();
+    expect(runningStage(card)).toHaveTextContent("חיפוש");
+    expect(within(card).queryByText(/מצאנו 4 קטעים/)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/ננסה שוב בעצמנו/)).not.toBeInTheDocument();
 
     stream.emit("segments_retrieved", { segments: 0, lectures: 0 });
     stream.emit("ai_request_sent", { model: "m", mode: "general" });
-    expect(within(card).getByText("לא נמצאו קטעים תואמים בהרצאות")).toBeInTheDocument();
-    expect(within(card).getByText(/שאלה כללית/)).toBeInTheDocument();
+    expect(within(card).getByText(/לא מצאנו קטע מתאים בהרצאות/)).toBeInTheDocument();
+    expect(runningStage(card)).toHaveTextContent("חשיבה");
+
+    stream.emit("chars_received", { chars: 20 });
+    stream.emit("validator_retry", { retry: 1, reason: "quote" });
+    expect(within(card).getByText("משפרים את התשובה")).toBeInTheDocument();
   });
 
   it("reconnects to a running job after a reload, without submitting", async () => {
@@ -178,6 +185,7 @@ describe("Ask page", () => {
     renderRoute("/courses/1/ask");
     const first = await openStream();
     first.emit("attempt_started", { attempt: 1 });
+    first.emit("segments_retrieved", { segments: 4, lectures: 1 });
     first.emit("chars_received", { chars: 30 });
     first.fail();
     await waitFor(() => expect(FakeEventSource.instances).toHaveLength(2), { timeout: 3000 });
@@ -186,8 +194,8 @@ describe("Ask page", () => {
     second.emit("attempt_started", { attempt: 1 });
     second.emit("chars_received", { chars: 90 });
     const card = screen.getByTestId("job-progress");
-    expect(within(card).getByText("התקבלו 90 תווים...")).toBeInTheDocument();
-    expect(within(card).getAllByText("מתחילים...")).toHaveLength(1);
+    expect(within(card).getByText("כותבים לכם תשובה")).toBeInTheDocument();
+    expect(within(card).queryByText(/מצאנו 4 קטעים/)).not.toBeInTheDocument();
   });
 
   it("waits longer after each failed reopen, and resets once events arrive", async () => {
@@ -270,7 +278,7 @@ describe("Ask page", () => {
       stream.dispatchEvent(new MessageEvent("chars_received", { data: body }));
     });
     const card = screen.getByTestId("job-progress");
-    expect(within(card).getAllByRole("listitem")).toHaveLength(1);
+    expect(runningStage(card)).toHaveTextContent("חיפוש");
   });
 
   it("shows a failed job as an error", async () => {

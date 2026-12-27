@@ -1,5 +1,7 @@
+/// <reference lib="dom" />
 /**
- * Visible states of the Ask page: a course with no lectures, and a failed question sent again.
+ * Visible states of the Ask page: a course with no lectures, a failed question sent again, and
+ * the loader of a running question.
  */
 import { expect, test } from "@playwright/test";
 import { HTTP_METHOD } from "../src/config/constants";
@@ -42,4 +44,37 @@ test("a failed question is sent again with one click", async ({ page }) => {
   );
   await page.getByRole("article").getByRole("button", { name: "נסו שוב" }).click();
   expect((await sent).postDataJSON()).toEqual({ question: QUESTION, lecture_id: null });
+});
+
+test("a running question shows its stage in words and keeps the loader moving", async ({
+  page,
+}) => {
+  // The suite runs with reduced motion; this test checks the full motion, so it turns it back on.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const running = { ...FAILED, status: "running", attempt: 1, error: null, finished_at: null };
+  const steps = [
+    { type: "attempt_started", attempt: 1 },
+    { type: "segments_retrieved", segments: 3, lectures: 2 },
+    { type: "ai_request_sent", model: "test", mode: "lecture" },
+  ];
+  await page.route("**/api/jobs?*", (route) => route.fulfill({ json: [running] }));
+  await page.route("**/api/jobs/*/events", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: steps
+        .map((step) => `event: ${step.type}\ndata: ${JSON.stringify({ data: step })}\n\n`)
+        .join(""),
+    }),
+  );
+  await page.goto("/courses/1/ask");
+  await expect(page.getByText("חושבים על התשובה")).toBeVisible();
+  await expect(page.getByText("מצאנו 3 קטעים שקשורים לשאלה.")).toBeVisible();
+  const stages = page.getByRole("list", { name: "שלבי הכנת התשובה" }).getByRole("listitem");
+  await expect(stages).toHaveText(["חיפוש", "חשיבה", "כתיבה"]);
+  await expect(stages.nth(1)).toHaveAttribute("aria-current", "step");
+  const animation = await stages
+    .nth(1)
+    .locator(".kh-ask-stage-bar")
+    .evaluate((bar) => getComputedStyle(bar, "::after").animationName);
+  expect(animation).toBe("kh-ask-sweep");
 });

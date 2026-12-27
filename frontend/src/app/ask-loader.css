@@ -1,0 +1,96 @@
+/* The Ask loader: the brand lens reading a transcript, what is happening now, and three stage
+   bars. Without motion the running bar stays half full. */
+
+.kh-ask-loader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-20);
+  margin-block-start: var(--kh-space-16);
+}
+
+.kh-ask-loader-now {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-16);
+}
+
+.kh-ask-loader-halo {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: var(--kh-space-12);
+  background: var(--kh-accent-soft);
+  border-radius: 50%;
+}
+
+.kh-ask-loader-title,
+.kh-ask-loader-detail {
+  margin: 0;
+}
+
+.kh-ask-loader-title {
+  font-size: var(--kh-font-20);
+  font-weight: 600;
+}
+
+.kh-ask-loader-detail {
+  color: var(--kh-muted);
+}
+
+.kh-ask-stages {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--kh-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
+}
+
+.kh-ask-stages > [data-state="running"] {
+  color: var(--kh-text);
+  font-weight: 600;
+}
+
+.kh-ask-stage-bar {
+  display: block;
+  overflow: hidden;
+  block-size: var(--kh-space-4);
+  margin-block-end: var(--kh-space-6);
+  background: var(--kh-raised);
+  border-radius: var(--kh-radius);
+}
+
+.kh-ask-stages > [data-state="settled"] .kh-ask-stage-bar {
+  background: var(--kh-accent);
+}
+
+.kh-ask-stages > [data-state="running"] .kh-ask-stage-bar::after {
+  content: "";
+  display: block;
+  inline-size: 50%;
+  block-size: 100%;
+  background: var(--kh-accent);
+  border-radius: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kh-ask-loader-text {
+    animation: kh-card-in var(--kh-duration-med) var(--kh-ease-out) backwards;
+  }
+
+  .kh-ask-stages > [data-state="running"] .kh-ask-stage-bar::after {
+    animation: kh-ask-sweep var(--kh-ask-sweep) ease-in-out infinite;
+  }
+}
+
+/* Right to left, the reading direction: the half-width piece enters and leaves out of sight. */
+@keyframes kh-ask-sweep {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(-200%);
+  }
+}
