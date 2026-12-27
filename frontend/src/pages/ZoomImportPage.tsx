@@ -5,7 +5,8 @@ import { Button, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconArrowRight } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useOutletContext } from "react-router";
+import { InvalidHandoff } from "../components/InvalidHandoff";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { ZoomImportForm } from "../components/ZoomImportForm";
@@ -13,6 +14,7 @@ import { ZoomInstallSteps } from "../components/ZoomInstallSteps";
 import { ZoomPhoneUpload } from "../components/ZoomPhoneUpload";
 import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
 import { TOUCH_OR_PHONE_QUERY } from "../config/touch";
+import type { CourseOutletContext } from "../hooks/useCourseRoute";
 import { useCourses } from "../hooks/useCourses";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useZoomHandoff } from "../hooks/useZoomHandoff";
@@ -26,23 +28,31 @@ import type { ZoomTranscript } from "../lib/zoomHandoff";
  */
 export function ZoomImportPage() {
   const { t } = useTranslation();
-  usePageTitle(t("zoomImport.title"));
+  // Only the page inside a course has one; the bookmarklet opens the page outside every course.
+  const course = useOutletContext<CourseOutletContext | null>()?.course;
+  usePageTitle(t("zoomImport.title"), course?.name);
   const { hasFragment, query } = useZoomHandoff();
   return (
     <Stack className="kh-zoom-import">
       <PageTitle>{t("zoomImport.title")}</PageTitle>
       {hasFragment ? (
-        <QueryState
-          query={query}
-          skeletonRows={SKELETON_ROWS.SHORT}
-          isEmpty={(transcript) => transcript === null}
-          empty={t("zoomImport.invalid")}
-        >
-          {(transcript) => transcript && <ChooseCourse transcript={transcript} />}
+        <QueryState query={query} skeletonRows={SKELETON_ROWS.SHORT}>
+          {(transcript) =>
+            transcript ? <ChooseCourse transcript={transcript} /> : <InvalidHandoff />
+          }
         </QueryState>
       ) : (
         <Install />
       )}
+      <Button
+        component={Link}
+        to={course ? ROUTES.course(course.id) : ROUTES.home}
+        variant="default"
+        leftSection={<IconArrowRight size={ICON_SIZE.TEXT} aria-hidden />}
+        className="kh-zoom-back"
+      >
+        {t(course ? "nav.backToCourse" : "zoomImport.back")}
+      </Button>
     </Stack>
   );
 }
@@ -77,27 +87,13 @@ function ChooseCourse({ transcript }: { transcript: ZoomTranscript }) {
 function Install() {
   const { t } = useTranslation();
   const touchOrPhone = useMediaQuery(TOUCH_OR_PHONE_QUERY);
+  if (touchOrPhone) return <ZoomPhoneUpload />;
   return (
     <Stack gap="lg">
-      {touchOrPhone ? (
-        <ZoomPhoneUpload />
-      ) : (
-        <>
-          <Text size="lg" className="kh-zoom-intro">
-            {t("zoomImport.intro")}
-          </Text>
-          <ZoomInstallSteps />
-        </>
-      )}
-      <Button
-        component={Link}
-        to={ROUTES.home}
-        variant="default"
-        leftSection={<IconArrowRight size={ICON_SIZE.TEXT} aria-hidden />}
-        className="kh-zoom-back"
-      >
-        {t("zoomImport.back")}
-      </Button>
+      <Text size="lg" className="kh-zoom-intro">
+        {t("zoomImport.intro")}
+      </Text>
+      <ZoomInstallSteps />
     </Stack>
   );
 }

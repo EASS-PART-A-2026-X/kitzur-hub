@@ -129,7 +129,9 @@ describe("queue and AI service errors", () => {
     expect(message(fromResponse(503, { detail: "AI service unavailable" }))).toBe(
       "שירות ה-AI לא זמין כרגע. נסו שוב מאוחר יותר.",
     );
-    expect(message(fromResponse(503, undefined))).toBe("אין חיבור לשרת. בדקו שהוא פועל ונסו שוב.");
+    expect(message(fromResponse(503, undefined))).toBe(
+      "אין חיבור לשרת. בדקו את החיבור לאינטרנט ונסו שוב.",
+    );
   });
 
   it("says why a lecture link failed instead of the status's generic message", () => {

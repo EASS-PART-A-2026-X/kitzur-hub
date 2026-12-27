@@ -4,7 +4,7 @@
 import { Drawer } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconMenu2 } from "@tabler/icons-react";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { ICON_SIZE } from "../../config/constants";
 import { DRAWER_START_POSITION, PHONE_DRAWER_SIZE } from "../../config/shell";
@@ -46,6 +46,8 @@ export function MobileNavBar(props: MobileNavBarProps) {
   const { menuLabel, navLabel, covered, renderNav } = props;
   const { pathname } = useLocation();
   const [opened, { open, close }] = useDisclosure(false);
+  // Where the Drawer was opened: after a move to another page, focus belongs to that page.
+  const [openedOn, setOpenedOn] = useState(pathname);
 
   // Close the drawer whenever a link or course switch moves to another route.
   useEffect(() => {
@@ -62,7 +64,10 @@ export function MobileNavBar(props: MobileNavBarProps) {
           aria-label={menuLabel}
           aria-expanded={opened}
           aria-haspopup="dialog"
-          onClick={open}
+          onClick={() => {
+            setOpenedOn(pathname);
+            open();
+          }}
         >
           <IconMenu2 size={ICON_SIZE.NAV} aria-hidden />
         </button>
@@ -81,7 +86,7 @@ export function MobileNavBar(props: MobileNavBarProps) {
         size={PHONE_DRAWER_SIZE}
         title={menuLabel}
         closeOnEscape={!covered}
-        returnFocus
+        returnFocus={openedOn === pathname}
         trapFocus
       >
         <nav className="kh-side kh-side-in-drawer" aria-label={navLabel}>

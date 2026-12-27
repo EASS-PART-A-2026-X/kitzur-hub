@@ -7,7 +7,7 @@ const aiMode = {
     live: "AI חי",
     offline: "הדגמה אופליין",
   },
-  noKey: "אין מפתח OPENROUTER_API_KEY בשרת, לכן אפשר לעבוד רק במצב הדגמה אופליין.",
+  demoOnly: "מצב הדגמה: התשובות הן דוגמאות.",
   unavailable: "שירות ה-AI לא זמין כרגע",
 } as const;
 

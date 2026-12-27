@@ -50,7 +50,7 @@ test("a stopped backend behind the proxy shows the friendly message and a retry"
     (route) => route.fulfill({ status: BAD_GATEWAY, contentType: "text/html", body: "<html/>" }),
   );
   await page.goto("/");
-  await expect(page.getByText("אין חיבור לשרת. בדקו שהוא פועל ונסו שוב.")).toBeVisible();
+  await expect(page.getByText("אין חיבור לשרת. בדקו את החיבור לאינטרנט ונסו שוב.")).toBeVisible();
   await expect(page.getByRole("button", { name: "נסו שוב" })).toBeVisible();
 });
 

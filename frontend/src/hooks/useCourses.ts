@@ -99,8 +99,7 @@ export function useDeleteCourse(courseId: number) {
       const lectures = client.getQueryData<Lecture[]>(queryKeys.lectures.byCourse(courseId));
       forgetOpenedLectures(lectures?.map((lecture) => lecture.id) ?? []);
       clearAskDraft(courseId);
-      dropOnLeave(courseDataKeys(courseId));
-      client.removeQueries({ queryKey: queryKeys.courses.detail(courseId) });
+      dropOnLeave([...courseDataKeys(courseId), queryKeys.courses.detail(courseId)]);
       // Drop it from the cached list too, so home and the switcher never offer it if the refetch fails.
       client.setQueryData<Course[]>(queryKeys.courses.list(), (list) =>
         list?.filter((course) => course.id !== courseId),

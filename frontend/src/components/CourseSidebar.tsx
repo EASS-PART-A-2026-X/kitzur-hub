@@ -41,8 +41,10 @@ const SECTION_ICONS: Record<CourseSection, Icon> = {
 };
 
 interface CourseSidebarProps {
-  /** The open course. */
-  course: Course;
+  /** The open course's id: all the links need, so the menu works before the course loads. */
+  courseId: number;
+  /** The open course, once known. */
+  course?: Course;
   /** Every course, for the switcher. */
   courses: Course[];
 }
@@ -62,7 +64,14 @@ interface CourseNavBodyProps extends CourseSidebarProps {
  * @param props Course list, rail mode, "new course" action and optional navigation callback.
  * @returns The navigation items.
  */
-function CourseNavBody({ course, courses, rail, onCreate, onNavigate }: CourseNavBodyProps) {
+function CourseNavBody({
+  courseId,
+  course,
+  courses,
+  rail,
+  onCreate,
+  onNavigate,
+}: CourseNavBodyProps) {
   const { t } = useTranslation();
   return (
     <>
@@ -73,7 +82,7 @@ function CourseNavBody({ course, courses, rail, onCreate, onNavigate }: CourseNa
         <CourseSwitcher course={course} courses={courses} rail={rail} onCreate={onCreate} />
       </div>
       <SideLink
-        to={ROUTES.course(course.id)}
+        to={ROUTES.course(courseId)}
         end
         icon={IconLayoutDashboard}
         label={t("nav.desk")}
@@ -81,7 +90,7 @@ function CourseNavBody({ course, courses, rail, onCreate, onNavigate }: CourseNa
         onNavigate={onNavigate}
       />
       <SideLink
-        to={ROUTES.lectures(course.id)}
+        to={ROUTES.lectures(courseId)}
         icon={IconPresentation}
         label={t("nav.lectures")}
         collapsed={rail}
@@ -93,7 +102,7 @@ function CourseNavBody({ course, courses, rail, onCreate, onNavigate }: CourseNa
           {group.map((section) => (
             <SideLink
               key={section}
-              to={ROUTES.section(course.id, section)}
+              to={ROUTES.section(courseId, section)}
               icon={SECTION_ICONS[section]}
               label={t(`nav.sections.${section}`)}
               collapsed={rail}
@@ -102,7 +111,7 @@ function CourseNavBody({ course, courses, rail, onCreate, onNavigate }: CourseNa
           ))}
         </Fragment>
       ))}
-      <SidebarFoot collapsed={rail} onNavigate={onNavigate} />
+      <SidebarFoot courseId={courseId} collapsed={rail} onNavigate={onNavigate} />
     </>
   );
 }
@@ -110,10 +119,10 @@ function CourseNavBody({ course, courses, rail, onCreate, onNavigate }: CourseNa
 /**
  * Render the side column of a course (desktop) and its sticky bar + Drawer (phones).
  *
- * @param props The open course and all courses.
+ * @param props The open course's id, the course itself once known, and all courses.
  * @returns The phone bar, Drawer and desktop navigation column.
  */
-export function CourseSidebar({ course, courses }: CourseSidebarProps) {
+export function CourseSidebar({ courseId, course, courses }: CourseSidebarProps) {
   const { t } = useTranslation();
   const { collapsed, toggle } = useSidebarCollapsed();
   const [creating, create] = useDisclosure(false);
@@ -127,7 +136,7 @@ export function CourseSidebar({ course, courses }: CourseSidebarProps) {
   return (
     <>
       <MobileNavBar
-        title={course.name}
+        {...(course ? { title: course.name } : { brand: true })}
         menuLabel={t("nav.menu")}
         navLabel={t("nav.label")}
         covered={creating}
@@ -137,6 +146,7 @@ export function CourseSidebar({ course, courses }: CourseSidebarProps) {
               <SidebarLogo onNavigate={onNavigate} />
             </div>
             <CourseNavBody
+              courseId={courseId}
               course={course}
               courses={courses}
               rail={false}
@@ -160,7 +170,13 @@ export function CourseSidebar({ course, courses }: CourseSidebarProps) {
             </button>
           </Tooltip>
         </div>
-        <CourseNavBody course={course} courses={courses} rail={rail} onCreate={create.open} />
+        <CourseNavBody
+          courseId={courseId}
+          course={course}
+          courses={courses}
+          rail={rail}
+          onCreate={create.open}
+        />
       </nav>
       <NewCourseModal opened={creating} onClose={create.close} />
     </>

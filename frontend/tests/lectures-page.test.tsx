@@ -95,7 +95,7 @@ describe("Lectures page", () => {
   it("links to the Zoom import", async () => {
     serveFrame();
     renderRoute(ROUTES.lectures(1));
-    await screen.findByRole("heading", { level: 1 });
+    await screen.findByRole("navigation", { name: "נתיב ניווט" });
     expect(
       within(screen.getByRole("main")).getByRole("link", { name: "ייבוא מ-Zoom" }),
     ).toHaveAttribute("href", ROUTES.zoomImport);

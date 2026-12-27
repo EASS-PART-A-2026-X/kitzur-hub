@@ -69,7 +69,9 @@ describe("Control Center", () => {
     expect(within(nav).getByRole("link", { name: "מצב המערכת" })).toBeInTheDocument();
     expect(await within(nav).findByRole("switch", { name: "AI חי" })).toBeInTheDocument();
     await userEvent.click(within(nav).getByRole("button", { name: /החלפת קורס/ }));
-    expect(await screen.findByRole("menuitem", { name: OTHER.name })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("menuitem", { name: new RegExp(OTHER.name) }),
+    ).toBeInTheDocument();
   });
 
   it("returns to the Control Center from a course by the logo and by my courses", async () => {

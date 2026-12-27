@@ -75,6 +75,15 @@ export function CourseSwitcher({ course, courses, rail = false, onCreate }: Cour
             <span className="kh-truncate" dir={dirOf(other.name)}>
               {other.name}
             </span>
+            {/* Two courses may share a name, so the code and semester tell them apart. */}
+            <span className="kh-facts kh-muted kh-small">
+              <span>
+                <bdi dir={dirOf(other.code)}>{other.code}</bdi>
+              </span>
+              <span>
+                <bdi dir={dirOf(other.semester)}>{other.semester}</bdi>
+              </span>
+            </span>
           </Menu.Item>
         ))}
         {others.length > 0 && <Menu.Divider />}

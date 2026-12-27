@@ -150,7 +150,7 @@
 }
 
 .kh-part-label {
-  font-family: var(--kh-font-mono);
+  font-family: var(--kh-font-figures);
   font-weight: 600;
   color: var(--kh-muted);
 }

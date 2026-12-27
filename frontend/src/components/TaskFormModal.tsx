@@ -7,11 +7,12 @@ import { useTranslation } from "react-i18next";
 import { FieldLimits, TASK_KIND, TASK_STATUS, TaskStatusValues } from "../api/generated";
 import type { Task, TaskCreate, TaskKind, TaskStatus } from "../api/types";
 import { TASK_KINDS } from "../config/constants";
-import { DATE_INPUT_TYPE } from "../config/forms";
+import { DATE_INPUT_TYPE, WEIGHT_PCT_MAX, WEIGHT_PCT_MIN } from "../config/forms";
 import { useNotify } from "../hooks/useNotify";
 import { useServerErrors } from "../hooks/useServerErrors";
 import { useCreateTask, useUpdateTask } from "../hooks/useTasks";
 import { fromInput, toDateTimeInput } from "../lib/dates";
+import { inRange } from "../lib/numbers";
 import { DateField } from "./DateField";
 import { FormModal } from "./FormModal";
 
@@ -62,7 +63,13 @@ export function TaskFormModal({ courseId, opened, onClose, task }: TaskFormModal
 
   const form = useForm<TaskFormValues>({
     initialValues: toValues(task),
-    validate: { title: (value) => (value.trim() ? null : t("validation.missing")) },
+    validate: {
+      title: (value) => (value.trim() ? null : t("validation.missing")),
+      weight_pct: (value) =>
+        value === "" || inRange(Number(value), WEIGHT_PCT_MIN, WEIGHT_PCT_MAX)
+          ? null
+          : t("forms.number.range", { min: WEIGHT_PCT_MIN, max: WEIGHT_PCT_MAX }),
+    },
   });
 
   /** Send the form to the server and close on success. */
@@ -126,8 +133,8 @@ export function TaskFormModal({ courseId, opened, onClose, task }: TaskFormModal
       />
       <NumberInput
         label={t("tasks.fields.weight")}
-        min={0}
-        max={100}
+        min={WEIGHT_PCT_MIN}
+        max={WEIGHT_PCT_MAX}
         allowDecimal={false}
         {...form.getInputProps("weight_pct")}
       />

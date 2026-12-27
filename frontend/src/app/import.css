@@ -12,6 +12,16 @@
   text-wrap: pretty;
 }
 
+/* A thing to drag, not to press: dashed like the bar it goes to, with a grab cursor. */
+.kh-bookmarklet {
+  border: var(--kh-border-2) dashed var(--kh-accent);
+  cursor: grab;
+}
+
+.kh-bookmarklet:active {
+  cursor: grabbing;
+}
+
 .kh-zoom-back {
   align-self: flex-start;
 }

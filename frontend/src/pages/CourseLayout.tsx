@@ -1,20 +1,26 @@
 /**
  * Course frame: the side column and the course's routed content.
  */
+import { Button, Group } from "@mantine/core";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { Outlet, useMatch } from "react-router";
+import { useTranslation } from "react-i18next";
+import { Link, Outlet, useMatch } from "react-router";
 import { ApiError } from "../api/errors";
 import type { Course } from "../api/types";
 import { ContentPanel } from "../components/ContentPanel";
 import { CourseBreadcrumb } from "../components/CourseBreadcrumb";
 import { CourseSidebar } from "../components/CourseSidebar";
 import { HomeFrame } from "../components/HomeFrame";
+import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
-import { API_ERROR_KIND, ROUTE_PATTERNS, SKELETON_ROWS } from "../config/constants";
+import { API_ERROR_KIND, ROUTE_PATTERNS, ROUTES, SKELETON_ROWS } from "../config/constants";
 import { type CourseOutletContext, useCourseId } from "../hooks/useCourseRoute";
 import { useCourse, useCourses } from "../hooks/useCourses";
 import { useExamFocusMode } from "../hooks/useExamFocusMode";
 import { useLastCourse } from "../hooks/useLocalMemory";
+import { usePageTitle } from "../hooks/usePageTitle";
+import { useSectionLabel } from "../hooks/useSectionLabel";
 import { NotFoundPage } from "./NotFoundPage";
 
 /**
@@ -38,58 +44,89 @@ export function CourseLayout() {
 /**
  * Course frame once the id is known to be well formed.
  *
+ * Developer note: the menu needs only the id, so it shows at once and stays when the course fails
+ * to load. The course list holds the same record, so a page opens from whichever answers first.
+ *
  * @param props The course id.
- * @returns Loading or error in a content panel, or the course frame.
+ * @returns The side column beside the page, or beside its loading or error state.
  */
 function LoadedCourse({ courseId }: { courseId: number }) {
-  const course = useCourse(courseId);
+  const query = useCourse(courseId);
+  const courses = useCourses();
   const { remember } = useLastCourse();
-  const found = course.isSuccess;
+  const onDesk = useMatch(ROUTE_PATTERNS.course) !== null;
+  const focus = useExamFocusMode(courseId);
+  const course = query.data ?? courses.data?.find((listed) => listed.id === courseId);
+  const found = query.isSuccess;
 
   // Only a course that loaded is remembered, so a mistyped URL never becomes the home course.
   useEffect(() => {
     if (found) remember(courseId);
   }, [found, courseId, remember]);
 
-  // Once the course has loaded, a failed background refetch keeps the frame: unmounting it
-  // would throw away an open practice session or a half-filled form.
-  if (course.data) return <CourseFrame course={course.data} />;
   // A deleted or mistyped course id fails the same way on every retry, so offer the way home
-  // instead of a retry button that can never succeed.
-  if (course.error instanceof ApiError && course.error.kind === API_ERROR_KIND.NOT_FOUND) {
+  // instead of a retry button that can never succeed. Once the course has loaded, a failed
+  // background refetch keeps the frame: unmounting it would throw away an open practice session
+  // or a half-filled form.
+  const missing = query.error instanceof ApiError && query.error.kind === API_ERROR_KIND.NOT_FOUND;
+  if (!query.data && missing) {
     return (
       <HomeFrame>
         <NotFoundPage />
       </HomeFrame>
     );
   }
+  const context: CourseOutletContext | null = course ? { course } : null;
   return (
-    <ContentPanel>
-      <QueryState query={course} skeletonRows={SKELETON_ROWS.DETAIL}>
-        {(data) => <CourseFrame course={data} />}
-      </QueryState>
-    </ContentPanel>
+    <>
+      {!(focus && course) && (
+        <CourseSidebar
+          courseId={courseId}
+          course={course}
+          courses={courses.data ?? (course ? [course] : [])}
+        />
+      )}
+      <ContentPanel>
+        {course ? (
+          <>
+            {!onDesk && !focus && <CourseBreadcrumb course={course} />}
+            <Outlet context={context} />
+          </>
+        ) : (
+          <PendingCourse courseId={courseId} query={query} />
+        )}
+      </ContentPanel>
+    </>
   );
 }
 
 /**
- * Side column and the active course route (with a breadcrumb on every page but the desk).
+ * The content panel while the course itself is unknown: the page's name over the loading or error
+ * state, and ways out when it failed.
  *
- * @param props The loaded course.
- * @returns The frame.
+ * @param props The course id and its query.
+ * @returns The placeholder page.
  */
-function CourseFrame({ course }: { course: Course }) {
-  const courses = useCourses();
-  const onDesk = useMatch(ROUTE_PATTERNS.course) !== null;
-  const focus = useExamFocusMode(course.id);
-  const context: CourseOutletContext = { course };
+function PendingCourse({ courseId, query }: { courseId: number; query: UseQueryResult<Course> }) {
+  const { t } = useTranslation();
+  const title = useSectionLabel(courseId) ?? t("nav.label");
+  usePageTitle(title);
   return (
-    <>
-      {!focus && <CourseSidebar course={course} courses={courses.data ?? [course]} />}
-      <ContentPanel>
-        {!onDesk && !focus && <CourseBreadcrumb course={course} />}
-        <Outlet context={context} />
-      </ContentPanel>
-    </>
+    <div className="kh-page">
+      <PageTitle>{title}</PageTitle>
+      <QueryState query={query} skeletonRows={SKELETON_ROWS.DETAIL}>
+        {() => null}
+      </QueryState>
+      {query.isError && (
+        <Group gap="sm">
+          <Button component={Link} to={ROUTES.home} variant="default">
+            {t("shell.toHome")}
+          </Button>
+          <Button component={Link} to={ROUTES.status} variant="default">
+            {t("shell.toStatus")}
+          </Button>
+        </Group>
+      )}
+    </div>
   );
 }

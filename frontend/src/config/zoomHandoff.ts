@@ -35,3 +35,19 @@ export const ZOOM_HANDOFF = {
   /** URL scheme of a bookmark that runs code. */
   SCHEME: "javascript:",
 } as const;
+
+/**
+ * The import page inside a course, which keeps the course's menu. The bookmarklet knows no course,
+ * so it opens the page at `ROUTES.zoomImport` instead.
+ */
+export const COURSE_ZOOM_IMPORT = {
+  /** Route pattern, relative to the course route. */
+  PATTERN: "import/zoom",
+  path: (courseId: number) => `/courses/${courseId}/import/zoom`,
+} as const;
+
+/** What the import page opens when a link held no transcript. */
+export const HANDOFF_HELP = { UPLOAD: "upload", STEPS: "steps" } as const;
+
+/** One of `HANDOFF_HELP`. */
+export type HandoffHelp = (typeof HANDOFF_HELP)[keyof typeof HANDOFF_HELP];

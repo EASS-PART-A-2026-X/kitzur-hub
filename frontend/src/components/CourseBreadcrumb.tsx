@@ -3,29 +3,11 @@
  */
 import { IconChevronRight } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import { Link, matchPath, useLocation } from "react-router";
+import { Link } from "react-router";
 import type { Course } from "../api/types";
-import {
-  COURSE_SECTIONS,
-  type CourseSection,
-  ICON_SIZE,
-  ROUTE_PATTERNS,
-  ROUTES,
-} from "../config/constants";
+import { ICON_SIZE, ROUTES } from "../config/constants";
+import { useSectionLabel } from "../hooks/useSectionLabel";
 import { dirOf } from "../lib/text";
-
-/** Full pattern of a lecture page, so the breadcrumb matches the same paths as the router. */
-const LECTURE_PATTERN = `${ROUTE_PATTERNS.course}/${ROUTE_PATTERNS.lecture}`;
-
-/**
- * Tell whether a URL segment names a course section.
- *
- * @param segment The first path segment under the course.
- * @returns True when it is one of `COURSE_SECTIONS`.
- */
-function isCourseSection(segment: string): segment is CourseSection {
-  return COURSE_SECTIONS.some((section) => section === segment);
-}
 
 /**
  * Render the "course / section" trail for the current course sub-route.
@@ -35,17 +17,15 @@ function isCourseSection(segment: string): segment is CourseSection {
  */
 export function CourseBreadcrumb({ course }: { course: Course }) {
   const { t } = useTranslation();
-  const { pathname } = useLocation();
-  const coursePath = ROUTES.course(course.id);
-  // Nested routes (an exam attempt) belong to their section, so only the first segment counts.
-  const [segment = ""] = pathname.slice(coursePath.length).split("/").filter(Boolean);
-  let label: string | null = null;
-  if (isCourseSection(segment)) label = t(`nav.sections.${segment}`);
-  else if (matchPath(LECTURE_PATTERN, pathname)) label = t("nav.lectures");
+  const label = useSectionLabel(course.id);
 
   return (
     <nav className="kh-breadcrumb" aria-label={t("nav.breadcrumb")}>
-      <Link to={coursePath} className="kh-breadcrumb-back" title={t("nav.backToCourse")}>
+      <Link
+        to={ROUTES.course(course.id)}
+        className="kh-breadcrumb-back"
+        title={t("nav.backToCourse")}
+      >
         <IconChevronRight size={ICON_SIZE.TEXT} aria-hidden />
         <span className="kh-truncate" dir={dirOf(course.name)}>
           {course.name}

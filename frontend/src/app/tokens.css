@@ -38,7 +38,7 @@
   --kh-surface: #1b1c1f;
   --kh-raised: #2a2b2f;
   --kh-line: #3a3b40;
-  --kh-field-border: #3a3b40;
+  --kh-field-border: #838388;
   --kh-text: #ece8e1;
   --kh-muted: #a3a09a;
   --kh-accent: #f2d94e;
@@ -66,6 +66,7 @@
   --kh-font-quote: "Frank Ruhl Libre", serif;
   --kh-font-ui: "IBM Plex Sans Hebrew", sans-serif;
   --kh-font-mono: "IBM Plex Mono", monospace;
+  --kh-font-figures: "Kitzur Figures", var(--kh-font-ui);
   --kh-radius: 4px;
 
   /* Spacing scale, named by size: gaps, padding and margins use only these. */
@@ -91,6 +92,8 @@
   --kh-font-20: 20px;
   --kh-font-28: 28px;
   --kh-font-44: 44px;
+  /* The one size of every page's main heading. */
+  --kh-page-title: var(--kh-font-28);
 
   /* Hairlines, and the thicker accent rules and focus rings. */
   --kh-border-1: 1px;
@@ -120,6 +123,8 @@
   --kh-pill-min: 38px;
   --kh-rules-max: 320px;
   --kh-z-sticky: 10;
+  /* Skip link: above the sticky bars. */
+  --kh-z-skip: 20;
 
   /* Practice stimuli. Graph sizes are in the SVG's 100-unit box (1px = one unit there). */
   --kh-graph-max: 360px;

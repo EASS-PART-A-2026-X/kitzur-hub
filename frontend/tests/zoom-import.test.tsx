@@ -188,9 +188,24 @@ describe("Zoom import page", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(ROUTES.lecture(1, 5)));
   });
 
-  it("says so when the link holds no transcript", async () => {
+  it("offers a file upload and the setup steps when the link holds no transcript", async () => {
     serveFrame();
     renderRoute(`${ROUTES.zoomImport}#${ZOOM_HANDOFF.PREFIX}garbage`);
-    expect(await screen.findByText(/בקישור אין תמלול/)).toBeInTheDocument();
+    expect(await screen.findByText(/בקישור אין תמלול/)).toHaveAttribute("role", "alert");
+    await userEvent.click(screen.getByRole("button", { name: "העלאת קובץ תמלול" }));
+    expect(await screen.findByRole("combobox", { name: "לאיזה קורס לייבא" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "צעדי ההתקנה" }));
+    expect(screen.getByRole("link", { name: "שליחה ל-KitzurHub" })).toBeInTheDocument();
+  });
+
+  it("tells a click on the bookmark to drag it instead", async () => {
+    serveFrame();
+    renderRoute(ROUTES.zoomImport);
+    const bookmark = await screen.findByRole("link", { name: "שליחה ל-KitzurHub" });
+    expect(screen.queryByText(/לא לוחצים כאן/)).not.toBeInTheDocument();
+    await userEvent.click(bookmark);
+    expect(screen.getByText("גוררים לסרגל הסימניות, לא לוחצים כאן")).toBeInTheDocument();
+    // The hint stays out of the link, whose text names the saved bookmark.
+    expect(bookmark).toHaveTextContent(/^שליחה ל-KitzurHub$/);
   });
 });

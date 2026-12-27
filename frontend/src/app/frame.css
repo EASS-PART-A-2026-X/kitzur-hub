@@ -19,8 +19,9 @@
   box-sizing: border-box;
 }
 
-/* On wide screens the column stays in view and scrolls on its own; its footer (Zoom import,
-   AI mode, status) is pinned to the bottom, so a long lecture list never hides it. */
+/* On wide screens the column stays in view and scrolls on its own. Its footer (Zoom import, AI
+   mode, status) sits at the bottom and scrolls with the links: pinned, it covered the last ones
+   on a short laptop screen. */
 .kh-side {
   position: sticky;
   inset-block-start: var(--kh-space-8);
@@ -93,7 +94,7 @@
 }
 
 .kh-switcher-code {
-  font-family: var(--kh-font-mono);
+  font-family: var(--kh-font-figures);
   font-size: var(--kh-font-14);
   color: var(--kh-muted);
 }
@@ -172,11 +173,6 @@
 }
 
 .kh-side-foot {
-  position: sticky;
-  inset-block-end: 0;
-  padding-block-end: var(--kh-space-20);
-  margin-block-end: calc(-1 * var(--kh-space-20));
-  background: var(--kh-surface);
   margin-block-start: auto;
   padding-block-start: var(--kh-space-14);
   border-block-start: var(--kh-border-1) solid var(--kh-raised);

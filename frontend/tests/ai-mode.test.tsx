@@ -1,5 +1,5 @@
 /**
- * The AI mode switch in the side column footer: status, switching, the missing key and an outage.
+ * The AI mode switch in the side column footer: status, switching, the demo-only server and an outage.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -43,12 +43,12 @@ describe("AI mode switch", () => {
     expect(await modeSwitch()).toBeChecked();
   });
 
-  it("keeps the switch off and explains a missing OpenRouter key", async () => {
+  it("says the answers are samples, with no switch, when only the demo can run", async () => {
     serveFrame({ aiMode: { ...OFFLINE_WITH_KEY, can_go_live: false, live_model: null } });
     renderRoute("/");
-    const toggle = await modeSwitch();
-    expect(toggle).toBeDisabled();
-    expect(toggle).toHaveAccessibleDescription(/OPENROUTER_API_KEY/);
+    expect(await screen.findByText("מצב הדגמה: התשובות הן דוגמאות.")).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("OPENROUTER");
   });
 
   it("stays quiet in the side column when the AI service is down", async () => {

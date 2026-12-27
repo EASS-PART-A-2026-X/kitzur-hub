@@ -21,6 +21,8 @@ const zoomImport = {
   bookmarklet: "שליחה ל-KitzurHub",
   dragHint: "גוררים לסרגל הסימניות, לא לוחצים כאן",
   back: "חזרה לדף הבית",
+  uploadFile: "העלאת קובץ תמלול",
+  showSteps: "צעדי ההתקנה",
   arrived: "התמלול הגיע",
   invalid: "בקישור אין תמלול שאפשר לקרוא. לחצו שוב על הסימנייה מדף ההקלטה ב-Zoom.",
   lines_one: "שורת תמלול אחת",

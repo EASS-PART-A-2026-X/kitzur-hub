@@ -1,0 +1,17 @@
+/* The "Kitzur Figures" face: IBM Plex Mono for digits only (U+30-39). Words, spaces and punctuation
+   around a number come from the next font in --kh-font-figures, so Hebrew keeps its own spacing. */
+@font-face {
+  font-family: "Kitzur Figures";
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+30-39;
+}
+
+@font-face {
+  font-family: "Kitzur Figures";
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+30-39;
+}

@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { ROUTES } from "../src/config/constants";
+import { COURSE_ZOOM_IMPORT } from "../src/config/zoomHandoff";
 import { COURSE, LECTURE, LECTURE_DETAIL, TASK } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
@@ -156,7 +157,7 @@ describe("Dirty-form close guard and Hebrew date fields", () => {
   });
 
   it.each([
-    { link: "יש לכם הקלטה ב-Zoom? ייבוא בלי קובץ", target: ROUTES.zoomImport },
+    { link: "יש לכם הקלטה ב-Zoom? ייבוא בלי קובץ", target: COURSE_ZOOM_IMPORT.path(COURSE.id) },
     { link: "פתיחה", target: ROUTES.lecture(1, LECTURE.id) },
   ])("asks before the $link link drops a typed video link", async ({ link, target }) => {
     serveFrame();
