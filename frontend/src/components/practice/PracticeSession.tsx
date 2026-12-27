@@ -7,8 +7,10 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { PracticeQuestion } from "../../api/types";
 import { PERCENT } from "../../config/constants";
-import { PRACTICE_OPTION_SELECTOR } from "../../config/practice";
-import { isFlashcardQuestion } from "../../lib/practice";
+import { PRACTICE_FEEDBACK_SELECTOR, PRACTICE_OPTION_SELECTOR } from "../../config/practice";
+import { scrollToElement } from "../../lib/motion";
+import { isFlashcardQuestion, leafParts } from "../../lib/practice";
+import { clearRound, ROUND_START, type RoundProgress } from "../../lib/practiceRound";
 import { FlashcardQuestion } from "./FlashcardQuestion";
 import { PracticeActionBar } from "./PracticeActionBar";
 import { PracticeEndScreen } from "./PracticeEndScreen";
@@ -18,6 +20,10 @@ import { usePracticeRunner } from "./usePracticeRunner";
 interface PracticeSessionProps {
   courseId: number;
   questions: PracticeQuestion[];
+  /** Where the unfinished round is stored. */
+  roundId: string;
+  /** How far a continued round already got. */
+  progress?: RoundProgress;
   onRetryMissed: (questionIds: number[]) => void;
   onRestart: () => void;
   /** Leave the round for the setup screen; omit where there is none. */
@@ -33,12 +39,14 @@ interface PracticeSessionProps {
 export function PracticeSession({
   courseId,
   questions,
+  roundId,
+  progress = ROUND_START,
   onRetryMissed,
   onRestart,
   onExit,
 }: PracticeSessionProps) {
   const { t } = useTranslation();
-  const runner = usePracticeRunner(courseId, questions);
+  const runner = usePracticeRunner(courseId, questions, roundId, progress);
   const { frameRef } = runner;
 
   // Move focus off a now-disabled option after grading so Enter advances instead of sticking.
@@ -53,18 +61,14 @@ export function PracticeSession({
     }
   }, [runner.result, frameRef]);
 
-  if (questions.length === 0) {
-    return (
-      <Stack gap="xs" align="flex-start">
-        <Text c="dimmed">{t("practice.noQuestions")}</Text>
-        {onExit && (
-          <UnstyledButton className="kh-text-action" onClick={onExit}>
-            {t("practice.back")}
-          </UnstyledButton>
-        )}
-      </Stack>
-    );
-  }
+  // The answer's explanation opens under the options, where the fixed bar would hide it. With
+  // several parts there is no one place to bring into view, so the page stays where it is.
+  const revealsOne = runner.question !== null && leafParts(runner.question.parts).length === 1;
+  useEffect(() => {
+    if (!runner.result || !revealsOne) return;
+    const feedback = frameRef.current?.querySelector(PRACTICE_FEEDBACK_SELECTOR);
+    if (feedback) scrollToElement(feedback);
+  }, [runner.result, revealsOne, frameRef]);
 
   const { question } = runner;
   if (!question) {
@@ -72,7 +76,8 @@ export function PracticeSession({
       <div ref={frameRef} tabIndex={-1} className="kh-practice-question-frame">
         <PracticeEndScreen
           courseId={courseId}
-          questions={questions}
+          questions={questions.filter(({ id }) => runner.results[id])}
+          planned={questions.length}
           results={runner.results}
           onRetryMissed={onRetryMissed}
           onRestart={onRestart}
@@ -82,6 +87,16 @@ export function PracticeSession({
     );
   }
 
+  /** End the round early: on its results, or straight back when nothing was answered. */
+  const stop = () => {
+    if (Object.keys(runner.results).length > 0) {
+      runner.finish();
+      return;
+    }
+    clearRound(roundId);
+    onExit?.();
+  };
+
   return (
     <Stack className="kh-practice-session">
       <Group justify="space-between">
@@ -89,7 +104,7 @@ export function PracticeSession({
           {t("practice.progress", { current: runner.position + 1, total: questions.length })}
         </Text>
         {onExit && (
-          <UnstyledButton className="kh-text-action" onClick={onExit}>
+          <UnstyledButton className="kh-text-action" onClick={stop}>
             {t("practice.stop")}
           </UnstyledButton>
         )}

@@ -211,7 +211,7 @@ describe("Practice page", () => {
     renderRoute("/courses/1/practice");
     await openSetup();
     await userEvent.click(await screen.findByRole("combobox", { name: "הרצאה" }));
-    await userEvent.click(await screen.findByRole("option", { name: LECTURE.title }));
+    await userEvent.click(await screen.findByRole("option", { name: new RegExp(LECTURE.title) }));
     await userEvent.click(screen.getByText("שאלה פתוחה"));
     await userEvent.click(within(screen.getByRole("main")).getByText("5"));
     await userEvent.click(screen.getByRole("button", { name: "התחלת תרגול" }));

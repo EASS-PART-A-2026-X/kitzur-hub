@@ -210,7 +210,10 @@ describe("Reused ids", () => {
     job = practiceJob({ status: JOB_STATUS.FAILED });
     FakeEventSource.instances[0].emit(JOB_EVENT_TYPE.FAILED);
 
-    await screen.findByRole("button", { name: "יצירת תרגול חדש" });
+    // A course left without lectures says what it needs instead of offering to create practice.
+    await screen.findByRole("button", {
+      name: lectures.length > 0 ? "יצירת תרגול חדש" : "הוספת הרצאה",
+    });
     expect(screen.queryAllByText("יצירת התרגול נכשלה. אפשר לנסות שוב.")).toHaveLength(
       failure ? 1 : 0,
     );

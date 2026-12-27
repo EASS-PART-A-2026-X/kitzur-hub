@@ -86,6 +86,15 @@ export function serveFrame({
         }),
       ),
     ]),
+    http.get(apiUrl("/courses/:courseId/practice/counts"), () =>
+      HttpResponse.json(
+        lectures.map(({ id }) => ({
+          lecture_id: id,
+          questions: 1,
+          answer_types: { choice: 1, final: 1, rubric: 1 },
+        })),
+      ),
+    ),
     http.get(apiUrl("/lectures/:lectureId/analysis"), ({ params }) =>
       HttpResponse.json(emptyAnalysis(Number(params.lectureId))),
     ),

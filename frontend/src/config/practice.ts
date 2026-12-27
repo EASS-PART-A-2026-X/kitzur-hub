@@ -39,6 +39,9 @@ export const OPTION_INDEX_ATTR = "data-option-index";
 /** Selector matching single-line answer boxes, where Enter goes to the next blank part or checks. */
 export const PRACTICE_ANSWER_SELECTOR = '[data-practice-answer="true"]';
 
+/** Selector matching what a checked answer reveals: the verdict, explanation and lecture moment. */
+export const PRACTICE_FEEDBACK_SELECTOR = "[data-practice-feedback]";
+
 /** ARIA attribute names and truthy token inspected by keyboard guards. */
 export const ARIA_ATTR = {
   PRESSED: "aria-pressed",

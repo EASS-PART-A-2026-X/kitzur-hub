@@ -120,6 +120,7 @@ export function FlashcardQuestion({
       {partResult && (
         <footer
           className="kh-flashcard-feedback"
+          data-practice-feedback
           data-correct={partResult.correct ? "true" : "false"}
         >
           <div className="kh-fc-verdict">

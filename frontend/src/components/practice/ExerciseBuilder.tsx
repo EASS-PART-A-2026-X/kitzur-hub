@@ -10,9 +10,11 @@ import type { GeneratePracticeRequest } from "../../hooks/useGeneratePractice";
 import { revealOnMount } from "../../lib/motion";
 import { type BuilderForm, practiceLectures } from "../../lib/practice";
 import { LectureSelect } from "../LectureSelect";
+import { PracticeNeedsLecture } from "./PracticeNeedsLecture";
 import { PracticeSummaryLine } from "./PracticeSummaryLine";
 
 interface ExerciseBuilderProps {
+  courseId: number;
   /** Kept by the caller, because the builder unmounts while a generation runs. */
   form: BuilderForm;
   onFormChange: (form: BuilderForm) => void;
@@ -35,6 +37,7 @@ interface ExerciseBuilderProps {
  * @returns The builder.
  */
 export function ExerciseBuilder({
+  courseId,
   form,
   onFormChange,
   lectures,
@@ -53,20 +56,22 @@ export function ExerciseBuilder({
   const { usable, newest } = practiceLectures(lectures);
   const lectureId = fixedLectureId ?? form.lectureId ?? newest;
   const { count } = form;
+  // Without a transcript there is nothing to write questions from, so the reason shows at once.
+  const canCreate = lectureId !== null;
   const canPractice = hasExisting && onPracticeExisting !== undefined;
 
   return (
     <Stack className="kh-builder" gap="lg">
       <Text className="kh-builder-intro">{t("practice.builder.intro")}</Text>
       {summary && <PracticeSummaryLine summary={summary} />}
-      {(canPractice || !form.expanded) && (
+      {(canPractice || (canCreate && !form.expanded)) && (
         <Group gap="sm">
           {canPractice && (
             <Button variant={form.expanded ? "default" : "filled"} onClick={onPracticeExisting}>
               {t("practice.builder.practiceExisting")}
             </Button>
           )}
-          {!form.expanded && (
+          {canCreate && !form.expanded && (
             <Button
               variant={canPractice ? "default" : "filled"}
               size={hasExisting ? "sm" : "md"}
@@ -78,9 +83,7 @@ export function ExerciseBuilder({
         </Group>
       )}
 
-      {form.expanded && lectureId === null && (
-        <Text className="kh-muted">{t("practice.builder.noTranscripts")}</Text>
-      )}
+      {!canCreate && <PracticeNeedsLecture courseId={courseId} />}
 
       {form.expanded && lectureId !== null && (
         <section className="kh-builder-step" ref={opened.expanded ? undefined : revealOnMount}>

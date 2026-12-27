@@ -2,7 +2,7 @@
  * State and actions for an active practice session: current question, per-question drafts,
  * server grading, rubric saving, advancing and keyboard shortcut wiring.
  */
-import { type RefObject, useState } from "react";
+import { type RefObject, useEffect, useState } from "react";
 import { gradingProblemOf } from "../../api/errors";
 import type { AttemptResult, GradingProblem, PracticeQuestion } from "../../api/types";
 import {
@@ -21,6 +21,7 @@ import {
   type PartDraft,
   rubricParts,
 } from "../../lib/practice";
+import { clearRound, hasProgress, type RoundProgress, writeRound } from "../../lib/practiceRound";
 import { activeChoicePart, needsAnswers } from "./practiceSessionHelpers";
 
 /** Active session state and handlers returned by `usePracticeRunner`. */
@@ -44,7 +45,12 @@ interface PracticeRunner {
   submitCurrent: () => void;
   saveRubricTicks: () => void;
   next: () => void;
+  /** End the round before its last question. */
+  finish: () => void;
 }
+
+/** What `useTopOnChange` watches once the end screen replaced the questions. */
+const ROUND_END = "end";
 
 /**
  * Move focus after a number key picked an option, so pressing Enter next submits: to the new
@@ -74,23 +80,32 @@ function syncOptionFocus(
 }
 
 /**
- * Manage one practice round's progression, drafts, mutations and keyboard shortcuts.
+ * Manage one practice round's progression, drafts, mutations and keyboard shortcuts, and keep the
+ * round stored until it ends.
  *
  * @param courseId Course id for cache invalidation on attempt mutations.
  * @param questions Questions of the current round.
+ * @param roundId Where the round is stored.
+ * @param start Where the round starts: its beginning, or how far a continued one got.
  * @returns Current question state and action handlers.
  */
-export function usePracticeRunner(courseId: number, questions: PracticeQuestion[]): PracticeRunner {
+export function usePracticeRunner(
+  courseId: number,
+  questions: PracticeQuestion[],
+  roundId: string,
+  start: RoundProgress,
+): PracticeRunner {
   const notify = useNotify();
   const answer = useAnswerQuestion(courseId);
   const saveTicks = useSaveRubric(courseId);
-  const [position, setPosition] = useState(0);
-  const [results, setResults] = useState<Record<number, AttemptResult>>({});
-  const [drafts, setDrafts] = useState<Record<string, PartDraft>>({});
-  const frameRef = useTopOnChange<HTMLDivElement>(position);
+  const [position, setPosition] = useState(start.position);
+  const [stopped, setStopped] = useState(false);
+  const [results, setResults] = useState<Record<number, AttemptResult>>(start.results);
+  const [drafts, setDrafts] = useState<Record<string, PartDraft>>(start.drafts);
 
-  const active = questions.length > 0 && position < questions.length;
+  const active = !stopped && position < questions.length;
   const question = active ? questions[position] : null;
+  const frameRef = useTopOnChange<HTMLDivElement>(active ? position : ROUND_END);
   const result = question ? (results[question.id] ?? null) : null;
   const answers = question ? collectAnswers(question.parts, drafts) : [];
   const rubrics = question ? rubricParts(question.parts) : [];
@@ -104,6 +119,13 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
         (part) => !result.part_results.find((item) => item.part_id === part.id)?.answered,
       ),
   );
+
+  // A round nobody answered yet is not stored, so it does not push out an older open one.
+  useEffect(() => {
+    const progress = { position, results, drafts };
+    if (!active) clearRound(roundId);
+    else if (hasProgress(progress)) writeRound(roundId, questions, progress);
+  }, [active, roundId, questions, position, results, drafts]);
 
   /** Keep a graded attempt for its question. @param graded Graded attempt from the server. */
   const keep = (graded: AttemptResult) =>
@@ -174,11 +196,11 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
     setPosition((current) => current + 1);
   };
 
-  /** Continue, first saving ticks the student made but did not save. */
-  const next = () => {
+  /** Leave the question, first saving ticks the student made but did not save. @param leave How. */
+  const leaveWith = (leave: () => void) => {
     const ticked = rubrics.some((part) => drafts[part.id]?.ticked.length);
-    if (needsRubricSave && ticked) saveTicksThen(advance);
-    else advance();
+    if (needsRubricSave && ticked) saveTicksThen(leave);
+    else leave();
   };
 
   const enterAction = !active
@@ -219,6 +241,7 @@ export function usePracticeRunner(courseId: number, questions: PracticeQuestion[
     pickChoice,
     submitCurrent,
     saveRubricTicks,
-    next,
+    next: () => leaveWith(advance),
+    finish: () => leaveWith(() => setStopped(true)),
   };
 }

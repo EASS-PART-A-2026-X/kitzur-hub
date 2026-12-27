@@ -14,7 +14,10 @@ import { awaitsSelfGrading, missedGroundings } from "./practiceSessionHelpers";
 
 interface PracticeEndScreenProps {
   courseId: number;
+  /** The questions the student answered. */
   questions: PracticeQuestion[];
+  /** How many questions the round had; more than `questions` when it was stopped early. */
+  planned: number;
   results: Record<number, AttemptResult>;
   /** Start a round containing only the missed question ids. */
   onRetryMissed: (questionIds: number[]) => void;
@@ -71,6 +74,7 @@ function QuestionList({ title, questions, renderExtra }: QuestionListProps) {
 export function PracticeEndScreen({
   courseId,
   questions,
+  planned,
   results,
   onRetryMissed,
   onRestart,
@@ -92,6 +96,11 @@ export function PracticeEndScreen({
         <Text size="lg" className="kh-figures">
           {t("practice.score", { correct, total: questions.length })}
         </Text>
+        {questions.length < planned && (
+          <Text className="kh-figures kh-muted">
+            {t("practice.stoppedEarly", { answered: questions.length, planned })}
+          </Text>
+        )}
       </Stack>
 
       {missed.length > 0 && (

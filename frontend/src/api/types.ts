@@ -78,6 +78,7 @@ export type PartResult = AttemptResult["part_results"][number];
 /** A final part's key, revealed after grading, tagged by its `format`. */
 export type FinalKey = NonNullable<PartResult["final_key"]>;
 export type PracticeSummary = Schemas["PracticeSummary"];
+export type PracticeLectureCount = Schemas["PracticeLectureCount"];
 export type PartGrounding = Schemas["PartGrounding"];
 
 export type CourseRadar = Schemas["CourseRadarPublic"];

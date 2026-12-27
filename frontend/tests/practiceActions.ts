@@ -11,11 +11,12 @@ export async function openSetup() {
   await userEvent.click(await screen.findByRole("button", { name: "תרגול שאלות קיימות" }));
 }
 
-/** Open the practice page and start a session from the setup screen. */
+/** Open the practice page and start a session from the setup screen. @returns The rendered page. */
 export async function startSession() {
-  renderRoute("/courses/1/practice");
+  const page = renderRoute("/courses/1/practice");
   await openSetup();
   await userEvent.click(screen.getByRole("button", { name: "התחלת תרגול" }));
+  return page;
 }
 
 /**
