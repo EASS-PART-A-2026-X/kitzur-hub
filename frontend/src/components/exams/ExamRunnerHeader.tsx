@@ -4,10 +4,11 @@
  * keep only the timer, submit and the pills in view (exam-runner.css).
  */
 import { Button, Popover, Text, Title, UnstyledButton } from "@mantine/core";
+import { useDisclosure, useHotkeys } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { MockExamPublic } from "../../api/types";
-import { ROUTES } from "../../config/constants";
+import { KEY, ROUTES } from "../../config/constants";
 import { formatClock } from "../../lib/format";
 import { byPosition } from "../../lib/keys";
 import { timeIsShort } from "../../lib/mockExam";
@@ -36,12 +37,17 @@ interface ExamRunnerHeaderProps {
  * Focus-mode top bar: exam title, timer (accented under the warning threshold), way out that
  * reassures the student the attempt stays saved, question pills, rules and submit.
  *
+ * Developer note: Mantine closes a popover on Escape only while the focus is inside it, and opening
+ * the rules leaves the focus on their button, so Escape is heard on the whole page while they show.
+ *
  * @param props The course, exam, clock, pill states and handlers.
  * @returns The header bar.
  */
 export function ExamRunnerHeader(props: ExamRunnerHeaderProps) {
   const { courseId, exam, secondsLeft, active, complete, flagged } = props;
   const { t } = useTranslation();
+  const [rulesOpen, rules] = useDisclosure(false);
+  useHotkeys(rulesOpen ? [[KEY.ESCAPE, rules.close]] : [], []);
   const warning = timeIsShort(secondsLeft);
   /** What a pill says: a problem first, then whether the question is done. */
   const pillLabel = (index: number) => {
@@ -67,9 +73,11 @@ export function ExamRunnerHeader(props: ExamRunnerHeaderProps) {
           </Title>
         </div>
         {exam.rules.length > 0 && (
-          <Popover position="bottom-end" shadow="none">
+          <Popover position="bottom-end" shadow="none" opened={rulesOpen} onChange={rules.set}>
             <Popover.Target>
-              <Button variant="default">{t("exams.mock.runner.rules")}</Button>
+              <Button variant="default" onClick={rules.toggle}>
+                {t("exams.mock.runner.rules")}
+              </Button>
             </Popover.Target>
             <Popover.Dropdown className="kh-runner-rules">
               <ul>
