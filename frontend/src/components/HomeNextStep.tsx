@@ -96,7 +96,7 @@ export function HomeNextStep({
             <span>{t(remembered ? "home.nextCourseHint" : "home.nextCourseFallback")}</span>
           </p>
         </div>
-        <Button component={Link} to={ROUTES.course(course.id)} variant="filled" size="md">
+        <Button component={Link} to={ROUTES.course(course.id)} variant="filled" size="sm">
           {t("home.openCourse")}
         </Button>
       </section>
@@ -131,7 +131,7 @@ export function HomeNextStep({
           </span>
         </p>
       </div>
-      <Button component={Link} to={to} variant="filled" size="md">
+      <Button component={Link} to={to} variant="filled" size="sm">
         {cta}
       </Button>
     </section>

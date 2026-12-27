@@ -9,7 +9,6 @@ import { DEADLINE_SOON_DAYS, ICON_SIZE, ROUTES } from "../config/constants";
 import { courseTone } from "../lib/courseColor";
 import { daysUntil, formatDate } from "../lib/dates";
 import { dirOf } from "../lib/text";
-import { CourseDot } from "./CourseDot";
 
 /**
  * Render a course as a rounded card that opens its desk.
@@ -26,7 +25,7 @@ export function CourseCard({ course }: { course: Course }) {
       data-course-tone={courseTone(course.id)}
     >
       <span className="kh-course-card-facts kh-muted kh-small">
-        <bdi className="kh-course-pill" dir={dirOf(course.code)}>
+        <bdi className="kh-course-card-code" dir={dirOf(course.code)}>
           {course.code}
         </bdi>
         <bdi dir={dirOf(course.semester)}>{course.semester}</bdi>
@@ -45,7 +44,6 @@ export function CourseCard({ course }: { course: Course }) {
         </span>
       )}
       <span className="kh-course-card-facts kh-course-card-foot kh-muted kh-small">
-        <CourseDot courseId={course.id} />
         <span className="kh-course-card-count">
           <IconPresentation size={ICON_SIZE.TEXT} aria-hidden />
           <span>{t("home.lectures", { count: course.lecture_count })}</span>

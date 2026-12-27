@@ -38,7 +38,7 @@ afterEach(() => vi.useRealTimers());
 /**
  * Find the colour dot inside an element.
  *
- * @param element The row, card or button.
+ * @param element The row or button.
  * @returns The dot's tone, or undefined without a dot.
  */
 function dotTone(element: HTMLElement) {
@@ -46,15 +46,15 @@ function dotTone(element: HTMLElement) {
 }
 
 describe("Course colour identity", () => {
-  it("gives each course card its own tone and a tinted code", async () => {
+  it("gives each course card its own tone, with the code as plain ink text and no dot or pill", async () => {
     renderRoute(ROUTES.home);
     const grid = await screen.findByRole("region", { name: "הקורסים שלי" });
     const first = within(grid).getByRole("link", { name: new RegExp(COURSE.name) });
     const second = within(grid).getByRole("link", { name: new RegExp(OTHER.name) });
     expect(first).toHaveAttribute(TONE_ATTRIBUTE, TONE);
     expect(second).toHaveAttribute(TONE_ATTRIBUTE, OTHER_TONE);
-    expect(dotTone(second)).toBe(OTHER_TONE);
-    expect(within(second).getByText(OTHER.code)).toHaveClass("kh-course-pill");
+    expect(second.querySelector(".kh-course-dot, .kh-course-pill")).toBeNull();
+    expect(within(second).getByText(OTHER.code)).toHaveClass("kh-course-card-code");
     expect(within(grid).getByRole("button", { name: "קורס חדש" })).not.toHaveAttribute(
       TONE_ATTRIBUTE,
     );

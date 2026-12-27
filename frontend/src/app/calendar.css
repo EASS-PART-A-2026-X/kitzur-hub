@@ -3,7 +3,7 @@
 .kh-cal {
   display: flex;
   flex-direction: column;
-  gap: var(--kh-space-14);
+  gap: var(--kh-space-10);
   inline-size: 100%;
   max-inline-size: var(--kh-cal-wide-max);
   margin-inline: auto;
@@ -27,8 +27,8 @@
   display: flex;
   align-items: center;
   gap: var(--kh-space-8);
-  padding-block: var(--kh-space-6);
-  padding-inline: var(--kh-space-8);
+  padding-block: var(--kh-space-4);
+  padding-inline: var(--kh-space-6);
   background: var(--kh-ground);
   border: var(--kh-border-1) solid var(--kh-raised);
   border-radius: var(--kh-radius);
@@ -151,7 +151,7 @@
 }
 
 .kh-cal-agenda {
-  padding-block-start: var(--kh-space-12);
+  padding-block-start: var(--kh-space-8);
   border-block-start: var(--kh-border-1) solid var(--kh-raised);
 }
 
@@ -180,7 +180,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--kh-space-10);
-  padding: var(--kh-space-12);
+  padding: var(--kh-space-10);
   background: var(--kh-surface);
   border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);

@@ -9,8 +9,8 @@
 }
 
 .kh-course-pill {
-  padding-block: var(--kh-space-2);
-  padding-inline: var(--kh-space-8);
+  padding-block: 0;
+  padding-inline: var(--kh-space-6);
   background: var(--kh-course-soft);
   border: var(--kh-border-1) solid var(--kh-course-line);
   border-radius: var(--kh-radius);
