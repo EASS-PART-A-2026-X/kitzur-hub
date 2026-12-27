@@ -127,8 +127,9 @@ you read.
 ### Exam radar
 
 The radar collects every "this will be on the exam" moment from all the lectures: what the lecturer
-announced, questions raised in class and common mistakes. Filter by topic, read the original quote, and
-jump to its timestamp. These topics also get more weight in mock exams.
+announced, questions raised in class and common mistakes. Filter by topic or by
+kind of hint, read the original quote, and jump to its timestamp. These topics also get more weight in
+mock exams.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/radar-dark.png">

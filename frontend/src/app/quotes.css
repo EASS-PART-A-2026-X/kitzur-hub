@@ -24,13 +24,11 @@
   color: var(--kh-muted);
 }
 
-/* Featured moment (exam hints): larger quote on top, speaker directly beneath. */
+/* Featured moment (exam hints): the quote on top, speaker directly beneath. */
 .kh-quote-featured {
   display: flex;
   flex-direction: column-reverse;
   gap: var(--kh-space-4);
-  font-size: var(--kh-font-20);
-  line-height: 1.45;
 }
 
 /* A formula inside Hebrew text: its own left-to-right box, moved whole to the next line. */

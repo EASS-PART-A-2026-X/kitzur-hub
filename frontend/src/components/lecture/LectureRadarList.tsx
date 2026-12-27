@@ -1,15 +1,17 @@
 /**
- * A lecture's exam radar: the moments the lecture hinted at the exam, with each quote shown
- * directly in the speaker's voice (serif for the lecturer only).
+ * A lecture's exam radar: the moments the lecture hinted at the exam as cards, with each quote
+ * shown directly in the speaker's voice (serif for the lecturer only).
  */
 import { Text } from "@mantine/core";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { SPEAKER_ROLE } from "../../api/generated";
 import type { RadarHit, Segment } from "../../api/types";
-import { isAskedInClass } from "../../lib/examHint";
-import { dirOf } from "../../lib/text";
-import { RadarHintTag } from "../RadarHintTag";
-import { SpeakerQuote } from "../SpeakerQuote";
+import { useChoices } from "../../hooks/useChoices";
+import { countHintCategories, hintsOfCategories } from "../../lib/examHint";
+import { HintCard } from "../HintCard";
+import { HintCount } from "../HintCount";
+import { HintFilterBar } from "../HintFilterBar";
 import { TimestampJump } from "./TimestampJump";
 
 interface LectureRadarListProps {
@@ -21,50 +23,59 @@ interface LectureRadarListProps {
 }
 
 /**
- * "This will be on the exam": each hit shows its signal, topic, direct quote with speaker and
- * timestamp beneath, and why it matters (left out when a student is quoted). An explicit exam mention carries the one accent.
+ * "This will be on the exam": a card per hit with its signal, timestamp, topic, direct quote and
+ * why it matters. A lecture with more than one kind of hint can be filtered by kind.
  *
  * @param props The lecture's radar hits, transcript segments and the jump handler.
  * @returns The radar section.
  */
 export function LectureRadarList({ hits, segments, onJump }: LectureRadarListProps) {
   const { t } = useTranslation();
+  const allRef = useRef<HTMLButtonElement>(null);
+  const hints = hits.map((hit) => ({
+    ...hit,
+    speaker: segments[hit.segment_index]?.speaker ?? SPEAKER_ROLE.UNKNOWN,
+  }));
+  const kinds = countHintCategories(hints);
+  const { chosen, toggle, clear } = useChoices(kinds.map(({ category }) => category));
+  const shown = hintsOfCategories(hints, chosen);
+
+  /** Show every hint again. */
+  const showAll = () => {
+    clear();
+    allRef.current?.focus();
+  };
+
   return (
     <section className="kh-la-block" aria-label={t("lectureAnalysis.radar")}>
-      <h2 className="kh-la-heading">{t("lectureAnalysis.radar")}</h2>
+      <div className="kh-hint-head">
+        <h2 className="kh-la-heading">{t("lectureAnalysis.radar")}</h2>
+        {hits.length > 0 && <HintCount count={hits.length} />}
+        {kinds.length > 1 && (
+          <HintFilterBar
+            kinds={kinds}
+            chosen={chosen}
+            onToggle={toggle}
+            filtered={chosen.length > 0}
+            shown={shown.length}
+            total={hits.length}
+            onClear={showAll}
+            allRef={allRef}
+          />
+        )}
+      </div>
       {hits.length === 0 ? (
         <Text className="kh-muted">{t("lectureAnalysis.radarEmpty")}</Text>
       ) : (
-        <ol className="kh-la-list">
-          {hits.map((hit) => {
-            const speaker = segments[hit.segment_index]?.speaker ?? SPEAKER_ROLE.UNKNOWN;
-            return (
-              <li key={hit.id} className="kh-la-item">
-                <div className="kh-la-item-head">
-                  <RadarHintTag kind={hit.signal_kind} speaker={speaker} />
-                  <h3 className="kh-la-item-title" dir={dirOf(hit.topic)}>
-                    {hit.topic}
-                  </h3>
-                </div>
-                {hit.quote !== "" && (
-                  <SpeakerQuote speaker={speaker} className="kh-quote-featured kh-radar-quote">
-                    {hit.quote}
-                  </SpeakerQuote>
-                )}
-                <div className="kh-radar-meta">
-                  <TimestampJump
-                    seconds={hit.start_sec}
-                    onJump={() => onJump(hit.segment_index, hit.quote)}
-                  />
-                </div>
-                {!isAskedInClass(speaker) && (
-                  <Text size="sm" className="kh-muted" dir={dirOf(hit.reason)}>
-                    {hit.reason}
-                  </Text>
-                )}
-              </li>
-            );
-          })}
+        <ol className="kh-hint-grid">
+          {shown.map((hint) => (
+            <HintCard key={hint.id} hint={hint}>
+              <TimestampJump
+                seconds={hint.start_sec}
+                onJump={() => onJump(hint.segment_index, hint.quote)}
+              />
+            </HintCard>
+          ))}
         </ol>
       )}
     </section>

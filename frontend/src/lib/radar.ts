@@ -17,14 +17,17 @@ function radarTopicKey(topic: string): string {
 }
 
 /**
- * The hits under one topic, or all of them when no topic is chosen.
+ * The hits under any of the chosen topics, or all of them when no topic is chosen.
  *
  * @param hits Every hit of the course.
- * @param topic The chosen topic, or null for all.
+ * @param topics The chosen topics.
  * @returns The hits to show, in the server's order.
  */
-export function hitsOfTopic(hits: CourseRadarHit[], topic: string | null): CourseRadarHit[] {
-  if (topic === null) return hits;
-  const key = radarTopicKey(topic);
-  return hits.filter((hit) => radarTopicKey(hit.topic) === key);
+export function hitsOfTopics(
+  hits: readonly CourseRadarHit[],
+  topics: readonly string[],
+): readonly CourseRadarHit[] {
+  if (topics.length === 0) return hits;
+  const keys = new Set(topics.map(radarTopicKey));
+  return hits.filter((hit) => keys.has(radarTopicKey(hit.topic)));
 }

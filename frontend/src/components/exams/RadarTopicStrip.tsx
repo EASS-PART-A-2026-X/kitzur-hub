@@ -1,65 +1,71 @@
 /**
- * The radar's topic weights as filter chips: each topic, its hit count and a weight meter.
+ * The radar's topic weights as a grid of boxes: each topic, its hit count and a weight meter.
  */
-import { Progress, UnstyledButton } from "@mantine/core";
+import { Progress, UnstyledButton, VisuallyHidden } from "@mantine/core";
+import { IconCheck } from "@tabler/icons-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import type { RadarTopicHint } from "../../api/types";
-import { PERCENT } from "../../config/constants";
+import type { CourseRadarHit, RadarTopicHint } from "../../api/types";
+import { ICON_SIZE, PERCENT } from "../../config/constants";
+import { HINT_CATEGORY, isExplicitExam } from "../../lib/examHint";
+import { hitsOfTopics } from "../../lib/radar";
 import { dirOf } from "../../lib/text";
+import { HintCount } from "../HintCount";
 
 interface RadarTopicStripProps {
-  topics: RadarTopicHint[];
-  /** The chosen topic, or null when every hit shows. */
-  chosen: string | null;
-  /** Called with a topic to filter by it, or null to show every hit. */
-  onChoose: (topic: string | null) => void;
+  topics: readonly RadarTopicHint[];
+  /** Every hit of the course, to mark the topics the lecturer said will be on the exam. */
+  hits: readonly CourseRadarHit[];
+  /** The chosen topics; none means every topic shows. */
+  chosen: readonly string[];
+  /** Called with a topic to choose it, or to drop it when it is chosen. */
+  onToggle: (topic: string) => void;
 }
 
 /**
- * Render the "all" chip and one chip per topic, heaviest first (the server's order).
+ * Render one selectable box per topic, heaviest first (the server's order).
  *
- * @param props The topics, the chosen one and the handler.
- * @returns The strip.
+ * @param props The topics, the hits, the chosen topics and the handler.
+ * @returns The titled grid.
  */
-export function RadarTopicStrip({ topics, chosen, onChoose }: RadarTopicStripProps) {
+export function RadarTopicStrip({ topics, hits, chosen, onToggle }: RadarTopicStripProps) {
   const { t } = useTranslation();
+  const titleId = useId();
   return (
-    <ul className="kh-radar-topics" aria-label={t("exams.radar.topics")}>
-      <li>
-        <UnstyledButton
-          className="kh-radar-chip"
-          aria-pressed={chosen === null}
-          onClick={() => onChoose(null)}
-        >
-          {t("exams.radar.all")}
-        </UnstyledButton>
-      </li>
-      {topics.map((topic) => {
-        const active = chosen === topic.topic;
-        return (
-          <li key={topic.topic}>
+    <div className="kh-topic-boxes">
+      <span id={titleId} className="kh-topic-boxes-title">
+        {t("exams.radar.topics")}
+      </span>
+      <ul className="kh-topic-grid" aria-labelledby={titleId}>
+        {topics.map(({ topic, hit_count, weight }) => (
+          <li key={topic}>
             <UnstyledButton
-              className="kh-radar-chip"
-              aria-pressed={active}
-              // A second click on the chosen topic clears the filter.
-              onClick={() => onChoose(active ? null : topic.topic)}
+              className="kh-topic-box"
+              aria-pressed={chosen.includes(topic)}
+              onClick={() => onToggle(topic)}
             >
-              <span className="kh-radar-chip-line">
-                <span dir={dirOf(topic.topic)}>{topic.topic}</span>
-                <span className="kh-figures kh-muted">
-                  {t("exams.radar.hitCount", { count: topic.hit_count })}
+              <span className="kh-topic-box-line">
+                <span className="kh-topic-box-check" aria-hidden>
+                  <IconCheck size={ICON_SIZE.MENU} />
                 </span>
+                <span className="kh-topic-box-title" dir={dirOf(topic)}>
+                  {topic}
+                </span>
+                {hitsOfTopics(hits, [topic]).some(isExplicitExam) && (
+                  <>
+                    <span className="kh-hint-dot" aria-hidden />{" "}
+                    <VisuallyHidden>
+                      {t(`exams.radar.signals.${HINT_CATEGORY.EXPLICIT_EXAM}`)}
+                    </VisuallyHidden>
+                  </>
+                )}
+                <HintCount count={hit_count} />
               </span>
-              <Progress
-                value={topic.weight * PERCENT}
-                size="xs"
-                className="kh-radar-meter"
-                aria-hidden
-              />
+              <Progress value={weight * PERCENT} size="xs" aria-hidden />
             </UnstyledButton>
           </li>
-        );
-      })}
-    </ul>
+        ))}
+      </ul>
+    </div>
   );
 }

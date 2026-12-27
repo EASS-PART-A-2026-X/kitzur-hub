@@ -62,7 +62,7 @@ const DYNAMIC_LOCALE_PREFIXES: readonly string[] = [
   "exams.finalFormats.",
   "exams.solvers.",
   "exams.mock.runner.warnings.",
-  // Radar signal kinds and practice question sources: `exams.radar.signals.${k}`, `practice.sources.${s}`
+  // Exam hint categories and practice question sources: `exams.radar.signals.${category}`, `practice.sources.${s}`
   "exams.radar.signals.",
   "practice.sources.",
 ];
