@@ -49,21 +49,30 @@ export function HomeNextStep({
 
   if (pending) {
     return (
-      <section className="kh-next kh-home-next" aria-labelledby={headingId} role="status" aria-busy>
+      <section className="kh-next kh-home-next" aria-labelledby={headingId}>
         <div className="kh-next-body">
-          <p id={headingId} className="kh-eyebrow">
+          <h2 id={headingId} className="kh-eyebrow">
             {t("home.nextStepHeading")}
-          </p>
-          <Skeleton
-            className="kh-skeleton"
-            height={NEXT_SKELETON_HEIGHT}
-            width={NEXT_SKELETON_TITLE_WIDTH}
-          />
-          <Skeleton
-            className="kh-skeleton"
-            height={NEXT_SKELETON_META_HEIGHT}
-            width={NEXT_SKELETON_META_WIDTH}
-          />
+          </h2>
+          <div
+            className="kh-next-body"
+            role="status"
+            aria-busy="true"
+            aria-label={t("common.loading")}
+          >
+            <Skeleton
+              className="kh-skeleton"
+              animate={false}
+              height={NEXT_SKELETON_HEIGHT}
+              width={NEXT_SKELETON_TITLE_WIDTH}
+            />
+            <Skeleton
+              className="kh-skeleton"
+              animate={false}
+              height={NEXT_SKELETON_META_HEIGHT}
+              width={NEXT_SKELETON_META_WIDTH}
+            />
+          </div>
         </div>
       </section>
     );
@@ -73,13 +82,13 @@ export function HomeNextStep({
   if (!step) return null;
 
   if (step.kind === HOME_NEXT_KIND.COURSE) {
-    const { course } = step;
+    const { course, remembered } = step;
     return (
       <section className="kh-next kh-home-next" aria-labelledby={headingId}>
         <div className="kh-next-body">
-          <p id={headingId} className="kh-eyebrow">
+          <h2 id={headingId} className="kh-eyebrow">
             {t("home.nextStepHeading")}
-          </p>
+          </h2>
           <p className="kh-home-next-title" dir={dirOf(course.name)}>
             {course.name}
           </p>
@@ -87,7 +96,7 @@ export function HomeNextStep({
             <span>
               <bdi dir={dirOf(course.code)}>{course.code}</bdi>
             </span>
-            <span>{t("home.nextCourseHint")}</span>
+            <span>{t(remembered ? "home.nextCourseHint" : "home.nextCourseFallback")}</span>
           </p>
         </div>
         <Button component={Link} to={ROUTES.course(course.id)} className="kh-self-start">
@@ -109,9 +118,9 @@ export function HomeNextStep({
   return (
     <section className="kh-next kh-home-next" aria-labelledby={headingId}>
       <div className="kh-next-body">
-        <p id={headingId} className="kh-eyebrow">
+        <h2 id={headingId} className="kh-eyebrow">
           {t("home.nextStepHeading")}
-        </p>
+        </h2>
         <p className="kh-home-next-title" dir={dirOf(title)}>
           {title}
         </p>
@@ -122,7 +131,9 @@ export function HomeNextStep({
           <span className={isOverdue ? "kh-overdue" : isExam ? "kh-on-exam" : undefined}>
             {relativeDays(t, mission.days)}
           </span>
-          <span className="kh-num">{formatDate(mission.due)}</span>
+          <span>
+            <span className="kh-num">{formatDate(mission.due)}</span>
+          </span>
         </p>
       </div>
       <Button component={Link} to={to} className="kh-self-start">

@@ -14,6 +14,7 @@ const home = {
   openTasks_other: "{{count}} משימות פתוחות",
   nextStepHeading: "מה עושים עכשיו?",
   nextCourseHint: "המשך למידה בקורס האחרון שפתחתם.",
+  nextCourseFallback: "כניסה ללוח הקורס.",
   openCourse: "פתיחת הקורס",
   examTitle: "מבחן בקורס {{course}}",
   prepareExam: "מעבר להכנה למבחן",

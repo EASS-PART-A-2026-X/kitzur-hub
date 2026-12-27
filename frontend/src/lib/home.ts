@@ -3,13 +3,16 @@
  */
 import { CALENDAR_ITEM_KIND, TASK_STATUS } from "../api/generated";
 import type { CalendarItem, Course } from "../api/types";
+import { EXAM_PREP_DAYS, TASK_IMMINENT_DAYS } from "../config/desk";
 import {
   HOME_EXAM_WINDOW_DAYS,
   HOME_MISSIONS_LIMIT,
   HOME_NEXT_KIND,
+  HOME_RECENT_OVERDUE_DAYS,
   HOME_WEEK_DAYS,
 } from "../config/home";
 import { daysUntil } from "./dates";
+import { capWithLeadOverdue } from "./desk";
 
 /** One mission row shown under "This week's missions" on Home. */
 export interface HomeMission {
@@ -19,8 +22,6 @@ export interface HomeMission {
   kind: CalendarItem["kind"];
   /** Course owning the mission. */
   courseId: number;
-  /** Short course code for the badge. */
-  courseCode: string;
   /** Full course name for context. */
   courseName: string;
   /** Task title or exam label. */
@@ -44,6 +45,8 @@ type HomeNextStep =
   | {
       kind: typeof HOME_NEXT_KIND.COURSE;
       course: Course;
+      /** True when the course came from local storage rather than falling back to the first one. */
+      remembered: boolean;
     };
 
 /**
@@ -62,12 +65,38 @@ function toMission(item: CalendarItem, now: Date): HomeMission | null {
     id: item.id,
     kind: item.kind,
     courseId: item.course_id,
-    courseCode: item.course_code,
     courseName: item.course_name,
     title: item.title,
     due: item.due_at ?? item.date,
     days,
   };
+}
+
+/**
+ * Partition open calendar items into sorted overdue (most recently overdue first) and sorted
+ * upcoming (earliest first) missions.
+ *
+ * @param items Calendar items for all courses.
+ * @param now Current instant.
+ * @returns Sorted overdue and upcoming missions.
+ */
+function partitionMissions(
+  items: CalendarItem[],
+  now: Date,
+): { overdue: HomeMission[]; upcoming: HomeMission[] } {
+  const overdue: HomeMission[] = [];
+  const upcoming: HomeMission[] = [];
+
+  for (const item of items) {
+    const mission = toMission(item, now);
+    if (!mission) continue;
+    if (mission.days < 0) overdue.push(mission);
+    else upcoming.push(mission);
+  }
+
+  overdue.sort((a, b) => b.due.localeCompare(a.due));
+  upcoming.sort((a, b) => a.due.localeCompare(b.due));
+  return { overdue, upcoming };
 }
 
 /**
@@ -81,8 +110,9 @@ function isInWindow({ kind, days }: HomeMission): boolean {
 }
 
 /**
- * Collect this week's missions across all courses: overdue open tasks (most recently overdue
- * first), open tasks due within 7 days, and upcoming exams within 14 days, capped for scannability.
+ * Collect this week's missions across all courses: at most one overdue open task first (most
+ * recently overdue), then open tasks due within 7 days and upcoming exams within 14 days, then
+ * extra overdue tasks if slots remain, capped for scannability.
  *
  * Developer note: `next` keeps the nearest deadline on screen when the list would hide it, because
  * the week is clear, only overdue work is listed, or the cap cut it off. Items due on the same day
@@ -96,37 +126,30 @@ export function weeklyMissions(
   items: CalendarItem[],
   now: Date = new Date(),
 ): { items: HomeMission[]; hidden: number; next: HomeMission[] } {
-  const overdue: HomeMission[] = [];
-  const upcoming: HomeMission[] = [];
-
-  for (const item of items) {
-    const mission = toMission(item, now);
-    if (!mission) continue;
-    if (mission.days < 0) overdue.push(mission);
-    else upcoming.push(mission);
-  }
-
-  overdue.sort((a, b) => b.due.localeCompare(a.due));
-  upcoming.sort((a, b) => a.due.localeCompare(b.due));
-
-  const inWindow = [...overdue, ...upcoming.filter(isInWindow)];
-  const listed = inWindow.slice(0, HOME_MISSIONS_LIMIT);
-  const nearest = upcoming.filter((mission) => mission.days === upcoming[0].days);
+  const { overdue, upcoming } = partitionMissions(items, now);
+  const upcomingInWindow = upcoming.filter(isInWindow);
+  const inWindowCount = overdue.length + upcomingInWindow.length;
+  const listed = capWithLeadOverdue(overdue, upcomingInWindow, HOME_MISSIONS_LIMIT);
+  const nearest =
+    upcoming.length > 0 ? upcoming.filter((mission) => mission.days === upcoming[0].days) : [];
   const next = nearest.some((mission) => listed.includes(mission)) ? [] : nearest;
+  const nextInWindowCount = next.filter(isInWindow).length;
   return {
     items: listed,
-    hidden: inWindow.filter((mission) => !listed.includes(mission) && !next.includes(mission))
-      .length,
+    hidden: Math.max(0, inWindowCount - listed.length - nextInWindowCount),
     next,
   };
 }
 
 /**
- * Pick one clear cross-course next action for the Control Center:
- * 1. Most recently overdue open task.
- * 2. Soonest open task due within this week.
- * 3. Soonest upcoming exam within two weeks.
- * 4. The last opened course (or first course) to jump straight back in.
+ * Pick one clear cross-course next action for the Control Center, aligned with the Desk's
+ * philosophy (an abandoned old overdue task never blocks real upcoming work):
+ * 1. Open task due today or tomorrow (0 to TASK_IMMINENT_DAYS).
+ * 2. Upcoming exam within EXAM_PREP_DAYS (0 to 7 days).
+ * 3. Other open task due within HOME_WEEK_DAYS (2 to 7 days).
+ * 4. Later upcoming exam within HOME_EXAM_WINDOW_DAYS (8 to 14 days).
+ * 5. Most recently overdue open task within HOME_RECENT_OVERDUE_DAYS (1 to 7 days past due).
+ * 6. The last opened course (or first course) to jump straight back in.
  *
  * @param courses Every course in the workspace.
  * @param items All calendar items (empty while loading).
@@ -142,26 +165,47 @@ export function pickHomeNextStep(
 ): HomeNextStep | null {
   if (courses.length === 0) return null;
 
-  const { items: missions } = weeklyMissions(items, now);
-  const overdueTask = missions.find(
-    (mission) => mission.kind === CALENDAR_ITEM_KIND.TASK && mission.days < 0,
+  const { overdue, upcoming } = partitionMissions(items, now);
+
+  const imminentTask = upcoming.find(
+    (mission) => mission.kind === CALENDAR_ITEM_KIND.TASK && mission.days <= TASK_IMMINENT_DAYS,
   );
-  if (overdueTask) {
-    return { kind: HOME_NEXT_KIND.OVERDUE, mission: overdueTask };
+  if (imminentTask) {
+    return { kind: HOME_NEXT_KIND.WEEK_TASK, mission: imminentTask };
   }
 
-  const weekTask = missions.find(
-    (mission) => mission.kind === CALENDAR_ITEM_KIND.TASK && mission.days >= 0,
+  const prepExam = upcoming.find(
+    (mission) => mission.kind === CALENDAR_ITEM_KIND.EXAM && mission.days <= EXAM_PREP_DAYS,
+  );
+  if (prepExam) {
+    return { kind: HOME_NEXT_KIND.EXAM, mission: prepExam };
+  }
+
+  const weekTask = upcoming.find(
+    (mission) => mission.kind === CALENDAR_ITEM_KIND.TASK && mission.days <= HOME_WEEK_DAYS,
   );
   if (weekTask) {
     return { kind: HOME_NEXT_KIND.WEEK_TASK, mission: weekTask };
   }
 
-  const upcomingExam = missions.find((mission) => mission.kind === CALENDAR_ITEM_KIND.EXAM);
-  if (upcomingExam) {
-    return { kind: HOME_NEXT_KIND.EXAM, mission: upcomingExam };
+  const windowExam = upcoming.find(
+    (mission) => mission.kind === CALENDAR_ITEM_KIND.EXAM && mission.days <= HOME_EXAM_WINDOW_DAYS,
+  );
+  if (windowExam) {
+    return { kind: HOME_NEXT_KIND.EXAM, mission: windowExam };
   }
 
-  const preferred = courses.find((course) => course.id === lastCourseId) ?? courses[0];
-  return { kind: HOME_NEXT_KIND.COURSE, course: preferred };
+  const recentOverdue = overdue.find(
+    (mission) =>
+      mission.kind === CALENDAR_ITEM_KIND.TASK && mission.days >= -HOME_RECENT_OVERDUE_DAYS,
+  );
+  if (recentOverdue) {
+    return { kind: HOME_NEXT_KIND.OVERDUE, mission: recentOverdue };
+  }
+
+  const rememberedCourse = courses.find((course) => course.id === lastCourseId);
+  if (rememberedCourse) {
+    return { kind: HOME_NEXT_KIND.COURSE, course: rememberedCourse, remembered: true };
+  }
+  return { kind: HOME_NEXT_KIND.COURSE, course: courses[0], remembered: false };
 }

@@ -1,6 +1,7 @@
-/* Control Center: centered shell with the course grid over a two-column dashboard (next step +
-   weekly missions beside the calendar), plus the AI mode switch in the sidebar footer. */
+/* Control Center: centered shell with the course grid over a two-column dashboard (next step and
+   weekly missions beside the calendar). Logical properties only: the UI is RTL. */
 .kh-home-shell {
+  container-type: inline-size;
   inline-size: 100%;
   max-inline-size: var(--kh-page-max);
   margin-inline: auto;
@@ -53,8 +54,12 @@
   padding: var(--kh-space-20);
 }
 
-.kh-home-next-title {
+.kh-home-next h2,
+.kh-home-next p {
   margin: 0;
+}
+
+.kh-home-next-title {
   font-size: var(--kh-font-20);
   font-weight: 600;
   line-height: 1.35;
@@ -154,6 +159,7 @@
 .kh-home-mission-text {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--kh-space-2);
   flex: 1 1 12rem;
   min-inline-size: 0;
@@ -187,7 +193,8 @@
   font-weight: 500;
 }
 
-@media (max-width: 62em) {
+/* Stack below 52rem of shell width (accounting for the desktop sidebar), so columns never crush. */
+@container (max-width: 52rem) {
   .kh-home-board {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--kh-space-28);

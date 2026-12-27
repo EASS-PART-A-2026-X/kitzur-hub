@@ -11,6 +11,11 @@
   color: var(--kh-muted);
 }
 
+/* Align with narrow pages (Tasks, Ask, Practice, NotFound) instead of leaving an inline offset. */
+.kh-breadcrumb:has(+ .kh-page-narrow) {
+  max-inline-size: var(--kh-page-narrow);
+}
+
 .kh-breadcrumb-back {
   display: flex;
   align-items: center;

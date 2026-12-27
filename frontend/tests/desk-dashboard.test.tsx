@@ -5,12 +5,14 @@
  */
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ROUTES } from "../src/config/constants";
 import { COURSE_ZOOM_IMPORT } from "../src/config/zoomHandoff";
 import { upcomingDeadlines } from "../src/lib/desk";
 import { COURSE, LECTURE, TASK } from "./fixtures";
 import { serveFrame } from "./msw/frame";
+import { server } from "./msw/server";
 import { renderRoute } from "./render";
 
 // 2026-12-10 12:00 in Israel (UTC+2 in December).
@@ -250,5 +252,17 @@ describe("Course Desk", () => {
     await userEvent.click(gear);
     expect(await screen.findByRole("menuitem", { name: "עריכה" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "מחיקה" })).toBeInTheDocument();
+  });
+
+  it("keeps all six Desk tool tiles visible with course fallback counts when tasks fail", async () => {
+    const courseWithCounts = { ...COURSE, lecture_count: 3, open_task_count: 2 };
+    serveFrame({ courses: [courseWithCounts], lectures: [LECTURE] });
+    server.use(
+      http.get(`/api/courses/${COURSE.id}/tasks`, () => new HttpResponse(null, { status: 500 })),
+    );
+    renderRoute(ROUTES.course(COURSE.id));
+    const tools = await screen.findByRole("region", { name: "כלים" });
+    expect(within(tools).getAllByRole("link")).toHaveLength(6);
+    expect(within(tools).getByRole("link", { name: /שתי משימות פתוחות/ })).toBeInTheDocument();
   });
 });

@@ -26,6 +26,24 @@ type DeskDeadline =
     };
 
 /**
+ * Combine pre-sorted overdue (most recently overdue first) and upcoming (soonest first) items into
+ * at most `limit` slots: at most one overdue item leads so old overdue work never crowds out real
+ * upcoming deadlines, followed by upcoming items, then any extra overdue items if slots remain.
+ *
+ * @param overdue Overdue items sorted most-recently-overdue first.
+ * @param upcoming Upcoming items sorted earliest first.
+ * @param limit Maximum number of items to return.
+ * @returns Up to `limit` items in display order.
+ */
+export function capWithLeadOverdue<T>(overdue: T[], upcoming: T[], limit: number): T[] {
+  const leadOverdue = overdue.slice(0, 1);
+  const nextUpcoming = upcoming.slice(0, limit - leadOverdue.length);
+  const freeSlots = limit - leadOverdue.length - nextUpcoming.length;
+  const extraOverdue = overdue.slice(leadOverdue.length, leadOverdue.length + freeSlots);
+  return [...leadOverdue, ...nextUpcoming, ...extraOverdue];
+}
+
+/**
  * Collect up to DESK_DEADLINES_LIMIT deadlines for the course Desk: at most one overdue task
  * (the most recently overdue) first so old overdue tasks never crowd out real deadlines, then
  * upcoming open tasks and the upcoming exam date earliest first, then any further overdue tasks
@@ -76,10 +94,5 @@ export function upcomingDeadlines(
   overdue.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
   upcoming.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 
-  const leadOverdue = overdue.slice(0, 1);
-  const nextUpcoming = upcoming.slice(0, DESK_DEADLINES_LIMIT - leadOverdue.length);
-  const freeSlots = DESK_DEADLINES_LIMIT - leadOverdue.length - nextUpcoming.length;
-  const extraOverdue = overdue.slice(leadOverdue.length, leadOverdue.length + freeSlots);
-
-  return [...leadOverdue, ...nextUpcoming, ...extraOverdue];
+  return capWithLeadOverdue(overdue, upcoming, DESK_DEADLINES_LIMIT);
 }
