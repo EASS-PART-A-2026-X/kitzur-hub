@@ -1,27 +1,31 @@
 /**
  * The ask workspace: question composer, live progress of the running job, and past answers.
  */
-import { Button, Stack, Text, Textarea, Title } from "@mantine/core";
-import { type FormEvent, useEffect } from "react";
+import { Button, Text, Textarea, VisuallyHidden } from "@mantine/core";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isConflict } from "../api/errors";
 import { FieldLimits } from "../api/generated";
-import type { AskJob, Lecture } from "../api/types";
+import type { AskLectureCreate, Lecture } from "../api/types";
 import { ASK_QUESTION_ROWS, KEY } from "../config/constants";
 import { useAskComposer } from "../hooks/useAskComposer";
-import { isActiveJob, useAskJobs, useAskLecture } from "../hooks/useAskLecture";
-import { useErrorMessage } from "../hooks/useErrorMessage";
+import { useAskHistory, useAskLecture } from "../hooks/useAskLecture";
 import { useJobEvents } from "../hooks/useJobEvents";
-import { AskAnswerCard } from "./AskAnswerCard";
+import { scrollToElement } from "../lib/motion";
+import { AskHistory } from "./AskHistory";
+import { AskNoLectures } from "./AskNoLectures";
 import { AskProgress } from "./AskProgress";
 import { LectureSelect } from "./LectureSelect";
-import { QueryState } from "./QueryState";
+import { SaveErrorMessage } from "./SaveErrorMessage";
+
+/** The lectures while they load, one array so nothing derived from it changes between renders. */
+const NOT_LOADED: Lecture[] = [];
 
 interface AskWorkspaceProps {
   /** The course questions are asked in. */
   courseId: number;
-  /** The course's lectures, for the scope picker and answer scope titles. */
-  lectures: Lecture[];
+  /** The course's lectures, for the scope picker and answer titles; undefined while loading. */
+  lectures: Lecture[] | undefined;
   /** Locks the scope to this lecture, hides the picker and lists only its questions. */
   fixedLectureId?: number;
   /** Lecture to preselect in the picker (from the URL), when it belongs to the course. */
@@ -44,21 +48,20 @@ export function AskWorkspace({
   initialLectureId = null,
 }: AskWorkspaceProps) {
   const { t } = useTranslation();
-  const jobs = useAskJobs(courseId);
+  const history = useAskHistory(courseId, fixedLectureId);
   const ask = useAskLecture(courseId, fixedLectureId);
-  const describeError = useErrorMessage();
   const { question, scope, setQuestion, setScope } = useAskComposer({
     courseId,
-    lectures,
+    lectures: lectures ?? NOT_LOADED,
     fixedLectureId,
     initialLectureId,
   });
   // The server allows one question per course, so any running job blocks, whatever its lecture.
-  const active = jobs.data?.find(isActiveJob) ?? null;
+  const active = history.data?.active ?? null;
   const progress = useJobEvents(active?.id ?? null);
   // Keep the just-sent question visible between submit success and the invalidated /jobs refetch.
   const pendingQuestion =
-    !active && ask.isSuccess && !jobs.data?.some((job) => job.id === ask.data.id)
+    !active && ask.isSuccess && !history.data?.jobs.some((job) => job.id === ask.data.id)
       ? ask.variables.question
       : null;
   const workingQuestion = active?.input.question ?? pendingQuestion;
@@ -74,14 +77,26 @@ export function AskWorkspace({
     if (activeId !== null) return resetAsk;
   }, [activeId, resetAsk]);
 
+  // The progress leaves the page with its live region, so the end is told in one that stays.
+  // A quick answer is never seen running, so a sent question is followed too.
+  const [followedId, setFollowedId] = useState<number | null>(null);
+  const currentId = activeId ?? ask.data?.id ?? null;
+  if (currentId !== null && currentId !== followedId) setFollowedId(currentId);
+  const answered = history.data?.jobs.some((job) => job.id === followedId && job.result !== null);
+
+  const wholeCourseText = lectures?.length === 0 ? "ask.emptyCourse" : "ask.empty";
+  const emptyText = fixedLectureId === undefined ? wholeCourseText : "ask.emptyLecture";
+
+  const form = useRef<HTMLFormElement>(null);
   /**
-   * Whether a job belongs in this workspace's list.
+   * Ask a failed question again and show its progress, which appears under the composer.
    *
-   * @param job A job from the course list.
-   * @returns True for every job, or only the fixed lecture's jobs when one is set.
+   * @param body The same question and scope.
    */
-  const inScope = (job: AskJob) =>
-    fixedLectureId === undefined || job.input.lecture_id === fixedLectureId;
+  const retry = (body: AskLectureCreate) => {
+    ask.mutate(body);
+    if (form.current) scrollToElement(form.current);
+  };
 
   /**
    * Send the question unless one is already in progress.
@@ -96,7 +111,9 @@ export function AskWorkspace({
 
   return (
     <div className="kh-ask-shell">
-      <form onSubmit={submit} className="kh-ask-form kh-ask-composer">
+      <VisuallyHidden role="status">{answered && t("ask.ready")}</VisuallyHidden>
+      {lectures?.length === 0 && <AskNoLectures courseId={courseId} />}
+      <form ref={form} onSubmit={submit} className="kh-ask-form kh-ask-composer">
         <Textarea
           variant="unstyled"
           label={t("ask.question")}
@@ -118,7 +135,7 @@ export function AskWorkspace({
           {fixedLectureId === undefined && (
             <LectureSelect
               label={t("ask.scope")}
-              lectures={lectures}
+              lectures={lectures ?? NOT_LOADED}
               value={scope}
               onChange={setScope}
               allLabel={t("ask.allLectures")}
@@ -131,12 +148,12 @@ export function AskWorkspace({
         </div>
         {(busy || conflict) && (
           <Text size="sm" c="dimmed">
-            {t("ask.busy")}
+            {t(conflict ? "ask.conflict" : "ask.busy")}
           </Text>
         )}
         {ask.isError && !conflict && (
-          <Text className="kh-error" role="alert">
-            {describeError(ask.error).summary}
+          <Text component="div" className="kh-error" role="alert">
+            <SaveErrorMessage error={ask.error} />
           </Text>
         )}
       </form>
@@ -145,52 +162,15 @@ export function AskWorkspace({
         <AskProgress question={workingQuestion} progress={active ? progress : null} />
       )}
 
-      <section className="kh-ask-list">
-        <Title order={2} size="h4" className="kh-panel-line">
-          {t("ask.recent")}
-        </Title>
-        {/* Only a scope with no questions at all is empty: a first question in flight shows above. */}
-        <QueryState
-          query={jobs}
-          isEmpty={(data) => !data.some(inScope)}
-          empty={active ? undefined : t("ask.empty")}
-        >
-          {(data) => (
-            <AnswerList
-              courseId={courseId}
-              jobs={data.filter((job) => inScope(job) && !isActiveJob(job))}
-              lectures={lectures}
-            />
-          )}
-        </QueryState>
-      </section>
+      <AskHistory
+        courseId={courseId}
+        lectures={lectures}
+        history={history}
+        // Only a scope with no questions at all is empty: a first question in flight shows above.
+        empty={active ? undefined : t(emptyText)}
+        busy={busy}
+        onRetry={retry}
+      />
     </div>
-  );
-}
-
-/**
- * Finished jobs, newest first, each with the title of the lecture it was limited to.
- *
- * @param props The course, the finished jobs to show and the course's lectures.
- * @returns The list.
- */
-function AnswerList({
-  courseId,
-  jobs,
-  lectures,
-}: {
-  courseId: number;
-  jobs: AskJob[];
-  lectures: Lecture[];
-}) {
-  const titles = new Map(lectures.map((lecture) => [lecture.id, lecture.title]));
-  return (
-    <Stack gap="md">
-      {jobs.map((job) => {
-        const lectureId = job.input.lecture_id;
-        const scopeTitle = typeof lectureId === "number" ? titles.get(lectureId) : undefined;
-        return <AskAnswerCard key={job.id} courseId={courseId} job={job} scopeTitle={scopeTitle} />;
-      })}
-    </Stack>
   );
 }

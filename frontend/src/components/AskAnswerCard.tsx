@@ -1,10 +1,10 @@
 /**
  * One asked question with its answer: cited, unsupported (general knowledge), or failed.
  */
-import { Anchor, Group, Stack, Text } from "@mantine/core";
+import { Anchor, Button, Group, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import type { AskJob, LectureCitation } from "../api/types";
+import type { AskJob, AskLectureCreate, LectureCitation } from "../api/types";
 import { FAILED_JOB_STATUS, ROUTES } from "../config/constants";
 import { formatInstantDateTime } from "../lib/dates";
 import { formatClock } from "../lib/format";
@@ -19,15 +19,28 @@ interface AskAnswerCardProps {
   job: AskJob;
   /** Title of the lecture the question was limited to, when it was limited and is still known. */
   scopeTitle?: string;
+  /** The course had no lecture yet when this was asked, so none could have mentioned it. */
+  nothingToSearch?: boolean;
+  /** Another question is being answered, so this one cannot be asked again now. */
+  busy: boolean;
+  /** Ask a failed question again, with the same scope. */
+  onRetry: (body: AskLectureCreate) => void;
 }
 
 /**
  * Question header plus the answer body for one finished job.
  *
- * @param props The job and its lecture scope.
+ * @param props The job, its lecture scope and the retry handler.
  * @returns The card.
  */
-export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps) {
+export function AskAnswerCard({
+  courseId,
+  job,
+  scopeTitle,
+  nothingToSearch = false,
+  busy,
+  onRetry,
+}: AskAnswerCardProps) {
   const { t } = useTranslation();
   const question = job.input.question;
   const result = job.result;
@@ -54,9 +67,22 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
           </Group>
         </Stack>
         {job.status === FAILED_JOB_STATUS || result === null ? (
-          <Text className="kh-error" role="alert">
-            {t("ask.failed")}
-          </Text>
+          <Group gap="sm">
+            <Text className="kh-error" role="alert">
+              {t("ask.failed")}
+            </Text>
+            {/* A question about a lecture that was deleted has nowhere left to be asked. */}
+            {(!scoped || scopeTitle !== undefined) && (
+              <Button
+                variant="default"
+                size="xs"
+                disabled={busy}
+                onClick={() => onRetry({ question, lecture_id: job.input.lecture_id })}
+              >
+                {t("common.retry")}
+              </Button>
+            )}
+          </Group>
         ) : result.supported ? (
           <>
             <Text className="kh-pre-wrap" dir={dirOf(result.answer)}>
@@ -77,7 +103,7 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
           </>
         ) : (
           <>
-            <Text fw={600}>{t("ask.unsupported")}</Text>
+            <Text fw={600}>{t(nothingToSearch ? "ask.nothingToSearch" : "ask.unsupported")}</Text>
             {result.general_answer && (
               <div className="kh-answer" data-testid="general-answer">
                 <Stack gap={4}>

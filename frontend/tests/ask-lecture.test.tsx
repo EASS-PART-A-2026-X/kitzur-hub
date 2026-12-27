@@ -229,7 +229,7 @@ describe("Ask page", () => {
     await screen.findByText(/עוד לא נשאלו שאלות/);
     await userEvent.type(screen.getByRole("textbox", { name: "השאלה שלכם" }), "שאלה");
     await userEvent.click(submitButton());
-    expect(await screen.findByText(/השאלה הקודמת עוד בטיפול/)).toBeInTheDocument();
+    expect(await screen.findByText(/שאלה קודמת בקורס עוד בטיפול/)).toBeInTheDocument();
     expect(screen.queryByText("הפריט כבר קיים.")).not.toBeInTheDocument();
   });
 
@@ -279,6 +279,29 @@ describe("Ask page", () => {
     expect(await screen.findByText(/לא הצלחנו לענות/)).toBeInTheDocument();
   });
 
+  it("offers to check whether a question was sent when the connection drops", async () => {
+    let listed = 0;
+    serveAsk([]);
+    server.use(
+      http.get(apiUrl("/jobs"), () => {
+        listed += 1;
+        return HttpResponse.json([]);
+      }),
+      http.post(apiUrl("/courses/1/ask"), () => HttpResponse.error()),
+    );
+    renderRoute("/courses/1/ask");
+    await screen.findByText(/עוד לא נשאלו שאלות/);
+    const box = screen.getByRole("textbox", { name: "השאלה שלכם" });
+    await userEvent.type(box, "שאלה");
+    await userEvent.click(submitButton());
+    const check = await screen.findByRole("button", { name: "בדיקה אם נשמר" });
+    const before = listed;
+    await userEvent.click(check);
+    expect(await screen.findByText(/הנתונים בדף עודכנו/)).toBeInTheDocument();
+    expect(listed).toBeGreaterThan(before);
+    expect(box).toHaveValue("שאלה");
+  });
+
   it("tells a full queue apart from an unavailable AI service", async () => {
     let status = 429;
     serveAsk([]);
@@ -325,12 +348,12 @@ describe("Ask page", () => {
   it("locks a fixed lecture: no scope picker, only that lecture's questions", async () => {
     let sent: unknown = null;
     server.use(
-      http.get(apiUrl("/jobs"), () =>
-        HttpResponse.json([
-          job({ id: 8, input: { question: "על ההרצאה", lecture_id: 5 } }),
-          job({ id: 7, input: { question: "על כל הקורס", lecture_id: null } }),
-        ]),
-      ),
+      http.get(apiUrl("/jobs"), ({ request }) => {
+        const own = job({ id: 7, input: { question: "על ההרצאה", lecture_id: 5 } });
+        const wide = job({ id: 8, input: { question: "על כל הקורס", lecture_id: null } });
+        const lectureOnly = new URL(request.url).searchParams.get("lecture_id") === "5";
+        return HttpResponse.json(lectureOnly ? [own] : [wide, own]);
+      }),
       http.post(apiUrl("/courses/1/ask"), async ({ request }) => {
         sent = await request.json();
         return HttpResponse.json({ detail: "full" }, { status: 429 });

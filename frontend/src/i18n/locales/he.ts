@@ -3,6 +3,7 @@
  * every other locale must provide the same keys (enforced by the Locale type).
  */
 import aiMode from "./he.aiMode";
+import ask from "./he.ask";
 import calendar from "./he.calendar";
 import desk from "./he.desk";
 import errors from "./he.errors";
@@ -109,28 +110,7 @@ const he = {
   practice,
   exams,
   lectureAnalysis,
-  ask: {
-    question: "השאלה שלכם",
-    placeholder: "למשל: מה ההבדל בין PATCH ל-PUT?",
-    scope: "איפה לחפש",
-    allLectures: "כל ההרצאות",
-    submit: "שליחה",
-    busy: "השאלה הקודמת עוד בטיפול. התשובה תופיע כאן.",
-    recent: "שאלות אחרונות",
-    empty: "עוד לא נשאלו שאלות בקורס. כתבו שאלה ונחפש תשובה בתמלולי ההרצאות.",
-    scopedTo: "בהרצאה: {{title}}",
-    allScope: "בכל ההרצאות",
-    unknownScope: "בהרצאה אחת",
-    failed: "לא הצלחנו לענות על השאלה. נסו שוב.",
-    unsupported: "לא הוזכר בהרצאות",
-    generalLabel: "תשובה כללית של מודל AI, לא מתוך ההרצאות ובלי מקורות.",
-    sources: "מקורות מההרצאות",
-    playAt: "לקטע בתמלול",
-    progress: {
-      title: "מחפשים תשובה",
-      validatorRetry: "בדיקת הציטוטים נכשלה, מנסים שוב (ניסיון {{retry}})...",
-    },
-  },
+  ask,
   jobs: {
     progress: {
       attempt: "ניסיון {{attempt}}",

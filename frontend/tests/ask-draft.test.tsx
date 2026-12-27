@@ -248,11 +248,11 @@ describe("Ask page UX", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "שליחה" })).not.toHaveAttribute("data-loading"),
     );
-    expect(screen.getByText(/השאלה הקודמת עוד בטיפול/)).toBeInTheDocument();
+    expect(screen.getByText(/שאלה קודמת בקורס עוד בטיפול/)).toBeInTheDocument();
     jobs[0] = askJob({ status: "failed" });
     FakeEventSource.instances[0].emit("failed");
     await waitFor(() => expect(screen.getByRole("button", { name: "שליחה" })).toBeEnabled());
-    expect(screen.queryByText(/השאלה הקודמת עוד בטיפול/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/שאלה קודמת בקורס עוד בטיפול/)).not.toBeInTheDocument();
   });
 
   it("does not call a question about a missing lecture a question about all lectures", async () => {

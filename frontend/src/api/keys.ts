@@ -19,6 +19,9 @@ export const queryKeys = {
   jobs: {
     all: ["jobs"] as const,
     ask: (courseId: number) => [...queryKeys.jobs.all, "ask", courseId] as const,
+    /** Under the course's ask key, so asking from anywhere refetches every open history. */
+    askHistory: (courseId: number, lectureId?: number) =>
+      [...queryKeys.jobs.ask(courseId), lectureId ?? "all"] as const,
     extractTemplate: (courseId: number) =>
       [...queryKeys.jobs.all, "extract-template", courseId] as const,
     generateMockExam: (courseId: number) =>
