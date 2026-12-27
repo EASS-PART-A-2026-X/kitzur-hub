@@ -45,6 +45,7 @@ import "./app/lecture-summary-blocks.css";
 import "./app/topic-map.css";
 import "./app/lecture-loader.css";
 import "./app/lecture-loader-art.css";
+import "./app/lecture-loader-radar.css";
 import "./app/brand-loader.css";
 import "./app/liquid-vessel.css";
 import "./app/course-radar.css";

@@ -38,7 +38,8 @@ export function LectureAnalysisLoader({ progress }: { progress: JobProgress }) {
   const { t } = useTranslation();
   const state = deriveLectureLoader(progress);
   const { radar, summary, tasks } = state;
-  const radarDone = radar.status === LOADER_STATUS.DONE;
+  const radarActive = radar.status === LOADER_STATUS.ACTIVE;
+  const candidateMarks = radarActive ? radar.candidateMarks : [];
 
   return (
     <section className="kh-ll-card" aria-live="polite" data-testid="job-progress">
@@ -68,12 +69,19 @@ export function LectureAnalysisLoader({ progress }: { progress: JobProgress }) {
       <ol className="kh-lanes" aria-label={t("lectureAnalysis.loader.lanesLabel")}>
         <LoaderLane
           status={radar.status}
-          icon={<RadarScope status={radar.status} hitMarks={radar.hitMarks} />}
+          icon={
+            <RadarScope
+              status={radar.status}
+              candidateMarks={candidateMarks}
+              hitMarks={radar.hitMarks}
+            />
+          }
           name={t("lectureAnalysis.loader.lanes.radar")}
           state={radarLine(state, t)}
         >
           <RadarStrip
-            candidateMarks={radarDone ? [] : radar.candidateMarks}
+            active={radarActive}
+            candidateMarks={candidateMarks}
             hitMarks={radar.hitMarks}
             label={t("lectureAnalysis.loader.radar.strip")}
           />

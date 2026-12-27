@@ -1,0 +1,192 @@
+/* Lecture loader radar lane: the round scope and the lecture strip.
+   Shares the loader's tokens; all motion sits in the media query. */
+
+/* Bottom to top: the turning sweep, the crisp rings and blips, the echo light. */
+.kh-scope {
+  position: relative;
+  inline-size: var(--kh-scope);
+  block-size: var(--kh-scope);
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--kh-accent-soft);
+}
+
+.kh-scope-svg,
+.kh-scope-echo-dots {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.kh-scope-sweep {
+  position: absolute;
+  inset: 0;
+}
+
+/* One flat slice of the trail behind the arm, on the scope and on the strip. */
+.kh-radar-trail {
+  fill: var(--kh-scope-beam);
+  fill-opacity: var(--kh-ll-trail-slice);
+}
+
+/* From the rim to the middle, centred by its margins so it is the same in RTL and LTR. */
+.kh-scope-arm {
+  position: absolute;
+  inset-block: 0 50%;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: var(--kh-border-2);
+  background: var(--kh-accent);
+}
+
+.kh-scope-ring,
+.kh-scope-ring-inner,
+.kh-scope-cross {
+  fill: none;
+  stroke: var(--kh-scope-line);
+  stroke-width: var(--kh-border-1);
+  vector-effect: non-scaling-stroke;
+}
+
+.kh-scope-ring-inner,
+.kh-scope-cross {
+  stroke: var(--kh-scope-faint);
+}
+
+.kh-scope-hub,
+.kh-scope-blip,
+.kh-scope-echo-dot {
+  fill: var(--kh-accent);
+}
+
+.kh-scope-candidate {
+  fill: var(--kh-scope-line);
+}
+
+/* Unseen at rest: the ping only exists while it spreads. */
+.kh-scope-ping {
+  fill: none;
+  stroke: var(--kh-accent);
+  stroke-width: var(--kh-border-2);
+  opacity: 0;
+}
+
+/* Shows the bright dots only in the quarter the arm has just crossed (behind it: the top left one
+   while it points up). */
+.kh-scope-echo {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  clip-path: polygon(0 0, 50% 0, 50% 50%, 0 50%);
+}
+
+/* The lecture strip runs left to right like a timeline. */
+.kh-strip {
+  position: relative;
+  block-size: var(--kh-strip-height);
+  overflow: hidden;
+}
+
+.kh-strip-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.kh-strip-base {
+  stroke: var(--kh-raised);
+  stroke-width: var(--kh-border-2);
+  vector-effect: non-scaling-stroke;
+}
+
+.kh-strip-candidate {
+  fill: var(--kh-strip-candidate);
+}
+
+.kh-strip-hit {
+  fill: var(--kh-accent);
+}
+
+/* Two copies of the beam, one strip apart: while one enters, the other's trail drains off the far
+   end, so the loop has no seam. */
+.kh-strip-scan {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 200%;
+  display: flex;
+  visibility: hidden;
+}
+
+.kh-strip-beam {
+  flex: 1;
+  border-inline-end: var(--kh-border-2) solid var(--kh-accent);
+}
+
+/* Softer than on the scope: the beam passes over the ticks, which must stay readable. */
+.kh-strip-trail {
+  opacity: var(--kh-ll-strip-trail);
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kh-scope-sweep {
+    animation: kh-ll-spin var(--kh-ll-sweep) linear infinite;
+  }
+
+  .kh-scope-echo {
+    visibility: visible;
+    animation: kh-ll-spin var(--kh-ll-sweep) linear infinite;
+  }
+
+  .kh-scope-echo-dots {
+    animation: kh-ll-spin var(--kh-ll-sweep) linear infinite reverse;
+  }
+
+  .kh-strip-scan {
+    visibility: visible;
+    animation: kh-ll-scan var(--kh-ll-sweep) linear infinite;
+  }
+
+  .kh-scope-candidate,
+  .kh-scope-blip,
+  .kh-strip-hit {
+    animation: kh-ll-appear 0.5s ease-out both;
+  }
+
+  .kh-scope-ping {
+    animation: kh-ll-ping var(--kh-ll-ping) ease-out var(--kh-ll-ping-count);
+  }
+}
+
+@keyframes kh-ll-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes kh-ll-scan {
+  from {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes kh-ll-ping {
+  from {
+    opacity: 1;
+    transform: scale(var(--kh-ll-ping-from));
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes kh-ll-appear {
+  from {
+    opacity: 0;
+  }
+}

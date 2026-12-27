@@ -154,7 +154,15 @@
   /* Loader motion: every running lane keeps moving while its result is pending. The trace is a
      brand gold dash travelling around a running lane's row (red stays for errors); its dash is
      a fraction of one lap. */
-  --kh-ll-sweep: 2.6s;
+  /* One radar turn, shared by the scope's arm and the strip's scanner so both point at the same
+     moment of the lecture. A hit pings a few times when it locks in, then rests. */
+  --kh-ll-sweep: 1.8s;
+  /* Strength of one trail slice; the slices add up to the full beam at the arm. */
+  --kh-ll-trail-slice: 0.1;
+  --kh-ll-strip-trail: 0.5;
+  --kh-ll-ping: 0.9s;
+  --kh-ll-ping-count: 3;
+  --kh-ll-ping-from: 0.3;
   --kh-ll-trace-lap: 3.2s;
   --kh-ll-trace-dash: 0.24;
   --kh-ll-trace-gap: 0.76;

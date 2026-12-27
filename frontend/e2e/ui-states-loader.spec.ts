@@ -10,6 +10,13 @@ import { openDemoLecture, UNANALYZED_LECTURE } from "./demo";
 const JOB_ID = 9_001;
 const JOBS_LIST = /\/api\/jobs(\?.*)?$/;
 const JOB_EVENTS = /\/api\/jobs\/\d+\/events/;
+/** The radar confirmed one of its two moments. */
+const RADAR_CLASSIFIED = {
+  type: "radar_classified",
+  candidates: 2,
+  hits: 1,
+  hit_marks: [0.7],
+};
 /** The radar is checking, two chunks are written, and the task search found nothing. */
 const STEPS = [
   { type: "attempt_started", attempt: 1 },
@@ -24,9 +31,10 @@ const STEPS = [
  * Open the unanalyzed Lecture 2 with a running analysis served by the test.
  *
  * @param page Playwright page.
+ * @param steps The job's events so far.
  * @returns The loader's lanes.
  */
-async function runningLoader(page: Page) {
+async function runningLoader(page: Page, steps: { type: string }[] = STEPS) {
   await openDemoLecture(page, UNANALYZED_LECTURE);
   const [, courseId, lectureId] = page.url().match(/courses\/(\d+)\/lectures\/(\d+)/) ?? [];
   const job = {
@@ -45,9 +53,9 @@ async function runningLoader(page: Page) {
   await page.route(JOB_EVENTS, (route) =>
     route.fulfill({
       contentType: "text/event-stream",
-      body: STEPS.map(
-        (step) => `event: ${step.type}\ndata: ${JSON.stringify({ data: step })}\n\n`,
-      ).join(""),
+      body: steps
+        .map((step) => `event: ${step.type}\ndata: ${JSON.stringify({ data: step })}\n\n`)
+        .join(""),
     }),
   );
   await page.reload();
@@ -94,4 +102,45 @@ test("running loader lanes keep moving and a lane that found nothing settles", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await trace.evaluate(animationOf, null)).toBe("kh-ll-pulse");
   expect(await radar.locator(".kh-lane-icon").evaluate(animationOf, null)).toBe("kh-ll-pulse");
+});
+
+test("the radar sweeps around its exact centre in step with the strip, then settles on hits", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const radar = (await runningLoader(page)).nth(0);
+  const sweep = radar.locator(".kh-scope-sweep");
+  const scan = radar.locator(".kh-strip-scan");
+  await expect(radar.locator(".kh-scope-candidate")).toHaveCount(2);
+  expect(await sweep.evaluate(animationOf, null)).toBe("kh-ll-spin");
+  expect(await scan.evaluate(animationOf, null)).toBe("kh-ll-scan");
+
+  const drift = await radar.evaluate((lane) => {
+    const middle = (selector: string) => {
+      const box = lane.querySelector(selector)?.getBoundingClientRect() ?? new DOMRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const [turn] = lane.querySelector(".kh-scope-sweep")?.getAnimations() ?? [];
+    const lap = Number(turn.effect?.getComputedTiming().duration);
+    turn.pause();
+    return [0, 0.1, 0.25, 0.4, 0.6, 0.85].map((part) => {
+      turn.currentTime = lap * part;
+      const [hub, beam] = [middle(".kh-scope-hub"), middle(".kh-scope-sweep")];
+      return Math.hypot(hub.x - beam.x, hub.y - beam.y);
+    });
+  });
+  expect(Math.max(...drift)).toBeLessThan(0.1);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await sweep.evaluate(animationOf, null)).toBe("none");
+  await expect(scan).toBeHidden();
+  await expect(radar.locator(".kh-scope-candidate").first()).toBeVisible();
+
+  await page.unrouteAll();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const settled = (await runningLoader(page, [...STEPS, RADAR_CLASSIFIED])).nth(0);
+  await expect(settled).toHaveAttribute("data-state", "settled");
+  await expect(settled.locator(".kh-scope-blip")).toHaveCount(1);
+  expect(await settled.locator(".kh-scope-ping").evaluate(animationOf, null)).toBe("kh-ll-ping");
+  await expect(settled.locator(".kh-scope-sweep, .kh-strip-scan")).toHaveCount(0);
 });

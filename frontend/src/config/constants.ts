@@ -208,10 +208,16 @@ export const RADAR_SCOPE = {
   RING: 48,
   /** Blips alternate between two rings so neighbouring hints do not overlap. */
   BLIP_RADII: [22, 36],
-  BLIP_SIZE: 3,
-  /** Degrees of the bright beam and of the faint trail behind it. */
-  BEAM_LEAD: 30,
-  BEAM_TRAIL: 75,
+  /** Blip radii: a confirmed hint outweighs a moment still being checked. */
+  BLIP_SIZE: 4,
+  CANDIDATE_SIZE: 3,
+  /** How far a confirmed blip's ping ring spreads: from the outer blip ring to the scope's edge. */
+  PING_SIZE: 12,
+  /** The dot the arm turns on. */
+  HUB_SIZE: 4,
+  /** The fading trail: flat slices stacked up to the arm, over this part of a turn (or strip). */
+  TRAIL_STEPS: 16,
+  TRAIL_SPAN: 0.36,
   /** Strip height; ticks run along it from lecture start (left) to end (right). */
   STRIP_HEIGHT: 20,
   TICK_WIDTH: 0.6,
