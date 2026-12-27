@@ -188,7 +188,7 @@ describe("Ask page", () => {
     first.emit("segments_retrieved", { segments: 4, lectures: 1 });
     first.emit("chars_received", { chars: 30 });
     first.fail();
-    await waitFor(() => expect(FakeEventSource.instances).toHaveLength(2), { timeout: 3000 });
+    await waitFor(() => expect(FakeEventSource.instances).toHaveLength(2));
     const second = FakeEventSource.instances[1];
     expect(second.url).toBe("/api/jobs/7/events");
     second.emit("attempt_started", { attempt: 1 });

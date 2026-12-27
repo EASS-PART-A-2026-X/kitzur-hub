@@ -179,9 +179,7 @@ describe("A page that crashes while rendering", () => {
     serveFrame();
     server.use(http.get(apiUrl("/courses/1/tasks"), () => HttpResponse.json([null])));
     renderRoute("/courses/1/tasks");
-    expect(
-      await screen.findByRole("heading", { name: "משהו השתבש בדף" }, { timeout: 4000 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "משהו השתבש בדף" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "חזרה לדף הבית" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("navigation", { name: "הקורס" })).toBeInTheDocument();
     vi.restoreAllMocks();
@@ -192,9 +190,7 @@ describe("A page that crashes while rendering", () => {
     serveFrame();
     server.use(http.get(apiUrl("/courses"), () => HttpResponse.json([null])));
     renderRoute("/");
-    expect(
-      await screen.findByRole("heading", { name: "משהו השתבש בדף" }, { timeout: 4000 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "משהו השתבש בדף" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "רענון הדף" })).toBeInTheDocument();
     vi.restoreAllMocks();
   });

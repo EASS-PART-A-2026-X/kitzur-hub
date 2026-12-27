@@ -150,7 +150,7 @@ describe("a job that ended while /jobs cannot be read", () => {
       cards_saved: 0,
     });
     // The first read and its one automatic retry both fail.
-    await waitFor(() => expect(state.reads).toBe(3), { timeout: 5000 });
+    await waitFor(() => expect(state.reads).toBe(3));
     return { hook, state };
   }
 

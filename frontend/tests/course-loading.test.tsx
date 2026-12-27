@@ -18,7 +18,6 @@ vi.mock("../src/config/shell", async (original) => ({
   SLOW_LOADING_MS: 50,
 }));
 
-const RETRIES_DONE = { timeout: 4000 };
 const TWIN: Course = { ...COURSE, id: 2, semester: "2028B" };
 
 /** The course side column. */
@@ -32,7 +31,7 @@ describe("Course that does not load", () => {
       http.get(apiUrl("/courses/1"), () => new HttpResponse(null, { status: 500 })),
     );
     renderRoute(ROUTES.section(1, "tasks"));
-    await screen.findByRole("alert", {}, RETRIES_DONE);
+    await screen.findByRole("alert");
     const nav = await sideColumn();
     expect(within(nav).getByRole("link", { name: "חומרי הקורס" })).toHaveAttribute(
       "href",

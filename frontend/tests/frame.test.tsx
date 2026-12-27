@@ -35,9 +35,7 @@ describe("Home start", () => {
       http.get(apiUrl("/courses"), () => (up ? HttpResponse.json([COURSE]) : HttpResponse.error())),
     );
     renderRoute("/");
-    expect(await screen.findByRole("alert", {}, { timeout: 4000 })).toHaveTextContent(
-      "אין חיבור לשרת",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("אין חיבור לשרת");
     up = true;
     await userEvent.click(screen.getByRole("button", { name: "נסו שוב" }));
     expect(await screen.findByRole("link", { name: new RegExp(COURSE.name) })).toHaveAttribute(
