@@ -124,7 +124,7 @@ describe("Lecture page", () => {
     await waitFor(() => expect(patched).toEqual({ title: "חדש", held_on: "2026-10-26" }));
   });
 
-  it("deletes after confirmation and returns to the course", async () => {
+  it("deletes after confirmation and opens the lecture list", async () => {
     serveDetail();
     server.use(http.delete(apiUrl("/lectures/5"), () => new HttpResponse(null, { status: 204 })));
     const { router } = renderRoute(PAGE);
@@ -132,7 +132,7 @@ describe("Lecture page", () => {
     await userEvent.click(await screen.findByRole("menuitem", { name: "מחיקה" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/courses/1"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/courses/1/lectures"));
   });
 
   it("treats a lecture from another course as not found", async () => {

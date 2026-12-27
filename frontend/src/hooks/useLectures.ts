@@ -1,7 +1,7 @@
 /**
  * Lecture data hooks: list, detail, rename and delete.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { hashKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, request } from "../api/client";
 import { queryKeys } from "../api/keys";
 import { lecturesQuery } from "../api/queries";
@@ -72,13 +72,23 @@ export function useUpdateLecture(lectureId: number) {
  * Delete a lecture, and drop what this device kept about it: the database may give its id to
  * the next lecture. Its practice questions go with it, and its tasks lose their lecture.
  *
- * @param lectureId Lecture to delete.
+ * Developer note: the refetches are not awaited, so the caller leaves the lecture's page at once,
+ * and they skip the deleted lecture itself: that page would turn into a "not found" error.
+ *
+ * @param lecture Lecture to delete.
  * @returns The mutation; call `mutate()`.
  */
-export function useDeleteLecture(lectureId: number) {
+export function useDeleteLecture({
+  id: lectureId,
+  course_id: courseId,
+}: Pick<Lecture, "id" | "course_id">) {
   const client = useQueryClient();
-  const invalidate = useInvalidateLectures();
   const dropOnLeave = useDropOnLeave();
+  const own = [
+    queryKeys.lectures.detail(lectureId),
+    queryKeys.lectures.analysis(lectureId),
+    queryKeys.practice.lectureSummary(courseId, lectureId),
+  ];
   return useMutation({
     mutationFn: (): Promise<void> =>
       request(HTTP_METHOD.DELETE, () =>
@@ -87,18 +97,23 @@ export function useDeleteLecture(lectureId: number) {
     onSuccess: () => {
       forgetOpenedLectures([lectureId]);
       forgetLectureInDrafts(lectureId);
-      client.removeQueries({ queryKey: queryKeys.lectures.detail(lectureId) });
-      dropOnLeave([
-        queryKeys.lectures.detail(lectureId),
-        queryKeys.lectures.analysis(lectureId),
-        queryKeys.jobs.analyzeLectures(),
-      ]);
+      dropOnLeave([...own, queryKeys.jobs.analyzeLecture(courseId, lectureId)]);
+      client.setQueryData(lecturesQuery(courseId).queryKey, (lectures) =>
+        lectures?.filter((lecture) => lecture.id !== lectureId),
+      );
     },
-    onSettled: () =>
-      Promise.all([
-        invalidate(),
-        client.invalidateQueries({ queryKey: queryKeys.practice.all }),
-        client.invalidateQueries({ queryKey: queryKeys.tasks.all }),
-      ]),
+    onSettled: () => {
+      const ownHashes = new Set(own.map((queryKey) => hashKey(queryKey)));
+      for (const queryKey of [
+        queryKeys.lectures.all,
+        queryKeys.courses.all,
+        queryKeys.practice.all,
+        queryKeys.tasks.all,
+      ])
+        void client.invalidateQueries({
+          queryKey,
+          predicate: (query) => !ownHashes.has(query.queryHash),
+        });
+    },
   });
 }

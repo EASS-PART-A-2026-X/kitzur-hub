@@ -1,8 +1,32 @@
 /* Lecture summary layout with its sticky topic map in the inline-end column (left in RTL).
-   The map shows only when the summary's own box is wide enough for both columns. */
+   The map has a column only when the summary's own box is wide enough for both; otherwise a
+   sticky button opens it in a drawer. */
 
 .kh-sum-layout {
+  /* Where the sticky bar stops, and where a jump lands: below that bar. */
+  --kh-map-bar-top: 0rem;
+
   container-type: inline-size;
+}
+
+.kh-topic-map-bar {
+  position: sticky;
+  inset-block-start: var(--kh-map-bar-top);
+  z-index: var(--kh-z-sticky);
+  margin-block-end: var(--kh-space-4);
+  padding-block: var(--kh-space-8);
+  /* Opaque across the whole column, so the text scrolling under the button is never half cut. */
+  background: var(--kh-surface);
+}
+
+.kh-sum-layout .kh-sum-card,
+.kh-sum-layout .kh-sum-panel {
+  scroll-margin-block-start: calc(
+    var(--kh-map-bar-top) +
+    var(--kh-touch-min) +
+    2 *
+    var(--kh-space-16)
+  );
 }
 
 .kh-sum-main {
@@ -28,12 +52,30 @@
     gap: var(--kh-space-24);
   }
 
+  .kh-topic-map-bar {
+    display: none;
+  }
+
+  .kh-sum-layout .kh-sum-card,
+  .kh-sum-layout .kh-sum-panel {
+    scroll-margin-block-start: var(--kh-space-24);
+  }
+
   .kh-sum-aside {
     display: block;
     position: sticky;
     inset-block-start: var(--kh-space-24);
+  }
+
+  .kh-sum-aside .kh-topic-map {
     max-block-size: calc(100dvh - 2 * var(--kh-space-24));
-    overflow-y: auto;
+  }
+}
+
+/* The sticky phone bar covers the top of the page, so this bar stops below it. */
+@media (max-width: 52.5em) {
+  .kh-sum-layout {
+    --kh-map-bar-top: var(--kh-phone-bar-height);
   }
 }
 
@@ -54,13 +96,27 @@
   color: var(--kh-text);
 }
 
+/* The list scrolls under its title. */
 .kh-topic-map-list {
   list-style: none;
   margin: 0;
   padding: 0;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: var(--kh-space-2);
+}
+
+/* A styled scrollbar stays on screen, unlike the system's overlay one, so a longer list shows it. */
+.kh-topic-map-list::-webkit-scrollbar {
+  inline-size: var(--kh-space-6);
+}
+
+.kh-topic-map-list::-webkit-scrollbar-thumb {
+  background: var(--kh-line);
+  border-radius: var(--kh-radius);
 }
 
 .kh-topic-map-item {
@@ -90,7 +146,8 @@
 
 .kh-topic-map-item:focus-visible {
   outline: var(--kh-border-2) solid var(--kh-accent);
-  outline-offset: var(--kh-space-2);
+  /* Inside the item: the scrolling list would cut an outer ring. */
+  outline-offset: calc(-1 * var(--kh-border-2));
 }
 
 .kh-topic-map-item[aria-current="location"] {
@@ -121,6 +178,28 @@
   margin-block-start: var(--kh-space-2);
   font-size: var(--kh-font-14);
   color: var(--kh-muted);
+}
+
+/* As tall as its list, not the whole screen (Mantine stretches a bottom drawer to full height). */
+.mantine-Drawer-content.kh-topic-map-sheet {
+  block-size: auto;
+}
+
+/* In the drawer the title is the drawer's own, and the panel needs no second frame. */
+.kh-topic-map-drawer .kh-topic-map {
+  max-block-size: 70dvh;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.kh-topic-map-drawer .kh-topic-map-title {
+  display: none;
+}
+
+.kh-topic-map-drawer .kh-topic-map-item {
+  align-items: center;
+  min-block-size: var(--kh-touch-min);
 }
 
 @media (prefers-reduced-motion: reduce) {

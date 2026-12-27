@@ -1,4 +1,4 @@
-"""The upload and graph limits copied into the frontend's constants.ts fail here when they drift."""
+"""The upload and graph limits copied into the frontend's config fail here when they drift."""
 
 import math
 import re
@@ -12,11 +12,14 @@ from app.materials import EXTRACTORS
 from app.uploads import MAX_UPLOAD_BYTES
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = (ROOT / "frontend/src/config/constants.ts").read_text(encoding="utf-8")
+CONFIG = ROOT / "frontend/src/config"
+SOURCE = "".join(
+    (CONFIG / name).read_text(encoding="utf-8") for name in ("constants.ts", "graph.ts")
+)
 
 
 def _value(pattern: str) -> str:
-    """Return the first group of the only match in constants.ts, so a renamed copy fails too."""
+    """Return the first group of the only match in the config files, so a renamed copy fails too."""
     (value,) = re.findall(pattern, SOURCE, re.MULTILINE)
     return str(value)
 

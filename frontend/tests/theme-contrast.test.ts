@@ -315,8 +315,11 @@ describe("Shell CSS rules", () => {
   });
 
   it("stops a jump to a summary topic below the sticky phone bar", () => {
-    const css = readFileSync(join(APP_DIR, "lecture-summary.css"), "utf8");
-    expect(css).toMatch(/max-width: 52\.5em\) \{\s*\.kh-sum-card \{[^}]*--kh-phone-bar-height/);
+    const css = readFileSync(join(APP_DIR, "topic-map.css"), "utf8");
+    expect(css).toMatch(
+      /\.kh-sum-layout \.kh-sum-card,[^}]*scroll-margin-block-start:[^;]*--kh-map-bar-top/,
+    );
+    expect(css).toMatch(/max-width: 52\.5em\) \{[^}]*--kh-map-bar-top: var\(--kh-phone-bar-height/);
   });
 
   it("keeps closed incidents at full opacity, so their muted text stays readable", () => {

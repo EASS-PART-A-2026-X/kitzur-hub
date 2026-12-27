@@ -75,13 +75,13 @@ function serveRadar(radar: CourseRadar) {
 }
 
 /** The radar section, once loaded. */
-const radarSection = () => screen.findByRole("region", { name: "זה יהיה במבחן" });
+const radarSection = () => screen.findByRole("region", { name: "רמזים למבחן" });
 
 /** The quotes of the hits now listed. */
 const listedQuotes = () =>
-  within(screen.getByRole("list", { name: "רגעים מההרצאות" }))
+  within(screen.getByRole("list", { name: "רמזים מההרצאות" }))
     .getAllByRole("listitem")
-    .map((item) => item.querySelector(".kh-quote")?.textContent);
+    .map((item) => item.querySelector(".kh-quote-text")?.textContent);
 
 describe("Course radar on the exams page", () => {
   it("shows under the empty template state", async () => {
@@ -112,8 +112,8 @@ describe("Course radar on the exams page", () => {
     const chips = within(topics).getAllByRole("button");
     expect(chips.map((chip) => chip.textContent)).toEqual([
       "הכל",
-      "מקרי בסיסשני רגעים",
-      "אלגוריתם חמדנירגע אחד",
+      "מקרי בסיסשני רמזים",
+      "אלגוריתם חמדנירמז אחד",
     ]);
     expect(chips[0]).toHaveAttribute("aria-pressed", "true");
 
@@ -167,7 +167,9 @@ describe("Course radar on the exams page", () => {
     renderRoute("/courses/1/exams");
     const section = await radarSection();
     expect(
-      await within(section).findByText("עוד לא נותחו הרצאות בקורס. נתחו הרצאה והרדאר יתמלא."),
+      await within(section).findByText(
+        "עוד לא סוכמו הרצאות בקורס. סכמו הרצאה, והרמזים שהמרצה נתן יופיעו כאן.",
+      ),
     ).toBeInTheDocument();
     expect(within(section).queryByRole("list")).toBeNull();
   });
@@ -178,12 +180,12 @@ describe("Course radar on the exams page", () => {
     renderRoute("/courses/1/exams");
     const section = await radarSection();
     await within(section).findByText("עכשיו מלכודת קלאסית");
-    const toggle = within(section).getByRole("button", { name: "הסתרת הרדאר" });
+    const toggle = within(section).getByRole("button", { name: "הסתרת הרמזים" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
 
     await userEvent.click(toggle);
     expect(within(section).queryByText("עכשיו מלכודת קלאסית")).toBeNull();
-    await userEvent.click(within(section).getByRole("button", { name: "הצגת הרדאר" }));
+    await userEvent.click(within(section).getByRole("button", { name: "הצגת הרמזים" }));
     await waitFor(() =>
       expect(within(section).getByText("עכשיו מלכודת קלאסית")).toBeInTheDocument(),
     );

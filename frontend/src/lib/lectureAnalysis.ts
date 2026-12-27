@@ -33,6 +33,32 @@ export function sectionKey(section: SummarySection): string {
   return `${section.segment_index}-${section.title}`;
 }
 
+/** Where a summary topic is: its card's 1-based number and its first transcript block. */
+export interface TopicPlace {
+  sectionNumber: number;
+  segmentIndex: number;
+}
+
+/**
+ * Find the summary topic that covers a transcript block: the last one starting at or before it.
+ *
+ * @param sections The summary's topics.
+ * @param segmentIndex The transcript block.
+ * @returns The topic's place, or null when the block comes before every topic.
+ */
+export function topicOfSegment(
+  sections: readonly SummarySection[],
+  segmentIndex: number,
+): TopicPlace | null {
+  return sections
+    .map((section, index) => ({ sectionNumber: index + 1, segmentIndex: section.segment_index }))
+    .filter((topic) => topic.segmentIndex <= segmentIndex)
+    .reduce<TopicPlace | null>(
+      (last, topic) => (last === null || topic.segmentIndex >= last.segmentIndex ? topic : last),
+      null,
+    );
+}
+
 /**
  * The DOM id of a topic card, shared by the cards and the timeline that scrolls to them.
  *

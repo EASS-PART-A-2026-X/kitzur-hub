@@ -73,7 +73,7 @@ describe("LectureHeader", () => {
     expect(spies.onEdit).toHaveBeenCalledOnce();
     await clickMenuItem("מחיקה");
     expect(spies.onDelete).toHaveBeenCalledOnce();
-    await clickMenuItem("ניתוח מחדש");
+    await clickMenuItem("סיכום מחדש");
     expect(spies.onAnalyze).toHaveBeenCalledOnce();
     await clickMenuItem("צפייה בתמלול המלא");
     expect(spies.onOpenTranscript).toHaveBeenCalledOnce();
@@ -83,7 +83,7 @@ describe("LectureHeader", () => {
     renderHeader(false);
     await userEvent.click(screen.getByRole("button", { name: GEAR_NAME }));
     expect(await screen.findByRole("menuitem", { name: "צפייה בתמלול המלא" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "ניתוח מחדש" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "סיכום מחדש" })).toBeNull();
   });
 });
 

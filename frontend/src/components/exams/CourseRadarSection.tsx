@@ -14,16 +14,18 @@ import { RadarBoard } from "./RadarBoard";
 interface CourseRadarSectionProps {
   courseId: number;
   radar: UseQueryResult<CourseRadar>;
+  /** False only when it is known that no lecture has a summary, so there was nowhere to look. */
+  summarized: boolean;
 }
 
 /**
  * Render the title with its show or hide toggle, a short note on how the radar is used, and
  * the radar itself or its empty state.
  *
- * @param props The course and its radar query.
+ * @param props The course, its radar query and whether any lecture was summarized.
  * @returns The section.
  */
-export function CourseRadarSection({ courseId, radar }: CourseRadarSectionProps) {
+export function CourseRadarSection({ courseId, radar, summarized }: CourseRadarSectionProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(true);
   return (
@@ -48,7 +50,7 @@ export function CourseRadarSection({ courseId, radar }: CourseRadarSectionProps)
           <QueryState
             query={radar}
             isEmpty={(data) => data.hits.length === 0}
-            empty={t("exams.radar.empty")}
+            empty={t(summarized ? "exams.radar.noHits" : "exams.radar.empty")}
             skeletonRows={SKELETON_ROWS.SHORT}
           >
             {(data) => <RadarBoard courseId={courseId} radar={data} />}

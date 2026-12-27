@@ -1,11 +1,12 @@
 /**
  * The summary's topic map: jumping to a topic and the scroll-spy that follows the topic on screen.
  */
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LectureSummary } from "../src/api/types";
 import { LectureSummaryView } from "../src/components/lecture/LectureSummaryView";
+import { centerInScroller } from "../src/lib/motion";
 import { ANALYSIS } from "./lectureAnalysisFixtures";
 import { renderWithProviders } from "./render";
 
@@ -52,10 +53,10 @@ afterEach(() => {
 });
 
 describe("summary topic map", () => {
-  it("lists every topic with its number and time, the first one current", () => {
+  it("lists every topic with its number and time, then the glossary, the first one current", () => {
     renderSummary();
     const items = within(topicMap()).getAllByRole("listitem");
-    expect(items).toHaveLength(SUMMARY.sections.length);
+    expect(items).toHaveLength(SUMMARY.sections.length + 1);
     expect(within(items[2]).getByText("3")).toBeInTheDocument();
     expect(within(items[2]).getByText("2:00")).toBeInTheDocument();
     expect(mapItem(SUMMARY.sections[0].title)).toHaveAttribute("aria-current", "location");
@@ -67,6 +68,18 @@ describe("summary topic map", () => {
     await userEvent.click(mapItem(THIRD));
     expect(scroll.mock.contexts.at(-1)).toBe(document.getElementById("kh-sum-s3"));
     expect(mapItem(THIRD)).toHaveAttribute("aria-current", "location");
+  });
+});
+
+describe("summary topic map on narrow screens", () => {
+  it("opens the same map from a button, and an entry closes it and scrolls there", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    renderSummary();
+    await userEvent.click(screen.getByRole("button", { name: MAP }));
+    const dialog = await screen.findByRole("dialog", { name: MAP });
+    await userEvent.click(within(dialog).getByRole("button", { name: "מונחים" }));
+    expect(scroll.mock.contexts.at(-1)).toBe(screen.getByRole("region", { name: "מונחים" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
 
@@ -147,7 +160,7 @@ describe("summary scroll-spy", () => {
     vi.stubGlobal("IntersectionObserver", FakeObserver);
     renderSummary();
     const [firstTitle] = SUMMARY.sections.map((section) => section.title);
-    expect(observer().targets).toHaveLength(SUMMARY.sections.length);
+    expect(observer().targets).toHaveLength(SUMMARY.sections.length + 1);
     expect(mapItem(firstTitle)).toHaveAttribute("aria-current", "location");
 
     observer().fire([
@@ -182,5 +195,37 @@ describe("summary scroll-spy", () => {
       [1, true],
     ]);
     expect(mapItem(THIRD)).toHaveAttribute("aria-current", "location");
+  });
+
+  it("marks the last block at the end of the page, where it cannot reach the reading band", () => {
+    FakeObserver.last = null;
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+    renderSummary();
+    observer().fire([[2, true]]);
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(500);
+    vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(500);
+    fireEvent.scroll(window);
+    expect(mapItem("מונחים")).toHaveAttribute("aria-current", "location");
+  });
+});
+
+describe("centerInScroller", () => {
+  /** An element at a vertical place. @param top Its top. @param height Its height. @returns It. */
+  function boxAt(top: number, height: number): Element {
+    const element = document.createElement("div");
+    vi.spyOn(element, "getBoundingClientRect").mockReturnValue(new DOMRect(0, top, 0, height));
+    return element;
+  }
+
+  it("scrolls the list, not the page, until an item outside it is in its middle", () => {
+    const list = boxAt(100, 400);
+    centerInScroller(list, boxAt(1000, 40));
+    expect(list.scrollTop).toBe(720);
+  });
+
+  it("leaves the list alone while the item is fully visible", () => {
+    const list = boxAt(100, 400);
+    centerInScroller(list, boxAt(300, 40));
+    expect(list.scrollTop).toBe(0);
   });
 });

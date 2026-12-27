@@ -1,4 +1,4 @@
-/* Lecture page: header gear, 28px title, text tabs, featured linked transcript row, quote snippet
+/* Lecture page: header gear, text tabs, featured linked transcript row, quote snippet
    popup and hero CTA. Logical properties only. */
 
 .kh-lecture-title-row {
@@ -10,10 +10,8 @@
   min-inline-size: 0;
 }
 
-/* Keep the lecture title at 28px on every viewport so long lecture names stay single-line on desktop. */
 .kh-title-block .kh-lecture-title-row h1 {
   min-inline-size: 0;
-  font-size: var(--kh-font-28);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -66,9 +64,31 @@
   animation: kh-panel-in var(--kh-duration-med) var(--kh-ease-out);
 }
 
+/* Stays on screen, because the linked block can be tens of screens below the tabs. */
 .kh-lecture-transcript-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--kh-z-sticky);
   display: flex;
-  justify-content: flex-start;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kh-space-12);
+  padding-block: var(--kh-space-8);
+  background: var(--kh-surface);
+  border-block-end: var(--kh-border-1) solid var(--kh-line);
+}
+
+.kh-lecture-transcript-title {
+  margin: 0;
+  font-size: var(--kh-font-16);
+  font-weight: 600;
+}
+
+/* Below the sticky phone bar. */
+@media (max-width: 52.5em) {
+  .kh-lecture-transcript-bar {
+    inset-block-start: var(--kh-phone-bar-height);
+  }
 }
 
 /* Deep-linked transcript row: larger quote (serif for lecturer) with time and speaker beneath. */

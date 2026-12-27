@@ -2,6 +2,7 @@
  * Confirmation dialog for destructive actions.
  */
 import { Button, Group, Modal, Text } from "@mantine/core";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { dirOf } from "../lib/text";
 
@@ -9,6 +10,8 @@ interface ConfirmDialogProps {
   opened: boolean;
   title: string;
   message: string;
+  /** Details under the message, such as a list of what is lost. */
+  children?: ReactNode;
   /** The action is running: the confirm button spins and the dialog stays open until it ends. */
   loading?: boolean;
   /** The cancel button's text; "cancel" when not given. */
@@ -30,6 +33,7 @@ export function ConfirmDialog({
   opened,
   title,
   message,
+  children,
   loading = false,
   cancelLabel,
   confirmLabel,
@@ -52,6 +56,7 @@ export function ConfirmDialog({
       centered
     >
       <Text dir={dirOf(message)}>{message}</Text>
+      {children}
       <Group justify="flex-end" mt="lg">
         <Button variant="default" disabled={loading} onClick={requestClose} data-autofocus>
           {cancelLabel ?? t("common.cancel")}

@@ -3,7 +3,7 @@
  * and carries its weight. Pure functions, so the drawing is testable without a browser.
  */
 import type { GraphNode } from "../api/types";
-import { GRAPH_LAYOUT } from "../config/constants";
+import { GRAPH_LAYOUT } from "../config/graph";
 
 /** Halves a sum into a midpoint. */
 const MIDPOINT_DIVISOR = 2;

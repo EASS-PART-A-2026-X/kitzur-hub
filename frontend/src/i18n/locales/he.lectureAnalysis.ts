@@ -1,8 +1,7 @@
 /**
- * Hebrew strings of a lecture's analysis: the Summary & Radar tab, the Analyze button, its live
+ * Hebrew strings of a lecture's analysis: the summary tab with its exam hints, the summarize button, its live
  * progress and the re-run confirmation, kept apart so `he.ts` stays small.
  */
-import { RADAR_SIGNAL_LABELS } from "./he.courseRadar";
 
 const lectureAnalysis = {
   tabs: {
@@ -15,25 +14,29 @@ const lectureAnalysis = {
     label: "ציר הזמן של ההרצאה",
     topicLabel: "נושא: {{title}} ({{time}})",
     markLabel: "רמז למבחן: {{topic}} ({{time}})",
+    topicKey: "נושא",
+    topicKeyClickable: "נושא (לחיצה מובילה אליו בסיכום)",
+    markKey: "רמז למבחן (לחיצה פותחת את הציטוט)",
     groupLabel_two: "שני רמזים למבחן סביב {{time}}",
     groupLabel_other: "{{count}} רמזים למבחן סביב {{time}}",
   },
   summarizeHero: "סכמו את ההרצאה",
   viewTranscript: "צפייה בתמלול המלא",
+  fullTranscript: "התמלול המלא",
   backToSummary: "חזרה לסיכום",
   quoteModal: {
     title: "מתוך תמלול ההרצאה",
     openTranscript: "מעבר למיקום בתמלול המלא",
   },
-  reanalyze: "ניתוח מחדש",
-  ctaTitle: "ההרצאה עוד לא נותחה",
-  ctaBody: "הניתוח כותב סיכום לפי ציר הזמן, מסמן רמזים של המרצה למבחן ומוציא משימות.",
-  busy: "ההרצאה כבר בניתוח. התוצאות יופיעו כאן בסיום.",
-  progressTitle: "מנתחים את ההרצאה",
-  failed: "ניתוח ההרצאה נכשל. אפשר לנסות שוב.",
-  rerunTitle: "ניתוח מחדש של ההרצאה",
+  reanalyze: "סיכום מחדש",
+  ctaTitle: "ההרצאה עוד לא סוכמה",
+  ctaBody: "נכתוב סיכום לפי ציר הזמן, נסמן רמזים למבחן שהמרצה נתן ונוציא משימות.",
+  busy: "ההרצאה כבר בתהליך סיכום. הסיכום יופיע כאן בסיום.",
+  progressTitle: "מסכמים את ההרצאה",
+  failed: "סיכום ההרצאה נכשל. אפשר לנסות שוב.",
+  rerunTitle: "סיכום מחדש של ההרצאה",
   rerunConfirm:
-    "הסיכום, הרדאר ומשימות מההרצאה שעוד לא התחלתם יוחלפו בתוצאות חדשות. משימות שהסרתם עשויות לחזור. שאלות התרגול ומשימות שכבר התחלתם יישארו כמו שהן.",
+    "הסיכום, הרמזים למבחן ומשימות מההרצאה שעוד לא התחלתם יוחלפו בתוצאות חדשות. משימות שהסרתם עשויות לחזור. שאלות התרגול ומשימות שכבר התחלתם יישארו כמו שהן.",
   summary: "סיכום ההרצאה",
   topics: "נושאי ההרצאה",
   why: "למה צריך:",
@@ -44,6 +47,8 @@ const lectureAnalysis = {
   classQa: "שאלות מהכיתה",
   lecturerNotes: "הערות המרצה",
   selfCheck: "בדיקה עצמית",
+  showAnswer: "הצגת תשובה",
+  hideAnswer: "הסתרת תשובה",
   term: "מונח",
   definition: "הגדרה",
   example: {
@@ -58,17 +63,18 @@ const lectureAnalysis = {
   glossary: "מונחים",
   formatNote: {
     title: "פורמט הסיכום השתנה",
-    body: "הסיכום של ההרצאה הזו נכתב בפורמט הישן ולכן הוסר. הרדאר, הכרטיסיות והמשימות נשארו. ניתוח מחדש יכתוב סיכום חדש לפי נושאים, עם דוגמאות ומילון מונחים.",
+    body: "הסיכום של ההרצאה הזו נכתב בפורמט הישן ולכן הוסר. הרמזים למבחן, הכרטיסיות והמשימות נשארו. סיכום מחדש יכתוב סיכום חדש לפי נושאים, עם דוגמאות ומילון מונחים.",
   },
-  radar: "זה יהיה במבחן",
+  radar: "רמזים למבחן",
   radarEmpty: "בהרצאה הזו לא נמצאו רמזים למבחן.",
   tasksTitle: "משימות שזוהו בהרצאה",
   tasksAllLink: "כל המשימות",
   taskDismiss: "הסרה",
   taskDismissLabel: "הסרת המשימה {{title}}",
   taskDismissed: "המשימה הוסרה מרשימת המשימות.",
+  taskRestored: "המשימה הוחזרה.",
   loader: {
-    lanesLabel: "שלבי ניתוח ההרצאה",
+    lanesLabel: "שלבי סיכום ההרצאה",
     queued: "ממתין בתור (מיקום {{position}})",
     retrying: "תקלה זמנית, מנסים שוב...",
     running_one: "שלב אחד רץ",
@@ -76,16 +82,16 @@ const lectureAnalysis = {
     running_other: "{{count}} שלבים רצים במקביל",
     finishing: "שומרים את התוצאות...",
     lanes: {
-      radar: "רדאר למבחן",
+      radar: "רמזים למבחן",
       summary: "סיכום",
       tasks: "משימות",
     },
     radar: {
       waiting: "ממתין להתחלה",
       scanning: "סורקים את התמלול",
-      checking_one: "בודקים רגע חשוד אחד",
-      checking_two: "בודקים שני רגעים חשודים",
-      checking_other: "בודקים {{count}} רגעים חשודים",
+      checking_one: "בודקים רמז אפשרי אחד",
+      checking_two: "בודקים שני רמזים אפשריים",
+      checking_other: "בודקים {{count}} רמזים אפשריים",
       hits_zero: "לא נמצאו רמזים למבחן",
       hits_one: "רמז אחד למבחן · נבדקו: {{candidates}}",
       hits_two: "שני רמזים למבחן · נבדקו: {{candidates}}",
@@ -111,7 +117,6 @@ const lectureAnalysis = {
       found_other: "{{count}} משימות נוספו לרשימה",
     },
   },
-  signals: RADAR_SIGNAL_LABELS,
   jump: "{{time}}",
   jumpLabel: "מעבר לתמלול בדקה {{time}}",
 } as const;

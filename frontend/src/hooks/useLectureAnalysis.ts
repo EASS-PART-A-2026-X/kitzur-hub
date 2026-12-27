@@ -7,13 +7,8 @@ import { useEffect, useRef } from "react";
 import { api, request } from "../api/client";
 import { JOB_KIND, JOB_STATUS } from "../api/generated";
 import { queryKeys } from "../api/keys";
-import type {
-  AnalyzeLectureJob,
-  Job,
-  Lecture,
-  LectureAnalysis,
-  LectureSummary,
-} from "../api/types";
+import { lectureAnalysisQuery } from "../api/queries";
+import type { AnalyzeLectureJob, Job, Lecture, LectureSummary } from "../api/types";
 import { HTTP_METHOD, LIST_PAGE_SIZE } from "../config/constants";
 import { isJobOfLecture } from "../lib/lectureJobs";
 import { useBusyStart } from "./useBusyStart";
@@ -25,7 +20,7 @@ import { useCourseJob } from "./useCourseJob";
  * @param job Any job.
  * @returns True for analyze_lecture jobs, narrowing the type.
  */
-function isAnalyzeLectureJob(job: Job): job is AnalyzeLectureJob {
+export function isAnalyzeLectureJob(job: Job): job is AnalyzeLectureJob {
   return job.kind === JOB_KIND.ANALYZE_LECTURE;
 }
 
@@ -59,15 +54,7 @@ function failedSinceSave(job: AnalyzeLectureJob | null, summary: LectureSummary 
 export function useLectureAnalysis(lecture: Lecture) {
   const { id: lectureId, course_id: courseId } = lecture;
   const client = useQueryClient();
-  const analysis = useQuery({
-    queryKey: queryKeys.lectures.analysis(lectureId),
-    queryFn: (): Promise<LectureAnalysis> =>
-      request(HTTP_METHOD.GET, () =>
-        api.GET("/lectures/{lecture_id}/analysis", {
-          params: { path: { lecture_id: lectureId } },
-        }),
-      ),
-  });
+  const analysis = useQuery(lectureAnalysisQuery(lectureId));
   const jobsKey = queryKeys.jobs.analyzeLecture(courseId, lectureId);
   const job = useCourseJob({
     courseId,

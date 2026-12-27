@@ -39,11 +39,12 @@ function renderSummary() {
 
 describe("Formulas in the summary", () => {
   it.each([
-    ["a flow step", ".kh-sum-step"],
-    ["a self-check question", ".kh-sum-check summary"],
-  ])("keeps %s one item of its flex row", (_name, selector) => {
+    ["a flow step", ".kh-sum-step", 1],
+    // The question, then the "show answer" cue.
+    ["a self-check question", ".kh-sum-check summary", 2],
+  ])("keeps %s one item of its flex row", (_name, selector, items) => {
     const row = renderSummary().querySelector(selector);
-    expect(row?.childNodes).toHaveLength(1);
+    expect(row?.childNodes).toHaveLength(items);
     expect(row?.firstChild).toHaveTextContent(TEXT);
     expect(row?.querySelector("bdi")).toHaveTextContent(FORMULA);
   });

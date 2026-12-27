@@ -5,7 +5,7 @@
 import type { LectureAnalysis, RadarHit, Segment } from "../api/types";
 import { PERCENT } from "../config/constants";
 import { HALF, TRACK_END_PCT } from "../config/lectureTimeline";
-import { hasAnalysis, summarySectionId } from "./lectureAnalysis";
+import { hasAnalysis, summarySectionId, type TopicPlace } from "./lectureAnalysis";
 import { scrollToElement } from "./motion";
 
 /** One topic span along the lecture timeline. */
@@ -158,12 +158,12 @@ export function buildLectureTimeline(
 }
 
 /**
- * Scroll a timeline topic's summary section into view when present in the DOM.
+ * Scroll a topic's summary section into view when present in the DOM.
  *
- * @param topic The chosen timeline topic.
+ * @param topic The topic.
  * @returns True when the section anchor existed and was scrolled to.
  */
-export function scrollToTimelineTopic(topic: TimelineTopic): boolean {
+export function scrollToTimelineTopic(topic: TopicPlace): boolean {
   const element = document.getElementById(summarySectionId(topic.sectionNumber));
   if (!element) return false;
   scrollToElement(element, "start");

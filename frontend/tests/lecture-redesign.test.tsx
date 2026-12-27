@@ -99,7 +99,7 @@ describe("Exam hints above the summary with inline quotes", () => {
   it("shows exam hints before the summary and renders quotes inline with serif only for the lecturer", async () => {
     serveLecture();
     renderRoute(PAGE);
-    const radar = await screen.findByRole("region", { name: "זה יהיה במבחן" });
+    const radar = await screen.findByRole("region", { name: "רמזים למבחן" });
     const summary = await screen.findByRole("region", { name: "סיכום ההרצאה" });
     expect(radar.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
@@ -133,7 +133,7 @@ describe("Exam hints above the summary with inline quotes", () => {
     };
     serveLecture(detail, analysis);
     renderRoute(PAGE);
-    const radar = await screen.findByRole("region", { name: "זה יהיה במבחן" });
+    const radar = await screen.findByRole("region", { name: "רמזים למבחן" });
     const quote = within(radar).getByText("קטע ללא דובר מזוהה.").parentElement;
     expect(quote).toHaveClass("kh-quote", "kh-quote-other");
     expect(quote?.querySelector(".kh-speaker")).toBeNull();
@@ -198,10 +198,8 @@ describe("Summary study sheet without nested boxes", () => {
     expect(summaryCss).not.toMatch(/\.kh-sum-card\s*\{[^}]*(?:background|border)\s*:/);
     expect(blocksCss).not.toMatch(/\.kh-sum-check\s*\{[^}]*(?:background|border)\s*:/);
 
-    // Lecture title stays 28px at every width, and the active tab underline is unclipped gold.
-    expect(pageCss).toMatch(
-      /\.kh-lecture-title-row\s+h1\s*\{[^}]*font-size:\s*var\(--kh-font-28\)/,
-    );
+    // Lecture title uses the size every page title shares, and the active tab underline is unclipped gold.
+    expect(pageCss).not.toMatch(/\.kh-lecture-title-row\s+h1\s*\{[^}]*font-size/);
     expect(pageCss).not.toMatch(/\.kh-lecture-tabs\s*\{[^}]*overflow-x:\s*auto/);
     expect(pageCss).toMatch(
       /\.kh-lecture-tab\[data-active="true"\]\s*\{[^}]*border-block-end-color:\s*var\(--kh-accent\)/,

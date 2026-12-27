@@ -25,7 +25,7 @@ export function useTasks(courseId: number, status: TaskStatus | null) {
  * @param courseId Course whose tasks changed.
  * @returns The invalidation function.
  */
-function useInvalidateTasks(courseId: number) {
+export function useInvalidateTasks(courseId: number) {
   const client = useQueryClient();
   return () =>
     Promise.all([
@@ -62,18 +62,18 @@ interface TaskUpdateVars {
  * Update any task of a course.
  *
  * @param courseId Parent course (for refetching).
- * @param onError Told about every failure. Pass it here and not to `mutate`, which reports only
+ * @param onError Told about every failure and its task. Pass it here and not to `mutate`, which reports only
  *   the latest of several quick calls.
  * @returns The mutation; call `mutate({ taskId, changes })`.
  */
-export function useUpdateTask(courseId: number, onError?: (error: Error) => void) {
+export function useUpdateTask(courseId: number, onError?: (error: Error, taskId: number) => void) {
   const invalidate = useInvalidateTasks(courseId);
   return useMutation({
     mutationFn: ({ taskId, changes }: TaskUpdateVars): Promise<Task> =>
       request(HTTP_METHOD.PATCH, () =>
         api.PATCH("/tasks/{task_id}", { params: { path: { task_id: taskId } }, body: changes }),
       ),
-    onError: (error) => onError?.(error),
+    onError: (error, { taskId }) => onError?.(error, taskId),
     onSettled: invalidate,
   });
 }
@@ -82,18 +82,18 @@ export function useUpdateTask(courseId: number, onError?: (error: Error) => void
  * Delete any task of a course.
  *
  * @param courseId Parent course (for refetching).
- * @param onError Told about every failure. Pass it here and not to `mutate`, which reports only
+ * @param onError Told about every failure and its task. Pass it here and not to `mutate`, which reports only
  *   the latest of several quick calls.
  * @returns The mutation; call `mutate(taskId)`.
  */
-export function useDeleteTask(courseId: number, onError?: (error: Error) => void) {
+export function useDeleteTask(courseId: number, onError?: (error: Error, taskId: number) => void) {
   const invalidate = useInvalidateTasks(courseId);
   return useMutation({
     mutationFn: (taskId: number): Promise<void> =>
       request(HTTP_METHOD.DELETE, () =>
         api.DELETE("/tasks/{task_id}", { params: { path: { task_id: taskId } } }),
       ),
-    onError: (error) => onError?.(error),
+    onError: (error, taskId) => onError?.(error, taskId),
     onSettled: invalidate,
   });
 }

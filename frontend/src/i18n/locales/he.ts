@@ -10,6 +10,7 @@ import exams from "./he.exams";
 import forms from "./he.forms";
 import home from "./he.home";
 import lectureAnalysis from "./he.lectureAnalysis";
+import lectures from "./he.lectures";
 import practice from "./he.practice";
 import shell from "./he.shell";
 import status from "./he.status";
@@ -144,7 +145,7 @@ const he = {
         template: "שולחים את מבחני העבר למודל...",
         exam_question: "שולחים למודל בקשה לכתוב שאלה...",
         exam_solve: "שולחים למודל את השאלה לפתרון...",
-        lecture_radar: "שולחים מועמדי רדאר מבחנים למודל...",
+        lecture_radar: "שולחים למודל רמזים אפשריים למבחן...",
         lecture_summary: "שולחים חלק מתמלול ההרצאה לסיכום...",
         lecture_summary_overview: "כותבים סקירה ומילון מונחים לסיכום...",
         lecture_cards: "שולחים את ההרצאה ליצירת כרטיסיות תרגול...",
@@ -164,8 +165,8 @@ const he = {
       questionRetried: "שאלה {{index}} לא עברה בדיקה, כותבים אותה מחדש...",
       questionVerified: "שאלה {{index}} מתוך {{total}} נבדקה ואושרה",
       questionDropped: "שאלה {{index}} הושמטה מהמבחן",
-      radarScanned: "קטעים שנסרקו: {{segments}} · מועמדים לרדאר: {{candidates}}",
-      radarClassified: "מועמדים שסווגו: {{candidates}} · רמזים למבחן: {{hits}}",
+      radarScanned: "קטעים שנסרקו: {{segments}} · רמזים אפשריים: {{candidates}}",
+      radarClassified: "רמזים אפשריים שנבדקו: {{candidates}} · רמזים למבחן: {{hits}}",
       summaryPlanBuilt: "ההרצאה פוצלה לסיכום. חלקים: {{chunks}} · מקטעים: {{segments}}",
       chunkStarted: "מסכמים את חלק {{index}} מתוך {{total}}...",
       chunkSummarized: "סוכם חלק {{index}} מתוך {{total}}",
@@ -182,46 +183,7 @@ const he = {
     open: "פתיחה",
     clear: "ניקוי הרשימה",
   },
-  lectures: {
-    listLabel: "רשימת ההרצאות",
-    dropTitle: "גררו לכאן תמלולי הרצאות",
-    dropHint: "קבצים נתמכים: \u2066{{formats}}\u2069 (כולל ההורדה מ-Kitzur)",
-    fromZoom: "יש לכם הקלטה ב-Zoom? ייבוא בלי קובץ",
-    linkLabel: "קישור לסרטון ב-YouTube",
-    linkPlaceholder: "https://www.youtube.com/watch?v=...",
-    linkSubmit: "הוספה",
-    linkHint: "התמלול נלקח מהכתוביות של הסרטון, בלי שמות דוברים.",
-    imported_one: 'יובא: "{{title}}" (קטע אחד)',
-    imported_two: 'יובא: "{{title}}" (שני קטעים)',
-    imported_other: 'יובא: "{{title}}" ({{count}} קטעים)',
-    empty: "עוד אין הרצאות בקורס. הוסיפו תמלול כדי להתחיל.",
-    noDate: "ללא תאריך",
-    settingsLabel: "פעולות להרצאה {{title}}",
-    edit: "עריכת הרצאה",
-    saved: "ההרצאה נשמרה.",
-    deleted: "ההרצאה נמחקה.",
-    deleteTitle: "מחיקת הרצאה",
-    deleteConfirm: 'למחוק את "{{title}}" ואת התמלול שלה?',
-    segments_one: "קטע אחד",
-    segments_two: "שני קטעים",
-    segments_other: "{{count}} קטעים",
-    transcript: "תמלול",
-    searchPlaceholder: "חיפוש בתמלול",
-    matches_zero: "לא נמצאו קטעים תואמים",
-    matches_one: "נמצא קטע אחד",
-    matches_two: "נמצאו שני קטעים",
-    matches_other: "נמצאו {{count}} קטעים",
-    showMore: "הצגת עוד ({{count}} נותרו)",
-    fields: {
-      title: "כותרת",
-      heldOn: "תאריך ההרצאה",
-    },
-    speakers: {
-      lecturer: "מרצה",
-      student: "סטודנט/ית",
-      unknown: "לא ידוע",
-    },
-  },
+  lectures,
   tasks,
   deadline: {
     today: "היום",

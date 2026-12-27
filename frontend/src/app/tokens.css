@@ -27,6 +27,8 @@
   --kh-scope-faint: rgba(166, 128, 10, 0.18);
   --kh-scope-beam: rgba(214, 178, 24, 0.55);
   --kh-strip-candidate: #b5b0a5;
+  /* Topic pieces of the lecture timeline (>= 3:1 on --kh-surface). */
+  --kh-timeline-topic: #8a857b;
   --kh-sum-soft-text: #3a3a3e;
   --kh-on-accent: #ffffff;
   /* Brand blue for the KitzurHub mark and wordmark (>= 4.5:1 on --kh-surface). */
@@ -56,6 +58,8 @@
   --kh-scope-faint: rgba(242, 217, 78, 0.18);
   --kh-scope-beam: rgba(242, 217, 78, 0.55);
   --kh-strip-candidate: #5b5a52;
+  /* Topic pieces of the lecture timeline (>= 3:1 on --kh-surface). */
+  --kh-timeline-topic: #6f6c66;
   --kh-sum-soft-text: #d9d4cb;
   --kh-on-accent: #131416;
   /* Brand blue for the KitzurHub mark and wordmark (>= 4.5:1 on --kh-surface). */

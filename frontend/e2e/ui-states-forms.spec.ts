@@ -37,10 +37,15 @@ test("on a wide screen the summary's sticky topic map jumps to a topic", async (
   await expect(page.locator("#kh-sum-s2")).toBeInViewport();
 });
 
-test("on a phone the summary hides its topic map", async ({ page }) => {
+test("on a phone a sticky button opens the summary's topic map", async ({ page }) => {
   const summary = await openDemoSummary(page, PHONE);
-  await expect(summary.locator(".kh-sum-card").first()).toBeVisible();
   await expect(summary.getByRole("navigation", { name: "מפת נושאים" })).toBeHidden();
+  await summary.locator("#kh-sum-s3").scrollIntoViewIfNeeded();
+  await summary.getByRole("button", { name: "מפת נושאים" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "בדיקה עצמית" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(summary.getByRole("region", { name: "בדיקה עצמית" })).toBeInViewport();
+  await expect(summary.getByRole("button", { name: "מפת נושאים" })).toBeInViewport();
 });
 
 test("materials upload grows step by step and sends only on the Upload click", async ({ page }) => {

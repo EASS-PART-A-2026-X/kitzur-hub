@@ -58,7 +58,7 @@ function canRetry(error: unknown): boolean {
  *
  * @param upload Sends one item and resolves with the server's result.
  * @param nameOf The name shown on an item's row.
- * @returns The rows, enqueue, local reject, retry, retry-all-failed and clear handlers.
+ * @returns The rows, enqueue, local reject, retry, retry-all-failed, replace-result and clear handlers.
  */
 export function useUploadQueue<I, T>(upload: (item: I) => Promise<T>, nameOf: (item: I) => string) {
   const [rows, setRows] = useState<UploadRow<T, I>[]>([]);
@@ -186,6 +186,9 @@ export function useUploadQueue<I, T>(upload: (item: I) => Promise<T>, nameOf: (i
     [updateRows],
   );
 
+  /** Show a finished item as it is now, after the user edited it in place. */
+  const replaceResult = useCallback((key: string, result: T) => patch(key, { result }), [patch]);
+
   /** Remove rows that are no longer in progress and release their held items. */
   const clearFinished = useCallback(() => {
     updateRows((current) => {
@@ -201,5 +204,5 @@ export function useUploadQueue<I, T>(upload: (item: I) => Promise<T>, nameOf: (i
     });
   }, [updateRows]);
 
-  return { rows, add, reject, retry, retryFailed, clearFinished };
+  return { rows, add, reject, retry, retryFailed, replaceResult, clearFinished };
 }

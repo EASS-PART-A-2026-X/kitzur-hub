@@ -1,7 +1,7 @@
 /**
  * A lecture's summary as a study sheet: logistics, the overview, one open card per topic, then the
  * glossary, class questions, lecturer notes and a self-check, with a sticky topic map beside them
- * on wide screens.
+ * on wide screens and behind a sticky button on narrow ones.
  */
 import { useTranslation } from "react-i18next";
 import type { LectureSummary } from "../../api/types";
@@ -18,6 +18,7 @@ import { SummaryPanel } from "./summary/SummaryPanel";
 import { SummarySectionCard } from "./summary/SummarySectionCard";
 import { SummarySelfCheck } from "./summary/SummarySelfCheck";
 import { SummaryTopicMap } from "./summary/SummaryTopicMap";
+import { SummaryTopicMapBar } from "./summary/SummaryTopicMapBar";
 
 interface LectureSummaryViewProps {
   summary: LectureSummary;
@@ -34,11 +35,26 @@ interface LectureSummaryViewProps {
 export function LectureSummaryView({ summary, onJump }: LectureSummaryViewProps) {
   const { t } = useTranslation();
   const { sections } = summary;
-  const spy = useActiveSection(sections.length);
+  const blocks = [
+    { title: t("lectureAnalysis.glossary"), items: summary.glossary },
+    { title: t("lectureAnalysis.classQa"), items: summary.class_qa },
+    { title: t("lectureAnalysis.lecturerNotes"), items: summary.lecturer_notes },
+    { title: t("lectureAnalysis.selfCheck"), items: summary.self_check },
+  ]
+    .filter(({ items }) => items.length > 0)
+    .map(({ title }) => title);
+  const spy = useActiveSection(sections.length + blocks.length);
+  /** Follow one block after the topics. @param title Its title. @returns Its ref, when shown. */
+  const follow = (title: string) => {
+    const index = blocks.indexOf(title);
+    return index < 0 ? undefined : spy.register(sections.length + index);
+  };
+  const map = { sections, blocks, active: spy.active, onSelect: spy.scrollTo };
 
   return (
     <section className="kh-sum-layout" aria-label={t("lectureAnalysis.summary")}>
       <div className="kh-sum-grid">
+        {sections.length > 0 && <SummaryTopicMapBar {...map} />}
         <div className="kh-sum-main kh-sum">
           <h2 className="kh-la-heading">{t("lectureAnalysis.summary")}</h2>
           <SummaryAdminBox items={summary.admin} />
@@ -58,14 +74,20 @@ export function LectureSummaryView({ summary, onJump }: LectureSummaryViewProps)
               />
             ))}
           </ol>
-          <SummaryGlossary terms={summary.glossary} />
-          <SummaryClassQa items={summary.class_qa} />
-          <SummaryLecturerNotes groups={summary.lecturer_notes} />
-          <SummarySelfCheck items={summary.self_check} />
+          <SummaryGlossary terms={summary.glossary} ref={follow(t("lectureAnalysis.glossary"))} />
+          <SummaryClassQa items={summary.class_qa} ref={follow(t("lectureAnalysis.classQa"))} />
+          <SummaryLecturerNotes
+            groups={summary.lecturer_notes}
+            ref={follow(t("lectureAnalysis.lecturerNotes"))}
+          />
+          <SummarySelfCheck
+            items={summary.self_check}
+            ref={follow(t("lectureAnalysis.selfCheck"))}
+          />
         </div>
         {sections.length > 0 && (
           <aside className="kh-sum-aside">
-            <SummaryTopicMap sections={sections} active={spy.active} onSelect={spy.scrollTo} />
+            <SummaryTopicMap {...map} />
           </aside>
         )}
       </div>

@@ -10,6 +10,7 @@ import type { TranscriptImport, useTranscriptUploads } from "../hooks/useTranscr
 import type { UploadRow } from "../hooks/useUploadQueue";
 import { existingLectureId } from "../lib/existingLecture";
 import { FileDropZone } from "./FileDropZone";
+import { ImportedLectureForm } from "./ImportedLectureForm";
 import { UploadResults } from "./UploadResults";
 
 /**
@@ -32,6 +33,8 @@ interface TranscriptUploadProps {
   children?: ReactNode;
   /** Called when a result's lecture link is clicked, before it is followed. */
   onLinkClick?: (event: MouseEvent, to: string) => void;
+  /** Told when an imported lecture's title or date holds unsaved input. */
+  onDirtyChange?: (lectureId: number, dirty: boolean) => void;
 }
 
 /**
@@ -40,7 +43,12 @@ interface TranscriptUploadProps {
  * @param props The upload queue and optional content under the drop zone.
  * @returns The drop zone and results.
  */
-export function TranscriptUpload({ uploads, children, onLinkClick }: TranscriptUploadProps) {
+export function TranscriptUpload({
+  uploads,
+  children,
+  onLinkClick,
+  onDirtyChange,
+}: TranscriptUploadProps) {
   const { t } = useTranslation();
   return (
     <>
@@ -62,6 +70,13 @@ export function TranscriptUpload({ uploads, children, onLinkClick }: TranscriptU
         describeSuccess={(lecture) =>
           t("lectures.imported", { count: lecture.segment_count, title: lecture.title })
         }
+        renderDetails={(row, lecture) => (
+          <ImportedLectureForm
+            lecture={lecture}
+            onSaved={(saved) => uploads.replaceResult(row.key, saved)}
+            onDirtyChange={onDirtyChange}
+          />
+        )}
         onRetry={(key) => void uploads.retry(key)}
         onRetryFailed={() => void uploads.retryFailed()}
         onClear={uploads.clearFinished}

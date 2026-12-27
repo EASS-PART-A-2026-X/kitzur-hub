@@ -29,6 +29,6 @@ describe("A quote with no named speaker", () => {
     ["a rewatch link", <PartRewatch key="rewatch" courseId={1} grounding={MOMENT} />],
   ])("is not set in the lecturer's serif in %s", (_place, element) => {
     renderWithProviders(<RouterProvider router={createMemoryRouter([{ path: "/", element }])} />);
-    expect(screen.getByText(QUOTE)).toHaveClass("kh-quote", "kh-quote-other");
+    expect(screen.getByText(QUOTE).closest(".kh-quote")).toHaveClass("kh-quote-other");
   });
 });
