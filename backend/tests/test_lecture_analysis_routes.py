@@ -125,6 +125,8 @@ def test_course_radar_lists_hits_and_topic_weights(client: TestClient, course_id
         ("שיעור 1", "01:00", "זה יהיה במבחן"),
         ("שיעור 1", "02:00", "שאלה קלאסית במבחן"),
     ]
+    # The first quote is a student's question, the second the lecturer's reply.
+    assert [h["speaker"] for h in radar["hits"]] == ["student", "lecturer"]
     [weight] = radar["topic_weights"]
     assert (weight["topic"], weight["hit_count"], weight["weight"]) == ("נוסחת נסיגה", 2, 1.0)
 

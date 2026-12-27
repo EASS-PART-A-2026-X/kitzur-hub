@@ -235,6 +235,7 @@ MOCK_EXAM_UNKNOWN_PART = "Question {question_id} has no top-level part {part_id!
 
 # Lecture analysis (stage 3.10a): shown as 422 details or stored as the failed job's error
 LECTURE_NO_SEGMENTS = "Lecture {lecture_id} has no transcript to analyze"
+SEGMENT_NOT_IN_LECTURE = "Lecture {lecture_id} has no segment {segment_index}"
 LECTURE_JOB_NO_LECTURE = "Lecture {lecture_id} no longer exists"
 NO_LECTURES_TO_PRACTICE = "Course {course_id} has no lecture transcript to practice from"
 LECTURE_TOO_LONG = "The lecture needs {chunks} summary chunks; at most {limit} are supported"

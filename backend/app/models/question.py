@@ -12,6 +12,7 @@ from kitzur_contracts.limits import (
     TOPIC_MAX,
 )
 from kitzur_contracts.questions import (
+    AnswerType,
     ChoiceMode,
     PartPublic,
     PartSpec,
@@ -204,3 +205,12 @@ class PracticeSummary(SQLModel):
     attempts: int
     correct_attempts: int
     accuracy: float | None
+
+
+class PracticeLectureCount(SQLModel):
+    """How many practice questions one lecture has (``lecture_id`` null: linked to no lecture)."""
+
+    lecture_id: int | None
+    questions: int
+    # A question with parts of two types counts under both, as the practice filter does.
+    answer_types: dict[AnswerType, int]

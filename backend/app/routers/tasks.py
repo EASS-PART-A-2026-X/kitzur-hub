@@ -1,16 +1,26 @@
 """Tasks: nested list/create on a course, single-resource routes at ``/tasks/{id}``.
 
 List accepts optional ``status`` and sorts by due date (undated last).
-POST always sets manual origin.
+POST on a course always sets manual origin; POST on a lecture puts back a task found in it.
 """
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, HTTPException, Response
 from fastapi import status as http_status
 from sqlmodel import col, select
 
+from app import messages
 from app.deps import PAGE_SIZE_DEFAULT, ItemId, Limit, Offset, SessionDep, get_or_404
 from app.models.course import Course
-from app.models.task import Task, TaskCreate, TaskPublic, TaskStatus, TaskUpdate
+from app.models.lecture import Lecture
+from app.models.task import (
+    LectureTaskRestore,
+    Task,
+    TaskCreate,
+    TaskOrigin,
+    TaskPublic,
+    TaskStatus,
+    TaskUpdate,
+)
 
 router = APIRouter(tags=["tasks"])
 
@@ -50,6 +60,42 @@ def create_task(course_id: ItemId, body: TaskCreate, session: SessionDep) -> Tas
 
     # origin defaults to MANUAL on the table; clients cannot set syllabus/lecture via POST.
     task = Task.model_validate(body, update={"course_id": course_id})
+
+    session.add(task)
+    session.commit()
+    session.refresh(task)
+
+    return task
+
+
+@router.post(
+    "/lectures/{lecture_id}/tasks",
+    response_model=TaskPublic,
+    status_code=http_status.HTTP_201_CREATED,
+    responses={http_status.HTTP_422_UNPROCESSABLE_CONTENT: {}},
+)
+def restore_lecture_task(lecture_id: ItemId, body: LectureTaskRestore, session: SessionDep) -> Task:
+    """Put back a task found in a lecture after the student removed it and pressed undo.
+
+    Raises:
+        HTTPException: 404 unknown lecture, 422 a segment the transcript does not have.
+    """
+    lecture = get_or_404(session, Lecture, lecture_id)
+    index = body.segment_index
+    if index is not None and index >= len(lecture.segments):
+        raise HTTPException(
+            http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+            messages.SEGMENT_NOT_IN_LECTURE.format(segment_index=index, lecture_id=lecture_id),
+        )
+    task = Task.model_validate(
+        body,
+        update={
+            "course_id": lecture.course_id,
+            "lecture_id": lecture_id,
+            "origin": TaskOrigin.LECTURE,
+            "start_sec": None if index is None else lecture.segments[index].start_sec,
+        },
+    )
 
     session.add(task)
     session.commit()

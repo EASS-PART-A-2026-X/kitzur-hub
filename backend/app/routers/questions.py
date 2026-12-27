@@ -30,6 +30,7 @@ from app.models.course import Course
 from app.models.job import JobKind
 from app.models.question import (
     GeneratePracticeCreate,
+    PracticeLectureCount,
     PracticeSummary,
     Question,
     QuestionCreate,
@@ -203,12 +204,16 @@ def generate_practice(
 
 
 @router.get("/courses/{course_id}/practice/summary", response_model=PracticeSummary)
-def practice_summary(course_id: ItemId, session: SessionDep) -> PracticeSummary:
-    """Totals over every attempt in a course."""
+def practice_summary(
+    course_id: ItemId, session: SessionDep, lecture_id: ItemIdQuery = None
+) -> PracticeSummary:
+    """Totals over every attempt in a course, or only on one lecture's questions."""
     get_or_404(session, Course, course_id)
-    questions = session.exec(
-        select(func.count(col(Question.id))).where(Question.course_id == course_id)
-    ).one()
+    scope = [col(Question.course_id) == course_id]
+    if lecture_id is not None:
+        lecture_in_course(session, course_id, lecture_id)
+        scope.append(col(Question.lecture_id) == lecture_id)
+    questions = session.exec(select(func.count(col(Question.id))).where(*scope)).one()
     attempted, attempts, correct = session.exec(
         select(
             func.count(func.distinct(Attempt.question_id)),
@@ -216,7 +221,7 @@ def practice_summary(course_id: ItemId, session: SessionDep) -> PracticeSummary:
             func.coalesce(func.sum(case((col(Attempt.correct), 1), else_=0)), 0),
         )
         .join(Question, col(Question.id) == Attempt.question_id)
-        .where(Question.course_id == course_id)
+        .where(*scope)
     ).one()
     return PracticeSummary(
         questions=questions,
@@ -225,6 +230,26 @@ def practice_summary(course_id: ItemId, session: SessionDep) -> PracticeSummary:
         correct_attempts=correct,
         accuracy=round(correct / attempts, ACCURACY_DECIMALS) if attempts else None,
     )
+
+
+@router.get("/courses/{course_id}/practice/counts", response_model=list[PracticeLectureCount])
+def practice_counts(course_id: ItemId, session: SessionDep) -> list[PracticeLectureCount]:
+    """Count a course's questions per lecture and answer type; lectures without any are absent."""
+    get_or_404(session, Course, course_id)
+    by_lecture: dict[int | None, PracticeLectureCount] = {}
+    for question in session.exec(select(Question).where(Question.course_id == course_id)):
+        row = by_lecture.setdefault(
+            question.lecture_id,
+            PracticeLectureCount(
+                lecture_id=question.lecture_id,
+                questions=0,
+                answer_types=dict.fromkeys(AnswerType, 0),
+            ),
+        )
+        row.questions += 1
+        for answer_type in {leaf.answer_type for leaf in leaf_parts(question.parts)}:
+            row.answer_types[answer_type] += 1
+    return list(by_lecture.values())
 
 
 @router.get("/questions/{question_id}", response_model=QuestionDetail)

@@ -1,17 +1,22 @@
 """Copy one part of a mock exam question into the practice question bank."""
 
 from kitzur_contracts.enums import QuestionSource
-from kitzur_contracts.limits import MAX_STIMULI
+from kitzur_contracts.limits import MAX_STIMULI, QUESTION_PROMPT_MAX
 from kitzur_contracts.questions import PartGrounding, PartSpec, stimulus_refs
 from kitzur_contracts.quotes import grounded_quote
 from kitzur_contracts.stimuli import Stimulus
 from sqlmodel import Session, col, select
 
 from app import messages
+from app.mock_exams.choice_rule import without_choice_rule
+from app.mock_exams.visibility import shared_stimuli
 from app.models.lecture import Lecture
 from app.models.mock_exam import MockExamQuestion
 from app.models.question import Question, QuestionCreate
 from app.question_build import QuestionInvalid
+
+# Between the scenario of an earlier question and the text of the one that builds on it.
+_PROMPT_JOIN = "\n\n"
 
 
 def _still_taught(session: Session, course_id: int, grounding: PartGrounding | None) -> bool:
@@ -56,42 +61,87 @@ def _lecture_id(part: PartSpec) -> int | None:
     return next(iter(lectures)) if len(lectures) == 1 else None
 
 
+def _own_prompt(question: MockExamQuestion) -> str:
+    """Return a question's text without its "answer k of the parts" rule, empty if only that."""
+    if question.choose_k is None:
+        return question.prompt
+    return without_choice_rule(question.prompt)
+
+
+def _standalone_prompt(question: MockExamQuestion, by_id: dict[int, MockExamQuestion]) -> str:
+    """Return the text one part needs when its exam is not around it.
+
+    Developer note: a question that builds on an earlier one says "continuing the bakery
+    scenario", and the scenario is that earlier question's text. An earlier text that would
+    pass the length limit is left out, so a long exam can still be saved.
+    """
+    text = _own_prompt(question) or question.topic
+    source = question.shared_stimulus_from_id
+    while source is not None and (parent := by_id.get(source)) is not None:
+        joined = _PROMPT_JOIN.join(filter(None, [_own_prompt(parent), text]))
+        if len(joined) > QUESTION_PROMPT_MAX:
+            break
+        text = joined
+        source = parent.shared_stimulus_from_id
+    return text
+
+
+def _shown_stimuli(
+    question: MockExamQuestion, shared: list[Stimulus], part: PartSpec
+) -> list[Stimulus]:
+    """Return the data a part needs: what it refers to, and what is meant for the whole question.
+
+    Developer note: a part that refers to nothing may still lean on the shared scenario ("adapt
+    the recurrence"), so it takes the shared data. Data only a sibling part refers to stays out.
+
+    Raises:
+        QuestionInvalid: The part refers to more stimuli than a practice question holds.
+    """
+    refs = stimulus_refs([part])
+    if len(refs) > MAX_STIMULI:
+        raise QuestionInvalid(
+            messages.PRACTICE_TOO_MANY_STIMULI.format(limit=MAX_STIMULI, count=len(refs))
+        )
+    sibling_refs = stimulus_refs(question.parts)
+    general = [stimulus.id for stimulus in question.stimuli if stimulus.id not in sibling_refs]
+    if not refs:
+        general = [*(stimulus.id for stimulus in shared), *general]
+    shown = refs | set(general[: MAX_STIMULI - len(refs)])
+    return [stimulus for stimulus in [*shared, *question.stimuli] if stimulus.id in shown]
+
+
 def practice_copy(
     session: Session,
     course_id: int,
     question: MockExamQuestion,
-    shared: list[Stimulus],
+    by_id: dict[int, MockExamQuestion],
     part: PartSpec,
 ) -> QuestionCreate:
     """Build a practice question from one top-level part of a mock exam question.
 
-    The copy keeps the question's stem and topic, the part with its sub-parts, keys and
-    groundings, and only the stimuli that part shows (its own question's or a shared
-    one). A grounding in a lecture deleted since the exam was generated is cleared, and the
-    copy is linked to a lecture when every grounding left cites the same one.
+    The copy stands on its own: the text of the questions this one builds on comes first, a
+    rule about choosing between parts is dropped (one part is left), and the data the part
+    needs comes along. The part keeps its sub-parts, keys and groundings. A grounding in a
+    lecture deleted since the exam was generated is cleared, and the copy is linked to a
+    lecture when every grounding left cites the same one.
 
     Args:
         session: Open session, to check that the cited lectures still exist.
         course_id: The exam's course.
         question: The mock exam question.
-        shared: The stimuli it shares from earlier questions.
+        by_id: Every question of the exam, by id.
         part: The chosen top-level part.
 
     Returns:
         The practice question body.
 
     Raises:
-        QuestionInvalid: The part shows more stimuli than a practice question holds.
+        QuestionInvalid: The part refers to more stimuli than a practice question holds.
     """
-    refs = stimulus_refs([part])
-    stimuli = [stimulus for stimulus in [*shared, *question.stimuli] if stimulus.id in refs]
-    if len(stimuli) > MAX_STIMULI:
-        raise QuestionInvalid(
-            messages.PRACTICE_TOO_MANY_STIMULI.format(limit=MAX_STIMULI, count=len(stimuli))
-        )
+    stimuli = _shown_stimuli(question, shared_stimuli(question, by_id), part)
     copied = _with_live_groundings(session, course_id, part)
     return QuestionCreate(
-        prompt=question.prompt,
+        prompt=_standalone_prompt(question, by_id),
         topic=question.topic,
         lecture_id=_lecture_id(copied),
         stimuli=stimuli,

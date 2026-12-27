@@ -2,7 +2,9 @@
 
 from fastapi import APIRouter, HTTPException
 from fastapi import status as http_status
+from kitzur_contracts.enums import SpeakerRole
 from kitzur_contracts.limits import SUMMARY_CHUNK_MAX
+from sqlalchemy import ColumnElement, String, cast, func, literal
 from sqlmodel import col, select
 
 from app import messages
@@ -33,6 +35,16 @@ router = APIRouter(tags=["lecture analysis"])
 def _hit_public(hit: RadarHit) -> RadarHitPublic:
     """Build the API view of a radar hit with its display timestamp."""
     return RadarHitPublic.model_validate(hit, update={"timestamp": format_time(hit.start_sec)})
+
+
+def _quoted_speaker() -> ColumnElement[str | None]:
+    """Select who spoke the segment a joined radar hit quotes.
+
+    Developer note: SQLite reads the one role out of the stored transcript, so the course view
+    never loads and validates every lecture's whole transcript.
+    """
+    path = literal("$[") + cast(col(RadarHit.segment_index), String) + literal("].speaker")
+    return func.json_extract(col(Lecture.segments), path)
 
 
 @router.post(
@@ -122,7 +134,7 @@ def course_radar(course_id: ItemId, session: SessionDep) -> CourseRadarPublic:
     """Return every radar hit of the course in lecture order, and its topic weights."""
     get_or_404(session, Course, course_id)
     rows = session.exec(
-        select(RadarHit, Lecture.title)
+        select(RadarHit, Lecture.title, _quoted_speaker())
         .join(Lecture, col(Lecture.id) == RadarHit.lecture_id)
         .where(RadarHit.course_id == course_id)
         .order_by(
@@ -134,7 +146,11 @@ def course_radar(course_id: ItemId, session: SessionDep) -> CourseRadarPublic:
         )
     ).all()
     hits = [
-        CourseRadarHitPublic(**_hit_public(hit).model_dump(), lecture_title=title)
-        for hit, title in rows
+        CourseRadarHitPublic(
+            **_hit_public(hit).model_dump(),
+            lecture_title=title,
+            speaker=SpeakerRole(speaker or SpeakerRole.UNKNOWN),
+        )
+        for hit, title, speaker in rows
     ]
     return CourseRadarPublic(hits=hits, topic_weights=course_radar_weights(session, course_id))

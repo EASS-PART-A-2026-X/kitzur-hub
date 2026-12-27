@@ -4,7 +4,6 @@ Root resource: a delete cascades to everything the course owns.
 """
 
 from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Response
 from fastapi import status as http_status
@@ -12,12 +11,11 @@ from sqlalchemy import case, func
 from sqlmodel import Session, col, select
 
 from app.deps import PAGE_SIZE_DEFAULT, ItemId, Limit, Offset, SessionDep, get_or_404
+from app.local_time import LOCAL_TZ
 from app.models.course import Course, CourseCreate, CoursePublic, CourseUpdate
 from app.models.lecture import Lecture
 from app.models.task import Task, TaskStatus
 from app.search.index import delete_course_index
-
-LOCAL_TZ = ZoneInfo("Asia/Jerusalem")
 
 router = APIRouter(prefix="/courses", tags=["courses"])
 

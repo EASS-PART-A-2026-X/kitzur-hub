@@ -343,6 +343,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lectures/{lecture_id}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Lecture Task
+         * @description Put back a task found in a lecture after the student removed it and pressed undo.
+         *
+         *     Raises:
+         *         HTTPException: 404 unknown lecture, 422 a segment the transcript does not have.
+         */
+        post: operations["restore_lecture_task_lectures__lecture_id__tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}": {
         parameters: {
             query?: never;
@@ -611,9 +634,29 @@ export interface paths {
         };
         /**
          * Practice Summary
-         * @description Totals over every attempt in a course.
+         * @description Totals over every attempt in a course, or only on one lecture's questions.
          */
         get: operations["practice_summary_courses__course_id__practice_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/{course_id}/practice/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Practice Counts
+         * @description Count a course's questions per lecture and answer type; lectures without any are absent.
+         */
+        get: operations["practice_counts_courses__course_id__practice_counts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -838,6 +881,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mock-exam-attempts/{attempt_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Answers
+         * @description List every answer the grader could not read, without grading or saving anything.
+         *
+         *     The runner calls it when the student leaves an answer field, so a typo shows during the
+         *     exam. Whether a readable answer is right is never said here.
+         *
+         *     Raises:
+         *         HTTPException: 404 unknown attempt, 409 already submitted, 422 unknown question.
+         */
+        post: operations["check_answers_mock_exam_attempts__attempt_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mock-exam-attempts/{attempt_id}/submit": {
         parameters: {
             query?: never;
@@ -897,13 +966,14 @@ export interface paths {
         };
         /**
          * List Jobs
-         * @description List jobs newest first, optionally filtered by course, status and kind.
+         * @description List jobs newest first, optionally filtered by course, status, kind and lecture.
          *
          *     Args:
          *         session: Open session.
          *         course_id: Optional owning course filter.
          *         status: Optional lifecycle status filter.
          *         kind: Optional job kind filter.
+         *         lecture_id: Optional filter for jobs whose input names this lecture.
          *         limit: Maximum number of jobs returned.
          *         offset: Pagination offset.
          *
@@ -1605,7 +1675,7 @@ export interface components {
         };
         /**
          * CourseRadarHitPublic
-         * @description A radar hit in the course-wide rollup, named by its lecture.
+         * @description A radar hit in the course-wide rollup, with its lecture's name and who said the quote.
          */
         CourseRadarHitPublic: {
             /** Lecture Id */
@@ -1627,6 +1697,7 @@ export interface components {
             timestamp: string;
             /** Lecture Title */
             lecture_title: string;
+            speaker: components["schemas"]["SpeakerRole"];
         };
         /**
          * CourseRadarPublic
@@ -2347,6 +2418,26 @@ export interface components {
             updated_at: string;
         };
         /**
+         * LectureTaskRestore
+         * @description POST /lectures/{id}/tasks body: a removed lecture task the student wants back.
+         */
+        LectureTaskRestore: {
+            /** Title */
+            title: string;
+            /** @default other */
+            kind: components["schemas"]["TaskKind"];
+            /** Due At */
+            due_at?: string | null;
+            /** Weight Pct */
+            weight_pct?: number | null;
+            /** @default todo */
+            status: components["schemas"]["TaskStatus"];
+            /** Segment Index */
+            segment_index?: number | null;
+            /** Quote */
+            quote?: string | null;
+        };
+        /**
          * LectureUpdate
          * @description PATCH /lectures/{id} body. The transcript itself is immutable.
          */
@@ -2876,6 +2967,20 @@ export interface components {
             lecture_id: number;
             /** Cards Saved */
             cards_saved: number;
+        };
+        /**
+         * PracticeLectureCount
+         * @description How many practice questions one lecture has (``lecture_id`` null: linked to no lecture).
+         */
+        PracticeLectureCount: {
+            /** Lecture Id */
+            lecture_id: number | null;
+            /** Questions */
+            questions: number;
+            /** Answer Types */
+            answer_types: {
+                [key: string]: number;
+            };
         };
         /**
          * PracticeSummary
@@ -4436,6 +4541,39 @@ export interface operations {
             };
         };
     };
+    restore_lecture_task_lectures__lecture_id__tasks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lecture_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LectureTaskRestore"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskPublic"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     read_task_tasks__task_id__get: {
         parameters: {
             query?: never;
@@ -5096,7 +5234,9 @@ export interface operations {
     };
     practice_summary_courses__course_id__practice_summary_get: {
         parameters: {
-            query?: never;
+            query?: {
+                lecture_id?: number | null;
+            };
             header?: never;
             path: {
                 course_id: number;
@@ -5112,6 +5252,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PracticeSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    practice_counts_courses__course_id__practice_counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeLectureCount"][];
                 };
             };
             /** @description Validation Error */
@@ -5575,6 +5746,55 @@ export interface operations {
             };
         };
     };
+    check_answers_mock_exam_attempts__attempt_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MockExamSubmitBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradingProblem"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     submit_attempt_mock_exam_attempts__attempt_id__submit_post: {
         parameters: {
             query?: never;
@@ -5679,6 +5899,7 @@ export interface operations {
                 course_id?: number | null;
                 status?: components["schemas"]["JobStatus"] | null;
                 kind?: components["schemas"]["JobKind"] | null;
+                lecture_id?: number | null;
                 limit?: number;
                 offset?: number;
             };
