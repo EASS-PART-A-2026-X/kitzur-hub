@@ -15,6 +15,7 @@ import app.ai_client as ai_client_module
 from app.db import make_engine
 from app.main import create_app
 from tests.fake_ai import refused
+from tests.pipeline_threads import wait_for_pool_threads
 
 COURSE = {"name": "EASS", "code": "EASS-X", "semester": "2027A"}
 
@@ -57,6 +58,7 @@ def client(db_url: str) -> Iterator[TestClient]:
     """
     with TestClient(create_app(db_url, seed_demo=False, start_workers=False)) as test_client:
         yield test_client
+        wait_for_pool_threads()
 
 
 @pytest.fixture
@@ -72,5 +74,6 @@ def engine(db_url: str) -> Iterator[Engine]:
     SQLModel.metadata.create_all(eng)
     try:
         yield eng
+        wait_for_pool_threads()
     finally:
         eng.dispose()

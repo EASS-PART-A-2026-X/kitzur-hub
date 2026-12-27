@@ -1,6 +1,5 @@
 """Deleting a lecture ends its jobs, so nothing late lands on a lecture that reuses its id."""
 
-import threading
 from collections.abc import Callable
 from functools import partial
 from typing import Any
@@ -33,8 +32,8 @@ from tests.lecture_analysis_helpers import (
     overview,
     radar,
     summary,
-    wait_for_threads,
 )
+from tests.pipeline_threads import wait_for_pool_threads
 from tests.queue_helpers import job_events
 
 DOWN = b'{"type": "error", "detail": "down"}\n'
@@ -165,10 +164,9 @@ def test_a_job_waiting_to_repeat_a_call_ends_with_its_lecture(
     monkeypatch.setattr(registry, "renew", renew_then_swap)
     use_ai(client, ai)
     job_id = start().json()["id"]
-    threads = threading.active_count()
 
     _run_worker(client)
-    wait_for_threads(threads)
+    wait_for_pool_threads()
 
     job = client.get(f"/jobs/{job_id}").json()
     assert renewals == [1]
