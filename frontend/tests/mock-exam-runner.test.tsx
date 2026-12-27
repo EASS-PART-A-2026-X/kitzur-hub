@@ -213,6 +213,7 @@ describe("Mock exam runner", () => {
     expect(screen.getByText("תכנון דינמי")).toHaveAttribute("dir", "rtl");
 
     first.unmount();
+    window.localStorage.clear();
     serveMockExamAttempt(inProgressAttempt());
     renderRoute(ATTEMPT_ROUTE);
     expect(

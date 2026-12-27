@@ -1,0 +1,87 @@
+/* Mock exams: each part beside the data it uses, the note after a refused submit, zero for
+   unsolved parts, and the pinned template save bar. */
+.kh-exam-part-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--kh-space-12) var(--kh-space-20);
+  align-items: start;
+}
+
+/* A part that names no data opens the question's data on request, at every width. */
+.kh-exam-part-wrap[data-open-data] .kh-part-stimulus-mobile {
+  display: flex;
+}
+
+.kh-runner-rejected {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--kh-font-14);
+  font-weight: 600;
+}
+
+.kh-runner-pill[data-problem] {
+  border-color: var(--kh-error);
+  color: var(--kh-error);
+}
+
+@media (min-width: 64em) {
+  .kh-exam-part-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  }
+
+  /* Follows a long part down the page. It never scrolls inside itself, so nothing hides. */
+  .kh-exam-part-data {
+    position: sticky;
+    inset-block-start: var(--kh-runner-stimuli-start);
+  }
+
+  .kh-runner[data-rejected] {
+    --kh-runner-bar-size: calc(var(--kh-space-48) * 3 + var(--kh-space-20));
+  }
+
+  .kh-runner-rejected {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 64em) and (pointer: coarse) {
+  .kh-runner[data-rejected] {
+    --kh-runner-bar-size: calc(var(--kh-space-48) * 4);
+  }
+}
+
+/* Results: one action that gives zero to the open parts nobody solved. */
+.kh-exam-skip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kh-space-12) var(--kh-space-20);
+  padding: var(--kh-space-16);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+/* Template editor: Save stays in reach while there is something to save. */
+.kh-template-status[data-unsaved] {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--kh-z-sticky);
+}
+
+@media (max-width: 48em) {
+  .kh-template-status[data-unsaved] {
+    inset-block-start: var(--kh-phone-bar-height);
+    gap: var(--kh-space-8);
+    padding: var(--kh-space-12);
+  }
+
+  /* The pinned bar must leave room for the form: the facts repeat it, and replacing or deleting
+     the template can wait until the changes are saved or dropped. */
+  .kh-template-status[data-unsaved] .kh-template-status-line,
+  .kh-template-status[data-unsaved] .kh-template-later {
+    display: none;
+  }
+}

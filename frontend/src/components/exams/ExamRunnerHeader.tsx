@@ -22,6 +22,10 @@ interface ExamRunnerHeaderProps {
   active: number;
   /** Per question, in order: whether it has every answer it requires. */
   complete: boolean[];
+  /** Per question, in order: whether it holds an answer the server could not read. */
+  flagged: boolean[];
+  /** Why the last submit was refused, or null. */
+  rejection: string | null;
   /** False when the browser could not store the answers, so leaving would lose them. */
   answersKept: boolean;
   onJump: (index: number) => void;
@@ -36,9 +40,14 @@ interface ExamRunnerHeaderProps {
  * @returns The header bar.
  */
 export function ExamRunnerHeader(props: ExamRunnerHeaderProps) {
-  const { courseId, exam, secondsLeft, active, complete } = props;
+  const { courseId, exam, secondsLeft, active, complete, flagged } = props;
   const { t } = useTranslation();
   const warning = timeIsShort(secondsLeft);
+  /** What a pill says: a problem first, then whether the question is done. */
+  const pillLabel = (index: number) => {
+    if (flagged[index]) return "exams.mock.runner.pillProblem";
+    return complete[index] ? "exams.mock.runner.pillAnswered" : "exams.mock.runner.question";
+  };
   return (
     <header className="kh-runner-bar">
       <div className="kh-runner-intro">
@@ -89,17 +98,20 @@ export function ExamRunnerHeader(props: ExamRunnerHeaderProps) {
             {t("exams.mock.runner.submit")}
           </Button>
         </div>
+        {props.rejection && (
+          <p role="alert" className="kh-error kh-runner-rejected" title={props.rejection}>
+            {props.rejection}
+          </p>
+        )}
         <nav className="kh-runner-pills" aria-label={t("exams.mock.runner.questions")}>
           {exam.questions.map((question, index) => (
             <UnstyledButton
               key={question.id}
               className="kh-runner-pill"
               data-done={complete[index] || undefined}
+              data-problem={flagged[index] || undefined}
               aria-current={index === active ? "step" : undefined}
-              aria-label={t(
-                complete[index] ? "exams.mock.runner.pillAnswered" : "exams.mock.runner.question",
-                { n: question.position },
-              )}
+              aria-label={t(pillLabel(index), { n: question.position })}
               onClick={() => props.onJump(index)}
             >
               {t("exams.mock.runner.pill", { n: question.position })}

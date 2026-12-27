@@ -36,6 +36,7 @@ import "./app/forms.css";
 import "./app/exams.css";
 import "./app/mock-exams.css";
 import "./app/exam-runner.css";
+import "./app/exam-parts.css";
 import "./app/exam-results.css";
 import "./app/lecture-analysis.css";
 import "./app/lecture-summary.css";

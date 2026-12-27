@@ -90,7 +90,7 @@ export function QuestionCard({
           part={part}
           drafts={drafts}
           results={results}
-          problem={problem}
+          problems={problem ? [problem] : []}
           disabled={result !== null || sending}
           ticksLocked={ticksSaved || savingTicks}
           onDraft={onDraft}

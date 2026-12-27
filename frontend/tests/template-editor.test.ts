@@ -48,6 +48,7 @@ describe("template point math", () => {
 describe("template edits", () => {
   it("starts manual creation with one question and fresh ids", () => {
     const spec = newTemplate();
+    expect(spec.cap_points).toBe(10);
     expect(spec.questions).toHaveLength(1);
     expect(spec.questions[0].id).toBe("q1");
     expect(spec.questions[0].parts[0].id).toBe("p1");
@@ -145,7 +146,7 @@ describe("validateTemplate", () => {
   });
 
   it("flags missing text, out-of-range numbers and empty rules", () => {
-    const blank = newTemplate();
+    const blank = { ...newTemplate(), cap_points: 100 };
     expect(codes({ ...blank, duration_minutes: 5, rules: [" "] })).toEqual([
       "durationRange",
       "capAboveTotal",

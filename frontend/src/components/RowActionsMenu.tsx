@@ -14,7 +14,8 @@ interface RowActionsMenuProps {
   /** Icon size; larger beside a page title. */
   iconSize?: number;
   className?: string;
-  onEdit: () => void;
+  /** Left out for a record that cannot be edited. */
+  onEdit?: () => void;
   onDelete: () => void;
   /** Extra `Menu.Item`s, shown under a divider. */
   children?: ReactNode;
@@ -43,9 +44,14 @@ export function RowActionsMenu({
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item leftSection={<IconPencil size={ICON_SIZE.MENU} aria-hidden />} onClick={onEdit}>
-          {t("common.edit")}
-        </Menu.Item>
+        {onEdit && (
+          <Menu.Item
+            leftSection={<IconPencil size={ICON_SIZE.MENU} aria-hidden />}
+            onClick={onEdit}
+          >
+            {t("common.edit")}
+          </Menu.Item>
+        )}
         <Menu.Item
           color="red"
           leftSection={<IconTrash size={ICON_SIZE.MENU} aria-hidden />}

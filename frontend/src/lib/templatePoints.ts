@@ -46,3 +46,19 @@ export function templateQuestionPoints(question: TemplateQuestion): number {
 export function templateTotalPoints(spec: ExamTemplateSpec): number {
   return spec.questions.reduce((sum, question) => sum + templateQuestionPoints(question), 0);
 }
+
+/**
+ * Keep the cap of a new template equal to its total, until the student sets another cap.
+ *
+ * @param before The template before an edit.
+ * @param after The template after it.
+ * @returns The edited template, with its cap moved along when it matched the total before.
+ */
+export function withFollowingCap(
+  before: ExamTemplateSpec,
+  after: ExamTemplateSpec,
+): ExamTemplateSpec {
+  const follows =
+    after.cap_points === before.cap_points && before.cap_points === templateTotalPoints(before);
+  return follows ? { ...after, cap_points: templateTotalPoints(after) } : after;
+}

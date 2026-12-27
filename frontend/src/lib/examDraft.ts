@@ -6,6 +6,7 @@
  * start time is stored with its answers, and a draft from another start is ignored.
  */
 import { STORAGE_KEYS } from "../config/storage";
+import { clearExamPlace } from "./examPlace";
 import { isRecord } from "./guards";
 import { EMPTY_DRAFT, type PartDraft } from "./practice";
 import { readJson, removeKey, writeJson } from "./storage";
@@ -146,10 +147,11 @@ export function writeExamDraft(attemptId: number, startedAt: string, drafts: Exa
 }
 
 /**
- * Forget an attempt's draft once the server holds its answers.
+ * Forget an attempt's draft, and the question left open, once the server holds its answers.
  *
  * @param attemptId Attempt id.
  */
 export function clearExamDraft(attemptId: number): void {
   removeKey(examDraftKey(attemptId));
+  clearExamPlace(attemptId);
 }

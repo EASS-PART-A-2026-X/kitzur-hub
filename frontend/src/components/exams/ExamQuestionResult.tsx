@@ -137,7 +137,7 @@ export function ExamQuestionResult({
                 part={part}
                 drafts={drafts}
                 results={results}
-                problem={null}
+                problems={[]}
                 disabled
                 ticksLocked={grade.isPending}
                 onDraft={tick}

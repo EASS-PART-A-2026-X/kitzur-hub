@@ -15,6 +15,7 @@ import type {
 } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
 import { clearExamDraft } from "../lib/examDraft";
+import { keepPaperMarks } from "../lib/examPaper";
 import { noteServerTime } from "../lib/serverClock";
 import { useNotify } from "./useNotify";
 
@@ -82,6 +83,7 @@ export function useSubmitMockExam(attemptId: number, examId: number, courseId: n
       ),
     ...handlers,
     onSuccess: (attempt) => {
+      keepPaperMarks(attemptId, attempt.started_at);
       clearExamDraft(attemptId);
       handlers.onSuccess(attempt);
     },
@@ -90,6 +92,22 @@ export function useSubmitMockExam(attemptId: number, examId: number, courseId: n
       if (isConflict(error)) clearExamDraft(attemptId);
     },
   });
+}
+
+/**
+ * Send one question's rubric ticks.
+ *
+ * @param attemptId Attempt id.
+ * @param body The question and its ticks.
+ * @returns The regraded attempt.
+ */
+function patchRubric(attemptId: number, body: MockExamRubricBody): Promise<MockExamAttemptDetail> {
+  return request(HTTP_METHOD.PATCH, () =>
+    api.PATCH("/mock-exam-attempts/{attempt_id}/rubric", {
+      params: { path: { attempt_id: attemptId } },
+      body,
+    }),
+  );
 }
 
 /**
@@ -103,13 +121,28 @@ export function useSubmitMockExam(attemptId: number, examId: number, courseId: n
 export function useGradeMockExamRubric(attemptId: number, examId: number, courseId: number) {
   const handlers = useAttemptWriteHandlers(attemptId, examId, courseId);
   return useMutation({
-    mutationFn: (body: MockExamRubricBody): Promise<MockExamAttemptDetail> =>
-      request(HTTP_METHOD.PATCH, () =>
-        api.PATCH("/mock-exam-attempts/{attempt_id}/rubric", {
-          params: { path: { attempt_id: attemptId } },
-          body,
-        }),
-      ),
+    mutationFn: (body: MockExamRubricBody) => patchRubric(attemptId, body),
+    ...handlers,
+  });
+}
+
+/**
+ * Save the rubric ticks of several questions as one action. The server takes one question per
+ * request; a failure keeps the questions already saved, and the refetch shows them.
+ *
+ * @param attemptId Attempt id.
+ * @param examId Mock exam whose attempt history changes.
+ * @param courseId Course whose exam list changes.
+ * @returns The mutation; call `mutate(bodies)` with at least one body.
+ */
+export function useGradeMockExamRubrics(attemptId: number, examId: number, courseId: number) {
+  const handlers = useAttemptWriteHandlers(attemptId, examId, courseId);
+  return useMutation({
+    mutationFn: async ([first, ...rest]: MockExamRubricBody[]): Promise<MockExamAttemptDetail> => {
+      let attempt = await patchRubric(attemptId, first);
+      for (const body of rest) attempt = await patchRubric(attemptId, body);
+      return attempt;
+    },
     ...handlers,
   });
 }

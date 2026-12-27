@@ -6,7 +6,7 @@ import { Group, UnstyledButton } from "@mantine/core";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { TemplatePart, TemplateQuestion } from "../../api/types";
-import { MAX_PARTS } from "../../config/exams";
+import { MAX_PARTS, TEMPLATE_ISSUE, type TemplateIssueCode } from "../../config/exams";
 import { formatPoints } from "../../lib/format";
 import { newQuestionPart, partIds, removePart } from "../../lib/templateEditor";
 import { templateQuestionPoints } from "../../lib/templatePoints";
@@ -27,6 +27,8 @@ interface TemplateQuestionCardProps {
   hasIssues: boolean;
   onToggle: () => void;
   onChange: (question: TemplateQuestion) => void;
+  /** Called when the student leaves a field that must not stay empty. */
+  onLeaveField: (code: TemplateIssueCode, partId?: string) => void;
   onMove: (offset: number) => void;
   onRemove: (() => void) | null;
   isLast: boolean;
@@ -107,13 +109,23 @@ export function TemplateQuestionCard(props: TemplateQuestionCardProps) {
               </UnstyledButton>
             )}
           </Group>
-          <TemplateQuestionFields question={question} earlier={earlier} onChange={onChange} />
+          <TemplateQuestionFields
+            question={question}
+            earlier={earlier}
+            markTopic={issues.some((issue) => issue.code === TEMPLATE_ISSUE.TOPIC_REQUIRED)}
+            onLeaveTopic={() => props.onLeaveField(TEMPLATE_ISSUE.TOPIC_REQUIRED)}
+            onChange={onChange}
+          />
           <h4 className="kh-eyebrow">{t("exams.editor.parts")}</h4>
           {question.parts.map((part, index) => (
             <TemplatePartRow
               key={part.id}
               part={part}
               taken={taken}
+              issues={issues}
+              onLeavePattern={(partId) =>
+                props.onLeaveField(TEMPLATE_ISSUE.PATTERN_REQUIRED, partId)
+              }
               onChange={(next) => setPart(index, next)}
               onRemove={
                 question.parts.length > 1 ? () => onChange(removePart(question, index)) : null

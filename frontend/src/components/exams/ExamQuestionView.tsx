@@ -1,52 +1,54 @@
 /**
- * One exam question while it is being taken: stem, sticky/reachable stimuli, parts, and
- * "solved on paper" toggles for rubric parts.
+ * One exam question while it is being taken: stem, the data all of it uses, and its parts.
  */
-import { Checkbox, Text } from "@mantine/core";
+import { Text } from "@mantine/core";
 import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { CHOICE_MODE } from "../../api/generated";
 import type { GradingProblem, MockExamQuestion } from "../../api/types";
 import type { ExamPartDraft } from "../../lib/examDraft";
-import { partStimuliFor } from "../../lib/examResults";
+import { generalStimuli, namedStimuli } from "../../lib/examResults";
 import { formatPoints } from "../../lib/format";
-import { isTraversalPart, questionProgress } from "../../lib/mockExam";
-import { rubricParts } from "../../lib/practice";
+import { questionProgress } from "../../lib/mockExam";
 import { dirOf } from "../../lib/text";
 import { FormulaText } from "../FormulaText";
-import { PartCard } from "../practice/PartCard";
-import { ExamPartStimuliToggle } from "./ExamPartStimuliToggle";
+import { ExamPartRow } from "./ExamPartRow";
 import { ExamStimuliBlock } from "./ExamStimuliBlock";
 
 interface ExamQuestionViewProps {
   question: MockExamQuestion;
   /** The question's drafts by part id. */
   drafts: Record<string, ExamPartDraft>;
-  /** The part of this question the server could not grade, or null. */
-  problem: GradingProblem | null;
+  /** The answers of this question the server could not read. */
+  problems: readonly GradingProblem[];
   onDraft: (partId: string, change: Partial<ExamPartDraft>) => void;
+  /** Called when the student leaves a typed answer. */
+  onAnswerBlur: () => void;
   /** The question block, focused when the student moves to it. */
   ref?: Ref<HTMLElement>;
 }
 
 /**
- * The question block. When stimuli exist they sit in a sticky column beside the parts on wide
- * screens, and each part offers a collapsible stimulus viewer on phones. Rubric leaves offer
- * a "solved on paper" toggle persisted in browser draft state.
+ * The question block. When the parts name their data, each part has its own beside it, and data
+ * no part names comes first. Otherwise all the data sits in one sticky column beside the parts.
  *
- * @param props The question, its drafts, its grading problem and the draft handler.
+ * @param props The question, its drafts, its unreadable answers and the handlers.
  * @returns The question.
  */
 export function ExamQuestionView({
   question,
   drafts,
-  problem,
+  problems,
   onDraft,
+  onAnswerBlur,
   ref,
 }: ExamQuestionViewProps) {
   const { t } = useTranslation();
   const progress = questionProgress(question, drafts);
+  const general = generalStimuli(question);
   const hasStimuli = question.shared_stimuli.length > 0 || question.stimuli.length > 0;
+  // Once any part names its data, each part stands beside its own.
+  const sideBySide = question.parts.some((part) => namedStimuli(question, part).length > 0);
 
   return (
     <section
@@ -79,55 +81,26 @@ export function ExamQuestionView({
       <Text size="lg" fw={500} className="kh-pre-wrap" dir={dirOf(question.prompt)}>
         <FormulaText>{question.prompt}</FormulaText>
       </Text>
-      <div className={hasStimuli ? "kh-exam-question-split" : "kh-exam-parts-col"}>
-        {hasStimuli && (
+      {sideBySide && general.length > 0 && <ExamStimuliBlock question={question} only={general} />}
+      <div className={hasStimuli && !sideBySide ? "kh-exam-question-split" : "kh-exam-parts-col"}>
+        {hasStimuli && !sideBySide && (
           <aside className="kh-exam-stimuli-sticky">
             <ExamStimuliBlock question={question} />
           </aside>
         )}
         <div className="kh-exam-parts-col">
-          {question.parts.map((part) => {
-            const paperLeaves = rubricParts([part]);
-            const stimuli = partStimuliFor(question, part);
-            return (
-              <div key={part.id} className="kh-exam-part-wrap">
-                <PartCard
-                  part={part}
-                  drafts={drafts}
-                  results={null}
-                  problem={problem}
-                  disabled={false}
-                  ticksLocked
-                  rubricNote={t("exams.mock.runner.rubricNote")}
-                  onDraft={onDraft}
-                />
-                {isTraversalPart(question, part) && (
-                  <Text size="sm" className="kh-muted">
-                    {t("exams.mock.runner.traversalOrder")}
-                  </Text>
-                )}
-                {paperLeaves.length > 0 && (
-                  <div className="kh-paper-done-list">
-                    {paperLeaves.map((leaf) => (
-                      <Checkbox
-                        key={leaf.id}
-                        checked={drafts[leaf.id]?.paperDone === true}
-                        onChange={(event) =>
-                          onDraft(leaf.id, { paperDone: event.currentTarget.checked })
-                        }
-                        label={
-                          paperLeaves.length > 1
-                            ? t("exams.mock.runner.solvedOnPaperPart", { label: leaf.label })
-                            : t("exams.mock.runner.solvedOnPaper")
-                        }
-                      />
-                    ))}
-                  </div>
-                )}
-                <ExamPartStimuliToggle stimuli={stimuli} />
-              </div>
-            );
-          })}
+          {question.parts.map((part) => (
+            <ExamPartRow
+              key={part.id}
+              question={question}
+              part={part}
+              sideBySide={sideBySide}
+              drafts={drafts}
+              problems={problems}
+              onDraft={onDraft}
+              onAnswerBlur={onAnswerBlur}
+            />
+          ))}
         </div>
       </div>
     </section>

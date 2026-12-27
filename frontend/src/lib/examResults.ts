@@ -116,6 +116,29 @@ export function studyNextGaps(
 }
 
 /**
+ * The stimuli a part names, itself or through a sub-part.
+ *
+ * @param question The exam question.
+ * @param part A top-level part of the question.
+ * @returns The named stimuli in display order, empty when the part names none.
+ */
+export function namedStimuli(question: MockExamQuestion, part: PracticePart): Stimulus[] {
+  const refs = new Set([part, ...leafParts([part])].flatMap((item) => item.stimulus_refs ?? []));
+  return [...question.shared_stimuli, ...question.stimuli].filter(({ id }) => refs.has(id));
+}
+
+/**
+ * The stimuli of a question that none of its parts names, so they belong to all of it.
+ *
+ * @param question The exam question.
+ * @returns Those stimuli in display order.
+ */
+export function generalStimuli(question: MockExamQuestion): Stimulus[] {
+  const named = new Set(question.parts.flatMap((part) => namedStimuli(question, part)));
+  return [...question.shared_stimuli, ...question.stimuli].filter((item) => !named.has(item));
+}
+
+/**
  * Resolve the stimuli relevant to one top-level part.
  *
  * When the part or any of its sub-parts declares `stimulus_refs`, only those stimuli are
@@ -127,15 +150,8 @@ export function studyNextGaps(
  * @returns Relevant stimuli in display order.
  */
 export function partStimuliFor(question: MockExamQuestion, part: PracticePart): Stimulus[] {
-  const all = [...question.shared_stimuli, ...question.stimuli];
-  if (all.length === 0) return [];
-  const refs = new Set<string>([
-    ...(part.stimulus_refs ?? []),
-    ...leafParts([part]).flatMap((leaf) => leaf.stimulus_refs ?? []),
-  ]);
-  if (refs.size === 0) return all;
-  const matched = all.filter((stimulus) => refs.has(stimulus.id));
-  return matched.length > 0 ? matched : all;
+  const named = namedStimuli(question, part);
+  return named.length > 0 ? named : [...question.shared_stimuli, ...question.stimuli];
 }
 
 /**

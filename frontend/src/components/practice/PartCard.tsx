@@ -20,13 +20,15 @@ interface PartCardProps {
   drafts: Record<string, PartDraft>;
   /** Results by part id once checked, or null before. */
   results: Record<string, PartResult> | null;
-  /** The part the server could not grade and why, or null. */
-  problem: GradingProblem | null;
+  /** The parts the server could not grade and why; empty when it could read every answer. */
+  problems: readonly GradingProblem[];
   /** Locks choice and final inputs (sending, or already checked). */
   disabled: boolean;
   /** Locks rubric ticks (saving, or already saved). */
   ticksLocked: boolean;
   onDraft: (partId: string, change: Partial<PartDraft>) => void;
+  /** Called when the student leaves a typed answer. */
+  onAnswerBlur?: () => void;
   /** What a rubric part says before its result; the practice reminder when not given. */
   rubricNote?: string;
   /** When given, a checked part links to where it is taught (mock exams link per part instead). */
@@ -47,6 +49,7 @@ function PartInput({
   disabled,
   ticksLocked,
   onDraft,
+  onAnswerBlur,
   rubricNote,
 }: PartCardProps & { error: string | null }) {
   const draft = drafts[part.id] ?? EMPTY_DRAFT;
@@ -72,6 +75,7 @@ function PartInput({
           error={error}
           disabled={disabled}
           onChange={(value) => onDraft(part.id, { value })}
+          onBlur={onAnswerBlur}
         />
       ) : null;
     case ANSWER_TYPE.RUBRIC: {
@@ -145,9 +149,10 @@ function PartOutcome({ result }: { result: PartResult }) {
  */
 export function PartCard(props: PartCardProps) {
   const { t } = useTranslation();
-  const { part, results, problem, rewatchCourseId } = props;
+  const { part, results, rewatchCourseId } = props;
   const result = results?.[part.id];
-  const error = problem?.part_id === part.id ? t(`practice.gradingError.${problem.code}`) : null;
+  const problem = props.problems.find((item) => item.part_id === part.id);
+  const error = problem ? t(`practice.gradingError.${problem.code}`) : null;
   return (
     <section className="kh-part" aria-label={t("practice.partLabel", { label: part.label })}>
       <header className="kh-part-head">
