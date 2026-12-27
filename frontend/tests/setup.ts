@@ -102,10 +102,18 @@ function keepInDump(node: Node) {
   return !(node instanceof Element && node.matches(DUMP_NOISE));
 }
 
+/**
+ * How long `findBy` and `waitFor` wait. A file's first page render can take over a second when every
+ * check runs at once on a busy laptop, so the library's default of 1 s failed a different few tests
+ * each run. Still well under the test limit in `vite.config.ts`, so a real failure keeps its message.
+ */
+const ASYNC_WAIT_MS = 5_000;
+
 /** The page's own content; the side navigation around it is the same in every test. */
 const PAGE_CONTENT = "main";
 
 configure({
+  asyncUtilTimeout: ASYNC_WAIT_MS,
   getElementError: (message, container) => {
     const dom = prettyDOM(
       container.querySelector(PAGE_CONTENT) ?? container,

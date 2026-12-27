@@ -56,9 +56,7 @@ describe("AI mode switch", () => {
     server.use(http.get(apiUrl("/ai/mode"), () => new HttpResponse(null, { status: 503 })));
     renderRoute("/courses/1");
     const nav = await screen.findByRole("navigation", { name: "הקורס" });
-    expect(
-      await within(nav).findByText("שירות ה-AI לא זמין כרגע", {}, { timeout: 4000 }),
-    ).toBeVisible();
+    expect(await within(nav).findByText("שירות ה-AI לא זמין כרגע")).toBeVisible();
     expect(within(nav).queryByRole("alert")).not.toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "מצב המערכת" })).toBeInTheDocument();
   });
@@ -72,10 +70,8 @@ describe("AI mode switch", () => {
       ),
     );
     renderRoute("/");
-    await screen.findByText("שירות ה-AI לא זמין כרגע", {}, { timeout: 4000 });
+    await screen.findByText("שירות ה-AI לא זמין כרגע");
     down = false;
-    expect(
-      await screen.findByRole("switch", { name: "AI חי" }, { timeout: 4000 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("switch", { name: "AI חי" })).toBeInTheDocument();
   });
 });
