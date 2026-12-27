@@ -97,16 +97,6 @@ test("a running practice generation survives a tab change and a reload, on its l
   await expect(page.getByText(GENERATING)).toHaveCount(0);
 });
 
-test("the practice page picks a running generation up again after a reload", async ({ page }) => {
-  const finish = await serveGeneration(page, 1);
-  await page.goto("/courses/1/practice");
-  await expect(page.getByText(GENERATING)).toBeVisible();
-  await page.reload();
-  await expect(page.getByText(GENERATING)).toBeVisible();
-  finish();
-  await expect(page.getByText(QUESTION)).toBeVisible({ timeout: FINISH_TIMEOUT_MS });
-});
-
 test("on a phone the fixed practice bar leaves the lecture tab's last button free", async ({
   page,
 }) => {

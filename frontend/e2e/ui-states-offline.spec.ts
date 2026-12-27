@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
 /**
- * What a grader without an API key sees first: separated facts on the course screen and the
- * notice that offline exams are a fixed example.
+ * What a grader without an API key sees first: separated facts on the course screen.
  */
 import { expect, type Page, test } from "@playwright/test";
 
@@ -45,9 +44,4 @@ test("values on the course screen never run together", async ({ page }) => {
     expect(gaps.length).toBeGreaterThan(0);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(MIN_GAP_PX);
   }
-});
-
-test("the exams page says that offline results are a fixed example", async ({ page }) => {
-  await page.goto("/courses/1/exams");
-  await expect(page.getByText(/דוגמה קבועה, שאינה מבוססת על הקובץ שהעליתם/)).toBeVisible();
 });

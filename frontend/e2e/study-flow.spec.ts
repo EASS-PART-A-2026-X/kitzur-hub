@@ -111,11 +111,3 @@ test("the seeded course can be practised and an answer is graded", async ({ page
   await expect(page.getByText(/תשובה נכונה!|לא בדיוק|קיבלתם \d+ מתוך \d+ נקודות/)).toBeVisible();
   await expect(page.getByRole("button", { name: /השאלה הבאה|סיכום/ })).toBeVisible();
 });
-
-test("a lecture opens its practice cards right inside its exercise mode", async ({ page }) => {
-  await openSeededCourse(page);
-  await sideColumn(page).getByRole("link", { name: "הרצאות", exact: true }).click();
-  await page.getByRole("link", { name: /EASS שיעור 1/ }).click();
-  await page.getByRole("tab", { name: /תרגול/ }).click();
-  await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible();
-});

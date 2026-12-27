@@ -23,8 +23,9 @@ from tests.live_server import connect, live_server, open_stream, upload_signal
 
 # The old pool held 15 connections: 5 kept open and 10 more.
 STREAMS = 20
-# Well past the old pool plus the 40 worker threads, which is where requests deadlocked.
-PARALLEL_READS = 150
+# Well past the old pool plus the 40 worker threads, which is where requests deadlocked, and under
+# the 128 connections macOS queues on one socket: past that it refuses them before Uvicorn accepts.
+PARALLEL_READS = 120
 # These answers take milliseconds; the old code needed 5 s (lock) to 30 s (pool timeout).
 FAST_SECONDS = 1.0
 # Docker sends SIGKILL this long after SIGTERM.

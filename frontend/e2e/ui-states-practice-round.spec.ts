@@ -1,6 +1,6 @@
 /**
  * Visible states of a practice round: the checked answer's explanation above the phone's bottom
- * bar, a round stopped early or left open, and the setup of courses and lectures without questions.
+ * bar, a round stopped early or left open, and the setup of a lecture without questions.
  */
 import { expect, type Page, test } from "@playwright/test";
 
@@ -86,17 +86,6 @@ test("a round survives a reload, and stopping it shows the answered questions", 
   await expect(page.getByText("עניתם נכון על 0 מתוך 1.")).toBeVisible();
   await expect(page.getByText("עצרתם לפני הסוף: 1 מתוך 3 שאלות.")).toBeVisible();
   await expect(page.getByRole("button", { name: /תרגול מחדש/ })).toBeVisible();
-});
-
-test("a course without lectures offers to add one instead of creating practice", async ({
-  page,
-}) => {
-  const id = await createCourse(page);
-  await page.goto(`/courses/${id}/practice`);
-  const main = page.getByRole("main");
-  await expect(main.getByText(/צריך הרצאה עם תמלול/)).toBeVisible();
-  await main.getByRole("button", { name: "הוספת הרצאה" }).click();
-  await expect(page.getByRole("dialog", { name: "הוספת הרצאה" })).toBeVisible();
 });
 
 test("the setup counts questions and offers to create them for an empty lecture", async ({

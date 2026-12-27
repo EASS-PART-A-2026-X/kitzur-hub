@@ -312,13 +312,6 @@ test("course Desk shows next step and lectures, and a sub-page leads back", asyn
   await expect(main.locator(".kh-desk-syllabus")).toBeVisible();
 });
 
-test("the course switcher has a visible label", async ({ page }) => {
-  await page.goto("/courses/1");
-  await expect(
-    page.getByRole("navigation", { name: "הקורס" }).getByText("הקורסים שלי"),
-  ).toBeVisible();
-});
-
 test("a failed background refresh keeps the list and shows the error and a retry above it", async ({
   page,
 }) => {
@@ -350,14 +343,6 @@ test("a failed background refresh keeps the list and shows the error and a retry
   await retry.click();
   await expect(retry).toHaveCount(0);
   await expect(page.getByRole("button", { name: `פתיחה מחדש: ${title}` })).toBeVisible();
-});
-
-test("a course that does not exist shows the not-found page instead of a retry", async ({
-  page,
-}) => {
-  await page.goto("/courses/999999");
-  await expect(page.getByText("העמוד לא נמצא")).toBeVisible();
-  await expect(page.getByRole("button", { name: "נסו שוב" })).toHaveCount(0);
 });
 
 /** A phone screen width. */

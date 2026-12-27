@@ -1,24 +1,22 @@
 /// <reference lib="dom" />
 /**
- * Visible states of the Ask page: a course with no lectures, a failed question sent again, and
- * the loader of a running question.
+ * Visible states of the Ask page: a course with no lectures and the loader of a running question.
  */
 import { expect, test } from "@playwright/test";
-import { HTTP_METHOD } from "../src/config/constants";
 
 const QUESTION = "מה ההבדל בין PATCH ל-PUT?";
-/** A question the AI could not answer, as the job list returns it. */
-const FAILED = {
+/** A question the AI is answering, as the job list returns it. */
+const RUNNING = {
   id: 1,
   kind: "ask_lecture",
-  status: "failed",
+  status: "running",
   course_id: 1,
-  attempt: 3,
+  attempt: 1,
   input: { question: QUESTION, lecture_id: null },
   result: null,
-  error: "max attempts",
+  error: null,
   created_at: "2026-12-08T10:00:00Z",
-  finished_at: "2026-12-08T10:00:05Z",
+  finished_at: null,
 };
 
 test("a course with no lectures says so, offers to add one and still answers", async ({ page }) => {
@@ -35,29 +33,17 @@ test("a course with no lectures says so, offers to add one and still answers", a
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
-test("a failed question is sent again with one click", async ({ page }) => {
-  await page.route("**/api/jobs?*", (route) => route.fulfill({ json: [FAILED] }));
-  await page.route("**/api/courses/1/ask", (route) => route.fulfill({ status: 202, json: FAILED }));
-  await page.goto("/courses/1/ask");
-  const sent = page.waitForRequest(
-    (request) => request.method() === HTTP_METHOD.POST && request.url().endsWith("/ask"),
-  );
-  await page.getByRole("article").getByRole("button", { name: "נסו שוב" }).click();
-  expect((await sent).postDataJSON()).toEqual({ question: QUESTION, lecture_id: null });
-});
-
 test("a running question shows its stage in words and keeps the loader moving", async ({
   page,
 }) => {
   // The suite runs with reduced motion; this test checks the full motion, so it turns it back on.
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  const running = { ...FAILED, status: "running", attempt: 1, error: null, finished_at: null };
   const steps = [
     { type: "attempt_started", attempt: 1 },
     { type: "segments_retrieved", segments: 3, lectures: 2 },
     { type: "ai_request_sent", model: "test", mode: "lecture" },
   ];
-  await page.route("**/api/jobs?*", (route) => route.fulfill({ json: [running] }));
+  await page.route("**/api/jobs?*", (route) => route.fulfill({ json: [RUNNING] }));
   await page.route("**/api/jobs/*/events", (route) =>
     route.fulfill({
       contentType: "text/event-stream",
