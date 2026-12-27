@@ -29,6 +29,8 @@ interface LectureAnalysisPanelProps {
   onDismissTask: (task: Task) => void;
   /** Show the transcript words at a block, highlighting a quote when given. */
   onJump: (segmentIndex: number, quote?: string | null) => void;
+  /** Open the ask tab. */
+  onAsk: () => void;
 }
 
 /**
@@ -49,6 +51,7 @@ export function LectureAnalysisPanel({
   onAnalyze,
   onDismissTask,
   onJump,
+  onAsk,
 }: LectureAnalysisPanelProps) {
   return (
     <QueryState query={analysis} skeletonRows={SKELETON_ROWS.DETAIL}>
@@ -70,7 +73,12 @@ export function LectureAnalysisPanel({
             {summary !== null ? (
               // A new summary remounts the view, so its scroll-spy targets start over instead of
               // pointing at the replaced topic sections.
-              <LectureSummaryView key={summary.updated_at} summary={summary} onJump={onJump} />
+              <LectureSummaryView
+                key={summary.updated_at}
+                summary={summary}
+                onJump={onJump}
+                onAsk={onAsk}
+              />
             ) : (
               !running && <SummaryFormatNote onAnalyze={onAnalyze} starting={starting} />
             )}

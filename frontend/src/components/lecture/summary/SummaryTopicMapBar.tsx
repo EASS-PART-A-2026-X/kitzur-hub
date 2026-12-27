@@ -1,26 +1,40 @@
 /**
- * The topic map on narrow screens: a small sticky button that opens the same list from the bottom.
+ * The topic map on narrow screens: a small sticky button that opens the same list from the
+ * bottom, beside a button to ask a question.
  */
 import { Button, Drawer } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
+import { IconMessageQuestion } from "@tabler/icons-react";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
+import { ICON_SIZE } from "../../../config/constants";
 import { SummaryTopicMap } from "./SummaryTopicMap";
 
 /**
- * Sticky button and its drawer; choosing an entry closes the drawer and scrolls to it.
+ * Sticky map button with its drawer, and the ask button; choosing an entry closes the drawer and
+ * scrolls to it. A summary without topics has only the ask button.
  *
- * @param props The same entries, current index and select handler as the topic map itself.
+ * @param props The same entries, current index and handlers as the topic map itself.
  * @returns The bar, which the stylesheet hides where the map has its own column.
  */
-export function SummaryTopicMapBar({ onSelect, ...map }: ComponentProps<typeof SummaryTopicMap>) {
+export function SummaryTopicMapBar({
+  onSelect,
+  onAsk,
+  ...map
+}: ComponentProps<typeof SummaryTopicMap>) {
   const { t } = useTranslation();
   const [opened, drawer] = useDisclosure(false);
   return (
     <div className="kh-topic-map-bar">
-      <Button variant="default" aria-haspopup="dialog" onClick={drawer.open}>
-        {t("lectureAnalysis.topicMap")}
-      </Button>
+      {map.sections.length > 0 && (
+        <Button variant="default" aria-haspopup="dialog" onClick={drawer.open}>
+          {t("lectureAnalysis.topicMap")}
+        </Button>
+      )}
+      <button type="button" className="kh-ask-cta" onClick={onAsk}>
+        <IconMessageQuestion size={ICON_SIZE.NAV} aria-hidden />
+        {t("lectureAnalysis.tabs.ask")}
+      </button>
       <Drawer
         opened={opened}
         onClose={drawer.close}

@@ -33,7 +33,9 @@ function formulaSummary(): LectureSummary {
 
 /** Render the summary. @returns Its region. */
 function renderSummary() {
-  renderWithProviders(<LectureSummaryView summary={formulaSummary()} onJump={vi.fn()} />);
+  renderWithProviders(
+    <LectureSummaryView summary={formulaSummary()} onJump={vi.fn()} onAsk={vi.fn()} />,
+  );
   return screen.getByRole("region", { name: "סיכום ההרצאה" });
 }
 

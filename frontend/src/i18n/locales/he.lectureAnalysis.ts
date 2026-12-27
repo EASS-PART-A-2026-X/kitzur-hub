@@ -10,6 +10,8 @@ const lectureAnalysis = {
     exercise: "תרגול",
   },
   tabsLabel: "מצב תצוגה בהרצאה",
+  scrollToTop: "לראש הדף",
+  scrollToBottom: "לסוף הדף",
   timeline: {
     label: "ציר הזמן של ההרצאה",
     topicLabel: "נושא: {{title}} ({{time}})",

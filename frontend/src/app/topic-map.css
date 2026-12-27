@@ -10,6 +10,10 @@
 }
 
 .kh-topic-map-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kh-space-8);
   position: sticky;
   inset-block-start: var(--kh-map-bar-top);
   z-index: var(--kh-z-sticky);
@@ -96,7 +100,45 @@
   color: var(--kh-text);
 }
 
-/* The list scrolls under its title. */
+/* Travels with the reader, in the map's panel or in the narrow bar. */
+.kh-ask-cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kh-space-8);
+  min-block-size: var(--kh-touch-min);
+  padding-inline: var(--kh-space-14);
+  font: inherit;
+  font-size: var(--kh-font-16);
+  font-weight: 600;
+  color: var(--kh-text);
+  cursor: pointer;
+  background: var(--kh-accent-soft);
+  border: var(--kh-border-1) solid var(--kh-scope-line);
+  border-radius: var(--kh-radius);
+  transition: border-color var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-ask-cta:hover {
+  border-color: var(--kh-accent);
+}
+
+.kh-ask-cta:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-space-2);
+}
+
+.kh-ask-cta svg {
+  color: var(--kh-accent);
+}
+
+/* The list scrolls between its title and the ask button; the line marks where it is cut. */
+.kh-topic-map-list:not(:last-child) {
+  padding-block-end: var(--kh-space-8);
+  border-block-end: var(--kh-border-1) solid var(--kh-line);
+}
+
 .kh-topic-map-list {
   list-style: none;
   margin: 0;
@@ -203,6 +245,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .kh-ask-cta,
   .kh-topic-map-item {
     transition: none;
   }

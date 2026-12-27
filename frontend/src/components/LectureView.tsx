@@ -1,9 +1,10 @@
 /**
  * Lecture viewer body: header with the settings gear, the analysis status, the lecture timeline
- * bar, text tabs (summary, ask, practice), the active mode's panel, the transcript and quote popup.
+ * bar, mode tabs (summary, ask, practice), the active mode's panel, the transcript, quote popup and
+ * page scroll buttons.
  */
 import { useDisclosure } from "@mantine/hooks";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { LectureDetail } from "../api/types";
@@ -13,6 +14,7 @@ import { useLectureTab } from "../hooks/useLectureTab";
 import { useLectureTaskRemoval } from "../hooks/useLectureTaskRemoval";
 import { useSummaryPlace } from "../hooks/useSummaryPlace";
 import { hasAnalysis } from "../lib/lectureAnalysis";
+import { scrollToElement } from "../lib/motion";
 import { AskWorkspace } from "./AskWorkspace";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { LectureDeleteDialog } from "./LectureDeleteDialog";
@@ -22,6 +24,7 @@ import { LectureAnalysisStatus } from "./lecture/LectureAnalysisStatus";
 import { LectureExercisePanel } from "./lecture/LectureExercisePanel";
 import { LectureHeader } from "./lecture/LectureHeader";
 import { LectureModeBoxes } from "./lecture/LectureModeBoxes";
+import { LectureScrollButtons } from "./lecture/LectureScrollButtons";
 import { LectureTimelineBar } from "./lecture/LectureTimelineBar";
 import { LectureTranscriptPanel } from "./lecture/LectureTranscriptPanel";
 import { type QuotePreviewTarget, TranscriptSnippetModal } from "./lecture/TranscriptSnippetModal";
@@ -78,6 +81,22 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
     else openAt(segmentIndex);
   };
 
+  const modes = useRef<HTMLDivElement>(null);
+  const [asking, setAsking] = useState(false);
+  // After the tab has switched: before that, the question field is not on the page yet.
+  useEffect(() => {
+    if (!asking || tab !== LECTURE_TAB.ASK) return;
+    setAsking(false);
+    modes.current?.querySelector("textarea")?.focus({ preventScroll: true });
+    if (modes.current) scrollToElement(modes.current, "start");
+  }, [asking, tab]);
+
+  /** Open the ask tab from the summary, ready to type. */
+  const openAsk = () => {
+    setAsking(true);
+    show(LECTURE_TAB.ASK);
+  };
+
   return (
     <div className="kh-page">
       <LectureHeader
@@ -95,7 +114,7 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
         onSelectTopic={summary.goTo}
         onSelectHit={(hit) => openQuotePreview(hit.segment_index, hit.quote)}
       />
-      <LectureModeBoxes activeTab={tab} onSelect={show}>
+      <LectureModeBoxes ref={modes} activeTab={tab} onSelect={show}>
         {tab === LECTURE_TAB.ANALYSIS && (
           <LectureAnalysisPanel
             courseId={lecture.course_id}
@@ -107,6 +126,7 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
             onAnalyze={analyze}
             onDismissTask={removeTask}
             onJump={openQuotePreview}
+            onAsk={openAsk}
           />
         )}
         {tab === LECTURE_TAB.ASK && (
@@ -127,6 +147,7 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
           />
         )}
       </LectureModeBoxes>
+      <LectureScrollButtons />
       <TranscriptSnippetModal
         opened={preview !== null}
         segments={lecture.segments}

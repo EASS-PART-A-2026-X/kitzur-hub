@@ -1,5 +1,5 @@
 /**
- * The summary's topic map: jumping to a topic and the scroll-spy that follows the topic on screen.
+ * The summary's topic map: its ask button, jumping to a topic and the scroll-spy that follows the topic on screen.
  */
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,6 +11,7 @@ import { ANALYSIS } from "./lectureAnalysisFixtures";
 import { renderWithProviders } from "./render";
 
 const MAP = "מפת נושאים";
+const ASK = "יש לי שאלה";
 const SECOND = "PATCH מול PUT";
 const THIRD = "שיטות בטוחות";
 
@@ -34,10 +35,14 @@ const SUMMARY = threeTopicSummary();
 /**
  * Render the summary view.
  *
+ * @param summary The summary to show.
+ * @param onAsk What the ask buttons call.
  * @returns Testing Library's render result.
  */
-function renderSummary() {
-  return renderWithProviders(<LectureSummaryView summary={SUMMARY} onJump={() => {}} />);
+function renderSummary(summary = SUMMARY, onAsk = () => {}) {
+  return renderWithProviders(
+    <LectureSummaryView summary={summary} onJump={() => {}} onAsk={onAsk} />,
+  );
 }
 
 /** The topic map navigation. @returns The nav element. */
@@ -80,6 +85,30 @@ describe("summary topic map on narrow screens", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "מונחים" }));
     expect(scroll.mock.contexts.at(-1)).toBe(screen.getByRole("region", { name: "מונחים" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
+describe("ask button beside the summary", () => {
+  it("asks from the topic map and from the narrow bar", async () => {
+    const onAsk = vi.fn();
+    const { container } = renderSummary(SUMMARY, onAsk);
+    await userEvent.click(within(topicMap()).getByRole("button", { name: ASK }));
+    expect(onAsk).toHaveBeenCalledTimes(1);
+    const bar = container.querySelector<HTMLElement>(".kh-topic-map-bar");
+    if (!bar) throw new Error("the summary has no narrow bar");
+    await userEvent.click(within(bar).getByRole("button", { name: ASK }));
+    expect(onAsk).toHaveBeenCalledTimes(2);
+  });
+
+  it("stays when the summary has no topics, without an empty map", async () => {
+    const onAsk = vi.fn();
+    renderSummary({ ...SUMMARY, sections: [] }, onAsk);
+    expect(screen.queryByRole("navigation", { name: MAP })).toBeNull();
+    expect(screen.queryByRole("button", { name: MAP })).toBeNull();
+    const buttons = screen.getAllByRole("button", { name: ASK });
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) await userEvent.click(button);
+    expect(onAsk).toHaveBeenCalledTimes(2);
   });
 });
 

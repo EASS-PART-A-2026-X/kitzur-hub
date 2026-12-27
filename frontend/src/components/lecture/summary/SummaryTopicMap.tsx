@@ -1,10 +1,12 @@
 /**
  * The summary's topic map: each topic's number, time and title, then the blocks after the topics,
- * the entry on screen highlighted, and a jump to any entry.
+ * the entry on screen highlighted, a jump to any entry, and a button to ask a question.
  */
+import { IconMessageQuestion } from "@tabler/icons-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { SummarySection } from "../../../api/types";
+import { ICON_SIZE } from "../../../config/constants";
 import { formatClock } from "../../../lib/format";
 import { sectionKey } from "../../../lib/lectureAnalysis";
 import { keyed } from "../../../lib/listKeys";
@@ -20,16 +22,25 @@ interface SummaryTopicMapProps {
   active: number;
   /** Scroll to an entry. */
   onSelect: (index: number) => void;
+  /** Open the ask tab; without it the map has no ask button. */
+  onAsk?: () => void;
 }
 
 /**
  * A numbered topic list with a highlight on the current entry; buttons instead of hash links so
  * the app's URL stays untouched. The list scrolls itself to keep the current entry in view.
+ * A summary without topics has no map, only the ask button.
  *
- * @param props The topics, the later blocks, the current index and the select handler.
- * @returns The topic map navigation.
+ * @param props The topics, the later blocks, the current index and the select and ask handlers.
+ * @returns The topic map panel.
  */
-export function SummaryTopicMap({ sections, blocks, active, onSelect }: SummaryTopicMapProps) {
+export function SummaryTopicMap({
+  sections,
+  blocks,
+  active,
+  onSelect,
+  onAsk,
+}: SummaryTopicMapProps) {
   const { t } = useTranslation();
   const list = useRef<HTMLOListElement>(null);
 
@@ -40,6 +51,14 @@ export function SummaryTopicMap({ sections, blocks, active, onSelect }: SummaryT
 
   /** Mark the entry being read. @param index The entry. @returns Its `aria-current`. */
   const current = (index: number) => (index === active ? "location" : undefined);
+
+  const ask = onAsk && (
+    <button type="button" className="kh-ask-cta" onClick={onAsk}>
+      <IconMessageQuestion size={ICON_SIZE.NAV} aria-hidden />
+      {t("lectureAnalysis.tabs.ask")}
+    </button>
+  );
+  if (sections.length === 0) return <div className="kh-topic-map">{ask}</div>;
 
   return (
     <nav className="kh-topic-map" aria-label={t("lectureAnalysis.topicMap")}>
@@ -79,6 +98,7 @@ export function SummaryTopicMap({ sections, blocks, active, onSelect }: SummaryT
           </li>
         ))}
       </ol>
+      {ask}
     </nav>
   );
 }

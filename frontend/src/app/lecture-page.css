@@ -1,4 +1,4 @@
-/* Lecture page: header gear, text tabs, featured linked transcript row, quote snippet
+/* Lecture page: header gear, mode tabs, scroll buttons, featured linked transcript row, quote snippet
    popup and hero CTA. Logical properties only. */
 
 .kh-lecture-title-row {
@@ -16,7 +16,12 @@
   overflow-wrap: anywhere;
 }
 
-/* Single row of text tabs with a gold underline on the active mode. No overflow clipping so the
+/* The ask button of the summary lands here, so the tabs clear the sticky phone bar. */
+.kh-lecture-modes {
+  scroll-margin-block-start: var(--kh-space-16);
+}
+
+/* Single row of tabs with a gold underline on the active mode. No overflow clipping so the
    full underline always renders cleanly in both light and dark schemes. */
 .kh-lecture-tabs {
   display: flex;
@@ -29,6 +34,7 @@
 .kh-lecture-tab {
   display: inline-flex;
   align-items: center;
+  gap: var(--kh-space-6);
   min-block-size: var(--kh-space-40);
   padding-block: var(--kh-space-8);
   padding-inline: var(--kh-space-4);
@@ -45,6 +51,10 @@
   transition: color var(--kh-duration-fast) var(--kh-ease-out);
 }
 
+.kh-lecture-tab svg {
+  display: block;
+}
+
 .kh-lecture-tab:hover {
   color: var(--kh-text);
 }
@@ -58,6 +68,66 @@
   color: var(--kh-text);
   font-weight: 600;
   border-block-end-color: var(--kh-accent);
+}
+
+/* Asking a question is the feature to notice first, so its tab is tinted even when it is closed. */
+.kh-lecture-tab[data-featured="true"] {
+  padding-inline: var(--kh-space-12);
+  color: var(--kh-text);
+  background: var(--kh-accent-soft);
+  border: var(--kh-border-1) solid var(--kh-scope-line);
+  border-block-end: var(--kh-border-3) solid transparent;
+  border-start-start-radius: var(--kh-radius);
+  border-start-end-radius: var(--kh-radius);
+}
+
+.kh-lecture-tab[data-featured="true"] svg,
+.kh-lecture-tab[data-active="true"] svg {
+  color: var(--kh-accent);
+}
+
+.kh-lecture-tab[data-featured="true"][data-active="true"] {
+  border-block-end-color: var(--kh-accent);
+}
+
+/* Both page ends, one tap away in the corner. */
+.kh-scroll-pill {
+  position: fixed;
+  inset-inline-end: var(--kh-scroll-pill-offset);
+  inset-block-end: calc(var(--kh-scroll-pill-offset) + env(safe-area-inset-bottom, 0rem));
+  z-index: var(--kh-z-float);
+  display: flex;
+  flex-direction: column;
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-scroll-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--kh-space-40);
+  block-size: var(--kh-space-40);
+  padding: 0;
+  color: var(--kh-text);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--kh-radius);
+}
+
+.kh-scroll-button:hover:enabled {
+  background: var(--kh-raised);
+}
+
+.kh-scroll-button:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+}
+
+.kh-scroll-button:disabled {
+  cursor: default;
+  opacity: 0.35;
 }
 
 .kh-lecture-panel {
@@ -88,6 +158,21 @@
 @media (max-width: 52.5em) {
   .kh-lecture-transcript-bar {
     inset-block-start: var(--kh-phone-bar-height);
+  }
+
+  .kh-lecture-modes {
+    scroll-margin-block-start: calc(var(--kh-phone-bar-height) + var(--kh-space-8));
+  }
+
+  /* Small enough for the three tabs to share one row on a phone. */
+  .kh-lecture-tabs .kh-lecture-tab {
+    padding-inline: var(--kh-space-4);
+    font-size: var(--kh-font-14);
+  }
+
+  /* The practice round's own bar is fixed to the bottom here, and the pill would cover it. */
+  .kh-page:has(.kh-practice-bar) .kh-scroll-pill {
+    display: none;
   }
 }
 
@@ -183,11 +268,16 @@
 
 @media (pointer: coarse), (max-width: 52.5em) {
   .kh-lecture-tabs {
-    gap: var(--kh-space-16);
+    gap: var(--kh-space-6);
   }
 
   .kh-lecture-tab {
     min-block-size: var(--kh-touch-min);
+  }
+
+  .kh-scroll-button {
+    inline-size: var(--kh-touch-min);
+    block-size: var(--kh-touch-min);
   }
 }
 

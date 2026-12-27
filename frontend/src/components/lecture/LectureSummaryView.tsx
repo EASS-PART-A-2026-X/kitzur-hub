@@ -24,15 +24,17 @@ interface LectureSummaryViewProps {
   summary: LectureSummary;
   /** Show the transcript words at a block, highlighting a quote when given. */
   onJump: (segmentIndex: number, quote?: string | null) => void;
+  /** Open the ask tab. */
+  onAsk: () => void;
 }
 
 /**
  * The summary in reading order; blocks with no content stay out of the page.
  *
- * @param props The saved summary and the jump handler.
+ * @param props The saved summary and the jump and ask handlers.
  * @returns The summary section.
  */
-export function LectureSummaryView({ summary, onJump }: LectureSummaryViewProps) {
+export function LectureSummaryView({ summary, onJump, onAsk }: LectureSummaryViewProps) {
   const { t } = useTranslation();
   const { sections } = summary;
   const blocks = [
@@ -49,12 +51,12 @@ export function LectureSummaryView({ summary, onJump }: LectureSummaryViewProps)
     const index = blocks.indexOf(title);
     return index < 0 ? undefined : spy.register(sections.length + index);
   };
-  const map = { sections, blocks, active: spy.active, onSelect: spy.scrollTo };
+  const map = { sections, blocks, active: spy.active, onSelect: spy.scrollTo, onAsk };
 
   return (
     <section className="kh-sum-layout" aria-label={t("lectureAnalysis.summary")}>
       <div className="kh-sum-grid">
-        {sections.length > 0 && <SummaryTopicMapBar {...map} />}
+        <SummaryTopicMapBar {...map} />
         <div className="kh-sum-main kh-sum">
           <h2 className="kh-la-heading">{t("lectureAnalysis.summary")}</h2>
           <SummaryAdminBox items={summary.admin} />
@@ -85,11 +87,9 @@ export function LectureSummaryView({ summary, onJump }: LectureSummaryViewProps)
             ref={follow(t("lectureAnalysis.selfCheck"))}
           />
         </div>
-        {sections.length > 0 && (
-          <aside className="kh-sum-aside">
-            <SummaryTopicMap {...map} />
-          </aside>
-        )}
+        <aside className="kh-sum-aside">
+          <SummaryTopicMap {...map} />
+        </aside>
       </div>
     </section>
   );
