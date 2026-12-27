@@ -18,6 +18,26 @@
   --kh-accent-soft: rgba(122, 96, 0, 0.1);
   --kh-error-soft: rgba(181, 56, 38, 0.08);
   --kh-ok-soft: rgba(43, 118, 62, 0.1);
+  --kh-ok-line: rgba(43, 118, 62, 0.34);
+  /* Per-course academic ink palette (slots 0..5, >= 4.5:1 on --kh-surface). */
+  --kh-course-0: #9e3866;
+  --kh-course-0-soft: rgba(158, 56, 102, 0.09);
+  --kh-course-0-line: rgba(158, 56, 102, 0.34);
+  --kh-course-1: #7b3fa0;
+  --kh-course-1-soft: rgba(123, 63, 160, 0.09);
+  --kh-course-1-line: rgba(123, 63, 160, 0.34);
+  --kh-course-2: #2558b8;
+  --kh-course-2-soft: rgba(37, 88, 184, 0.09);
+  --kh-course-2-line: rgba(37, 88, 184, 0.34);
+  --kh-course-3: #1f7368;
+  --kh-course-3-soft: rgba(31, 115, 104, 0.09);
+  --kh-course-3-line: rgba(31, 115, 104, 0.34);
+  --kh-course-4: #b04a2b;
+  --kh-course-4-soft: rgba(176, 74, 43, 0.09);
+  --kh-course-4-line: rgba(176, 74, 43, 0.34);
+  --kh-course-5: #8a5c00;
+  --kh-course-5-soft: rgba(138, 92, 0, 0.1);
+  --kh-course-5-line: rgba(138, 92, 0, 0.34);
   /* Lecture loader wave: a deeper gold, since pale yellow vanishes on the light ground. */
   --kh-wave-front: rgba(214, 178, 24, 0.85);
   --kh-wave-back: rgba(166, 143, 43, 0.42);
@@ -49,6 +69,26 @@
   --kh-accent-soft: rgba(242, 217, 78, 0.1);
   --kh-error-soft: rgba(255, 122, 107, 0.1);
   --kh-ok-soft: rgba(143, 207, 154, 0.12);
+  --kh-ok-line: rgba(143, 207, 154, 0.34);
+  /* Per-course academic ink palette (slots 0..5, >= 4.5:1 on --kh-surface). */
+  --kh-course-0: #e68cb4;
+  --kh-course-0-soft: rgba(230, 140, 180, 0.14);
+  --kh-course-0-line: rgba(230, 140, 180, 0.38);
+  --kh-course-1: #c592f0;
+  --kh-course-1-soft: rgba(197, 146, 240, 0.14);
+  --kh-course-1-line: rgba(197, 146, 240, 0.38);
+  --kh-course-2: #7aa7ff;
+  --kh-course-2-soft: rgba(122, 167, 255, 0.14);
+  --kh-course-2-line: rgba(122, 167, 255, 0.38);
+  --kh-course-3: #6cd0c2;
+  --kh-course-3-soft: rgba(108, 208, 194, 0.14);
+  --kh-course-3-line: rgba(108, 208, 194, 0.38);
+  --kh-course-4: #f09574;
+  --kh-course-4-soft: rgba(240, 149, 116, 0.14);
+  --kh-course-4-line: rgba(240, 149, 116, 0.38);
+  --kh-course-5: #eab85a;
+  --kh-course-5-soft: rgba(234, 184, 90, 0.14);
+  --kh-course-5-line: rgba(234, 184, 90, 0.38);
   /* Lecture loader wave: warm gold and amber. */
   --kh-wave-front: rgba(242, 217, 78, 0.88);
   --kh-wave-back: rgba(217, 166, 46, 0.42);
@@ -90,12 +130,12 @@
   --kh-space-48: 48px;
 
   /* Type scale for the hand-styled screens (Mantine components use the theme). Five sizes only:
-     small text, body, section title, page title, display number. */
-  --kh-font-14: 14px;
-  --kh-font-16: 16px;
-  --kh-font-20: 20px;
-  --kh-font-28: 28px;
-  --kh-font-44: 44px;
+     small text, body, section title, page title, display number. Tuned for Hebrew cap-height. */
+  --kh-font-14: 15.5px;
+  --kh-font-16: 18px;
+  --kh-font-20: 22px;
+  --kh-font-28: 32px;
+  --kh-font-44: 48px;
   /* The one size of every page's main heading. */
   --kh-page-title: var(--kh-font-28);
 
@@ -127,8 +167,11 @@
   --kh-pill-min: 38px;
   --kh-rules-max: 320px;
   --kh-z-sticky: 10;
+  /* Floating lecture scroll controls: above sticky bars, below skip link. */
+  --kh-z-float: 15;
   /* Skip link: above the sticky bars. */
   --kh-z-skip: 20;
+  --kh-scroll-pill-offset: 20px;
 
   /* Practice stimuli. Graph sizes are in the SVG's 100-unit box (1px = one unit there). */
   --kh-graph-max: 360px;
@@ -138,16 +181,17 @@
   --kh-string-cell: 28px;
 
   /* Lecture analysis liquid-wave loader sizes (its colours sit in the scheme blocks above). */
-  --kh-loader-font: 13px;
+  --kh-loader-font: 15px;
   /* Lecture analysis loader lanes (stage 3.10d). */
   --kh-lane-icon: 64px;
   --kh-lane-text: 150px;
   --kh-scope: 60px;
   --kh-strip-height: 30px;
-  --kh-vessel-size: 64px;
-  --kh-vessel-size-sm: 48px;
+  --kh-vessel-size: 68px;
+  --kh-vessel-size-sm: 56px;
+  --kh-vessel-synthesis-min: 104px;
   --kh-vessel-radius: 10px;
-  --kh-vessel-font: 12px;
+  --kh-vessel-font: 13px;
   --kh-readpage-inline: 44px;
   --kh-readpage-block: 56px;
   --kh-readpage-read: 10px;
@@ -228,4 +272,5 @@ body {
   background: var(--kh-ground);
   color: var(--kh-text);
   font-family: var(--kh-font-ui);
+  font-size: var(--kh-font-16);
 }

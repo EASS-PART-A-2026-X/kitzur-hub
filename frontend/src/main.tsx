@@ -14,6 +14,7 @@ import "@fontsource/frank-ruhl-libre/400.css";
 import "katex/dist/katex.min.css";
 import "./app/figures.css";
 import "./app/tokens.css";
+import "./app/course-tones.css";
 import "./app/frame.css";
 import "./app/breadcrumb.css";
 import "./app/sidebar-rail.css";
