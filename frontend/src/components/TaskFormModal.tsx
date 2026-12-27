@@ -22,6 +22,8 @@ interface TaskFormModalProps {
   onClose: () => void;
   /** Task to edit; omit to create a new one. */
   task?: Task;
+  /** Receives a task that was just added. */
+  onCreated: (task: Task) => void;
 }
 
 interface TaskFormValues {
@@ -54,7 +56,7 @@ function toValues(task?: Task): TaskFormValues {
  * @param props Course, modal state and the task to edit.
  * @returns The modal.
  */
-export function TaskFormModal({ courseId, opened, onClose, task }: TaskFormModalProps) {
+export function TaskFormModal({ courseId, opened, onClose, task, onCreated }: TaskFormModalProps) {
   const { t } = useTranslation();
   const notify = useNotify();
   const applyServerErrors = useServerErrors();
@@ -82,8 +84,9 @@ export function TaskFormModal({ courseId, opened, onClose, task }: TaskFormModal
       weight_pct: values.weight_pct === "" ? null : Number(values.weight_pct),
     };
     const handlers = {
-      onSuccess: () => {
+      onSuccess: (saved: Task) => {
         notify.success(t(task ? "tasks.saved" : "tasks.created"));
+        if (!task) onCreated(saved);
         onClose();
       },
       onError: (error: unknown) => applyServerErrors(form, error),

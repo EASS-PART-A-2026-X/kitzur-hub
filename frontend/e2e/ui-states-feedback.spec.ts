@@ -66,6 +66,16 @@ test("a failed save keeps the keyboard on the save button", async ({ page }) => 
   await expect(save).toBeFocused();
 });
 
+test("on a phone an error names its task and leaves the menu button free", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.route("**/api/tasks/*", (route) => route.fulfill({ status: SERVER_ERROR, json: {} }));
+  await page.goto("/courses/1/tasks");
+  await page.getByRole("checkbox", { name: "סימון כבוצע: EX3: Complete product" }).click();
+  await expect(page.locator(".mantine-Notification-root")).toContainText("EX3: Complete product");
+  await page.locator(".kh-phone-bar").getByRole("button").first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
 test("a missing lecture links back to the list", async ({ page }) => {
   await page.goto("/courses/1/lectures/999");
   await page.getByRole("link", { name: "לכל ההרצאות" }).click();

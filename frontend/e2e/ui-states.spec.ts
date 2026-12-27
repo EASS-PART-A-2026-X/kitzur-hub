@@ -62,6 +62,9 @@ test("a task status keeps its colour while its change is saving", async ({ page 
   await expect(status).toBeDisabled();
   await expect(status).toHaveCSS("color", enabledColour);
   release();
+  // Saved, the finished task waits in the closed group below the open ones.
+  await expect(status).toBeHidden();
+  await page.getByRole("button", { name: "משימות שבוצעו (1)" }).click();
   await expect(status).toBeEnabled();
 });
 
@@ -355,6 +358,7 @@ test("a failed background refresh keeps the list and shows the error and a retry
   await page.unroute(failList);
   await retry.click();
   await expect(retry).toHaveCount(0);
+  await page.getByRole("button", { name: "משימות שבוצעו (1)" }).click();
   await expect(status).toHaveValue(STATUS_LABEL.done);
 });
 

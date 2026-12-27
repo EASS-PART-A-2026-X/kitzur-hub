@@ -15,6 +15,7 @@ import { renderRoute } from "./render";
 
 /** Long enough to look at the dialog while it saves. */
 const SAVE_MS = 100;
+const OTHER: Task = { ...TASK, id: 11, title: "EX2" };
 
 afterEach(() => notifications.clean());
 
@@ -33,6 +34,23 @@ async function openNewTask(tasks: Task[]) {
   await userEvent.type(within(dialog).getByLabelText(/כותרת/), "EX3");
   return dialog;
 }
+
+describe("error toasts", () => {
+  it("shows one error at a time, headed by the task that failed", async () => {
+    serveFrame();
+    server.use(
+      http.get(apiUrl("/courses/1/tasks"), () => HttpResponse.json([TASK, OTHER])),
+      http.patch(apiUrl("/tasks/:id"), () => HttpResponse.json({}, { status: 500 })),
+    );
+    renderRoute("/courses/1/tasks");
+    for (const { title } of [TASK, OTHER]) {
+      await userEvent.click(await screen.findByRole("checkbox", { name: `סימון כבוצע: ${title}` }));
+      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(title));
+    }
+    expect(screen.getAllByText(he.errors.server)).toHaveLength(1);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(TASK.title);
+  });
+});
 
 describe("a save whose answer was lost", () => {
   it("keeps the form and its text, and checks without a page refresh", async () => {

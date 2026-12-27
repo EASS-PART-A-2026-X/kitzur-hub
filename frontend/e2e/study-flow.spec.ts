@@ -88,12 +88,15 @@ test("a task can be added, completed and deleted", async ({ page }) => {
 
   await page.getByRole("combobox", { name: "סטטוס: הגשת תרגיל 2" }).click();
   await page.getByRole("option", { name: "בוצע" }).click();
+  // A finished task moves into the closed group under the list.
+  await page.getByRole("button", { name: "משימות שבוצעו (1)" }).click();
   await expect(page.getByRole("combobox", { name: "סטטוס: הגשת תרגיל 2" })).toHaveValue("בוצע");
 
   await page.getByRole("button", { name: "פעולות: הגשת תרגיל 2" }).click();
   await page.getByRole("menuitem", { name: "מחיקה" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "מחיקה" }).click();
-  await expect(page.getByText("הגשת תרגיל 2")).toHaveCount(0);
+  // The toast about finishing the task names it too, and stays open for its undo.
+  await expect(page.getByRole("main").getByText("הגשת תרגיל 2")).toHaveCount(0);
 });
 
 test("the seeded course can be practised and an answer is graded", async ({ page }) => {
