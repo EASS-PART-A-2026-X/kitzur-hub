@@ -216,6 +216,12 @@ test("phone home bar and not-found page render the KitzurHub brand mark", async 
   await expect(page.locator("main svg.kh-brand-mark")).toBeVisible();
 });
 
+/** Viewport tolerance for the fixed phone practice bar bottom check. */
+const BAR_BOTTOM_TOLERANCE_PX = 2;
+
+/** Wait past the 220ms route animation so a forwards-filled transform would show up if present. */
+const ROUTE_ANIMATION_SETTLE_MS = 350;
+
 test("home dashboard shows what-next, weekly missions, and rotates the course switcher", async ({
   page,
 }) => {
@@ -227,6 +233,27 @@ test("home dashboard shows what-next, weekly missions, and rotates the course sw
 
   const switcher = page.locator("button.kh-switcher").first();
   await switcher.click();
-  await expect(switcher).toHaveAttribute("data-opened", "true");
+  await expect(switcher).toHaveAttribute("aria-expanded", "true");
+  const transform = await switcher
+    .locator(".kh-switcher-chevron")
+    .evaluate((el) => getComputedStyle(el).transform);
+  expect(transform).not.toBe("none");
   await expect(page.getByRole("menuitem", { name: "קורס חדש" })).toBeVisible();
+});
+
+test("on a phone with motion enabled the practice action bar stays fixed to the viewport bottom", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize(PHONE);
+  await page.goto("/courses/1/practice");
+  await page.getByRole("button", { name: /תרגול שאלות קיימות/ }).click();
+  await page.getByRole("button", { name: "התחלת תרגול" }).click();
+  const bar = page.locator(".kh-practice-bar");
+  await expect(bar).toBeVisible();
+  // Let the route entrance animation finish; `backwards` releases its containing block.
+  await page.waitForTimeout(ROUTE_ANIMATION_SETTLE_MS);
+  const box = await bar.boundingBox();
+  if (!box) throw new Error("practice bar box missing");
+  expect(Math.abs(box.y + box.height - PHONE.height)).toBeLessThanOrEqual(BAR_BOTTOM_TOLERANCE_PX);
 });

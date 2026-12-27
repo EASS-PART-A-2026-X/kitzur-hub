@@ -4,12 +4,10 @@
  */
 import { Menu, UnstyledButton, VisuallyHidden } from "@mantine/core";
 import { IconChevronDown, IconPlus } from "@tabler/icons-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { Course } from "../../api/types";
 import { ICON_SIZE, ROUTES } from "../../config/constants";
-import { MENU_TRANSITION } from "../../config/menu";
 import { COURSE_MENU_POSITION, RAIL_MENU_WIDTH } from "../../config/shell";
 import { dirOf } from "../../lib/text";
 
@@ -32,19 +30,15 @@ interface CourseSwitcherProps {
  */
 export function CourseSwitcher({ course, courses, rail = false, onCreate }: CourseSwitcherProps) {
   const { t } = useTranslation();
-  const [opened, setOpened] = useState(false);
   const others = courses.filter((other) => other.id !== course?.id);
 
   return (
     <Menu
-      opened={opened}
-      onChange={setOpened}
-      transitionProps={MENU_TRANSITION}
       position={rail ? COURSE_MENU_POSITION.RAIL : COURSE_MENU_POSITION.FULL}
       width={rail ? RAIL_MENU_WIDTH : "target"}
     >
       <Menu.Target>
-        <UnstyledButton className="kh-switcher" data-opened={opened || undefined}>
+        <UnstyledButton className="kh-switcher">
           {/* The rail hides the visible text, so there the hidden one names the course. */}
           <VisuallyHidden>
             {t("nav.switchCourse")}: {rail && course?.name}

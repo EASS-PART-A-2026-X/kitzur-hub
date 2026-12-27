@@ -150,11 +150,14 @@
 }
 
 .kh-cal-agenda {
+  padding-block-start: var(--kh-space-12);
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
+}
+
+.kh-cal-agenda-body {
   display: flex;
   flex-direction: column;
   gap: var(--kh-space-10);
-  padding-block-start: var(--kh-space-12);
-  border-block-start: var(--kh-border-1) solid var(--kh-raised);
 }
 
 .kh-cal-agenda-title {

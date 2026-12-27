@@ -34,21 +34,23 @@ export function CalendarAgenda({
 }: CalendarAgendaProps) {
   const { t, i18n } = useTranslation();
   return (
-    <div key={date} className="kh-cal-agenda kh-card-enter" aria-live="polite">
-      <h3 className="kh-cal-agenda-title">{formatDayHeading(date, i18n.language)}</h3>
-      {items.length === 0 ? (
-        <p className="kh-muted kh-small">
-          {t(monthIsEmpty ? "calendar.monthEmpty" : "calendar.agendaEmpty")}
-        </p>
-      ) : (
-        <ul className="kh-cal-items">
-          {items.map((item) => (
-            <li key={item.id}>
-              <CalendarAgendaItem item={item} today={today} showCourse={showCourse} />
-            </li>
-          ))}
-        </ul>
-      )}
+    <div className="kh-cal-agenda" aria-live="polite">
+      <div key={date} className="kh-cal-agenda-body kh-card-enter">
+        <h3 className="kh-cal-agenda-title">{formatDayHeading(date, i18n.language)}</h3>
+        {items.length === 0 ? (
+          <p className="kh-muted kh-small">
+            {t(monthIsEmpty ? "calendar.monthEmpty" : "calendar.agendaEmpty")}
+          </p>
+        ) : (
+          <ul className="kh-cal-items">
+            {items.map((item) => (
+              <li key={item.id}>
+                <CalendarAgendaItem item={item} today={today} showCourse={showCourse} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

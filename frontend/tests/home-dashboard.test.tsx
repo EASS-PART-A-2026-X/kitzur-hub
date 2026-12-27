@@ -3,6 +3,7 @@
  * list across courses.
  */
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CALENDAR_ITEM_KIND, TASK_KIND, TASK_STATUS } from "../src/api/generated";
@@ -57,38 +58,138 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Home dashboard logic", () => {
-  it("prefers overdue tasks, then this week's tasks, then upcoming exams, then last course", () => {
-    const overdue = calendarItem({
-      id: "t-old",
-      date: "2026-12-09",
-      due_at: "2026-12-09T20:00:00",
+  it("follows Desk philosophy: imminent task, prep exam, week task, window exam, recent overdue, then course", () => {
+    const oldOverdue = calendarItem({
+      id: "t-40d",
+      date: "2026-10-31",
+      due_at: "2026-10-31T20:00:00",
     });
-    const week = calendarItem({ id: "t-week", date: "2026-12-14", due_at: "2026-12-14T20:00:00" });
-    const exam = calendarItem({
-      id: "exam-2",
+    const recentOverdue = calendarItem({
+      id: "t-2d-late",
+      date: "2026-12-08",
+      due_at: "2026-12-08T20:00:00",
+    });
+    const imminentTask = calendarItem({
+      id: "t-today",
+      date: "2026-12-10",
+      due_at: "2026-12-10T23:59:00",
+    });
+    const weekTask = calendarItem({
+      id: "t-week",
+      date: "2026-12-16",
+      due_at: "2026-12-16T20:00:00",
+    });
+    const prepExam = calendarItem({
+      id: "exam-tomorrow",
       kind: CALENDAR_ITEM_KIND.EXAM,
       course_id: SECOND_COURSE.id,
       course_name: SECOND_COURSE.name,
       course_code: SECOND_COURSE.code,
       title: "מבחן",
-      date: "2026-12-18",
+      date: "2026-12-11",
+      due_at: null,
+      task_id: null,
+      task_kind: null,
+      task_status: null,
+    });
+    const laterExam = calendarItem({
+      id: "exam-10d",
+      kind: CALENDAR_ITEM_KIND.EXAM,
+      course_id: SECOND_COURSE.id,
+      course_name: SECOND_COURSE.name,
+      course_code: SECOND_COURSE.code,
+      title: "מבחן",
+      date: "2026-12-20",
       due_at: null,
       task_id: null,
       task_kind: null,
       task_status: null,
     });
 
-    const step1 = pickHomeNextStep([COURSE, SECOND_COURSE], [week, exam, overdue], 2, NOW);
-    expect(step1?.kind).toBe(HOME_NEXT_KIND.OVERDUE);
+    // 1. Task due today beats tomorrow's exam and 40-day overdue.
+    const step1 = pickHomeNextStep(
+      [COURSE, SECOND_COURSE],
+      [oldOverdue, weekTask, prepExam, imminentTask],
+      2,
+      NOW,
+    );
+    expect(step1).toMatchObject({ kind: HOME_NEXT_KIND.WEEK_TASK, mission: { id: "t-today" } });
 
-    const step2 = pickHomeNextStep([COURSE, SECOND_COURSE], [week, exam], 2, NOW);
-    expect(step2?.kind).toBe(HOME_NEXT_KIND.WEEK_TASK);
+    // 2. Exam tomorrow beats homework due in 6 days and recent overdue.
+    const step2 = pickHomeNextStep(
+      [COURSE, SECOND_COURSE],
+      [recentOverdue, weekTask, prepExam],
+      2,
+      NOW,
+    );
+    expect(step2).toMatchObject({ kind: HOME_NEXT_KIND.EXAM, mission: { id: "exam-tomorrow" } });
 
-    const step3 = pickHomeNextStep([COURSE, SECOND_COURSE], [exam], 2, NOW);
-    expect(step3?.kind).toBe(HOME_NEXT_KIND.EXAM);
+    // 3. Task due in 6 days beats an exam 10 days away.
+    const step3 = pickHomeNextStep(
+      [COURSE, SECOND_COURSE],
+      [recentOverdue, laterExam, weekTask],
+      2,
+      NOW,
+    );
+    expect(step3).toMatchObject({ kind: HOME_NEXT_KIND.WEEK_TASK, mission: { id: "t-week" } });
 
-    const step4 = pickHomeNextStep([COURSE, SECOND_COURSE], [], 2, NOW);
-    expect(step4).toEqual({ kind: HOME_NEXT_KIND.COURSE, course: SECOND_COURSE });
+    // 4. Exam 10 days away beats recent overdue.
+    const step4 = pickHomeNextStep([COURSE, SECOND_COURSE], [recentOverdue, laterExam], 2, NOW);
+    expect(step4).toMatchObject({ kind: HOME_NEXT_KIND.EXAM, mission: { id: "exam-10d" } });
+
+    // 5. Recent overdue (within 7 days) beats course fallback.
+    const step5 = pickHomeNextStep([COURSE, SECOND_COURSE], [oldOverdue, recentOverdue], 2, NOW);
+    expect(step5).toMatchObject({ kind: HOME_NEXT_KIND.OVERDUE, mission: { id: "t-2d-late" } });
+
+    // 6. Abandoned 40-day overdue task does not block course fallback; remembered flag is accurate.
+    expect(pickHomeNextStep([COURSE, SECOND_COURSE], [oldOverdue], 2, NOW)).toEqual({
+      kind: HOME_NEXT_KIND.COURSE,
+      course: SECOND_COURSE,
+      remembered: true,
+    });
+    expect(pickHomeNextStep([COURSE, SECOND_COURSE], [], null, NOW)).toEqual({
+      kind: HOME_NEXT_KIND.COURSE,
+      course: COURSE,
+      remembered: false,
+    });
+  });
+
+  it("caps overdue tasks to one lead slot so old overdue work never hides this week's deadlines", () => {
+    const overdue = [1, 2, 3, 4, 5, 6].map((n) =>
+      calendarItem({
+        id: `late-${n}`,
+        date: `2026-12-0${n}`,
+        due_at: `2026-12-0${n}T12:00:00`,
+      }),
+    );
+    const todayTask = calendarItem({
+      id: "today",
+      date: "2026-12-10",
+      due_at: "2026-12-10T23:59:00",
+    });
+    const tomorrowExam = calendarItem({
+      id: "exam-1",
+      kind: CALENDAR_ITEM_KIND.EXAM,
+      date: "2026-12-11",
+      due_at: null,
+      task_status: null,
+    });
+
+    const result = weeklyMissions([...overdue, todayTask, tomorrowExam], NOW);
+    expect(result.items.map((item) => item.id)).toEqual([
+      "late-6",
+      "today",
+      "exam-1",
+      "late-5",
+      "late-4",
+      "late-3",
+    ]);
+    expect(result.hidden).toBe(2);
+    expect(result.next).toEqual([]);
+    // Next step also sees todayTask even with 6+ overdue items.
+    expect(
+      pickHomeNextStep([COURSE], [...overdue, todayTask, tomorrowExam], null, NOW),
+    ).toMatchObject({ kind: HOME_NEXT_KIND.WEEK_TASK, mission: { id: "today" } });
   });
 
   it("filters done tasks and far-future items out of weeklyMissions", () => {
@@ -176,7 +277,10 @@ describe("HomePage dashboard UI", () => {
     renderRoute(ROUTES.home);
 
     const next = await screen.findByRole("region", { name: "מה עושים עכשיו?" });
+    expect(within(next).getByRole("heading", { level: 2, name: "מה עושים עכשיו?" })).toBeVisible();
     expect(await within(next).findByText("הגשת תרגיל 3")).toBeInTheDocument();
+    const num = next.querySelector(".kh-num");
+    expect(num?.parentElement?.tagName).toBe("SPAN");
     expect(within(next).getByRole("link", { name: "מעבר למשימה" })).toHaveAttribute(
       "href",
       ROUTES.section(COURSE.id, "tasks"),
@@ -218,5 +322,23 @@ describe("HomePage dashboard UI", () => {
     const row = within(missions).getByRole("link", { name: /EX3/ });
     expect(row).toHaveTextContent("02.01.2027, 23:59");
     expect(row).toHaveAttribute("href", ROUTES.section(COURSE.id, "tasks"));
+  });
+
+  it("shows neutral course fallback copy when no course was opened before", async () => {
+    serveFrame({ courses: [COURSE], calendar: [] });
+    renderRoute(ROUTES.home);
+    const next = await screen.findByRole("region", { name: "מה עושים עכשיו?" });
+    expect(await within(next).findByText("כניסה ללוח הקורס.")).toBeInTheDocument();
+  });
+
+  it("keeps the calendar live region element mounted across day selection", async () => {
+    serveFrame({ courses: [COURSE], calendar: [] });
+    renderRoute(ROUTES.home);
+    const cal = await screen.findByRole("region", { name: "לוח שנה ומשימות" });
+    const day15 = await within(cal).findByRole("button", { name: /15 בדצמבר/ });
+    const live = cal.querySelector('.kh-cal-agenda[aria-live="polite"]');
+    expect(live).not.toBeNull();
+    await userEvent.click(day15);
+    expect(cal.querySelector('.kh-cal-agenda[aria-live="polite"]')).toBe(live);
   });
 });

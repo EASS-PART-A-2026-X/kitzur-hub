@@ -27,22 +27,8 @@ import { useMockExams } from "../hooks/useMockExams";
 import { useNotify } from "../hooks/useNotify";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useTasks } from "../hooks/useTasks";
+import { isFirstTry } from "../lib/query";
 import { dirOf } from "../lib/text";
-
-/**
- * Whether a query is still on its first request. One that failed and is retrying, or is loading again
- * after an error, does not count, so a broken service never holds the next step back.
- *
- * @param query The query's state.
- * @returns True until the first answer or failure.
- */
-function isFirstTry(query: {
-  isPending: boolean;
-  failureCount: number;
-  errorUpdateCount: number;
-}): boolean {
-  return query.isPending && query.failureCount === 0 && query.errorUpdateCount === 0;
-}
 
 /**
  * Show the open course's Desk with its edit and delete actions.
@@ -129,33 +115,31 @@ export function DeskPage() {
 
         <QueryState query={tasks} skeletonRows={SKELETON_ROWS.SHORT}>
           {(taskList) => (
-            <>
-              <QueryState query={lectures} skeletonRows={SKELETON_ROWS.SINGLE}>
-                {(lectureList) => (
-                  <NextStepRow
-                    course={course}
-                    tasks={taskList}
-                    lectures={lectureList}
-                    examState={examState.data}
-                    radar={radar.data}
-                    mockExams={mockExams.data}
-                    pending={{
-                      examState: isFirstTry(examState),
-                      radar: isFirstTry(radar),
-                      mockExams: isFirstTry(mockExams),
-                    }}
-                  />
-                )}
-              </QueryState>
-              <DeskToolsHub
-                courseId={course.id}
-                lectureCount={lectureCount}
-                openTaskCount={openTaskCount}
-              />
-              <DeskDeadlines course={course} tasks={taskList} />
-            </>
+            <QueryState query={lectures} skeletonRows={SKELETON_ROWS.SINGLE}>
+              {(lectureList) => (
+                <NextStepRow
+                  course={course}
+                  tasks={taskList}
+                  lectures={lectureList}
+                  examState={examState.data}
+                  radar={radar.data}
+                  mockExams={mockExams.data}
+                  pending={{
+                    examState: isFirstTry(examState),
+                    radar: isFirstTry(radar),
+                    mockExams: isFirstTry(mockExams),
+                  }}
+                />
+              )}
+            </QueryState>
           )}
         </QueryState>
+        <DeskToolsHub
+          courseId={course.id}
+          lectureCount={lectureCount}
+          openTaskCount={openTaskCount}
+        />
+        {tasks.data && <DeskDeadlines course={course} tasks={tasks.data} />}
         <DeskLectures courseId={course.id} lectures={lectures} />
       </div>
 

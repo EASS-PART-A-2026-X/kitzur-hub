@@ -8,8 +8,8 @@ const MENU_TRANSITION_MS = 150;
 /** Calm entrance for dialogs so they settle cleanly instead of snapping into view. */
 const MODAL_TRANSITION_MS = 180;
 
-/** Smooth slide duration matching the sidebar rail collapse token. */
-const DRAWER_TRANSITION_MS = 220;
+/** Smooth slide duration matching the sidebar rail collapse token (`--kh-duration-med`). */
+const DRAWER_TRANSITION_MS = 240;
 
 /** Crisp fade for hover tooltips. */
 const TOOLTIP_TRANSITION_MS = 120;

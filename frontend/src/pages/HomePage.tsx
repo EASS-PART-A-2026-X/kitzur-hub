@@ -19,6 +19,7 @@ import { useCalendar } from "../hooks/useCalendar";
 import { useCourses } from "../hooks/useCourses";
 import { useLastCourse } from "../hooks/useLocalMemory";
 import { usePageTitle } from "../hooks/usePageTitle";
+import { isFirstTry } from "../lib/query";
 
 /**
  * Render the side column and the Control Center.
@@ -72,8 +73,6 @@ export function HomePage() {
 function ControlCenter({ courses, onNew }: { courses: Course[]; onNew: () => void }) {
   const calendar = useCalendar(null);
   const { lastCourseId } = useLastCourse();
-  const calendarFirstTry =
-    calendar.isPending && calendar.failureCount === 0 && calendar.errorUpdateCount === 0;
   return (
     <div className="kh-home">
       <CourseGrid courses={courses} onNew={onNew} />
@@ -82,7 +81,7 @@ function ControlCenter({ courses, onNew }: { courses: Course[]; onNew: () => voi
           <HomeNextStep
             courses={courses}
             calendarItems={calendar.data ?? []}
-            pending={calendarFirstTry}
+            pending={isFirstTry(calendar)}
             lastCourseId={lastCourseId}
           />
           <HomeWeeklyMissions calendar={calendar} />

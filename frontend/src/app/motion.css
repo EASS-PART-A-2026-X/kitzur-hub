@@ -1,5 +1,6 @@
 /* Subtle, tactile motion across routes, cards, tiles, menus and controls.
-   GPU-only transform and opacity animations, fully disabled under prefers-reduced-motion. */
+   Entrance keyframes use transform and opacity only; interactive states transition colour, border
+   and transform. Fully disabled under prefers-reduced-motion. */
 
 /* Route transitions and switched content cards settle gently without snapping. */
 @media (prefers-reduced-motion: no-preference) {
@@ -12,12 +13,12 @@
   .kh-card-enter,
   .kh-flashcard,
   .kh-flashcard-feedback {
-    animation: kh-card-in var(--kh-duration-page) var(--kh-ease-out) both;
+    animation: kh-card-in var(--kh-duration-page) var(--kh-ease-out) backwards;
   }
 
   /* Subtle cascade for dashboard card grids; capped at six items so long lists never lag. */
   .kh-stagger-grid > li {
-    animation: kh-card-in var(--kh-duration-page) var(--kh-ease-out) both;
+    animation: kh-card-in var(--kh-duration-page) var(--kh-ease-out) backwards;
   }
 
   .kh-stagger-grid > li:nth-child(2) {
@@ -36,7 +37,7 @@
     animation-delay: calc(var(--kh-stagger) * 4);
   }
 
-  .kh-stagger-grid > li:nth-child(6) {
+  .kh-stagger-grid > li:nth-child(n + 6) {
     animation-delay: calc(var(--kh-stagger) * 5);
   }
 }
@@ -87,7 +88,6 @@
   transition: transform var(--kh-duration-fast) var(--kh-ease-out);
 }
 
-.kh-switcher[data-opened] .kh-switcher-chevron,
 .kh-switcher[aria-expanded="true"] .kh-switcher-chevron {
   transform: rotate(180deg);
 }
@@ -184,7 +184,6 @@
   .kh-rows > li,
   .kh-table tbody tr,
   .kh-transcript li,
-  .kh-fc-option,
   .mantine-Button-root,
   .mantine-ActionIcon-root {
     transition: none;
