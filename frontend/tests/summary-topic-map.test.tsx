@@ -112,6 +112,47 @@ describe("ask button beside the summary", () => {
   });
 });
 
+describe("scroll buttons attached to the topic map", () => {
+  const DOWN = "לסוף הדף";
+
+  /** Make the page long enough to offer the buttons, and record its jumps. */
+  function longPage() {
+    vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(5000);
+    return vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+  }
+
+  it("scrolls from the map's heading row and from the narrow bar, outside the topic entries", async () => {
+    const scrollTo = longPage();
+    const { container } = renderSummary();
+    expect(container.querySelectorAll(".kh-scroll-controls")).toHaveLength(2);
+    for (const place of [".kh-topic-map-head", ".kh-topic-map-bar"]) {
+      const box = container.querySelector<HTMLElement>(place);
+      if (!box) throw new Error(`the summary has no ${place}`);
+      scrollTo.mockClear();
+      await userEvent.click(within(box).getByRole("button", { name: DOWN }));
+      await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+    }
+    expect(within(topicMap()).queryByRole("button", { name: DOWN })).toBeNull();
+  });
+
+  it("does not repeat them in the drawer", async () => {
+    longPage();
+    renderSummary();
+    await userEvent.click(screen.getByRole("button", { name: MAP }));
+    const dialog = await screen.findByRole("dialog", { name: MAP });
+    expect(within(dialog).queryByRole("button", { name: DOWN })).toBeNull();
+  });
+
+  it("keeps them beside the ask button when the summary has no topics", () => {
+    longPage();
+    const { container } = renderSummary({ ...SUMMARY, sections: [] });
+    const head = container.querySelector<HTMLElement>(".kh-topic-map-head");
+    if (!head) throw new Error("the ask panel has no heading row");
+    expect(within(head).getByRole("button", { name: ASK })).toBeInTheDocument();
+    expect(within(head).getByRole("button", { name: DOWN })).toBeInTheDocument();
+  });
+});
+
 /** A stand-in IntersectionObserver whose callback the test fires by hand. */
 class FakeObserver implements IntersectionObserver {
   static last: FakeObserver | null = null;

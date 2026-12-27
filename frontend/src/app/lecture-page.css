@@ -1,5 +1,5 @@
-/* Lecture page: header gear, mode tabs, scroll buttons, featured linked transcript row, quote snippet
-   popup and hero CTA. Logical properties only. */
+/* Lecture page: header gear, mode tabs, the ask button's light, featured linked transcript
+   row, quote snippet popup and hero CTA. Logical properties only. */
 
 .kh-lecture-title-row {
   display: flex;
@@ -90,44 +90,32 @@
   border-block-end-color: var(--kh-accent);
 }
 
-/* Both page ends, one tap away in the corner. */
-.kh-scroll-pill {
-  position: fixed;
-  inset-inline-end: var(--kh-scroll-pill-offset);
-  inset-block-end: calc(var(--kh-scroll-pill-offset) + env(safe-area-inset-bottom, 0rem));
-  z-index: var(--kh-z-float);
-  display: flex;
-  flex-direction: column;
-  background: var(--kh-surface);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
+/* A strip of light crosses the closed ask tab and the summary's ask button, then rests. */
+.kh-lecture-tab[data-featured="true"],
+.kh-ask-cta {
+  position: relative;
+  overflow: hidden;
 }
 
-.kh-scroll-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: var(--kh-space-40);
-  block-size: var(--kh-space-40);
-  padding: 0;
-  color: var(--kh-text);
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-radius: var(--kh-radius);
+/* The strip comes first, so the positioned label and icon paint over it and never fade. */
+.kh-ask-cta > *,
+.kh-lecture-tab[data-featured="true"] > * {
+  position: relative;
 }
 
-.kh-scroll-button:hover:enabled {
-  background: var(--kh-raised);
-}
-
-.kh-scroll-button:focus-visible {
-  outline: var(--kh-border-2) solid var(--kh-accent);
-}
-
-.kh-scroll-button:disabled {
-  cursor: default;
-  opacity: 0.35;
+.kh-lecture-tab[data-featured="true"]:not([data-active="true"])::before,
+.kh-ask-cta::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 38%;
+  pointer-events: none;
+  background: var(--kh-sheen);
+  /* Edges keep the strip crisp on the pale light-mode tint. */
+  border-inline: var(--kh-border-1) solid var(--kh-scope-line);
+  /* About 0.85s of movement, then 3s of rest. */
+  animation: kh-ask-sheen 3.8s ease-in-out infinite;
 }
 
 .kh-lecture-panel {
@@ -141,7 +129,6 @@
   z-index: var(--kh-z-sticky);
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--kh-space-12);
   padding-block: var(--kh-space-8);
   background: var(--kh-surface);
@@ -150,6 +137,7 @@
 
 .kh-lecture-transcript-title {
   margin: 0;
+  margin-inline-end: auto;
   font-size: var(--kh-font-16);
   font-weight: 600;
 }
@@ -168,11 +156,6 @@
   .kh-lecture-tabs .kh-lecture-tab {
     padding-inline: var(--kh-space-4);
     font-size: var(--kh-font-14);
-  }
-
-  /* The practice round's own bar is fixed to the bottom here, and the pill would cover it. */
-  .kh-page:has(.kh-practice-bar) .kh-scroll-pill {
-    display: none;
   }
 }
 
@@ -266,6 +249,18 @@
   }
 }
 
+/* Percentages are of the strip's own width: from past the right edge to past the left one. */
+@keyframes kh-ask-sheen {
+  0% {
+    transform: translateX(150%) skewX(-22deg);
+  }
+
+  22%,
+  100% {
+    transform: translateX(-320%) skewX(-22deg);
+  }
+}
+
 @media (pointer: coarse), (max-width: 52.5em) {
   .kh-lecture-tabs {
     gap: var(--kh-space-6);
@@ -274,14 +269,15 @@
   .kh-lecture-tab {
     min-block-size: var(--kh-touch-min);
   }
-
-  .kh-scroll-button {
-    inline-size: var(--kh-touch-min);
-    block-size: var(--kh-touch-min);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .kh-lecture-tab[data-featured="true"]:not([data-active="true"])::before,
+  .kh-ask-cta::before {
+    content: none;
+    animation: none;
+  }
+
   .kh-lecture-panel {
     animation: none;
   }

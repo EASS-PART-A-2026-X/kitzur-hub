@@ -1,7 +1,6 @@
 /**
  * Lecture viewer body: header with the settings gear, the analysis status, the lecture timeline
- * bar, mode tabs (summary, ask, practice), the active mode's panel, the transcript, quote popup and
- * page scroll buttons.
+ * bar, mode tabs (summary, ask, practice), the active mode's panel, the transcript and quote popup.
  */
 import { useDisclosure } from "@mantine/hooks";
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +23,6 @@ import { LectureAnalysisStatus } from "./lecture/LectureAnalysisStatus";
 import { LectureExercisePanel } from "./lecture/LectureExercisePanel";
 import { LectureHeader } from "./lecture/LectureHeader";
 import { LectureModeBoxes } from "./lecture/LectureModeBoxes";
-import { LectureScrollButtons } from "./lecture/LectureScrollButtons";
 import { LectureTimelineBar } from "./lecture/LectureTimelineBar";
 import { LectureTranscriptPanel } from "./lecture/LectureTranscriptPanel";
 import { type QuotePreviewTarget, TranscriptSnippetModal } from "./lecture/TranscriptSnippetModal";
@@ -147,7 +145,6 @@ export function LectureView({ lecture }: { lecture: LectureDetail }) {
           />
         )}
       </LectureModeBoxes>
-      <LectureScrollButtons />
       <TranscriptSnippetModal
         opened={preview !== null}
         segments={lecture.segments}

@@ -4,6 +4,8 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LectureScrollButtons } from "../src/components/lecture/LectureScrollButtons";
+import { LectureTranscriptPanel } from "../src/components/lecture/LectureTranscriptPanel";
+import { LECTURE_DETAIL } from "./fixtures";
 import { renderWithProviders } from "./render";
 
 const UP = "לראש הדף";
@@ -114,6 +116,19 @@ describe("LectureScrollButtons", () => {
     pass(300);
     expect(Math.max(...positions())).toBeLessThanOrEqual(2000);
     expect(positions().at(-1)).toBe(0);
+  });
+
+  it("sits in the transcript's sticky bar", () => {
+    const { container } = renderWithProviders(
+      <LectureTranscriptPanel
+        segments={LECTURE_DETAIL.segments}
+        target={null}
+        onBack={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("button", { name: DOWN }).closest(".kh-scroll-controls")).toBe(
+      container.querySelector(".kh-lecture-transcript-bar > .kh-scroll-controls"),
+    );
   });
 
   it("jumps at once when the user prefers reduced motion", () => {

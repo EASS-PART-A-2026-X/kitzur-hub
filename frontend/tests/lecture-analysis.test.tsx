@@ -379,7 +379,11 @@ describe("Lecture analysis job", () => {
     );
     renderRoute(PAGE);
     const region = await screen.findByRole("region", { name: "משימות שזוהו בהרצאה" });
-    expect(within(region).getByText("תרגיל בית 3")).toBeInTheDocument();
+    expect(region).toHaveClass("kh-la-panel");
+    expect(within(region).getByRole("link", { name: "כל המשימות" })).toBeInTheDocument();
+    const facts = within(region).getByText("תרגיל בית 3").parentElement;
+    expect(facts).toHaveClass("kh-la-task-main");
+    expect(facts).toHaveTextContent("ללא מועד");
     await userEvent.click(within(region).getByRole("button", { name: "מעבר לתמלול בדקה 1:11" }));
     expect(await screen.findByRole("dialog", { name: "מתוך תמלול ההרצאה" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");

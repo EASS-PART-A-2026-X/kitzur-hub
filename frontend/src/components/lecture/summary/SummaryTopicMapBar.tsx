@@ -1,6 +1,6 @@
 /**
  * The topic map on narrow screens: a small sticky button that opens the same list from the
- * bottom, beside a button to ask a question.
+ * bottom, beside a button to ask a question and the page scroll buttons.
  */
 import { Button, Drawer } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
@@ -8,11 +8,12 @@ import { IconMessageQuestion } from "@tabler/icons-react";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { ICON_SIZE } from "../../../config/constants";
+import { LectureScrollButtons } from "../LectureScrollButtons";
 import { SummaryTopicMap } from "./SummaryTopicMap";
 
 /**
  * Sticky map button with its drawer, and the ask button; choosing an entry closes the drawer and
- * scrolls to it. A summary without topics has only the ask button.
+ * scrolls to it. A summary without topics has only the ask and scroll buttons.
  *
  * @param props The same entries, current index and handlers as the topic map itself.
  * @returns The bar, which the stylesheet hides where the map has its own column.
@@ -33,8 +34,9 @@ export function SummaryTopicMapBar({
       )}
       <button type="button" className="kh-ask-cta" onClick={onAsk}>
         <IconMessageQuestion size={ICON_SIZE.NAV} aria-hidden />
-        {t("lectureAnalysis.tabs.ask")}
+        <span>{t("lectureAnalysis.tabs.ask")}</span>
       </button>
+      <LectureScrollButtons />
       <Drawer
         opened={opened}
         onClose={drawer.close}
@@ -45,6 +47,7 @@ export function SummaryTopicMapBar({
       >
         <SummaryTopicMap
           {...map}
+          showScrollButtons={false}
           onSelect={(index) => {
             drawer.close();
             onSelect(index);

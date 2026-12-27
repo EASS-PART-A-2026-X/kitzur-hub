@@ -1,5 +1,5 @@
 /**
- * The Summary & Radar tab of a lecture: exam hints first, then tasks and the summary.
+ * The Summary & Radar tab of a lecture: compact exam hints and tasks panels, then the summary.
  */
 import { Stack } from "@mantine/core";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -61,15 +61,17 @@ export function LectureAnalysisPanel({
           return running ? null : <AnalyzeCta onAnalyze={onAnalyze} starting={starting} />;
         }
         return (
-          <Stack gap="xl">
-            <LectureRadarList hits={radar_hits} segments={segments} onJump={onJump} />
-            <LectureTasksList
-              courseId={courseId}
-              tasks={tasks ?? []}
-              dismissingId={dismissingTaskId}
-              onDismiss={onDismissTask}
-              onJump={onJump}
-            />
+          <Stack gap="md">
+            <div className="kh-la-pre">
+              <LectureRadarList hits={radar_hits} segments={segments} onJump={onJump} />
+              <LectureTasksList
+                courseId={courseId}
+                tasks={tasks ?? []}
+                dismissingId={dismissingTaskId}
+                onDismiss={onDismissTask}
+                onJump={onJump}
+              />
+            </div>
             {summary !== null ? (
               // A new summary remounts the view, so its scroll-spy targets start over instead of
               // pointing at the replaced topic sections.

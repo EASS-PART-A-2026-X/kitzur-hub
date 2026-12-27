@@ -23,6 +23,10 @@
   background: var(--kh-surface);
 }
 
+.kh-topic-map-bar .kh-scroll-controls {
+  margin-inline-start: auto;
+}
+
 .kh-sum-layout .kh-sum-card,
 .kh-sum-layout .kh-sum-panel {
   scroll-margin-block-start: calc(
@@ -91,6 +95,22 @@
   background: var(--kh-ground);
   border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);
+}
+
+.kh-topic-map-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kh-space-8);
+}
+
+/* Shrinks to the panel, so only the list inside it scrolls. */
+.kh-topic-map-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+  min-block-size: 0;
 }
 
 .kh-topic-map-title {
@@ -235,13 +255,26 @@
   border: 0;
 }
 
-.kh-topic-map-drawer .kh-topic-map-title {
+.kh-topic-map-drawer .kh-topic-map-head {
   display: none;
 }
 
 .kh-topic-map-drawer .kh-topic-map-item {
   align-items: center;
   min-block-size: var(--kh-touch-min);
+}
+
+/* Small enough for the map, ask and scroll buttons to share one row on a phone. */
+@media (max-width: 52.5em) {
+  .kh-topic-map-bar {
+    gap: var(--kh-space-6);
+  }
+
+  .kh-topic-map-bar .mantine-Button-root,
+  .kh-topic-map-bar .kh-ask-cta {
+    padding-inline: var(--kh-space-8);
+    font-size: var(--kh-font-14);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -111,6 +111,21 @@ describe("Lecture page tabs", () => {
   });
 });
 
+describe("Light crossing the ask buttons", () => {
+  const css = readFileSync(resolve(import.meta.dirname, "../src/app/lecture-page.css"), "utf8");
+  const STRIP =
+    /\.kh-lecture-tab\[data-featured="true"\]:not\(\[data-active="true"\]\)::before,\s*\.kh-ask-cta::before\s*\{[^}]*/g;
+
+  it("moves on the closed ask tab and the summary's ask button, and stops for reduced motion", () => {
+    const [moving, still, ...others] = css.match(STRIP) ?? [];
+    expect(moving).toMatch(/background: var\(--kh-sheen\);[^}]*animation: kh-ask-sheen/);
+    expect(still).toMatch(/animation: none/);
+    expect(others).toEqual([]);
+    const reduced = css.indexOf("prefers-reduced-motion: reduce");
+    expect(css.lastIndexOf(".kh-ask-cta::before")).toBeGreaterThan(reduced);
+  });
+});
+
 describe("Exam hints above the summary with inline quotes", () => {
   it("shows exam hints before the summary and renders quotes inline with serif only for the lecturer", async () => {
     serveLecture();

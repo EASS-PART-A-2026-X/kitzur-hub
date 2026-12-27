@@ -24,7 +24,8 @@ interface LectureRadarListProps {
 
 /**
  * "This will be on the exam": a card per hit with its signal, timestamp, topic, direct quote and
- * why it matters. A lecture with more than one kind of hint can be filtered by kind.
+ * why it matters. A lecture with more than one kind of hint can be filtered by kind, and one
+ * without hints says so on a single line.
  *
  * @param props The lecture's radar hits, transcript segments and the jump handler.
  * @returns The radar section.
@@ -46,11 +47,20 @@ export function LectureRadarList({ hits, segments, onJump }: LectureRadarListPro
     allRef.current?.focus();
   };
 
+  if (hits.length === 0) {
+    return (
+      <section className="kh-la-panel kh-la-radar-empty" aria-label={t("lectureAnalysis.radar")}>
+        <h2 className="kh-la-heading">{t("lectureAnalysis.radar")}</h2>
+        <Text className="kh-muted">{t("lectureAnalysis.radarEmpty")}</Text>
+      </section>
+    );
+  }
+
   return (
-    <section className="kh-la-block" aria-label={t("lectureAnalysis.radar")}>
+    <section className="kh-la-panel kh-la-radar" aria-label={t("lectureAnalysis.radar")}>
       <div className="kh-hint-head">
         <h2 className="kh-la-heading">{t("lectureAnalysis.radar")}</h2>
-        {hits.length > 0 && <HintCount count={hits.length} />}
+        <HintCount count={hits.length} />
         {kinds.length > 1 && (
           <HintFilterBar
             kinds={kinds}
@@ -64,20 +74,16 @@ export function LectureRadarList({ hits, segments, onJump }: LectureRadarListPro
           />
         )}
       </div>
-      {hits.length === 0 ? (
-        <Text className="kh-muted">{t("lectureAnalysis.radarEmpty")}</Text>
-      ) : (
-        <ol className="kh-hint-grid">
-          {shown.map((hint) => (
-            <HintCard key={hint.id} hint={hint}>
-              <TimestampJump
-                seconds={hint.start_sec}
-                onJump={() => onJump(hint.segment_index, hint.quote)}
-              />
-            </HintCard>
-          ))}
-        </ol>
-      )}
+      <ol className="kh-hint-grid">
+        {shown.map((hint) => (
+          <HintCard key={hint.id} hint={hint}>
+            <TimestampJump
+              seconds={hint.start_sec}
+              onJump={() => onJump(hint.segment_index, hint.quote)}
+            />
+          </HintCard>
+        ))}
+      </ol>
     </section>
   );
 }

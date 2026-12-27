@@ -1,5 +1,6 @@
-/* Lecture page analysis: block headings, extracted tasks and the overview. The exam hints are in
-   exam-hints.css. Logical properties only. */
+/* Lecture page analysis: the panels above the summary, block headings, extracted tasks, the
+   overview and the scroll buttons. The exam hints are in exam-hints.css. Logical properties
+   only. */
 
 .kh-la-transcript {
   display: flex;
@@ -19,6 +20,31 @@
   font-weight: 600;
 }
 
+/* As wide as the summary with its topic map, so the panels and the sheet share their edges. */
+.kh-la-pre {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-12);
+  inline-size: 100%;
+  max-inline-size: calc(var(--kh-measure) + var(--kh-space-24) + var(--kh-topic-map-width));
+  margin-inline: auto;
+}
+
+/* Tinted and framed, unlike the white summary sheet below. */
+.kh-la-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+  padding: var(--kh-space-12) var(--kh-space-16);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-la-panel .kh-la-heading {
+  font-size: var(--kh-font-16);
+}
+
 .kh-la-overview {
   font-size: var(--kh-font-16);
   line-height: 1.6;
@@ -28,13 +54,6 @@
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.kh-la-item-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--kh-space-6) var(--kh-space-12);
 }
 
 .kh-la-item-title {
@@ -61,23 +80,68 @@
 
 .kh-la-task-item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--kh-space-12);
-  padding-block: var(--kh-space-14);
-  border-block-end: var(--kh-border-1) solid var(--kh-raised);
+  padding-block: var(--kh-space-8);
+  border-block-start: var(--kh-border-1) solid var(--kh-line);
 }
 
+.kh-la-task-item:last-child {
+  padding-block-end: 0;
+}
+
+/* One line: kind, title, time and deadline; it wraps where there is no room. */
 .kh-la-task-main {
   display: flex;
-  flex-direction: column;
-  gap: var(--kh-space-6);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--kh-space-4) var(--kh-space-12);
   min-inline-size: 0;
+}
+
+.kh-la-task-main .kh-row-meta {
+  margin-block-start: 0;
+  font-size: var(--kh-font-14);
 }
 
 /* A long title wraps instead of squeezing the button's word out of sight. */
 .kh-la-task-dismiss {
   flex-shrink: 0;
+}
+
+/* Page ends, attached to the topic map, its narrow bar or the transcript bar. */
+.kh-scroll-controls {
+  flex: none;
+  display: flex;
+  gap: var(--kh-space-4);
+}
+
+.kh-scroll-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--kh-space-28);
+  block-size: var(--kh-space-28);
+  padding: 0;
+  color: var(--kh-text);
+  cursor: pointer;
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-scroll-button:hover:enabled {
+  background: var(--kh-raised);
+}
+
+.kh-scroll-button:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+}
+
+.kh-scroll-button:disabled {
+  cursor: default;
+  opacity: 0.35;
 }
 
 .kh-row-title-line {

@@ -1,5 +1,6 @@
 /**
- * Two buttons in the corner of a lecture page that jump to its top and its bottom.
+ * Two small buttons that jump to the top and the bottom of a lecture page, placed inside a bar or
+ * panel that stays on screen.
  */
 import { Tooltip } from "@mantine/core";
 import { IconArrowDown, IconArrowUp } from "@tabler/icons-react";
@@ -20,8 +21,8 @@ const EDGE_SLACK_PX = 8;
 /** Power of the ease-out curve: starts fast and settles. */
 const EASE_POWER = 3;
 
-/** Towards the inside of the page, since the buttons sit at its edge. */
-const TOOLTIP_POSITION = "right";
+/** Above the pair, because a sideways label would cover the other button or leave the screen. */
+const TOOLTIP_POSITION = "top";
 
 /** The furthest the page scrolls. @returns The distance in pixels. */
 const maxScroll = () => document.documentElement.scrollHeight - window.innerHeight;
@@ -100,7 +101,7 @@ function useQuickScroll() {
 /**
  * The up and down buttons; hidden on a page that barely scrolls, each disabled at its own end.
  *
- * @returns The pill, or null on a short page.
+ * @returns The pair, or null on a short page.
  */
 export function LectureScrollButtons() {
   const { t } = useTranslation();
@@ -111,7 +112,7 @@ export function LectureScrollButtons() {
   const top = t("lectureAnalysis.scrollToTop");
   const bottom = t("lectureAnalysis.scrollToBottom");
   return (
-    <div className="kh-scroll-pill">
+    <div className="kh-scroll-controls">
       <Tooltip label={top} position={TOOLTIP_POSITION}>
         <button
           type="button"
@@ -120,7 +121,7 @@ export function LectureScrollButtons() {
           disabled={atTop}
           onClick={() => scrollTo(0)}
         >
-          <IconArrowUp size={ICON_SIZE.NAV} aria-hidden />
+          <IconArrowUp size={ICON_SIZE.MENU} aria-hidden />
         </button>
       </Tooltip>
       <Tooltip label={bottom} position={TOOLTIP_POSITION}>
@@ -131,7 +132,7 @@ export function LectureScrollButtons() {
           disabled={atBottom}
           onClick={() => scrollTo(maxScroll())}
         >
-          <IconArrowDown size={ICON_SIZE.NAV} aria-hidden />
+          <IconArrowDown size={ICON_SIZE.MENU} aria-hidden />
         </button>
       </Tooltip>
     </div>

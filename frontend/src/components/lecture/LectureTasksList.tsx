@@ -1,5 +1,5 @@
 /**
- * Tasks extracted from one lecture, shown on its summary tab with timestamp jumps
+ * Tasks extracted from one lecture, one compact row each on its summary tab, with timestamp jumps
  * and a one-click button that removes the task from the course task list.
  */
 import { Button } from "@mantine/core";
@@ -39,7 +39,7 @@ export function LectureTasksList({
   const { t } = useTranslation();
   if (tasks.length === 0) return null;
   return (
-    <section className="kh-la-block" aria-label={t("lectureAnalysis.tasksTitle")}>
+    <section className="kh-la-panel" aria-label={t("lectureAnalysis.tasksTitle")}>
       <header className="kh-la-tasks-head">
         <h2 className="kh-la-heading">{t("lectureAnalysis.tasksTitle")}</h2>
         <Link className="kh-text-action" to={ROUTES.section(courseId, "tasks")}>
@@ -51,18 +51,16 @@ export function LectureTasksList({
           return (
             <li key={task.id} className="kh-la-task-item">
               <div className="kh-la-task-main">
-                <div className="kh-la-item-head">
-                  <span className="kh-tag">{t(`tasks.kinds.${task.kind}`)}</span>
-                  <h3 className="kh-la-item-title" dir={dirOf(task.title)}>
-                    {task.title}
-                  </h3>
-                  {task.segment_index != null && task.start_sec != null && (
-                    <TimestampJump
-                      seconds={task.start_sec}
-                      onJump={() => onJump(task.segment_index ?? 0, task.quote)}
-                    />
-                  )}
-                </div>
+                <span className="kh-tag">{t(`tasks.kinds.${task.kind}`)}</span>
+                <h3 className="kh-la-item-title" dir={dirOf(task.title)}>
+                  {task.title}
+                </h3>
+                {task.segment_index != null && task.start_sec != null && (
+                  <TimestampJump
+                    seconds={task.start_sec}
+                    onJump={() => onJump(task.segment_index ?? 0, task.quote)}
+                  />
+                )}
                 <div className="kh-row-meta">
                   <TaskDueFacts task={task} />
                 </div>
