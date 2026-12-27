@@ -171,11 +171,8 @@
   --kh-pill-min: 38px;
   --kh-rules-max: 320px;
   --kh-z-sticky: 10;
-  /* Floating lecture scroll controls: above sticky bars, below skip link. */
-  --kh-z-float: 15;
   /* Skip link: above the sticky bars. */
   --kh-z-skip: 20;
-  --kh-scroll-pill-offset: 20px;
 
   /* Practice stimuli. Graph sizes are in the SVG's 100-unit box (1px = one unit there). */
   --kh-graph-max: 360px;
