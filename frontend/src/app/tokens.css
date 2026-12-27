@@ -181,6 +181,8 @@
   --kh-border-3: 3px;
   /* Zoom import page: narrowest step card before the two steps stack. */
   --kh-step-min: 280px;
+  /* Zoom import page: narrowest guide clip before it moves under the steps. */
+  --kh-clip-min: 300px;
   /* Calendar: a day circle, the wide Control Center calendar. */
   --kh-cal-day: 34px;
   --kh-cal-wide-max: 760px;

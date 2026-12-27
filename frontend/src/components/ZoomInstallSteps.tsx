@@ -1,108 +1,69 @@
 /**
- * The two-step setup for importing from Zoom, drawn so it reads at a glance.
+ * The two-step setup for importing from Zoom, beside a clip that shows both steps.
  */
-import { IconArrowDown, IconBookmark, IconHandFinger, IconPlayerPlay } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ICON_SIZE } from "../config/constants";
 import { BookmarkletLink } from "./BookmarkletLink";
+import { ZoomGuideClip } from "./ZoomGuideClip";
 
-/**
- * One numbered step: number, when it is done, a one-line title, a short note and a small
- * picture of the action.
- *
- * @param props Step number, texts and picture.
- * @returns The step card.
- */
-function Step({
-  number,
-  phase,
-  title,
-  note,
-  children,
-}: {
+interface StepProps {
   number: number;
+  /** When the step is done: once, or for every lecture. */
   phase: string;
   title: string;
   note: string;
-  children: ReactNode;
-}) {
+  /** What the user acts on in this step, if it is on this page. */
+  children?: ReactNode;
+}
+
+/**
+ * One numbered step: when it is done, a one-line title, its action and a short note.
+ *
+ * @param props Step number, texts and action.
+ * @returns The step.
+ */
+function Step({ number, phase, title, note, children }: StepProps) {
   return (
     <li className="kh-step">
-      <div className="kh-step-head">
-        <span className="kh-step-num" aria-hidden>
-          {number}
-        </span>
-        <div>
-          <p className="kh-step-phase">{phase}</p>
-          <h2 className="kh-step-title">{title}</h2>
-        </div>
+      <span className="kh-step-num" aria-hidden>
+        {number}
+      </span>
+      <div className="kh-step-body">
+        <p className="kh-step-phase">{phase}</p>
+        <h2 className="kh-step-title">{title}</h2>
+        {children}
+        <p className="kh-muted">{note}</p>
       </div>
-      <p className="kh-muted">{note}</p>
-      <div className="kh-step-picture">{children}</div>
     </li>
   );
 }
 
 /**
- * Step 1 drags the real bookmark onto a drawn bookmarks bar; step 2 shows it clicked on Zoom.
+ * Step 1 holds the real bookmark to drag; the clip stays in view next to both steps.
  *
- * @returns The ordered steps.
+ * @returns The steps and the clip.
  */
 export function ZoomInstallSteps() {
   const { t } = useTranslation();
-  const steps = [
-    {
-      key: "drag",
-      phase: t("zoomImport.installPhase"),
-      title: t("zoomImport.dragTitle"),
-      note: t("zoomImport.dragNote"),
-      picture: (
-        <>
-          <BookmarkletLink />
-          <IconArrowDown size={ICON_SIZE.TEXT} className="kh-muted" aria-hidden />
-          <div className="kh-mock-bar">
-            <IconBookmark size={ICON_SIZE.MENU} aria-hidden />
-            <span>{t("zoomImport.bar")}</span>
-          </div>
-        </>
-      ),
-    },
-    {
-      key: "click",
-      phase: t("zoomImport.usePhase"),
-      title: t("zoomImport.clickTitle"),
-      note: t("zoomImport.clickNote"),
-      picture: (
-        <>
-          <div className="kh-mock-bar">
-            <span className="kh-mock-bookmark">
-              <IconBookmark size={ICON_SIZE.MENU} aria-hidden />
-              {t("zoomImport.bookmarklet")}
-              <IconHandFinger size={ICON_SIZE.TEXT} aria-hidden />
-            </span>
-          </div>
-          <div className="kh-mock-video">
-            <IconPlayerPlay size={ICON_SIZE.TEXT} aria-hidden />
-            <span>{t("zoomImport.zoomPage")}</span>
-          </div>
-        </>
-      ),
-    },
-  ];
   return (
-    <ol className="kh-steps">
-      {steps.map((step, index) => (
+    <div className="kh-zoom-guide">
+      <ol className="kh-steps">
         <Step
-          key={step.key}
-          number={index + 1}
-          phase={step.phase}
-          title={step.title}
-          note={step.note}
+          number={1}
+          phase={t("zoomImport.installPhase")}
+          title={t("zoomImport.dragTitle")}
+          note={t("zoomImport.dragNote")}
         >
-          {step.picture}
+          <BookmarkletLink />
         </Step>
-      ))}
-    </ol>
+        <Step
+          number={2}
+          phase={t("zoomImport.usePhase")}
+          title={t("zoomImport.clickTitle")}
+          note={t("zoomImport.clickNote")}
+        />
+      </ol>
+      <ZoomGuideClip />
+    </div>
   );
 }
