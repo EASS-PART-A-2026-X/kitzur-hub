@@ -17,7 +17,7 @@ interface TemplateStatusBarProps {
   spec: ExamTemplateSpec;
   /** The draft differs from what is saved. */
   dirty: boolean;
-  /** Validation issues keeping the draft from being saved. */
+  /** The problems on screen; while there are any, the draft cannot be saved. */
   issues: readonly TemplateIssue[];
   /** A write is in flight. */
   busy: boolean;
@@ -52,7 +52,11 @@ export function TemplateStatusBar(props: TemplateStatusBarProps) {
       : t("exams.saveBlockedMany", { count: issues.length, first: firstIssue });
 
   return (
-    <section className="kh-template-status" aria-label={t("exams.template")}>
+    <section
+      className="kh-template-status"
+      data-unsaved={unsaved || undefined}
+      aria-label={t("exams.template")}
+    >
       <div className="kh-template-status-line">
         <span className={status === TEMPLATE_STATUS.CONFIRMED ? "kh-tag kh-tag-accent" : "kh-tag"}>
           {t(`exams.status.${status}`)}
@@ -108,7 +112,7 @@ export function TemplateStatusBar(props: TemplateStatusBarProps) {
         )}
         {saved && (
           <UnstyledButton
-            className="kh-text-action"
+            className="kh-text-action kh-template-later"
             disabled={!canExtract || busy}
             onClick={props.onReextract}
           >
@@ -116,7 +120,11 @@ export function TemplateStatusBar(props: TemplateStatusBarProps) {
           </UnstyledButton>
         )}
         {saved && (
-          <UnstyledButton className="kh-text-action" disabled={busy} onClick={props.onDelete}>
+          <UnstyledButton
+            className="kh-text-action kh-template-later"
+            disabled={busy}
+            onClick={props.onDelete}
+          >
             {t("exams.remove")}
           </UnstyledButton>
         )}

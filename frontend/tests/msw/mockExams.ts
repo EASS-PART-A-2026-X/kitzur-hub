@@ -4,6 +4,7 @@
 import { HttpResponse, http } from "msw";
 import type {
   GenerateMockExamJob,
+  GradingProblem,
   MockExamAttemptDetail,
   MockExamAttemptSummary,
   MockExamRubricBody,
@@ -98,6 +99,7 @@ export function serveMockExamHub(
 /** Calls captured by the attempt handlers. */
 export interface AttemptCalls {
   submits: MockExamSubmitBody[];
+  checks: MockExamSubmitBody[];
   rubrics: MockExamRubricBody[];
   savedParts: Array<{ examId: number; questionId: number; partId: string }>;
 }
@@ -108,14 +110,16 @@ export interface AttemptCalls {
  * @param current Starting attempt detail; replaced on submit or rubric tick.
  * @param onSubmit Optional custom submit handler (for example to return 422).
  * @param onRubric Optional custom rubric updater returning the updated attempt.
+ * @param onCheck The unreadable answers a check finds; none by default.
  * @returns Recorded calls.
  */
 export function serveMockExamAttempt(
   current: MockExamAttemptDetail,
   onSubmit?: (body: MockExamSubmitBody) => Response | Promise<Response>,
   onRubric?: (body: MockExamRubricBody, prev: MockExamAttemptDetail) => MockExamAttemptDetail,
+  onCheck: (body: MockExamSubmitBody) => GradingProblem[] = () => [],
 ): AttemptCalls {
-  const calls: AttemptCalls = { submits: [], rubrics: [], savedParts: [] };
+  const calls: AttemptCalls = { submits: [], checks: [], rubrics: [], savedParts: [] };
   let state = current;
   serveFrame();
   server.use(
@@ -136,6 +140,11 @@ export function serveMockExamAttempt(
       if (onSubmit) return onSubmit(body);
       state = submittedAttempt({ id: current.id, mock_exam_id: current.mock_exam_id });
       return HttpResponse.json(state);
+    }),
+    http.post(apiUrl(`/mock-exam-attempts/${current.id}/check`), async ({ request }) => {
+      const body = (await request.json()) as MockExamSubmitBody;
+      calls.checks.push(body);
+      return HttpResponse.json(onCheck(body));
     }),
     http.patch(apiUrl(`/mock-exam-attempts/${current.id}/rubric`), async ({ request }) => {
       const body = (await request.json()) as MockExamRubricBody;

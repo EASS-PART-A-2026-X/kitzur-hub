@@ -26,6 +26,12 @@ async function openStream(): Promise<FakeEventSource> {
   return FakeEventSource.instances[0];
 }
 
+/** Ask to delete an exam through its card's overflow menu. */
+async function deleteExam(title: string): Promise<void> {
+  await userEvent.click(await screen.findByRole("button", { name: `פעולות על ${title}` }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "מחיקה" }));
+}
+
 beforeEach(() => {
   FakeEventSource.instances = [];
   vi.stubGlobal("EventSource", FakeEventSource);
@@ -244,7 +250,7 @@ describe("Mock exam hub", () => {
 
     const first = screen.getByRole("article", { name: "מבחן לדוגמה #1" });
     expect(within(first).getByText("מבחן לדוגמה #1")).toHaveAttribute("dir", "rtl");
-    await userEvent.click(within(first).getByRole("button", { name: "מחיקת מבחן" }));
+    await deleteExam("מבחן לדוגמה #1");
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
     await waitFor(() => expect(calls.deletes).toEqual([50]));
@@ -267,7 +273,7 @@ describe("Mock exam hub", () => {
     const { router } = renderRoute("/courses/1/exams/50");
     await screen.findByRole("heading", { level: 1, name: "מבחן לדוגמה #1" });
     await router.navigate("/courses/1/exams");
-    await userEvent.click(await screen.findByRole("button", { name: "מחיקת מבחן" }));
+    await deleteExam("מבחן לדוגמה #1");
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "מחיקה" }));
     await waitFor(() => expect(screen.queryByRole("article")).toBeNull());

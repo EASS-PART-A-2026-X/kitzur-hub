@@ -137,7 +137,9 @@ describe("Exam cover page and focus mode", () => {
 
     const exitLink = screen.getByRole("link", { name: "יציאה למבחנים" });
     expect(exitLink).toHaveAttribute("href", "/courses/1/exams");
-    expect(screen.getByText("הניסיון והתשובות נשמרים, אפשר לחזור ולהמשיך")).toBeInTheDocument();
+    expect(
+      screen.getByText("התשובות נשמרות, אבל השעון ממשיך לרוץ גם אחרי היציאה"),
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "הגשת המבחן" }));
     const dialog = await screen.findByRole("dialog");
@@ -187,10 +189,12 @@ describe("Solved on paper and reachable stimuli", () => {
       "true",
     );
 
-    // Reload preserves paperDone in browser draft storage.
+    // Reload preserves paperDone in browser draft storage, and the open question.
     first.unmount();
     renderRoute(ATTEMPT_ROUTE);
-    await screen.findByRole("region", { name: "שאלה 2" });
+    await screen.findByRole("region", { name: "שאלה 3" });
+    expect(screen.getByRole("checkbox", { name: "פתרתי על דף" })).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "שאלה 2, נענתה" }));
     expect(screen.getByRole("checkbox", { name: "פתרתי על דף" })).toBeChecked();
 
     await userEvent.click(screen.getByRole("button", { name: "הגשת המבחן" }));

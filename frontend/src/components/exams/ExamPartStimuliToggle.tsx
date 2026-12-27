@@ -1,6 +1,6 @@
 /**
- * Collapsible stimulus viewer shown at an exam part on narrow screens so a graph or table
- * stays reachable without scrolling back to the top of the question.
+ * Collapsible stimulus viewer shown at an exam part, so a graph or table stays reachable
+ * without scrolling back to the top of the question.
  */
 import { UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
@@ -30,7 +30,8 @@ function toggleLabelKey(stimuli: readonly Stimulus[], opened: boolean) {
 }
 
 /**
- * Render a button that toggles an inline copy of the part's stimuli on narrow screens.
+ * Render a button that toggles an inline copy of the part's stimuli. Wide screens hide it where
+ * the data already stands beside the part (exam-runner.css, exam-parts.css).
  *
  * @param props The relevant stimuli for the part.
  * @returns The toggle and collapsible stimuli, or nothing when there are no stimuli.

@@ -66,6 +66,29 @@ describe("Exams page", () => {
     await waitFor(() => expect(screen.queryByLabelText("תקרת ניקוד")).toBeNull());
   });
 
+  it("asks before the side menu leaves the page with unsaved edits", async () => {
+    serveExams({ template: TEMPLATE, past_exam_count: 1 });
+    const { router } = renderRoute("/courses/1/exams");
+    await openEditor();
+    await retype(await screen.findByLabelText("תקרת ניקוד"), "55");
+    await userEvent.click(screen.getByRole("link", { name: "תרגול" }));
+    const dialog = await screen.findByRole("dialog", { name: he.forms.discard.title });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: he.forms.discard.keepEditing }),
+    );
+    expect(router.state.location.pathname).toBe("/courses/1/exams");
+    expect(screen.getByLabelText("תקרת ניקוד")).toHaveValue("55");
+
+    await userEvent.click(screen.getByRole("link", { name: "תרגול" }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: he.forms.discard.discard,
+      }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe("/courses/1/practice"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("asks before cancelling a new template with unsaved edits", async () => {
     serveExams({ template: null, past_exam_count: 0 });
     renderRoute("/courses/1/exams");
@@ -128,12 +151,10 @@ describe("Exams page", () => {
     const bar = await statusBar();
     expect(within(bar).getByText("תבנית חדשה, עוד לא נשמרה")).toBeInTheDocument();
     const save = within(bar).getByRole("button", { name: "שמירת השינויים" });
-    expect(save).toBeDisabled();
-    expect(screen.getByText("לשאלה חסר נושא.")).toBeInTheDocument();
+    expect(save).toBeEnabled();
 
     await userEvent.type(screen.getByLabelText("נושא"), "תכנון דינמי");
     await userEvent.type(screen.getByLabelText("מה הסעיף בודק"), "חישוב טבלת תרמיל");
-    await retype(screen.getByLabelText("תקרת ניקוד"), "10");
     expect(screen.getByTestId("template-total")).toHaveTextContent("10");
     await waitFor(() => expect(save).toBeEnabled());
     await userEvent.click(save);
@@ -224,6 +245,7 @@ describe("Exams page", () => {
 
     // Making Q2 invalid keeps Q2 open even when opening Q1.
     await userEvent.clear(within(q2).getByLabelText("נושא"));
+    await userEvent.tab();
     expect(within(q2).getByRole("button", { name: /^שאלה 2/ })).toBeDisabled();
     await userEvent.click(within(q1).getByRole("button", { name: /^שאלה 1/ }));
     expect(within(q1).getByLabelText("נושא")).toBeInTheDocument();
@@ -298,7 +320,6 @@ describe("Exams page", () => {
     await userEvent.click(await screen.findByRole("button", { name: "בניית תבנית ידנית" }));
     await userEvent.type(screen.getByLabelText("נושא"), "תכנון דינמי");
     await userEvent.type(screen.getByLabelText("מה הסעיף בודק"), "חישוב טבלת תרמיל");
-    await retype(screen.getByLabelText("תקרת ניקוד"), "10");
     await userEvent.click(screen.getByRole("button", { name: "שמירת השינויים" }));
     await waitFor(() => expect(calls.puts).toHaveLength(1));
 

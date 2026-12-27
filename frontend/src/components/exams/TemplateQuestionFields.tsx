@@ -13,18 +13,23 @@ interface TemplateQuestionFieldsProps {
   question: TemplateQuestion;
   /** Questions before this one, which it may share a stimulus with. */
   earlier: readonly TemplateQuestion[];
+  /** Mark the topic as missing. */
+  markTopic: boolean;
+  onLeaveTopic: () => void;
   onChange: (question: TemplateQuestion) => void;
 }
 
 /**
  * Edit one template question's topic, counting rule, k value and shared stimulus reference.
  *
- * @param props The question, earlier questions and change handler.
+ * @param props The question, earlier questions, topic mark and handlers.
  * @returns The fields grid.
  */
 export function TemplateQuestionFields({
   question,
   earlier,
+  markTopic,
+  onLeaveTopic,
   onChange,
 }: TemplateQuestionFieldsProps) {
   const { t } = useTranslation();
@@ -37,6 +42,8 @@ export function TemplateQuestionFields({
         dir="auto"
         maxLength={TOPIC_MAX}
         value={question.topic}
+        error={markTopic}
+        onBlur={onLeaveTopic}
         onChange={(event) => onChange({ ...question, topic: event.currentTarget.value })}
       />
       <div>

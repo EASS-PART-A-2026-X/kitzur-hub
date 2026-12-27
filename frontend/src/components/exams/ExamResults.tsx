@@ -6,13 +6,14 @@ import { Stack, Title } from "@mantine/core";
 import { type Ref, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import type { MockExamAttemptDetail, MockExamQuestion } from "../../api/types";
+import type { MockExamAttemptDetail } from "../../api/types";
 import { ROUTES } from "../../config/constants";
 import { clearExamDraft } from "../../lib/examDraft";
 import { questionNeedsGrading } from "../../lib/examOpenPoints";
 import { dirOf } from "../../lib/text";
 import { ExamQuestionResult } from "./ExamQuestionResult";
 import { ExamScoreHero } from "./ExamScoreHero";
+import { ExamSkipUnsolved } from "./ExamSkipUnsolved";
 import { ExamStudyNext } from "./ExamStudyNext";
 import { ExamTopicBreakdown } from "./ExamTopicBreakdown";
 
@@ -21,6 +22,22 @@ interface ExamResultsProps {
   courseId: number;
   /** The title, focused when the exam was just submitted. */
   titleRef?: Ref<HTMLHeadingElement>;
+}
+
+/**
+ * The questions whose points self-grading can still change.
+ *
+ * @param attempt The submitted attempt.
+ * @returns Their ids.
+ */
+function waitingQuestions(attempt: MockExamAttemptDetail): Set<number> {
+  const waiting = attempt.exam.questions.filter((question) =>
+    questionNeedsGrading(
+      question,
+      attempt.question_results.find((item) => item.question_id === question.id),
+    ),
+  );
+  return new Set(waiting.map((question) => question.id));
 }
 
 /**
@@ -33,15 +50,8 @@ interface ExamResultsProps {
 export function ExamResults({ attempt, courseId, titleRef }: ExamResultsProps) {
   const { t } = useTranslation();
   const { exam } = attempt;
-  /** Whether self-grading can still change a question's points. */
-  const needsGrading = (question: MockExamQuestion) =>
-    questionNeedsGrading(
-      question,
-      attempt.question_results.find((item) => item.question_id === question.id),
-    );
-  const [openIds, setOpenIds] = useState<Set<number>>(
-    () => new Set(exam.questions.filter(needsGrading).map((question) => question.id)),
-  );
+  const waiting = waitingQuestions(attempt);
+  const [openIds, setOpenIds] = useState(waiting);
 
   // Drop any leftover draft from another tab once the submitted attempt renders.
   useEffect(() => clearExamDraft(attempt.id), [attempt.id]);
@@ -73,6 +83,11 @@ export function ExamResults({ attempt, courseId, titleRef }: ExamResultsProps) {
         {exam.title}
       </Title>
       <ExamScoreHero attempt={attempt} />
+      <ExamSkipUnsolved
+        attempt={attempt}
+        courseId={courseId}
+        onDone={(graded) => setOpenIds(waitingQuestions(graded))}
+      />
       <ExamStudyNext attempt={attempt} courseId={courseId} />
       <ExamTopicBreakdown attempt={attempt} />
       {exam.questions.map((question) => (
@@ -82,7 +97,7 @@ export function ExamResults({ attempt, courseId, titleRef }: ExamResultsProps) {
           question={question}
           courseId={courseId}
           expanded={openIds.has(question.id)}
-          needsGrading={needsGrading(question)}
+          needsGrading={waiting.has(question.id)}
           onToggle={() => toggleQuestion(question.id)}
           onFinishGrading={() => collapseQuestion(question.id)}
         />

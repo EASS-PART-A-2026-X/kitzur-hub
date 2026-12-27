@@ -4,16 +4,19 @@
  */
 import { Button, Group, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { gradingProblemOf } from "../../api/errors";
 import type { MockExamAttemptDetail } from "../../api/types";
+import { useExamAnswerCheck } from "../../hooks/useExamAnswerCheck";
 import { useExamClock } from "../../hooks/useExamClock";
 import { useExamDraft } from "../../hooks/useExamDraft";
+import { useExamPlace } from "../../hooks/useExamPlace";
+import { useFirstInvalidFocus } from "../../hooks/useFirstInvalidFocus";
 import { useSubmitMockExam } from "../../hooks/useMockExamAttempt";
 import { useNotify } from "../../hooks/useNotify";
 import { useTopOnChange } from "../../hooks/useTopOnChange";
 import type { ExamPartDraft } from "../../lib/examDraft";
+import { questionNumbers, questionsWithProblems } from "../../lib/examProblems";
 import { collectExamAnswers, isComplete, questionProgress } from "../../lib/mockExam";
 import { ExamQuestionView } from "./ExamQuestionView";
 import { ExamRunnerHeader } from "./ExamRunnerHeader";
@@ -37,49 +40,69 @@ export function ExamRunner({ attempt, courseId }: ExamRunnerProps) {
   const notify = useNotify();
   const { exam } = attempt;
   const { drafts, saved, latest, update } = useExamDraft(attempt.id, attempt.started_at);
-  const [active, setActive] = useState(0);
+  const answers = useExamAnswerCheck(attempt.id, latest);
+  const [active, setActive] = useExamPlace(attempt);
   const questionRef = useTopOnChange<HTMLElement>(active);
+  const focusFirstInvalid = useFirstInvalidFocus(questionRef);
   const [confirming, confirm] = useDisclosure(false);
   const submit = useSubmitMockExam(attempt.id, attempt.mock_exam_id, courseId);
   const left = useExamClock(attempt.started_at, exam.duration_minutes);
-  const problem = gradingProblemOf(submit.error);
+  const unreadable = questionsWithProblems(exam.questions, answers.problems);
+  const refused = gradingProblemOf(submit.error) !== null && unreadable.length > 0;
   const progress = exam.questions.map((question) =>
     questionProgress(question, drafts[question.id]),
   );
   const question = exam.questions[active];
 
   /**
-   * Merge a change into one part's draft, persist it and clear any stale grading error.
+   * Merge a change into one part's draft, persist it and drop the part's mark.
    *
    * @param partId The leaf part of the question on screen.
    * @param change The fields that changed.
    */
   const updateDraft = (partId: string, change: Partial<ExamPartDraft>) => {
     if (submit.isPending || !question) return;
-    if (submit.error) submit.reset();
+    answers.forget(question.id, partId);
     update(question.id, partId, change);
   };
 
-  /** Send the answers; a grading error closes the dialog and opens its question. */
+  /** Send the answers; a refusal marks every unreadable one and brings up the first. */
   const send = () =>
     submit.mutate(collectExamAnswers(exam.questions, latest()), {
-      onError: (error) => {
+      onError: async (error) => {
+        const problem = gradingProblemOf(error);
+        const marked = problem ? await answers.reject(exam.questions, problem) : [];
+        const [first] = questionsWithProblems(exam.questions, marked);
         confirm.close();
-        const owner = gradingProblemOf(error)?.question_id;
-        const index = exam.questions.findIndex((q) => q.id === owner);
-        if (index >= 0) setActive(index);
-        else notify.error(error);
+        if (!first) {
+          notify.error(error);
+          return;
+        }
+        setActive(exam.questions.indexOf(first));
+        focusFirstInvalid();
       },
     });
 
   return (
-    <div className="kh-runner">
+    <div className="kh-runner" data-rejected={refused || undefined}>
       <ExamRunnerHeader
         courseId={courseId}
         exam={exam}
         secondsLeft={left}
         active={active}
         complete={progress.map((item) => item.required > 0 && isComplete(item))}
+        flagged={exam.questions.map((item) => unreadable.includes(item))}
+        rejection={
+          refused
+            ? t("exams.mock.runner.rejected", {
+                count: answers.problems.length,
+                where: t("exams.mock.runner.rejectedIn", {
+                  count: unreadable.length,
+                  list: questionNumbers(unreadable),
+                }),
+              })
+            : null
+        }
         answersKept={saved}
         onJump={setActive}
         onSubmit={confirm.open}
@@ -101,8 +124,9 @@ export function ExamRunner({ attempt, courseId }: ExamRunnerProps) {
           ref={questionRef}
           question={question}
           drafts={drafts[question.id] ?? {}}
-          problem={problem?.question_id === question.id ? problem : null}
+          problems={answers.problems.filter((item) => item.question_id === question.id)}
           onDraft={updateDraft}
+          onAnswerBlur={() => void answers.check([question])}
         />
       )}
       <Group justify="space-between">
@@ -121,7 +145,7 @@ export function ExamRunner({ attempt, courseId }: ExamRunnerProps) {
         opened={confirming}
         questions={exam.questions}
         progress={progress}
-        sending={submit.isPending}
+        sending={submit.isPending || (submit.isError && answers.checking)}
         onConfirm={send}
         onClose={confirm.close}
       />

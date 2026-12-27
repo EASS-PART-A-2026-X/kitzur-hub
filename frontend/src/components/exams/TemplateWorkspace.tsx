@@ -3,7 +3,7 @@
  */
 import { Stack } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ExamTemplatePublic, ExamTemplateSpec } from "../../api/types";
 import { TEMPLATE_STATUS } from "../../config/exams";
@@ -12,9 +12,11 @@ import {
   useDeleteExamTemplate,
   useSaveExamTemplate,
 } from "../../hooks/useExamTemplate";
+import { useFirstInvalidFocus } from "../../hooks/useFirstInvalidFocus";
 import { useNotify } from "../../hooks/useNotify";
+import { useTemplateIssues } from "../../hooks/useTemplateIssues";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
-import { validateTemplate } from "../../lib/templateValidation";
+import { withFollowingCap } from "../../lib/templatePoints";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { DiscardChangesDialog } from "../DiscardChangesDialog";
 import { TemplateEditor } from "./TemplateEditor";
@@ -55,14 +57,16 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
   const save = useSaveExamTemplate(courseId);
   const confirm = useConfirmExamTemplate(courseId);
   const destroy = useDeleteExamTemplate(courseId);
-  const issues = useMemo(() => validateTemplate(draft), [draft]);
+  const issues = useTemplateIssues(draft);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const focusFirstInvalid = useFirstInvalidFocus(editorRef);
   const initialJson = useMemo(() => JSON.stringify(initial), [initial]);
   const dirty = JSON.stringify(draft) !== initialJson;
   useEffect(() => {
     onDirtyChange(dirty);
     return () => onDirtyChange(false);
   }, [dirty, onDirtyChange]);
-  const leaving = useUnsavedChanges(dirty, props.onLeaveNew, template === null);
+  const leaving = useUnsavedChanges(dirty, props.onLeaveNew, true);
   const status =
     template === null
       ? TEMPLATE_STATUS.UNSAVED
@@ -70,27 +74,35 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
         ? TEMPLATE_STATUS.CONFIRMED
         : TEMPLATE_STATUS.DRAFT;
 
+  /** Save a complete draft; otherwise show what is missing and go to the first missing field. */
+  const saveDraft = (andConfirm: boolean) => {
+    if (!issues.valid) {
+      issues.reveal();
+      focusFirstInvalid();
+      return;
+    }
+    save.mutate(
+      { spec: draft, confirm: andConfirm },
+      {
+        onSuccess: () => {
+          notify.success(t(andConfirm ? "exams.confirmed" : "exams.saved"));
+          props.onLeaveNew();
+        },
+        onError: notify.error,
+      },
+    );
+  };
+
   return (
     <Stack gap="lg">
       <TemplateStatusBar
         status={status}
         spec={draft}
         dirty={dirty}
-        issues={issues}
+        issues={issues.shown}
         busy={save.isPending || confirm.isPending || destroy.isPending}
         canExtract={props.pastExamCount > 0 && !props.extracting}
-        onSave={(andConfirm) =>
-          save.mutate(
-            { spec: draft, confirm: andConfirm },
-            {
-              onSuccess: () => {
-                notify.success(t(andConfirm ? "exams.confirmed" : "exams.saved"));
-                props.onLeaveNew();
-              },
-              onError: notify.error,
-            },
-          )
-        }
+        onSave={saveDraft}
         onConfirm={() =>
           confirm.mutate(undefined, {
             onSuccess: () => notify.success(t("exams.confirmed")),
@@ -108,7 +120,18 @@ export function TemplateWorkspace(props: TemplateWorkspaceProps) {
         onReextract={reextract.open}
         onDelete={remove.open}
       />
-      <TemplateEditor key={resets} spec={draft} issues={issues} onChange={setDraft} />
+      <div ref={editorRef}>
+        <TemplateEditor
+          key={resets}
+          spec={draft}
+          issues={issues.shown}
+          firstOpen={template === null}
+          onChange={
+            template === null ? (next) => setDraft(withFollowingCap(draft, next)) : setDraft
+          }
+          onLeaveField={issues.leave}
+        />
+      </div>
       <ConfirmDialog
         opened={reextracting}
         title={t("exams.reextractTitle")}

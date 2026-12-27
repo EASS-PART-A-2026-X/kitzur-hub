@@ -9,8 +9,10 @@ import type { ExamTemplateSpec, TemplateQuestion } from "../../api/types";
 import {
   TEMPLATE_DURATION_MAX,
   TEMPLATE_DURATION_MIN,
+  TEMPLATE_ISSUE,
   TEMPLATE_QUESTIONS_MAX,
 } from "../../config/exams";
+import type { LeaveTemplateField } from "../../hooks/useTemplateIssues";
 import { formatPoints } from "../../lib/format";
 import {
   inputValue,
@@ -28,20 +30,24 @@ import { TemplateRulesEditor } from "./TemplateRulesEditor";
 interface TemplateEditorProps {
   spec: ExamTemplateSpec;
   issues: readonly TemplateIssue[];
+  /** Start with the first question open, for a template with nothing filled in yet. */
+  firstOpen: boolean;
   onChange: (spec: ExamTemplateSpec) => void;
+  onLeaveField: LeaveTemplateField;
 }
 
 /**
  * Edit the template as a form. Questions collapse to one-line summaries with one open at a
  * time, while questions with validation issues stay open so no error is hidden.
  *
- * @param props The draft, its issues and its change handler.
+ * @param props The draft, its issues and its handlers.
  * @returns The editor.
  */
-export function TemplateEditor({ spec, issues, onChange }: TemplateEditorProps) {
+export function TemplateEditor(props: TemplateEditorProps) {
+  const { spec, issues, onChange, onLeaveField } = props;
   const { t } = useTranslation();
   const { questions } = spec;
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(props.firstOpen ? questions[0].id : null);
 
   /** Set the questions, dropping shared-stimulus links a move or removal broke. */
   const setQuestions = (next: TemplateQuestion[]) =>
@@ -78,6 +84,8 @@ export function TemplateEditor({ spec, issues, onChange }: TemplateEditorProps) 
       <TemplateIssueList issues={issues.filter((issue) => issue.questionId === undefined)} />
       <TemplateRulesEditor
         rules={spec.rules ?? []}
+        markEmpty={issues.some((issue) => issue.code === TEMPLATE_ISSUE.RULE_EMPTY)}
+        onLeaveRule={() => onLeaveField(TEMPLATE_ISSUE.RULE_EMPTY)}
         onChange={(rules) => onChange({ ...spec, rules })}
       />
       <h2 className="kh-eyebrow">{t("exams.editor.questions")}</h2>
@@ -104,6 +112,7 @@ export function TemplateEditor({ spec, issues, onChange }: TemplateEditorProps) 
               setOpenId(question.id);
               setQuestions(questions.map((q, i) => (i === index ? next : q)));
             }}
+            onLeaveField={(code, partId) => onLeaveField(code, question.id, partId)}
             onMove={(offset) => setQuestions(moveItem(questions, index, index + offset))}
             onRemove={
               questions.length > 1

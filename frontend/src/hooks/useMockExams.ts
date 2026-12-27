@@ -48,7 +48,7 @@ export function useMockExams(courseId: number) {
  * One exam's attempts, newest first.
  *
  * @param examId Mock exam id.
- * @param enabled Fetch only when the exam has submitted attempts.
+ * @param enabled Fetch only when the exam has attempts.
  * @returns The query for the attempts.
  */
 export function useMockExamAttempts(examId: number, enabled: boolean) {
@@ -57,7 +57,9 @@ export function useMockExamAttempts(examId: number, enabled: boolean) {
     enabled,
     queryFn: (): Promise<MockExamAttemptSummary[]> =>
       request(HTTP_METHOD.GET, () =>
-        api.GET("/mock-exams/{exam_id}/attempts", { params: { path: { exam_id: examId } } }),
+        noteServerTime(
+          api.GET("/mock-exams/{exam_id}/attempts", { params: { path: { exam_id: examId } } }),
+        ),
       ),
   });
 }

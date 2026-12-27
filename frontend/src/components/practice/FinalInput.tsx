@@ -19,6 +19,8 @@ interface FinalInputProps {
   error: string | null;
   disabled: boolean;
   onChange: (value: string) => void;
+  /** Called when the student leaves the field. */
+  onBlur?: () => void;
 }
 
 /**
@@ -39,7 +41,15 @@ function finalAnswerDir(format: FinalFormat, text: string): "ltr" | "rtl" {
  * @param props The format, the typed value, the result, the error and the change handler.
  * @returns The input or graded summary block.
  */
-export function FinalInput({ format, value, result, error, disabled, onChange }: FinalInputProps) {
+export function FinalInput({
+  format,
+  value,
+  result,
+  error,
+  disabled,
+  onChange,
+  onBlur,
+}: FinalInputProps) {
   const { t } = useTranslation();
 
   if (result) {
@@ -87,6 +97,7 @@ export function FinalInput({ format, value, result, error, disabled, onChange }:
       description={t(`practice.finalHint.${format}`)}
       value={value}
       onChange={(event) => onChange(event.currentTarget.value)}
+      onBlur={onBlur}
       disabled={disabled}
       dir="auto"
       data-practice-answer={ARIA_ATTR.TRUE}

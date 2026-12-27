@@ -1,7 +1,7 @@
 /**
  * One generated mock exam in the course's list: its facts, attempt history and actions.
  */
-import { Button, Group, Text, UnstyledButton } from "@mantine/core";
+import { Button, Group, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { EXAM_ATTEMPT_STATUS } from "../../api/generated";
@@ -12,6 +12,8 @@ import { useMockExamAttempts } from "../../hooks/useMockExams";
 import { formatInstantDate } from "../../lib/dates";
 import { formatPoints } from "../../lib/format";
 import { dirOf } from "../../lib/text";
+import { RowActionsMenu } from "../RowActionsMenu";
+import { ExamTimeLeft } from "./ExamTimeLeft";
 
 interface MockExamCardProps {
   exam: MockExamSummary;
@@ -21,14 +23,20 @@ interface MockExamCardProps {
 /**
  * Title, date, duration, question count and cap, a partial-exam badge, the best final score, a
  * note while the last attempt still waits for self-grading, and
- * "start" (opens the cover page), "resume" (opens the active attempt directly) or "latest result".
+ * "start" (opens the cover page), "resume" (opens the active attempt, with the time it has left)
+ * or "latest result". Delete sits in the overflow menu, away from the main action.
  *
  * @param props The exam and its delete handler.
  * @returns The card.
  */
 export function MockExamCard({ exam, onDelete }: MockExamCardProps) {
   const { t } = useTranslation();
-  const attempts = useMockExamAttempts(exam.id, exam.best_capped_points !== null);
+  const resume = exam.active_attempt_id;
+  const attempts = useMockExamAttempts(
+    exam.id,
+    exam.best_capped_points !== null || resume !== null,
+  );
+  const running = attempts.data?.find((attempt) => attempt.id === resume);
   const submitted =
     attempts.data?.filter((attempt) => attempt.status === EXAM_ATTEMPT_STATUS.SUBMITTED) ?? [];
   const latestSubmitted = submitted[0];
@@ -36,7 +44,6 @@ export function MockExamCard({ exam, onDelete }: MockExamCardProps) {
   const finalScores = submitted.flatMap((attempt) =>
     attempt.fully_graded && attempt.capped_points !== null ? [attempt.capped_points] : [],
   );
-  const resume = exam.active_attempt_id;
   return (
     <article className="kh-mock-card" aria-label={exam.title}>
       <div className="kh-mock-card-head">
@@ -46,6 +53,11 @@ export function MockExamCard({ exam, onDelete }: MockExamCardProps) {
         {exam.warning_count > 0 && (
           <span className="kh-tag">{t("exams.mock.partial", { count: exam.warning_count })}</span>
         )}
+        <RowActionsMenu
+          label={t("exams.mock.actions", { title: exam.title })}
+          className="kh-mock-card-menu"
+          onDelete={onDelete}
+        />
       </div>
       <p className="kh-facts kh-muted">
         <span>
@@ -88,6 +100,9 @@ export function MockExamCard({ exam, onDelete }: MockExamCardProps) {
             {t("exams.mock.start")}
           </Button>
         )}
+        {running && (
+          <ExamTimeLeft startedAt={running.started_at} durationMinutes={exam.duration_minutes} />
+        )}
         {latestSubmitted && (
           <Link
             className="kh-text-action"
@@ -96,9 +111,6 @@ export function MockExamCard({ exam, onDelete }: MockExamCardProps) {
             {t("exams.mock.lastResult")}
           </Link>
         )}
-        <UnstyledButton className="kh-text-action" onClick={onDelete}>
-          {t("exams.mock.remove")}
-        </UnstyledButton>
       </Group>
     </article>
   );

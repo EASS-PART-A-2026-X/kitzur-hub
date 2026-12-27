@@ -8,6 +8,9 @@ import { TEMPLATE_RULE_MAX, TEMPLATE_RULES_MAX } from "../../config/exams";
 
 interface TemplateRulesEditorProps {
   rules: readonly string[];
+  /** Mark the rules that are still empty. */
+  markEmpty: boolean;
+  onLeaveRule: () => void;
   onChange: (rules: string[]) => void;
 }
 
@@ -17,10 +20,11 @@ interface TemplateRulesEditorProps {
  * Developer note: rules are plain strings without ids, so each row gets a local key that
  * follows it through removals; only this list changes the rules while it is mounted.
  *
- * @param props The rules and their change handler.
+ * @param props The rules, whether to mark empty ones, and the handlers.
  * @returns The rules list.
  */
-export function TemplateRulesEditor({ rules, onChange }: TemplateRulesEditorProps) {
+export function TemplateRulesEditor(props: TemplateRulesEditorProps) {
+  const { rules, onChange } = props;
   const { t } = useTranslation();
   const [keys, setKeys] = useState(() => rules.map((_, at) => at));
   const nextKey = useRef(rules.length);
@@ -50,6 +54,8 @@ export function TemplateRulesEditor({ rules, onChange }: TemplateRulesEditorProp
               className="kh-grow"
               maxLength={TEMPLATE_RULE_MAX}
               value={rule}
+              error={props.markEmpty && !rule.trim()}
+              onBlur={props.onLeaveRule}
               onChange={(event) =>
                 onChange(rules.map((r, i) => (i === index ? event.currentTarget.value : r)))
               }

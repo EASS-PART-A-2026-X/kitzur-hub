@@ -1,0 +1,61 @@
+/// <reference lib="dom" />
+/**
+ * Visible states of the exams section in a real browser: refused answers, each part beside its own
+ * data, and the pinned template save bar.
+ */
+import { expect, type Page, test } from "@playwright/test";
+import { openDemoSection } from "./demo";
+
+const ANSWER = "התשובה שלכם";
+
+/**
+ * Start an attempt on the demo course's exam.
+ *
+ * @param page Playwright page.
+ */
+async function startExam(page: Page) {
+  await openDemoSection(page, "הכנה למבחן");
+  const card = page.getByRole("article").last();
+  await card.getByRole("link", { name: /^(התחלת מבחן|המשך המבחן)$/ }).click();
+  const start = page.getByRole("button", { name: "התחלת המבחן והפעלת השעון" });
+  const timer = page.getByRole("timer", { name: "זמן שנותר" });
+  await expect(start.or(timer)).toBeVisible();
+  if (await start.isVisible()) await start.click();
+  await expect(timer).toBeVisible();
+}
+
+test("a refused submit brings every unreadable answer into view", async ({ page }) => {
+  await startExam(page);
+  await page.getByRole("button", { name: /^שאלה 1/ }).click();
+  const answers = page.getByRole("textbox", { name: ANSWER });
+  await answers.nth(0).fill("abc");
+  await answers.nth(1).fill("x-y--");
+  await page.getByRole("button", { name: /^שאלה 4/ }).click();
+  await page.getByRole("button", { name: "הגשת המבחן" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "הגשה" }).click();
+
+  await expect(page.getByRole("alert")).toBeInViewport();
+  await expect(answers.nth(0)).toBeFocused();
+  await expect(answers.nth(0)).toBeInViewport();
+  await expect(page.locator('[aria-invalid="true"]')).toHaveCount(2);
+});
+
+test("an exam part stands beside its own data", async ({ page }) => {
+  await startExam(page);
+  await page.getByRole("button", { name: /^שאלה 4/ }).click();
+  const row = page.locator(".kh-exam-part-row").last();
+  const data = await row.locator(".kh-exam-part-data").boundingBox();
+  const part = await row.locator(".kh-exam-part-wrap").boundingBox();
+  if (!data || !part) throw new Error("The part or its data is not on screen.");
+  expect(Math.abs(data.y - part.y)).toBeLessThanOrEqual(1);
+  expect(data.x).toBeGreaterThanOrEqual(part.x + part.width);
+});
+
+test("the template save bar stays on screen while there are changes", async ({ page }) => {
+  await openDemoSection(page, "הכנה למבחן");
+  await page.getByRole("button", { name: "עריכת התבנית" }).click();
+  await page.getByLabel("הנחיה 1", { exact: true }).fill("הנחיה חדשה");
+  await page.getByRole("button", { name: /^שאלה 4/ }).click();
+  await page.getByRole("button", { name: "הוספת שאלה" }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "שמירת השינויים" })).toBeInViewport();
+});

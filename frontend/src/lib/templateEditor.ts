@@ -14,10 +14,10 @@ import {
   PART_LABEL_MAX,
   SHORT_ID_MAX,
   SOLVER_FINAL_FORMAT,
-  TEMPLATE_DEFAULT_CAP,
   TEMPLATE_DEFAULT_DURATION,
   TEMPLATE_DEFAULT_PART_POINTS,
 } from "../config/exams";
+import { templateTotalPoints } from "./templatePoints";
 
 /** Id prefixes of new questions and parts: `q1`, `p1`, and `p1a` style sub-parts. */
 const QUESTION_ID_PREFIX = "q";
@@ -99,17 +99,19 @@ export function newQuestion(questions: readonly TemplateQuestion[]): TemplateQue
 }
 
 /**
- * A starter template for manual creation: a typical exam length and cap, one question.
+ * A starter template for manual creation: a typical exam length and one question, whose
+ * points are the cap.
  *
  * @returns The template.
  */
 export function newTemplate(): ExamTemplateSpec {
-  return {
+  const spec = {
     duration_minutes: TEMPLATE_DEFAULT_DURATION,
-    cap_points: TEMPLATE_DEFAULT_CAP,
+    cap_points: 0,
     rules: [],
     questions: [newQuestion([])],
   };
+  return { ...spec, cap_points: templateTotalPoints(spec) };
 }
 
 /**

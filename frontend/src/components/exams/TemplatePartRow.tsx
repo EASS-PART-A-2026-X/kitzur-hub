@@ -9,12 +9,14 @@ import {
   MAX_SUB_PARTS,
   PART_LABEL_MAX,
   PART_POINTS_MAX,
+  TEMPLATE_ISSUE,
   TEMPLATE_PATTERN_MAX,
 } from "../../config/exams";
 import { formatPoints } from "../../lib/format";
 import { isStimulusKind } from "../../lib/guards";
 import { addSubPart, inputValue, removeSubPart, toNumber } from "../../lib/templateEditor";
 import { subPartSum } from "../../lib/templatePoints";
+import type { TemplateIssue } from "../../lib/templateValidation";
 import { TemplateAnswerFields } from "./TemplateAnswerFields";
 
 interface TemplatePartRowProps {
@@ -23,6 +25,10 @@ interface TemplatePartRowProps {
   taken: readonly string[];
   /** True for a sub-part, which cannot have sub-parts of its own. */
   nested?: boolean;
+  /** The question's problems on screen. */
+  issues: readonly TemplateIssue[];
+  /** Called when the student leaves the description of this part or of a sub-part. */
+  onLeavePattern: (partId: string) => void;
   onChange: (part: TemplatePart) => void;
   onRemove: (() => void) | null;
 }
@@ -38,6 +44,8 @@ export function TemplatePartRow({
   part,
   taken,
   nested = false,
+  issues,
+  onLeavePattern,
   onChange,
   onRemove,
 }: TemplatePartRowProps) {
@@ -87,6 +95,10 @@ export function TemplatePartRow({
         dir="auto"
         maxLength={TEMPLATE_PATTERN_MAX}
         value={part.pattern}
+        error={issues.some(
+          (issue) => issue.partId === part.id && issue.code === TEMPLATE_ISSUE.PATTERN_REQUIRED,
+        )}
+        onBlur={() => onLeavePattern(part.id)}
         onChange={(event) => onChange({ ...part, pattern: event.currentTarget.value })}
       />
       {sum !== null && (
@@ -100,6 +112,8 @@ export function TemplatePartRow({
           part={sub}
           taken={taken}
           nested
+          issues={issues}
+          onLeavePattern={onLeavePattern}
           onChange={(next) => setSub(index, next)}
           onRemove={() => onChange(removeSubPart(part, index))}
         />

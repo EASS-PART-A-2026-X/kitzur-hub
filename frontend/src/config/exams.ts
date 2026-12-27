@@ -28,9 +28,8 @@ export const PART_POINTS_MAX = 100;
 export const POINTS_TOLERANCE = 1e-6;
 /** "Choose k of n" needs k < n with k >= 1, so at least two parts. */
 export const CHOOSE_K_MIN_PARTS = 2;
-/** A new template starts as a typical 2-hour exam worth 100 points. */
+/** A new template starts as a typical 2-hour exam. */
 export const TEMPLATE_DEFAULT_DURATION = 120;
-export const TEMPLATE_DEFAULT_CAP = 100;
 /** A new part starts at a typical sub-question's weight. */
 export const TEMPLATE_DEFAULT_PART_POINTS = 10;
 
@@ -79,6 +78,13 @@ export const TEMPLATE_ISSUE = {
 
 /** One template issue code. */
 export type TemplateIssueCode = (typeof TEMPLATE_ISSUE)[keyof typeof TEMPLATE_ISSUE];
+
+/** Problems of a field nobody filled yet, which wait until it is left or a save is tried. */
+export const TEMPLATE_EMPTY_ISSUES: ReadonlySet<TemplateIssueCode> = new Set([
+  TEMPLATE_ISSUE.RULE_EMPTY,
+  TEMPLATE_ISSUE.TOPIC_REQUIRED,
+  TEMPLATE_ISSUE.PATTERN_REQUIRED,
+]);
 
 /** Under this many minutes left, the exam timer turns to its warning colour. */
 export const EXAM_TIME_WARNING_MINUTES = 15;
