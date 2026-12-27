@@ -10,6 +10,7 @@ import type { Course } from "../../api/types";
 import { ICON_SIZE, ROUTES } from "../../config/constants";
 import { COURSE_MENU_POSITION, RAIL_MENU_WIDTH } from "../../config/shell";
 import { dirOf } from "../../lib/text";
+import { CourseDot } from "../CourseDot";
 
 interface CourseSwitcherProps {
   /** The open course; none in the Control Center. */
@@ -43,6 +44,7 @@ export function CourseSwitcher({ course, courses, rail = false, onCreate }: Cour
           <VisuallyHidden>
             {t("nav.switchCourse")}: {rail && course?.name}
           </VisuallyHidden>
+          {course && <CourseDot courseId={course.id} />}
           {course ? (
             <span className="kh-switcher-text">
               <span className="kh-truncate kh-strong" dir={dirOf(course.name)}>
@@ -64,6 +66,7 @@ export function CourseSwitcher({ course, courses, rail = false, onCreate }: Cour
             key={other.id}
             component={Link}
             to={ROUTES.course(other.id)}
+            leftSection={<CourseDot courseId={other.id} />}
             classNames={{ itemLabel: "kh-shrink" }}
           >
             <span className="kh-truncate" dir={dirOf(other.name)}>

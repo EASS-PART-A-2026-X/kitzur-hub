@@ -8,7 +8,9 @@ import { CALENDAR_ITEM_KIND } from "../api/generated";
 import type { CalendarItem } from "../api/types";
 import { ICON_SIZE, ROUTES } from "../config/constants";
 import { deadlineTime, isOverdue } from "../lib/calendar";
+import { courseTone } from "../lib/courseColor";
 import { dirOf } from "../lib/text";
+import { CourseDot } from "./CourseDot";
 
 interface CalendarAgendaItemProps {
   /** The item. */
@@ -33,6 +35,7 @@ export function CalendarAgendaItem({ item, today, showCourse }: CalendarAgendaIt
     <Link
       to={to}
       className="kh-cal-item"
+      data-course-tone={courseTone(item.course_id)}
       data-kind={item.kind}
       data-overdue={isOverdue(item, today) || undefined}
     >
@@ -47,7 +50,7 @@ export function CalendarAgendaItem({ item, today, showCourse }: CalendarAgendaIt
           )
         )}
       </span>
-      <span className="kh-cal-item-dot" aria-hidden />
+      <CourseDot courseId={item.course_id} />
       <span className="kh-cal-item-body">
         <span className="kh-cal-item-title" dir={dirOf(item.title)}>
           {exam ? t("tasks.kinds.exam") : item.title}
@@ -59,7 +62,7 @@ export function CalendarAgendaItem({ item, today, showCourse }: CalendarAgendaIt
         </span>
       </span>
       {showCourse && (
-        <span className="kh-cal-course" dir={dirOf(item.course_code)}>
+        <span className="kh-course-pill" dir={dirOf(item.course_code)}>
           {item.course_code}
         </span>
       )}

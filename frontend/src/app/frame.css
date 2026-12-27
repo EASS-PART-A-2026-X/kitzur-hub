@@ -83,6 +83,7 @@
 
 .kh-switcher-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-inline-size: 0;
 }

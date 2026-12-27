@@ -24,6 +24,8 @@ export interface HomeMission {
   courseId: number;
   /** Full course name for context. */
   courseName: string;
+  /** Course code, the short tag its course card shows too. */
+  courseCode: string;
   /** Task title or exam label. */
   title: string;
   /** The deadline as written: with its time for a task, a plain date for an exam. */
@@ -66,6 +68,7 @@ function toMission(item: CalendarItem, now: Date): HomeMission | null {
     kind: item.kind,
     courseId: item.course_id,
     courseName: item.course_name,
+    courseCode: item.course_code,
     title: item.title,
     due: item.due_at ?? item.date,
     days,

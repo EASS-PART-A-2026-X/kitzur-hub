@@ -2,7 +2,7 @@
  * "This week's missions" on the Control Center: open tasks due this week (plus overdue tasks) and
  * imminent course exams across all courses, and the next deadline when it is further away.
  */
-import { IconChecklist } from "@tabler/icons-react";
+import { IconChecklist, IconCircleCheck } from "@tabler/icons-react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,10 +10,12 @@ import { Link } from "react-router";
 import { CALENDAR_ITEM_KIND } from "../api/generated";
 import type { CalendarItem } from "../api/types";
 import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
+import { courseTone } from "../lib/courseColor";
 import { formatDate } from "../lib/dates";
 import { relativeDays } from "../lib/format";
 import { type HomeMission, weeklyMissions } from "../lib/home";
 import { dirOf } from "../lib/text";
+import { CourseDot } from "./CourseDot";
 import { QueryState } from "./QueryState";
 
 interface HomeWeeklyMissionsProps {
@@ -32,7 +34,7 @@ export function HomeWeeklyMissions({ calendar }: HomeWeeklyMissionsProps) {
   const headingId = useId();
 
   return (
-    <section className="kh-home-block" aria-labelledby={headingId}>
+    <section className="kh-home-block kh-home-panel" aria-labelledby={headingId}>
       <div className="kh-section-head">
         <h2 id={headingId} className="kh-home-section-title">
           <IconChecklist size={ICON_SIZE.TEXT} aria-hidden />
@@ -47,8 +49,9 @@ export function HomeWeeklyMissions({ calendar }: HomeWeeklyMissionsProps) {
               {missions.length > 0 ? (
                 <MissionList missions={missions} />
               ) : (
-                <p className="kh-home-missions-empty kh-muted">
-                  {t(next.length > 0 ? "home.missionsClear" : "home.missionsEmpty")}
+                <p className="kh-home-missions-empty">
+                  <IconCircleCheck size={ICON_SIZE.NAV} aria-hidden />
+                  <span>{t(next.length > 0 ? "home.missionsClear" : "home.missionsEmpty")}</span>
                 </p>
               )}
               {hidden > 0 && (
@@ -91,10 +94,11 @@ function MissionList({ missions }: { missions: HomeMission[] }) {
             <Link
               to={to}
               className="kh-home-mission-row"
+              data-course-tone={courseTone(mission.courseId)}
               data-kind={mission.kind}
               data-overdue={isOverdue || undefined}
             >
-              <span className="kh-home-mission-dot" aria-hidden />
+              <CourseDot courseId={mission.courseId} />
               <span className="kh-home-mission-main">
                 <span className="kh-home-mission-text">
                   <span
@@ -105,8 +109,13 @@ function MissionList({ missions }: { missions: HomeMission[] }) {
                   >
                     {title}
                   </span>
-                  <span className="kh-home-mission-course" dir={dirOf(mission.courseName)}>
-                    {mission.courseName}
+                  <span className="kh-home-mission-course">
+                    <bdi className="kh-course-pill" dir={dirOf(mission.courseCode)}>
+                      {mission.courseCode}
+                    </bdi>
+                    <span className="kh-truncate" dir={dirOf(mission.courseName)}>
+                      {mission.courseName}
+                    </span>
                   </span>
                 </span>
                 <span className="kh-deadline-meta">

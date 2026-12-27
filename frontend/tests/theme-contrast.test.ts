@@ -329,6 +329,7 @@ describe("Shell CSS rules", () => {
 
   it("keeps decorative gold out of owned CSS files", () => {
     const calendarCss = readFileSync(join(APP_DIR, "calendar.css"), "utf8");
+    const identityCss = readFileSync(join(APP_DIR, "course-identity.css"), "utf8");
     const homeCss = readFileSync(join(APP_DIR, "home.css"), "utf8");
     const frameCss = readFileSync(join(APP_DIR, "frame.css"), "utf8");
     const lecturesCss = readFileSync(join(APP_DIR, "lectures.css"), "utf8");
@@ -336,7 +337,7 @@ describe("Shell CSS rules", () => {
 
     expect(calendarCss).not.toMatch(/\.kh-cal-title\s+svg\s*\{[^}]*--kh-accent/);
     expect(calendarCss).not.toMatch(/\.kh-cal-today\s*\{[^}]*--kh-accent/);
-    expect(calendarCss).not.toMatch(/\.kh-cal-course\s*\{[^}]*--kh-accent/);
+    expect(identityCss).not.toMatch(/\.kh-course-pill\s*\{[^}]*--kh-accent/);
     expect(calendarCss).toContain(".kh-cal-bar .mantine-ActionIcon-root");
     expect(homeCss).not.toMatch(/\.kh-course-card:hover\s*\{[^}]*--kh-accent/);
     expect(homeCss).not.toMatch(/\.kh-course-new:hover\s*\{[^}]*--kh-accent/);

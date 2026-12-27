@@ -3,11 +3,12 @@
  * tasks, this week's deadlines, upcoming exams or the last opened course.
  */
 import { Button, Skeleton } from "@mantine/core";
+import { IconBolt } from "@tabler/icons-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { CalendarItem, Course } from "../api/types";
-import { ROUTES } from "../config/constants";
+import { ICON_SIZE, ROUTES } from "../config/constants";
 import { HOME_NEXT_KIND } from "../config/home";
 import { formatDate } from "../lib/dates";
 import { relativeDays } from "../lib/format";
@@ -51,9 +52,7 @@ export function HomeNextStep({
     return (
       <section className="kh-next kh-home-next" aria-labelledby={headingId}>
         <div className="kh-next-body">
-          <h2 id={headingId} className="kh-eyebrow">
-            {t("home.nextStepHeading")}
-          </h2>
+          <NextStepHeading id={headingId} />
           <div
             className="kh-next-body"
             role="status"
@@ -86,9 +85,7 @@ export function HomeNextStep({
     return (
       <section className="kh-next kh-home-next" aria-labelledby={headingId}>
         <div className="kh-next-body">
-          <h2 id={headingId} className="kh-eyebrow">
-            {t("home.nextStepHeading")}
-          </h2>
+          <NextStepHeading id={headingId} />
           <p className="kh-home-next-title" dir={dirOf(course.name)}>
             {course.name}
           </p>
@@ -99,7 +96,7 @@ export function HomeNextStep({
             <span>{t(remembered ? "home.nextCourseHint" : "home.nextCourseFallback")}</span>
           </p>
         </div>
-        <Button component={Link} to={ROUTES.course(course.id)} className="kh-self-start">
+        <Button component={Link} to={ROUTES.course(course.id)} variant="filled" size="md">
           {t("home.openCourse")}
         </Button>
       </section>
@@ -118,9 +115,7 @@ export function HomeNextStep({
   return (
     <section className="kh-next kh-home-next" aria-labelledby={headingId}>
       <div className="kh-next-body">
-        <h2 id={headingId} className="kh-eyebrow">
-          {t("home.nextStepHeading")}
-        </h2>
+        <NextStepHeading id={headingId} />
         <p className="kh-home-next-title" dir={dirOf(title)}>
           {title}
         </p>
@@ -136,9 +131,25 @@ export function HomeNextStep({
           </span>
         </p>
       </div>
-      <Button component={Link} to={to} className="kh-self-start">
+      <Button component={Link} to={to} variant="filled" size="md">
         {cta}
       </Button>
     </section>
+  );
+}
+
+/**
+ * The card's heading with its icon, the same while loading and once the step is known.
+ *
+ * @param props The id that labels the section.
+ * @returns The heading.
+ */
+function NextStepHeading({ id }: { id: string }) {
+  const { t } = useTranslation();
+  return (
+    <h2 id={id} className="kh-eyebrow">
+      <IconBolt size={ICON_SIZE.NAV} aria-hidden />
+      {t("home.nextStepHeading")}
+    </h2>
   );
 }

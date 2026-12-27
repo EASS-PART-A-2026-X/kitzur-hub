@@ -1,0 +1,28 @@
+/* The two marks that carry a course's colour: a dot and a tinted pill for its code or name. The
+   colours come from the nearest `data-course-tone` (course-tones.css). */
+.kh-course-dot {
+  flex-shrink: 0;
+  inline-size: var(--kh-space-8);
+  block-size: var(--kh-space-8);
+  border-radius: 50%;
+  background: var(--kh-course-accent);
+}
+
+.kh-course-pill {
+  padding-block: var(--kh-space-2);
+  padding-inline: var(--kh-space-8);
+  background: var(--kh-course-soft);
+  border: var(--kh-border-1) solid var(--kh-course-line);
+  border-radius: var(--kh-radius);
+  color: var(--kh-course-accent);
+  font-family: var(--kh-font-figures);
+  font-size: var(--kh-font-14);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* On a gold or red row the tint would stack and drop the text below 4.5:1, so the pill is opaque. */
+[data-kind="exam"] .kh-course-pill,
+[data-overdue] .kh-course-pill {
+  background: var(--kh-surface);
+}

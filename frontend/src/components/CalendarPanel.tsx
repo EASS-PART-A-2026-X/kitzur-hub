@@ -47,7 +47,7 @@ export function CalendarPanel({ calendar }: CalendarPanelProps) {
   };
 
   return (
-    <section className="kh-cal" aria-labelledby={headingId}>
+    <section className="kh-cal kh-home-panel" aria-labelledby={headingId}>
       <h2 id={headingId} className="kh-cal-title">
         <IconCalendar size={ICON_SIZE.TEXT} aria-hidden />
         {t("calendar.title")}
