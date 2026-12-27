@@ -1,7 +1,7 @@
 /**
  * Import a lecture straight from a Zoom recording: the bookmarklet's landing page.
  */
-import { Button, Stack, Text } from "@mantine/core";
+import { Button, Group, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconArrowRight } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
@@ -9,7 +9,6 @@ import { Link, useNavigate, useOutletContext } from "react-router";
 import { InvalidHandoff } from "../components/InvalidHandoff";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
-import { ZoomGuideClip } from "../components/ZoomGuideClip";
 import { ZoomImportForm } from "../components/ZoomImportForm";
 import { ZoomInstallSteps } from "../components/ZoomInstallSteps";
 import { ZoomPhoneUpload } from "../components/ZoomPhoneUpload";
@@ -35,7 +34,17 @@ export function ZoomImportPage() {
   const { hasFragment, query } = useZoomHandoff();
   return (
     <Stack className={hasFragment ? "kh-page-narrow" : "kh-zoom-import"}>
-      <PageTitle>{t("zoomImport.title")}</PageTitle>
+      <Group justify="space-between">
+        <PageTitle>{t("zoomImport.title")}</PageTitle>
+        <Button
+          component={Link}
+          to={course ? ROUTES.course(course.id) : ROUTES.home}
+          variant="default"
+          leftSection={<IconArrowRight size={ICON_SIZE.TEXT} aria-hidden />}
+        >
+          {t(course ? "nav.backToCourse" : "zoomImport.back")}
+        </Button>
+      </Group>
       {hasFragment ? (
         <QueryState query={query} skeletonRows={SKELETON_ROWS.SHORT}>
           {(transcript) =>
@@ -45,15 +54,6 @@ export function ZoomImportPage() {
       ) : (
         <Install />
       )}
-      <Button
-        component={Link}
-        to={course ? ROUTES.course(course.id) : ROUTES.home}
-        variant="default"
-        leftSection={<IconArrowRight size={ICON_SIZE.TEXT} aria-hidden />}
-        className="kh-zoom-back"
-      >
-        {t(course ? "nav.backToCourse" : "zoomImport.back")}
-      </Button>
     </Stack>
   );
 }
@@ -91,11 +91,8 @@ function Install() {
   if (touchOrPhone) return <ZoomPhoneUpload />;
   return (
     <Stack gap="lg">
-      <Text size="lg" className="kh-zoom-intro">
-        {t("zoomImport.intro")}
-      </Text>
+      <Text className="kh-zoom-intro">{t("zoomImport.intro")}</Text>
       <ZoomInstallSteps />
-      <ZoomGuideClip />
     </Stack>
   );
 }
