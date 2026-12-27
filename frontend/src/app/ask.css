@@ -51,6 +51,22 @@
   gap: var(--kh-space-16);
 }
 
+.kh-ask-more {
+  align-self: center;
+}
+
+/* A course with no lectures: the reason first, its action under it. */
+.kh-ask-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--kh-space-12);
+  padding: var(--kh-space-16);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
 .kh-ask-shell .kh-ask-card {
   padding: var(--kh-space-20);
   background: var(--kh-surface);

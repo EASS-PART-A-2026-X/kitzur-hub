@@ -1,13 +1,18 @@
 /**
- * "Ask the lecture" hooks: recent questions and asking. Live progress is `useJobEvents`.
+ * "Ask the lecture" hooks: past questions and asking. Live progress is `useJobEvents`.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { api, request } from "../api/client";
 import { queryKeys } from "../api/keys";
 import type { AskJob, AskLectureCreate, Job } from "../api/types";
 import {
   ACTIVE_JOB_STATUSES,
-  ASK_HISTORY_LIMIT,
+  ASK_HISTORY_PAGE,
   ASK_JOB_KIND,
   HTTP_METHOD,
 } from "../config/constants";
@@ -33,25 +38,101 @@ export function isActiveJob(job: AskJob): boolean {
   return ACTIVE_JOB_STATUSES.includes(job.status);
 }
 
+/** One loaded page of a history. */
+interface AskPage {
+  /** The page's questions, newest first. */
+  jobs: AskJob[];
+  /** Whether older questions exist past this page. */
+  more: boolean;
+  /** The course's newest question whatever its scope, read with the first page only. */
+  latest: AskJob | null;
+}
+
+/** A course's or one lecture's questions, as far back as they were loaded. */
+interface AskHistory {
+  /** The loaded questions, newest first. */
+  jobs: AskJob[];
+  /** The question being answered now anywhere in the course, or null. */
+  active: AskJob | null;
+}
+
 /**
- * List the course's recent ask_lecture jobs, newest first.
+ * Read ask_lecture jobs, newest first.
  *
  * @param courseId Course id.
- * @returns The query for the jobs.
+ * @param query Paging, and the lecture to keep to when given.
+ * @returns The jobs.
  */
-export function useAskJobs(courseId: number) {
-  return useQuery({
-    queryKey: queryKeys.jobs.ask(courseId),
-    queryFn: async (): Promise<AskJob[]> => {
-      const jobs = await request(HTTP_METHOD.GET, () =>
-        api.GET("/jobs", {
-          params: {
-            query: { course_id: courseId, kind: ASK_JOB_KIND, limit: ASK_HISTORY_LIMIT },
-          },
-        }),
-      );
-      return jobs.filter(isAskJob);
-    },
+async function fetchAskJobs(
+  courseId: number,
+  query: { limit: number; offset?: number; lecture_id?: number },
+): Promise<AskJob[]> {
+  const jobs = await request(HTTP_METHOD.GET, () =>
+    api.GET("/jobs", { params: { query: { course_id: courseId, kind: ASK_JOB_KIND, ...query } } }),
+  );
+  return jobs.filter(isAskJob);
+}
+
+/**
+ * Read one page of a history.
+ *
+ * Developer note: the server answers one question per course at a time, so the running one is
+ * always the course's newest. A lecture's page reads it in the same step as the lecture's own
+ * questions, so a finished answer replaces its progress card at once. One job more than a page is
+ * asked for, to know whether older ones exist.
+ *
+ * @param courseId Course id.
+ * @param lectureId The lecture to keep to, or undefined for the whole course.
+ * @param offset How many newer questions to skip.
+ * @returns The page.
+ */
+async function fetchAskPage(
+  courseId: number,
+  lectureId: number | undefined,
+  offset: number,
+): Promise<AskPage> {
+  const scoped = lectureId !== undefined;
+  const [jobs, newest] = await Promise.all([
+    fetchAskJobs(courseId, { limit: ASK_HISTORY_PAGE + 1, offset, lecture_id: lectureId }),
+    scoped && offset === 0 ? fetchAskJobs(courseId, { limit: 1 }) : null,
+  ]);
+  return {
+    jobs: jobs.slice(0, ASK_HISTORY_PAGE),
+    more: jobs.length > ASK_HISTORY_PAGE,
+    latest: (newest ?? jobs).at(0) ?? null,
+  };
+}
+
+/**
+ * Join the loaded pages into one history.
+ *
+ * @param data The pages, newest first.
+ * @returns The history.
+ */
+function joinAskPages({ pages }: InfiniteData<AskPage>): AskHistory {
+  // A question asked between two page reads shifts the next page by one, so it can repeat a job.
+  const byId = new Map(pages.flatMap((page) => page.jobs).map((job) => [job.id, job]));
+  const latest = pages.at(0)?.latest ?? null;
+  return {
+    jobs: [...byId.values()],
+    active: latest !== null && isActiveJob(latest) ? latest : null,
+  };
+}
+
+/**
+ * Follow the questions of a course or of one lecture, newest first, a page at a time.
+ *
+ * @param courseId Course id.
+ * @param lectureId The lecture to keep to, or undefined for the whole course.
+ * @returns The query for the history; `fetchNextPage` loads older questions.
+ */
+export function useAskHistory(courseId: number, lectureId?: number) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.jobs.askHistory(courseId, lectureId),
+    queryFn: ({ pageParam }) => fetchAskPage(courseId, lectureId, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => (last.more ? pages.length * ASK_HISTORY_PAGE : undefined),
+    select: joinAskPages,
   });
 }
 

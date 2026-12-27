@@ -228,8 +228,8 @@ export const SEARCH_DEBOUNCE_MS = 200;
 /** Transcript blocks rendered at once; "show more" adds another page. */
 export const TRANSCRIPT_PAGE_SIZE = 200;
 
-/** Recent "ask the lecture" questions shown in the ask tab. Backend allows 1..100. */
-export const ASK_HISTORY_LIMIT = 10;
+/** Past questions loaded at a time in an ask history. Backend allows 1..100 per request. */
+export const ASK_HISTORY_PAGE = 10;
 
 /** Extra transcript blocks rendered past a deep-linked one, so it is not the last on screen. */
 export const DEEP_LINK_MARGIN = 20;
