@@ -8,9 +8,11 @@
   </picture>
 </h1>
 
-A Hebrew study hub for one university course. Import lecture transcripts and past exams, ask
-questions answered in the lecturer's own words (each one a link to the right moment in the
-lecture), and practise on mock exams written in the lecturer's style.
+**A Hebrew study hub for all your university courses.**
+
+Import lecture transcripts, a syllabus and past exams. Get structured summaries, answers in the
+lecturer's own words (each one a link to the right moment in the lecture), and mock exams written in
+the lecturer's style.
 
 [![CI](https://github.com/EASS-PART-A-2026-X/kitzur-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/EASS-PART-A-2026-X/kitzur-hub/actions/workflows/ci.yml)
 ![Python 3.14](https://img.shields.io/badge/python-3.14-3776ab)
@@ -19,7 +21,9 @@ lecture), and practise on mock exams written in the lecturer's style.
 ![React 19](https://img.shields.io/badge/React%2019-149eca)
 ![Docker Compose](https://img.shields.io/badge/Docker%20Compose-2496ed)
 
-<img src="docs/media/ask.gif" alt="Asking a question in Hebrew and getting an answer with timestamped citations from the lecture" width="860">
+[Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [Quality](#quality) · [Documentation](#documentation) · [Course requirements](#course-requirements)
+
+<img src="docs/media/tour.gif" alt="A tour of KitzurHub: the home dashboard, the exam on the calendar, a course's lectures and a lecture summary with its topic map" width="860">
 
 </div>
 
@@ -34,45 +38,121 @@ tests. KitzurHub turns that material into one place you can search, practise and
 
 ## Features
 
+Every screen works in a light and a dark theme, and the screenshots below follow your GitHub theme.
+The GIFs are recordings of the running app with the waiting time sped up: the answer in "Ask the
+lecture" comes from a live model, and the lecture analysis replays a prepared result offline (see
+[Quick start](#quick-start)).
+
+### Know what to do next
+
+The home page puts all your courses in one place: the next thing to do, this week's tasks, and a
+calendar of deadlines and exams. Each course opens on its own desk, with an exam countdown, a
+suggested next step, six tools, the upcoming dates and the syllabus one click away.
+
 <table>
 <tr>
-<td width="50%" valign="top">
-
-**Ask the lecture**<br>
-Hebrew answers built only from the transcripts, with timestamp links into the lecture. Every quote
-is checked against the stored transcript. When the lectures do not cover a question, a short
-general answer is clearly labelled as such.
-
-</td>
-<td width="50%"><img src="docs/media/ask.png" alt="Ask the lecture: a cited answer"></td>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/home-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/home-light.png">
+  <img src="docs/media/home-light.png" alt="Home dashboard: course cards, the next task, the tasks of the week and a calendar" width="100%">
+</picture></td>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/desk-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/desk-light.png">
+  <img src="docs/media/desk-light.png" alt="Course desk: exam countdown, next step, six tools and upcoming dates" width="100%">
+</picture></td>
 </tr>
 <tr>
-<td><img src="docs/media/mock-exam.png" alt="A generated mock exam"></td>
-<td valign="top">
-
-**Mock exams in the lecturer's style**<br>
-Past exams become an exam template (structure, points, "choose 2 of 3"). New questions follow it,
-grounded in the lectures. Keys are checked by deterministic solvers and an independent second
-solve, and grading is done by the server, never by AI.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-**Exam radar and lecture analysis**<br>
-Each lecture gets a summary by topic (what, why, how, a worked example and a glossary) and
-the deadlines it mentions, written in parallel while a live loader shows each step. Practice cards
-are written separately, when you ask for them. The radar
-collects every "this will be on the exam" moment, each linked to its timestamp.
-
-</td>
-<td><img src="docs/media/radar.png" alt="Exam radar: hints from the lectures"></td>
+<td align="center"><sub><b>Home:</b> all courses, tasks and exams</sub></td>
+<td align="center"><sub><b>Course desk:</b> one course at a glance</sub></td>
 </tr>
 </table>
 
-Also included: deadline tracking, practice questions with graphs, tables and formulas, a lecture
-added from a YouTube link (its captions become the transcript), and a live `/status` page.
+### Ask the lecture
+
+Ask in Hebrew and get an answer built only from the transcripts. Every quote is checked against
+the stored transcript, and its timestamp opens the lecture at that exact passage. When the lectures do
+not cover a question, a short general answer is clearly labelled as such.
+
+<p align="center">
+<img src="docs/media/ask.gif" alt="Asking a question in Hebrew, getting an answer with three quotes, and jumping to the quoted passage in the transcript" width="860">
+</p>
+
+<details>
+<summary>Screenshot: an answer and its sources</summary>
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/ask-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/ask-light.png">
+  <img src="docs/media/ask-light.png" alt="A Hebrew answer followed by timestamped quotes from the lecture" width="100%">
+</picture>
+
+</details>
+
+### Watch a lecture become a summary
+
+One click runs three steps in parallel: exam hints, the summary and the deadlines mentioned in class.
+A live loader shows each step as it happens, streamed over Server-Sent Events. The result is a summary
+by topic (what, why, how, a worked example and a glossary) with a topic map that stays in view while
+you read.
+
+<p align="center">
+<img src="docs/media/lecture-analysis.gif" alt="Starting a lecture analysis, following its live progress, and reading the finished summary" width="860">
+</p>
+
+<details>
+<summary>Screenshot: a finished summary</summary>
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/lecture-summary-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/lecture-summary-light.png">
+  <img src="docs/media/lecture-summary-light.png" alt="A lecture summary with an exam hint, a short overview, a worked example and a topic map" width="100%">
+</picture>
+
+</details>
+
+### Exam radar
+
+The radar collects every "this will be on the exam" moment from all the lectures: what the lecturer
+announced, questions raised in class and common mistakes. Filter by topic, read the original quote, and
+jump to its timestamp. These topics also get more weight in mock exams.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/radar-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/radar-light.png">
+  <img src="docs/media/radar-light.png" alt="Exam radar: topic filters above exam hints, each with a quote and a timestamp" width="100%">
+</picture>
+
+### Mock exams and practice
+
+Past exams become an exam template (structure, points, "choose 2 of 3"). New questions follow it,
+grounded in the lectures. Keys are checked by deterministic solvers and an independent second solve,
+and grading is done by the server, never by AI. Between exams, practise with flashcards and questions
+that include formulas, tables and graphs. Practice cards are written when you ask for them.
+
+<table>
+<tr>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/mock-exam-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/mock-exam-light.png">
+  <img src="docs/media/mock-exam-light.png" alt="A generated mock exam" width="100%">
+</picture></td>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/practice-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/practice-light.png">
+  <img src="docs/media/practice-light.png" alt="A practice question about a minimum spanning tree, with a weighted graph" width="100%">
+</picture></td>
+</tr>
+<tr>
+<td align="center"><sub><b>Mock exam:</b> in the lecturer's style</sub></td>
+<td align="center"><sub><b>Practice:</b> a question with a graph</sub></td>
+</tr>
+</table>
+
+**Also included:** a lecture added from a YouTube link (its captions become the transcript), Zoom
+import, and a live `/status` page.
 
 ## Quick start
 
@@ -133,7 +213,7 @@ something that actually happened in the pipeline, never from a timer.
 
 | | |
 | --- | --- |
-| **Tests** | About 3,200 automated tests: pytest (backend, AI service, contracts, evals, repo scripts), Vitest with Testing Library, and Playwright end to end. None calls a paid API. |
+| **Tests** | About 2,900 automated tests: pytest (backend, AI service, contracts, evals, repo scripts), Vitest with Testing Library, and Playwright end to end. None calls a paid API. |
 | **CI** | [GitHub Actions](.github/workflows/ci.yml) runs [`scripts/check_all.sh`](scripts/check_all.sh) on every PR: tests, Ruff, Biome, typecheck, OpenAPI drift, offline evals, e2e, Docker image builds. |
 | **AI evals** | 23 cases over 4 suites, all 21 metrics pass. Recorded live, replayed offline in CI. [Results](evals/README.md#recorded-results-2026-12-16), [model benchmark](docs/benchmarks/2026-12-16-openrouter-model-eval.md). |
 | **Failure drills** | 6 of 6 pass: AI down, backend down, backend crash with job recovery, queue full, slow AI, backup and restore. [Runbook](docs/runbook.md). |
