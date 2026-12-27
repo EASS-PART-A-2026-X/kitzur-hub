@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 const SHORT_LAPTOP = { width: 1366, height: 640 };
 const DESKTOP = { width: 1440, height: 900 };
 /** `--kh-page-title`. */
-const PAGE_TITLE_SIZE = "28px";
+const PAGE_TITLE_SIZE = "32px";
 const TITLED_PAGES = ["/", "/status", "/courses/1", "/courses/1/lectures", "/courses/1/practice"];
 const COURSE_REQUESTS = /^https?:\/\/[^/]+\/api\/courses(\/\d+)?(\?.*)?$/;
 

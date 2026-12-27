@@ -190,7 +190,8 @@ test("a summary lists open topics and jumps to a marked block", async ({ page })
   await openDemoLecture(page, REVIEW_LECTURE);
   const summary = page.getByRole("region", { name: "סיכום ההרצאה" });
   const map = summary.getByRole("navigation", { name: "מפת נושאים" });
-  await expect(map.getByRole("button").last()).toHaveText("בדיקה עצמית");
+  await expect(map.getByRole("list").getByRole("button").last()).toHaveText("בדיקה עצמית");
+  await expect(map.getByRole("button", { name: "יש לי שאלה" })).toBeVisible();
   await summary
     .getByRole("button", { name: /מעבר לתמלול/ })
     .first()

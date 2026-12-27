@@ -1,5 +1,3 @@
-@import "./home-focus.css";
-
 /* Control Center: centered shell with the course grid over a two-column dashboard (next step and
    weekly missions beside the calendar). Logical properties only: the UI is RTL. */
 .kh-home-shell {

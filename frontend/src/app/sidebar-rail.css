@@ -1,5 +1,3 @@
-@import "./course-identity.css";
-
 /* Sidebar head (logo and rail toggle), the collapsed desktop rail and the reduced-motion reset.
    Loaded after frame.css. */
 .kh-side-head {
