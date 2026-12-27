@@ -1,6 +1,6 @@
 /**
  * "This week's missions" on the Control Center: open tasks due this week (plus overdue tasks) and
- * imminent course exams across all courses.
+ * imminent course exams across all courses, and the next deadline when it is further away.
  */
 import { IconChecklist } from "@tabler/icons-react";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -10,9 +10,9 @@ import { Link } from "react-router";
 import { CALENDAR_ITEM_KIND } from "../api/generated";
 import type { CalendarItem } from "../api/types";
 import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
-import { formatNumericDate } from "../lib/dates";
+import { formatDate } from "../lib/dates";
 import { relativeDays } from "../lib/format";
-import { weeklyMissions } from "../lib/home";
+import { type HomeMission, weeklyMissions } from "../lib/home";
 import { dirOf } from "../lib/text";
 import { QueryState } from "./QueryState";
 
@@ -41,60 +41,83 @@ export function HomeWeeklyMissions({ calendar }: HomeWeeklyMissionsProps) {
       </div>
       <QueryState query={calendar} skeletonRows={SKELETON_ROWS.SHORT}>
         {(items) => {
-          const { items: missions, total } = weeklyMissions(items);
-          if (missions.length === 0) {
-            return <p className="kh-home-missions-empty kh-muted">{t("home.missionsEmpty")}</p>;
-          }
-          const extra = total - missions.length;
+          const { items: missions, hidden, next } = weeklyMissions(items);
           return (
             <>
-              <ul className="kh-home-missions">
-                {missions.map((mission) => {
-                  const isExam = mission.kind === CALENDAR_ITEM_KIND.EXAM;
-                  const isOverdue = mission.days < 0;
-                  const to = isExam
-                    ? ROUTES.section(mission.courseId, "exams")
-                    : ROUTES.section(mission.courseId, "tasks");
-                  const title = isExam ? t("desk.examDeadline") : mission.title;
-                  const daysClass = isOverdue ? "kh-overdue" : isExam ? "kh-on-exam" : "kh-muted";
-                  return (
-                    <li key={mission.id}>
-                      <Link
-                        to={to}
-                        className="kh-home-mission-row"
-                        data-kind={mission.kind}
-                        data-overdue={isOverdue || undefined}
-                      >
-                        <span className="kh-home-mission-dot" aria-hidden />
-                        <span className="kh-home-mission-main">
-                          <span
-                            className={
-                              isExam ? "kh-home-mission-title kh-on-exam" : "kh-home-mission-title"
-                            }
-                            dir={dirOf(title)}
-                          >
-                            {title}
-                          </span>
-                          <span className="kh-home-mission-course" dir={dirOf(mission.courseName)}>
-                            {mission.courseName}
-                          </span>
-                        </span>
-                        <span className="kh-deadline-meta">
-                          <span className="kh-num kh-muted">{formatNumericDate(mission.date)}</span>
-                          <span className={daysClass}>{relativeDays(t, mission.days)}</span>
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-              {extra > 0 && (
-                <p className="kh-muted kh-small">{t("home.missionsMore", { count: extra })}</p>
+              {missions.length > 0 ? (
+                <MissionList missions={missions} />
+              ) : (
+                <p className="kh-home-missions-empty kh-muted">
+                  {t(next.length > 0 ? "home.missionsClear" : "home.missionsEmpty")}
+                </p>
+              )}
+              {hidden > 0 && (
+                <p className="kh-muted kh-small">{t("home.missionsMore", { count: hidden })}</p>
+              )}
+              {next.length > 0 && (
+                <>
+                  <h3 className="kh-home-next-deadline">{t("home.nextDeadline")}</h3>
+                  <MissionList missions={next} />
+                </>
               )}
             </>
           );
         }}
       </QueryState>
     </section>
+  );
+}
+
+/**
+ * Deadline rows, each linking to where the student handles it.
+ *
+ * @param props The missions in display order.
+ * @returns The list.
+ */
+function MissionList({ missions }: { missions: HomeMission[] }) {
+  const { t } = useTranslation();
+  return (
+    <ul className="kh-home-missions">
+      {missions.map((mission) => {
+        const isExam = mission.kind === CALENDAR_ITEM_KIND.EXAM;
+        const isOverdue = mission.days < 0;
+        const to = isExam
+          ? ROUTES.section(mission.courseId, "exams")
+          : ROUTES.section(mission.courseId, "tasks");
+        const title = isExam ? t("desk.examDeadline") : mission.title;
+        const daysClass = isOverdue ? "kh-overdue" : isExam ? "kh-on-exam" : "kh-muted";
+        return (
+          <li key={mission.id}>
+            <Link
+              to={to}
+              className="kh-home-mission-row"
+              data-kind={mission.kind}
+              data-overdue={isOverdue || undefined}
+            >
+              <span className="kh-home-mission-dot" aria-hidden />
+              <span className="kh-home-mission-main">
+                <span className="kh-home-mission-text">
+                  <span
+                    className={
+                      isExam ? "kh-home-mission-title kh-on-exam" : "kh-home-mission-title"
+                    }
+                    dir={dirOf(title)}
+                  >
+                    {title}
+                  </span>
+                  <span className="kh-home-mission-course" dir={dirOf(mission.courseName)}>
+                    {mission.courseName}
+                  </span>
+                </span>
+                <span className="kh-deadline-meta">
+                  <span className="kh-num kh-muted">{formatDate(mission.due)}</span>
+                  <span className={daysClass}>{relativeDays(t, mission.days)}</span>
+                </span>
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

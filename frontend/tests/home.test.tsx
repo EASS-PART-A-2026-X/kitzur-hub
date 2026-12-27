@@ -42,9 +42,32 @@ describe("Control Center", () => {
     expect(within(first).getByText("שתי הרצאות")).toBeInTheDocument();
     expect(within(first).getByText("משימה פתוחה אחת")).toBeInTheDocument();
     const second = within(grid).getByRole("link", { name: new RegExp(OTHER.name) });
-    expect(second.querySelector("[data-soon]")).toHaveTextContent("2 ימים למבחן");
+    expect(second.querySelector("[data-soon]")).toHaveTextContent("2 ימים למבחן, 12.12.2026");
     expect(within(grid).getByRole("button", { name: "קורס חדש" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(ROUTES.home);
+  });
+
+  it("shows each course's next submission with its hour on the card", async () => {
+    serveFrame({ courses: [{ ...COURSE, next_due_at: "2027-01-16T23:59:00" }, OTHER] });
+    renderRoute("/");
+    const grid = await screen.findByRole("region", { name: "הקורסים שלי" });
+    const card = within(grid).getByRole("link", { name: new RegExp(COURSE.name) });
+    expect(card).toHaveTextContent("ההגשה הבאה: 16.01.2027, 23:59");
+    expect(within(grid).getAllByText(/ההגשה הבאה/)).toHaveLength(1);
+  });
+
+  it("tells a new student what the app gives and how to start", async () => {
+    serveFrame({ courses: [] });
+    renderRoute("/");
+    expect(await screen.findByText(/סיכום.*תשובות.*תרגול.*רמזים למבחן/)).toBeInTheDocument();
+    const steps = screen.getByRole("list", { name: "איך מתחילים" });
+    expect(within(steps).getAllByRole("listitem")).toHaveLength(3);
+    await userEvent.click(screen.getByRole("button", { name: "קורס חדש" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText(/סמסטר/)).toHaveAttribute(
+      "placeholder",
+      "לדוגמה: סמסטר א' 2027",
+    );
   });
 
   it("opens the new course form from the grid", async () => {

@@ -7,7 +7,14 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CalendarItem } from "../api/types";
 import { ICON_SIZE, SKELETON_ROWS } from "../config/constants";
-import { itemsByDate, monthOf, sameMonth, shiftMonth } from "../lib/calendar";
+import {
+  itemsByDate,
+  type Month,
+  monthOf,
+  openingDay,
+  sameMonth,
+  shiftMonth,
+} from "../lib/calendar";
 import { todayInIsrael } from "../lib/dates";
 import { CalendarAgenda } from "./CalendarAgenda";
 import { CalendarGrid } from "./CalendarGrid";
@@ -20,7 +27,7 @@ interface CalendarPanelProps {
 }
 
 /**
- * Render the calendar: today's month and today's agenda first.
+ * Render the calendar: today's month and today's agenda first, then each month's first busy day.
  *
  * @param props The calendar query.
  * @returns The calendar section.
@@ -30,12 +37,13 @@ export function CalendarPanel({ calendar }: CalendarPanelProps) {
   const headingId = useId();
   const today = todayInIsrael();
   const [month, setMonth] = useState(() => monthOf(today));
-  const [selected, setSelected] = useState(today);
+  // The day the student picked in this month; null shows the month's opening day.
+  const [picked, setPicked] = useState<string | null>(null);
 
-  /** Show today's month with today selected. */
-  const jumpToToday = () => {
-    setMonth(monthOf(today));
-    setSelected(today);
+  /** Show a month and drop the picked day, which belongs to the month before. */
+  const showMonth = (next: Month) => {
+    setMonth(next);
+    setPicked(null);
   };
 
   return (
@@ -46,12 +54,14 @@ export function CalendarPanel({ calendar }: CalendarPanelProps) {
       </h2>
       <CalendarMonthBar
         month={month}
-        onShift={(delta) => setMonth(shiftMonth(month, delta))}
-        onToday={sameMonth(month, monthOf(today)) ? null : jumpToToday}
+        onShift={(delta) => showMonth(shiftMonth(month, delta))}
+        onToday={sameMonth(month, monthOf(today)) ? null : () => showMonth(monthOf(today))}
       />
       <QueryState query={calendar} skeletonRows={SKELETON_ROWS.SHORT}>
         {(items) => {
           const byDate = itemsByDate(items);
+          const selected = picked ?? openingDay(month, items, today);
+          const monthIsEmpty = !items.some((item) => sameMonth(month, monthOf(item.date)));
           return (
             <>
               <CalendarGrid
@@ -59,11 +69,12 @@ export function CalendarPanel({ calendar }: CalendarPanelProps) {
                 today={today}
                 selected={selected}
                 byDate={byDate}
-                onSelect={setSelected}
+                onSelect={setPicked}
               />
               <CalendarAgenda
                 date={selected}
                 items={byDate.get(selected) ?? []}
+                monthIsEmpty={monthIsEmpty}
                 today={today}
                 showCourse
               />

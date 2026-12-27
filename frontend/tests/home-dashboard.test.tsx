@@ -11,6 +11,7 @@ import { ROUTES } from "../src/config/constants";
 import { HOME_NEXT_KIND } from "../src/config/home";
 import { pickHomeNextStep, weeklyMissions } from "../src/lib/home";
 import { COURSE } from "./fixtures";
+import { serveFrame } from "./msw/frame";
 import { server } from "./msw/server";
 import { renderRoute } from "./render";
 
@@ -105,6 +106,34 @@ describe("Home dashboard logic", () => {
     ];
     const result = weeklyMissions(items, NOW);
     expect(result.items.map((item) => item.id)).toEqual(["in-week"]);
+    expect(result.next).toEqual([]);
+  });
+
+  it("keeps the nearest deadline day when the week is clear or holds only overdue work", () => {
+    const overdue = calendarItem({ id: "late", date: "2026-12-05", due_at: "2026-12-05T12:00:00" });
+    const later = [
+      calendarItem({ id: "far", date: "2027-02-01", due_at: "2027-02-01T12:00:00" }),
+      calendarItem({ id: "next-b", date: "2027-01-02", due_at: "2027-01-02T23:59:00" }),
+      calendarItem({ id: "next-a", date: "2027-01-02", due_at: "2027-01-02T12:00:00" }),
+    ];
+    expect(weeklyMissions(later, NOW).next.map((item) => item.id)).toEqual(["next-a", "next-b"]);
+    const withOverdue = weeklyMissions([overdue, ...later], NOW);
+    expect(withOverdue.items.map((item) => item.id)).toEqual(["late"]);
+    expect(withOverdue.next.map((item) => item.id)).toEqual(["next-a", "next-b"]);
+  });
+
+  it("shows a task that comes before the listed exam but after this week", () => {
+    const exam = calendarItem({
+      id: "exam",
+      kind: CALENDAR_ITEM_KIND.EXAM,
+      date: "2026-12-22",
+      due_at: null,
+      task_status: null,
+    });
+    const task = calendarItem({ id: "task", date: "2026-12-19", due_at: "2026-12-19T12:00:00" });
+    const result = weeklyMissions([exam, task], NOW);
+    expect(result.items.map((item) => item.id)).toEqual(["exam"]);
+    expect(result.next.map((item) => item.id)).toEqual(["task"]);
   });
 });
 
@@ -176,5 +205,18 @@ describe("HomePage dashboard UI", () => {
     renderRoute(ROUTES.home);
     const missions = await screen.findByRole("region", { name: "המשימות של השבוע" });
     expect(await within(missions).findByText(/השבוע פנוי/)).toBeInTheDocument();
+  });
+
+  it("lists the next deadline with its hour when it is weeks away", async () => {
+    serveFrame({
+      calendar: [calendarItem({ title: "EX3", date: "2027-01-02", due_at: "2027-01-02T23:59:00" })],
+    });
+    renderRoute(ROUTES.home);
+    const missions = await screen.findByRole("region", { name: "המשימות של השבוע" });
+    expect(await within(missions).findByText(/השבוע פנוי/)).toBeInTheDocument();
+    expect(within(missions).getByRole("heading", { name: "המועד הבא" })).toBeInTheDocument();
+    const row = within(missions).getByRole("link", { name: /EX3/ });
+    expect(row).toHaveTextContent("02.01.2027, 23:59");
+    expect(row).toHaveAttribute("href", ROUTES.section(COURSE.id, "tasks"));
   });
 });

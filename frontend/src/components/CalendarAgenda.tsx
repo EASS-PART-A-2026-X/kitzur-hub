@@ -11,6 +11,8 @@ interface CalendarAgendaProps {
   date: string;
   /** That day's items, in display order. */
   items: CalendarItem[];
+  /** Nothing is dated in the whole month, so the empty text can say so. */
+  monthIsEmpty: boolean;
   /** Today's date, to mark overdue tasks. */
   today: string;
   /** Show each item's course. */
@@ -23,13 +25,21 @@ interface CalendarAgendaProps {
  * @param props The day, its items, today and whether to show courses.
  * @returns The agenda.
  */
-export function CalendarAgenda({ date, items, today, showCourse }: CalendarAgendaProps) {
+export function CalendarAgenda({
+  date,
+  items,
+  monthIsEmpty,
+  today,
+  showCourse,
+}: CalendarAgendaProps) {
   const { t, i18n } = useTranslation();
   return (
     <div key={date} className="kh-cal-agenda kh-card-enter" aria-live="polite">
       <h3 className="kh-cal-agenda-title">{formatDayHeading(date, i18n.language)}</h3>
       {items.length === 0 ? (
-        <p className="kh-muted kh-small">{t("calendar.agendaEmpty")}</p>
+        <p className="kh-muted kh-small">
+          {t(monthIsEmpty ? "calendar.monthEmpty" : "calendar.agendaEmpty")}
+        </p>
       ) : (
         <ul className="kh-cal-items">
           {items.map((item) => (

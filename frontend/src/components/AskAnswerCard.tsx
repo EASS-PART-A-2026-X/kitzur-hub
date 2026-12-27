@@ -28,7 +28,7 @@ interface AskAnswerCardProps {
  * @returns The card.
  */
 export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const question = job.input.question;
   const result = job.result;
   const scoped = typeof job.input.lecture_id === "number";
@@ -49,7 +49,7 @@ export function AskAnswerCard({ courseId, job, scopeTitle }: AskAnswerCardProps)
               ·
             </Text>
             <Text size="xs" c="dimmed">
-              {formatInstantDateTime(job.created_at, i18n.language)}
+              {formatInstantDateTime(job.created_at)}
             </Text>
           </Group>
         </Stack>

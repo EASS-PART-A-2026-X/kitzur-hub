@@ -23,7 +23,7 @@ describe("Home start", () => {
   it("shows the first-course start when there are no courses", async () => {
     serveFrame({ courses: [] });
     const { router } = renderRoute("/");
-    expect(await screen.findByText(/צרו את הקורס הראשון/)).toBeInTheDocument();
+    expect(await screen.findByText(/מעלים הרצאה ומקבלים סיכום/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "קורס חדש" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
   });

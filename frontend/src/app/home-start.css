@@ -1,0 +1,42 @@
+/* Empty Home: one line on what you get, then three steps side by side (stacked on a phone). */
+.kh-home-start {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--kh-space-28);
+}
+
+.kh-home-start-lead {
+  margin: 0;
+  font-size: var(--kh-font-20);
+  line-height: 1.5;
+}
+
+.kh-home-start-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--kh-course-card-min), 1fr));
+  gap: var(--kh-space-16);
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kh-home-start-step {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--kh-space-6);
+  padding: var(--kh-space-18);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-raised);
+  border-radius: var(--kh-radius);
+}
+
+.kh-home-start-num {
+  color: var(--kh-accent);
+}
+
+.kh-home-start-title {
+  font-weight: 600;
+}

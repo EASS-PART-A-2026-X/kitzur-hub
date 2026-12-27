@@ -24,6 +24,7 @@ import "./app/desk.css";
 import "./app/desk-tools.css";
 import "./app/calendar.css";
 import "./app/home.css";
+import "./app/home-start.css";
 import "./app/screens.css";
 import "./app/quotes.css";
 import "./app/practice.css";

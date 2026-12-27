@@ -40,9 +40,11 @@ export function CalendarAgendaItem({ item, today, showCourse }: CalendarAgendaIt
         {exam ? (
           <IconSchool size={ICON_SIZE.TEXT} aria-hidden />
         ) : (
-          <span className="kh-num" dir="ltr">
-            {item.due_at ? deadlineTime(item.due_at) : t("tasks.noDueDate")}
-          </span>
+          item.due_at && (
+            <span className="kh-num" dir="ltr">
+              {deadlineTime(item.due_at)}
+            </span>
+          )
         )}
       </span>
       <span className="kh-cal-item-dot" aria-hidden />

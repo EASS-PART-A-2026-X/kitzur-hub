@@ -11,6 +11,9 @@ export const ISO_DATE_LENGTH = 10;
 const ISO_MINUTES_LENGTH = 16;
 const ISO_SECONDS_LENGTH = 19;
 
+/** Any locale with ASCII digits works: the result is cut into an ISO value, never shown. */
+const CLOCK_LOCALE = "en-GB";
+
 /**
  * Today's date in Israel, whatever the device's time zone.
  *
@@ -36,18 +39,14 @@ export function daysUntil(local: string, now: Date = new Date()): number {
 }
 
 /**
- * Format a wall-clock value for display without shifting it to the device's zone.
+ * Spell a wall-clock value out in words, without shifting it to the device's zone. Only for
+ * confirming a date input, where day and month could be mixed up; elsewhere use formatDate.
  *
  * @param local "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm[:ss]".
  * @param language UI language code.
- * @param dateStyle How much of the date is spelled out.
  * @returns A localized date, plus the time when one is present.
  */
-export function formatLocal(
-  local: string,
-  language: string,
-  dateStyle: "medium" | "long" = "medium",
-): string {
+export function formatDateInWords(local: string, language: string): string {
   const hasTime = local.length > ISO_DATE_LENGTH;
   // Reading the wall-clock value as UTC and formatting in UTC keeps it unchanged.
   const instant = new Date(
@@ -55,21 +54,22 @@ export function formatLocal(
   );
   return new Intl.DateTimeFormat(language, {
     timeZone: "UTC",
-    dateStyle,
+    dateStyle: "long",
     ...(hasTime ? { timeStyle: "short" } : {}),
   }).format(instant);
 }
 
 /**
- * Format a wall-clock value as a compact numeric date, as written (no zone shift).
+ * The app's one date style. A value with a time always shows it, so no deadline loses its hour.
  *
- * @param local "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm[:ss]".
- * @param withYear Append the year.
- * @returns "DD.MM" or "DD.MM.YYYY".
+ * @param local "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm[:ss]", shown as written (no zone shift).
+ * @returns "DD.MM.YYYY" or "DD.MM.YYYY, HH:mm".
  */
-export function formatNumericDate(local: string, withYear = false): string {
+export function formatDate(local: string): string {
   const [year, month, day] = local.slice(0, ISO_DATE_LENGTH).split("-");
-  return withYear ? `${day}.${month}.${year}` : `${day}.${month}`;
+  const time = local.slice(ISO_DATE_LENGTH + 1, ISO_MINUTES_LENGTH);
+  const date = `${day}.${month}.${year}`;
+  return time ? `${date}, ${time}` : date;
 }
 
 /**
@@ -96,28 +96,21 @@ export function fromInput(value: string): string | null {
  * Format a real instant (with a time zone, e.g. a server timestamp) as an Israeli date.
  *
  * @param iso ISO timestamp with an offset or "Z".
- * @param language UI language code.
- * @returns A localized date.
+ * @returns "DD.MM.YYYY".
  */
-export function formatInstantDate(iso: string, language: string): string {
-  return new Intl.DateTimeFormat(language, { timeZone: TIME_ZONE, dateStyle: "medium" }).format(
-    new Date(iso),
-  );
+export function formatInstantDate(iso: string): string {
+  return formatDate(todayInIsrael(new Date(iso)));
 }
 
 /**
  * Format a real instant (with a time zone) as an Israeli date and time.
  *
  * @param iso ISO timestamp with an offset or "Z".
- * @param language UI language code.
- * @returns A localized date and time.
+ * @returns "DD.MM.YYYY, HH:mm".
  */
-export function formatInstantDateTime(iso: string, language: string): string {
-  return new Intl.DateTimeFormat(language, {
-    timeZone: TIME_ZONE,
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(iso));
+export function formatInstantDateTime(iso: string): string {
+  const at = new Date(iso);
+  return formatDate(`${todayInIsrael(at)}T${formatClockTime(at, CLOCK_LOCALE)}`);
 }
 
 /**

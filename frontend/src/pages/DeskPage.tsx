@@ -1,17 +1,16 @@
 /**
  * The course Desk: exam countdown, the one suggested next step, upcoming deadlines and lectures.
  */
-import { Button } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconBook } from "@tabler/icons-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { TASK_STATUS } from "../api/generated";
 import { CourseDeleteDialog } from "../components/CourseDeleteDialog";
 import { CourseFormModal } from "../components/CourseFormModal";
 import { DeskDeadlines } from "../components/DeskDeadlines";
 import { DeskLectures } from "../components/DeskLectures";
+import { DeskSyllabusButton } from "../components/DeskSyllabusButton";
 import { DeskToolsHub } from "../components/DeskToolsHub";
 import { ExamCountdown } from "../components/ExamCountdown";
 import { NextStepRow } from "../components/NextStepRow";
@@ -88,6 +87,8 @@ export function DeskPage() {
     });
   };
 
+  // Students often type the word themselves ("סמסטר א'"), so it is added only when missing.
+  const semesterWord = t("desk.semester");
   const lectureCount = lectures.data?.length ?? course.lecture_count;
   const openTaskCount = tasks.data
     ? tasks.data.filter((task) => task.status !== TASK_STATUS.DONE).length
@@ -101,7 +102,8 @@ export function DeskPage() {
             {/* User values sit in their own direction runs, so "CS-101" never reorders the line. */}
             <p className="kh-muted kh-small kh-facts">
               <span>
-                {t("desk.semester")} <bdi dir={dirOf(course.semester)}>{course.semester}</bdi>
+                {!course.semester.includes(semesterWord) && `${semesterWord} `}
+                <bdi dir={dirOf(course.semester)}>{course.semester}</bdi>
               </span>
               <span>
                 <bdi dir={dirOf(course.code)}>{course.code}</bdi>
@@ -121,16 +123,7 @@ export function DeskPage() {
           </div>
           <div className="kh-desk-head-meta">
             <ExamCountdown examDate={course.exam_date} onSetDate={edit.open} />
-            <Button
-              component={Link}
-              to={ROUTES.section(course.id, "materials")}
-              variant="default"
-              size="sm"
-              className="kh-desk-syllabus"
-              leftSection={<IconBook size={ICON_SIZE.TEXT} aria-hidden />}
-            >
-              {t("desk.syllabusButton")}
-            </Button>
+            <DeskSyllabusButton courseId={course.id} />
           </div>
         </header>
 

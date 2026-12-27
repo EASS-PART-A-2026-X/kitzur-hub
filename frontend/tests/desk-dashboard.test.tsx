@@ -7,6 +7,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ROUTES } from "../src/config/constants";
+import { COURSE_ZOOM_IMPORT } from "../src/config/zoomHandoff";
 import { upcomingDeadlines } from "../src/lib/desk";
 import { COURSE, LECTURE, TASK } from "./fixtures";
 import { serveFrame } from "./msw/frame";
@@ -99,7 +100,7 @@ describe("Course Desk", () => {
     const firstLink = within(rows[0]).getByRole("link");
     expect(firstLink).toHaveAttribute("href", ROUTES.section(COURSE.id, "tasks"));
     expect(within(rows[0]).getByText("הגשה באיחור")).toBeInTheDocument();
-    expect(within(rows[0]).getByText("08.12")).toHaveClass("kh-num");
+    expect(within(rows[0]).getByText("08.12.2026, 23:59")).toHaveClass("kh-num");
     expect(within(rows[0]).getByText("באיחור של יומיים")).toHaveClass("kh-overdue");
 
     // 2. Upcoming open task.
@@ -108,7 +109,7 @@ describe("Course Desk", () => {
       ROUTES.section(COURSE.id, "tasks"),
     );
     expect(within(rows[1]).getByText("הגשה קרובה")).toBeInTheDocument();
-    expect(within(rows[1]).getByText("14.12")).toHaveClass("kh-num");
+    expect(within(rows[1]).getByText("14.12.2026, 23:59")).toHaveClass("kh-num");
     expect(within(rows[1]).getByText("בעוד 4 ימים")).toBeInTheDocument();
 
     // 3. Exam date.
@@ -117,7 +118,7 @@ describe("Course Desk", () => {
       ROUTES.section(COURSE.id, "exams"),
     );
     expect(within(rows[2]).getByText("מבחן הקורס")).toBeInTheDocument();
-    expect(within(rows[2]).getByText("20.12")).toHaveClass("kh-num");
+    expect(within(rows[2]).getByText("20.12.2026")).toHaveClass("kh-num");
     expect(within(rows[2]).getByText("בעוד 10 ימים")).toBeInTheDocument();
 
     // Done, undated, and 4th deadline are omitted.
@@ -213,18 +214,7 @@ describe("Course Desk", () => {
     expect(within(unanalyzedRow).getByText("טרם סוכמה")).toBeInTheDocument();
   });
 
-  it("places the syllabus link next to the exam countdown and opens materials", async () => {
-    serveFrame({ courses: [{ ...COURSE, exam_date: "2026-12-22" }] });
-    renderRoute(ROUTES.course(COURSE.id));
-    const link = await screen.findByRole("link", { name: "סילבוס" });
-    expect(link).toHaveAttribute("href", ROUTES.section(COURSE.id, "materials"));
-    const meta = link.closest(".kh-desk-head-meta");
-    if (!(meta instanceof HTMLElement))
-      throw new Error("expected syllabus inside .kh-desk-head-meta");
-    expect(within(meta).getByLabelText("ספירה לאחור למבחן")).toBeInTheDocument();
-  });
-
-  it("lists the lectures in a table with a link to open each one", async () => {
+  it("lists the lectures in a table with each title as the link that opens it", async () => {
     serveFrame({ lectures: [LECTURE] });
     renderRoute(ROUTES.course(COURSE.id));
     const section = await screen.findByRole("region", { name: "הרצאות" });
@@ -232,13 +222,13 @@ describe("Course Desk", () => {
     expect(within(table).getByRole("columnheader", { name: "נושא" })).toBeInTheDocument();
     const row = within(table).getByRole("row", { name: new RegExp(LECTURE.title) });
     expect(within(row).getByText("01")).toBeInTheDocument();
-    expect(within(row).getByRole("link", { name: "פתיחה" })).toHaveAttribute(
+    expect(within(row).getByRole("link", { name: LECTURE.title })).toHaveAttribute(
       "href",
       ROUTES.lecture(COURSE.id, LECTURE.id),
     );
     expect(within(section).getByRole("link", { name: "ייבוא מ-Zoom" })).toHaveAttribute(
       "href",
-      ROUTES.zoomImport,
+      COURSE_ZOOM_IMPORT.path(COURSE.id),
     );
   });
 
