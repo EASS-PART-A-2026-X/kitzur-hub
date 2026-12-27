@@ -64,8 +64,6 @@ export const queryKeys = {
   tasks: {
     all: ["tasks"] as const,
     byCourse: (courseId: number) => [...queryKeys.tasks.all, courseId] as const,
-    list: (courseId: number, status: string | null) =>
-      [...queryKeys.tasks.byCourse(courseId), status ?? "all"] as const,
   },
   zoomHandoff: {
     all: ["zoomHandoff"] as const,

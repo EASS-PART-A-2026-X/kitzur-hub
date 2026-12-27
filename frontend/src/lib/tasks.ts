@@ -1,50 +1,50 @@
 /**
- * Pure helpers of the Tasks page: which list a task is in and which rows are its neighbours.
+ * Pure helpers of the Tasks page: which section a task is in and which rows are its neighbours.
  */
 import { TASK_STATUS } from "../api/generated";
 import type { Task, TaskStatus } from "../api/types";
 
-/** The filter value that shows every task. */
-export const ALL_TASKS = "all";
-
-/** What the status filter can be set to. */
-export type TaskFilter = TaskStatus | typeof ALL_TASKS;
+/** What a task's card or finished row takes. */
+export interface TaskItemProps {
+  task: Task;
+  /** Disables the status buttons while a change is being saved. */
+  busy: boolean;
+  onStatusChange: (status: TaskStatus) => void;
+  /** Mark done, or reopen. */
+  onToggleDone: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}
 
 /**
  * @param taskId Task id.
- * @returns The DOM id of the task's checkbox, so focus can be moved to it.
+ * @returns The DOM id of the task's finish or reopen button, so focus can be moved to it.
  */
-export function taskCheckId(taskId: number): string {
-  return `task-check-${taskId}`;
+export function taskActionId(taskId: number): string {
+  return `task-action-${taskId}`;
 }
 
 /**
- * Whether a status change takes a task out of the list it is shown in.
+ * One section's tasks in display order.
  *
- * Developer note: with no filter, finished tasks are a list of their own below the open ones.
- *
- * @param from Status before the change.
- * @param to Status after the change.
- * @param filter The active filter.
- * @returns True when the row leaves its list.
+ * @param tasks Every task of the course, earliest deadline first and undated ones last.
+ * @param status The section.
+ * @returns Its tasks; finished ones run backwards, so the latest work shows first.
  */
-export function leavesList(from: TaskStatus, to: TaskStatus, filter: TaskFilter): boolean {
-  if (filter !== ALL_TASKS) return to !== filter;
-  return (from === TASK_STATUS.DONE) !== (to === TASK_STATUS.DONE);
+export function tasksInSection(tasks: readonly Task[], status: TaskStatus): Task[] {
+  const section = tasks.filter((task) => task.status === status);
+  return status === TASK_STATUS.DONE ? section.reverse() : section;
 }
 
 /**
- * The other tasks of a task's list, in the order focus should try them.
+ * The other tasks of a task's section, in the order focus should try them.
  *
- * @param tasks Every task on the page, in display order.
+ * @param tasks Every task of the course.
  * @param task The task that is leaving.
- * @param filter The active filter.
  * @returns Ids of the rows after it, then of the rows before it from the nearest up.
  */
-export function neighbourIds(tasks: readonly Task[], task: Task, filter: TaskFilter): number[] {
-  const list = tasks.filter(
-    (other) => other.id === task.id || !leavesList(task.status, other.status, filter),
-  );
+export function neighbourIds(tasks: readonly Task[], task: Task): number[] {
+  const list = tasksInSection(tasks, task.status);
   const at = list.findIndex((other) => other.id === task.id);
   return [...list.slice(at + 1), ...list.slice(0, Math.max(at, 0)).reverse()].map(({ id }) => id);
 }

@@ -1,5 +1,5 @@
 /**
- * Visible states of the Tasks and Materials pages: the finished group, undo toasts and held files.
+ * Visible states of the Tasks and Materials pages: task sections, undo toasts and held files.
  */
 import { expect, type Page, test } from "@playwright/test";
 
@@ -20,21 +20,23 @@ async function newCourse(page: Page): Promise<number> {
   return id;
 }
 
-test("checking off a task folds it away, moves focus on and can be undone", async ({ page }) => {
+test("finishing a task moves it to its section, moves focus on and can be undone", async ({
+  page,
+}) => {
   const id = await newCourse(page);
   for (const [title, status] of [
     ["ראשונה", "doing"],
-    ["שנייה", "todo"],
+    ["שנייה", "doing"],
   ]) {
     await page.request.post(`/api/courses/${id}/tasks`, { data: { title, status } });
   }
   await page.goto(`/courses/${id}/tasks`);
-  await page.getByRole("checkbox", { name: "סימון כבוצע: ראשונה" }).press("Space");
-  await expect(page.getByRole("button", { name: "משימות שבוצעו (1)" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "סימון כבוצע: שנייה" })).toBeFocused();
+  await page.getByRole("button", { name: "סיימתי: ראשונה" }).press("Enter");
+  await expect(page.getByRole("list", { name: "בוצע" }).getByText("ראשונה")).toBeVisible();
+  await expect(page.getByRole("button", { name: "סיימתי: שנייה" })).toBeFocused();
   await page.getByRole("button", { name: "ביטול הפעולה" }).click();
-  await expect(page.getByRole("combobox", { name: "סטטוס: ראשונה" })).toHaveValue("בתהליך");
-  await expect(page.getByRole("checkbox", { name: "סימון כבוצע: ראשונה" })).toBeFocused();
+  await expect(page.getByRole("list", { name: "בתהליך" }).getByText("ראשונה")).toBeVisible();
+  await expect(page.getByRole("button", { name: "סיימתי: ראשונה" })).toBeFocused();
 });
 
 test("waiting files have their own kind, and stored names line up with their details", async ({
@@ -68,4 +70,25 @@ test("waiting files have their own kind, and stored names line up with their det
   if (!name || !meta) throw new Error("layout boxes missing");
   const drift = Math.abs(name.x + name.width - (meta.x + meta.width));
   expect(drift).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+});
+
+test("English and Hebrew task titles start at the same edge", async ({ page }) => {
+  const id = await newCourse(page);
+  for (const [title, status] of [
+    ["EX1: Backend", "todo"],
+    ["תרגיל שני", "todo"],
+    ["EX2: Frontend", "done"],
+    ["תרגיל שלישי", "done"],
+  ]) {
+    await page.request.post(`/api/courses/${id}/tasks`, { data: { title, status } });
+  }
+  await page.goto(`/courses/${id}/tasks`);
+  for (const section of ["לביצוע", "בוצע"]) {
+    const titles = page.getByRole("list", { name: section }).locator(".kh-task-title > span");
+    await expect(titles).toHaveCount(2);
+    const [first, second] = [await titles.nth(0).boundingBox(), await titles.nth(1).boundingBox()];
+    if (!first || !second) throw new Error("layout boxes missing");
+    const drift = Math.abs(first.x + first.width - (second.x + second.width));
+    expect(drift).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  }
 });

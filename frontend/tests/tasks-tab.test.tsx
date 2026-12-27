@@ -45,23 +45,6 @@ describe("Course frame and Tasks page", () => {
     expect(screen.queryByRole("button", { name: "הוספת משימה" })).not.toBeInTheDocument();
   });
 
-  it("says when a status filter matches nothing and resets to all tasks", async () => {
-    serveFrame();
-    server.use(
-      http.get(apiUrl("/courses/1/tasks"), ({ request }) => {
-        const status = new URL(request.url).searchParams.get("status");
-        return HttpResponse.json([TASK].filter((task) => !status || task.status === status));
-      }),
-    );
-    renderRoute("/courses/1/tasks");
-    expect(await screen.findByText(TASK.title)).toBeInTheDocument();
-    const filters = screen.getByRole("radiogroup", { name: "סינון לפי סטטוס" });
-    await userEvent.click(within(filters).getByText("בוצע"));
-    expect(await screen.findByText('אין משימות בסטטוס "בוצע".')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "הצגת כל המשימות" }));
-    expect(await screen.findByText(TASK.title)).toBeInTheDocument();
-  });
-
   it("shows not-found for a missing course and for a malformed id", async () => {
     server.use(
       http.get(apiUrl("/courses/9"), () =>
@@ -73,21 +56,6 @@ describe("Course frame and Tasks page", () => {
     missing.unmount();
     renderRoute("/courses/abc");
     expect(await screen.findByText("העמוד לא נמצא")).toBeInTheDocument();
-  });
-
-  it("changes a task's status inline", async () => {
-    let patched: unknown = null;
-    serveCourse([TASK]);
-    server.use(
-      http.patch(apiUrl(`/tasks/${TASK.id}`), async ({ request }) => {
-        patched = await request.json();
-        return HttpResponse.json({ ...TASK, status: "done" });
-      }),
-    );
-    renderRoute("/courses/1/tasks");
-    await userEvent.click(await screen.findByRole("combobox", { name: `סטטוס: ${TASK.title}` }));
-    await userEvent.click(await screen.findByRole("option", { name: "בוצע" }));
-    await waitFor(() => expect(patched).toEqual({ status: "done" }));
   });
 
   it("creates a task with a deadline", async () => {
@@ -154,7 +122,10 @@ describe("Course frame and Tasks page", () => {
     ]);
     renderRoute("/courses/1/tasks");
     expect(await screen.findByText("מההרצאה")).toBeInTheDocument();
-    expect(screen.getByText("תרגיל בית 3 להגשה עד יום ראשון")).toBeInTheDocument();
+    const quote = screen.getByText("תרגיל בית 3 להגשה עד יום ראשון");
+    expect(quote).not.toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "הצגת הציטוט" }));
+    expect(quote).toBeVisible();
     expect(
       screen.getByRole("link", { name: "מעבר לרגע שבו הוזכרה המשימה (1:11)" }),
     ).toHaveAttribute("href", "/courses/1/lectures/5?seg=2");
@@ -180,18 +151,17 @@ describe("Course frame and Tasks page", () => {
       }),
     );
     renderRoute("/courses/1/tasks");
-    const first = await screen.findByRole("checkbox", { name: `סימון כבוצע: ${TASK.title}` });
+    const first = await screen.findByRole("button", { name: `סיימתי: ${TASK.title}` });
     await userEvent.click(first);
-    await userEvent.click(screen.getByRole("checkbox", { name: "סימון כבוצע: EX2" }));
-    await userEvent.click(await screen.findByRole("button", { name: "משימות שבוצעו (1)" }));
-    expect(screen.getByRole("checkbox", { name: "פתיחה מחדש: EX2" })).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "סיימתי: EX2" }));
+    expect(await screen.findByRole("button", { name: "פתיחה מחדש: EX2" })).toBeEnabled();
     expect(first).toBeDisabled();
     failFirst();
     expect(await screen.findByText(/משהו השתבש בשרת/)).toBeInTheDocument();
     await waitFor(() => expect(first).toBeEnabled());
   });
 
-  it("marks a task done and reopens it in one click through the row checkbox", async () => {
+  it("marks a task done and reopens it in one click through its button", async () => {
     const patches: unknown[] = [];
     const tasks: Task[] = [TASK];
     serveCourse(tasks);
@@ -204,18 +174,15 @@ describe("Course frame and Tasks page", () => {
       }),
     );
     renderRoute("/courses/1/tasks");
-    const markDone = await screen.findByRole("checkbox", {
-      name: `סימון כבוצע: ${TASK.title}`,
+    const markDone = await screen.findByRole("button", {
+      name: `סיימתי: ${TASK.title}`,
     });
-    expect(markDone).not.toBeChecked();
     await userEvent.click(markDone);
     await waitFor(() => expect(patches).toEqual([{ status: "done" }]));
-    await userEvent.click(await screen.findByRole("button", { name: "משימות שבוצעו (1)" }));
 
-    const markOpen = await screen.findByRole("checkbox", {
+    const markOpen = await screen.findByRole("button", {
       name: `פתיחה מחדש: ${TASK.title}`,
     });
-    expect(markOpen).toBeChecked();
     await userEvent.click(markOpen);
     await waitFor(() => expect(patches).toEqual([{ status: "done" }, { status: "todo" }]));
   });

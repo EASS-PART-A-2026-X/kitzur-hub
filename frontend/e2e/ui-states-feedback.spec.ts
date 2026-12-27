@@ -70,7 +70,7 @@ test("on a phone an error names its task and leaves the menu button free", async
   await page.setViewportSize(PHONE);
   await page.route("**/api/tasks/*", (route) => route.fulfill({ status: SERVER_ERROR, json: {} }));
   await page.goto("/courses/1/tasks");
-  await page.getByRole("checkbox", { name: "סימון כבוצע: EX3: Complete product" }).click();
+  await page.getByRole("button", { name: "סיימתי: EX3: Complete product" }).click();
   await expect(page.locator(".mantine-Notification-root")).toContainText("EX3: Complete product");
   await page.locator(".kh-phone-bar").getByRole("button").first().click();
   await expect(page.getByRole("dialog")).toBeVisible();

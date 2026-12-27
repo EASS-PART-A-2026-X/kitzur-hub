@@ -1,59 +1,66 @@
 /**
- * The tasks of the page: open ones first, finished ones folded into a group below.
+ * The tasks of the page in three sections: to do, in progress and done.
  */
-import { Stack, Text, UnstyledButton } from "@mantine/core";
-import { IconChevronDown } from "@tabler/icons-react";
+import { Button, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { TASK_STATUS } from "../api/generated";
+import { TASK_STATUS, TaskStatusValues } from "../api/generated";
 import type { Task } from "../api/types";
-import { ICON_SIZE } from "../config/constants";
+import { DONE_TASKS_SHOWN } from "../config/tasks";
+import { tasksInSection } from "../lib/tasks";
 import { TaskList, type TaskListActions } from "./TaskList";
+
+/** Locale key of what an empty section says. */
+const EMPTY_TEXT = {
+  [TASK_STATUS.TODO]: "tasks.emptySection.todo",
+  [TASK_STATUS.DOING]: "tasks.emptySection.doing",
+  [TASK_STATUS.DONE]: "tasks.emptySection.done",
+} as const;
 
 interface TaskSectionsProps extends TaskListActions {
   tasks: readonly Task[];
-  /** Fold finished tasks into their own group; off when a filter already picked one status. */
-  split: boolean;
-  doneOpen: boolean;
-  onToggleDoneGroup: () => void;
+  /** Show every finished task instead of the latest few. */
+  allDone: boolean;
+  onShowAllDone: () => void;
 }
 
 /**
- * Show open tasks, then a button that opens the finished ones.
+ * Show every status as its own section, also when it is empty, so the page always reads the same.
  *
- * @param props The tasks, the group's state and the row handlers.
- * @returns The lists.
+ * @param props The tasks, whether all finished ones show, and the row handlers.
+ * @returns The sections.
  */
-export function TaskSections({
-  tasks,
-  split,
-  doneOpen,
-  onToggleDoneGroup,
-  ...actions
-}: TaskSectionsProps) {
+export function TaskSections({ tasks, allDone, onShowAllDone, ...actions }: TaskSectionsProps) {
   const { t } = useTranslation();
-  if (!split) return <TaskList tasks={tasks} label={t("tasks.listLabel")} {...actions} />;
-  const open = tasks.filter((task) => task.status !== TASK_STATUS.DONE);
-  const done = tasks.filter((task) => task.status === TASK_STATUS.DONE);
   return (
-    <Stack gap="md">
-      {open.length > 0 ? (
-        <TaskList tasks={open} label={t("tasks.listLabel")} {...actions} />
-      ) : (
-        <Text className="kh-muted">{t("tasks.allDone")}</Text>
-      )}
-      {done.length > 0 && (
-        <section>
-          <UnstyledButton
-            className="kh-done-toggle"
-            aria-expanded={doneOpen}
-            onClick={onToggleDoneGroup}
-          >
-            <IconChevronDown size={ICON_SIZE.TEXT} aria-hidden />
-            {t("tasks.doneGroup", { count: done.length })}
-          </UnstyledButton>
-          {doneOpen && <TaskList tasks={done} label={t("tasks.doneListLabel")} {...actions} />}
-        </section>
-      )}
-    </Stack>
+    <div className="kh-task-sections">
+      {TaskStatusValues.map((status) => {
+        const items = tasksInSection(tasks, status);
+        const cut = status === TASK_STATUS.DONE && !allDone && items.length > DONE_TASKS_SHOWN;
+        const label = t(`tasks.statuses.${status}`);
+        return (
+          <section key={status} className="kh-task-section" data-status={status}>
+            <h2 className="kh-task-section-title">
+              <span className="kh-task-dot" aria-hidden />
+              {label}
+              <span className="kh-task-count">{items.length}</span>
+            </h2>
+            {items.length > 0 ? (
+              <TaskList
+                tasks={cut ? items.slice(0, DONE_TASKS_SHOWN) : items}
+                label={label}
+                {...actions}
+              />
+            ) : (
+              <Text className="kh-task-empty">{t(EMPTY_TEXT[status])}</Text>
+            )}
+            {cut && (
+              <Button variant="subtle" color="gray" size="sm" onClick={onShowAllDone}>
+                {t("tasks.showAllDone", { count: items.length })}
+              </Button>
+            )}
+          </section>
+        );
+      })}
+    </div>
   );
 }

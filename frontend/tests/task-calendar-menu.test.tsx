@@ -1,5 +1,5 @@
 /**
- * The add-to-calendar menu on task rows, against a mocked backend.
+ * The add-to-calendar items in a task's menu, against a mocked backend.
  */
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -26,12 +26,12 @@ function serveCourse(tasks: Task[]) {
 const BLOB_URL = "blob:task";
 
 /**
- * Open the calendar menu of the fixture task.
+ * Open the actions menu of the fixture task.
  */
 async function openMenu() {
   serveCourse([TASK]);
   renderRoute("/courses/1/tasks");
-  await userEvent.click(await screen.findByRole("button", { name: `הוספה ליומן: ${TASK.title}` }));
+  await userEvent.click(await screen.findByRole("button", { name: `פעולות: ${TASK.title}` }));
 }
 
 describe("Task calendar menu", () => {
@@ -76,14 +76,17 @@ describe("Task calendar menu", () => {
     expect(screen.getByRole("menuitem", { name: "הורדת קובץ יומן (ics)" })).toBeInTheDocument();
   });
 
-  it("shows no menu for a done task or a task without a deadline", async () => {
+  it("offers no calendar for a done task or a task without a deadline", async () => {
     const done: Task = { ...TASK, id: 11, title: "Done task", status: TASK_STATUS.DONE };
     const undated: Task = { ...TASK, id: 12, title: "Undated task", due_at: null };
     serveCourse([done, undated]);
     renderRoute("/courses/1/tasks");
-    await userEvent.click(await screen.findByRole("button", { name: "משימות שבוצעו (1)" }));
-    expect(screen.getByText(done.title)).toBeInTheDocument();
-    expect(screen.getByText(undated.title)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /הוספה ליומן/ })).not.toBeInTheDocument();
+    for (const { title } of [done, undated]) {
+      await userEvent.click(await screen.findByRole("button", { name: `פעולות: ${title}` }));
+      expect(await screen.findByRole("menuitem", { name: "עריכה" })).toBeInTheDocument();
+      expect(screen.queryByText("הוספה ליומן")).not.toBeInTheDocument();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    }
   });
 });

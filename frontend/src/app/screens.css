@@ -147,11 +147,6 @@
   overflow-wrap: anywhere;
 }
 
-.kh-row-done .kh-row-title {
-  color: var(--kh-muted);
-  text-decoration: line-through;
-}
-
 .kh-row-meta {
   display: flex;
   flex-wrap: wrap;
@@ -266,28 +261,4 @@
 
 .kh-catch-pointer {
   pointer-events: all;
-}
-
-.kh-task-status {
-  border-radius: var(--kh-radius);
-  background: var(--kh-ground);
-  border-color: var(--kh-field-border);
-  font-size: var(--kh-font-14);
-}
-
-/* The [data-disabled] form matches Mantine's disabled input rule, so a status keeps its colour
-   while its update is saving. */
-.kh-status-todo,
-.kh-status-todo[data-disabled] {
-  color: var(--kh-text);
-}
-
-.kh-status-doing,
-.kh-status-doing[data-disabled] {
-  color: var(--kh-accent);
-}
-
-.kh-status-done,
-.kh-status-done[data-disabled] {
-  color: var(--kh-muted);
 }

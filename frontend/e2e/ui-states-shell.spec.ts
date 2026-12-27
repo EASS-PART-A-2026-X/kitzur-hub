@@ -75,23 +75,24 @@ test("the lectures page lists the course's lectures as cards", async ({ page }) 
   );
 });
 
-test("on a wide screen the tasks page stays narrow with Add task next to the filter", async ({
+test("on a wide screen the tasks page stays narrow with Add task beside the title", async ({
   page,
 }) => {
   await page.setViewportSize(WIDE_SCREEN);
   await page.goto("/courses/1/tasks");
-  const filter = await page.getByRole("radiogroup", { name: "סינון לפי סטטוס" }).boundingBox();
+  const title = await page.getByRole("heading", { level: 1 }).boundingBox();
   const add = await page.getByRole("button", { name: "משימה חדשה" }).boundingBox();
   const list = await page.locator(".kh-page-narrow").boundingBox();
-  if (!filter || !add || !list) throw new Error("layout boxes missing");
+  if (!title || !add || !list) throw new Error("layout boxes missing");
   expect(list.width).toBeLessThanOrEqual(NARROW_PAGE_PX);
-  // RTL: the button follows the filter on its left, with only the group gap between them.
-  expect(filter.x - (add.x + add.width)).toBeLessThan(add.width);
+  // RTL: the title starts the row on the right and the button ends it on the left.
+  expect(add.x + add.width).toBeLessThan(title.x);
+  expect(add.y).toBeLessThan(title.y + title.height);
 });
 
 test("a task's delete sits in its row menu, not on the row", async ({ page }) => {
   await page.goto("/courses/1/tasks");
-  const rows = page.getByRole("list", { name: "רשימת המשימות" });
+  const rows = page.getByRole("list", { name: "לביצוע" });
   await expect(rows.getByRole("listitem").first()).toBeVisible();
   await expect(rows.getByRole("button", { name: /^מחיקה/ })).toHaveCount(0);
   await rows
@@ -156,19 +157,14 @@ test("course edit and delete sit inside the settings gear menu next to the title
   await page.keyboard.press("Escape");
 });
 
-test("tasks empty state has one add CTA and filtered-empty offers show all", async ({ page }) => {
+test("tasks empty state has one add CTA and an empty section says so", async ({ page }) => {
   await page.goto("/courses/2/tasks");
   await expect(page.getByRole("button", { name: "משימה חדשה" })).toBeVisible();
   await expect(page.getByRole("button", { name: "הוספת משימה" })).toHaveCount(0);
 
   await page.goto("/courses/1/tasks");
-  await page
-    .getByRole("radiogroup", { name: "סינון לפי סטטוס" })
-    .getByText("בתהליך", { exact: true })
-    .click();
-  await expect(page.getByText('אין משימות בסטטוס "בתהליך".')).toBeVisible();
-  await page.getByRole("button", { name: "הצגת כל המשימות" }).click();
-  await expect(page.getByRole("list", { name: "רשימת המשימות" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^בתהליך/ })).toBeVisible();
+  await expect(page.getByText("עוד לא התחלתם משימה.")).toBeVisible();
 });
 
 test("dashboard next-step and calendar agenda cards use uniform hairline borders", async ({
