@@ -47,8 +47,8 @@ from tests.lecture_analysis_helpers import (
     radar,
     section,
     summary,
-    wait_for_threads,
 )
+from tests.pipeline_threads import wait_for_pool_threads
 from tests.queue_helpers import job_events
 
 # Nine 1900-character segments fill a summary chunk, so twenty make three chunks.
@@ -211,10 +211,9 @@ def test_chunk_failure_fails_job_without_saving(client: TestClient, course_id: i
     broken = b'{"type": "error", "detail": "bad", "code": "validation"}\n'
     by_first = {0: summary([section(0)]), 9: broken, 18: summary([section(18)])}
     ai = LectureAI([], by_first, [])
-    threads = threading.active_count()
 
     job = analyze(client, lecture_id, ai)
-    wait_for_threads(threads)
+    wait_for_pool_threads()
 
     assert job["status"] == "failed"
     assert job_events(engine, job["id"])[-1][1:] == ("failed", {"reason": "ai_bad_output"})
@@ -305,10 +304,9 @@ def test_a_radar_failure_skips_the_chunks_not_yet_started(
     ai = EchoAI(before=lambda: time.sleep(SLOW_CHUNK_SECONDS))
     failed = {"type": "error", "detail": "bad", "code": FailureCode.VALIDATION}
     ai.queues[LECTURE_RADAR_PATH] = [ndjson(STARTED, failed)]
-    threads = threading.active_count()
 
     job = analyze(client, lecture_id, ai)
-    wait_for_threads(threads)
+    wait_for_pool_threads()
 
     assert job["status"] == "failed"
     assert job_events(engine, job["id"])[-1][1:] == ("failed", {"reason": "ai_bad_output"})
@@ -344,12 +342,11 @@ def test_a_late_tasks_failure_fails_the_job_without_waiting_for_the_overview(
     lecture_id = add_transcript(engine, course_id, [*TRANSCRIPT, homework])
     ai = LateTasksAI()
     ai.queues[LECTURE_RADAR_PATH] = [radar(HITS)]
-    threads = threading.active_count()
 
     started = time.monotonic()
     job = analyze(client, lecture_id, ai)
     elapsed = time.monotonic() - started
-    wait_for_threads(threads)
+    wait_for_pool_threads()
 
     assert job["status"] == "failed"
     assert elapsed < WAIT_SECONDS

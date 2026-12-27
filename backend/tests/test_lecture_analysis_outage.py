@@ -1,8 +1,6 @@
 """An AI outage late in an analysis retries the failed call, not the finished ones."""
 
-import threading
 from collections import Counter
-from collections.abc import Iterator
 from dataclasses import replace
 from datetime import timedelta
 
@@ -43,7 +41,6 @@ from tests.lecture_analysis_helpers import (
     radar,
     section,
     summary,
-    wait_for_threads,
 )
 from tests.queue_helpers import job_events
 
@@ -59,18 +56,6 @@ CHUNK_STARTS = (0, 9, 18)
 def no_backoff(monkeypatch: pytest.MonkeyPatch) -> None:
     """Retry at once, so the tests do not sleep."""
     monkeypatch.setattr(outage, "OUTAGE_BACKOFF_SECONDS", 0)
-
-
-@pytest.fixture(autouse=True)
-def no_leftover_calls(course_id: int) -> Iterator[None]:
-    """Let the parallel calls of a failed job end before the app's database is closed.
-
-    Depends on `course_id` because its request starts the app's own worker thread, which has to
-    be part of the baseline.
-    """
-    threads = threading.active_count()
-    yield
-    wait_for_threads(threads)
 
 
 def _long_lecture(engine: Engine, course_id: int) -> int:
