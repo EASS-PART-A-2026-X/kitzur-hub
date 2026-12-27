@@ -106,79 +106,6 @@
   color: var(--kh-ok);
 }
 
-/* Radar scope: rings and a cross in SVG; the beam is a conic sweep under them. */
-.kh-scope {
-  position: relative;
-  inline-size: var(--kh-scope);
-  block-size: var(--kh-scope);
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--kh-accent-soft);
-}
-
-/* The beam turns around the scope's centre: a bright leading wedge and a faint trail. */
-.kh-scope-beam {
-  transform-box: view-box;
-  transform-origin: 50% 50%;
-}
-
-.kh-scope-beam-lead {
-  fill: var(--kh-scope-beam);
-}
-
-.kh-scope-arm {
-  stroke: var(--kh-accent);
-  stroke-width: var(--kh-border-2);
-  vector-effect: non-scaling-stroke;
-}
-
-.kh-scope-beam-trail {
-  fill: var(--kh-scope-faint);
-}
-
-.kh-scope-svg {
-  position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-}
-
-.kh-scope-ring {
-  fill: none;
-  stroke: var(--kh-scope-line);
-}
-
-.kh-scope-ring-inner,
-.kh-scope-cross {
-  fill: none;
-  stroke: var(--kh-scope-faint);
-}
-
-.kh-scope-blip {
-  fill: var(--kh-accent);
-}
-
-/* The lecture strip runs left to right like a timeline. */
-.kh-strip {
-  display: block;
-  inline-size: 100%;
-  block-size: var(--kh-strip-height);
-}
-
-.kh-strip-base {
-  stroke: var(--kh-raised);
-  stroke-width: var(--kh-border-2);
-  vector-effect: non-scaling-stroke;
-}
-
-.kh-strip-candidate {
-  fill: var(--kh-strip-candidate);
-}
-
-.kh-strip-hit {
-  fill: var(--kh-accent);
-}
-
 .kh-vessels {
   display: flex;
   flex-wrap: wrap;
@@ -207,17 +134,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .kh-scope-beam {
-    animation: kh-ll-spin var(--kh-ll-sweep) linear infinite;
-  }
-
   .kh-lane-trace-path {
     animation: kh-ll-trace var(--kh-ll-trace-lap) linear infinite;
-  }
-
-  .kh-scope-blip,
-  .kh-strip-hit {
-    animation: kh-ll-appear 0.5s ease-out both;
   }
 }
 
@@ -242,17 +160,5 @@
 @keyframes kh-ll-pulse {
   50% {
     opacity: var(--kh-ll-pulse-low);
-  }
-}
-
-@keyframes kh-ll-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes kh-ll-appear {
-  from {
-    opacity: 0;
   }
 }

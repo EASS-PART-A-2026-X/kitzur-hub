@@ -84,6 +84,38 @@ describe("LectureAnalysisLoader", () => {
     expect(strip.querySelectorAll(".kh-strip-hit")).toHaveLength(0);
   });
 
+  it("keeps a waiting radar on standby, with no sweep and no scanner", () => {
+    const [radar] = renderLanes([{ type: JOB_EVENT_TYPE.QUEUED, position: 1 }]);
+    expect(radar).toHaveAttribute("data-status", LOADER_STATUS.PENDING);
+    expect(radar.querySelector(".kh-scope-hub")).not.toBeNull();
+    expect(radar.querySelector(".kh-scope-sweep")).toBeNull();
+    expect(radar.querySelector(".kh-strip-scan")).toBeNull();
+  });
+
+  it("sweeps the scope and scans the strip while the radar runs, before any mark arrives", () => {
+    const [radar] = renderLanes([{ type: JOB_EVENT_TYPE.ATTEMPT_STARTED, attempt: 1 }]);
+    expect(radar.querySelector(".kh-scope-sweep .kh-scope-arm")).not.toBeNull();
+    expect(radar.querySelector(".kh-strip-scan")).toHaveAttribute("aria-hidden", "true");
+    expect(radar.querySelectorAll(".kh-scope-candidate")).toHaveLength(0);
+  });
+
+  it("shows each moment being checked as a dim blip with an echo, and no ping yet", () => {
+    const [radar] = renderLanes(RUNNING_STEPS);
+    expect(radar.querySelectorAll(".kh-scope-candidate")).toHaveLength(4);
+    expect(radar.querySelectorAll(".kh-scope-echo-dot")).toHaveLength(4);
+    expect(radar.querySelectorAll(".kh-scope-blip, .kh-scope-ping")).toHaveLength(0);
+  });
+
+  it("swaps the checked moments for pinging hits and stops the sweep once classified", () => {
+    const [radar] = renderLanes(DONE_STEPS);
+    expect(radar.querySelectorAll(".kh-scope-blip")).toHaveLength(2);
+    expect(radar.querySelectorAll(".kh-scope-ping")).toHaveLength(2);
+    expect(radar.querySelectorAll(".kh-scope-candidate, .kh-strip-candidate")).toHaveLength(0);
+    expect(radar.querySelector(".kh-scope-sweep")).toBeNull();
+    expect(radar.querySelector(".kh-scope-echo")).toBeNull();
+    expect(radar.querySelector(".kh-strip-scan")).toBeNull();
+  });
+
   it("shows every lane's result when the analysis is done", () => {
     const [radar, summary, tasks] = renderLanes(DONE_STEPS);
     expect(within(radar).getByText("שני רמזים למבחן · נבדקו: 4")).toBeInTheDocument();
