@@ -5,18 +5,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, request } from "../api/client";
 import { queryKeys } from "../api/keys";
 import { tasksQuery } from "../api/queries";
-import type { Task, TaskCreate, TaskStatus, TaskUpdate } from "../api/types";
+import type { Task, TaskCreate, TaskUpdate } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
 
 /**
  * List a course's tasks, earliest deadline first.
  *
  * @param courseId Course id.
- * @param status Only tasks in this status, or null for all.
  * @returns The query for the task list.
  */
-export function useTasks(courseId: number, status: TaskStatus | null) {
-  return useQuery(tasksQuery(courseId, status));
+export function useTasks(courseId: number) {
+  return useQuery(tasksQuery(courseId));
 }
 
 /**

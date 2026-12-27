@@ -15,7 +15,6 @@ import type {
   MockExamSummary,
   PracticeSummary,
   Task,
-  TaskStatus,
 } from "./types";
 
 /**
@@ -79,19 +78,18 @@ export function materialsQuery(courseId: number) {
  * A course's tasks, earliest deadline first.
  *
  * @param courseId Course id.
- * @param status Only tasks in this status, or null for all.
  * @returns The query definition.
  */
-export function tasksQuery(courseId: number, status: TaskStatus | null) {
+export function tasksQuery(courseId: number) {
   return queryOptions({
-    queryKey: queryKeys.tasks.list(courseId, status),
+    queryKey: queryKeys.tasks.byCourse(courseId),
     queryFn: (): Promise<Task[]> =>
       fetchAllPages((offset) =>
         request(HTTP_METHOD.GET, () =>
           api.GET("/courses/{course_id}/tasks", {
             params: {
               path: { course_id: courseId },
-              query: { limit: LIST_PAGE_SIZE, offset, ...(status ? { status } : {}) },
+              query: { limit: LIST_PAGE_SIZE, offset },
             },
           }),
         ),

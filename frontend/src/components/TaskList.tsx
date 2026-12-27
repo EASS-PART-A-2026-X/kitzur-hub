@@ -1,8 +1,10 @@
 /**
- * A list of task rows, used for the open and for the finished tasks.
+ * The tasks of one status: cards while they are open, short rows once finished.
  */
+import { TASK_STATUS } from "../api/generated";
 import type { Task, TaskStatus } from "../api/types";
-import { TaskRow } from "./TaskRow";
+import { TaskCard } from "./TaskCard";
+import { TaskDoneRow } from "./TaskDoneRow";
 
 /** What the rows of every task list on the page share. */
 export interface TaskListActions {
@@ -21,7 +23,7 @@ interface TaskListProps extends TaskListActions {
 }
 
 /**
- * Render tasks as rows.
+ * Render tasks as cards or finished rows.
  *
  * @param props The tasks, the list's name and the row handlers.
  * @returns The list.
@@ -36,18 +38,21 @@ export function TaskList({
   onDelete,
 }: TaskListProps) {
   return (
-    <ul className="kh-rows" aria-label={label}>
-      {tasks.map((task) => (
-        <TaskRow
-          key={task.id}
-          task={task}
-          busy={savingIds.includes(task.id)}
-          onStatusChange={(status) => onStatusChange(task, status)}
-          onToggleDone={() => onToggleDone(task)}
-          onEdit={() => onEdit(task)}
-          onDelete={() => onDelete(task)}
-        />
-      ))}
+    <ul className="kh-task-list" aria-label={label}>
+      {tasks.map((task) => {
+        const Item = task.status === TASK_STATUS.DONE ? TaskDoneRow : TaskCard;
+        return (
+          <Item
+            key={task.id}
+            task={task}
+            busy={savingIds.includes(task.id)}
+            onStatusChange={(status) => onStatusChange(task, status)}
+            onToggleDone={() => onToggleDone(task)}
+            onEdit={() => onEdit(task)}
+            onDelete={() => onDelete(task)}
+          />
+        );
+      })}
     </ul>
   );
 }

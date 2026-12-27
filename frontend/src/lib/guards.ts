@@ -13,7 +13,6 @@ import {
   RateLimitScopeValues,
   SolverKindValues,
   StimulusKindValues,
-  TaskStatusValues,
 } from "../api/generated";
 import type {
   AnswerType,
@@ -25,7 +24,6 @@ import type {
   RateLimitProblem,
   SolverKind,
   StimulusKind,
-  TaskStatus,
 } from "../api/types";
 
 /**
@@ -37,14 +35,6 @@ import type {
  */
 function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
   return values.some((allowed) => allowed === value);
-}
-
-/**
- * @param value A value from the UI.
- * @returns True when it is a task status.
- */
-export function isTaskStatus(value: unknown): value is TaskStatus {
-  return isOneOf(TaskStatusValues, value);
 }
 
 /**

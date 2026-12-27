@@ -31,7 +31,7 @@ export interface CourseDeleteCounts {
 export function useCourseDeleteSummary(courseId: number, enabled: boolean): CourseDeleteCounts {
   const lectures = useQuery({ ...lecturesQuery(courseId), enabled });
   const materials = useQuery({ ...materialsQuery(courseId), enabled });
-  const tasks = useQuery({ ...tasksQuery(courseId, null), enabled });
+  const tasks = useQuery({ ...tasksQuery(courseId), enabled });
   const practice = useQuery({ ...practiceSummaryQuery(courseId), enabled });
   const mockExams = useQuery({ ...mockExamsQuery(courseId), enabled });
 

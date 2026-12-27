@@ -5,7 +5,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TASK_STATUS } from "../api/generated";
 import type { Task, TaskStatus } from "../api/types";
-import { leavesList, neighbourIds, type TaskFilter, taskCheckId } from "../lib/tasks";
+import { neighbourIds, taskActionId } from "../lib/tasks";
 import { useNotify } from "./useNotify";
 import { useUpdateTask } from "./useTasks";
 
@@ -33,7 +33,7 @@ interface FocusPlan {
 function focusIsLost(taskId: number): boolean {
   const active = document.activeElement;
   if (active === null || active === document.body || active.closest(TOAST_SELECTOR)) return true;
-  const row = document.getElementById(taskCheckId(taskId))?.closest("li");
+  const row = document.getElementById(taskActionId(taskId))?.closest("li");
   return row?.contains(active) ?? false;
 }
 
@@ -44,8 +44,8 @@ function focusIsLost(taskId: number): boolean {
  * @returns True when one of them took focus.
  */
 function placeFocus({ origin, ids }: FocusPlan): boolean {
-  const checks = ids.map((id) => document.getElementById(taskCheckId(id)));
-  return [origin, ...checks].some((target) => {
+  const buttons = ids.map((id) => document.getElementById(taskActionId(id)));
+  return [origin, ...buttons].some((target) => {
     if (!target?.isConnected || target.matches(":disabled")) return false;
     target.focus();
     return document.activeElement === target;
@@ -56,20 +56,18 @@ function placeFocus({ origin, ids }: FocusPlan): boolean {
  * Hook for the status controls of the task rows.
  *
  * Developer note: a row's controls are disabled while its change is saved, which drops keyboard
- * focus, and a finished task leaves its list. So focus is placed again after every change, in an
+ * focus, and a changed task moves to another section. So focus is placed again after every change, in an
  * effect, once the row is enabled or gone. An undone task returns only after a refetch, so its
  * plan waits for the row.
  *
  * @param courseId The tasks' course.
- * @param tasks Every task on the page, in display order.
- * @param filter The active status filter.
- * @param headingRef The page heading, focused when no task is left in the list.
- * @returns The tasks being saved, and handlers for the status select and the checkbox.
+ * @param tasks Every task of the course, as the server orders them.
+ * @param headingRef The page heading, focused when no task is left in the section.
+ * @returns The tasks being saved, and handlers for the status buttons.
  */
 export function useTaskStatusChange(
   courseId: number,
   tasks: readonly Task[],
-  filter: TaskFilter,
   headingRef: RefObject<HTMLHeadingElement | null>,
 ) {
   const { t } = useTranslation();
@@ -79,7 +77,7 @@ export function useTaskStatusChange(
   );
   /** Tasks whose status is being saved; several rows can be in flight at once. */
   const [savingIds, setSavingIds] = useState<readonly number[]>([]);
-  /** What each task was before it was marked done here, so unchecking it brings that back. */
+  /** What each task was before it was marked done here, so reopening it brings that back. */
   const beforeDone = useRef(new Map<number, TaskStatus>());
   const focusPlan = useRef<FocusPlan | null>(null);
 
@@ -116,18 +114,17 @@ export function useTaskStatusChange(
     }));
   };
 
-  /** Change a status; a row that leaves its list says so in a toast with undo. */
+  /** Change a status; the task moves to its new section, and a toast with undo says so. */
   const changeStatus = async (task: Task, status: TaskStatus) => {
     const origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const leaves = leavesList(task.status, status, filter);
     if (status === TASK_STATUS.DONE) beforeDone.current.set(task.id, task.status);
     const saved = await save(task, status, (done) => ({
-      origin: done && leaves ? null : origin,
+      origin: done ? null : origin,
       taskId: task.id,
-      ids: done && leaves ? neighbourIds(tasks, task, filter) : [task.id],
-      orHeading: done && leaves,
+      ids: done ? neighbourIds(tasks, task) : [task.id],
+      orHeading: done,
     }));
-    if (!saved || !leaves) return;
+    if (!saved) return;
     notify.successWithUndo(
       t("tasks.statusChanged", { title: task.title, status: t(`tasks.statuses.${status}`) }),
       () => undo({ ...task, status }, task.status),

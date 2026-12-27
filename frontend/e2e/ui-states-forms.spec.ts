@@ -9,8 +9,8 @@ const WIDE_SCREEN = { width: 1920, height: 1080 };
 const PHONE = { width: 390, height: 844 };
 /** A seeded EASS task with a future deadline. */
 const DATED_TASK = "EX3: Complete product";
-/** Distance from the touch box's edge that is inside the box but outside the small square. */
-const BOX_EDGE_INSET = 4;
+/** Smallest comfortable touch target, `--kh-touch-min` in tokens.css. */
+const TOUCH_MIN_PX = 44;
 
 /**
  * Open the analyzed review lecture of the Algorithms 1 demo at a given screen size.
@@ -77,7 +77,7 @@ test("materials upload grows step by step and sends only on the Upload click", a
 
 test("a dated task offers Google Calendar and an .ics download", async ({ page }) => {
   await page.goto("/courses/1/tasks");
-  await page.getByRole("button", { name: `הוספה ליומן: ${DATED_TASK}` }).click();
+  await page.getByRole("button", { name: `פעולות: ${DATED_TASK}` }).click();
   const google = page.getByRole("menuitem", { name: "Google Calendar" });
   await expect(google).toHaveAttribute("href", /calendar\.google\.com.*action=TEMPLATE/);
   await expect(google).toHaveAttribute("target", "_blank");
@@ -86,21 +86,21 @@ test("a dated task offers Google Calendar and an .ics download", async ({ page }
   expect((await download).suggestedFilename()).toMatch(/^task-\d+\.ics$/);
 });
 
-test("on a phone a tap near the edge of a task's touch box ticks it", async ({ page }) => {
+test("on a phone the task buttons have touch size, and finishing can be taken back", async ({
+  page,
+}) => {
   await page.setViewportSize(PHONE);
   await page.goto("/courses/1/tasks");
-  const row = page.getByRole("listitem").filter({ hasText: DATED_TASK });
-  const checkbox = row.getByRole("checkbox");
-  await expect(checkbox).not.toBeChecked();
-  const touchBox = row.locator(".kh-task-check");
-  // Forced: the tap lands on the input inside the box, not on the box itself.
-  await touchBox.click({ position: { x: BOX_EDGE_INSET, y: BOX_EDGE_INSET }, force: true });
-  // A ticked task moves into the closed group under the list.
-  await page.getByRole("button", { name: /^משימות שבוצעו/ }).click();
-  await expect(checkbox).toBeChecked();
+  const finish = page.getByRole("button", { name: `סיימתי: ${DATED_TASK}` });
+  const start = page.getByRole("button", { name: `התחלתי: ${DATED_TASK}` });
+  for (const button of [finish, start]) {
+    const box = await button.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(TOUCH_MIN_PX);
+  }
+  await finish.click();
   // Put the seeded task back, for the tests that share this database.
-  await checkbox.click();
-  await expect(checkbox).not.toBeChecked();
+  await page.getByRole("button", { name: `פתיחה מחדש: ${DATED_TASK}` }).click();
+  await expect(finish).toBeEnabled();
 });
 
 test("Escape on a filled task form asks before discarding, and keeps the text", async ({

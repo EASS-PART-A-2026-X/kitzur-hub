@@ -1,16 +1,4 @@
-/* Forms, task completion checkbox, date preview, upload retry actions and course delete list. */
-
-.kh-task-row-main {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--kh-space-12);
-  min-inline-size: 0;
-}
-
-.kh-task-check {
-  padding-block-start: var(--kh-space-2);
-  flex-shrink: 0;
-}
+/* Forms: date preview, upload retry actions and course delete list. */
 
 .kh-date-field {
   display: flex;
@@ -47,24 +35,6 @@
 }
 
 @media (pointer: coarse), (max-width: 52.5em) {
-  .kh-task-check {
-    padding-block-start: 0;
-    min-inline-size: var(--kh-touch-min);
-    min-block-size: var(--kh-touch-min);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  /* Part of the input, so a tap anywhere in the touch box ticks it, not only on the square,
-     which sits at the box's start. */
-  .kh-task-check input::after {
-    content: "";
-    position: absolute;
-    inset-block: calc((var(--checkbox-size) - var(--kh-touch-min)) / 2);
-    inset-inline: 0 calc(var(--checkbox-size) - var(--kh-touch-min));
-  }
-
   .kh-upload-actions .kh-text-action {
     min-block-size: var(--kh-touch-min);
     display: inline-flex;

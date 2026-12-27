@@ -65,7 +65,7 @@ describe("Lists longer than one page", () => {
     { path: "/courses", row: COURSE, hook: () => useCourses() },
     { path: "/courses/1/lectures", row: LECTURE, hook: () => useLectures(1) },
     { path: "/courses/1/materials", row: MATERIAL, hook: () => useMaterials(1) },
-    { path: "/courses/1/tasks", row: TASK, hook: () => useTasks(1, null) },
+    { path: "/courses/1/tasks", row: TASK, hook: () => useTasks(1) },
   ];
   it.each(lists)("reads all of $path", async ({ path, row, hook }) => {
     servePages(path, row);
@@ -142,7 +142,7 @@ describe("Deleting", () => {
     server.use(http.delete(apiUrl("/lectures/5"), () => new HttpResponse(null, { status: 204 })));
     const { result, client } = renderQueryHook(() => useDeleteLecture({ id: 5, course_id: 1 }));
     const practice = queryKeys.practice.summary(1);
-    const tasks = queryKeys.tasks.list(1, null);
+    const tasks = queryKeys.tasks.byCourse(1);
     client.setQueryData(practice, {});
     client.setQueryData(tasks, []);
     await act(() => result.current.mutateAsync());

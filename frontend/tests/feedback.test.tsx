@@ -44,7 +44,7 @@ describe("error toasts", () => {
     );
     renderRoute("/courses/1/tasks");
     for (const { title } of [TASK, OTHER]) {
-      await userEvent.click(await screen.findByRole("checkbox", { name: `סימון כבוצע: ${title}` }));
+      await userEvent.click(await screen.findByRole("button", { name: `סיימתי: ${title}` }));
       await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(title));
     }
     expect(screen.getAllByText(he.errors.server)).toHaveLength(1);

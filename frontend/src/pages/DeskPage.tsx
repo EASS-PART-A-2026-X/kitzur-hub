@@ -43,7 +43,7 @@ export function DeskPage() {
   const notify = useNotify();
   const { forget } = useLastCourse();
   const remove = useDeleteCourse(course.id);
-  const tasks = useTasks(course.id, null);
+  const tasks = useTasks(course.id);
   const lectures = useLectures(course.id);
   // Only refine the next step: at most its own row waits for them, never the Desk.
   const examState = useExamTemplate(course.id);

@@ -86,11 +86,10 @@ test("a task can be added, completed and deleted", async ({ page }) => {
   await page.getByRole("button", { name: "יצירה" }).click();
   await expect(page.getByText("הגשת תרגיל 2")).toBeVisible();
 
-  await page.getByRole("combobox", { name: "סטטוס: הגשת תרגיל 2" }).click();
-  await page.getByRole("option", { name: "בוצע" }).click();
-  // A finished task moves into the closed group under the list.
-  await page.getByRole("button", { name: "משימות שבוצעו (1)" }).click();
-  await expect(page.getByRole("combobox", { name: "סטטוס: הגשת תרגיל 2" })).toHaveValue("בוצע");
+  await page.getByRole("button", { name: "סיימתי: הגשת תרגיל 2" }).click();
+  await expect(
+    page.getByRole("list", { name: "בוצע" }).getByText("הגשת תרגיל 2", { exact: true }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "פעולות: הגשת תרגיל 2" }).click();
   await page.getByRole("menuitem", { name: "מחיקה" }).click();

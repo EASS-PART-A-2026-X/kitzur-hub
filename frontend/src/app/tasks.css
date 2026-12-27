@@ -1,34 +1,156 @@
-/* Tasks page: the button that opens the group of finished tasks. */
+/* Tasks page: three status sections of cards, all built from the same parts. */
 
-.kh-done-toggle {
-  display: inline-flex;
+.kh-task-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kh-space-12);
+}
+
+.kh-task-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-28);
+}
+
+.kh-task-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-10);
+  margin: 0 0 var(--kh-space-10);
+  font-size: var(--kh-font-20);
+  font-weight: 600;
+}
+
+/* Empty ring, half filled, full: the three statuses differ by shape, not only by colour. */
+.kh-task-dot {
+  box-sizing: border-box;
+  inline-size: var(--kh-space-12);
+  block-size: var(--kh-space-12);
+  border: var(--kh-border-2) solid var(--kh-muted);
+  border-radius: 50%;
+}
+
+.kh-task-section[data-status="doing"] .kh-task-dot {
+  border-color: var(--kh-accent);
+}
+
+.kh-task-section[data-status="doing"] .kh-task-dot::before {
+  content: "";
+  display: block;
+  inline-size: 50%;
+  block-size: 100%;
+  background: var(--kh-accent);
+}
+
+.kh-task-section[data-status="done"] .kh-task-dot {
+  border-color: var(--kh-ok);
+  background: var(--kh-ok);
+}
+
+.kh-task-count {
+  padding-inline: var(--kh-space-8);
+  background: var(--kh-raised);
+  border-radius: var(--kh-radius);
+  color: var(--kh-muted);
+  font-size: var(--kh-font-14);
+}
+
+.kh-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kh-task-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+  padding: var(--kh-space-16);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-task-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--kh-space-16);
+}
+
+.kh-task-title {
+  min-inline-size: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.kh-task-due {
+  flex-shrink: 0;
+  font-size: var(--kh-font-14);
+  font-weight: 600;
+}
+
+.kh-task-card .kh-row-meta {
+  align-items: center;
+}
+
+/* As quiet as the details it sits in; the status buttons are the card's main actions. */
+.kh-task-quote-toggle {
+  color: var(--kh-muted);
+  font-size: var(--kh-font-14);
+}
+
+.kh-task-card-foot {
+  display: flex;
   align-items: center;
   gap: var(--kh-space-8);
-  min-block-size: var(--kh-touch-min);
-  padding-inline: var(--kh-space-4);
+}
+
+.kh-task-menu {
+  margin-inline-start: auto;
+}
+
+.kh-task-finish:not([data-disabled]) {
+  border-color: var(--kh-ok);
+  color: var(--kh-ok);
+}
+
+.kh-task-finish:not([data-disabled]):hover {
+  background: var(--kh-ok-soft);
+}
+
+.kh-task-done-row {
+  flex-direction: row;
+  align-items: center;
+  padding-block: var(--kh-space-6);
+}
+
+.kh-task-done-row .kh-task-title {
+  flex: 1;
   color: var(--kh-muted);
-  font-weight: 500;
 }
 
-.kh-done-toggle:hover {
-  color: var(--kh-text);
+.kh-task-done-mark {
+  flex-shrink: 0;
+  color: var(--kh-ok);
 }
 
-.kh-done-toggle:focus-visible {
-  outline: var(--kh-border-2) solid var(--kh-accent);
-  outline-offset: var(--kh-border-2);
+.kh-task-empty {
+  padding: var(--kh-space-14) var(--kh-space-16);
+  border: var(--kh-border-1) dashed var(--kh-line);
+  border-radius: var(--kh-radius);
+  color: var(--kh-muted);
 }
 
-.kh-done-toggle svg {
-  transition: transform var(--kh-duration-fast) var(--kh-ease-out);
-}
-
-.kh-done-toggle[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .kh-done-toggle svg {
-    transition: none;
+@media (pointer: coarse), (max-width: 52.5em) {
+  .kh-task-card .kh-text-action {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--kh-touch-min);
   }
 }

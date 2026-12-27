@@ -13,14 +13,13 @@ import {
 } from "./demo";
 import { BAD_GATEWAY } from "./http";
 
-const STATUS_LABEL = { todo: "לביצוע", doing: "בתהליך", done: "בוצע" };
-const TASK_TITLE = "משימת צבע";
+const TASK_TITLE = "משימת שמירה";
 
 /**
  * Open a fresh course's task tab with one task in status "doing".
  *
  * @param page Playwright page.
- * @returns The task's status combobox.
+ * @returns The task's finish button.
  */
 async function taskInProgress(page: Page) {
   await page.goto("/");
@@ -35,18 +34,15 @@ async function taskInProgress(page: Page) {
   await page.getByRole("button", { name: "משימה חדשה" }).click();
   await page.getByLabel(/כותרת/).fill(TASK_TITLE);
   await page.getByRole("button", { name: "יצירה" }).click();
-  const status = page.getByRole("combobox", { name: `סטטוס: ${TASK_TITLE}` });
-  await status.click();
-  await page.getByRole("option", { name: STATUS_LABEL.doing }).click();
-  await expect(status).toHaveValue(STATUS_LABEL.doing);
-  return status;
+  await page.getByRole("button", { name: `התחלתי: ${TASK_TITLE}` }).click();
+  await expect(page.getByRole("list", { name: "בתהליך" }).getByText(TASK_TITLE)).toBeVisible();
+  return page.getByRole("button", { name: `סיימתי: ${TASK_TITLE}` });
 }
 
-test("a task status keeps its colour while its change is saving", async ({ page }) => {
-  const status = await taskInProgress(page);
-  const enabledColour = await status.evaluate((el) => getComputedStyle(el).color);
+test("a task cannot be finished twice while its change is saving", async ({ page }) => {
+  const finish = await taskInProgress(page);
 
-  // Hold the next status update so the select stays in its disabled (saving) state.
+  // Hold the next status update so the button stays in its disabled (saving) state.
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -57,15 +53,11 @@ test("a task status keeps its colour while its change is saving", async ({ page 
     return route.continue();
   });
 
-  await status.click();
-  await page.getByRole("option", { name: STATUS_LABEL.done }).click();
-  await expect(status).toBeDisabled();
-  await expect(status).toHaveCSS("color", enabledColour);
+  await finish.click();
+  await expect(finish).toBeDisabled();
   release();
-  // Saved, the finished task waits in the closed group below the open ones.
-  await expect(status).toBeHidden();
-  await page.getByRole("button", { name: "משימות שבוצעו (1)" }).click();
-  await expect(status).toBeEnabled();
+  await expect(finish).toHaveCount(0);
+  await expect(page.getByRole("button", { name: `פתיחה מחדש: ${TASK_TITLE}` })).toBeEnabled();
 });
 
 /** A question with every stimulus kind and one part of each answer type, made through the API. */
@@ -337,8 +329,8 @@ test("a failed background refresh keeps the list and shows the error and a retry
   const title = "משימה שנשארת";
   await page.request.post(`/api/courses/${id}/tasks`, { data: { title } });
   await page.goto(`/courses/${id}/tasks`);
-  const status = page.getByRole("combobox", { name: `סטטוס: ${title}` });
-  await expect(status).toBeVisible();
+  const finish = page.getByRole("button", { name: `סיימתי: ${title}` });
+  await expect(finish).toBeVisible();
 
   // Saving a status refetches the list; that refetch (and its one retry) fails.
   const failList = (url: URL) => url.pathname === `/api/courses/${id}/tasks`;
@@ -347,19 +339,17 @@ test("a failed background refresh keeps the list and shows the error and a retry
       ? route.fulfill({ status: BAD_GATEWAY, contentType: "text/html", body: "<html/>" })
       : route.continue(),
   );
-  await status.click();
-  await page.getByRole("option", { name: STATUS_LABEL.done }).click();
+  await finish.click();
 
   const retry = page.getByRole("alert").getByRole("button", { name: "נסו שוב" });
   await expect(retry).toBeVisible();
   // The list stays as last loaded: the saved status shows only after a refresh succeeds.
-  await expect(status).toHaveValue(STATUS_LABEL.todo);
+  await expect(finish).toBeVisible();
 
   await page.unroute(failList);
   await retry.click();
   await expect(retry).toHaveCount(0);
-  await page.getByRole("button", { name: "משימות שבוצעו (1)" }).click();
-  await expect(status).toHaveValue(STATUS_LABEL.done);
+  await expect(page.getByRole("button", { name: `פתיחה מחדש: ${title}` })).toBeVisible();
 });
 
 test("a course that does not exist shows the not-found page instead of a retry", async ({
