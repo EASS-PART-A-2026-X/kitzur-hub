@@ -19,25 +19,27 @@
   --kh-error-soft: rgba(181, 56, 38, 0.08);
   --kh-ok-soft: rgba(43, 118, 62, 0.1);
   --kh-ok-line: rgba(43, 118, 62, 0.34);
-  /* Per-course academic ink palette (slots 0..5, >= 4.5:1 on --kh-surface). */
-  --kh-course-0: #9e3866;
-  --kh-course-0-soft: rgba(158, 56, 102, 0.09);
-  --kh-course-0-line: rgba(158, 56, 102, 0.34);
-  --kh-course-1: #7b3fa0;
-  --kh-course-1-soft: rgba(123, 63, 160, 0.09);
-  --kh-course-1-line: rgba(123, 63, 160, 0.34);
-  --kh-course-2: #2558b8;
-  --kh-course-2-soft: rgba(37, 88, 184, 0.09);
-  --kh-course-2-line: rgba(37, 88, 184, 0.34);
-  --kh-course-3: #1f7368;
-  --kh-course-3-soft: rgba(31, 115, 104, 0.09);
-  --kh-course-3-line: rgba(31, 115, 104, 0.34);
-  --kh-course-4: #b04a2b;
-  --kh-course-4-soft: rgba(176, 74, 43, 0.09);
-  --kh-course-4-line: rgba(176, 74, 43, 0.34);
-  --kh-course-5: #8a5c00;
-  --kh-course-5-soft: rgba(138, 92, 0, 0.1);
-  --kh-course-5-line: rgba(138, 92, 0, 0.34);
+  /* Per-course editorial ink palette (slots 0..5, >= 6:1 on --kh-surface). */
+  --kh-course-0: #8c3648;
+  --kh-course-0-soft: rgba(140, 54, 72, 0.08);
+  --kh-course-0-line: rgba(140, 54, 72, 0.28);
+  --kh-course-1: #5e4378;
+  --kh-course-1-soft: rgba(94, 67, 120, 0.08);
+  --kh-course-1-line: rgba(94, 67, 120, 0.28);
+  --kh-course-2: #28527a;
+  --kh-course-2-soft: rgba(40, 82, 122, 0.08);
+  --kh-course-2-line: rgba(40, 82, 122, 0.28);
+  --kh-course-3: #255e54;
+  --kh-course-3-soft: rgba(37, 94, 84, 0.08);
+  --kh-course-3-line: rgba(37, 94, 84, 0.28);
+  --kh-course-4: #96472c;
+  --kh-course-4-soft: rgba(150, 71, 44, 0.08);
+  --kh-course-4-line: rgba(150, 71, 44, 0.28);
+  --kh-course-5: #7a5418;
+  --kh-course-5-soft: rgba(122, 84, 24, 0.08);
+  --kh-course-5-line: rgba(122, 84, 24, 0.28);
+  /* Specular highlight sweep on the featured "Ask a question" trigger. */
+  --kh-sheen: rgba(255, 255, 255, 0.65);
   /* Lecture loader wave: a deeper gold, since pale yellow vanishes on the light ground. */
   --kh-wave-front: rgba(214, 178, 24, 0.85);
   --kh-wave-back: rgba(166, 143, 43, 0.42);
@@ -70,25 +72,27 @@
   --kh-error-soft: rgba(255, 122, 107, 0.1);
   --kh-ok-soft: rgba(143, 207, 154, 0.12);
   --kh-ok-line: rgba(143, 207, 154, 0.34);
-  /* Per-course academic ink palette (slots 0..5, >= 4.5:1 on --kh-surface). */
-  --kh-course-0: #e68cb4;
-  --kh-course-0-soft: rgba(230, 140, 180, 0.14);
-  --kh-course-0-line: rgba(230, 140, 180, 0.38);
-  --kh-course-1: #c592f0;
-  --kh-course-1-soft: rgba(197, 146, 240, 0.14);
-  --kh-course-1-line: rgba(197, 146, 240, 0.38);
-  --kh-course-2: #7aa7ff;
-  --kh-course-2-soft: rgba(122, 167, 255, 0.14);
-  --kh-course-2-line: rgba(122, 167, 255, 0.38);
-  --kh-course-3: #6cd0c2;
-  --kh-course-3-soft: rgba(108, 208, 194, 0.14);
-  --kh-course-3-line: rgba(108, 208, 194, 0.38);
-  --kh-course-4: #f09574;
-  --kh-course-4-soft: rgba(240, 149, 116, 0.14);
-  --kh-course-4-line: rgba(240, 149, 116, 0.38);
-  --kh-course-5: #eab85a;
-  --kh-course-5-soft: rgba(234, 184, 90, 0.14);
-  --kh-course-5-line: rgba(234, 184, 90, 0.38);
+  /* Per-course editorial ink palette (slots 0..5, >= 6:1 on --kh-surface). */
+  --kh-course-0: #e08ea0;
+  --kh-course-0-soft: rgba(224, 142, 160, 0.12);
+  --kh-course-0-line: rgba(224, 142, 160, 0.34);
+  --kh-course-1: #bfa3dc;
+  --kh-course-1-soft: rgba(191, 163, 220, 0.12);
+  --kh-course-1-line: rgba(191, 163, 220, 0.34);
+  --kh-course-2: #82b1de;
+  --kh-course-2-soft: rgba(130, 177, 222, 0.12);
+  --kh-course-2-line: rgba(130, 177, 222, 0.34);
+  --kh-course-3: #76c4b6;
+  --kh-course-3-soft: rgba(118, 196, 182, 0.12);
+  --kh-course-3-line: rgba(118, 196, 182, 0.34);
+  --kh-course-4: #e3977c;
+  --kh-course-4-soft: rgba(227, 151, 124, 0.12);
+  --kh-course-4-line: rgba(227, 151, 124, 0.34);
+  --kh-course-5: #dab36d;
+  --kh-course-5-soft: rgba(218, 179, 109, 0.12);
+  --kh-course-5-line: rgba(218, 179, 109, 0.34);
+  /* Specular highlight sweep on the featured "Ask a question" trigger. */
+  --kh-sheen: rgba(242, 217, 78, 0.28);
   /* Lecture loader wave: warm gold and amber. */
   --kh-wave-front: rgba(242, 217, 78, 0.88);
   --kh-wave-back: rgba(217, 166, 46, 0.42);
