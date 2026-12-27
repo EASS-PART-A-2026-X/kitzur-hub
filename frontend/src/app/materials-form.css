@@ -40,21 +40,37 @@
   }
 }
 
+/* Narrower than the page, so a file's controls stay near its name. */
 .kh-held-files {
+  max-inline-size: var(--kh-flashcard-max);
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: var(--kh-space-8);
 }
 
 .kh-held-files li {
-  padding-block: var(--kh-space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kh-space-8) var(--kh-space-12);
+  padding-block: var(--kh-space-8);
   padding-inline: var(--kh-space-12);
   background: var(--kh-raised);
   border-radius: var(--kh-radius);
-  font-size: var(--kh-font-14);
+}
+
+/* The name takes the free width, so every row's controls line up at the end. */
+.kh-held-name {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.kh-held-date {
+  flex-basis: 100%;
 }
 
 /* A fieldset that groups a step's controls for screen readers without the browser's frame. */

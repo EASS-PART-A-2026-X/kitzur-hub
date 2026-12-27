@@ -81,7 +81,8 @@ describe("Task calendar menu", () => {
     const undated: Task = { ...TASK, id: 12, title: "Undated task", due_at: null };
     serveCourse([done, undated]);
     renderRoute("/courses/1/tasks");
-    expect(await screen.findByText(done.title)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "משימות שבוצעו (1)" }));
+    expect(screen.getByText(done.title)).toBeInTheDocument();
     expect(screen.getByText(undated.title)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /הוספה ליומן/ })).not.toBeInTheDocument();
   });

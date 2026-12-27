@@ -12,6 +12,7 @@ import forms from "./he.forms";
 import home from "./he.home";
 import lectureAnalysis from "./he.lectureAnalysis";
 import lectures from "./he.lectures";
+import materials from "./he.materials";
 import practice from "./he.practice";
 import shell from "./he.shell";
 import status from "./he.status";
@@ -74,39 +75,7 @@ const he = {
     },
   },
   desk,
-  materials: {
-    dropTitle: "גררו לכאן סילבוס או מבחני עבר",
-    dropHint: "קבצים נתמכים: \u2066{{formats}}\u2069. אין תמיכה ב-PDF סרוק.",
-    heldFiles_one: "קובץ אחד מוכן להעלאה",
-    heldFiles_two: "שני קבצים מוכנים להעלאה",
-    heldFiles_other: "{{count}} קבצים מוכנים להעלאה",
-    heldFilesLabel: "קבצים שמוכנים להעלאה",
-    stepKind: "מה העליתם?",
-    stepDate: "מתי היה המבחן? (לא חובה)",
-    upload: "העלאה",
-    extracted_one: "חולץ תו אחד",
-    extracted_two: "חולצו שני תווים",
-    extracted_other: "חולצו {{count}} תווים",
-    extractedFromPages: "{{extracted}} {{pages}}",
-    empty: "עוד אין חומרי קורס. העלו סילבוס ומבחני עבר ונוכל לעבוד איתם.",
-    listLabel: "חומרי הקורס שהועלו",
-    kind: "סוג",
-    kinds: {
-      syllabus: "סילבוס",
-      past_exam: "מבחן עבר",
-    },
-    pages_one: "עמוד אחד",
-    pages_two: "שני עמודים",
-    pages_other: "{{count}} עמודים",
-    textFile: "קובץ טקסט",
-    chars_one: "תו אחד",
-    chars_two: "שני תווים",
-    chars_other: "{{count}} תווים",
-    preview: "הטקסט שחולץ",
-    deleted: "הקובץ נמחק.",
-    deleteTitle: "מחיקת קובץ",
-    deleteConfirm: 'למחוק את "{{name}}"?',
-  },
+  materials,
   practice,
   exams,
   lectureAnalysis,

@@ -183,7 +183,8 @@ describe("Course frame and Tasks page", () => {
     const first = await screen.findByRole("checkbox", { name: `סימון כבוצע: ${TASK.title}` });
     await userEvent.click(first);
     await userEvent.click(screen.getByRole("checkbox", { name: "סימון כבוצע: EX2" }));
-    expect(await screen.findByRole("checkbox", { name: "פתיחה מחדש: EX2" })).toBeChecked();
+    await userEvent.click(await screen.findByRole("button", { name: "משימות שבוצעו (1)" }));
+    expect(screen.getByRole("checkbox", { name: "פתיחה מחדש: EX2" })).toBeChecked();
     expect(first).toBeDisabled();
     failFirst();
     expect(await screen.findByText(/משהו השתבש בשרת/)).toBeInTheDocument();
@@ -209,6 +210,7 @@ describe("Course frame and Tasks page", () => {
     expect(markDone).not.toBeChecked();
     await userEvent.click(markDone);
     await waitFor(() => expect(patches).toEqual([{ status: "done" }]));
+    await userEvent.click(await screen.findByRole("button", { name: "משימות שבוצעו (1)" }));
 
     const markOpen = await screen.findByRole("checkbox", {
       name: `פתיחה מחדש: ${TASK.title}`,

@@ -39,6 +39,36 @@ describe("numbers out of range", () => {
     await waitFor(() => expect(bodies).toEqual([expect.objectContaining({ weight_pct: 100 })]));
   });
 
+  it("keeps an exam year of 26, explains it after leaving the field and does not upload", async () => {
+    let uploads = 0;
+    serveFrame();
+    server.use(
+      http.get(apiUrl("/courses/1/materials"), () => HttpResponse.json([])),
+      http.post(apiUrl("/courses/1/materials"), () => {
+        uploads += 1;
+        return HttpResponse.json(MATERIAL, { status: 201 });
+      }),
+    );
+    renderRoute("/courses/1/materials");
+    await screen.findByText("גררו לכאן סילבוס או מבחני עבר");
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error("no file input");
+    await userEvent.upload(input, new File(["x"], "exam.pdf"));
+    await userEvent.click(await screen.findByRole("button", { name: "מבחן עבר" }));
+    const year = screen.getByLabelText("שנת המבחן");
+    await userEvent.type(year, "26");
+    expect(screen.queryByText(YEAR_ERROR)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "העלאה" }));
+    expect(await screen.findByText(YEAR_ERROR)).toBeInTheDocument();
+    expect(year).toHaveValue("26");
+    expect(uploads).toBe(0);
+
+    await userEvent.clear(year);
+    await userEvent.type(year, "2026");
+    await userEvent.click(screen.getByRole("button", { name: "העלאה" }));
+    await waitFor(() => expect(uploads).toBe(1));
+  });
+
   it("keeps an exam year of 26 in the date dialog and does not save it", async () => {
     let saves = 0;
     serveFrame();

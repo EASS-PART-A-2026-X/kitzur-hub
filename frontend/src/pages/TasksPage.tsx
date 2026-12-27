@@ -1,26 +1,26 @@
 /**
- * Tasks page: status filter, task list, and create/edit/delete.
+ * Tasks page: status filter, open tasks above the finished ones, and create/edit/delete.
  */
 import { Button, Group, SegmentedControl } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconPlus } from "@tabler/icons-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TaskStatusValues } from "../api/generated";
-import type { Task, TaskStatus } from "../api/types";
+import { TASK_STATUS, TaskStatusValues } from "../api/generated";
+import type { Task } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
 import { TaskFormModal } from "../components/TaskFormModal";
-import { TaskRow } from "../components/TaskRow";
+import { TaskSections } from "../components/TaskSections";
 import { ICON_SIZE } from "../config/constants";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useNotify } from "../hooks/useNotify";
 import { usePageTitle } from "../hooks/usePageTitle";
-import { useDeleteTask, useTasks, useUpdateTask } from "../hooks/useTasks";
+import { useTaskStatusChange } from "../hooks/useTaskStatusChange";
+import { useDeleteTask, useTasks } from "../hooks/useTasks";
 import { isTaskStatus } from "../lib/guards";
-
-const ALL = "all";
+import { ALL_TASKS, type TaskFilter } from "../lib/tasks";
 
 /**
  * List the course's tasks with the shared four states.
@@ -32,14 +32,14 @@ export function TasksPage() {
   const course = useCurrentCourse();
   usePageTitle(t("nav.sections.tasks"), course.name);
   const notify = useNotify();
-  const [filter, setFilter] = useState<TaskStatus | typeof ALL>(ALL);
-  const tasks = useTasks(course.id, filter === ALL ? null : filter);
-  const update = useUpdateTask(course.id, notify.error);
+  const [filter, setFilter] = useState<TaskFilter>(ALL_TASKS);
+  const tasks = useTasks(course.id, filter === ALL_TASKS ? null : filter);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const status = useTaskStatusChange(course.id, tasks.data ?? [], filter, headingRef);
   const remove = useDeleteTask(course.id, notify.error);
   const [formOpen, form] = useDisclosure(false);
   const [editing, setEditing] = useState<Task | undefined>();
-  /** Tasks whose status is being saved; several rows can be in flight at once. */
-  const [savingIds, setSavingIds] = useState<readonly number[]>([]);
+  const [doneOpen, setDoneOpen] = useState(false);
   const [deleting, setDeleting] = useState<Task | null>(null);
 
   /** Open the form, empty for a new task or filled for an existing one. */
@@ -48,12 +48,10 @@ export function TasksPage() {
     form.open();
   };
 
-  /** Save a row's new status, keeping its controls disabled until its own request ends. */
-  const changeStatus = async (taskId: number, status: TaskStatus) => {
-    setSavingIds((ids) => [...ids, taskId]);
-    // The hook already reported a failure, so the row only has to be released.
-    await update.mutateAsync({ taskId, changes: { status } }).catch(() => undefined);
-    setSavingIds((ids) => ids.filter((id) => id !== taskId));
+  /** Show a task that was just added, even when the filter or the closed group would hide it. */
+  const reveal = (task: Task) => {
+    if (filter !== ALL_TASKS && filter !== task.status) setFilter(ALL_TASKS);
+    if (task.status === TASK_STATUS.DONE) setDoneOpen(true);
   };
 
   /** Delete the task chosen in the confirmation dialog. */
@@ -67,14 +65,14 @@ export function TasksPage() {
 
   return (
     <div className="kh-page kh-page-narrow">
-      <PageTitle>{t("nav.sections.tasks")}</PageTitle>
+      <PageTitle headingRef={headingRef}>{t("nav.sections.tasks")}</PageTitle>
       <Group gap="sm">
         <SegmentedControl
           aria-label={t("tasks.filterLabel")}
           value={filter}
-          onChange={(value) => (value === ALL || isTaskStatus(value)) && setFilter(value)}
+          onChange={(value) => (value === ALL_TASKS || isTaskStatus(value)) && setFilter(value)}
           data={[
-            { value: ALL, label: t("tasks.filterAll") },
+            { value: ALL_TASKS, label: t("tasks.filterAll") },
             ...TaskStatusValues.map((s) => ({ value: s, label: t(`tasks.statuses.${s}`) })),
           ]}
         />
@@ -89,31 +87,38 @@ export function TasksPage() {
       <QueryState
         query={tasks}
         empty={
-          filter === ALL
+          filter === ALL_TASKS
             ? t("tasks.empty")
             : t("tasks.emptyFiltered", { status: t(`tasks.statuses.${filter}`) })
         }
         emptyAction={
-          filter === ALL ? undefined : { label: t("tasks.showAll"), onClick: () => setFilter(ALL) }
+          filter === ALL_TASKS
+            ? undefined
+            : { label: t("tasks.showAll"), onClick: () => setFilter(ALL_TASKS) }
         }
       >
         {(items) => (
-          <ul className="kh-rows" aria-label={t("tasks.listLabel")}>
-            {items.map((task) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                busy={savingIds.includes(task.id)}
-                onStatusChange={(status) => void changeStatus(task.id, status)}
-                onEdit={() => openForm(task)}
-                onDelete={() => setDeleting(task)}
-              />
-            ))}
-          </ul>
+          <TaskSections
+            tasks={items}
+            split={filter === ALL_TASKS}
+            doneOpen={doneOpen}
+            onToggleDoneGroup={() => setDoneOpen((shown) => !shown)}
+            savingIds={status.savingIds}
+            onStatusChange={(task, next) => void status.changeStatus(task, next)}
+            onToggleDone={(task) => void status.toggleDone(task)}
+            onEdit={openForm}
+            onDelete={setDeleting}
+          />
         )}
       </QueryState>
 
-      <TaskFormModal courseId={course.id} opened={formOpen} onClose={form.close} task={editing} />
+      <TaskFormModal
+        courseId={course.id}
+        opened={formOpen}
+        onClose={form.close}
+        task={editing}
+        onCreated={reveal}
+      />
       <ConfirmDialog
         opened={deleting !== null}
         title={t("tasks.deleteTitle")}

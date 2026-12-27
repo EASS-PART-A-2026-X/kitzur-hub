@@ -89,7 +89,7 @@ describe("Materials page", () => {
     );
     renderRoute("/courses/1/materials");
     await screen.findByText(/העלו סילבוס/);
-    expect(screen.queryByText("מה העליתם?")).toBeNull();
+    expect(screen.queryByText("מה סוג הקובץ?")).toBeNull();
     await userEvent.upload(fileInput(), new File(["%PDF"], "exam.pdf"));
     const held = await screen.findByRole("list", { name: "קבצים שמוכנים להעלאה" });
     expect(within(held).getByText("exam.pdf")).toBeInTheDocument();
@@ -105,7 +105,7 @@ describe("Materials page", () => {
     expect(forms.map((form) => form.get("kind"))).toEqual(["past_exam"]);
     // Once in the upload results and once in the refreshed list; the form is back at its first step.
     expect(await screen.findAllByText("exam.pdf")).toHaveLength(2);
-    expect(screen.queryByText("מה העליתם?")).toBeNull();
+    expect(screen.queryByText("מה סוג הקובץ?")).toBeNull();
   });
 
   it("clears the held files without uploading", async () => {
@@ -196,7 +196,7 @@ describe("Materials page", () => {
     renderRoute("/courses/1/materials");
     await screen.findByText(/העלו סילבוס/);
     await userEvent.upload(fileInput(), new File(["%PDF"], "exam.pdf"));
-    await screen.findByText("מה העליתם?");
+    await screen.findByText("מה סוג הקובץ?");
     expect(screen.queryByLabelText("שנת המבחן")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "מבחן עבר" }));
     await userEvent.type(screen.getByLabelText("שנת המבחן"), "2026");
@@ -231,7 +231,7 @@ describe("Materials page", () => {
     renderRoute("/courses/1/materials");
     await screen.findByText(/העלו סילבוס/);
     await holdAs([new File(["%PDF"], "exam.pdf")], "מבחן עבר");
-    expect(screen.getByRole("group", { name: "מה העליתם?" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "מה סוג הקובץ?" })).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("שנת המבחן"), "2026");
     await userEvent.click(screen.getByRole("button", { name: "מבחן עבר" }));
     expect(screen.getByLabelText("שנת המבחן")).toHaveValue("2026");

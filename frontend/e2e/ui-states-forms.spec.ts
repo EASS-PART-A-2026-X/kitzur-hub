@@ -51,7 +51,7 @@ test("on a phone a sticky button opens the summary's topic map", async ({ page }
 test("materials upload grows step by step and sends only on the Upload click", async ({ page }) => {
   await page.goto("/courses/1/materials");
   await expect(page.getByText("גררו לכאן סילבוס או מבחני עבר")).toBeVisible();
-  await expect(page.getByText("מה העליתם?")).toBeHidden();
+  await expect(page.getByText("מה סוג הקובץ?")).toBeHidden();
   let posted = false;
   page.on("request", (request) => {
     if (request.method() === "POST" && request.url().includes("/materials")) posted = true;
@@ -64,7 +64,7 @@ test("materials upload grows step by step and sends only on the Upload click", a
     mimeType: "text/plain",
     buffer: Buffer.from(`שבוע 1: מבוא\nשבוע 2: FastAPI\nגרסה ${stamp}`),
   });
-  await expect(page.getByText("מה העליתם?")).toBeInViewport();
+  await expect(page.getByText("מה סוג הקובץ?")).toBeInViewport();
   await page.getByRole("button", { name: "מבחן עבר", exact: true }).click();
   await expect(page.getByText("מתי היה המבחן? (לא חובה)")).toBeVisible();
   await page.getByRole("button", { name: "סילבוס", exact: true }).click();
@@ -72,7 +72,7 @@ test("materials upload grows step by step and sends only on the Upload click", a
   expect(posted).toBe(false);
   await page.getByRole("button", { name: "העלאה", exact: true }).click();
   await expect(page.getByText(/חולצו \d+ תווים/)).toBeVisible();
-  await expect(page.getByText("מה העליתם?")).toBeHidden();
+  await expect(page.getByText("מה סוג הקובץ?")).toBeHidden();
 });
 
 test("a dated task offers Google Calendar and an .ics download", async ({ page }) => {
@@ -95,6 +95,8 @@ test("on a phone a tap near the edge of a task's touch box ticks it", async ({ p
   const touchBox = row.locator(".kh-task-check");
   // Forced: the tap lands on the input inside the box, not on the box itself.
   await touchBox.click({ position: { x: BOX_EDGE_INSET, y: BOX_EDGE_INSET }, force: true });
+  // A ticked task moves into the closed group under the list.
+  await page.getByRole("button", { name: /^משימות שבוצעו/ }).click();
   await expect(checkbox).toBeChecked();
   // Put the seeded task back, for the tests that share this database.
   await checkbox.click();

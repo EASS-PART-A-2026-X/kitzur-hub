@@ -9,6 +9,7 @@ import type { Task, TaskStatus } from "../api/types";
 import { ROUTES } from "../config/constants";
 import { formatClock } from "../lib/format";
 import { isTaskStatus } from "../lib/guards";
+import { taskCheckId } from "../lib/tasks";
 import { dirOf } from "../lib/text";
 import { RowActionsMenu } from "./RowActionsMenu";
 import { TaskCalendarMenu } from "./TaskCalendarMenu";
@@ -29,6 +30,8 @@ interface TaskRowProps {
   /** Disables the status control while a change is being saved. */
   busy?: boolean;
   onStatusChange: (status: TaskStatus) => void;
+  /** The checkbox: mark done, or reopen. */
+  onToggleDone: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -39,7 +42,14 @@ interface TaskRowProps {
  * @param props The task and its action handlers.
  * @returns The row.
  */
-export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }: TaskRowProps) {
+export function TaskRow({
+  task,
+  busy = false,
+  onStatusChange,
+  onToggleDone,
+  onEdit,
+  onDelete,
+}: TaskRowProps) {
   const { t } = useTranslation();
   const done = task.status === TASK_STATUS.DONE;
   const fromLecture = task.origin === TASK_ORIGIN.LECTURE;
@@ -51,16 +61,17 @@ export function TaskRow({ task, busy = false, onStatusChange, onEdit, onDelete }
     <li className={done ? "kh-row-done" : undefined}>
       <div className="kh-task-row-main">
         <Checkbox
+          id={taskCheckId(task.id)}
           className="kh-task-check"
           checked={done}
           disabled={busy}
           aria-label={t(done ? "tasks.markOpen" : "tasks.markDone", { title: task.title })}
-          onChange={() => onStatusChange(done ? TASK_STATUS.TODO : TASK_STATUS.DONE)}
+          onChange={onToggleDone}
         />
         <div className="kh-shrink">
           <div className="kh-row-title-line">
-            <div className="kh-row-title" dir={dirOf(task.title)}>
-              {task.title}
+            <div className="kh-row-title">
+              <span dir={dirOf(task.title)}>{task.title}</span>
             </div>
             {fromLecture && <span className="kh-tag">{t("tasks.fromLecture")}</span>}
           </div>

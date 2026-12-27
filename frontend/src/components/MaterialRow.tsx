@@ -48,8 +48,8 @@ export function MaterialRow({
   return (
     <li>
       <div>
-        <div className="kh-row-title" dir={dirOf(material.filename)}>
-          {material.filename}
+        <div className="kh-row-title">
+          <span dir={dirOf(material.filename)}>{material.filename}</span>
         </div>
         <div className="kh-row-meta">
           {pastExam && examDate && <span className="kh-tag kh-figures">{examDate}</span>}
