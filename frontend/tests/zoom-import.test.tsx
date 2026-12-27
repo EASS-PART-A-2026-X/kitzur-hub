@@ -62,6 +62,7 @@ describe("Zoom import page", () => {
     expect(bookmark.getAttribute("href")?.startsWith(ZOOM_HANDOFF.SCHEME)).toBe(true);
     expect(screen.getByText("התקנה, פעם אחת")).toBeInTheDocument();
     expect(screen.getByText("שימוש, בכל הרצאה")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^הדגמה: גוררים/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "חזרה לדף הבית" })).toHaveAttribute(
       "href",
       ROUTES.home,
@@ -81,6 +82,7 @@ describe("Zoom import page", () => {
     renderRoute(ROUTES.zoomImport);
     await screen.findByRole("heading", { level: 1, name: "ייבוא תמלולים מ-Zoom" });
     expect(screen.queryByText(/Ctrl\+Shift\+B/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /^הדגמה: גוררים/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "שליחה ל-KitzurHub" })).not.toBeInTheDocument();
     expect(await screen.findByText(/זמין ממחשב/)).toBeInTheDocument();
 
@@ -156,7 +158,7 @@ describe("Zoom import page", () => {
     expect(sentTo).toEqual(["1", "1"]);
   });
 
-  it("imports a handed-off transcript into the course and opens the new lecture", async () => {
+  it("imports a handed-off transcript into the course, confirms it and leads to the lecture", async () => {
     const imported = { ...LECTURE, id: 9 };
     let sent: unknown = null;
     serveFrame();
@@ -169,13 +171,23 @@ describe("Zoom import page", () => {
     );
     const { router } = renderRoute(await handoffPath());
     expect(await screen.findByText("שתי שורות תמלול")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "התמלול הגיע בהצלחה" })).toBeInTheDocument();
+    expect(screen.getByText("14.12.2026")).toBeInTheDocument();
+    expect(screen.getByText("משך 1:00:00")).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.hash).toBe(""));
     await userEvent.click(screen.getByRole("button", { name: "ייבוא ההרצאה" }));
+    expect(await screen.findByRole("heading", { name: "ההרצאה יובאה בהצלחה" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "ייבוא ההרצאה" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "לכל ההרצאות בקורס" })).toHaveAttribute(
+      "href",
+      ROUTES.lectures(1),
+    );
+    await userEvent.click(screen.getByRole("link", { name: "פתיחת ההרצאה" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(ROUTES.lecture(1, 9)));
     expect(sent).toMatchObject({ result: { meet: { topic: ZOOM_INFO.result.meet.topic } } });
   });
 
-  it("opens the existing lecture when the transcript was imported before", async () => {
+  it("says so and leads to the existing lecture when the transcript was imported before", async () => {
     serveFrame();
     server.use(
       http.post(apiUrl("/courses/1/lectures/import"), () =>
@@ -185,6 +197,8 @@ describe("Zoom import page", () => {
     );
     const { router } = renderRoute(await handoffPath());
     await userEvent.click(await screen.findByRole("button", { name: "ייבוא ההרצאה" }));
+    await screen.findByRole("heading", { name: "ההרצאה כבר נמצאת בקורס" });
+    await userEvent.click(screen.getByRole("link", { name: "פתיחת ההרצאה" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(ROUTES.lecture(1, 5)));
   });
 

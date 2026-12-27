@@ -9,6 +9,7 @@ import { Link, useNavigate, useOutletContext } from "react-router";
 import { InvalidHandoff } from "../components/InvalidHandoff";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
+import { ZoomGuideClip } from "../components/ZoomGuideClip";
 import { ZoomImportForm } from "../components/ZoomImportForm";
 import { ZoomInstallSteps } from "../components/ZoomInstallSteps";
 import { ZoomPhoneUpload } from "../components/ZoomPhoneUpload";
@@ -33,7 +34,7 @@ export function ZoomImportPage() {
   usePageTitle(t("zoomImport.title"), course?.name);
   const { hasFragment, query } = useZoomHandoff();
   return (
-    <Stack className="kh-zoom-import">
+    <Stack className={hasFragment ? "kh-page-narrow" : "kh-zoom-import"}>
       <PageTitle>{t("zoomImport.title")}</PageTitle>
       {hasFragment ? (
         <QueryState query={query} skeletonRows={SKELETON_ROWS.SHORT}>
@@ -94,6 +95,7 @@ function Install() {
         {t("zoomImport.intro")}
       </Text>
       <ZoomInstallSteps />
+      <ZoomGuideClip />
     </Stack>
   );
 }

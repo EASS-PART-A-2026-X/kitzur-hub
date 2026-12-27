@@ -46,6 +46,9 @@ export const COURSE_ZOOM_IMPORT = {
   path: (courseId: number) => `/courses/${courseId}/import/zoom`,
 } as const;
 
+/** Pixel size of the guide clip, so the page keeps its place while the clip loads. */
+export const CLIP_SIZE = { WIDTH: 960, HEIGHT: 600 } as const;
+
 /** What the import page opens when a link held no transcript. */
 export const HANDOFF_HELP = { UPLOAD: "upload", STEPS: "steps" } as const;
 

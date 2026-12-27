@@ -106,6 +106,21 @@ export async function decodeHandoff(fragment: string): Promise<ZoomTranscript | 
 }
 
 /**
+ * The day a recording was made.
+ *
+ * Developer note: Zoom writes wall-clock text without a zone ("Dec 14, 2026 05:00 PM"). It is
+ * read and formatted in the same device zone, so the day never shifts.
+ *
+ * @param transcript The decoded transcript.
+ * @returns "YYYY-MM-DD", or null when Zoom gave no readable date.
+ */
+export function recordedOn(transcript: ZoomTranscript): string | null {
+  const started = new Date(transcript.result.meet.meetingStartTimeStr ?? "");
+  // en-CA formats dates as YYYY-MM-DD.
+  return Number.isNaN(started.getTime()) ? null : new Intl.DateTimeFormat("en-CA").format(started);
+}
+
+/**
  * Wrap a transcript as the file the import endpoint takes.
  *
  * @param transcript The decoded transcript.

@@ -132,21 +132,129 @@
   font-size: var(--kh-font-14);
 }
 
-/* The arrived transcript, ready to import. */
-.kh-arrived {
+/* The recorded walk-through under the setup steps. */
+.kh-guide-clip {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--kh-space-14);
-  max-inline-size: var(--kh-main-min);
-  padding: var(--kh-space-24);
-  background: var(--kh-surface);
-  border: var(--kh-border-1) solid var(--kh-raised);
+  gap: var(--kh-space-12);
+  inline-size: 100%;
+  max-inline-size: var(--kh-page-narrow);
+  margin-inline: auto;
+}
+
+.kh-guide-clip img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);
 }
 
-.kh-arrived-field {
-  align-self: stretch;
+/* Import progress: three steps joined by a line that turns green as they complete. */
+.kh-import-progress {
+  display: flex;
+  gap: var(--kh-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kh-import-progress li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+  padding-block-start: var(--kh-space-12);
+  border-block-start: var(--kh-border-3) solid var(--kh-line);
+  color: var(--kh-muted);
+  font-size: var(--kh-font-14);
+}
+
+.kh-import-progress li[aria-current] {
+  border-color: var(--kh-accent);
+  color: var(--kh-text);
+  font-weight: 600;
+}
+
+.kh-import-progress li[data-complete] {
+  border-color: var(--kh-ok);
+  color: var(--kh-text);
+}
+
+.kh-import-dot {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--kh-space-24);
+  block-size: var(--kh-space-24);
+  border: var(--kh-border-1) solid currentcolor;
+  border-radius: 50%;
+}
+
+[data-complete] > .kh-import-dot {
+  background: var(--kh-ok);
+  border-color: var(--kh-ok);
+  color: var(--kh-surface);
+}
+
+/* The arrived transcript, ready to import, and the confirmation that replaces it. */
+.kh-arrived {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-20);
+  padding: var(--kh-space-24);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-arrived-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-14);
+  padding: var(--kh-space-16);
+  background: var(--kh-ok-soft);
+  border-radius: var(--kh-radius);
+}
+
+.kh-ok-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--kh-space-40);
+  block-size: var(--kh-space-40);
+  background: var(--kh-ok);
+  border-radius: 50%;
+  color: var(--kh-surface);
+}
+
+.kh-arrived-title,
+.kh-arrived-topic {
+  margin: 0;
+  font-size: var(--kh-font-20);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.kh-arrived-title:focus {
+  outline: none;
+}
+
+.kh-arrived-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kh-space-4) var(--kh-space-20);
+  margin: var(--kh-space-6) 0 0;
+  padding: 0;
+  color: var(--kh-muted);
+  list-style: none;
+}
+
+.kh-import-done {
+  align-items: center;
+  gap: var(--kh-space-12);
+  padding-block: var(--kh-space-40);
+  border-color: var(--kh-ok);
+  text-align: center;
 }
 
 .kh-zoom-phone {

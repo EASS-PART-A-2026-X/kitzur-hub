@@ -126,16 +126,18 @@ test("the Zoom bookmarklet hands a recording's transcript to a course", async ({
   await target.click();
   await hub.getByRole("option", { name: course.name }).click();
   await hub.getByRole("button", { name: "ייבוא ההרצאה" }).click();
+  await expect(hub.getByRole("heading", { name: "ההרצאה יובאה בהצלחה" })).toBeVisible();
+  await hub.getByRole("link", { name: "פתיחת ההרצאה" }).click();
   await expect(hub).toHaveURL(new RegExp(`/courses/${course.id}/lectures/\\d+$`));
   const lectureUrl = hub.url();
-  await expect(hub.getByText(/^ההרצאה ".*" יובאה\.$/)).toBeVisible();
 
   // The same recording again opens the lecture that is already in the course.
   const again = await sendFromZoom(zoomPage, code);
   await again.getByRole("combobox", { name: "לאיזה קורס לייבא" }).click();
   await again.getByRole("option", { name: course.name }).click();
   await again.getByRole("button", { name: "ייבוא ההרצאה" }).click();
-  await expect(again.getByText("ההרצאה כבר קיימת בקורס, אז פתחנו אותה.")).toBeVisible();
+  await expect(again.getByRole("heading", { name: "ההרצאה כבר נמצאת בקורס" })).toBeVisible();
+  await again.getByRole("link", { name: "פתיחת ההרצאה" }).click();
   await expect(again).toHaveURL(lectureUrl);
 });
 
