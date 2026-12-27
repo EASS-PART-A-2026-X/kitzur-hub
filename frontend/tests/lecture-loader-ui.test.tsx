@@ -1,11 +1,12 @@
 /**
  * Component tests for the lecture analysis loader: three lanes that run at once.
  */
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { JOB_EVENT_TYPE } from "../src/api/generated";
 import { LectureAnalysisLoader } from "../src/components/lecture/LectureAnalysisLoader";
-import { LOADER_STATUS } from "../src/config/constants";
+import { LiquidVessel } from "../src/components/lecture/LiquidVessel";
+import { LIQUID_LOADER, LOADER_STATUS } from "../src/config/constants";
 import { LANE_STATE } from "../src/config/loader";
 import type { JobProgress, JobStep } from "../src/hooks/useJobEvents";
 import { renderWithProviders } from "./render";
@@ -123,7 +124,8 @@ describe("LectureAnalysisLoader", () => {
     expect(radar.querySelectorAll(".kh-strip-hit")).toHaveLength(2);
     expect(within(summary).getByText("נושאים: 7 · מונחים: 4")).toBeInTheDocument();
     expect(within(tasks).getByText("משימה אחת נוספה לרשימה")).toBeInTheDocument();
-    expect(screen.getByText("שומרים את התוצאות...")).toBeInTheDocument();
+    expect(screen.getByText("שומרים ופותחים את הסיכום...")).toBeInTheDocument();
+    expect(document.querySelectorAll(".kh-ll-card > .kh-ll-bar")).toHaveLength(1);
   });
 
   it("names the one lane still running and a lone hint in the singular", () => {
@@ -168,5 +170,52 @@ describe("LectureAnalysisLoader", () => {
     renderLanes([...RUNNING_STEPS, { type: JOB_EVENT_TYPE.CHARS_RECEIVED, chars: 900 }]);
     expect(screen.queryByText(/900/)).toBeNull();
     expect(screen.queryByText(/תווים/)).toBeNull();
+  });
+
+  it("leads the chunks into a synthesis tile that waits, works and completes", () => {
+    const chunksDone = DONE_STEPS.filter((step) => step.type !== JOB_EVENT_TYPE.SUMMARY_WRITTEN);
+    const cases = [
+      { steps: RUNNING_STEPS, name: "סקירה ומילון: ממתינים", status: LOADER_STATUS.PENDING },
+      { steps: chunksDone, name: "סקירה ומילון: נכתבים", status: LOADER_STATUS.ACTIVE },
+      { steps: DONE_STEPS, name: "סקירה ומילון: הושלמו", status: LOADER_STATUS.DONE },
+    ];
+    for (const { steps, name, status } of cases) {
+      const [, summary] = renderLanes(steps);
+      const tile = within(summary).getByRole("img", { name });
+      expect(tile).toHaveAttribute("data-status", status);
+      expect(tile.querySelector(".kh-ll-bar") !== null).toBe(status === LOADER_STATUS.ACTIVE);
+      expect(tile.querySelector(".kh-vessel-check") !== null).toBe(status === LOADER_STATUS.DONE);
+      cleanup();
+    }
+  });
+
+  it("says the chunks are ready while the overview is written, with no finishing bar yet", () => {
+    const steps = DONE_STEPS.filter((step) => step.type !== JOB_EVENT_TYPE.SUMMARY_WRITTEN);
+    const [, summary] = renderLanes(steps);
+    expect(within(summary).getByText(/^כל החלקים מוכנים/)).toBeInTheDocument();
+    expect(document.querySelector(".kh-ll-card > .kh-ll-bar")).toBeNull();
+  });
+
+  it("says it is starting, not saving, before the first event arrives", () => {
+    renderLanes([]);
+    expect(screen.getByText("מתחילים...")).toBeInTheDocument();
+    expect(document.querySelector(".kh-ll-bar")).toBeNull();
+  });
+});
+
+describe("LiquidVessel", () => {
+  /** Deepest point of the front wave's surface: its 8-unit baseline plus half its 7-unit swing. */
+  const FRONT_TROUGH = 11.5;
+
+  it("covers the whole box when done, with no second clip cutting its corners", () => {
+    renderWithProviders(<LiquidVessel label="0:00" ariaLabel="v" status={LOADER_STATUS.DONE} />);
+    const vessel = screen.getByRole("img", { name: "v" });
+    expect(vessel.querySelector("clipPath, [clip-path]")).toBeNull();
+    expect(vessel.querySelector("svg")).toHaveAttribute("preserveAspectRatio", "none");
+    const level = vessel.querySelector(".kh-liquid-level")?.getAttribute("transform");
+    expect(level).toBe(`translate(0 ${-LIQUID_LOADER.WAVE_Y_EXTRA})`);
+    expect(LIQUID_LOADER.WAVE_Y_EXTRA - FRONT_TROUGH).toBeGreaterThan(
+      LIQUID_LOADER.WAVE_BACK_OFFSET,
+    );
   });
 });

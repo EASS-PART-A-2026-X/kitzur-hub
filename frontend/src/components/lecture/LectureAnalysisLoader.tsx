@@ -21,6 +21,7 @@ import { LiquidVessel } from "./LiquidVessel";
 import { LoaderLane } from "./loader/LoaderLane";
 import { RadarScope } from "./loader/RadarScope";
 import { RadarStrip } from "./loader/RadarStrip";
+import { SummarySynthesisTile } from "./loader/SummarySynthesisTile";
 import { TasksReadIcon } from "./loader/TasksReadIcon";
 
 /** Size of the summary lane's page icon, in CSS pixels of the SVG. */
@@ -49,7 +50,7 @@ export function LectureAnalysisLoader({ progress }: { progress: JobProgress }) {
           <Text fw={600} size="md">
             {t("lectureAnalysis.progressTitle")}
           </Text>
-          <Text size="sm" className="kh-muted">
+          <Text size="sm" className={state.finishing ? "kh-ll-finishing" : "kh-muted"}>
             {headerLine(state, t)}
           </Text>
         </div>
@@ -59,6 +60,7 @@ export function LectureAnalysisLoader({ progress }: { progress: JobProgress }) {
           </span>
         )}
       </header>
+      {state.finishing && <span className="kh-ll-bar" aria-hidden />}
 
       {state.attempt > 1 && (
         <Text size="sm" className="kh-error">
@@ -109,6 +111,7 @@ export function LectureAnalysisLoader({ progress }: { progress: JobProgress }) {
                 status={chunk.status}
               />
             ))}
+            {summary.chunks.length > 0 && <SummarySynthesisTile status={summary.synthesis} />}
           </div>
         </LoaderLane>
 

@@ -194,10 +194,10 @@ export type LoaderStatus = (typeof LOADER_STATUS)[keyof typeof LOADER_STATUS];
  */
 export const LIQUID_LOADER = {
   VIEW: 100,
-  CORNER_RADIUS: 22,
   /** Level of a vessel whose chunk is being written. */
   ACTIVE_FILL: 0.5,
-  WAVE_Y_EXTRA: 12,
+  /** Clears the wave's full height past the top and bottom, so a done vessel shows no dip. */
+  WAVE_Y_EXTRA: 18,
   WAVE_BACK_OFFSET: 4,
 } as const;
 

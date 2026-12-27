@@ -24,6 +24,7 @@
 .kh-vessel-svg {
   position: absolute;
   inset: 0;
+  display: block;
   inline-size: 100%;
   block-size: 100%;
 }
@@ -99,6 +100,52 @@
     inline-size: var(--kh-vessel-size-sm);
     block-size: var(--kh-vessel-size-sm);
   }
+
+  /* An hour-long clock such as 1:02:05 must clear the small vessel's edges. */
+  .kh-vessel-label {
+    letter-spacing: -0.04em;
+  }
+}
+
+/* The last summary step: a wider tile that the chunk vessels lead into. */
+.kh-synthesis-step {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-10);
+}
+
+.kh-synthesis-arrow {
+  flex: none;
+  color: var(--kh-muted);
+}
+
+.kh-synthesis {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kh-space-8);
+  inline-size: auto;
+  min-inline-size: var(--kh-vessel-synthesis-min);
+  padding-inline: var(--kh-space-10);
+}
+
+.kh-synthesis-label {
+  font-size: var(--kh-vessel-font);
+  font-weight: 500;
+  color: var(--kh-muted);
+}
+
+.kh-synthesis[data-status="active"] .kh-synthesis-label {
+  color: var(--kh-text);
+}
+
+.kh-synthesis[data-status="done"] {
+  background: var(--kh-wave-front);
+}
+
+.kh-synthesis[data-status="done"] .kh-synthesis-label {
+  color: var(--kh-on-wave);
 }
 
 /* A chunk being written: the surface rolls up and down at its measured level. */

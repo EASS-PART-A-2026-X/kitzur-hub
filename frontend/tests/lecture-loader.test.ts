@@ -93,6 +93,37 @@ describe("lectureLoader derivation", () => {
     expect(state.summary).toMatchObject({ status: LOADER_STATUS.DONE, sections: 8, terms: 14 });
   });
 
+  it("moves the synthesis step from pending to active to done", () => {
+    const plan: JobProgress["steps"] = [
+      STARTED,
+      { type: JOB_EVENT_TYPE.SUMMARY_PLAN_BUILT, total_chunks: 1, segments: 5, chunk_starts: [0] },
+      { type: JOB_EVENT_TYPE.CHUNK_STARTED, index: 1, total: 1 },
+    ];
+    const chunksDone: JobProgress["steps"] = [
+      ...plan,
+      { type: JOB_EVENT_TYPE.CHUNK_SUMMARIZED, index: 1, total: 1 },
+    ];
+    const written: JobProgress["steps"] = [
+      ...chunksDone,
+      { type: JOB_EVENT_TYPE.SUMMARY_WRITTEN, sections: 3, terms: 2 },
+    ];
+    expect(derive(plan).summary.synthesis).toBe(LOADER_STATUS.PENDING);
+    expect(derive(chunksDone).summary.synthesis).toBe(LOADER_STATUS.ACTIVE);
+    expect(derive(written).summary.synthesis).toBe(LOADER_STATUS.DONE);
+  });
+
+  it("is finishing only once all three lanes are done and no retry is waiting", () => {
+    const lanesDone: JobProgress["steps"] = [
+      STARTED,
+      { type: JOB_EVENT_TYPE.RADAR_CLASSIFIED, candidates: 0, hits: 0, hit_marks: [] },
+      { type: JOB_EVENT_TYPE.TASKS_EXTRACTED, candidates: 0, tasks: 0 },
+      { type: JOB_EVENT_TYPE.SUMMARY_WRITTEN, sections: 3, terms: 2 },
+    ];
+    expect(derive([]).finishing).toBe(false);
+    expect(derive(lanesDone.slice(0, -1)).finishing).toBe(false);
+    expect(derive(lanesDone).finishing).toBe(true);
+  });
+
   it("marks the whole summary lane done once all chunks are in but the overview is not", () => {
     const state = derive([
       STARTED,

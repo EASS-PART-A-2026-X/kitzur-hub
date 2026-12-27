@@ -33,6 +33,8 @@ interface SummaryLane {
   done: number;
   /** True once every chunk is written and the overview call is the one left. */
   writingOverview: boolean;
+  /** The overview, glossary and self-check call that follows the chunks. */
+  synthesis: LoaderStatus;
   sections: number | null;
   terms: number | null;
 }
@@ -49,6 +51,8 @@ export interface LectureLoaderState {
   queuePosition: number | null;
   /** True when the latest event indicates a retry or lease recovery wait. */
   retrying: boolean;
+  /** True once every lane is done and only saving the results is left. */
+  finishing: boolean;
   radar: RadarLane;
   summary: SummaryLane;
   tasks: TasksLane;
@@ -146,6 +150,7 @@ function summaryLane(acc: LoaderAcc): SummaryLane {
   }
   const done = chunks.filter((chunk) => chunk.status === LOADER_STATUS.DONE).length;
   const allChunksDone = chunks.length > 0 && done === chunks.length;
+  const writingOverview = allChunksDone && acc.summaryWritten === null;
   return {
     status: acc.summaryWritten
       ? LOADER_STATUS.DONE
@@ -154,7 +159,12 @@ function summaryLane(acc: LoaderAcc): SummaryLane {
         : LOADER_STATUS.PENDING,
     chunks,
     done,
-    writingOverview: allChunksDone && acc.summaryWritten === null,
+    writingOverview,
+    synthesis: acc.summaryWritten
+      ? LOADER_STATUS.DONE
+      : writingOverview
+        ? LOADER_STATUS.ACTIVE
+        : LOADER_STATUS.PENDING,
     sections: acc.summaryWritten?.sections ?? null,
     terms: acc.summaryWritten?.terms ?? null,
   };
@@ -190,6 +200,11 @@ export function deriveLectureLoader(progress: JobProgress): LectureLoaderState {
     attempt: progress.attempt,
     queuePosition: acc.queuePosition,
     retrying: acc.retrying,
+    finishing:
+      !acc.retrying &&
+      acc.summaryWritten !== null &&
+      acc.radar.status === LOADER_STATUS.DONE &&
+      acc.tasks.status === LOADER_STATUS.DONE,
     radar: {
       ...acc.radar,
       status: acc.radar.status === LOADER_STATUS.DONE ? LOADER_STATUS.DONE : running,
