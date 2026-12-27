@@ -146,8 +146,9 @@ describe("Lecture analysis tabs", () => {
     expect(within(summary).getByText("4xx אומר שהבעיה בבקשה.")).toBeInTheDocument();
     expect(within(summary).getByText("Idempotent")).toBeInTheDocument();
     const radar = screen.getByRole("region", { name: "רמזים למבחן" });
-    expect(within(radar).getByText("נאמר שיופיע במבחן")).toHaveClass("kh-tag-accent");
-    expect(within(radar).getByText("נשאל בכיתה")).not.toHaveClass("kh-tag-accent");
+    const [explicit, asked] = within(radar).getAllByRole("listitem");
+    expect(within(explicit).getByText("נאמר שיופיע במבחן")).toHaveClass("kh-tag-accent");
+    expect(within(asked).getByText("נשאל בכיתה")).not.toHaveClass("kh-tag-accent");
     expect(within(radar).getByRole("heading", { name: "PATCH לעומת PUT" })).toBeInTheDocument();
     expect(within(radar).getByText("המרצה אמר שזו שאלה קבועה במבחן")).toBeInTheDocument();
     await openGear();

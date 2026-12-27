@@ -183,6 +183,10 @@
   --kh-tool-min: 220px;
   /* Lectures page: narrowest card before the grid drops a column. */
   --kh-lecture-card-min: 220px;
+  /* Exam hints: narrowest topic box and hint card, so a full-width page fits three boxes or two
+     cards in a row. */
+  --kh-topic-box-min: 280px;
+  --kh-hint-card-min: 360px;
   /* Tasks page: the list and its controls stay this wide, centered, so nothing drifts to the edge. */
   --kh-page-narrow: 760px;
   /* Lecture summary: the sticky topic map column beside the topic cards. */

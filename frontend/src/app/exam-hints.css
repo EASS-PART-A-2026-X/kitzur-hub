@@ -1,0 +1,183 @@
+/* Exam hints on the exams page and the lecture page: the filter bar and the hint cards. Logical
+   properties only. */
+
+.kh-hint-head,
+.kh-hint-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kh-space-8);
+}
+
+.kh-hint-filter {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The lecture page keeps its filters on the heading's line, at the far end. */
+.kh-hint-head .kh-hint-filter {
+  margin-inline-start: auto;
+}
+
+.kh-hint-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kh-space-8);
+  min-block-size: var(--kh-pill-min);
+  padding-inline: var(--kh-space-12);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  color: var(--kh-text);
+  font-size: var(--kh-font-14);
+}
+
+.kh-hint-pill,
+.kh-topic-box {
+  transition:
+    background-color var(--kh-duration-fast) var(--kh-ease-out),
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    transform var(--kh-duration-press) var(--kh-ease-out);
+}
+
+.kh-hint-pill:hover,
+.kh-topic-box:hover {
+  border-color: var(--kh-muted);
+}
+
+.kh-hint-pill:active,
+.kh-topic-box:active {
+  transform: translateY(var(--kh-press-y));
+}
+
+.kh-hint-pill:focus-visible,
+.kh-topic-box:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+.kh-hint-pill[aria-pressed="true"],
+.kh-topic-box[aria-pressed="true"] {
+  border-color: var(--kh-accent);
+  background: var(--kh-accent-soft);
+}
+
+.kh-hint-count {
+  flex-shrink: 0;
+  min-inline-size: var(--kh-space-24);
+  padding-inline: var(--kh-space-6);
+  border-radius: var(--kh-radius);
+  background: var(--kh-raised);
+  color: var(--kh-text);
+  font-size: var(--kh-font-14);
+  text-align: center;
+}
+
+/* The lecturer said it will be on the exam. */
+.kh-hint-dot {
+  flex-shrink: 0;
+  inline-size: var(--kh-space-8);
+  block-size: var(--kh-space-8);
+  border-radius: 50%;
+  background: var(--kh-accent);
+}
+
+.kh-hint-shown {
+  color: var(--kh-muted);
+  font-size: var(--kh-font-14);
+}
+
+.kh-hint-clear {
+  font-size: var(--kh-font-14);
+}
+
+.kh-hint-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kh-hint-card-min)), 1fr));
+  gap: var(--kh-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kh-hint-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-10);
+  min-inline-size: 0;
+  padding: var(--kh-space-16);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-hint-card[data-explicit] {
+  border-inline-start: var(--kh-border-3) solid var(--kh-accent);
+}
+
+.kh-hint-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kh-space-6) var(--kh-space-12);
+}
+
+.kh-hint-card-title {
+  margin: 0;
+  font-size: var(--kh-font-16);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.kh-hint-card .kh-quote {
+  padding: var(--kh-space-10) var(--kh-space-12);
+  background: var(--kh-ground);
+  border-radius: var(--kh-radius);
+  overflow-wrap: anywhere;
+}
+
+/* A line of its own, so every card's head has the same shape however long the title is. */
+.kh-hint-lecture {
+  flex-basis: 100%;
+  min-inline-size: 0;
+  color: var(--kh-muted);
+  font-size: var(--kh-font-14);
+  overflow-wrap: anywhere;
+}
+
+.kh-hint-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--kh-space-12);
+  padding: var(--kh-space-24) var(--kh-space-16);
+  border: var(--kh-border-1) dashed var(--kh-line);
+  border-radius: var(--kh-radius);
+  text-align: center;
+}
+
+@media (pointer: coarse), (max-width: 52.5em) {
+  .kh-hint-pill {
+    min-block-size: var(--kh-touch-min);
+  }
+
+  .kh-hint-clear,
+  .kh-hint-card-head .kh-text-action {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--kh-touch-min);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-hint-pill,
+  .kh-topic-box {
+    transition: none;
+  }
+
+  .kh-hint-pill:active,
+  .kh-topic-box:active {
+    transform: none;
+  }
+}

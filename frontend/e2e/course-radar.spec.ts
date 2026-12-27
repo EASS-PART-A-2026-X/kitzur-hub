@@ -1,6 +1,6 @@
 /**
  * The course-wide exam radar and lecture-grounded practice on the seeded Algorithms 1 course, once
- * its review lecture is analyzed: radar topics filter the flagged moments, a
+ * its review lecture is analyzed: topic boxes and hint kinds filter the flagged moments, a
  * timestamp opens the lecture at that moment, and a generated practice card says it came from
  * the lecture and links back to it once checked.
  */
@@ -39,9 +39,16 @@ test("the exams page radar filters by topic and opens the lecture moment", async
   await expect(radar.getByText("את הניסוח הזה לא בדיוק ראיתם")).toBeVisible();
   await expectNoPhoneOverflow(page);
 
-  await topics.getByRole("button", { name: /^שאלות גרפים ואלגוריתמים חמדניים/ }).click();
+  const filter = radar.getByRole("group", { name: "סינון הרמזים" });
+  const graphs = topics.getByRole("button", { name: /^שאלות גרפים ואלגוריתמים חמדניים/ });
+  await graphs.click();
+  await expect(graphs).toHaveAttribute("aria-pressed", "true");
   await expect(hits).toHaveCount(1);
-  await topics.getByRole("button", { name: "הכל" }).click();
+  await topics.getByRole("button", { name: /^קריאה והבנה של שאלות/ }).click();
+  await expect(hits).toHaveCount(2);
+  await expect(filter.getByRole("status")).toHaveText("מוצגים שני רמזים מתוך 3");
+  await filter.getByRole("button", { name: "הכל 3 רמזים" }).click();
+  await expect(graphs).toHaveAttribute("aria-pressed", "false");
   await expect(hits).toHaveCount(HITS);
 
   const first = hits.first();

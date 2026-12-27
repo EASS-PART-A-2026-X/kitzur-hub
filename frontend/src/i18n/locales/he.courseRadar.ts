@@ -3,12 +3,13 @@
  * `he.exams.ts` stays small.
  */
 
-/** What each radar signal kind is called, on the lecture page and in the course radar. */
-export const RADAR_SIGNAL_LABELS = {
+/** What each hint category is called, on the lecture page and in the course radar. */
+const HINT_CATEGORY_LABELS = {
   explicit_exam: "נאמר שיופיע במבחן",
   emphasis: "הודגש במיוחד",
   common_trap: "טעות נפוצה",
   student_qa: "שאלה מהכיתה",
+  asked_in_class: "נשאל בכיתה",
 } as const;
 
 const radar = {
@@ -20,14 +21,20 @@ const radar = {
   noHits: "עוד לא נמצאו רמזים למבחן בהרצאות שסוכמו. רמזים מהרצאות נוספות יופיעו כאן.",
   topics: "משקל הנושאים",
   all: "הכל",
+  filter: "סינון הרמזים",
+  shown_one: "מוצג רמז אחד מתוך {{total}}",
+  shown_two: "מוצגים שני רמזים מתוך {{total}}",
+  shown_other: "מוצגים {{count}} מתוך {{total}} רמזים",
+  clear: "ניקוי הסינון",
+  noMatch: "אין רמזים שמתאימים לסינון הזה. אפשר לבחור נושא אחר או לחזור לכל הרמזים.",
+  showAll: "הצגת כל הרמזים",
   hitCount_one: "רמז אחד",
   hitCount_two: "שני רמזים",
   hitCount_other: "{{count}} רמזים",
   hits: "רמזים מההרצאות",
   rewatch: "▶ {{time}}",
   rewatchLabel: "לקטע בתמלול של {{lecture}} ב-{{time}}",
-  signals: RADAR_SIGNAL_LABELS,
-  askedInClass: "נשאל בכיתה",
+  signals: HINT_CATEGORY_LABELS,
 } as const;
 
 export default radar;

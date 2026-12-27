@@ -1,10 +1,10 @@
 /// <reference lib="dom" />
 /**
  * Visible states of the exams section in a real browser: refused answers, each part beside its own
- * data, and the pinned template save bar.
+ * data, the pinned template save bar, and the exam hint boxes.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { openDemoSection } from "./demo";
+import { ensureReviewAnalyzed, openDemoSection } from "./demo";
 
 const ANSWER = "התשובה שלכם";
 
@@ -58,4 +58,44 @@ test("the template save bar stays on screen while there are changes", async ({ p
   await page.getByRole("button", { name: /^שאלה 4/ }).click();
   await page.getByRole("button", { name: "הוספת שאלה" }).scrollIntoViewIfNeeded();
   await expect(page.getByRole("button", { name: "שמירת השינויים" })).toBeInViewport();
+});
+
+test("exam hint boxes are even, show their choice and lead back from an empty filter", async ({
+  page,
+}) => {
+  await ensureReviewAnalyzed(page);
+  await openDemoSection(page, "הכנה למבחן");
+  const radar = page.getByRole("region", { name: "רמזים למבחן" });
+  const boxes = radar.getByRole("list", { name: "משקל הנושאים" }).getByRole("button");
+  await expect(boxes).toHaveCount(3);
+  const sizes = await boxes.evaluateAll((all) =>
+    all.map((box) => `${box.clientWidth}x${box.clientHeight}`),
+  );
+  expect(new Set(sizes).size).toBe(1);
+
+  const graphs = boxes.filter({ hasText: "שאלות גרפים ואלגוריתמים חמדניים" });
+  const idle = await graphs.evaluate((box) => getComputedStyle(box).backgroundColor);
+  await graphs.click();
+  await expect(graphs).toHaveAttribute("aria-pressed", "true");
+  await expect(graphs).not.toHaveCSS("background-color", idle);
+
+  // The graph question was asked by a student, so no common mistake is left under it.
+  await radar.getByRole("button", { name: /^טעות נפוצה/ }).click();
+  await expect(radar.getByText(/אין רמזים שמתאימים לסינון הזה/)).toBeVisible();
+  await radar.getByRole("button", { name: "הצגת כל הרמזים" }).click();
+  await expect(radar.getByRole("button", { name: /^הכל/ })).toBeFocused();
+  await expect(radar.getByRole("list", { name: "רמזים מההרצאות" })).toBeVisible();
+});
+
+test("exam hint filters are 44px targets on a phone", async ({ page }) => {
+  await ensureReviewAnalyzed(page);
+  await openDemoSection(page, "הכנה למבחן");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const radar = page.getByRole("region", { name: "רמזים למבחן" });
+  const targets = radar.locator(".kh-hint-pill, .kh-topic-box");
+  await expect(targets.first()).toBeVisible();
+  const heights = await targets.evaluateAll((all) =>
+    all.map((target) => target.getBoundingClientRect().height),
+  );
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
 });

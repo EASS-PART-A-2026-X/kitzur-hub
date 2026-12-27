@@ -1,10 +1,10 @@
-/* Course-wide exam radar on the exams page: topic chips with weight meters and the flagged
-   lecture moments. Logical properties only. */
+/* Course-wide exam radar on the exams page: the section and its selectable topic boxes. The filter
+   bar and the hint cards are in exam-hints.css. Logical properties only. */
 
 .kh-radar {
   display: flex;
   flex-direction: column;
-  gap: var(--kh-space-12);
+  gap: var(--kh-space-16);
   padding: var(--kh-space-16) var(--kh-space-20);
   background: var(--kh-surface);
   border: var(--kh-border-1) solid var(--kh-line);
@@ -12,71 +12,82 @@
   min-inline-size: 0;
 }
 
-.kh-radar-head,
-.kh-radar-chip-line,
-.kh-radar-hit-head {
+.kh-radar-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  justify-content: space-between;
   gap: var(--kh-space-8) var(--kh-space-12);
 }
 
-.kh-radar-head {
-  justify-content: space-between;
+.kh-topic-boxes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
 }
 
-.kh-radar-topics,
-.kh-radar-hits {
+.kh-topic-boxes-title {
+  font-size: var(--kh-font-14);
+  font-weight: 500;
+}
+
+/* Equal rows, so one long topic does not make its row taller than the others. */
+.kh-topic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kh-topic-box-min)), 1fr));
+  grid-auto-rows: 1fr;
+  gap: var(--kh-space-8);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.kh-radar-topics {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--kh-space-8);
-}
-
-.kh-radar-chip {
+.kh-topic-box {
   display: flex;
   flex-direction: column;
-  gap: var(--kh-space-6);
-  padding: var(--kh-space-6) var(--kh-space-10);
+  justify-content: space-between;
+  gap: var(--kh-space-10);
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: var(--kh-touch-min);
+  padding: var(--kh-space-12);
+  background: var(--kh-surface);
   border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);
   color: var(--kh-text);
   font-size: var(--kh-font-14);
 }
 
-.kh-radar-chip[aria-pressed="true"] {
-  border-color: var(--kh-accent);
-}
-
-.kh-radar-chip:focus-visible {
-  outline: var(--kh-border-2) solid var(--kh-accent);
-  outline-offset: var(--kh-border-2);
-}
-
-.kh-radar-meter {
-  min-inline-size: var(--kh-field-short);
-}
-
-.kh-radar-hits {
+.kh-topic-box-line {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: var(--kh-space-8);
 }
 
-.kh-radar-hit {
-  display: flex;
-  flex-direction: column;
-  gap: var(--kh-space-4);
-  padding-block: var(--kh-space-12);
-  border-block-start: var(--kh-border-1) solid var(--kh-raised);
+.kh-topic-box-title {
+  flex: 1;
   min-inline-size: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
-.kh-radar-hit .kh-quote {
-  padding-inline-start: var(--kh-space-12);
-  border-inline-start: var(--kh-border-2) solid var(--kh-line);
+/* Drawn empty until chosen, so a box reads as one of several that can be ticked. */
+.kh-topic-box-check {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: var(--kh-space-18);
+  block-size: var(--kh-space-18);
+  border: var(--kh-border-1) solid var(--kh-field-border);
+  border-radius: var(--kh-radius);
+  color: transparent;
+}
+
+.kh-topic-box[aria-pressed="true"] .kh-topic-box-check {
+  background: var(--kh-accent);
+  border-color: var(--kh-accent);
+  color: var(--kh-on-accent);
 }

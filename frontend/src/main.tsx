@@ -48,6 +48,7 @@ import "./app/lecture-loader-art.css";
 import "./app/brand-loader.css";
 import "./app/liquid-vessel.css";
 import "./app/course-radar.css";
+import "./app/exam-hints.css";
 import "./app/status.css";
 import "./app/import.css";
 import "./app/lectures.css";

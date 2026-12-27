@@ -72,8 +72,16 @@ test("an analyzed lecture opens on its summary and previews a quote before openi
   await expect(page.locator("#kh-sum-s2")).toBeInViewport();
   await expect(summary.getByRole("region", { name: "מונחים" })).toBeVisible();
   const radar = page.getByRole("region", { name: "רמזים למבחן" });
-  await expect(radar.getByText("הודגש במיוחד").first()).toBeVisible();
+  const cards = radar.getByRole("listitem");
+  const all = await cards.count();
+  await expect(cards.filter({ hasText: "הודגש במיוחד" }).first()).toBeVisible();
   await expectNoOverflow(page);
+
+  await radar.getByRole("button", { name: /^נשאל בכיתה/ }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.getByText("נשאל בכיתה")).toBeVisible();
+  await radar.getByRole("button", { name: "ניקוי הסינון" }).click();
+  await expect(cards).toHaveCount(all);
 
   await radar
     .getByRole("button", { name: /מעבר לתמלול/ })

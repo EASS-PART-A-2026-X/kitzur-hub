@@ -1,7 +1,7 @@
 /**
  * The course-wide exam radar on the exams page: shown with and without a confirmed template,
- * topic weights that filter the flagged moments, deep links into lectures, the empty state
- * and the show or hide toggle.
+ * topic boxes and hint kinds that filter the flagged moments, deep links into lectures, the empty
+ * states and the show or hide toggle.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -11,7 +11,7 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { RADAR_SIGNAL_KIND, SPEAKER_ROLE } from "../src/api/generated";
 import type { CourseRadar, CourseRadarHit } from "../src/api/types";
-import { hitsOfTopic } from "../src/lib/radar";
+import { hitsOfTopics } from "../src/lib/radar";
 import { TEMPLATE } from "./examFixtures";
 import { serveExams } from "./msw/exams";
 import { apiUrl, server } from "./msw/server";
@@ -65,6 +65,24 @@ const RADAR: CourseRadar = {
   ],
 };
 
+/** The same radar with a student's question the model took for an explicit exam mention. */
+const RADAR_WITH_QUESTION: CourseRadar = {
+  hits: [
+    ...RADAR.hits,
+    {
+      ...HIT,
+      id: 4,
+      segment_index: 30,
+      timestamp: "15:20",
+      topic: "אלגוריתם חמדני",
+      reason: "המרצה הבטיח שאלה כזו.",
+      quote: "זה יהיה במבחן?",
+      speaker: SPEAKER_ROLE.STUDENT,
+    },
+  ],
+  topic_weights: [RADAR.topic_weights[0], { ...RADAR.topic_weights[1], hit_count: 2, weight: 1 }],
+};
+
 /**
  * Serve course 1's radar.
  *
@@ -76,6 +94,22 @@ function serveRadar(radar: CourseRadar) {
 
 /** The radar section, once loaded. */
 const radarSection = () => screen.findByRole("region", { name: "רמזים למבחן" });
+
+/**
+ * Open the exams page with a radar and wait for its filters.
+ *
+ * @param radar What the radar endpoint returns.
+ * @returns The radar section, its filter bar and its topic list.
+ */
+async function openRadar(radar: CourseRadar) {
+  serveExams({ template: null, past_exam_count: 0 });
+  serveRadar(radar);
+  renderRoute("/courses/1/exams");
+  const section = await radarSection();
+  const filter = await within(section).findByRole("group", { name: "סינון הרמזים" });
+  const topics = within(section).getByRole("list", { name: "משקל הנושאים" });
+  return { section, filter: within(filter), topics: within(topics) };
+}
 
 /** The quotes of the hits now listed. */
 const listedQuotes = () =>
@@ -104,46 +138,102 @@ describe("Course radar on the exams page", () => {
   });
 
   it("lists weighted topics and every hit with its lecture, kind, reason and quote", async () => {
-    serveExams({ template: null, past_exam_count: 0 });
-    serveRadar(RADAR);
-    renderRoute("/courses/1/exams");
-    const section = await radarSection();
-    const topics = await within(section).findByRole("list", { name: "משקל הנושאים" });
-    const chips = within(topics).getAllByRole("button");
-    expect(chips.map((chip) => chip.textContent)).toEqual([
-      "הכל",
-      "מקרי בסיסשני רמזים",
-      "אלגוריתם חמדנירמז אחד",
-    ]);
-    expect(chips[0]).toHaveAttribute("aria-pressed", "true");
+    const { section, filter, topics } = await openRadar(RADAR);
+    const boxes = topics.getAllByRole("button");
+    expect(boxes).toHaveLength(2);
+    // The lecturer said the first topic will be on the exam.
+    expect(boxes[0]).toHaveAccessibleName("מקרי בסיס נאמר שיופיע במבחן שני רמזים");
+    expect(boxes[1]).toHaveAccessibleName("אלגוריתם חמדני רמז אחד");
+    for (const box of boxes) expect(box).toHaveAttribute("aria-pressed", "false");
+    const all = filter.getByRole("button", { name: "הכל 3 רמזים" });
+    expect(all).toHaveAttribute("aria-pressed", "true");
+    expect(filter.getByRole("status")).toBeEmptyDOMElement();
 
     expect(listedQuotes()).toHaveLength(3);
-    expect(within(section).getByText("טעות נפוצה")).toHaveClass("kh-tag");
-    expect(within(section).getByText("נאמר שיופיע במבחן")).toHaveClass("kh-tag-accent");
-    expect(within(section).getByText("הודגש במיוחד")).not.toHaveClass("kh-tag-accent");
-    expect(within(section).getByText("מלכודת קלאסית.")).toBeInTheDocument();
-    expect(within(section).getByText("הרצאה 2: גרפים")).toBeInTheDocument();
+    const hits = within(within(section).getByRole("list", { name: "רמזים מההרצאות" }));
+    expect(hits.getByText("טעות נפוצה")).toHaveClass("kh-tag");
+    expect(hits.getByText("נאמר שיופיע במבחן")).toHaveClass("kh-tag-accent");
+    expect(hits.getByText("הודגש במיוחד")).not.toHaveClass("kh-tag-accent");
+    expect(hits.getByText("מלכודת קלאסית.")).toBeInTheDocument();
+    expect(hits.getByText("הרצאה 2: גרפים")).toBeInTheDocument();
+    const cards = hits.getAllByRole("listitem");
+    expect(cards.map((card) => card.hasAttribute("data-explicit"))).toEqual([true, false, false]);
   });
 
-  it("filters hits by topic and clears the filter", async () => {
-    serveExams({ template: null, past_exam_count: 0 });
-    serveRadar(RADAR);
-    renderRoute("/courses/1/exams");
-    const section = await radarSection();
-    const chip = await within(section).findByRole("button", { name: /^מקרי בסיס/ });
+  it("shows the hits of every chosen topic box and drops a box clicked again", async () => {
+    const { filter, topics } = await openRadar(RADAR);
+    const base = topics.getByRole("button", { name: /^מקרי בסיס/ });
+    const greedy = topics.getByRole("button", { name: /^אלגוריתם חמדני/ });
 
-    await userEvent.click(chip);
-    expect(chip).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(base);
+    expect(base).toHaveAttribute("aria-pressed", "true");
     // The differently spaced topic counts under the same weight, as the server grouped it.
     expect(listedQuotes()).toEqual(["ובמבחן זו נקודה שבודקים", "שימו לב למקרי הבסיס"]);
+    expect(filter.getByRole("status")).toHaveTextContent("מוצגים שני רמזים מתוך 3");
 
-    await userEvent.click(chip);
+    await userEvent.click(greedy);
+    expect(greedy).toHaveAttribute("aria-pressed", "true");
     expect(listedQuotes()).toHaveLength(3);
 
-    await userEvent.click(within(section).getByRole("button", { name: /^אלגוריתם חמדני/ }));
+    await userEvent.click(base);
+    expect(base).toHaveAttribute("aria-pressed", "false");
     expect(listedQuotes()).toEqual(["עכשיו מלכודת קלאסית"]);
-    await userEvent.click(within(section).getByRole("button", { name: "הכל" }));
+    expect(filter.getByRole("status")).toHaveTextContent("מוצג רמז אחד מתוך 3");
+  });
+
+  it.each([/^הכל/, "ניקוי הסינון"])("clears both filters with %s", async (name) => {
+    const { filter, topics } = await openRadar(RADAR);
+    const base = topics.getByRole("button", { name: /^מקרי בסיס/ });
+    const emphasis = filter.getByRole("button", { name: /^הודגש במיוחד/ });
+    await userEvent.click(base);
+    await userEvent.click(emphasis);
+    expect(listedQuotes()).toEqual(["שימו לב למקרי הבסיס"]);
+    const all = filter.getByRole("button", { name: /^הכל/ });
+    expect(all).toHaveAttribute("aria-pressed", "false");
+
+    await userEvent.click(filter.getByRole("button", { name }));
     expect(listedQuotes()).toHaveLength(3);
+    for (const button of [base, emphasis]) expect(button).toHaveAttribute("aria-pressed", "false");
+    expect(all).toHaveAttribute("aria-pressed", "true");
+    expect(all).toHaveFocus();
+    expect(filter.queryByRole("button", { name: "ניקוי הסינון" })).toBeNull();
+  });
+
+  it("filters by kind, counting a student's words as asked in class", async () => {
+    const { section, filter } = await openRadar(RADAR_WITH_QUESTION);
+    const explicit = filter.getByRole("button", { name: "נאמר שיופיע במבחן רמז אחד" });
+    const asked = filter.getByRole("button", { name: "נשאל בכיתה רמז אחד" });
+
+    await userEvent.click(explicit);
+    expect(listedQuotes()).toEqual(["ובמבחן זו נקודה שבודקים"]);
+
+    await userEvent.click(asked);
+    expect(listedQuotes()).toEqual(["ובמבחן זו נקודה שבודקים", "זה יהיה במבחן?"]);
+
+    await userEvent.click(explicit);
+    expect(listedQuotes()).toEqual(["זה יהיה במבחן?"]);
+    const hits = within(within(section).getByRole("list", { name: "רמזים מההרצאות" }));
+    expect(hits.getByText("נשאל בכיתה")).not.toHaveClass("kh-tag-accent");
+    expect(hits.getByRole("listitem")).not.toHaveAttribute("data-explicit");
+    expect(hits.queryByText("המרצה הבטיח שאלה כזו.")).toBeNull();
+  });
+
+  it("offers only the kinds that were found, and none when there is just one", async () => {
+    const { filter } = await openRadar({ ...RADAR, hits: [HIT] });
+    expect(filter.getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("offers a way back when no hit matches both filters", async () => {
+    const { section, filter, topics } = await openRadar(RADAR);
+    await userEvent.click(topics.getByRole("button", { name: /^אלגוריתם חמדני/ }));
+    await userEvent.click(filter.getByRole("button", { name: /^הודגש במיוחד/ }));
+    expect(within(section).getByText(/אין רמזים שמתאימים לסינון הזה/)).toBeInTheDocument();
+    expect(filter.getByRole("status")).toHaveTextContent("מוצגים 0 מתוך 3 רמזים");
+    expect(within(section).queryByRole("list", { name: "רמזים מההרצאות" })).toBeNull();
+
+    await userEvent.click(within(section).getByRole("button", { name: "הצגת כל הרמזים" }));
+    expect(listedQuotes()).toHaveLength(3);
+    expect(filter.getByRole("button", { name: /^הכל/ })).toHaveFocus();
   });
 
   it("links each hit's timestamp to its lecture segment", async () => {
@@ -192,7 +282,7 @@ describe("Course radar on the exams page", () => {
   });
 });
 
-describe("hitsOfTopic", () => {
+describe("hitsOfTopics", () => {
   // Also read by backend/tests/test_radar_topic_pairs.py, so neither side can change its key alone.
   const pairs: { topics: [string, string]; same: boolean }[] = JSON.parse(
     readFileSync(
@@ -202,6 +292,6 @@ describe("hitsOfTopic", () => {
   );
 
   it.each(pairs)("groups $topics as the server does", ({ topics: [chosen, other], same }) => {
-    expect(hitsOfTopic([{ ...HIT, topic: other }], chosen)).toHaveLength(same ? 1 : 0);
+    expect(hitsOfTopics([{ ...HIT, topic: other }], [chosen])).toHaveLength(same ? 1 : 0);
   });
 });
