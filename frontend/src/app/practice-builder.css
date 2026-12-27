@@ -1,69 +1,89 @@
-/* Progressive exercise builder and on-demand practice generation view. */
-
-.kh-builder {
-  inline-size: 100%;
-  max-inline-size: var(--kh-flashcard-max);
-  margin-inline: auto;
-}
+/* Progressive exercise builder and on-demand practice generation view. Logical properties only. */
 
 .kh-builder-intro {
   max-inline-size: var(--kh-measure);
   color: var(--kh-muted);
 }
 
+/* Minimal collapsed card on an empty lecture exercise tab. */
+.kh-builder-minimal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-14);
+  inline-size: 100%;
+  max-inline-size: var(--kh-flashcard-max);
+  padding: var(--kh-space-18) var(--kh-space-20);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-builder-card {
+  inline-size: 100%;
+  padding: var(--kh-space-20);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-builder-compact {
+  max-inline-size: var(--kh-flashcard-max);
+  padding: var(--kh-space-16) var(--kh-space-18);
+}
+
 .kh-builder-step {
   display: flex;
   flex-direction: column;
-  gap: var(--kh-space-12);
-  padding-block-start: var(--kh-space-16);
-  border-block-start: var(--kh-border-1) solid var(--kh-line);
+  gap: var(--kh-space-8);
+}
+
+.kh-builder-action {
+  display: flex;
+  padding-block-start: var(--kh-space-12);
+  border-block-start: var(--kh-border-1) solid var(--kh-raised);
 }
 
 .kh-builder-question {
-  font-size: var(--kh-font-16);
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
 }
 
-.kh-builder-options,
 .kh-builder-counts {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--kh-space-10);
-}
-
-.kh-builder-option,
-.kh-builder-count {
-  padding: var(--kh-space-14) var(--kh-space-20);
-  background: var(--kh-surface);
-  color: var(--kh-text);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
-  font-family: var(--kh-font-ui);
-  font-size: var(--kh-font-16);
-  cursor: pointer;
-  transition:
-    border-color var(--kh-duration-fast) var(--kh-ease-out),
-    background-color var(--kh-duration-fast) var(--kh-ease-out);
+  gap: var(--kh-space-8);
 }
 
 .kh-builder-count {
   min-inline-size: var(--kh-space-48);
-  font-family: var(--kh-font-mono);
-  font-size: var(--kh-font-20);
+  min-block-size: var(--kh-pill-min);
+  padding-inline: var(--kh-space-14);
+  background: var(--kh-surface);
+  color: var(--kh-text);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  font-size: var(--kh-font-16);
   text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    background-color var(--kh-duration-fast) var(--kh-ease-out),
+    transform var(--kh-duration-press) var(--kh-ease-out);
 }
 
-.kh-builder-option:hover,
 .kh-builder-count:hover {
   border-color: var(--kh-muted);
 }
 
-.kh-builder-option:focus-visible,
-.kh-builder-count:focus-visible {
-  outline: var(--kh-border-2) solid var(--kh-accent);
-  outline-offset: var(--kh-space-2);
+.kh-builder-count:active {
+  transform: translateY(var(--kh-press-y));
 }
 
-.kh-builder-option[aria-pressed="true"],
+.kh-builder-count:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
 .kh-builder-count[aria-pressed="true"] {
   background: var(--kh-accent-soft);
   border-color: var(--kh-accent);
@@ -83,11 +103,15 @@
   max-inline-size: var(--kh-measure);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .kh-builder-step {
-    animation: kh-step-in var(--kh-duration-med) var(--kh-ease-out) both;
+@media (pointer: coarse), (max-width: 52.5em) {
+  .kh-builder-count {
+    min-block-size: var(--kh-touch-min);
   }
+}
 
+@media (prefers-reduced-motion: no-preference) {
+  .kh-builder-card,
+  .kh-builder-action,
   .kh-gen-view {
     animation: kh-step-in var(--kh-duration-med) var(--kh-ease-out) both;
   }
@@ -98,9 +122,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kh-builder-option,
   .kh-builder-count {
     transition: none;
+  }
+
+  .kh-builder-count:active {
+    transform: none;
   }
 }
 
@@ -128,22 +155,4 @@
 .kh-option-note {
   flex-shrink: 0;
   color: var(--kh-muted);
-}
-
-.kh-type-option {
-  display: inline-flex;
-  gap: var(--kh-space-8);
-}
-
-.kh-type-option .kh-figures {
-  opacity: 0.7;
-}
-
-/* Four types with their counts fit a phone only with the count under the name. */
-@media (max-width: 37.5em) {
-  .kh-type-option {
-    flex-direction: column;
-    align-items: center;
-    gap: 0;
-  }
 }

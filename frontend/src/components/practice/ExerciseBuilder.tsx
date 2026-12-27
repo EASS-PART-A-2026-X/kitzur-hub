@@ -1,17 +1,18 @@
 /**
- * A practice form that builds with the student: each answered step reveals the next one.
+ * Progressive practice builder: minimal card for creating new multiple-choice questions from a
+ * lecture, used both inline on the Practice hub and inside a lecture's exercise tab.
  */
-import { Button, Group, Stack, Text } from "@mantine/core";
+import { Button, Stack, Text } from "@mantine/core";
+import { IconSparkles } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Lecture, PracticeSummary } from "../../api/types";
-import { PRACTICE_COUNTS } from "../../config/constants";
+import type { Lecture } from "../../api/types";
+import { ICON_SIZE, PRACTICE_COUNTS } from "../../config/constants";
 import type { GeneratePracticeRequest } from "../../hooks/useGeneratePractice";
 import { revealOnMount } from "../../lib/motion";
 import { type BuilderForm, practiceLectures } from "../../lib/practice";
 import { LectureSelect } from "../LectureSelect";
 import { PracticeNeedsLecture } from "./PracticeNeedsLecture";
-import { PracticeSummaryLine } from "./PracticeSummaryLine";
 
 interface ExerciseBuilderProps {
   courseId: number;
@@ -22,8 +23,6 @@ interface ExerciseBuilderProps {
   /** Inside a lecture page: generate for this lecture and skip the lecture step. */
   fixedLectureId?: number;
   hasExisting: boolean;
-  summary?: PracticeSummary;
-  onPracticeExisting?: () => void;
   onGenerate: (request: GeneratePracticeRequest) => void;
   starting: boolean;
   failed: boolean;
@@ -31,10 +30,11 @@ interface ExerciseBuilderProps {
 }
 
 /**
- * Intro, the practice-or-create choice, then lecture, count and "generate".
+ * Minimal Night Studio card for building new practice questions: either a compact collapsed prompt
+ * (on an empty lecture exercise tab) or the lecture picker, tactile count pills and generate button.
  *
- * @param props The form, lectures, existing practice, the generate handler and the start state.
- * @returns The builder.
+ * @param props The form state, lectures, generation flags and submit handler.
+ * @returns The minimal builder card.
  */
 export function ExerciseBuilder({
   courseId,
@@ -43,8 +43,6 @@ export function ExerciseBuilder({
   lectures,
   fixedLectureId,
   hasExisting,
-  summary,
-  onPracticeExisting,
   onGenerate,
   starting,
   failed,
@@ -56,78 +54,79 @@ export function ExerciseBuilder({
   const { usable, newest } = practiceLectures(lectures);
   const lectureId = fixedLectureId ?? form.lectureId ?? newest;
   const { count } = form;
-  // Without a transcript there is nothing to write questions from, so the reason shows at once.
   const canCreate = lectureId !== null;
-  const canPractice = hasExisting && onPracticeExisting !== undefined;
+  const isLectureMode = fixedLectureId !== undefined;
+
+  if (!canCreate) {
+    return (
+      <div className="kh-practice-empty-card">
+        <PracticeNeedsLecture courseId={courseId} />
+      </div>
+    );
+  }
+
+  if (!form.expanded) {
+    return (
+      <div className="kh-builder-minimal">
+        <Text className="kh-builder-intro">{t("practice.builder.intro")}</Text>
+        <Button
+          variant={hasExisting ? "default" : "filled"}
+          leftSection={<IconSparkles size={ICON_SIZE.TEXT} aria-hidden />}
+          className="kh-self-start"
+          onClick={() => onFormChange({ ...form, expanded: true })}
+        >
+          {t("practice.builder.createNew")}
+        </Button>
+        {failed && <Text className="kh-error">{t("practice.builder.failed")}</Text>}
+        {busy && <Text className="kh-muted">{t("practice.builder.busy")}</Text>}
+      </div>
+    );
+  }
 
   return (
-    <Stack className="kh-builder" gap="lg">
-      <Text className="kh-builder-intro">{t("practice.builder.intro")}</Text>
-      {summary && <PracticeSummaryLine summary={summary} />}
-      {(canPractice || (canCreate && !form.expanded)) && (
-        <Group gap="sm">
-          {canPractice && (
-            <Button variant={form.expanded ? "default" : "filled"} onClick={onPracticeExisting}>
-              {t("practice.builder.practiceExisting")}
-            </Button>
-          )}
-          {canCreate && !form.expanded && (
-            <Button
-              variant={canPractice ? "default" : "filled"}
-              size={hasExisting ? "sm" : "md"}
-              onClick={() => onFormChange({ ...form, expanded: true })}
+    <Stack
+      className={isLectureMode ? "kh-builder-card kh-builder-compact" : "kh-builder-card"}
+      gap="md"
+      ref={opened.expanded ? undefined : revealOnMount}
+    >
+      {!isLectureMode && (
+        <LectureSelect
+          label={t("practice.builder.stepLecture")}
+          lectures={usable}
+          value={lectureId}
+          onChange={(id) => onFormChange({ ...form, lectureId: id })}
+        />
+      )}
+
+      <div className="kh-builder-step">
+        <Text fw={600} className="kh-builder-question">
+          {t("practice.builder.stepCount")}
+        </Text>
+        <div className="kh-builder-counts">
+          {PRACTICE_COUNTS.map((n) => (
+            <button
+              key={n}
+              type="button"
+              className="kh-builder-count kh-figures"
+              aria-pressed={count === n}
+              onClick={() => onFormChange({ ...form, count: n })}
             >
-              {t("practice.builder.createNew")}
-            </Button>
-          )}
-        </Group>
-      )}
+              {n}
+            </button>
+          ))}
+        </div>
+      </div>
 
-      {!canCreate && <PracticeNeedsLecture courseId={courseId} />}
-
-      {form.expanded && lectureId !== null && (
-        <section className="kh-builder-step" ref={opened.expanded ? undefined : revealOnMount}>
-          {fixedLectureId === undefined && (
-            <LectureSelect
-              label={t("practice.builder.stepLecture")}
-              lectures={usable}
-              value={lectureId}
-              onChange={(id) => onFormChange({ ...form, lectureId: id })}
-            />
-          )}
-          <Text fw={600} className="kh-builder-question">
-            {t("practice.builder.stepCount")}
-          </Text>
-          <div className="kh-builder-counts">
-            {PRACTICE_COUNTS.map((n) => (
-              <button
-                key={n}
-                type="button"
-                className="kh-builder-count"
-                aria-pressed={count === n}
-                onClick={() => onFormChange({ ...form, count: n })}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {form.expanded && lectureId !== null && count !== null && (
-        <section
-          className="kh-builder-step"
-          ref={opened.count === null ? revealOnMount : undefined}
-        >
+      {count !== null && (
+        <div className="kh-builder-action" ref={opened.count === null ? revealOnMount : undefined}>
           <Button
-            size="lg"
             className="kh-self-start"
             loading={starting}
             onClick={() => onGenerate({ lecture_id: lectureId, count })}
           >
             {t("practice.builder.generate")}
           </Button>
-        </section>
+        </div>
       )}
 
       {failed && <Text className="kh-error">{t("practice.builder.failed")}</Text>}

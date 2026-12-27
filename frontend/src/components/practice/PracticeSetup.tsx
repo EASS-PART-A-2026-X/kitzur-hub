@@ -2,7 +2,7 @@
  * Practice options with how many questions stand behind each, shown before a session starts. A
  * lecture without questions offers to create them instead.
  */
-import { Button, Group, SegmentedControl, Stack, Text } from "@mantine/core";
+import { Button, Stack, UnstyledButton } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { AnswerTypeValues } from "../../api/generated";
 import type { Lecture, PracticeLectureCount, PracticeSummary } from "../../api/types";
@@ -13,16 +13,17 @@ import { isAnswerType } from "../../lib/guards";
 import { questionCounts } from "../../lib/practiceCounts";
 import { LectureSelect } from "../LectureSelect";
 import { LecturePracticeOffer } from "./LecturePracticeOffer";
+import { type PillRadioOption, PracticePillRadioGroup } from "./PracticePillRadioGroup";
 import { PracticeSummaryLine } from "./PracticeSummaryLine";
 
-/** Value of the "every answer type" segment. */
+/** Value of the "every answer type" pill. */
 const ALL = "all";
 
 interface PracticeSetupProps {
   options: PracticeOptions;
   onChange: (options: PracticeOptions) => void;
   onStart: () => void;
-  /** Go to the builder of new questions. */
+  /** Return to the practice hub to pick or create questions. */
   onCreateNew: () => void;
   lectures: Lecture[];
   summary: PracticeSummary | undefined;
@@ -32,7 +33,7 @@ interface PracticeSetupProps {
 }
 
 /**
- * Let the user pick a lecture, an answer type and a session size.
+ * Let the user pick a lecture, an answer type and a session size inside a Night Studio card.
  *
  * Developer note: a lecture without questions can still be chosen when it has a transcript, because
  * choosing it is how the student gets the offer to create its questions.
@@ -73,29 +74,37 @@ export function PracticeSetup({
     onChange({ ...options, lectureId, answerType: keeps ? answerType : null });
   };
 
-  /**
-   * One answer type segment, closed when no question has it.
-   *
-   * @param value The segment's value.
-   * @param label Its name.
-   * @param count How many questions it has, when known.
-   * @returns The segment.
-   */
-  const typeSegment = (value: string, label: string, count: number | undefined) => ({
-    value,
-    disabled: count === 0,
-    label: (
-      <span className="kh-type-option">
-        <span>{label}</span>
-        {count !== undefined && <span className="kh-figures">{count}</span>}
-      </span>
-    ),
-  });
+  const typeOptions: PillRadioOption[] = [
+    {
+      value: ALL,
+      label: t("practice.types.all"),
+      count: chosen?.questions,
+      disabled: chosen?.questions === 0,
+    },
+    ...AnswerTypeValues.map((type) => ({
+      value: type,
+      label: t(`practice.types.${type}`),
+      count: chosen?.byType[type],
+      disabled: chosen?.byType[type] === 0,
+    })),
+  ];
+
+  const countOptions: PillRadioOption[] = PRACTICE_COUNTS.map((n) => ({
+    value: String(n),
+    label: String(n),
+    numeric: true,
+  }));
 
   return (
     <Stack gap="lg">
-      {summary && <PracticeSummaryLine summary={summary} />}
-      <Stack className="kh-panel-line">
+      <div className="kh-practice-setup-head">
+        {summary && <PracticeSummaryLine summary={summary} />}
+        <UnstyledButton className="kh-text-action" onClick={onCreateNew}>
+          {t("practice.hub.backToHub")}
+        </UnstyledButton>
+      </div>
+
+      <Stack className="kh-practice-panel" gap="lg">
         <LectureSelect
           label={t("practice.lecture")}
           lectures={lectures}
@@ -104,55 +113,45 @@ export function PracticeSetup({
           noteOf={counts && noteOf}
           allLabel={t("practice.allLectures")}
         />
-        <Group align="flex-end" gap="lg">
-          <Stack gap={4}>
-            <Text size="sm" fw={500}>
-              {t("practice.type")}
-            </Text>
-            <SegmentedControl
-              aria-label={t("practice.type")}
-              value={options.answerType ?? ALL}
-              onChange={(value) => {
-                if (value === ALL) onChange({ ...options, answerType: null });
-                else if (isAnswerType(value)) onChange({ ...options, answerType: value });
-              }}
-              data={[
-                typeSegment(ALL, t("practice.types.all"), chosen?.questions),
-                ...AnswerTypeValues.map((type) =>
-                  typeSegment(type, t(`practice.types.${type}`), chosen?.byType[type]),
-                ),
-              ]}
-            />
-          </Stack>
-          <Stack gap={4}>
-            <Text size="sm" fw={500}>
-              {t("practice.count")}
-            </Text>
-            <SegmentedControl
-              aria-label={t("practice.count")}
-              value={String(options.count)}
-              onChange={(value) => onChange({ ...options, count: Number(value) })}
-              data={PRACTICE_COUNTS.map((n) => ({ value: String(n), label: String(n) }))}
-            />
-          </Stack>
-        </Group>
-        {emptyLecture && (
-          <LecturePracticeOffer
-            lecture={emptyLecture}
-            count={options.count}
-            generation={generation}
+
+        <div className="kh-practice-filters">
+          <PracticePillRadioGroup
+            label={t("practice.type")}
+            value={options.answerType ?? ALL}
+            options={typeOptions}
+            onChange={(value) => {
+              if (value === ALL) onChange({ ...options, answerType: null });
+              else if (isAnswerType(value)) onChange({ ...options, answerType: value });
+            }}
           />
+          <PracticePillRadioGroup
+            label={t("practice.count")}
+            value={String(options.count)}
+            options={countOptions}
+            onChange={(value) => onChange({ ...options, count: Number(value) })}
+          />
+        </div>
+
+        {emptyLecture && (
+          <div className="kh-practice-offer">
+            <LecturePracticeOffer
+              lecture={emptyLecture}
+              count={options.count}
+              generation={generation}
+            />
+          </div>
         )}
-        <Group gap="sm">
+
+        <div className="kh-practice-panel-foot">
           {!emptyLecture && (
             <Button disabled={chosen?.questions === 0} onClick={onStart}>
               {t("practice.start")}
             </Button>
           )}
-          <Button variant="subtle" onClick={onCreateNew}>
+          <UnstyledButton className="kh-text-action" onClick={onCreateNew}>
             {t("practice.builder.createNew")}
-          </Button>
-        </Group>
+          </UnstyledButton>
+        </div>
       </Stack>
     </Stack>
   );

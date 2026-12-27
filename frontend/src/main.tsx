@@ -31,6 +31,8 @@ import "./app/practice.css";
 import "./app/practice-session.css";
 import "./app/practice-flashcard.css";
 import "./app/practice-builder.css";
+import "./app/practice-hub.css";
+import "./app/practice-setup.css";
 import "./app/materials-form.css";
 import "./app/tasks.css";
 import "./app/forms.css";

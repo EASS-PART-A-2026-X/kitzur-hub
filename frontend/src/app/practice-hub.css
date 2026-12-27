@@ -1,0 +1,209 @@
+/* Practice hub: Night Studio mode cards and scalable per-lecture question bank. Logical
+   properties only: the UI is RTL. */
+
+.kh-practice-hub {
+  inline-size: 100%;
+}
+
+.kh-practice-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-6);
+}
+
+.kh-practice-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kh-step-min)), 1fr));
+  gap: var(--kh-space-12);
+}
+
+.kh-practice-mode {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--kh-space-14);
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: var(--kh-space-16) var(--kh-space-18);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  color: var(--kh-text);
+  font-family: var(--kh-font-ui);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    background-color var(--kh-duration-fast) var(--kh-ease-out),
+    transform var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-practice-mode-primary {
+  border-inline-start: var(--kh-border-3) solid var(--kh-accent);
+}
+
+.kh-practice-mode:hover {
+  border-color: var(--kh-accent);
+  background: var(--kh-raised);
+  transform: translateY(var(--kh-lift-md));
+}
+
+.kh-practice-mode:active {
+  transform: translateY(0);
+}
+
+.kh-practice-mode:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+.kh-practice-mode[aria-expanded="true"] {
+  border-color: var(--kh-accent);
+  background: var(--kh-accent-soft);
+}
+
+.kh-practice-mode-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+}
+
+.kh-practice-mode-head {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-10);
+}
+
+.kh-practice-mode-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  inline-size: var(--kh-mode-icon);
+  block-size: var(--kh-mode-icon);
+  border-radius: var(--kh-radius);
+  background: var(--kh-accent-soft);
+  color: var(--kh-accent);
+}
+
+.kh-practice-mode-title {
+  font-size: var(--kh-font-16);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.kh-practice-mode-desc {
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
+  line-height: 1.45;
+}
+
+.kh-practice-mode-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kh-space-8);
+  font-size: var(--kh-font-14);
+  font-weight: 600;
+  color: var(--kh-accent);
+}
+
+.kh-practice-mode-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kh-space-4);
+}
+
+.kh-practice-empty-card {
+  padding: var(--kh-space-20);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) dashed var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+/* Per-lecture question bank list. */
+.kh-bank {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-10);
+}
+
+.kh-bank-heading {
+  margin: 0;
+  font-size: var(--kh-font-14);
+  font-weight: 600;
+  color: var(--kh-muted);
+}
+
+.kh-bank-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+}
+
+.kh-bank-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kh-space-8) var(--kh-space-16);
+  padding: var(--kh-space-12) var(--kh-space-16);
+  border-block-end: var(--kh-border-1) solid var(--kh-raised);
+}
+
+.kh-bank-row:last-child {
+  border-block-end: 0;
+}
+
+.kh-bank-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-2);
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.kh-bank-title {
+  font-size: var(--kh-font-16);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.kh-bank-meta {
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
+}
+
+.kh-bank-action {
+  flex-shrink: 0;
+  font-size: var(--kh-font-14);
+}
+
+.kh-bank-action-accent {
+  color: var(--kh-accent);
+}
+
+@media (pointer: coarse), (max-width: 52.5em) {
+  .kh-bank-action {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--kh-touch-min);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-practice-mode {
+    transition: none;
+  }
+
+  .kh-practice-mode:hover,
+  .kh-practice-mode:active {
+    transform: none;
+  }
+}
