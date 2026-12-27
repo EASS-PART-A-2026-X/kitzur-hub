@@ -72,16 +72,9 @@
 
 .kh-desk-title {
   font-weight: 700;
-  font-size: var(--kh-font-28);
+  font-size: var(--kh-page-title);
   line-height: 1.1;
   overflow-wrap: anywhere;
-}
-
-.kh-desk-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--kh-space-16);
-  margin-block-start: var(--kh-space-8);
 }
 
 .kh-countdown {
@@ -248,15 +241,36 @@
   vertical-align: baseline;
 }
 
-.kh-table td:last-child {
-  padding-inline-end: 0;
-  text-align: end;
-  white-space: nowrap;
+/* Positioned so the title link's stretched ::after covers the whole row. */
+.kh-table tbody tr {
+  position: relative;
 }
 
 /* Only the title may break inside a word: in the narrow cells it would split "01" on a phone. */
 .kh-lecture-title {
+  color: inherit;
+  text-decoration: none;
   overflow-wrap: anywhere;
+}
+
+.kh-lecture-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.kh-table tr:hover .kh-lecture-title {
+  text-decoration: underline;
+}
+
+/* The row outline shows focus instead. */
+.kh-lecture-title:focus-visible {
+  outline: none;
+}
+
+.kh-table tr:has(.kh-lecture-title:focus-visible) {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
 }
 
 /* A line of its own: the title before it may run left to right. */
@@ -267,13 +281,6 @@
 @media (max-width: 37.5em) {
   .kh-countdown .kh-countdown-number {
     font-size: var(--kh-font-44);
-  }
-
-  .kh-table .kh-text-link {
-    display: inline-flex;
-    align-items: center;
-    padding-block: var(--kh-space-12);
-    padding-inline: var(--kh-space-4);
   }
 }
 

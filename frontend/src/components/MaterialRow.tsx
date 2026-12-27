@@ -36,7 +36,7 @@ export function MaterialRow({
   onPreview,
   onDelete,
 }: MaterialRowProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const pastExam = material.kind === MATERIAL_KIND.PAST_EXAM;
   const examDate = [
     material.exam_year == null ? null : String(material.exam_year),
@@ -59,9 +59,7 @@ export function MaterialRow({
               : t("materials.textFile")}
           </span>
           <span className="kh-figures">{t("materials.chars", { count: material.char_count })}</span>
-          <span className="kh-figures">
-            {formatInstantDate(material.created_at, i18n.language)}
-          </span>
+          <span className="kh-figures">{formatInstantDate(material.created_at)}</span>
         </div>
         {pastExam && images > 0 && (
           <p className="kh-muted kh-small kh-notice">{t("exams.imageNotice", { count: images })}</p>

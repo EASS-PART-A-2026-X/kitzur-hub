@@ -31,6 +31,7 @@ const desk = {
   templateFacts: "יש מבחני עבר או טיוטה של תבנית. אחרי שתאשרו אותה אפשר ליצור מבחנים לדוגמה.",
   template: "הכנת תבנית המבחן",
   syllabusButton: "סילבוס",
+  syllabusUpload: "העלאת סילבוס",
   toolsHeading: "כלים",
   toolsHints: {
     lecturesEmpty: "סיכומים ותמלולים",
@@ -47,7 +48,6 @@ const desk = {
   lecturesEmpty: "עוד אין הרצאות בקורס.",
   analyzed: "סוכמה",
   notAnalyzed: "טרם סוכמה",
-  openLectureShort: "פתיחה",
   lectureColumns: {
     index: "#",
     topic: "נושא",

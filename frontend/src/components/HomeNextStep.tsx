@@ -9,7 +9,7 @@ import { Link } from "react-router";
 import type { CalendarItem, Course } from "../api/types";
 import { ROUTES } from "../config/constants";
 import { HOME_NEXT_KIND } from "../config/home";
-import { formatNumericDate } from "../lib/dates";
+import { formatDate } from "../lib/dates";
 import { relativeDays } from "../lib/format";
 import { pickHomeNextStep } from "../lib/home";
 import { dirOf } from "../lib/text";
@@ -122,7 +122,7 @@ export function HomeNextStep({
           <span className={isOverdue ? "kh-overdue" : isExam ? "kh-on-exam" : undefined}>
             {relativeDays(t, mission.days)}
           </span>
-          <span className="kh-num">{formatNumericDate(mission.date)}</span>
+          <span className="kh-num">{formatDate(mission.due)}</span>
         </p>
       </div>
       <Button component={Link} to={to} className="kh-self-start">

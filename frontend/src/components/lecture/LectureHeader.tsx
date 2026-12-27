@@ -6,7 +6,7 @@ import { IconFileText, IconRefresh } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import type { LectureDetail } from "../../api/types";
 import { ICON_SIZE } from "../../config/constants";
-import { formatLocal } from "../../lib/dates";
+import { formatDate } from "../../lib/dates";
 import { formatClock } from "../../lib/format";
 import { dirOf } from "../../lib/text";
 import { RowActionsMenu } from "../RowActionsMenu";
@@ -43,11 +43,11 @@ export function LectureHeader({
   onDelete,
   onOpenTranscript,
 }: LectureHeaderProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   return (
     <header className="kh-title-block">
       <p className="kh-meta kh-figures">
-        {lecture.held_on ? formatLocal(lecture.held_on, i18n.language) : t("lectures.noDate")}
+        {lecture.held_on ? formatDate(lecture.held_on) : t("lectures.noDate")}
         {" · "}
         <span className="kh-ts">{formatClock(lecture.duration_sec)}</span>
         {" · "}

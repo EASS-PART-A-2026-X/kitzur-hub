@@ -4,7 +4,7 @@
 import { useTranslation } from "react-i18next";
 import { TASK_STATUS } from "../api/generated";
 import type { Task } from "../api/types";
-import { formatLocal } from "../lib/dates";
+import { formatDate } from "../lib/dates";
 import { DaysLeftBadge } from "./DaysLeftBadge";
 
 /**
@@ -14,12 +14,14 @@ import { DaysLeftBadge } from "./DaysLeftBadge";
  * @returns The facts.
  */
 export function TaskDueFacts({ task }: { task: Task }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   return (
     <>
-      <span className="kh-figures">
-        {task.due_at ? formatLocal(task.due_at, i18n.language) : t("tasks.noDueDate")}
-      </span>
+      {task.due_at ? (
+        <span className="kh-num">{formatDate(task.due_at)}</span>
+      ) : (
+        <span>{t("tasks.noDueDate")}</span>
+      )}
       {task.due_at && <DaysLeftBadge dueAt={task.due_at} done={task.status === TASK_STATUS.DONE} />}
       {task.weight_pct != null && (
         <span className="kh-figures">{t("tasks.weight", { weight: task.weight_pct })}</span>

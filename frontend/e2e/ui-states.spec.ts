@@ -288,7 +288,7 @@ test("course Desk shows next step and lectures, and a sub-page leads back", asyn
   const main = page.getByRole("main");
   const breadcrumb = page.getByRole("navigation", { name: "נתיב ניווט" });
   await expect(breadcrumb).toHaveCount(0);
-  await expect(main.getByRole("link", { name: "סילבוס" })).toBeVisible();
+  await expect(main.locator(".kh-desk-syllabus")).toBeVisible();
   const tools = main.getByRole("region", { name: "כלים" });
   await expect(tools).toBeVisible();
   await expect(tools.getByRole("link")).toHaveCount(DESK_TOOL_COUNT);
@@ -304,7 +304,7 @@ test("course Desk shows next step and lectures, and a sub-page leads back", asyn
   expect(Math.abs(startGap - endGap)).toBeLessThanOrEqual(CENTER_TOLERANCE_PX);
   const lectures = main.getByRole("region", { name: "הרצאות" });
   await expect(lectures.getByRole("row").nth(1)).toBeVisible();
-  await lectures.getByRole("link", { name: "פתיחה" }).first().click();
+  await lectures.getByRole("row").nth(1).click();
   await expect(page).toHaveURL(/\/courses\/1\/lectures\/\d+$/);
   await expect(breadcrumb.getByText("הרצאות")).toHaveAttribute("aria-current", "page");
   await breadcrumb.getByRole("link").click();
@@ -314,7 +314,7 @@ test("course Desk shows next step and lectures, and a sub-page leads back", asyn
   await expect(breadcrumb.getByText("המשימות שלי")).toHaveAttribute("aria-current", "page");
   await breadcrumb.getByRole("link").click();
   await expect(breadcrumb).toHaveCount(0);
-  await expect(main.getByRole("link", { name: "סילבוס" })).toBeVisible();
+  await expect(main.locator(".kh-desk-syllabus")).toBeVisible();
 });
 
 test("the course switcher has a visible label", async ({ page }) => {

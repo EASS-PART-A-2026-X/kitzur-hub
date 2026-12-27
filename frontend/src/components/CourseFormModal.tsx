@@ -117,6 +117,7 @@ export function CourseFormModal({ opened, onClose, course, onSaved }: CourseForm
         />
         <TextInput
           label={t("courses.fields.semester")}
+          placeholder={t("courses.fields.semesterExample")}
           required
           maxLength={FieldLimits.CourseCreate.semester}
           dir="auto"

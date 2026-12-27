@@ -1,9 +1,7 @@
 /**
  * Home: the Control Center with every course as a card and one calendar for all of them.
  */
-import { Button, Stack, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconPlus } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { Course } from "../api/types";
@@ -13,9 +11,10 @@ import { CourseFormModal } from "../components/CourseFormModal";
 import { CourseGrid } from "../components/CourseGrid";
 import { HomeNextStep } from "../components/HomeNextStep";
 import { HomeSidebar } from "../components/HomeSidebar";
+import { HomeStart } from "../components/HomeStart";
 import { HomeWeeklyMissions } from "../components/HomeWeeklyMissions";
 import { QueryState } from "../components/QueryState";
-import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
+import { ROUTES, SKELETON_ROWS } from "../config/constants";
 import { useCalendar } from "../hooks/useCalendar";
 import { useCourses } from "../hooks/useCourses";
 import { useLastCourse } from "../hooks/useLocalMemory";
@@ -46,7 +45,7 @@ export function HomePage() {
               items.length > 0 ? (
                 <ControlCenter courses={items} onNew={create.open} />
               ) : (
-                <FirstCourse onNew={create.open} />
+                <HomeStart onNew={create.open} />
               )
             }
           </QueryState>
@@ -91,23 +90,5 @@ function ControlCenter({ courses, onNew }: { courses: Course[]; onNew: () => voi
         <CalendarPanel calendar={calendar} />
       </div>
     </div>
-  );
-}
-
-/**
- * The fresh-database start: explain and offer to create a course.
- *
- * @param props The "new course" action.
- * @returns The start screen.
- */
-function FirstCourse({ onNew }: { onNew: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <Stack align="flex-start">
-      <Text c="dimmed">{t("courses.empty")}</Text>
-      <Button leftSection={<IconPlus size={ICON_SIZE.TEXT} aria-hidden />} onClick={onNew}>
-        {t("courses.new")}
-      </Button>
-    </Stack>
   );
 }

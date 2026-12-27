@@ -3,7 +3,7 @@
  */
 import { UnstyledButton } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { daysUntil, formatNumericDate } from "../lib/dates";
+import { daysUntil, formatDate } from "../lib/dates";
 
 interface ExamCountdownProps {
   /** Exam date ("YYYY-MM-DD"), or null when none is set yet. */
@@ -46,7 +46,7 @@ export function ExamCountdown({ examDate, onSetDate }: ExamCountdownProps) {
               ? t("desk.examToday")
               : t("desk.examPassed")}
         </span>
-        <span className="kh-num kh-muted">{formatNumericDate(examDate, true)}</span>
+        <span className="kh-num kh-muted">{formatDate(examDate)}</span>
       </span>
     </section>
   );

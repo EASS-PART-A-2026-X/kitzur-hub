@@ -1,20 +1,19 @@
 /**
- * The Desk's lecture table: every lecture of the course with a link to open it.
+ * The Desk's lecture table: every lecture of the course, each row opening it.
  */
-import { Button, VisuallyHidden } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconPlus } from "@tabler/icons-react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { Lecture } from "../api/types";
-import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
+import { ROUTES, SKELETON_ROWS } from "../config/constants";
 import { LECTURE_INDEX_DIGITS } from "../config/desk";
-import { formatNumericDate } from "../lib/dates";
+import { formatDate } from "../lib/dates";
 import { formatClock } from "../lib/format";
 import { dirOf } from "../lib/text";
 import { AddLectureModal } from "./AddLectureModal";
+import { LectureActions } from "./LectureActions";
 import { QueryState } from "./QueryState";
 
 interface DeskLecturesProps {
@@ -26,6 +25,9 @@ interface DeskLecturesProps {
 
 /**
  * Render the lecture table with its "add lecture" and "import from Zoom" actions.
+ *
+ * Developer note: the title link stretches over its whole row through CSS, so a click anywhere
+ * opens the lecture while screen readers hear one link per lecture, named after it.
  *
  * @param props The course and its lectures.
  * @returns The lectures section.
@@ -41,19 +43,7 @@ export function DeskLectures({ courseId, lectures }: DeskLecturesProps) {
         <h2 id={headingId} className="kh-block-title">
           {t("desk.lecturesHeading")}
         </h2>
-        <div className="kh-desk-actions">
-          <Link to={ROUTES.zoomImport} className="kh-text-link">
-            {t("nav.importZoom")}
-          </Link>
-          <Button
-            variant="subtle"
-            size="compact-sm"
-            leftSection={<IconPlus size={ICON_SIZE.MENU} aria-hidden />}
-            onClick={add.open}
-          >
-            {t("nav.addLecture")}
-          </Button>
-        </div>
+        <LectureActions courseId={courseId} onAdd={add.open} />
       </div>
       <QueryState
         query={lectures}
@@ -66,9 +56,6 @@ export function DeskLectures({ courseId, lectures }: DeskLecturesProps) {
               <tr>
                 <th scope="col">{t("desk.lectureColumns.index")}</th>
                 <th scope="col">{t("desk.lectureColumns.topic")}</th>
-                <th scope="col">
-                  <VisuallyHidden>{t("desk.openLectureShort")}</VisuallyHidden>
-                </th>
               </tr>
             </thead>
             <tbody>
@@ -80,13 +67,17 @@ export function DeskLectures({ courseId, lectures }: DeskLecturesProps) {
                     </span>
                   </td>
                   <td>
-                    <span className="kh-lecture-title" dir={dirOf(lecture.title)}>
+                    <Link
+                      to={ROUTES.lecture(courseId, lecture.id)}
+                      className="kh-lecture-title"
+                      dir={dirOf(lecture.title)}
+                    >
                       {lecture.title}
-                    </span>
+                    </Link>
                     <span className="kh-facts kh-muted kh-small">
                       {lecture.held_on && (
                         <span>
-                          <span className="kh-num">{formatNumericDate(lecture.held_on, true)}</span>
+                          <span className="kh-num">{formatDate(lecture.held_on)}</span>
                         </span>
                       )}
                       <span>
@@ -94,11 +85,6 @@ export function DeskLectures({ courseId, lectures }: DeskLecturesProps) {
                       </span>
                       <span>{t(lecture.analyzed ? "desk.analyzed" : "desk.notAnalyzed")}</span>
                     </span>
-                  </td>
-                  <td>
-                    <Link to={ROUTES.lecture(courseId, lecture.id)} className="kh-text-link">
-                      {t("desk.openLectureShort")}
-                    </Link>
                   </td>
                 </tr>
               ))}

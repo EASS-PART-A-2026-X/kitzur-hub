@@ -7,7 +7,7 @@ import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { NEXT_STEP_KIND, ROUTES } from "../config/constants";
-import { daysUntil, formatNumericDate } from "../lib/dates";
+import { daysUntil, formatDate } from "../lib/dates";
 import { formatClock, relativeDays } from "../lib/format";
 import type { NextStep } from "../lib/nextStep";
 import { dirOf } from "../lib/text";
@@ -86,7 +86,7 @@ function describeStep(
         <>
           <span>{t(`tasks.kinds.${task.kind}`)}</span>
           <span>
-            <span className="kh-num">{formatNumericDate(due)}</span> {relativeDays(t, days)}
+            <span className="kh-num">{formatDate(due)}</span> {relativeDays(t, days)}
           </span>
           {task.weight_pct != null && (
             <span>
@@ -110,7 +110,7 @@ function describeStep(
           )}
           {lecture.held_on ? (
             <span>
-              <span className="kh-num">{formatNumericDate(lecture.held_on, true)}</span>
+              <span className="kh-num">{formatDate(lecture.held_on)}</span>
             </span>
           ) : (
             <span>{t("lectures.noDate")}</span>

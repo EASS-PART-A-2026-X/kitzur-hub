@@ -27,7 +27,7 @@ interface MockExamCardProps {
  * @returns The card.
  */
 export function MockExamCard({ exam, onDelete }: MockExamCardProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const attempts = useMockExamAttempts(exam.id, exam.best_capped_points !== null);
   const submitted =
     attempts.data?.filter((attempt) => attempt.status === EXAM_ATTEMPT_STATUS.SUBMITTED) ?? [];
@@ -50,7 +50,7 @@ export function MockExamCard({ exam, onDelete }: MockExamCardProps) {
       <p className="kh-facts kh-muted">
         <span>
           {t("exams.mock.facts.created", {
-            date: formatInstantDate(exam.created_at, i18n.language),
+            date: formatInstantDate(exam.created_at),
           })}
         </span>
         <span>{t("exams.facts.duration", { minutes: exam.duration_minutes })}</span>

@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { Lecture } from "../api/types";
 import { ROUTES } from "../config/constants";
-import { formatNumericDate } from "../lib/dates";
+import { formatDate } from "../lib/dates";
 import { dirOf } from "../lib/text";
 import { RowActionsMenu } from "./RowActionsMenu";
 
@@ -54,7 +54,7 @@ export function LectureCard({ lecture, number, onEdit, onDelete }: LectureCardPr
       <span className="kh-lecture-card-date kh-facts">
         <span>
           {lecture.held_on ? (
-            <span className="kh-num">{formatNumericDate(lecture.held_on, true)}</span>
+            <span className="kh-num">{formatDate(lecture.held_on)}</span>
           ) : (
             t("lectures.noDate")
           )}

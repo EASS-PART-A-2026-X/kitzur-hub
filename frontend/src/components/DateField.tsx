@@ -6,7 +6,7 @@ import { TextInput } from "@mantine/core";
 import type { ChangeEventHandler, FocusEventHandler, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { DATE_INPUT_TYPE, type DateInputType, ISO_DATE_VALUE_PATTERN } from "../config/forms";
-import { formatLocal } from "../lib/dates";
+import { formatDateInWords } from "../lib/dates";
 
 interface DateFieldProps {
   type: DateInputType;
@@ -39,7 +39,7 @@ export function DateField({
 }: DateFieldProps) {
   const { t, i18n } = useTranslation();
   const formatted = ISO_DATE_VALUE_PATTERN.test(value)
-    ? formatLocal(value, i18n.language, "long")
+    ? formatDateInWords(value, i18n.language)
     : null;
   const hint =
     type === DATE_INPUT_TYPE.DATETIME_LOCAL

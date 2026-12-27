@@ -1,11 +1,11 @@
 /**
- * One course in the Control Center grid: name, code, semester, exam countdown and counts.
+ * One course in the Control Center grid: name, code, semester, exam countdown, next submission and counts.
  */
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { Course } from "../api/types";
 import { DEADLINE_SOON_DAYS, ROUTES } from "../config/constants";
-import { daysUntil } from "../lib/dates";
+import { daysUntil, formatDate } from "../lib/dates";
 import { dirOf } from "../lib/text";
 
 /**
@@ -26,6 +26,11 @@ export function CourseCard({ course }: { course: Course }) {
         {course.name}
       </span>
       {course.exam_date && <ExamBadge examDate={course.exam_date} />}
+      {course.next_due_at && (
+        <span className="kh-small">
+          {t("home.courseNextDue")} <span className="kh-num">{formatDate(course.next_due_at)}</span>
+        </span>
+      )}
       <span className="kh-course-card-facts kh-small">
         <span>{t("home.lectures", { count: course.lecture_count })}</span>
         <span>{t("home.openTasks", { count: course.open_task_count })}</span>
@@ -35,7 +40,7 @@ export function CourseCard({ course }: { course: Course }) {
 }
 
 /**
- * The days left to a course exam, bright when it is close.
+ * The days left to a course exam and its date, bright when it is close.
  *
  * @param props The exam date ("YYYY-MM-DD").
  * @returns The badge.
@@ -48,7 +53,8 @@ function ExamBadge({ examDate }: { examDate: string }) {
     <span className="kh-course-card-exam" data-soon={soon || undefined}>
       {days > 0 ? (
         <>
-          <span className="kh-num">{days}</span> {t("desk.daysToExam", { count: days })}
+          <span className="kh-num">{days}</span> {t("desk.daysToExam", { count: days })},{" "}
+          <span className="kh-num">{formatDate(examDate)}</span>
         </>
       ) : (
         t(days === 0 ? "desk.examToday" : "desk.examPassed")

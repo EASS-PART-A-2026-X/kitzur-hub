@@ -117,6 +117,20 @@ export function itemsByDate(items: CalendarItem[]): Map<string, CalendarItem[]> 
 }
 
 /**
+ * The day whose agenda a month opens on, so the text under the grid always belongs to that month.
+ *
+ * @param of The month on screen.
+ * @param items Calendar items, in any order.
+ * @param today Today's date.
+ * @returns Today in its own month, else the month's first day with an item, else its first day.
+ */
+export function openingDay(of: Month, items: CalendarItem[], today: string): string {
+  if (sameMonth(of, monthOf(today))) return today;
+  const dates = items.map((item) => item.date).filter((date) => sameMonth(of, monthOf(date)));
+  return dates.sort()[0] ?? isoDate(of.year, of.month, 1);
+}
+
+/**
  * Whether a task item is past its day and still open.
  *
  * @param item A calendar item.

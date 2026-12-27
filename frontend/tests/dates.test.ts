@@ -5,8 +5,10 @@ import { describe, expect, it } from "vitest";
 import {
   daysUntil,
   formatClockTime,
-  formatLocal,
-  formatNumericDate,
+  formatDate,
+  formatDateInWords,
+  formatInstantDate,
+  formatInstantDateTime,
   fromInput,
   toDateTimeInput,
   todayInIsrael,
@@ -27,10 +29,9 @@ describe("dates", () => {
     expect(daysUntil("2026-11-01T10:00:00", LATE_EVENING_UTC)).toBe(-8);
   });
 
-  it("formats wall-clock times exactly as stored", () => {
-    expect(formatLocal("2026-11-09T23:59:00", "en-GB")).toBe("9 Nov 2026, 23:59");
-    expect(formatLocal("2027-02-01", "en-GB")).toBe("1 Feb 2027");
-    expect(formatLocal("2026-11-09T23:59", "en-GB", "long")).toBe("9 November 2026 at 23:59");
+  it("spells a chosen date out in words exactly as stored", () => {
+    expect(formatDateInWords("2026-11-09T23:59", "en-GB")).toBe("9 November 2026 at 23:59");
+    expect(formatDateInWords("2027-02-01", "en-GB")).toBe("1 February 2027");
   });
 
   it("converts between API values and input values", () => {
@@ -40,8 +41,10 @@ describe("dates", () => {
     expect(fromInput("2026-11-09T23:59")).toBe("2026-11-09T23:59");
   });
 
-  it("formats compact numeric dates as written", () => {
-    expect(formatNumericDate("2026-12-22")).toBe("22.12");
-    expect(formatNumericDate("2026-12-08T23:59:00", true)).toBe("08.12.2026");
+  it("writes every date in one style, with the hour whenever there is one", () => {
+    expect(formatDate("2026-12-22")).toBe("22.12.2026");
+    expect(formatDate("2026-12-08T23:59:00")).toBe("08.12.2026, 23:59");
+    expect(formatInstantDate("2026-11-08T22:30:00Z")).toBe("09.11.2026");
+    expect(formatInstantDateTime("2026-11-08T22:30:00Z")).toBe("09.11.2026, 00:30");
   });
 });

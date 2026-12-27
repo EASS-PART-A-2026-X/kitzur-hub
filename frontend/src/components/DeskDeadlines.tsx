@@ -8,7 +8,7 @@ import { Link } from "react-router";
 import type { Course, Task } from "../api/types";
 import { ROUTES } from "../config/constants";
 import { DEADLINE_KIND } from "../config/desk";
-import { formatNumericDate } from "../lib/dates";
+import { formatDate } from "../lib/dates";
 import { upcomingDeadlines } from "../lib/desk";
 import { relativeDays } from "../lib/format";
 import { dirOf } from "../lib/text";
@@ -60,7 +60,7 @@ export function DeskDeadlines({ course, tasks }: DeskDeadlinesProps) {
                   {title}
                 </span>
                 <span className="kh-deadline-meta">
-                  <span className="kh-num kh-muted">{formatNumericDate(item.date)}</span>
+                  <span className="kh-num kh-muted">{formatDate(item.date)}</span>
                   <span className={daysClass}>{relativeDays(t, item.days)}</span>
                 </span>
               </Link>

@@ -21,6 +21,7 @@ const calendar = {
     sat: "שבת",
   },
   agendaEmpty: "אין משימות או מבחנים ביום הזה.",
+  monthEmpty: "אין משימות או מבחנים בחודש הזה.",
 } as const;
 
 export default calendar;

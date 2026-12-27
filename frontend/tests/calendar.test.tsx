@@ -36,7 +36,7 @@ describe("Home calendar", () => {
     expect(today).toHaveAttribute("aria-current", "date");
     expect(today).toHaveAttribute("aria-pressed", "true");
     expect(within(region).getByRole("heading", { name: "יום חמישי, 10 בדצמבר" })).toBeVisible();
-    expect(within(region).getByText("אין משימות או מבחנים ביום הזה.")).toBeInTheDocument();
+    expect(within(region).getByText("אין משימות או מבחנים בחודש הזה.")).toBeInTheDocument();
     // Today's own month needs no "today" jump.
     expect(within(region).queryByRole("button", { name: "היום" })).not.toBeInTheDocument();
   });
@@ -79,6 +79,24 @@ describe("Home calendar", () => {
     expect(within(region).getByRole("heading", { name: "יום חמישי, 10 בדצמבר" })).toBeVisible();
     await userEvent.click(within(region).getByRole("button", { name: "החודש הקודם" }));
     expect(within(region).getByText("נובמבר 2026")).toBeInTheDocument();
+  });
+
+  it("opens another month on its first busy day, and says when a month is empty", async () => {
+    serveFrame({
+      calendar: [
+        { ...TASK_ITEM, id: "task-20", title: "EX4", date: "2027-01-25" },
+        { ...TASK_ITEM, id: "task-21", title: "EX3", date: "2027-01-16" },
+      ],
+    });
+    renderRoute("/");
+    const region = await calendar();
+    await within(region).findByRole("button", { name: /10 בדצמבר/ });
+    await userEvent.click(within(region).getByRole("button", { name: "החודש הבא" }));
+    expect(within(region).getByRole("heading", { name: "יום שבת, 16 בינואר" })).toBeVisible();
+    expect(within(region).getByRole("link", { name: /EX3/ })).toBeInTheDocument();
+    await userEvent.click(within(region).getByRole("button", { name: "החודש הבא" }));
+    expect(within(region).getByRole("heading", { name: /1 בפברואר/ })).toBeVisible();
+    expect(within(region).getByText("אין משימות או מבחנים בחודש הזה.")).toBeInTheDocument();
   });
 
   it("does not render a calendar rail on course pages", async () => {
