@@ -3,6 +3,7 @@
  */
 import type { ReactNode } from "react";
 import { useLocation } from "react-router";
+import { CONTENT_ID } from "../config/shell";
 
 /**
  * Wrap routed content in the frame's content panel and animate route changes gently.
@@ -13,7 +14,7 @@ import { useLocation } from "react-router";
 export function ContentPanel({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   return (
-    <main className="kh-content">
+    <main id={CONTENT_ID} className="kh-content">
       <div key={pathname} className="kh-route-enter">
         {children}
       </div>

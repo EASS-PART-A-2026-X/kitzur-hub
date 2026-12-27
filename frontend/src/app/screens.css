@@ -14,9 +14,8 @@
   margin-inline: auto;
 }
 
-/* Numbers in mono; Hebrew words in the same run fall back to the UI font, not a system mono. */
 .kh-figures {
-  font-family: "IBM Plex Mono", "IBM Plex Sans Hebrew", sans-serif;
+  font-family: var(--kh-font-figures);
   font-size: var(--kh-font-14);
 }
 
@@ -26,6 +25,12 @@
 
 .kh-error {
   color: var(--kh-error);
+}
+
+/* A warning that does not stop anything: an accent rule beside plain text. */
+.kh-notice-text {
+  padding-inline-start: var(--kh-space-10);
+  border-inline-start: var(--kh-border-2) solid var(--kh-accent);
 }
 
 .kh-skeleton::after {
@@ -77,8 +82,8 @@
 .kh-title-block h1 {
   margin: 0;
   font-weight: 700;
-  font-size: var(--kh-font-44);
-  line-height: 1.1;
+  font-size: var(--kh-page-title);
+  line-height: 1.2;
 }
 
 .kh-meta {
@@ -188,10 +193,6 @@
 }
 
 @media (max-width: 37.5em) {
-  .kh-title-block h1 {
-    font-size: var(--kh-font-28);
-  }
-
   .kh-rows > li {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -270,7 +271,7 @@
 .kh-task-status {
   border-radius: var(--kh-radius);
   background: var(--kh-ground);
-  border-color: var(--kh-line);
+  border-color: var(--kh-field-border);
   font-size: var(--kh-font-14);
 }
 

@@ -49,7 +49,7 @@ describe("useErrorMessage", () => {
   it("tells the user a lost write may have been saved", () => {
     const { result } = renderHook(() => useErrorMessage(), { wrapper });
     expect(result.current(fromNetworkFailure("PATCH", null)).summary).toContain(
-      "ייתכן שהשינוי נשמר",
+      "לא ברור אם הפעולה הושלמה",
     );
   });
 });

@@ -1,0 +1,11 @@
+/* Error and success toasts: a visible edge, and a place below the phone header bar. */
+
+.mantine-Notification-root {
+  border: var(--kh-border-1) solid var(--kh-field-border);
+}
+
+@media (max-width: 52.5em) {
+  .mantine-Notifications-root[data-position="top-center"] {
+    inset-block-start: calc(var(--kh-phone-bar-height) + var(--kh-space-8));
+  }
+}

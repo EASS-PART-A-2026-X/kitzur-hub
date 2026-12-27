@@ -5,8 +5,11 @@ import { Skeleton, Stack, Text, UnstyledButton } from "@mantine/core";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { SKELETON_ROWS } from "../config/constants";
+import { Link } from "react-router";
+import { ApiError } from "../api/errors";
+import { API_ERROR_KIND, SKELETON_ROWS } from "../config/constants";
 import { useErrorMessage } from "../hooks/useErrorMessage";
+import { SlowLoadingNote } from "./SlowLoadingNote";
 
 /** Stable keys for placeholder rows (the rows have no identity of their own). */
 const SKELETON_KEYS = ["a", "b", "c", "d", "e", "f"];
@@ -22,6 +25,8 @@ interface QueryStateProps<T> {
   empty?: ReactNode;
   /** The one text action shown under the empty sentence. */
   emptyAction?: { label: string; onClick: () => void };
+  /** The list a deleted item belonged to, offered instead of a retry that can never succeed. */
+  missingLink?: { label: string; to: string };
   /** Number of skeleton rows while loading. */
   skeletonRows?: number;
 }
@@ -39,6 +44,7 @@ export function QueryState<T>({
   isEmpty = (data) => Array.isArray(data) && data.length === 0,
   empty,
   emptyAction,
+  missingLink,
   skeletonRows = SKELETON_ROWS.LIST,
 }: QueryStateProps<T>) {
   const { t } = useTranslation();
@@ -50,15 +56,23 @@ export function QueryState<T>({
         {SKELETON_KEYS.slice(0, skeletonRows).map((key) => (
           <Skeleton key={key} height={48} animate={false} className="kh-skeleton" />
         ))}
+        <SlowLoadingNote />
       </Stack>
     );
   }
+  const missing = query.error instanceof ApiError && query.error.kind === API_ERROR_KIND.NOT_FOUND;
   const errorRow = query.isError && (
     <Stack gap="xs" align="flex-start" role="alert">
       <Text className="kh-error">{describeError(query.error).summary}</Text>
-      <UnstyledButton className="kh-text-action" onClick={() => void query.refetch()}>
-        {t("common.retry")}
-      </UnstyledButton>
+      {missing && missingLink ? (
+        <Link className="kh-text-action" to={missingLink.to}>
+          {missingLink.label}
+        </Link>
+      ) : (
+        <UnstyledButton className="kh-text-action" onClick={() => void query.refetch()}>
+          {t("common.retry")}
+        </UnstyledButton>
+      )}
     </Stack>
   );
   // Only a first load that failed has nothing to show. A failed background refetch keeps its

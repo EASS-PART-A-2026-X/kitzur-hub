@@ -22,6 +22,7 @@ import {
   TEMPLATE_RULES_MAX,
   TOPIC_MAX,
 } from "../src/config/exams";
+import { WEIGHT_PCT_MAX } from "../src/config/forms";
 
 const schemas = JSON.parse(readFileSync("openapi.json", "utf8")).components.schemas;
 const spec = schemas["ExamTemplateSpec-Input"].properties;
@@ -48,6 +49,12 @@ describe("exam constants", () => {
   it("match the past exam year bounds in openapi.json", () => {
     expect(year.minimum).toBe(EXAM_YEAR_MIN);
     expect(year.maximum).toBe(EXAM_YEAR_MAX);
+  });
+
+  it("match the contract's highest task weight", () => {
+    const source = readFileSync("../contracts/kitzur_contracts/limits.py", "utf8");
+    const value = source.match(/^TASK_WEIGHT_PCT_MAX\s*(?::[^=]+)?=\s*([^\s#]+)/m)?.[1];
+    expect(Number(value)).toBe(WEIGHT_PCT_MAX);
   });
 
   it("match the contract's solver formats", () => {

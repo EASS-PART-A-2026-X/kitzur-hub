@@ -71,7 +71,7 @@ export const theme = createTheme({
   headings: {
     fontFamily: "var(--kh-font-ui)",
     sizes: {
-      h1: { fontSize: "var(--kh-font-44)", lineHeight: "1.15" },
+      h1: { fontSize: "var(--kh-font-28)", lineHeight: "1.2" },
       h2: { fontSize: "var(--kh-font-28)", lineHeight: "1.25" },
       h3: { fontSize: "var(--kh-font-20)", lineHeight: "1.35" },
       h4: { fontSize: "var(--kh-font-16)", lineHeight: "1.45" },
@@ -90,6 +90,8 @@ export const theme = createTheme({
   },
   shadows: { xs: "none", sm: "none", md: "none", lg: "none", xl: "none" },
   components: {
+    // Clamping would silently change what was typed; each form reports a number out of range.
+    NumberInput: { defaultProps: { clampBehavior: "none" } },
     Paper: noShadow,
     Card: noShadow,
     Modal: { defaultProps: { shadow: undefined, transitionProps: MODAL_TRANSITION } },

@@ -3,8 +3,10 @@
 
 /* Route transitions and switched content cards settle gently without snapping. */
 @media (prefers-reduced-motion: no-preference) {
+  /* Not "both": a transform animation that keeps its last frame turns the page into the box that
+     fixed bars are placed in, so they would float above the bottom of a phone screen. */
   .kh-route-enter {
-    animation: kh-route-in var(--kh-duration-page) var(--kh-ease-out) both;
+    animation: kh-route-in var(--kh-duration-page) var(--kh-ease-out) backwards;
   }
 
   .kh-card-enter,

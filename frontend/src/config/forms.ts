@@ -21,6 +21,13 @@ export type DateInputType = (typeof DATE_INPUT_TYPE)[keyof typeof DATE_INPUT_TYP
 /** Show "retry all failed" only when more than one upload row can be retried. */
 export const MIN_RETRY_ALL_COUNT = 2;
 
+/** How long a toast with an undo button stays: long enough to read it and reach the button. */
+export const UNDO_TOAST_MS = 10_000;
+
+/** A task's share of the course grade, in percent. tests/exam-limits.test.ts fails on drift. */
+export const WEIGHT_PCT_MIN = 0;
+export const WEIGHT_PCT_MAX = 100;
+
 /** Matches complete YYYY-MM-DD or YYYY-MM-DDTHH:mm[:ss] input values before formatting. */
 export const ISO_DATE_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2})?)?$/;
 

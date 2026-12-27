@@ -166,3 +166,13 @@ export function gradingProblemOf(error: unknown): GradingProblem | null {
 export function isConflict(error: unknown): boolean {
   return error instanceof ApiError && error.kind === API_ERROR_KIND.CONFLICT;
 }
+
+/**
+ * Whether the connection dropped before the answer, so the save may have gone through.
+ *
+ * @param error What the request threw.
+ * @returns True when only the server knows the outcome.
+ */
+export function isUnknownOutcome(error: unknown): boolean {
+  return error instanceof ApiError && error.kind === API_ERROR_KIND.UNKNOWN_OUTCOME;
+}

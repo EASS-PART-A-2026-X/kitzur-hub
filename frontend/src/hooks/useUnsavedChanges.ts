@@ -1,7 +1,30 @@
 /**
- * Shared guard for form dialogs: untouched or saved forms close at once; filled ones ask first.
+ * Shared guard for forms: untouched or saved ones close at once; filled ones ask first, also
+ * before a page change, browser Back or a reload would drop them.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { NavigationType } from "react-router";
+import { useLeaveGuardRegistry } from "./useLeaveGuard";
+
+/** The browser event that can hold back a reload or a closed tab. */
+const BEFORE_UNLOAD = "beforeunload";
+
+/**
+ * Make the browser show its own "leave site?" question.
+ *
+ * @param event The unload event.
+ */
+function holdUnload(event: BeforeUnloadEvent): void {
+  event.preventDefault();
+}
+
+/** What waits for the answer to the discard question. */
+interface PendingLeave {
+  /** Runs once the form has closed. */
+  leave: () => void;
+  /** Runs when the user keeps editing. */
+  stay?: () => void;
+}
 
 /** Controls returned by `useUnsavedChanges`. */
 interface UnsavedChangesGuard {
@@ -20,28 +43,58 @@ interface UnsavedChangesGuard {
 }
 
 /**
- * Guard a modal form against accidental discard on Esc, outside click, X or Cancel.
+ * Guard a form against accidental discard on Esc, outside click, X, Cancel or leaving the page.
+ *
+ * Developer note: during a save, Back is refused like Escape is, but other navigations pass: they
+ * are the save's own, such as opening the course that was just created.
  *
  * @param dirty Whether the form currently holds unsaved input.
  * @param onClose The parent callback that closes the form modal.
- * @param opened Whether the form modal is currently open.
- * @returns Handlers for the modal and its shared discard dialog.
+ * @param opened Whether the form is currently on screen.
+ * @param saving Whether the form is being saved.
+ * @returns Handlers for the form and its shared discard dialog.
  */
 export function useUnsavedChanges(
   dirty: boolean,
   onClose: () => void,
   opened: boolean,
+  saving = false,
 ): UnsavedChangesGuard {
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const askTimer = useRef<number | undefined>(undefined);
-  /** What to do once the form has closed, kept while the question is open. */
-  const afterClose = useRef<(() => void) | null>(null);
+  const pending = useRef<PendingLeave | null>(null);
+  const registry = useLeaveGuardRegistry();
+  /** Drops the page guard at once, so the navigation that follows a discard is not held again. */
+  const release = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     if (!opened) setConfirmOpen(false);
     return () => window.clearTimeout(askTimer.current);
   }, [opened]);
+
+  /** Open the discard question, remembering what waits for its answer. */
+  const question = useCallback((next: PendingLeave | null) => {
+    pending.current = next;
+    // Both dialogs listen for Escape on the window. Opened inside the same key press, the discard
+    // dialog would hear that Escape too and close at once, so it opens after the event is over.
+    window.clearTimeout(askTimer.current);
+    askTimer.current = window.setTimeout(() => setConfirmOpen(true), 0);
+  }, []);
+
+  useEffect(() => {
+    if (!opened || !dirty) return;
+    const remove = registry.add({
+      blocks: (action) => !saving || action === NavigationType.Pop,
+      ask: (leave, stay) => (saving ? stay() : question({ leave, stay })),
+    });
+    release.current = remove;
+    window.addEventListener(BEFORE_UNLOAD, holdUnload);
+    return () => {
+      remove();
+      window.removeEventListener(BEFORE_UNLOAD, holdUnload);
+    };
+  }, [opened, dirty, saving, registry, question]);
 
   /** Close now when clean, else ask first; `leave` runs only if the form really closes. */
   const ask = useCallback(
@@ -52,13 +105,9 @@ export function useUnsavedChanges(
         leave?.();
         return;
       }
-      afterClose.current = leave;
-      // Both dialogs listen for Escape on the window. Opened inside the same key press, the discard
-      // dialog would hear that Escape too and close at once, so it opens after the event is over.
-      window.clearTimeout(askTimer.current);
-      askTimer.current = window.setTimeout(() => setConfirmOpen(true), 0);
+      question(leave && { leave });
     },
-    [dirty, onClose],
+    [dirty, onClose, question],
   );
 
   const requestClose = useCallback(() => ask(null), [ask]);
@@ -71,20 +120,23 @@ export function useUnsavedChanges(
 
   const closeClean = useCallback(() => {
     dropQuestion();
-    afterClose.current = null;
+    pending.current = null;
+    release.current();
     onClose();
   }, [dropQuestion, onClose]);
 
   const cancelDiscard = useCallback(() => {
     dropQuestion();
-    afterClose.current = null;
+    pending.current?.stay?.();
+    pending.current = null;
   }, [dropQuestion]);
 
   const confirmDiscard = useCallback(() => {
     dropQuestion();
+    release.current();
     onClose();
-    afterClose.current?.();
-    afterClose.current = null;
+    pending.current?.leave();
+    pending.current = null;
   }, [dropQuestion, onClose]);
 
   return {

@@ -265,7 +265,9 @@ describe("Ask page UX", () => {
   it("uses the shared narrow page layout instead of a centered ask-only title wrapper", async () => {
     serveAsk([]);
     renderRoute(ROUTES.section(1, "ask"));
-    const heading = await screen.findByRole("heading", { level: 1, name: "יש לי שאלה" });
+    // The trail shows once the course loaded, so the heading is the page's own.
+    await screen.findByRole("navigation", { name: "נתיב ניווט" });
+    const heading = screen.getByRole("heading", { level: 1, name: "יש לי שאלה" });
     expect(heading.closest(".kh-ask-page")).toBeNull();
     expect(heading.closest(".kh-page-narrow")).not.toBeNull();
   });

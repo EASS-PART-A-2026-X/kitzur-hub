@@ -5,7 +5,7 @@ import { Anchor, Modal, Stack } from "@mantine/core";
 import { type MouseEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
-import { ROUTES } from "../config/constants";
+import { COURSE_ZOOM_IMPORT } from "../config/zoomHandoff";
 import { useTranscriptUploads } from "../hooks/useTranscriptUploads";
 import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
@@ -71,8 +71,8 @@ export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalPr
           <TranscriptUpload uploads={uploads} onLinkClick={followLink}>
             <Anchor
               component={Link}
-              to={ROUTES.zoomImport}
-              onClick={(event) => followLink(event, ROUTES.zoomImport)}
+              to={COURSE_ZOOM_IMPORT.path(courseId)}
+              onClick={(event) => followLink(event, COURSE_ZOOM_IMPORT.path(courseId))}
               size="sm"
             >
               {t("lectures.fromZoom")}

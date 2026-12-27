@@ -31,7 +31,7 @@ interface FetchResult<T> {
  * Developer note: fetch only rejects when no response arrived at all. For a GET
  * that just means "unreachable". For a write it means the server may have
  * applied the change before the connection dropped, so the error kind becomes
- * "unknown_outcome" and the UI tells the user to refresh instead of retrying.
+ * "unknown_outcome" and the UI tells the user to check what was saved before retrying.
  *
  * @param method HTTP method of the call, used to classify network failures.
  * @param call A function that performs the openapi-fetch request.

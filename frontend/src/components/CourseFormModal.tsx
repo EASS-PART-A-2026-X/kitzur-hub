@@ -11,6 +11,7 @@ import { useCreateCourse, useUpdateCourse } from "../hooks/useCourses";
 import { useNotify } from "../hooks/useNotify";
 import { useServerErrors } from "../hooks/useServerErrors";
 import { fromInput } from "../lib/dates";
+import { CourseCodeNotice } from "./CourseCodeNotice";
 import { DateField } from "./DateField";
 import { FormModal } from "./FormModal";
 
@@ -122,6 +123,7 @@ export function CourseFormModal({ opened, onClose, course, onSaved }: CourseForm
           {...form.getInputProps("semester")}
         />
       </Group>
+      <CourseCodeNotice code={form.values.code} courseId={course?.id} />
       <DateField
         type={DATE_INPUT_TYPE.DATE}
         name="exam_date"

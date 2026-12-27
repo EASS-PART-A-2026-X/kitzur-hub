@@ -1,7 +1,7 @@
 /* Theme overrides, universal keyboard focus rings, phone sticky header + drawer, and 44px touch
    targets. Loaded after Mantine styles and frame/sidebar-rail CSS. Logical properties only. */
 
-/* Light-mode fields: crisp white surface with a >= 3:1 border, keeping disabled fields muted. */
+/* Fields: a >= 3:1 border in both schemes (crisp white surface in light), disabled ones muted. */
 :root[data-mantine-color-scheme="light"]
   .mantine-Input-wrapper[data-variant="default"]:not([data-error]) {
   --input-bg: var(--kh-surface);
@@ -11,12 +11,28 @@
 
 :root[data-mantine-color-scheme="dark"]
   .mantine-Input-wrapper[data-variant="default"]:not([data-error]) {
+  --input-bd: var(--kh-field-border);
   --input-bd-focus: var(--kh-accent);
 }
 
-:root[data-mantine-color-scheme="light"] .mantine-Input-input:disabled,
-:root[data-mantine-color-scheme="light"] .mantine-Input-input[data-disabled] {
+:root[data-mantine-color-scheme] .mantine-Input-input:disabled,
+:root[data-mantine-color-scheme] .mantine-Input-input[data-disabled] {
   border-color: var(--mantine-color-disabled-border);
+}
+
+:root[data-mantine-color-scheme]
+  :is(.mantine-Checkbox-input, .mantine-Radio-radio):not(
+    :checked,
+    :indeterminate,
+    :disabled,
+    [data-error]
+  ) {
+  border-color: var(--kh-field-border);
+}
+
+/* The dialog itself takes focus only while its save button is disabled. */
+.mantine-Modal-content:focus-visible {
+  outline: none;
 }
 
 /* Mantine shrinks InputError by 2px below sm; keep error text on the five-size scale (14px). */
@@ -41,6 +57,32 @@
   + .mantine-SegmentedControl-label {
   --segmented-control-outline: var(--kh-border-2) solid var(--kh-accent);
   outline-offset: var(--kh-border-2);
+}
+
+/* Skip link: the first Tab stop, out of sight until it has focus. */
+.kh-skip-link {
+  position: absolute;
+  inset-block-start: var(--kh-space-8);
+  inset-inline-start: var(--kh-space-8);
+  z-index: var(--kh-z-skip);
+  padding: var(--kh-space-10) var(--kh-space-16);
+  background: var(--kh-surface);
+  border-radius: var(--kh-radius);
+  color: var(--kh-text);
+}
+
+.kh-skip-link:not(:focus) {
+  inline-size: var(--kh-border-1);
+  block-size: var(--kh-border-1);
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Focus lands on the panel only to continue from there: a ring around the page says nothing. */
+.kh-content:focus-visible {
+  outline: none;
 }
 
 /* Sticky 56px phone header bar: hidden on desktop, replaces the side column at phone width. */
@@ -97,12 +139,6 @@
   padding: 0;
   background: transparent;
   border-radius: 0;
-}
-
-.kh-side.kh-side-in-drawer .kh-side-foot {
-  position: static;
-  margin-block-end: 0;
-  padding-block-end: 0;
 }
 
 @media (max-width: 52.5em) {
@@ -176,6 +212,11 @@
 
   .mantine-Input-wrapper {
     --input-height: var(--kh-touch-min);
+  }
+
+  /* Two 44px arrows cannot fit in one 44px field; the phone's number keyboard replaces them. */
+  .mantine-NumberInput-controls {
+    display: none;
   }
 
   .mantine-Input-input:not(textarea) {

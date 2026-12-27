@@ -8,7 +8,7 @@ import type { MockExamAttemptDetail } from "../api/types";
 import { ExamResults } from "../components/exams/ExamResults";
 import { ExamRunner } from "../components/exams/ExamRunner";
 import { QueryState } from "../components/QueryState";
-import { SKELETON_ROWS } from "../config/constants";
+import { ROUTES, SKELETON_ROWS } from "../config/constants";
 import { parseRouteId, useCurrentCourse } from "../hooks/useCourseRoute";
 import { useMockExamAttempt } from "../hooks/useMockExamAttempt";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -66,7 +66,11 @@ function LoadedAttempt({ examId, attemptId }: { examId: number; attemptId: numbe
       {attempt.data ? (
         renderAttempt(attempt.data)
       ) : (
-        <QueryState query={attempt} skeletonRows={SKELETON_ROWS.DOCUMENT}>
+        <QueryState
+          query={attempt}
+          skeletonRows={SKELETON_ROWS.DOCUMENT}
+          missingLink={{ label: t("errors.missing.exams"), to: ROUTES.section(course.id, "exams") }}
+        >
           {renderAttempt}
         </QueryState>
       )}

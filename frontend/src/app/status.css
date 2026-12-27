@@ -21,18 +21,12 @@
   align-items: center;
 }
 
-.kh-status-title {
-  display: inline;
-  margin: 0;
-  font: inherit;
-}
-
 .kh-status-verdict {
   --kh-state: var(--kh-text);
   margin: 0;
-  font-size: var(--kh-font-44);
+  font-size: var(--kh-page-title);
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.2;
   color: var(--kh-state);
   text-wrap: balance;
   transition: color 0.3s ease;

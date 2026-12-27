@@ -37,3 +37,15 @@ export const SIDEBAR_SECTION_GROUPS: readonly (readonly CourseSection[])[] = [
   ["practice", "exams"],
   ["tasks", "materials"],
 ];
+
+/** Id of the content panel: where the skip link leads and where focus goes after navigation. */
+export const CONTENT_ID = "kh-content";
+
+/** The page's main heading, which gets focus after navigation. */
+export const PAGE_HEADING_SELECTOR = "h1";
+
+/** Lets script focus a heading or panel without making it a Tab stop. */
+export const PROGRAMMATIC_TAB_INDEX = -1;
+
+/** A first load longer than this says it is slow and offers a retry; normal loads take under 1 s. */
+export const SLOW_LOADING_MS = 6000;

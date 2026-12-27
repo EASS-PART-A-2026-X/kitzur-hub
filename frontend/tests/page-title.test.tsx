@@ -48,7 +48,7 @@ describe("Browser-tab page titles", () => {
     expect(document.title).toBe(`הקורסים שלי · ${APP}`);
 
     await router.navigate(ROUTES.status);
-    await screen.findByRole("heading", { level: 1, name: "מצב המערכת" });
+    await screen.findByRole("heading", { level: 1, name: "הכל עובד" });
     expect(document.title).toBe(`מצב המערכת · ${APP}`);
 
     await router.navigate(ROUTES.zoomImport);

@@ -1,13 +1,18 @@
 /**
  * The shared shell of create and edit dialogs: a form with a footer and an unsaved-changes guard.
  */
-import { Button, Group, Modal, Stack } from "@mantine/core";
+import { Button, Group, Modal, Stack, Text } from "@mantine/core";
 import type { UseFormReturnType } from "@mantine/form";
-import type { FormEvent, ReactNode } from "react";
+import { type FormEvent, type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { FORM_OUTCOME_KEY } from "../config/feedback";
+import { useDialogFocusWhileSaving } from "../hooks/useDialogFocusWhileSaving";
 import { useResetOnOpen } from "../hooks/useResetOnOpen";
+import { useSavedCheck } from "../hooks/useSavedCheck";
 import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
+import { halfFilledFields } from "../lib/formFields";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
+import { UnknownOutcomeMessage } from "./UnknownOutcomeMessage";
 
 interface FormModalProps<Values extends object> {
   opened: boolean;
@@ -24,22 +29,6 @@ interface FormModalProps<Values extends object> {
   onSubmit: (values: Values) => void;
   /** The form's fields. */
   children: ReactNode;
-}
-
-/**
- * Names of the fields holding input the browser cannot read, such as a date without its time.
- *
- * Developer note: such a field reports an empty value, so only `validity.badInput` tells it apart
- * from a field left blank on purpose.
- *
- * @param element The submitted form element.
- * @returns The `name` of each half-filled input.
- */
-function halfFilledFields(element: HTMLFormElement): string[] {
-  return Array.from(element.elements)
-    .filter((field) => field instanceof HTMLInputElement)
-    .filter((field) => field.validity.badInput)
-    .map((field) => field.name);
 }
 
 /**
@@ -61,7 +50,11 @@ export function FormModal<Values extends object>({
 }: FormModalProps<Values>) {
   const { t } = useTranslation();
   useResetOnOpen(form, startValues, opened);
-  const unsaved = useUnsavedChanges(form.isDirty(), onClose, opened);
+  const unsaved = useUnsavedChanges(form.isDirty(), onClose, opened, saving);
+  const checkSaved = useSavedCheck();
+  const submitButton = useRef<HTMLButtonElement>(null);
+  useDialogFocusWhileSaving(submitButton, saving);
+  const outcomeUnknown = Boolean(form.errors[FORM_OUTCOME_KEY]);
 
   /** Close on request, unless a save is running. */
   const requestClose = () => {
@@ -99,12 +92,17 @@ export function FormModal<Values extends object>({
         <form onSubmit={submit} noValidate>
           <Stack>
             {children}
+            {outcomeUnknown && (
+              <Text component="div" className="kh-error" role="alert">
+                <UnknownOutcomeMessage onCheck={checkSaved} inForm />
+              </Text>
+            )}
             <Group justify="flex-end">
               <Button variant="default" disabled={saving} onClick={requestClose}>
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" loading={saving}>
-                {submitLabel}
+              <Button ref={submitButton} type="submit" loading={saving}>
+                {outcomeUnknown ? t("common.retry") : submitLabel}
               </Button>
             </Group>
           </Stack>

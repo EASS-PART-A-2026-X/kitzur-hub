@@ -7,6 +7,7 @@ import { ContentPanel } from "../components/ContentPanel";
 import { HomeFrame } from "../components/HomeFrame";
 import { COURSE_SECTIONS, type CourseSection, ROUTE_PATTERNS, ROUTES } from "../config/constants";
 import { EXAM_ROUTE_PATTERNS } from "../config/exams";
+import { COURSE_ZOOM_IMPORT } from "../config/zoomHandoff";
 import { AskPage } from "../pages/AskPage";
 import { CourseLayout } from "../pages/CourseLayout";
 import { DeskPage } from "../pages/DeskPage";
@@ -76,6 +77,7 @@ export const routes: RouteObject[] = [
           { path: ROUTE_PATTERNS.lecture, element: <LecturePage /> },
           { path: EXAM_ROUTE_PATTERNS.mockExamCover, element: <MockExamCoverPage /> },
           { path: ROUTE_PATTERNS.mockExamAttempt, element: <MockExamAttemptPage /> },
+          { path: COURSE_ZOOM_IMPORT.PATTERN, element: <ZoomImportPage /> },
           { path: "*", element: <NotFoundPage /> },
         ]),
       },

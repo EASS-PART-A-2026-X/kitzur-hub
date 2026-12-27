@@ -11,6 +11,7 @@ import forms from "./he.forms";
 import home from "./he.home";
 import lectureAnalysis from "./he.lectureAnalysis";
 import practice from "./he.practice";
+import shell from "./he.shell";
 import status from "./he.status";
 import tasks from "./he.tasks";
 import zoomImport from "./he.zoomImport";
@@ -26,6 +27,7 @@ const he = {
     loading: "בטעינה...",
     save: "שמירה",
     cancel: "ביטול",
+    undo: "ביטול הפעולה",
     create: "יצירה",
     edit: "עריכה",
     delete: "מחיקה",
@@ -231,6 +233,7 @@ const he = {
     overdue_two: "באיחור של יומיים",
     overdue_other: "באיחור של {{count}} ימים",
   },
+  shell,
   status,
   zoomImport,
   calendar,

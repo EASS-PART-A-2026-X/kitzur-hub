@@ -22,7 +22,7 @@ describe("Phone header and navigation drawer", () => {
     const menuButton = await screen.findByRole("button", { name: "תפריט הקורס" });
     const bar = menuButton.closest("header");
     if (!bar) throw new Error("phone header bar missing");
-    expect(within(bar).getByText(COURSE.name)).toBeInTheDocument();
+    expect(await within(bar).findByText(COURSE.name)).toBeInTheDocument();
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 

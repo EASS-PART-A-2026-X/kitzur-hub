@@ -102,7 +102,7 @@ export function StatusPage() {
       <header className="kh-status-head">
         <div className="kh-section-head">
           <div className="kh-eyebrow kh-facts">
-            <h1 className="kh-status-title">{t("status.title")}</h1>
+            <span>{t("status.title")}</span>
             {latest && (
               <span>
                 {t("status.checkedAt")}
@@ -121,9 +121,12 @@ export function StatusPage() {
             {t("status.back")}
           </Button>
         </div>
-        <p className="kh-status-verdict" data-state={overall} role="status">
-          {t(VERDICT_KEY[overall])}
-        </p>
+        {/* The live region wraps the heading: the role on the heading itself would replace it. */}
+        <div role="status">
+          <h1 className="kh-status-verdict" data-state={overall}>
+            {t(VERDICT_KEY[overall])}
+          </h1>
+        </div>
         <p className="kh-status-guide">{t(guideKeyFor(overall, states))}</p>
         <p className="kh-status-intro">{t("status.intro", { seconds: STATUS_POLL_SECONDS })}</p>
       </header>

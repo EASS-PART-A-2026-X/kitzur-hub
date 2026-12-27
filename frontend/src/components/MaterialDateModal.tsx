@@ -4,7 +4,9 @@
 import { useForm } from "@mantine/form";
 import { useTranslation } from "react-i18next";
 import type { ExamTerm, Material } from "../api/types";
+import { EXAM_YEAR_MAX, EXAM_YEAR_MIN } from "../config/exams";
 import { useServerErrors } from "../hooks/useServerErrors";
+import { isExamYearValid } from "../lib/numbers";
 import { ExamDateFields } from "./ExamDateFields";
 import { FormModal } from "./FormModal";
 
@@ -37,7 +39,15 @@ export function MaterialDateModal({ material, saving, onSave, onClose }: Materia
     exam_year: material?.exam_year ?? null,
     exam_term: material?.exam_term ?? null,
   };
-  const form = useForm<MaterialDateValues>({ initialValues: startValues });
+  const form = useForm<MaterialDateValues>({
+    initialValues: startValues,
+    validate: {
+      exam_year: (year) =>
+        isExamYearValid(year)
+          ? null
+          : t("forms.number.year", { min: EXAM_YEAR_MIN, max: EXAM_YEAR_MAX }),
+    },
+  });
   const values = form.getValues();
 
   return (

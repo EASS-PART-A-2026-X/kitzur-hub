@@ -136,7 +136,7 @@ describe("Course frame and Tasks page", () => {
     await userEvent.click(await screen.findByRole("button", { name: "משימה חדשה" }));
     await userEvent.type(screen.getByLabelText(/כותרת/), "EX2");
     await userEvent.click(screen.getByRole("button", { name: "יצירה" }));
-    expect(await screen.findByText(/ייתכן שהשינוי נשמר/)).toBeInTheDocument();
+    expect(await screen.findByText(/לא ברור אם השינוי נשמר/)).toBeInTheDocument();
   });
 
   it("shows the lecture hint, quote and deep link for lecture-extracted tasks", async () => {
