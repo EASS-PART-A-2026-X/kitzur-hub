@@ -91,7 +91,9 @@ export function useStartMockExam(courseId: number) {
 /**
  * Delete a mock exam with its attempts.
  *
- * Developer note: the next exam can get the deleted one's id, so its cached cover is dropped.
+ * Developer note: the next exam can get the deleted one's id, so its cached cover and attempts are
+ * dropped. The exam leaves the cached list first: a card still on screen would ask for the dropped
+ * attempts again and get a 404.
  *
  * @param courseId Course whose exam list changes.
  * @returns The mutation; call `mutate(examId)`.
@@ -103,13 +105,14 @@ export function useDeleteMockExam(courseId: number) {
       request(HTTP_METHOD.DELETE, () =>
         api.DELETE("/mock-exams/{exam_id}", { params: { path: { exam_id: examId } } }),
       ),
-    onSuccess: (_data, examId) =>
-      client.removeQueries({ queryKey: queryKeys.mockExams.detail(examId) }),
-    onSettled: (_data, _error, examId) =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: queryKeys.mockExams.byCourse(courseId) }),
-        client.invalidateQueries({ queryKey: queryKeys.mockExams.attempts(examId) }),
-      ]),
+    onSuccess: (_data, examId) => {
+      client.setQueryData(mockExamsQuery(courseId).queryKey, (exams) =>
+        exams?.filter((exam) => exam.id !== examId),
+      );
+      client.removeQueries({ queryKey: queryKeys.mockExams.detail(examId) });
+      client.removeQueries({ queryKey: queryKeys.mockExams.attempts(examId) });
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.mockExams.byCourse(courseId) }),
   });
 }
 

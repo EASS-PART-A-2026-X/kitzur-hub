@@ -35,7 +35,7 @@ export const HTTP_METHOD = {
 export type HttpMethod = (typeof HTTP_METHOD)[keyof typeof HTTP_METHOD];
 
 /** DOM `KeyboardEvent.key` names the app reacts to. */
-export const KEY = { ENTER: "Enter" } as const;
+export const KEY = { ENTER: "Enter", ESCAPE: "Escape" } as const;
 
 /** How a failed request is classified for the user (each has a message in he.ts). */
 export const API_ERROR_KIND = {
