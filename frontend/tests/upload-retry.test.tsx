@@ -132,6 +132,19 @@ describe("Upload retries and file acceptance", () => {
     await waitFor(() => expect(sent).toEqual(["lec1.md", "lec2.md", "lec2.md"]));
   });
 
+  it("offers to check whether a file was saved when the connection drops", async () => {
+    serveFrame();
+    server.use(http.post(apiUrl("/courses/1/materials"), () => HttpResponse.error()));
+    renderRoute("/courses/1/materials");
+    await screen.findByText(/העלו סילבוס/);
+    await userEvent.upload(fileInput(), new File(["a"], "a.pdf", { type: "application/pdf" }));
+    await userEvent.click(screen.getByRole("button", { name: "סילבוס" }));
+    await userEvent.click(screen.getByRole("button", { name: "העלאה" }));
+    await userEvent.click(await screen.findByRole("button", { name: "בדיקה אם נשמר" }));
+    expect(await screen.findByText(/הנתונים בדף עודכנו/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "נסו שוב: a.pdf" })).toBeInTheDocument();
+  });
+
   it("offers a retry only for errors that another try can fix", async () => {
     const statuses: Record<string, number> = {
       "a.pdf": 409,
@@ -210,7 +223,7 @@ describe("Upload retries and file acceptance", () => {
     );
     expect(await screen.findByText("סוג הקובץ אינו נתמך.")).toBeInTheDocument();
     expect(screen.queryByText("הקובץ גדול מדי.")).toBeNull();
-    expect(screen.queryByText("מה העליתם?")).toBeNull();
+    expect(screen.queryByText("מה סוג הקובץ?")).toBeNull();
     expect(screen.queryByRole("button", { name: /נסו שוב/ })).toBeNull();
     expect(posted).toBe(0);
   });

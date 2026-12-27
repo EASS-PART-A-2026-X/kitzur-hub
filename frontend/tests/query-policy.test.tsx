@@ -140,7 +140,7 @@ describe("Quick consecutive writes", () => {
 describe("Deleting", () => {
   it("a lecture refetches practice and tasks", async () => {
     server.use(http.delete(apiUrl("/lectures/5"), () => new HttpResponse(null, { status: 204 })));
-    const { result, client } = renderQueryHook(() => useDeleteLecture(5));
+    const { result, client } = renderQueryHook(() => useDeleteLecture({ id: 5, course_id: 1 }));
     const practice = queryKeys.practice.summary(1);
     const tasks = queryKeys.tasks.list(1, null);
     client.setQueryData(practice, {});
@@ -156,7 +156,7 @@ describe("Deleting", () => {
     sessionStorage.setItem("kh.askDraft.1.5", JSON.stringify({ question: "א", lectureId: 5 }));
     sessionStorage.setItem("kh.askDraft.1.6", JSON.stringify({ question: "ב", lectureId: 6 }));
     sessionStorage.setItem("kh.askDraft.1", JSON.stringify({ question: "ג", lectureId: 5 }));
-    const { result } = renderQueryHook(() => useDeleteLecture(5));
+    const { result } = renderQueryHook(() => useDeleteLecture({ id: 5, course_id: 1 }));
     await act(() => result.current.mutateAsync());
     expect(sessionStorage.getItem("kh.askDraft.1.5")).toBeNull();
     expect(sessionStorage.getItem("kh.askDraft.1.6")).toContain('"lectureId":6');

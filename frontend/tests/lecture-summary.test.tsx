@@ -57,11 +57,16 @@ describe("LectureSummaryView", () => {
     expect(within(glossary).getByRole("rowheader", { name: "Idempotent" })).toBeInTheDocument();
   });
 
-  it("lists one topic map item per section and scrolls to its card on click", async () => {
+  it("lists every topic and later block in the topic map and scrolls to its card on click", async () => {
     const summary = renderSummary(FULL);
     const map = within(summary).getByRole("navigation", { name: "מפת נושאים" });
     const items = within(map).getAllByRole("button");
-    expect(items).toHaveLength(BASE.sections.length);
+    expect(items.slice(BASE.sections.length).map((item) => item.textContent)).toEqual([
+      "מונחים",
+      "שאלות מהכיתה",
+      "הערות המרצה",
+      "בדיקה עצמית",
+    ]);
     const card = document.getElementById("kh-sum-s2");
     expect(card).toHaveTextContent(BASE.sections[1]?.title ?? "");
     const scroll = vi.fn();
@@ -105,11 +110,19 @@ describe("LectureSummaryView", () => {
     errors.mockRestore();
   });
 
+  it("aligns an English glossary term with the Hebrew ones, left to right only inside", () => {
+    const summary = renderSummary(FULL);
+    const term = within(summary).getByRole("rowheader", { name: "Idempotent" });
+    expect(term).not.toHaveAttribute("dir");
+    expect(within(term).getByText("Idempotent")).toHaveAttribute("dir", "ltr");
+  });
+
   it("keeps a self-check answer hidden until its question is opened", async () => {
     const summary = renderSummary(FULL);
     const check = within(summary).getByRole("region", { name: "בדיקה עצמית" });
     const answer = within(check).getByText("קוד 422.");
     expect(answer).not.toBeVisible();
+    expect(within(check).getByText("הצגת תשובה")).toBeInTheDocument();
     await userEvent.click(within(check).getByText("מה מחזיר שרת על שדה חסר?"));
     expect(answer).toBeVisible();
   });

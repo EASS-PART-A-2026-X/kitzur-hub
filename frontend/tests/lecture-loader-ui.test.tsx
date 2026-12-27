@@ -50,7 +50,7 @@ const DONE_STEPS: JobStep[] = [
 function renderLanes(steps: JobStep[]): HTMLElement[] {
   const progress: JobProgress = { attempt: 1, steps };
   renderWithProviders(<LectureAnalysisLoader progress={progress} />);
-  const lanes = screen.getByRole("list", { name: "שלבי ניתוח ההרצאה" });
+  const lanes = screen.getByRole("list", { name: "שלבי סיכום ההרצאה" });
   return within(lanes)
     .getAllByRole("listitem")
     .filter((item) => item.classList.contains("kh-lane"));
@@ -62,7 +62,7 @@ describe("LectureAnalysisLoader", () => {
     expect(lanes).toHaveLength(3);
     const [radar, summary, tasks] = lanes;
     expect(radar).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
-    expect(within(radar).getByText("בודקים 4 רגעים חשודים")).toBeInTheDocument();
+    expect(within(radar).getByText("בודקים 4 רמזים אפשריים")).toBeInTheDocument();
     expect(summary).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
     expect(tasks).toHaveAttribute("data-status", LOADER_STATUS.ACTIVE);
     expect(screen.queryByText("כרטיסיות")).toBeNull();
@@ -107,7 +107,7 @@ describe("LectureAnalysisLoader", () => {
   it("keeps every running lane moving, with the summary lane in the middle", () => {
     const lanes = renderLanes(RUNNING_STEPS);
     expect(lanes.map((lane) => within(lane).getAllByText(/./)[0].textContent)).toEqual([
-      "רדאר למבחן",
+      "רמזים למבחן",
       "סיכום",
       "משימות",
     ]);

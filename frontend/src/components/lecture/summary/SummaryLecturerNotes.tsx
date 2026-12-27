@@ -1,6 +1,7 @@
 /**
  * The lecturer's side remarks (tips, warnings, exam hints), grouped by subject.
  */
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import type { LecturerNoteGroup } from "../../../api/types";
 import { keyed } from "../../../lib/listKeys";
@@ -11,14 +12,20 @@ import { SummaryPanel } from "./SummaryPanel";
 /**
  * Lecturer notes block; nothing when there are none.
  *
- * @param props The note groups.
+ * @param props The note groups, and the ref the topic map follows.
  * @returns The block, or null.
  */
-export function SummaryLecturerNotes({ groups }: { groups: LecturerNoteGroup[] }) {
+export function SummaryLecturerNotes({
+  groups,
+  ref,
+}: {
+  groups: LecturerNoteGroup[];
+  ref?: Ref<HTMLElement>;
+}) {
   const { t } = useTranslation();
   if (groups.length === 0) return null;
   return (
-    <SummaryPanel title={t("lectureAnalysis.lecturerNotes")}>
+    <SummaryPanel ref={ref} title={t("lectureAnalysis.lecturerNotes")}>
       {keyed(groups, ({ heading }) => heading).map(({ key: groupKey, item: group }) => (
         <div key={groupKey} className="kh-sum-note-group">
           <h4 className="kh-sum-note-heading" dir={dirOf(group.heading)}>

@@ -175,6 +175,8 @@ describe("Reused ids", () => {
     await userEvent.click(await screen.findByRole("menuitem", { name: "מחיקה" }));
     await confirmDelete();
     await waitFor(() => expect(router.state.location.pathname).not.toBe(LECTURE_ROUTE));
+    // The route changes before React takes the old page off the screen, which is what drops its data.
+    await waitFor(() => expect(screen.queryAllByText(section.title)).toHaveLength(0));
     expect(readJson(STORAGE_KEYS.openedLectures, null)).toEqual([]);
 
     lectures = [NEXT_LECTURE];
@@ -183,9 +185,9 @@ describe("Reused ids", () => {
 
     await screen.findByRole("heading", { level: 1, name: NEXT_LECTURE.title });
     expect(screen.queryAllByText(section.title)).toHaveLength(0);
-    expect(await screen.findByText("ההרצאה עוד לא נותחה")).toBeInTheDocument();
+    expect(await screen.findByText("ההרצאה עוד לא סוכמה")).toBeInTheDocument();
     expect(jobReads).toBeGreaterThan(1);
-    expect(screen.queryByText("ניתוח ההרצאה נכשל. אפשר לנסות שוב.")).toBeNull();
+    expect(screen.queryByText("סיכום ההרצאה נכשל. אפשר לנסות שוב.")).toBeNull();
   });
 
   it.each([

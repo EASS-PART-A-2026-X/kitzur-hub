@@ -23,6 +23,7 @@ import { useBusyStart } from "../hooks/useBusyStart";
 import { useCourseRadar } from "../hooks/useCourseRadar";
 import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useExamTemplate, useTemplateExtraction } from "../hooks/useExamTemplate";
+import { useLectures } from "../hooks/useLectures";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { newTemplate } from "../lib/templateEditor";
 
@@ -57,6 +58,7 @@ export function ExamsPage() {
   const state = useExamTemplate(course.id);
   const extraction = useTemplateExtraction(course.id);
   const radar = useCourseRadar(course.id);
+  const lectures = useLectures(course.id);
   const aiMode = useAIMode();
   const [manual, setManual] = useState(false);
   const [editorDirty, setEditorDirty] = useState(false);
@@ -122,7 +124,11 @@ export function ExamsPage() {
         }}
       </QueryState>
       <MockExamList courseId={course.id} />
-      <CourseRadarSection courseId={course.id} radar={radar} />
+      <CourseRadarSection
+        courseId={course.id}
+        radar={radar}
+        summarized={lectures.data?.some((lecture) => lecture.analyzed) ?? true}
+      />
     </div>
   );
 }

@@ -43,8 +43,6 @@ const DYNAMIC_LOCALE_PREFIXES: readonly string[] = [
   // Status page states and timeline steps: `status.state.${state}`, `status.step.${step.kind}`
   "status.state.",
   "status.step.",
-  // Lecture radar signal kinds: `lectureAnalysis.signals.${hit.signal_kind}`
-  "lectureAnalysis.signals.",
   // Job progress request modes: `jobs.progress.request.${step.mode}`
   "jobs.progress.request.",
   // AI modes, calendar day markers and weekday names: `aiMode.modes.${mode}`,

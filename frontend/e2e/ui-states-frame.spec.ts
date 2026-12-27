@@ -57,6 +57,19 @@ test("every page title has the same size", async ({ page }) => {
   }
 });
 
+test("Zoom import opened from a course stays in it and explains a click on the bookmark", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/courses/1/lectures");
+  await page.getByRole("main").getByRole("link", { name: "ייבוא מ-Zoom" }).click();
+  await expect(page.getByRole("navigation", { name: "הקורס" })).toBeVisible();
+  await page.getByRole("link", { name: "שליחה ל-KitzurHub" }).click();
+  await expect(page.getByText("גוררים לסרגל הסימניות, לא לוחצים כאן")).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "חזרה לקורס" }).last().click();
+  await expect(page).toHaveURL("/courses/1");
+});
+
 test("an unreadable Zoom link offers a file upload and the setup steps", async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto("/import/zoom#abc");

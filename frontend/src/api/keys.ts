@@ -24,8 +24,10 @@ export const queryKeys = {
     generateMockExam: (courseId: number) =>
       [...queryKeys.jobs.all, "generate-mock-exam", courseId] as const,
     analyzeLectures: () => [...queryKeys.jobs.all, "analyze-lecture"] as const,
+    analyzeCourseLectures: (courseId: number) =>
+      [...queryKeys.jobs.analyzeLectures(), courseId] as const,
     analyzeLecture: (courseId: number, lectureId: number) =>
-      [...queryKeys.jobs.analyzeLectures(), courseId, lectureId] as const,
+      [...queryKeys.jobs.analyzeCourseLectures(courseId), lectureId] as const,
     generatePractice: (courseId: number) =>
       [...queryKeys.jobs.all, "generate-practice", courseId] as const,
   },
@@ -50,6 +52,9 @@ export const queryKeys = {
   practice: {
     all: ["practice"] as const,
     summary: (courseId: number) => [...queryKeys.practice.all, "summary", courseId] as const,
+    lectureSummary: (courseId: number, lectureId: number) =>
+      [...queryKeys.practice.summary(courseId), lectureId] as const,
+    counts: (courseId: number) => [...queryKeys.practice.all, "counts", courseId] as const,
     session: (courseId: number, options: object, round: number) =>
       [...queryKeys.practice.all, "session", courseId, options, round] as const,
   },

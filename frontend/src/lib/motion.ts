@@ -35,3 +35,18 @@ export function scrollToElement(element: Element, block: ScrollLogicalPosition =
 export function revealOnMount(element: HTMLElement | null): void {
   if (element) scrollToElement(element);
 }
+
+/**
+ * Bring an item to the middle of its own scrolling list when it is not fully inside it.
+ *
+ * Developer note: `scrollIntoView` would also scroll the page, which the reader is scrolling.
+ *
+ * @param scroller The scrolling list.
+ * @param item An element inside it.
+ */
+export function centerInScroller(scroller: Element, item: Element): void {
+  const box = scroller.getBoundingClientRect();
+  const { top, bottom, height } = item.getBoundingClientRect();
+  if (top >= box.top && bottom <= box.bottom) return;
+  scroller.scrollTop += top - box.top - (box.height - height) / 2;
+}

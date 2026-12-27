@@ -2,7 +2,6 @@
  * Thin horizontal lecture timeline above the tabs: topic spans from summary start times and gold
  * marks at exam-hint timestamps, running left to right with real start and end times.
  */
-import { UnstyledButton } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +14,7 @@ import {
 import { formatClock } from "../../lib/format";
 import { buildLectureTimeline, type TimelineTopic } from "../../lib/lectureTimeline";
 import { TimelineMark } from "./TimelineMark";
+import { TimelineTopicPiece } from "./TimelineTopicPiece";
 
 interface LectureTimelineBarProps {
   /** Recorded lecture duration in seconds. */
@@ -30,8 +30,10 @@ interface LectureTimelineBarProps {
 }
 
 /**
- * Interactive timeline bar of a lecture's topics and exam hints. Renders nothing when the lecture
- * has no saved analysis or no real timestamps.
+ * Timeline bar of a lecture's topics and exam hints, with a key that says what each mark is and
+ * does. On touch and phone screens a topic piece is too narrow for a finger, so only the exam hints
+ * are buttons there; the summary's topic map is the way to a topic. Renders nothing when the
+ * lecture has no saved analysis or no real timestamps.
  *
  * @param props Lecture duration, segments, analysis and jump handlers.
  * @returns The timeline section, or null.
@@ -55,27 +57,17 @@ export function LectureTimelineBar({
 
   return (
     <section className="kh-lbar" aria-label={t("lectureAnalysis.timeline.label")}>
+      <h2 className="kh-lbar-title">{t("lectureAnalysis.timeline.label")}</h2>
       <div className="kh-lbar-track" dir="ltr">
         <span className="kh-lbar-rail" aria-hidden />
-        {timeline.topics.map((topic, index) => {
-          const time = formatClock(topic.startSec);
-          const isLast = index === timeline.topics.length - 1;
-          return (
-            <UnstyledButton
-              key={topic.sectionNumber}
-              type="button"
-              className="kh-lbar-topic"
-              data-last={isLast || undefined}
-              ms={`${topic.startPct}%`}
-              w={`${topic.widthPct}%`}
-              aria-label={t("lectureAnalysis.timeline.topicLabel", { title: topic.title, time })}
-              title={`${time} · ${topic.title}`}
-              onClick={() => onSelectTopic(topic)}
-            >
-              <span className="kh-lbar-topic-fill" aria-hidden />
-            </UnstyledButton>
-          );
-        })}
+        {timeline.topics.map((topic, index) => (
+          <TimelineTopicPiece
+            key={topic.sectionNumber}
+            topic={topic}
+            last={index === timeline.topics.length - 1}
+            onSelect={touch ? undefined : onSelectTopic}
+          />
+        ))}
         {timeline.marks.map((group) => (
           <TimelineMark key={group.id} group={group} onSelectHit={onSelectHit} />
         ))}
@@ -84,6 +76,24 @@ export function LectureTimelineBar({
         <span className="kh-ts">{formatClock(0)}</span>
         <span className="kh-ts">{formatClock(timeline.endSec)}</span>
       </div>
+      <ul className="kh-lbar-key">
+        {timeline.topics.length > 0 && (
+          <li>
+            <span className="kh-lbar-key-topic" aria-hidden />
+            {t(
+              touch
+                ? "lectureAnalysis.timeline.topicKey"
+                : "lectureAnalysis.timeline.topicKeyClickable",
+            )}
+          </li>
+        )}
+        {timeline.marks.length > 0 && (
+          <li>
+            <span className="kh-lbar-mark-tick" aria-hidden />
+            {t("lectureAnalysis.timeline.markKey")}
+          </li>
+        )}
+      </ul>
     </section>
   );
 }

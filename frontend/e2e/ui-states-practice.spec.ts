@@ -74,7 +74,7 @@ test("a running practice generation survives a tab change and a reload, on its l
 }) => {
   await openLecturePractice(page, /EASS שיעור 1/);
   await expect(page.getByText(QUESTION)).toBeVisible();
-  const lectureId = Number(page.url().split("/").at(-1));
+  const lectureId = Number(new URL(page.url()).pathname.split("/").at(-1));
   const finish = await serveGeneration(page, lectureId);
 
   await page.reload();

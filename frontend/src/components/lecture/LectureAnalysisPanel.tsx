@@ -3,7 +3,7 @@
  */
 import { Stack } from "@mantine/core";
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { LectureAnalysis, Segment } from "../../api/types";
+import type { LectureAnalysis, Segment, Task } from "../../api/types";
 import { SKELETON_ROWS } from "../../config/constants";
 import { hasAnalysis } from "../../lib/lectureAnalysis";
 import { QueryState } from "../QueryState";
@@ -26,7 +26,7 @@ interface LectureAnalysisPanelProps {
   /** Task id currently being dismissed, or null. */
   dismissingTaskId: number | null;
   onAnalyze: () => void;
-  onDismissTask: (taskId: number) => void;
+  onDismissTask: (task: Task) => void;
   /** Show the transcript words at a block, highlighting a quote when given. */
   onJump: (segmentIndex: number, quote?: string | null) => void;
 }

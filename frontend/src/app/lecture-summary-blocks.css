@@ -103,6 +103,26 @@
   content: "\2212";
 }
 
+/* What a click does, at the row's end; the wording follows the open state. */
+.kh-sum-check-cue {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: var(--kh-font-14);
+  font-weight: 400;
+  color: var(--kh-muted);
+  text-decoration: underline;
+  text-underline-offset: var(--kh-space-4);
+}
+
+.kh-sum-check:not([open]) [data-when="open"],
+.kh-sum-check[open] [data-when="closed"] {
+  display: none;
+}
+
+.kh-sum-check summary:hover .kh-sum-check-cue {
+  color: var(--kh-text);
+}
+
 .kh-sum-check-answer {
   padding-block: 0 var(--kh-space-12);
   padding-inline-start: var(--kh-space-20);

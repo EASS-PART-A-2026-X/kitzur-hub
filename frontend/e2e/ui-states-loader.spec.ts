@@ -51,7 +51,7 @@ async function runningLoader(page: Page) {
     }),
   );
   await page.reload();
-  return page.getByRole("list", { name: "שלבי ניתוח ההרצאה" }).locator(".kh-lane");
+  return page.getByRole("list", { name: "שלבי סיכום ההרצאה" }).locator(".kh-lane");
 }
 
 /**

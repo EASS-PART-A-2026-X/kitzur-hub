@@ -2,7 +2,7 @@
  * "Add lecture" dialog: YouTube link, transcript drop zone and per-item upload results.
  */
 import { Anchor, Modal, Stack } from "@mantine/core";
-import { type MouseEvent, useEffect, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { COURSE_ZOOM_IMPORT } from "../config/zoomHandoff";
@@ -38,13 +38,23 @@ export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalPr
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [linkDirty, setLinkDirty] = useState(false);
+  /** Imported lectures whose title or date was changed and not saved. */
+  const [editedIds, setEditedIds] = useState<readonly number[]>([]);
   const uploads = useTranscriptUploads(courseId);
+
+  /** Note whether an imported lecture's row holds unsaved input. */
+  const markEdited = useCallback((lectureId: number, dirty: boolean) => {
+    setEditedIds((ids) => {
+      if (ids.includes(lectureId) === dirty) return ids;
+      return dirty ? [...ids, lectureId] : ids.filter((id) => id !== lectureId);
+    });
+  }, []);
 
   useEffect(() => {
     if (!opened) setLinkDirty(false);
   }, [opened]);
 
-  const unsaved = useUnsavedChanges(linkDirty, onClose, opened);
+  const unsaved = useUnsavedChanges(linkDirty || editedIds.length > 0, onClose, opened);
 
   /** Close the dialog and follow a link inside it, asking first when a typed link would be lost. */
   const followLink = (event: MouseEvent, to: string) => {
@@ -68,7 +78,7 @@ export function AddLectureModal({ courseId, opened, onClose }: AddLectureModalPr
             onSubmit={(url) => void uploads.add([url])}
             onDirtyChange={setLinkDirty}
           />
-          <TranscriptUpload uploads={uploads} onLinkClick={followLink}>
+          <TranscriptUpload uploads={uploads} onLinkClick={followLink} onDirtyChange={markEdited}>
             <Anchor
               component={Link}
               to={COURSE_ZOOM_IMPORT.path(courseId)}

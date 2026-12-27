@@ -1,6 +1,6 @@
 /**
- * Tasks extracted from one lecture, shown on its Summary & Radar tab with timestamp jumps
- * and a one-click dismiss action that removes the task from the course task list.
+ * Tasks extracted from one lecture, shown on its summary tab with timestamp jumps
+ * and a one-click button that removes the task from the course task list.
  */
 import { Button } from "@mantine/core";
 import { IconX } from "@tabler/icons-react";
@@ -17,7 +17,7 @@ interface LectureTasksListProps {
   tasks: Task[];
   /** Task id currently being dismissed, or null. */
   dismissingId: number | null;
-  onDismiss: (taskId: number) => void;
+  onDismiss: (task: Task) => void;
   /** Show the transcript words at a block, highlighting a quote when given. */
   onJump: (segmentIndex: number, quote?: string | null) => void;
 }
@@ -71,10 +71,11 @@ export function LectureTasksList({
                 variant="subtle"
                 color="dark"
                 size="xs"
+                className="kh-la-task-dismiss"
                 loading={dismissingId === task.id}
                 leftSection={<IconX size={ICON_SIZE.MENU} aria-hidden />}
                 aria-label={t("lectureAnalysis.taskDismissLabel", { title: task.title })}
-                onClick={() => onDismiss(task.id)}
+                onClick={() => onDismiss(task)}
               >
                 {t("lectureAnalysis.taskDismiss")}
               </Button>

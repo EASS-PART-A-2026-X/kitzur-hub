@@ -208,4 +208,20 @@ describe("Zoom import page", () => {
     // The hint stays out of the link, whose text names the saved bookmark.
     expect(bookmark).toHaveTextContent(/^שליחה ל-KitzurHub$/);
   });
+
+  it("keeps the course menu and that course when opened from a course", async () => {
+    showTouchScreen();
+    const other = { ...COURSE, id: 2, name: "אלגוריתמים 1" };
+    serveFrame({ courses: [COURSE, other] });
+    renderRoute(ROUTES.lectures(other.id));
+    const main = await screen.findByRole("main");
+    await userEvent.click(await within(main).findByRole("link", { name: "ייבוא מ-Zoom" }));
+    await screen.findByRole("heading", { level: 1, name: "ייבוא תמלולים מ-Zoom" });
+    const nav = screen.getByRole("navigation", { name: "הקורס" });
+    expect(within(nav).getByRole("link", { name: "חומרי הקורס" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "לאיזה קורס לייבא" })).toHaveValue(other.name);
+    expect(
+      within(screen.getByRole("main")).getByRole("link", { name: "חזרה לקורס" }),
+    ).toHaveAttribute("href", ROUTES.course(other.id));
+  });
 });

@@ -13,8 +13,21 @@ const READING_BAND = "-15% 0px -65% 0px";
 /** Upper bound of a smooth jump, for browsers without the `scrollend` event. */
 const JUMP_MAX_MS = 1000;
 
+/** How far from its end a page still counts as scrolled to the end (fractional scroll positions). */
+const PAGE_END_SLACK_PX = 2;
+
 /**
- * Track the topmost element inside the reading band.
+ * Whether a page that scrolls is at its end, where a short last element never reaches the band.
+ *
+ * @returns True at the end of the page.
+ */
+function atPageEnd(): boolean {
+  const { scrollHeight, clientHeight } = document.documentElement;
+  return window.scrollY > 0 && window.scrollY + clientHeight >= scrollHeight - PAGE_END_SLACK_PX;
+}
+
+/**
+ * Track the topmost element inside the reading band, or the last one at the end of the page.
  *
  * Developer note: the observer reports only changes, so the visible set is kept between calls
  * and the current element is its lowest index; when nothing crosses the band, the last one stays.
@@ -33,6 +46,12 @@ export function useActiveSection(count: number) {
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
     const visible = new Set<number>();
+    /** Mark what is being read, unless a jump is gliding past. */
+    const update = () => {
+      if (jumping.current) return;
+      if (atPageEnd()) setActive(count - 1);
+      else if (visible.size > 0) setActive(Math.min(...visible));
+    };
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -40,14 +59,18 @@ export function useActiveSection(count: number) {
           if (entry.isIntersecting) visible.add(index);
           else visible.delete(index);
         }
-        if (!jumping.current && visible.size > 0) setActive(Math.min(...visible));
+        update();
       },
       { rootMargin: READING_BAND },
     );
     for (const element of elements.current.slice(0, count)) {
       if (element) observer.observe(element);
     }
-    return () => observer.disconnect();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", update);
+    };
   }, [count]);
 
   /**

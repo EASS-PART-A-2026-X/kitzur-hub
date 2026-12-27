@@ -71,7 +71,7 @@ test("an analyzed lecture opens on its summary and previews a quote before openi
   await summary.getByRole("navigation", { name: "מפת נושאים" }).getByRole("button").nth(1).click();
   await expect(page.locator("#kh-sum-s2")).toBeInViewport();
   await expect(summary.getByRole("region", { name: "מונחים" })).toBeVisible();
-  const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
+  const radar = page.getByRole("region", { name: "רמזים למבחן" });
   await expect(radar.getByText("הודגש במיוחד").first()).toBeVisible();
   await expectNoOverflow(page);
 
@@ -94,7 +94,7 @@ test("an unanalyzed lecture defaults to summary CTA and is analyzed live", async
     "aria-selected",
     "true",
   );
-  const cta = page.getByRole("region", { name: "ההרצאה עוד לא נותחה" });
+  const cta = page.getByRole("region", { name: "ההרצאה עוד לא סוכמה" });
   await expect(cta).toBeVisible();
   await expectNoOverflow(page);
 
@@ -102,9 +102,9 @@ test("an unanalyzed lecture defaults to summary CTA and is analyzed live", async
   await expect(page.getByRole("region", { name: "סיכום ההרצאה" })).toBeVisible({
     timeout: ANALYSIS_TIMEOUT_MS,
   });
-  await expect(page.getByRole("region", { name: "זה יהיה במבחן" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "רמזים למבחן" })).toBeVisible();
   await page.getByRole("button", { name: /^פעולות להרצאה / }).click();
-  await expect(page.getByRole("menuitem", { name: "ניתוח מחדש" })).toBeEnabled();
+  await expect(page.getByRole("menuitem", { name: "סיכום מחדש" })).toBeEnabled();
   await page.keyboard.press("Escape");
   await expectNoOverflow(page);
 });
@@ -165,26 +165,16 @@ test("the lecture timeline draws a hint at its time and its last topic up to the
   expect(Math.abs(markBox.x + markBox.width / 2 - expected)).toBeLessThanOrEqual(ROUNDING_PX);
 });
 
-test("on a phone topics and hints have their own 44px strips, and a topic opens below the bar", async ({
-  page,
-}) => {
+test("on a phone only the hints on the timeline are targets, 44px each", async ({ page }) => {
   await ensureReviewAnalyzed(page);
   await openDemoLecture(page, REVIEW_LECTURE);
   await page.setViewportSize(PHONE);
-  const track = page.getByRole("region", { name: "ציר הזמן של ההרצאה" }).locator(".kh-lbar-track");
-  const topics = track.locator(".kh-lbar-topic");
+  const bar = page.getByRole("region", { name: "ציר הזמן של ההרצאה" });
+  const track = bar.locator(".kh-lbar-track");
   const mark = track.locator(".kh-lbar-mark").first();
   await expect(mark).toHaveCSS("width", "44px");
+  await expect(mark).toHaveCSS("height", "44px");
   await expectTopicsFillTrack(track);
-  const topicBox = await boxOf(topics.last());
-  const markBox = await boxOf(mark);
-  expect(topicBox.height).toBeGreaterThanOrEqual(44);
-  expect(markBox.height).toBeGreaterThanOrEqual(44);
-  expect(markBox.y).toBeGreaterThanOrEqual(topicBox.y + topicBox.height);
-
-  await topics.nth(3).click();
-  const card = page.locator("#kh-sum-s4");
-  await expect(card).toBeInViewport();
-  const phoneBar = await boxOf(page.locator(".kh-phone-bar"));
-  expect((await boxOf(card)).y).toBeGreaterThanOrEqual(phoneBar.y + phoneBar.height);
+  await expect(track.getByRole("button")).toHaveCount(await track.locator(".kh-lbar-mark").count());
+  await expect(bar.getByText(/^רמז למבחן/)).toBeVisible();
 });

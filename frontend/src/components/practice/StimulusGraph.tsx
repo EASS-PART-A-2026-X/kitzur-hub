@@ -5,7 +5,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { GraphStimulus } from "../../api/types";
-import { GRAPH_ARROW, GRAPH_LAYOUT } from "../../config/constants";
+import { GRAPH_ARROW, GRAPH_LAYOUT } from "../../config/graph";
 import { edgeLine, placeNodes } from "../../lib/graphLayout";
 import { byPosition } from "../../lib/keys";
 

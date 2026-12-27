@@ -10,6 +10,7 @@ import { queryKeys } from "./keys";
 import type {
   Course,
   Lecture,
+  LectureAnalysis,
   Material,
   MockExamSummary,
   PracticeSummary,
@@ -111,6 +112,43 @@ export function practiceSummaryQuery(courseId: number) {
       request(HTTP_METHOD.GET, () =>
         api.GET("/courses/{course_id}/practice/summary", {
           params: { path: { course_id: courseId } },
+        }),
+      ),
+  });
+}
+
+/**
+ * Practice totals of one lecture's questions.
+ *
+ * @param courseId The lecture's course.
+ * @param lectureId The lecture.
+ * @returns The query options.
+ */
+export function lecturePracticeSummaryQuery(courseId: number, lectureId: number) {
+  return queryOptions({
+    queryKey: queryKeys.practice.lectureSummary(courseId, lectureId),
+    queryFn: (): Promise<PracticeSummary> =>
+      request(HTTP_METHOD.GET, () =>
+        api.GET("/courses/{course_id}/practice/summary", {
+          params: { path: { course_id: courseId }, query: { lecture_id: lectureId } },
+        }),
+      ),
+  });
+}
+
+/**
+ * A lecture's saved summary, exam hints and found tasks.
+ *
+ * @param lectureId The lecture.
+ * @returns The query options.
+ */
+export function lectureAnalysisQuery(lectureId: number) {
+  return queryOptions({
+    queryKey: queryKeys.lectures.analysis(lectureId),
+    queryFn: (): Promise<LectureAnalysis> =>
+      request(HTTP_METHOD.GET, () =>
+        api.GET("/lectures/{lecture_id}/analysis", {
+          params: { path: { lecture_id: lectureId } },
         }),
       ),
   });

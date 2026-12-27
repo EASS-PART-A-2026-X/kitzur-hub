@@ -7,6 +7,7 @@ import type { Lecture } from "../api/types";
 import { ROUTES } from "../config/constants";
 import { formatDate } from "../lib/dates";
 import { dirOf } from "../lib/text";
+import { BRAND_LOADER_SIZE, BrandLoader } from "./BrandLoader";
 import { RowActionsMenu } from "./RowActionsMenu";
 
 /** Card numbers are zero-padded to two digits, like the rest of the app's lecture numbering. */
@@ -16,6 +17,8 @@ interface LectureCardProps {
   lecture: Lecture;
   /** Position in the course, from 1. */
   number: number;
+  /** Its summary is being written now. */
+  summarizing: boolean;
   onEdit: (lecture: Lecture) => void;
   onDelete: (lecture: Lecture) => void;
 }
@@ -26,11 +29,12 @@ interface LectureCardProps {
  * Developer note: the title link stretches over the whole card through CSS, so the gear button
  * stays a sibling of the link (a button inside a link is invalid HTML) yet the card clicks through.
  *
- * @param props The lecture, its position and the edit and delete handlers.
+ * @param props The lecture, its position, whether it is being summarized, and the handlers.
  * @returns The card.
  */
-export function LectureCard({ lecture, number, onEdit, onDelete }: LectureCardProps) {
+export function LectureCard({ lecture, number, summarizing, onEdit, onDelete }: LectureCardProps) {
   const { t } = useTranslation();
+  const summaryState = lecture.analyzed ? "desk.analyzed" : "desk.notAnalyzed";
   return (
     <article className="kh-lecture-card">
       <span className="kh-num kh-lecture-card-num">
@@ -59,7 +63,10 @@ export function LectureCard({ lecture, number, onEdit, onDelete }: LectureCardPr
             t("lectures.noDate")
           )}
         </span>
-        <span>{t(lecture.analyzed ? "desk.analyzed" : "desk.notAnalyzed")}</span>
+        <span className="kh-lecture-card-state">
+          {summarizing && <BrandLoader size={BRAND_LOADER_SIZE.SM} />}
+          {t(summarizing ? "lectures.summarizing" : summaryState)}
+        </span>
       </span>
     </article>
   );

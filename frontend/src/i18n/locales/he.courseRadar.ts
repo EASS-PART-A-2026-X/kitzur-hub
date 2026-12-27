@@ -1,5 +1,5 @@
 /**
- * Hebrew strings of the course-wide exam radar on the exams page, kept apart so
+ * Hebrew strings of the course-wide exam hints on the exams page, kept apart so
  * `he.exams.ts` stays small.
  */
 
@@ -12,21 +12,22 @@ export const RADAR_SIGNAL_LABELS = {
 } as const;
 
 const radar = {
-  title: "זה יהיה במבחן",
-  intro:
-    "רגעים מההרצאות שבהם המרצה רמז מה יהיה במבחן. הנושאים האלה מקבלים משקל גבוה יותר במבחנים לדוגמה.",
-  show: "הצגת הרדאר",
-  hide: "הסתרת הרדאר",
-  empty: "עוד לא נותחו הרצאות בקורס. נתחו הרצאה והרדאר יתמלא.",
+  title: "רמזים למבחן",
+  intro: "מה שהמרצה רמז בהרצאות שיהיה במבחן. הנושאים האלה מקבלים משקל גבוה יותר במבחנים לדוגמה.",
+  show: "הצגת הרמזים",
+  hide: "הסתרת הרמזים",
+  empty: "עוד לא סוכמו הרצאות בקורס. סכמו הרצאה, והרמזים שהמרצה נתן יופיעו כאן.",
+  noHits: "עוד לא נמצאו רמזים למבחן בהרצאות שסוכמו. רמזים מהרצאות נוספות יופיעו כאן.",
   topics: "משקל הנושאים",
   all: "הכל",
-  hitCount_one: "רגע אחד",
-  hitCount_two: "שני רגעים",
-  hitCount_other: "{{count}} רגעים",
-  hits: "רגעים מההרצאות",
+  hitCount_one: "רמז אחד",
+  hitCount_two: "שני רמזים",
+  hitCount_other: "{{count}} רמזים",
+  hits: "רמזים מההרצאות",
   rewatch: "▶ {{time}}",
   rewatchLabel: "לקטע בתמלול של {{lecture}} ב-{{time}}",
   signals: RADAR_SIGNAL_LABELS,
+  askedInClass: "נשאל בכיתה",
 } as const;
 
 export default radar;

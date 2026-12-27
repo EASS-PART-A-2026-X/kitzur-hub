@@ -31,10 +31,10 @@ test("the exams page radar filters by topic and opens the lecture moment", async
   await openDemoSection(page, "הכנה למבחן");
   await expect(page).toHaveURL(/\/courses\/\d+\/exams$/);
 
-  const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
+  const radar = page.getByRole("region", { name: "רמזים למבחן" });
   await expect(radar).toBeVisible();
   const topics = radar.getByRole("list", { name: "משקל הנושאים" });
-  const hits = radar.getByRole("list", { name: "רגעים מההרצאות" }).getByRole("listitem");
+  const hits = radar.getByRole("list", { name: "רמזים מההרצאות" }).getByRole("listitem");
   await expect(hits).toHaveCount(HITS);
   await expect(radar.getByText("את הניסוח הזה לא בדיוק ראיתם")).toBeVisible();
   await expectNoPhoneOverflow(page);

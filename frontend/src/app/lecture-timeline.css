@@ -1,11 +1,44 @@
-/* Lecture timeline bar above the tabs: proportional topic segments and gold exam-hint marks.
-   Loaded after theme-shell.css so topic segments keep their proportional inline width while
-   keeping 44px touch height and 44px hint marks. Logical properties only. */
+/* Lecture timeline bar above the tabs: proportional topic segments, gold exam-hint marks and a key.
+   Loaded after theme-shell.css so topic segments keep their proportional inline width while the
+   hint marks get 44px on touch screens. Logical properties only. */
 
 .kh-lbar {
   display: flex;
   flex-direction: column;
   gap: var(--kh-space-4);
+}
+
+.kh-lbar-title {
+  margin: 0;
+  font-size: var(--kh-font-14);
+  font-weight: 600;
+  color: var(--kh-muted);
+}
+
+/* The key: one drawn sample per kind of mark, with what it is and what a click does. */
+.kh-lbar-key {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kh-space-4) var(--kh-space-20);
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
+}
+
+.kh-lbar-key li {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-8);
+}
+
+.kh-lbar-key-topic {
+  flex: none;
+  inline-size: var(--kh-space-20);
+  block-size: var(--kh-space-12);
+  background: var(--kh-timeline-topic);
+  border-radius: var(--kh-radius);
 }
 
 .kh-lbar-track {
@@ -44,8 +77,8 @@
   display: block;
   inline-size: 100%;
   block-size: var(--kh-space-12);
-  background: var(--kh-raised);
-  border-inline-end: var(--kh-border-2) solid var(--kh-ground);
+  background: var(--kh-timeline-topic);
+  border-inline-end: var(--kh-border-2) solid var(--kh-surface);
   border-radius: var(--kh-radius);
   box-sizing: border-box;
   transition: background-color var(--kh-duration-fast) var(--kh-ease-out);
@@ -56,7 +89,7 @@
 }
 
 .kh-lbar-topic:hover .kh-lbar-topic-fill {
-  background: var(--kh-line);
+  background: var(--kh-muted);
 }
 
 .kh-lbar-topic:focus-visible,
@@ -83,10 +116,13 @@
 
 .kh-lbar-mark-tick {
   display: block;
+  flex: none;
   inline-size: var(--kh-space-4);
   block-size: var(--kh-space-18);
   background: var(--kh-accent);
   border-radius: var(--kh-radius);
+  /* A gap in the page colour, so the mark stands apart from the pieces it crosses. */
+  outline: var(--kh-border-2) solid var(--kh-surface);
   transition: transform var(--kh-duration-fast) var(--kh-ease-out);
 }
 
@@ -105,29 +141,17 @@
   color: var(--kh-muted);
 }
 
-/* Touch and phone screens: topics keep their proportional widths and a 44px height. A 44px mark
-   would cover a short topic, so marks move to their own 44px strip under the topics. */
+/* Touch and phone screens: the pieces are only drawn, so a 44px mark covers no other target. */
 @media (pointer: coarse), (max-width: 52.5em) {
   .kh-lbar-track {
     block-size: var(--kh-touch-min);
   }
 
-  .kh-lbar-track:has(.kh-lbar-topic):has(.kh-lbar-mark) {
-    block-size: calc(2 * var(--kh-touch-min));
-  }
-
-  .kh-lbar-rail {
-    inset-block-start: calc(var(--kh-touch-min) / 2);
-  }
-
   .kh-lbar-track .kh-lbar-topic {
-    inset-block-end: auto;
-    block-size: var(--kh-touch-min);
+    cursor: default;
   }
 
   .kh-lbar-track .kh-lbar-mark {
-    inset-block-start: auto;
-    align-items: flex-start;
     inline-size: var(--kh-touch-min);
     min-inline-size: var(--kh-touch-min);
     min-block-size: var(--kh-touch-min);

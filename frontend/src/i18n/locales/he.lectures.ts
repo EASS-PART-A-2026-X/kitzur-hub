@@ -1,0 +1,68 @@
+/**
+ * Hebrew strings of the lecture list, import, transcript and delete dialog, kept apart so `he.ts`
+ * stays small.
+ */
+const lectures = {
+  listLabel: "רשימת ההרצאות",
+  dropTitle: "גררו לכאן תמלולי הרצאות",
+  dropHint: "קבצים נתמכים: \u2066{{formats}}\u2069 (כולל ההורדה מ-Kitzur)",
+  fromZoom: "יש לכם הקלטה ב-Zoom? ייבוא בלי קובץ",
+  linkLabel: "קישור לסרטון ב-YouTube",
+  linkPlaceholder: "https://www.youtube.com/watch?v=...",
+  linkSubmit: "הוספה",
+  linkHint: "התמלול נלקח מהכתוביות של הסרטון, בלי שמות דוברים.",
+  imported_one: 'יובא: "{{title}}" (קטע אחד)',
+  imported_two: 'יובא: "{{title}}" (שני קטעים)',
+  imported_other: 'יובא: "{{title}}" ({{count}} קטעים)',
+  empty: "עוד אין הרצאות בקורס. הוסיפו תמלול כדי להתחיל.",
+  noDate: "ללא תאריך",
+  settingsLabel: "פעולות להרצאה {{title}}",
+  edit: "עריכת הרצאה",
+  saved: "ההרצאה נשמרה.",
+  deleted: "ההרצאה נמחקה.",
+  deleteTitle: "מחיקת הרצאה",
+  summarizing: "בתהליך סיכום",
+  deleteLoss: {
+    intro: 'למחוק את "{{title}}"? הפעולה תמחק לצמיתות את ההרצאה ואת כל מה שנוצר ממנה:',
+    listLabel: "מה יימחק עם ההרצאה",
+    transcript_one: "התמלול (קטע אחד)",
+    transcript_two: "התמלול (שני קטעים)",
+    transcript_other: "התמלול ({{count}} קטעים)",
+    summary: "הסיכום",
+    summaryUnknown: "הסיכום, אם נכתב",
+    hints_one: "רמז אחד למבחן",
+    hints_two: "שני רמזים למבחן",
+    hints_other: "{{count}} רמזים למבחן",
+    hintsUnknown: "רמזים למבחן",
+    questions_one: "שאלת תרגול אחת וההתקדמות בה",
+    questions_two: "שתי שאלות תרגול וההתקדמות בהן",
+    questions_other: "{{count}} שאלות תרגול וההתקדמות בהן",
+    questionsUnknown: "שאלות תרגול וההתקדמות בהן",
+    tasksKept: "משימות שנמצאו בהרצאה יישארו ברשימת המשימות.",
+  },
+  details: {
+    formLabel: "כותרת ותאריך של {{title}}",
+    save: "שמירת הפרטים",
+  },
+  segments_one: "קטע אחד",
+  segments_two: "שני קטעים",
+  segments_other: "{{count}} קטעים",
+  transcript: "תמלול",
+  searchPlaceholder: "חיפוש בתמלול",
+  matches_zero: "לא נמצאו קטעים תואמים",
+  matches_one: "נמצא קטע אחד",
+  matches_two: "נמצאו שני קטעים",
+  matches_other: "נמצאו {{count}} קטעים",
+  showMore: "הצגת עוד ({{count}} נותרו)",
+  fields: {
+    title: "כותרת",
+    heldOn: "תאריך ההרצאה",
+  },
+  speakers: {
+    lecturer: "מרצה",
+    student: "סטודנט/ית",
+    unknown: "לא ידוע",
+  },
+} as const;
+
+export default lectures;

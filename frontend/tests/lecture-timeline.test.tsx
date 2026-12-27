@@ -231,7 +231,7 @@ describe("LectureTimelineBar on the lecture page", () => {
   it("renders above the tabs in LTR with real start and end times, and stays hidden without analysis", async () => {
     serveLecture(LECTURE_DETAIL, emptyAnalysis(5));
     renderRoute(PAGE);
-    await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" });
+    await screen.findByRole("region", { name: "ההרצאה עוד לא סוכמה" });
     expect(screen.queryByRole("region", { name: "ציר הזמן של ההרצאה" })).toBeNull();
   });
 
@@ -295,6 +295,36 @@ describe("LectureTimelineBar on the lecture page", () => {
     expect(
       within(touchBar).getByRole("button", { name: "שני רמזים למבחן סביב 1:40" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("The timeline's key", () => {
+  it("says what the pieces and marks are, and keeps the pieces out of the Tab order", async () => {
+    serveLecture(LECTURE_DETAIL, ANALYSIS);
+    renderRoute(PAGE);
+    const bar = await screen.findByRole("region", { name: "ציר הזמן של ההרצאה" });
+    expect(within(bar).getByRole("heading", { name: "ציר הזמן של ההרצאה" })).toBeVisible();
+    expect(within(bar).getByText("נושא (לחיצה מובילה אליו בסיכום)")).toBeInTheDocument();
+    expect(within(bar).getByText("רמז למבחן (לחיצה פותחת את הציטוט)")).toBeInTheDocument();
+    for (const piece of within(bar).getAllByRole("button", { name: /^נושא: / })) {
+      expect(piece).toHaveAttribute("tabindex", "-1");
+    }
+  });
+
+  it("leaves only the exam hints as targets on touch, and explains only what is drawn", async () => {
+    mockMatchMedia(TIMELINE_TOUCH_QUERY);
+    serveLecture(LECTURE_DETAIL, ANALYSIS);
+    const first = renderRoute(PAGE);
+    const bar = await screen.findByRole("region", { name: "ציר הזמן של ההרצאה" });
+    expect(within(bar).getAllByRole("button")).toHaveLength(1);
+    expect(bar.querySelectorAll(".kh-lbar-topic")).toHaveLength(SUMMARY.sections.length);
+    expect(within(bar).getByText("נושא")).toBeInTheDocument();
+    first.unmount();
+
+    serveLecture(LECTURE_DETAIL, { ...ANALYSIS, radar_hits: [] });
+    renderRoute(PAGE);
+    const plain = await screen.findByRole("region", { name: "ציר הזמן של ההרצאה" });
+    expect(within(plain).queryByText(/^רמז למבחן/)).toBeNull();
   });
 });
 

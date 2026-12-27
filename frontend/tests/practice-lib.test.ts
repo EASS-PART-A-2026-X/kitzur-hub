@@ -6,7 +6,7 @@ import {
   awaitsSelfGrading,
   missedGroundings,
 } from "../src/components/practice/practiceSessionHelpers";
-import { GRAPH_LAYOUT } from "../src/config/constants";
+import { GRAPH_LAYOUT } from "../src/config/graph";
 import { formatPoints } from "../src/lib/format";
 import { edgeLine, placeNodes } from "../src/lib/graphLayout";
 import { byPosition } from "../src/lib/keys";

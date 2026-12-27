@@ -105,7 +105,7 @@ describe("Lecture analysis tabs", () => {
     serveLecture({ analysis: emptyAnalysis(5) });
     renderRoute(PAGE);
     await expectOpen(SUMMARY);
-    const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" });
+    const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא סוכמה" });
     expect(within(cta).getByRole("button", { name: "סכמו את ההרצאה" })).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "תמלול" })).toBeNull();
   });
@@ -113,7 +113,7 @@ describe("Lecture analysis tabs", () => {
   it("still invites to summarize when the lecture was never analyzed", async () => {
     serveLecture({ analysis: emptyAnalysis(5) });
     renderRoute(PAGE);
-    expect(await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "ההרצאה עוד לא סוכמה" })).toBeInTheDocument();
   });
 
   it("switches the page body with the ask and practice mode boxes", async () => {
@@ -145,22 +145,22 @@ describe("Lecture analysis tabs", () => {
     expect(within(summary).getByText("2xx הצלחה")).toBeInTheDocument();
     expect(within(summary).getByText("4xx אומר שהבעיה בבקשה.")).toBeInTheDocument();
     expect(within(summary).getByText("Idempotent")).toBeInTheDocument();
-    const radar = screen.getByRole("region", { name: "זה יהיה במבחן" });
+    const radar = screen.getByRole("region", { name: "רמזים למבחן" });
     expect(within(radar).getByText("נאמר שיופיע במבחן")).toHaveClass("kh-tag-accent");
-    expect(within(radar).getByText("שאלה מהכיתה")).not.toHaveClass("kh-tag-accent");
+    expect(within(radar).getByText("נשאל בכיתה")).not.toHaveClass("kh-tag-accent");
     expect(within(radar).getByRole("heading", { name: "PATCH לעומת PUT" })).toBeInTheDocument();
     expect(within(radar).getByText("המרצה אמר שזו שאלה קבועה במבחן")).toBeInTheDocument();
     await openGear();
-    expect(await screen.findByRole("menuitem", { name: "ניתוח מחדש" })).toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: "סיכום מחדש" })).toBeInTheDocument();
   });
 
   it("keeps the radar and asks to analyze again when the old summary was removed", async () => {
     serveLecture({ analysis: { ...ANALYSIS, summary: null } });
     renderRoute(PAGE);
     const note = await screen.findByRole("region", { name: "פורמט הסיכום השתנה" });
-    expect(within(note).getByRole("button", { name: "ניתוח מחדש" })).toBeEnabled();
-    expect(screen.getByRole("region", { name: "זה יהיה במבחן" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "ההרצאה עוד לא נותחה" })).toBeNull();
+    expect(within(note).getByRole("button", { name: "סיכום מחדש" })).toBeEnabled();
+    expect(screen.getByRole("region", { name: "רמזים למבחן" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "ההרצאה עוד לא סוכמה" })).toBeNull();
   });
 
   it("notes a lecture without exam hints", async () => {
@@ -187,7 +187,7 @@ describe("Lecture analysis tabs", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "חזרה לסיכום" }));
     await expectOpen(SUMMARY);
-    const radar = await screen.findByRole("region", { name: "זה יהיה במבחן" });
+    const radar = await screen.findByRole("region", { name: "רמזים למבחן" });
     await jumpThroughPopup(radar, "1:01");
     await expectTranscript();
     const asked = await screen.findByText("מה ההבדל בין PATCH ל-PUT?", { selector: "span" });
@@ -217,7 +217,7 @@ describe("Lecture analysis job", () => {
     const jobs: Job[] = [];
     const calls = serveLecture(state, jobs);
     renderRoute(PAGE);
-    const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" });
+    const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא סוכמה" });
     await userEvent.click(within(cta).getByRole("button", { name: "סכמו את ההרצאה" }));
     await waitFor(() => expect(calls.analyses).toBe(1));
     await expectOpen(SUMMARY);
@@ -236,13 +236,13 @@ describe("Lecture analysis job", () => {
     stream.emit("chunk_started", { index: 2, total: 2 });
     stream.emit("chunk_summarized", { index: 1, total: 2 });
     const progress = await screen.findByTestId("job-progress");
-    expect(within(progress).getByText("מנתחים את ההרצאה")).toBeInTheDocument();
+    expect(within(progress).getByText("מסכמים את ההרצאה")).toBeInTheDocument();
     expect(within(progress).getByText("3 רמזים למבחן · נבדקו: 6")).toBeInTheDocument();
     expect(within(progress).getByText("חלקים: 1 / 2")).toBeInTheDocument();
     expect(within(progress).getByRole("img", { name: "0:00: הושלם" })).toBeInTheDocument();
     expect(within(progress).getByRole("img", { name: "15:20: נכתב" })).toBeInTheDocument();
     expect(within(progress).queryByText(/תווים/)).toBeNull();
-    expect(screen.queryByRole("region", { name: "ההרצאה עוד לא נותחה" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "ההרצאה עוד לא סוכמה" })).toBeNull();
 
     state.analysis = ANALYSIS;
     jobs[0] = { ...jobs[0], status: "done", finished_at: "2026-12-16T10:05:00Z" };
@@ -268,7 +268,7 @@ describe("Lecture analysis job", () => {
     stream.emit("chunk_summarized", { index: 2, total: 3 });
     expect(await screen.findByText("חלקים: 1 / 3")).toBeInTheDocument();
     await expectOpen(SUMMARY);
-    expect(screen.queryByRole("region", { name: "ההרצאה עוד לא נותחה" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "ההרצאה עוד לא סוכמה" })).toBeNull();
   });
 
   it("refetches the jobs once when the analysis names a running job the list lacks", async () => {
@@ -291,7 +291,7 @@ describe("Lecture analysis job", () => {
     serveLecture({ analysis: emptyAnalysis(5) }, [other]);
     renderRoute(PAGE);
     await expectOpen(SUMMARY);
-    expect(await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "ההרצאה עוד לא סוכמה" })).toBeInTheDocument();
     expect(FakeEventSource.instances).toHaveLength(0);
   });
 
@@ -299,10 +299,10 @@ describe("Lecture analysis job", () => {
     const jobs: Job[] = [];
     serveLecture({ analysis: emptyAnalysis(5) }, jobs, 409);
     renderRoute(PAGE);
-    const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" });
+    const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא סוכמה" });
     jobs.push(analyzeJob({ status: "running" }));
     await userEvent.click(within(cta).getByRole("button", { name: "סכמו את ההרצאה" }));
-    expect(await screen.findByText(/ההרצאה כבר בניתוח/)).toBeInTheDocument();
+    expect(await screen.findByText(/ההרצאה כבר בתהליך סיכום/)).toBeInTheDocument();
   });
 
   it.each([
@@ -311,7 +311,7 @@ describe("Lecture analysis job", () => {
   ])("reports a refused start (%i) through the error messages", async (status, message) => {
     serveLecture({ analysis: emptyAnalysis(5) }, [], status);
     renderRoute(PAGE);
-    const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא נותחה" });
+    const cta = await screen.findByRole("region", { name: "ההרצאה עוד לא סוכמה" });
     await userEvent.click(within(cta).getByRole("button", { name: "סכמו את ההרצאה" }));
     expect(await screen.findByText(message)).toBeInTheDocument();
   });
@@ -319,7 +319,7 @@ describe("Lecture analysis job", () => {
   it("shows a failure that came after the last save", async () => {
     serveLecture({ analysis: emptyAnalysis(5) }, [analyzeJob({ status: "failed" })]);
     renderRoute(PAGE);
-    expect(await screen.findByText("ניתוח ההרצאה נכשל. אפשר לנסות שוב.")).toHaveAttribute(
+    expect(await screen.findByText("סיכום ההרצאה נכשל. אפשר לנסות שוב.")).toHaveAttribute(
       "role",
       "alert",
     );
@@ -330,14 +330,14 @@ describe("Lecture analysis job", () => {
     serveLecture({ analysis: ANALYSIS }, [old]);
     renderRoute(PAGE);
     await screen.findByRole("region", { name: SUMMARY });
-    expect(screen.queryByText(/ניתוח ההרצאה נכשל/)).toBeNull();
+    expect(screen.queryByText(/סיכום ההרצאה נכשל/)).toBeNull();
   });
 
   it("asks before running the analysis again, naming what stays", async () => {
     const calls = serveLecture({ analysis: ANALYSIS });
     renderRoute(PAGE);
     await openGear();
-    await userEvent.click(await screen.findByRole("menuitem", { name: "ניתוח מחדש" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "סיכום מחדש" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/משימות שהסרתם עשויות לחזור/)).toBeInTheDocument();
     expect(within(dialog).getByText(/שאלות התרגול .* יישארו/)).toBeInTheDocument();
@@ -345,9 +345,9 @@ describe("Lecture analysis job", () => {
     expect(calls.analyses).toBe(0);
 
     await openGear();
-    await userEvent.click(await screen.findByRole("menuitem", { name: "ניתוח מחדש" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "סיכום מחדש" }));
     const again = await screen.findByRole("dialog");
-    await userEvent.click(within(again).getByRole("button", { name: "ניתוח מחדש" }));
+    await userEvent.click(within(again).getByRole("button", { name: "סיכום מחדש" }));
     await waitFor(() => expect(calls.analyses).toBe(1));
   });
 

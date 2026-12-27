@@ -4,9 +4,11 @@
  */
 import { Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { RADAR_SIGNAL_KIND, SPEAKER_ROLE } from "../../api/generated";
+import { SPEAKER_ROLE } from "../../api/generated";
 import type { RadarHit, Segment } from "../../api/types";
+import { isAskedInClass } from "../../lib/examHint";
 import { dirOf } from "../../lib/text";
+import { RadarHintTag } from "../RadarHintTag";
 import { SpeakerQuote } from "../SpeakerQuote";
 import { TimestampJump } from "./TimestampJump";
 
@@ -20,7 +22,7 @@ interface LectureRadarListProps {
 
 /**
  * "This will be on the exam": each hit shows its signal, topic, direct quote with speaker and
- * timestamp beneath, and why it matters. An explicit exam mention carries the one accent.
+ * timestamp beneath, and why it matters (left out when a student is quoted). An explicit exam mention carries the one accent.
  *
  * @param props The lecture's radar hits, transcript segments and the jump handler.
  * @returns The radar section.
@@ -39,15 +41,7 @@ export function LectureRadarList({ hits, segments, onJump }: LectureRadarListPro
             return (
               <li key={hit.id} className="kh-la-item">
                 <div className="kh-la-item-head">
-                  <span
-                    className={
-                      hit.signal_kind === RADAR_SIGNAL_KIND.EXPLICIT_EXAM
-                        ? "kh-tag kh-tag-accent"
-                        : "kh-tag"
-                    }
-                  >
-                    {t(`lectureAnalysis.signals.${hit.signal_kind}`)}
-                  </span>
+                  <RadarHintTag kind={hit.signal_kind} speaker={speaker} />
                   <h3 className="kh-la-item-title" dir={dirOf(hit.topic)}>
                     {hit.topic}
                   </h3>
@@ -63,9 +57,11 @@ export function LectureRadarList({ hits, segments, onJump }: LectureRadarListPro
                     onJump={() => onJump(hit.segment_index, hit.quote)}
                   />
                 </div>
-                <Text size="sm" className="kh-muted" dir={dirOf(hit.reason)}>
-                  {hit.reason}
-                </Text>
+                {!isAskedInClass(speaker) && (
+                  <Text size="sm" className="kh-muted" dir={dirOf(hit.reason)}>
+                    {hit.reason}
+                  </Text>
+                )}
               </li>
             );
           })}

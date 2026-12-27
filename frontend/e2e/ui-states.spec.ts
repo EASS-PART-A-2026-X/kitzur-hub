@@ -195,7 +195,7 @@ test("a summary lists open topics and jumps to a marked block", async ({ page })
   await openDemoLecture(page, REVIEW_LECTURE);
   const summary = page.getByRole("region", { name: "סיכום ההרצאה" });
   const map = summary.getByRole("navigation", { name: "מפת נושאים" });
-  await expect(map.getByRole("button")).toHaveCount(await summary.locator(".kh-sum-card").count());
+  await expect(map.getByRole("button").last()).toHaveText("בדיקה עצמית");
   await summary
     .getByRole("button", { name: /מעבר לתמלול/ })
     .first()
@@ -218,14 +218,14 @@ test("a summary lists open topics and jumps to a marked block", async ({ page })
   expect(border).toBe(probe);
 });
 
-test("the course radar keeps the serif off unattributed quotes and timestamps LTR", async ({
+test("the course radar keeps the serif off a student's quote and timestamps LTR", async ({
   page,
 }) => {
   await ensureReviewAnalyzed(page);
   await openDemoSection(page, "הכנה למבחן");
-  const radar = page.getByRole("region", { name: "זה יהיה במבחן" });
-  const quote = radar.locator(".kh-quote").first();
-  await expect(quote).not.toHaveCSS("font-family", /Frank Ruhl Libre/);
+  const radar = page.getByRole("region", { name: "רמזים למבחן" });
+  const asked = radar.getByRole("listitem").filter({ hasText: "נשאל בכיתה" }).first();
+  await expect(asked.locator(".kh-quote-text")).not.toHaveCSS("font-family", /Frank Ruhl Libre/);
   const ts = radar.getByRole("link", { name: /^לקטע בתמלול של / }).first();
   await expect(ts).toHaveAttribute("dir", "ltr");
 });

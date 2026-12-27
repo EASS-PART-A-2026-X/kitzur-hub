@@ -17,7 +17,10 @@ function stylesheet(name: string): string {
 }
 
 describe("Shared look", () => {
-  it.each([{ screenName: "the Desk", path: ROUTES.course(COURSE.id) }])(
+  it.each([
+    { screenName: "the Desk", path: ROUTES.course(COURSE.id) },
+    { screenName: "Lectures", path: ROUTES.lectures(COURSE.id) },
+  ])(
     "gives add lecture and Zoom import the same outlined button on $screenName",
     async ({ path }) => {
       serveFrame();

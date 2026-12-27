@@ -7,7 +7,8 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import type { Lecture } from "../src/api/types";
 import { ROUTES } from "../src/config/constants";
-import { LECTURE } from "./fixtures";
+import { COURSE_ZOOM_IMPORT } from "../src/config/zoomHandoff";
+import { COURSE, LECTURE } from "./fixtures";
 import { serveFrame } from "./msw/frame";
 import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
@@ -98,7 +99,7 @@ describe("Lectures page", () => {
     await screen.findByRole("navigation", { name: "נתיב ניווט" });
     expect(
       within(screen.getByRole("main")).getByRole("link", { name: "ייבוא מ-Zoom" }),
-    ).toHaveAttribute("href", ROUTES.zoomImport);
+    ).toHaveAttribute("href", COURSE_ZOOM_IMPORT.path(COURSE.id));
   });
 
   it("explains a course with no lectures yet and offers to add one", async () => {

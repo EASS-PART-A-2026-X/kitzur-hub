@@ -5,10 +5,12 @@
 import { Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { RADAR_SIGNAL_KIND } from "../../api/generated";
 import type { CourseRadarHit } from "../../api/types";
 import { ROUTES } from "../../config/constants";
+import { isAskedInClass } from "../../lib/examHint";
 import { dirOf } from "../../lib/text";
+import { RadarHintTag } from "../RadarHintTag";
+import { SpeakerQuote } from "../SpeakerQuote";
 
 /**
  * Render the hit as a list item.
@@ -18,9 +20,6 @@ import { dirOf } from "../../lib/text";
  */
 export function RadarHitRow({ courseId, hit }: { courseId: number; hit: CourseRadarHit }) {
   const { t } = useTranslation();
-  // Only a stated "this will be on the exam" earns the accent; other kinds stay neutral.
-  const tag =
-    hit.signal_kind === RADAR_SIGNAL_KIND.EXPLICIT_EXAM ? "kh-tag kh-tag-accent" : "kh-tag";
   return (
     <li className="kh-radar-hit">
       <div className="kh-radar-hit-head">
@@ -38,18 +37,17 @@ export function RadarHitRow({ courseId, hit }: { courseId: number; hit: CourseRa
         <Text size="sm" className="kh-muted" dir={dirOf(hit.lecture_title)}>
           {hit.lecture_title}
         </Text>
-        <span className={tag}>{t(`exams.radar.signals.${hit.signal_kind}`)}</span>
+        <RadarHintTag kind={hit.signal_kind} speaker={hit.speaker} />
       </div>
       <Text fw={500} dir={dirOf(hit.topic)}>
         {hit.topic}
       </Text>
-      {/* The hit does not say who spoke, so the quote keeps the neutral voice. */}
-      <Text className="kh-quote kh-quote-other" dir={dirOf(hit.quote)}>
-        {hit.quote}
-      </Text>
-      <Text size="sm" className="kh-muted" dir={dirOf(hit.reason)}>
-        {hit.reason}
-      </Text>
+      <SpeakerQuote speaker={hit.speaker}>{hit.quote}</SpeakerQuote>
+      {!isAskedInClass(hit.speaker) && (
+        <Text size="sm" className="kh-muted" dir={dirOf(hit.reason)}>
+          {hit.reason}
+        </Text>
+      )}
     </li>
   );
 }
