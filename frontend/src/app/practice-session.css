@@ -66,8 +66,16 @@
   }
 }
 
-.kh-practice-end {
+.kh-practice-session {
+  inline-size: 100%;
   max-inline-size: var(--kh-flashcard-max);
+  margin-inline: auto;
+}
+
+.kh-practice-end {
+  inline-size: 100%;
+  max-inline-size: var(--kh-flashcard-max);
+  margin-inline: auto;
 }
 
 .kh-practice-missed {
@@ -133,6 +141,6 @@
   }
 
   .kh-practice-bar-inner {
-    margin-inline: 0;
+    margin-inline: auto;
   }
 }

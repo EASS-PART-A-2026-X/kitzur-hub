@@ -1,7 +1,9 @@
 /* Progressive exercise builder and on-demand practice generation view. */
 
 .kh-builder {
+  inline-size: 100%;
   max-inline-size: var(--kh-flashcard-max);
+  margin-inline: auto;
 }
 
 .kh-builder-intro {

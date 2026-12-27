@@ -109,7 +109,7 @@ export function PracticePage() {
   }, [linked, lectures.data, setParams]);
 
   return (
-    <div className="kh-page">
+    <div className="kh-page kh-page-narrow">
       <PageTitle>{t("nav.sections.practice")}</PageTitle>
       {gen.running && round === null ? (
         <ExerciseGeneratingView progress={gen.progress} />

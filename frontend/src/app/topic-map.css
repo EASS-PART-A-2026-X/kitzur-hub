@@ -23,7 +23,7 @@
   .kh-sum-grid {
     display: grid;
     grid-template-columns: minmax(0, var(--kh-measure)) var(--kh-topic-map-width);
-    justify-content: space-between;
+    justify-content: center;
     align-items: start;
     gap: var(--kh-space-24);
   }

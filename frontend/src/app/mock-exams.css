@@ -71,7 +71,9 @@
 }
 
 .kh-exam-cover {
+  inline-size: 100%;
   max-inline-size: var(--kh-page-narrow);
+  margin-inline: auto;
 }
 
 .kh-cover-card {

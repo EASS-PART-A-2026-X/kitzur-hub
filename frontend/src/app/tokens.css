@@ -165,8 +165,11 @@
   /* Calendar: a day circle, the wide Control Center calendar. */
   --kh-cal-day: 34px;
   --kh-cal-wide-max: 760px;
-  /* Control Center: narrowest course card before the grid drops a column. */
-  --kh-course-card-min: 220px;
+  /* Control Center: narrowest course card and secondary calendar column width. */
+  --kh-course-card-min: 240px;
+  --kh-home-side-min: 320px;
+  /* Course Desk: narrowest dashboard tool tile so six tiles form a balanced 3x2 grid in 760px. */
+  --kh-tool-min: 220px;
   /* Lectures page: narrowest card before the grid drops a column. */
   --kh-lecture-card-min: 220px;
   /* Tasks page: the list and its controls stay this wide, centered, so nothing drifts to the edge. */
@@ -174,10 +177,17 @@
   /* Lecture summary: the sticky topic map column beside the topic cards. */
   --kh-topic-map-width: 220px;
 
-  /* Motion tokens shared across UI transitions (sidebar, panels, progressive steps, menus). */
+  /* Motion tokens shared across UI transitions (routes, sidebar, cards, panels, menus). */
   --kh-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --kh-duration-press: 90ms;
   --kh-duration-fast: 150ms;
   --kh-duration-med: 240ms;
+  --kh-duration-page: 220ms;
+  --kh-enter-y: 6px;
+  --kh-lift-sm: -1px;
+  --kh-lift-md: -2px;
+  --kh-press-y: 1px;
+  --kh-stagger: 30ms;
 
   /* Brand motion kit loader and mark tokens (exact 33px zero-jump pitch). */
   --kh-loader-sm: 24px;

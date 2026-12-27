@@ -1,0 +1,95 @@
+/* Course Desk rectangular quick-action tiles and header exam + syllabus cluster. Logical CSS only. */
+
+.kh-desk-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--kh-space-12) var(--kh-space-18);
+}
+
+.kh-desk-syllabus {
+  flex-shrink: 0;
+}
+
+.kh-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--kh-tool-min), 1fr));
+  gap: var(--kh-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kh-tool {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--kh-space-8);
+  block-size: 100%;
+  box-sizing: border-box;
+  padding: var(--kh-space-16);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  color: var(--kh-text);
+  text-decoration: none;
+  transition:
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    background-color var(--kh-duration-fast) var(--kh-ease-out),
+    transform var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-tool:hover {
+  border-color: var(--kh-accent);
+  background: var(--kh-raised);
+  transform: translateY(var(--kh-lift-md));
+}
+
+.kh-tool:active {
+  transform: translateY(0);
+}
+
+.kh-tool:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+.kh-tool-top {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-10);
+}
+
+.kh-tool-icon {
+  flex-shrink: 0;
+  color: var(--kh-accent);
+}
+
+.kh-tool-label {
+  font-size: var(--kh-font-16);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.kh-tool-meta {
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
+}
+
+@media (max-width: 37.5em) {
+  .kh-desk-head-meta {
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-tool {
+    transition: none;
+  }
+
+  .kh-tool:hover,
+  .kh-tool:active {
+    transform: none;
+  }
+}

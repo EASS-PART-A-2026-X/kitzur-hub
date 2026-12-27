@@ -1,5 +1,11 @@
-/* Control Center: the course card grid over the calendar of every course, and the AI mode
-   switch of the side column footer. Logical properties only: the UI is RTL. */
+/* Control Center: centered shell with the course grid over a two-column dashboard (next step +
+   weekly missions beside the calendar), plus the AI mode switch in the sidebar footer. */
+.kh-home-shell {
+  inline-size: 100%;
+  max-inline-size: var(--kh-page-max);
+  margin-inline: auto;
+}
+
 .kh-home-head {
   margin-block-end: var(--kh-space-28);
 }
@@ -22,7 +28,162 @@
 }
 
 .kh-home {
-  gap: var(--kh-space-48);
+  gap: var(--kh-space-40);
+}
+
+.kh-home-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(var(--kh-home-side-min), 0.85fr);
+  align-items: start;
+  gap: var(--kh-space-40);
+}
+
+.kh-home-board .kh-cal {
+  max-inline-size: none;
+}
+
+.kh-home-focus {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-28);
+  min-inline-size: 0;
+}
+
+.kh-home-next {
+  padding: var(--kh-space-20);
+}
+
+.kh-home-next-title {
+  margin: 0;
+  font-size: var(--kh-font-20);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.kh-home-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kh-space-8);
+  font-size: var(--kh-font-16);
+  font-weight: 600;
+  color: var(--kh-text);
+}
+
+.kh-home-section-title svg {
+  color: var(--kh-muted);
+}
+
+.kh-home-missions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+}
+
+.kh-home-mission-row {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-12);
+  padding: var(--kh-space-12) var(--kh-space-14);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  color: var(--kh-text);
+  text-decoration: none;
+  transition:
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    background-color var(--kh-duration-fast) var(--kh-ease-out),
+    transform var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-home-mission-row:hover {
+  border-color: var(--kh-muted);
+  background: var(--kh-raised);
+  transform: translateY(var(--kh-lift-sm));
+}
+
+.kh-home-mission-row:active {
+  transform: translateY(0);
+}
+
+.kh-home-mission-row:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+.kh-home-mission-row[data-kind="exam"] {
+  background: var(--kh-accent-soft);
+  border-color: var(--kh-scope-line);
+}
+
+.kh-home-mission-row[data-overdue] {
+  background: var(--kh-error-soft);
+  border-color: var(--kh-error);
+}
+
+.kh-home-mission-dot {
+  flex-shrink: 0;
+  inline-size: var(--kh-space-8);
+  block-size: var(--kh-space-8);
+  border-radius: 50%;
+  background: var(--kh-ok);
+}
+
+.kh-home-mission-row[data-kind="exam"] .kh-home-mission-dot {
+  background: var(--kh-accent);
+}
+
+.kh-home-mission-row[data-overdue] .kh-home-mission-dot {
+  background: var(--kh-error);
+}
+
+.kh-home-mission-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-2);
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.kh-home-mission-title {
+  font-size: var(--kh-font-16);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.kh-home-mission-course {
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
+  overflow-wrap: anywhere;
+}
+
+.kh-home-missions-empty {
+  margin: 0;
+  padding: var(--kh-space-18);
+  background: var(--kh-ground);
+  border: var(--kh-border-1) solid var(--kh-raised);
+  border-radius: var(--kh-radius);
+  font-size: var(--kh-font-14);
+}
+
+@media (max-width: 62em) {
+  .kh-home-board {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--kh-space-28);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-home-mission-row {
+    transition: none;
+  }
+
+  .kh-home-mission-row:hover {
+    transform: none;
+  }
 }
 
 .kh-home-block h2 {
@@ -31,7 +192,7 @@
 
 .kh-course-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--kh-course-card-min), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--kh-course-card-min), 1fr));
   gap: var(--kh-space-16);
   margin: 0;
   padding: 0;
@@ -100,52 +261,4 @@
 
 .kh-course-new:hover {
   color: var(--kh-text);
-}
-
-.kh-ai-mode {
-  display: flex;
-  align-items: center;
-  gap: var(--kh-space-10);
-  padding: var(--kh-space-8);
-  font-size: var(--kh-font-14);
-}
-
-.kh-ai-dot {
-  flex-shrink: 0;
-  inline-size: var(--kh-space-8);
-  block-size: var(--kh-space-8);
-  border-radius: 50%;
-  background: var(--kh-muted);
-}
-
-.kh-ai-mode[data-mode="live"] .kh-ai-dot {
-  background: var(--kh-ok);
-}
-
-.kh-ai-mode[data-mode="offline"] .kh-ai-dot {
-  background: var(--kh-muted);
-}
-
-.kh-ai-mode[data-down] .kh-ai-dot {
-  background: var(--kh-error);
-}
-
-.kh-ai-text {
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 0;
-}
-
-.kh-ai-label {
-  font-size: var(--kh-font-14);
-  color: var(--kh-muted);
-}
-
-.kh-ai-mode[data-mode="live"] .kh-ai-value {
-  color: var(--kh-ok);
-}
-
-.kh-ai-switch {
-  margin-inline-start: auto;
-  display: inline-flex;
 }
