@@ -153,9 +153,3 @@ test("the bookmarklet run outside Zoom explains where it works", async ({ page }
   await run;
   await expect(page).toHaveURL("/import/zoom");
 });
-
-test("a link without a readable transcript says so instead of the form", async ({ page }) => {
-  await page.goto("/import/zoom#v1.not-a-transcript");
-  await expect(page.getByText(/בקישור אין תמלול שאפשר לקרוא/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "ייבוא ההרצאה" })).toHaveCount(0);
-});

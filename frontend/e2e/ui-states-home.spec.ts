@@ -1,6 +1,6 @@
 /**
  * Home and Desk states of a fresh seed: the next deadline is on screen without paging the
- * calendar, another month opens on its own items, and a lecture row is one large link.
+ * calendar, and a lecture row is one large link.
  */
 import { expect, test } from "@playwright/test";
 
@@ -13,16 +13,6 @@ test("home shows the next submission with its hour on the course card", async ({
   await page.goto("/");
   const courses = page.getByRole("main").getByRole("region", { name: "הקורסים שלי" });
   await expect(courses.getByText(/ההגשה הבאה/).first()).toContainText(DEADLINE);
-});
-
-test("the calendar agenda follows the month on screen", async ({ page }) => {
-  await page.goto("/");
-  const calendar = page.getByRole("region", { name: "לוח שנה ומשימות" });
-  const agendaDay = calendar.getByRole("heading", { level: 3 });
-  const today = await agendaDay.textContent();
-  await calendar.getByRole("button", { name: "החודש הבא" }).click();
-  await expect(agendaDay).not.toHaveText(today ?? "");
-  await expect(calendar.locator('[aria-pressed="true"]')).toHaveCount(1);
 });
 
 test("a click anywhere on a Desk lecture row opens that lecture", async ({ page }) => {

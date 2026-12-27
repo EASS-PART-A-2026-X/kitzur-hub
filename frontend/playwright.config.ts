@@ -1,8 +1,8 @@
 /**
  * End-to-end tests in a real browser against the real backend.
  *
- * Default: starts a fresh backend (its own SQLite file) and the Vite dev
- * server on spare ports. Set E2E_BASE_URL to test an already running stack
+ * Default: starts a fresh backend (its own SQLite file) and serves the production
+ * build on spare ports. Set E2E_BASE_URL to test an already running stack
  * instead, for example the Docker Compose one at http://localhost:8501.
  */
 import { defineConfig, devices } from "@playwright/test";
@@ -64,7 +64,9 @@ export default defineConfig({
           timeout: 120_000,
         },
         {
-          command: `npx vite --port ${WEB_PORT} --strictPort`,
+          // The built app, not the dev server: that one sends every module as its own request, and a
+          // fresh browser per test loads them all again, which made the suite almost twice as slow.
+          command: `npx vite build && npx vite preview --port ${WEB_PORT} --strictPort`,
           env: { BACKEND_URL: `http://localhost:${API_PORT}` },
           url: baseURL,
           reuseExistingServer: false,

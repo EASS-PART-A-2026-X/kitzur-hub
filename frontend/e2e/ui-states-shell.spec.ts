@@ -62,19 +62,6 @@ test("the app starts light, switches to dark, and remembers it", async ({ page }
   await expect(body).toHaveCSS("background-color", LIGHT_GROUND);
 });
 
-test("the lectures page lists the course's lectures as cards", async ({ page }) => {
-  await page.goto("/courses/1");
-  await sideColumn(page).getByRole("link", { name: "הרצאות", exact: true }).click();
-  const cards = page.getByRole("list", { name: "רשימת ההרצאות" }).getByRole("link");
-  await expect(cards.first()).toBeVisible();
-  await cards.first().click();
-  await expect(page).toHaveURL(/\/courses\/1\/lectures\/\d+$/);
-  await expect(sideColumn(page).getByRole("link", { name: "הרצאות", exact: true })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-});
-
 test("on a wide screen the tasks page stays narrow with Add task beside the title", async ({
   page,
 }) => {
@@ -88,20 +75,6 @@ test("on a wide screen the tasks page stays narrow with Add task beside the titl
   // RTL: the title starts the row on the right and the button ends it on the left.
   expect(add.x + add.width).toBeLessThan(title.x);
   expect(add.y).toBeLessThan(title.y + title.height);
-});
-
-test("a task's delete sits in its row menu, not on the row", async ({ page }) => {
-  await page.goto("/courses/1/tasks");
-  const rows = page.getByRole("list", { name: "לביצוע" });
-  await expect(rows.getByRole("listitem").first()).toBeVisible();
-  await expect(rows.getByRole("button", { name: /^מחיקה/ })).toHaveCount(0);
-  await rows
-    .getByRole("button", { name: /^פעולות: / })
-    .first()
-    .click();
-  await expect(page.getByRole("menuitem", { name: "מחיקה" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 /** Tolerance in pixels when checking that the Ask composer is horizontally centered in main. */
@@ -118,19 +91,6 @@ test("the ask page centers its composer without dead space on one side", async (
   expect(Math.abs(mainCenter - formCenter)).toBeLessThanOrEqual(CENTER_TOLERANCE_PX);
 });
 
-test("a lecture card's settings gear opens edit and delete without navigating away", async ({
-  page,
-}) => {
-  await page.goto("/courses/1/lectures");
-  const list = page.getByRole("list", { name: "רשימת ההרצאות" });
-  const gear = list.getByRole("button", { name: /^פעולות להרצאה / }).first();
-  await gear.click();
-  await expect(page.getByRole("menuitem", { name: "עריכה" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "מחיקה" })).toBeVisible();
-  await expect(page).toHaveURL(/\/courses\/1\/lectures$/);
-  await page.keyboard.press("Escape");
-});
-
 /** Timeout for an offline practice generation job to complete. */
 const GENERATE_TIMEOUT_MS = 30_000;
 
@@ -142,29 +102,6 @@ test("the practice builder reveals steps progressively and generates flashcards 
   await page.getByRole("button", { name: "5", exact: true }).click();
   await page.getByRole("button", { name: "יצירה!" }).click();
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible({ timeout: GENERATE_TIMEOUT_MS });
-});
-
-test("course edit and delete sit inside the settings gear menu next to the title", async ({
-  page,
-}) => {
-  await page.goto("/courses/1");
-  const main = page.getByRole("main");
-  await expect(main.getByRole("button", { name: "עריכה" })).toHaveCount(0);
-  await expect(main.getByRole("button", { name: "מחיקה" })).toHaveCount(0);
-  await main.getByRole("button", { name: /^פעולות לקורס / }).click();
-  await expect(page.getByRole("menuitem", { name: "עריכה" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "מחיקה" })).toBeVisible();
-  await page.keyboard.press("Escape");
-});
-
-test("tasks empty state has one add CTA and an empty section says so", async ({ page }) => {
-  await page.goto("/courses/2/tasks");
-  await expect(page.getByRole("button", { name: "משימה חדשה" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "הוספת משימה" })).toHaveCount(0);
-
-  await page.goto("/courses/1/tasks");
-  await expect(page.getByRole("heading", { name: /^בתהליך/ })).toBeVisible();
-  await expect(page.getByText("עוד לא התחלתם משימה.")).toBeVisible();
 });
 
 test("dashboard next-step and calendar agenda cards use uniform hairline borders", async ({

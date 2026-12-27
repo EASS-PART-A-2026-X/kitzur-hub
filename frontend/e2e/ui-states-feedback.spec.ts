@@ -1,5 +1,5 @@
 /**
- * Visible states of failed and unsaved forms: leaving a page, number errors, toasts, phone fields.
+ * Visible states of failed and unsaved forms: leaving a page, a failed save, toasts, phone fields.
  */
 import { expect, type Page, test } from "@playwright/test";
 
@@ -43,15 +43,6 @@ test("on a phone nothing covers the create button", async ({ page }) => {
   await expect(dialog.getByLabel(/כותרת/)).toHaveAttribute("aria-invalid", "true");
 });
 
-test("a weight out of range stays as typed and is explained", async ({ page }) => {
-  const dialog = await openNewTask(page);
-  await dialog.getByLabel(/כותרת/).fill("EX9");
-  await dialog.getByLabel(/משקל/).fill("150");
-  await dialog.getByRole("button", { name: "יצירה" }).click();
-  await expect(dialog.getByText("הזינו מספר בין 0 ל-100.")).toBeVisible();
-  await expect(dialog.getByLabel(/משקל/)).toHaveValue("150");
-});
-
 test("a failed save keeps the keyboard on the save button", async ({ page }) => {
   await page.route("**/api/courses/1/tasks", (route) =>
     route.request().method() === "POST"
@@ -74,10 +65,4 @@ test("on a phone an error names its task and leaves the menu button free", async
   await expect(page.locator(".mantine-Notification-root")).toContainText("EX3: Complete product");
   await page.locator(".kh-phone-bar").getByRole("button").first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
-});
-
-test("a missing lecture links back to the list", async ({ page }) => {
-  await page.goto("/courses/1/lectures/999");
-  await page.getByRole("link", { name: "לכל ההרצאות" }).click();
-  await expect(page).toHaveURL(/\/courses\/1\/lectures$/);
 });

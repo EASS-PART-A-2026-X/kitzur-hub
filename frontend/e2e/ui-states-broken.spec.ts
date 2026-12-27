@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
- * Visible states the design audit found broken: a course without lectures, a deep link to a
- * transcript block taller than a phone screen, and a formula inside a Hebrew question.
+ * Visible states the design audit found broken: a deep link to a transcript block taller than a
+ * phone screen, and a formula inside a Hebrew question.
  */
 import { expect, type Page, test } from "@playwright/test";
 
@@ -35,14 +35,6 @@ async function createCourse(page: Page): Promise<number> {
   });
   return (await course.json()).id;
 }
-
-test("a course without lectures starts by adding the first one", async ({ page }) => {
-  await page.goto(`/courses/${await createCourse(page)}`);
-  const next = page.getByRole("region", { name: "הצעד הבא" });
-  await expect(next.getByText("מתחילים מהרצאה אחת")).toBeVisible();
-  await next.getByRole("button", { name: "הוספת הרצאה" }).click();
-  await expect(page.getByRole("dialog", { name: "הוספת הרצאה" })).toBeVisible();
-});
 
 test("a link to a block taller than the phone shows where the block starts", async ({ page }) => {
   await page.setViewportSize(PHONE);

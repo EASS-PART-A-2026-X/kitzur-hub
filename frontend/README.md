@@ -50,5 +50,5 @@ npm run dev                  # http://localhost:5173 (proxies /api to :8000)
 npm run gen:api              # regenerate src/api/schema.d.ts from openapi.json
 npm test                     # Vitest + Testing Library + MSW mocks
 npm run lint && npm run typecheck && npm run build
-npm run e2e                  # Playwright against a fresh real backend
+npm run e2e                  # Playwright: production build against a fresh real backend
 ```

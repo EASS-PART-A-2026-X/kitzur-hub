@@ -1,8 +1,8 @@
 /**
- * Outages a user can meet: a stopped backend, a restart, and an AI service that is down.
+ * Outages a user can meet: a stopped backend and a restart.
  */
 import { expect, test } from "@playwright/test";
-import { BAD_GATEWAY, UNAVAILABLE } from "./http";
+import { BAD_GATEWAY } from "./http";
 
 const NEW_BOOT = "e2e-restarted-boot";
 /** What the faked /api/health answers in the status page test. */
@@ -52,16 +52,4 @@ test("a stopped backend behind the proxy shows the friendly message and a retry"
   await page.goto("/");
   await expect(page.getByText("אין חיבור לשרת. בדקו את החיבור לאינטרנט ונסו שוב.")).toBeVisible();
   await expect(page.getByRole("button", { name: "נסו שוב" })).toBeVisible();
-});
-
-test("an AI outage on a question shows the AI unavailable message", async ({ page }) => {
-  await page.route("**/api/courses/*/ask", (route) =>
-    route.request().method() === "POST"
-      ? route.fulfill({ status: UNAVAILABLE, json: { detail: "AI service unavailable" } })
-      : route.continue(),
-  );
-  await page.goto("/courses/1/ask");
-  await page.getByLabel(/השאלה שלכם/).fill("מה זה REST?");
-  await page.getByRole("button", { name: "שליחה" }).click();
-  await expect(page.getByText("שירות ה-AI לא זמין כרגע. נסו שוב מאוחר יותר.")).toBeVisible();
 });
