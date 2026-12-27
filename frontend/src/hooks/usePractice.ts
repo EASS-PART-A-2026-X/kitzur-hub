@@ -10,6 +10,7 @@ import type {
   AttemptCreate,
   AttemptResult,
   AttemptRubricUpdate,
+  PracticeLectureCount,
   PracticeQuestion,
 } from "../api/types";
 import { HTTP_METHOD } from "../config/constants";
@@ -31,6 +32,24 @@ export interface PracticeOptions {
  */
 export function usePracticeSummary(courseId: number) {
   return useQuery(practiceSummaryQuery(courseId));
+}
+
+/**
+ * How many questions each lecture of a course has, per answer type.
+ *
+ * @param courseId Course id.
+ * @returns The query for the counts; a lecture without questions is not in them.
+ */
+export function usePracticeCounts(courseId: number) {
+  return useQuery({
+    queryKey: queryKeys.practice.counts(courseId),
+    queryFn: (): Promise<PracticeLectureCount[]> =>
+      request(HTTP_METHOD.GET, () =>
+        api.GET("/courses/{course_id}/practice/counts", {
+          params: { path: { course_id: courseId } },
+        }),
+      ),
+  });
 }
 
 /**

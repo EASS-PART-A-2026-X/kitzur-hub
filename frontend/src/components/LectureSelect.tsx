@@ -3,6 +3,7 @@
  */
 import { Select } from "@mantine/core";
 import type { Lecture } from "../api/types";
+import { dirOf } from "../lib/text";
 
 /** Option value for "all lectures" (Mantine options need a non-empty value). */
 const ALL = "all";
@@ -16,6 +17,8 @@ interface LectureSelectProps {
   /** Text of the "all lectures" option; without it the option is not offered. */
   allLabel?: string;
   className?: string;
+  /** Shown at the end of an option, such as how much it holds; null is the "all" option. */
+  noteOf?: (id: number | null) => { text: string; disabled?: boolean };
 }
 
 /**
@@ -31,8 +34,15 @@ export function LectureSelect({
   onChange,
   allLabel,
   className,
+  noteOf,
 }: LectureSelectProps) {
-  const options = lectures.map((lecture) => ({ value: String(lecture.id), label: lecture.title }));
+  /** The lecture an option stands for. @param option The option's value. */
+  const idOf = (option: string) => (option === ALL ? null : Number(option));
+  const options = lectures.map((lecture) => ({
+    value: String(lecture.id),
+    label: lecture.title,
+    disabled: noteOf?.(lecture.id).disabled,
+  }));
   const none = allLabel === undefined ? null : ALL;
   return (
     <Select
@@ -40,7 +50,16 @@ export function LectureSelect({
       value={value === null ? none : String(value)}
       allowDeselect={false}
       data={allLabel === undefined ? options : [{ value: ALL, label: allLabel }, ...options]}
-      onChange={(picked) => onChange(picked === null || picked === ALL ? null : Number(picked))}
+      onChange={(picked) => onChange(picked === null ? null : idOf(picked))}
+      renderOption={
+        noteOf &&
+        (({ option }) => (
+          <span className="kh-option">
+            <span dir={dirOf(option.label)}>{option.label}</span>
+            <span className="kh-option-note kh-figures">{noteOf(idOf(option.value)).text}</span>
+          </span>
+        ))
+      }
       className={className}
     />
   );

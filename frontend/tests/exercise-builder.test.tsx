@@ -74,6 +74,7 @@ function OpenBuilder({ onGenerate }: { onGenerate: (request: GeneratePracticeReq
   const [form, setForm] = useState({ ...EMPTY_BUILDER_FORM, expanded: true });
   return (
     <ExerciseBuilder
+      courseId={1}
       form={form}
       onFormChange={setForm}
       lectures={[LECTURE]}

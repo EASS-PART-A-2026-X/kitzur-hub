@@ -38,7 +38,7 @@ const QUESTION_ID_PATTERN = /^\d+$/;
  * @param value A parsed value.
  * @returns True when it has the fields of an `ExamPartDraft`.
  */
-function isPartDraft(value: unknown): value is ExamPartDraft {
+export function isPartDraft(value: unknown): value is ExamPartDraft {
   return (
     isRecord(value) &&
     (value.chosen === null ||

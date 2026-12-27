@@ -175,10 +175,14 @@ export function PartCard(props: PartCardProps) {
               {error}
             </Text>
           )}
-          {result && <PartOutcome result={result} />}
           {/* Only after checking, so the lecture moment never hints at the answer. */}
-          {result && rewatchCourseId !== undefined && (
-            <PartRewatch courseId={rewatchCourseId} grounding={part.grounding} />
+          {result && (
+            <div className="kh-part-feedback" data-practice-feedback>
+              <PartOutcome result={result} />
+              {rewatchCourseId !== undefined && (
+                <PartRewatch courseId={rewatchCourseId} grounding={part.grounding} />
+              )}
+            </div>
           )}
         </>
       )}

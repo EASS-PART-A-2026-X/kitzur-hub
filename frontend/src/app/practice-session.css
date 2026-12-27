@@ -8,6 +8,11 @@
   }
 }
 
+/* A checked answer's explanation scrolls fully above the bar, also when the bar wraps to two rows. */
+.kh-content:has(.kh-practice-bar) [data-practice-feedback] {
+  scroll-margin-block-end: calc(3 * var(--kh-space-48) + env(safe-area-inset-bottom, 0rem));
+}
+
 /* Keep focused controls clear of the fixed bottom action bar when scrolling into view. */
 .kh-content:has(.kh-practice-bar) :is(button, a, input, textarea, select, summary, [tabindex]) {
   scroll-margin-block-end: calc(

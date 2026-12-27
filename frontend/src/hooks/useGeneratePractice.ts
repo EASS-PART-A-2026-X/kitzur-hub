@@ -28,6 +28,16 @@ interface GeneratePracticeOptions {
   onGenerated: (job: GeneratePracticeJob) => void;
 }
 
+/** What a screen needs to start a generation and say how the start went. */
+export interface PracticeGeneration {
+  starting: boolean;
+  failed: boolean;
+  busy: boolean;
+  /** The lecture of the newest generation shown here, if any. */
+  lectureId: number | null;
+  generate: (body: GeneratePracticeRequest) => void;
+}
+
 /**
  * Whether a job is a practice generation.
  *
@@ -98,6 +108,7 @@ export function useGeneratePractice({ courseId, lectureId, onGenerated }: Genera
     failed: shown?.status === JOB_STATUS.FAILED && !starting && !lostLecture(shown),
     starting,
     busy,
+    lectureId: shown?.input.lecture_id ?? null,
     /** Start a generation and wait for it here. @param body What to generate. */
     generate: (body: GeneratePracticeRequest) => {
       setWaiting(true);
