@@ -3,6 +3,12 @@
  * shadows). Colours mirror `tokens.css`.
  */
 import { type CSSVariablesResolver, createTheme, type MantineColorsTuple } from "@mantine/core";
+import {
+  DRAWER_TRANSITION,
+  MENU_TRANSITION,
+  MODAL_TRANSITION,
+  TOOLTIP_TRANSITION,
+} from "../config/menu";
 
 /** Yellow accent; shade 6 is the dark scheme's `--kh-accent` and the filled-button colour in both. */
 const accent: MantineColorsTuple = [
@@ -86,9 +92,11 @@ export const theme = createTheme({
   components: {
     Paper: noShadow,
     Card: noShadow,
-    Modal: noShadow,
-    Menu: noShadow,
-    Popover: noShadow,
+    Modal: { defaultProps: { shadow: undefined, transitionProps: MODAL_TRANSITION } },
+    Drawer: { defaultProps: { shadow: undefined, transitionProps: DRAWER_TRANSITION } },
+    Menu: { defaultProps: { shadow: undefined, transitionProps: MENU_TRANSITION } },
+    Popover: { defaultProps: { shadow: undefined, transitionProps: MENU_TRANSITION } },
+    Tooltip: { defaultProps: { transitionProps: TOOLTIP_TRANSITION } },
   },
 });
 

@@ -2,7 +2,9 @@
    hairlines inside instead of nested cards, tinted boxes or chip rows. */
 
 .kh-sum {
+  inline-size: 100%;
   max-inline-size: var(--kh-measure);
+  margin-inline: auto;
   background: var(--kh-surface);
   border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);

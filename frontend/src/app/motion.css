@@ -1,0 +1,200 @@
+/* Subtle, tactile motion across routes, cards, tiles, menus and controls.
+   GPU-only transform and opacity animations, fully disabled under prefers-reduced-motion. */
+
+/* Route transitions and switched content cards settle gently without snapping. */
+@media (prefers-reduced-motion: no-preference) {
+  .kh-route-enter {
+    animation: kh-route-in var(--kh-duration-page) var(--kh-ease-out) both;
+  }
+
+  .kh-card-enter,
+  .kh-flashcard,
+  .kh-flashcard-feedback {
+    animation: kh-card-in var(--kh-duration-page) var(--kh-ease-out) both;
+  }
+
+  /* Subtle cascade for dashboard card grids; capped at six items so long lists never lag. */
+  .kh-stagger-grid > li {
+    animation: kh-card-in var(--kh-duration-page) var(--kh-ease-out) both;
+  }
+
+  .kh-stagger-grid > li:nth-child(2) {
+    animation-delay: calc(var(--kh-stagger) * 1);
+  }
+
+  .kh-stagger-grid > li:nth-child(3) {
+    animation-delay: calc(var(--kh-stagger) * 2);
+  }
+
+  .kh-stagger-grid > li:nth-child(4) {
+    animation-delay: calc(var(--kh-stagger) * 3);
+  }
+
+  .kh-stagger-grid > li:nth-child(5) {
+    animation-delay: calc(var(--kh-stagger) * 4);
+  }
+
+  .kh-stagger-grid > li:nth-child(6) {
+    animation-delay: calc(var(--kh-stagger) * 5);
+  }
+}
+
+@keyframes kh-route-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--kh-enter-y));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes kh-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--kh-enter-y));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Course switcher button and chevron rotation when the menu opens. */
+.kh-switcher {
+  cursor: pointer;
+  transition:
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    background-color var(--kh-duration-fast) var(--kh-ease-out),
+    transform var(--kh-duration-press) var(--kh-ease-out);
+}
+
+.kh-switcher:hover {
+  border-color: var(--kh-line);
+  background: var(--kh-raised);
+}
+
+.kh-switcher:active {
+  transform: translateY(var(--kh-press-y));
+}
+
+.kh-switcher-chevron {
+  transition: transform var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-switcher[data-opened] .kh-switcher-chevron,
+.kh-switcher[aria-expanded="true"] .kh-switcher-chevron {
+  transform: rotate(180deg);
+}
+
+/* Clickable "My courses" link in the sidebar gets a quiet hover surface. */
+.kh-side .kh-side-home {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding-block: var(--kh-space-4);
+  border-radius: var(--kh-radius);
+  transition:
+    color var(--kh-duration-fast) var(--kh-ease-out),
+    background-color var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-side .kh-side-home:hover {
+  background: var(--kh-raised);
+}
+
+/* Interactive cards, tiles, calendar controls and buttons. */
+.kh-course-card {
+  transition:
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    background-color var(--kh-duration-fast) var(--kh-ease-out),
+    transform var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-course-card:hover {
+  transform: translateY(var(--kh-lift-md));
+}
+
+.kh-course-card:active {
+  transform: translateY(0);
+}
+
+.kh-cal-day,
+.kh-cal-today {
+  transition:
+    background-color var(--kh-duration-fast) var(--kh-ease-out),
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    color var(--kh-duration-fast) var(--kh-ease-out),
+    transform var(--kh-duration-press) var(--kh-ease-out);
+}
+
+.kh-cal-day:active,
+.kh-cal-today:active {
+  transform: translateY(var(--kh-press-y));
+}
+
+.kh-rows > li,
+.kh-table tbody tr,
+.kh-transcript li {
+  transition: background-color var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-table tbody tr:hover {
+  background: var(--kh-ground);
+}
+
+.mantine-Button-root,
+.mantine-ActionIcon-root {
+  transition:
+    background-color var(--kh-duration-fast) var(--kh-ease-out),
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    color var(--kh-duration-fast) var(--kh-ease-out),
+    transform var(--kh-duration-press) var(--kh-ease-out);
+}
+
+.mantine-Button-root:active:not(:disabled),
+.mantine-ActionIcon-root:active:not(:disabled) {
+  transform: translateY(var(--kh-press-y));
+}
+
+.kh-fc-option:active:not(:disabled) {
+  transform: translateY(var(--kh-press-y));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-route-enter,
+  .kh-card-enter,
+  .kh-flashcard,
+  .kh-flashcard-feedback,
+  .kh-stagger-grid > li {
+    animation: none;
+  }
+
+  .kh-switcher,
+  .kh-switcher-chevron,
+  .kh-side .kh-side-home,
+  .kh-course-card,
+  .kh-cal-day,
+  .kh-cal-today,
+  .kh-rows > li,
+  .kh-table tbody tr,
+  .kh-transcript li,
+  .kh-fc-option,
+  .mantine-Button-root,
+  .mantine-ActionIcon-root {
+    transition: none;
+  }
+
+  .kh-course-card:hover,
+  .kh-switcher:active,
+  .kh-cal-day:active,
+  .kh-cal-today:active,
+  .kh-fc-option:active:not(:disabled),
+  .mantine-Button-root:active:not(:disabled),
+  .mantine-ActionIcon-root:active:not(:disabled) {
+    transform: none;
+  }
+}

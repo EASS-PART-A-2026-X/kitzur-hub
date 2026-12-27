@@ -264,6 +264,8 @@ test("a typed question takes its direction from its own text", async ({ page }) 
 const WIDE_SCREEN = { width: 1920, height: 1080 };
 const OLD_PAGE_MAX_PX = 1100;
 const FORM_MAX_PX = 760;
+const DESK_TOOL_COUNT = 6;
+const CENTER_TOLERANCE_PX = 4;
 
 test("on a wide screen the page fills the width next to the course column", async ({ page }) => {
   await page.setViewportSize(WIDE_SCREEN);
@@ -287,13 +289,19 @@ test("course Desk shows next step and lectures, and a sub-page leads back", asyn
   const breadcrumb = page.getByRole("navigation", { name: "נתיב ניווט" });
   await expect(breadcrumb).toHaveCount(0);
   await expect(main.getByRole("link", { name: "סילבוס" })).toBeVisible();
-  await expect(main.getByRole("region", { name: "כלים" })).toHaveCount(0);
-  await expect(main.getByRole("link", { name: "משימות פתוחות" })).toHaveCount(0);
+  const tools = main.getByRole("region", { name: "כלים" });
+  await expect(tools).toBeVisible();
+  await expect(tools.getByRole("link")).toHaveCount(DESK_TOOL_COUNT);
+  await expect(main.getByRole("link", { name: "משימות פתוחות", exact: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "לוח שנה ומשימות" })).toHaveCount(0);
   await expect(main.getByRole("region", { name: "הצעד הבא" })).toBeVisible();
+  const mainBox = await main.boundingBox();
   const desk = await main.locator(".kh-desk").boundingBox();
-  if (!desk) throw new Error("desk box missing");
+  if (!mainBox || !desk) throw new Error("desk box missing");
   expect(desk.width).toBeLessThanOrEqual(FORM_MAX_PX);
+  const startGap = desk.x - mainBox.x;
+  const endGap = mainBox.x + mainBox.width - (desk.x + desk.width);
+  expect(Math.abs(startGap - endGap)).toBeLessThanOrEqual(CENTER_TOLERANCE_PX);
   const lectures = main.getByRole("region", { name: "הרצאות" });
   await expect(lectures.getByRole("row").nth(1)).toBeVisible();
   await lectures.getByRole("link", { name: "פתיחה" }).first().click();
@@ -361,17 +369,19 @@ test("a course that does not exist shows the not-found page instead of a retry",
 /** A phone screen width. */
 const PHONE = { width: 390, height: 844 };
 
-test("home is the Control Center: course cards over a right-aligned calendar", async ({ page }) => {
+test("home is the Control Center: course cards over missions and calendar", async ({ page }) => {
   await page.setViewportSize(WIDE_SCREEN);
   await page.goto("/");
   await expect(page).toHaveURL("/");
   const cards = page.getByRole("region", { name: "הקורסים שלי" });
   await expect(cards.getByRole("link").first()).toHaveCSS("border-radius", /^[1-9]/);
+  const focus = await page.locator(".kh-home-focus").boundingBox();
   const calendar = await page.getByRole("region", { name: "לוח שנה ומשימות" }).boundingBox();
   const grid = await cards.boundingBox();
-  if (!calendar || !grid) throw new Error("layout boxes missing");
-  // RTL start edge: the calendar's right edge lines up with the course cards above it.
-  expect(Math.abs(calendar.x + calendar.width - (grid.x + grid.width))).toBeLessThanOrEqual(1);
+  if (!focus || !calendar || !grid) throw new Error("layout boxes missing");
+  // RTL 2-column board: focus aligns with the start (right) edge, calendar with the end (left).
+  expect(Math.abs(focus.x + focus.width - (grid.x + grid.width))).toBeLessThanOrEqual(1);
+  expect(Math.abs(calendar.x - grid.x)).toBeLessThanOrEqual(1);
 });
 
 test("on a phone the course Desk fits with no calendar rail", async ({ page }) => {

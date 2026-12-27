@@ -3,6 +3,9 @@
   display: flex;
   align-items: center;
   gap: var(--kh-space-8);
+  inline-size: 100%;
+  max-inline-size: var(--kh-page-max);
+  margin-inline: auto;
   margin-block-end: var(--kh-space-24);
   font-size: var(--kh-font-14);
   color: var(--kh-muted);

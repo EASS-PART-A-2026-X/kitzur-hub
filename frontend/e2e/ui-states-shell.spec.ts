@@ -215,3 +215,18 @@ test("phone home bar and not-found page render the KitzurHub brand mark", async 
   await page.goto("/missing-route-check");
   await expect(page.locator("main svg.kh-brand-mark")).toBeVisible();
 });
+
+test("home dashboard shows what-next, weekly missions, and rotates the course switcher", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("region", { name: "מה עושים עכשיו?" })).toBeVisible();
+  await expect(main.getByRole("region", { name: "המשימות של השבוע" })).toBeVisible();
+
+  const switcher = page.locator("button.kh-switcher").first();
+  await switcher.click();
+  await expect(switcher).toHaveAttribute("data-opened", "true");
+  await expect(page.getByRole("menuitem", { name: "קורס חדש" })).toBeVisible();
+});

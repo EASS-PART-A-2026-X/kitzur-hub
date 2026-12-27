@@ -18,7 +18,7 @@ export function CourseGrid({ courses, onNew }: { courses: Course[]; onNew: () =>
   const { t } = useTranslation();
   return (
     <section className="kh-home-block" aria-label={t("nav.myCourses")}>
-      <ul className="kh-course-grid">
+      <ul className="kh-course-grid kh-stagger-grid">
         {courses.map((course) => (
           <li key={course.id}>
             <CourseCard course={course} />

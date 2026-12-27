@@ -7,10 +7,12 @@ import { IconBook } from "@tabler/icons-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
+import { TASK_STATUS } from "../api/generated";
 import { CourseDeleteDialog } from "../components/CourseDeleteDialog";
 import { CourseFormModal } from "../components/CourseFormModal";
 import { DeskDeadlines } from "../components/DeskDeadlines";
 import { DeskLectures } from "../components/DeskLectures";
+import { DeskToolsHub } from "../components/DeskToolsHub";
 import { ExamCountdown } from "../components/ExamCountdown";
 import { NextStepRow } from "../components/NextStepRow";
 import { QueryState } from "../components/QueryState";
@@ -86,6 +88,11 @@ export function DeskPage() {
     });
   };
 
+  const lectureCount = lectures.data?.length ?? course.lecture_count;
+  const openTaskCount = tasks.data
+    ? tasks.data.filter((task) => task.status !== TASK_STATUS.DONE).length
+    : course.open_task_count;
+
   return (
     <div className="kh-desk">
       <div className="kh-desk-main">
@@ -111,16 +118,20 @@ export function DeskPage() {
                 onDelete={confirm.open}
               />
             </div>
+          </div>
+          <div className="kh-desk-head-meta">
+            <ExamCountdown examDate={course.exam_date} onSetDate={edit.open} />
             <Button
               component={Link}
               to={ROUTES.section(course.id, "materials")}
               variant="default"
+              size="sm"
+              className="kh-desk-syllabus"
               leftSection={<IconBook size={ICON_SIZE.TEXT} aria-hidden />}
             >
               {t("desk.syllabusButton")}
             </Button>
           </div>
-          <ExamCountdown examDate={course.exam_date} onSetDate={edit.open} />
         </header>
 
         <QueryState query={tasks} skeletonRows={SKELETON_ROWS.SHORT}>
@@ -143,6 +154,11 @@ export function DeskPage() {
                   />
                 )}
               </QueryState>
+              <DeskToolsHub
+                courseId={course.id}
+                lectureCount={lectureCount}
+                openTaskCount={openTaskCount}
+              />
               <DeskDeadlines course={course} tasks={taskList} />
             </>
           )}

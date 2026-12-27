@@ -1,12 +1,13 @@
 /* The course Desk (Night Studio). Logical properties only: the UI is RTL. */
 
-/* Start-aligned column capped to the narrow page width so titles and actions stay close together. */
+/* Centered column capped to the narrow page width so titles, tiles and actions stay balanced. */
 .kh-desk {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   inline-size: 100%;
   max-inline-size: var(--kh-page-narrow);
+  margin-inline: auto;
 }
 
 .kh-desk h1,
@@ -66,7 +67,7 @@
   align-items: center;
   gap: var(--kh-space-8);
   min-inline-size: 0;
-  margin-block: var(--kh-space-4) var(--kh-space-12);
+  margin-block: var(--kh-space-4) 0;
 }
 
 .kh-desk-title {

@@ -6,6 +6,7 @@
   gap: var(--kh-space-14);
   inline-size: 100%;
   max-inline-size: var(--kh-cal-wide-max);
+  margin-inline: auto;
 }
 
 .kh-cal-title {

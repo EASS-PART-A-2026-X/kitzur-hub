@@ -26,7 +26,7 @@ interface CalendarAgendaProps {
 export function CalendarAgenda({ date, items, today, showCourse }: CalendarAgendaProps) {
   const { t, i18n } = useTranslation();
   return (
-    <div className="kh-cal-agenda" aria-live="polite">
+    <div key={date} className="kh-cal-agenda kh-card-enter" aria-live="polite">
       <h3 className="kh-cal-agenda-title">{formatDayHeading(date, i18n.language)}</h3>
       {items.length === 0 ? (
         <p className="kh-muted kh-small">{t("calendar.agendaEmpty")}</p>

@@ -20,12 +20,14 @@ export function NotFoundPage() {
   const context = useOutletContext<CourseOutletContext | null>();
   usePageTitle(t("notFound.title"), context?.course?.name);
   return (
-    <Stack align="flex-start">
-      <BrandMark />
-      <PageTitle>{t("notFound.title")}</PageTitle>
-      <Button component={Link} to={ROUTES.home} variant="light">
-        {t("notFound.back")}
-      </Button>
-    </Stack>
+    <div className="kh-page kh-page-narrow">
+      <Stack align="flex-start">
+        <BrandMark />
+        <PageTitle>{t("notFound.title")}</PageTitle>
+        <Button component={Link} to={ROUTES.home} variant="light">
+          {t("notFound.back")}
+        </Button>
+      </Stack>
+    </div>
   );
 }

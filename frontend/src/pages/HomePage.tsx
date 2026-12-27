@@ -11,11 +11,14 @@ import { CalendarPanel } from "../components/CalendarPanel";
 import { ContentPanel } from "../components/ContentPanel";
 import { CourseFormModal } from "../components/CourseFormModal";
 import { CourseGrid } from "../components/CourseGrid";
+import { HomeNextStep } from "../components/HomeNextStep";
 import { HomeSidebar } from "../components/HomeSidebar";
+import { HomeWeeklyMissions } from "../components/HomeWeeklyMissions";
 import { QueryState } from "../components/QueryState";
 import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
 import { useCalendar } from "../hooks/useCalendar";
 import { useCourses } from "../hooks/useCourses";
+import { useLastCourse } from "../hooks/useLocalMemory";
 import { usePageTitle } from "../hooks/usePageTitle";
 
 /**
@@ -33,19 +36,21 @@ export function HomePage() {
     <>
       <HomeSidebar courses={courses.data ?? []} />
       <ContentPanel>
-        <header className="kh-home-head">
-          <h1 className="kh-home-title">{t("home.title")}</h1>
-          <p className="kh-muted">{t("home.lead")}</p>
-        </header>
-        <QueryState query={courses} skeletonRows={SKELETON_ROWS.LIST}>
-          {(items) =>
-            items.length > 0 ? (
-              <ControlCenter courses={items} onNew={create.open} />
-            ) : (
-              <FirstCourse onNew={create.open} />
-            )
-          }
-        </QueryState>
+        <div className="kh-home-shell">
+          <header className="kh-home-head">
+            <h1 className="kh-home-title">{t("home.title")}</h1>
+            <p className="kh-muted">{t("home.lead")}</p>
+          </header>
+          <QueryState query={courses} skeletonRows={SKELETON_ROWS.LIST}>
+            {(items) =>
+              items.length > 0 ? (
+                <ControlCenter courses={items} onNew={create.open} />
+              ) : (
+                <FirstCourse onNew={create.open} />
+              )
+            }
+          </QueryState>
+        </div>
         <CourseFormModal
           opened={creating}
           onClose={create.close}
@@ -67,10 +72,24 @@ export function HomePage() {
  */
 function ControlCenter({ courses, onNew }: { courses: Course[]; onNew: () => void }) {
   const calendar = useCalendar(null);
+  const { lastCourseId } = useLastCourse();
+  const calendarFirstTry =
+    calendar.isPending && calendar.failureCount === 0 && calendar.errorUpdateCount === 0;
   return (
     <div className="kh-home">
       <CourseGrid courses={courses} onNew={onNew} />
-      <CalendarPanel calendar={calendar} />
+      <div className="kh-home-board">
+        <div className="kh-home-focus">
+          <HomeNextStep
+            courses={courses}
+            calendarItems={calendar.data ?? []}
+            pending={calendarFirstTry}
+            lastCourseId={lastCourseId}
+          />
+          <HomeWeeklyMissions calendar={calendar} />
+        </div>
+        <CalendarPanel calendar={calendar} />
+      </div>
     </div>
   );
 }

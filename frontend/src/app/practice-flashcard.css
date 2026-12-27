@@ -5,7 +5,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--kh-space-20);
+  inline-size: 100%;
   max-inline-size: var(--kh-flashcard-max);
+  margin-inline: auto;
   margin-block-start: var(--kh-space-12);
   padding: var(--kh-space-24);
   background: var(--kh-surface);
@@ -168,5 +170,11 @@
 @media (max-width: 37.5em) {
   .kh-fc-option {
     min-block-size: var(--kh-space-48);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-fc-option {
+    transition: none;
   }
 }

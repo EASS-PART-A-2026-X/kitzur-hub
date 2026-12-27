@@ -1,6 +1,7 @@
 /**
- * The course Desk layout and sections: syllabus button, upcoming deadlines (next three, including
- * overdue tasks and exam date), lecture table, and no stat cards, tools hub or calendar rail.
+ * The course Desk layout and sections: syllabus button paired with the exam countdown, rectangular
+ * quick-action tool tiles, upcoming deadlines (next three, including overdue tasks and exam date),
+ * lecture table, and no stat cards or calendar rail.
  */
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -22,17 +23,40 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Course Desk", () => {
-  it("drops the stat cards, tools hub and calendar rail from the course page", async () => {
+  it("shows the rectangular course tools hub and omits legacy stat cards and calendar rail", async () => {
     serveFrame({ lectures: [LECTURE], tasks: [TASK] });
     renderRoute(ROUTES.course(COURSE.id));
-    await screen.findByRole("region", { name: "הרצאות" });
-    expect(screen.queryByRole("region", { name: "כלים" })).not.toBeInTheDocument();
+    const tools = await screen.findByRole("region", { name: "כלים" });
+    expect(within(tools).getByRole("link", { name: /הרצאות/ })).toHaveAttribute(
+      "href",
+      ROUTES.lectures(COURSE.id),
+    );
+    expect(within(tools).getByRole("link", { name: /יש לי שאלה/ })).toHaveAttribute(
+      "href",
+      ROUTES.section(COURSE.id, "ask"),
+    );
+    expect(within(tools).getByRole("link", { name: /תרגול/ })).toHaveAttribute(
+      "href",
+      ROUTES.section(COURSE.id, "practice"),
+    );
+    expect(within(tools).getByRole("link", { name: /הכנה למבחן/ })).toHaveAttribute(
+      "href",
+      ROUTES.section(COURSE.id, "exams"),
+    );
+    expect(within(tools).getByRole("link", { name: /המשימות שלי/ })).toHaveAttribute(
+      "href",
+      ROUTES.section(COURSE.id, "tasks"),
+    );
+    expect(within(tools).getByRole("link", { name: /חומרי הקורס/ })).toHaveAttribute(
+      "href",
+      ROUTES.section(COURSE.id, "materials"),
+    );
     expect(screen.queryByRole("link", { name: "משימות פתוחות" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "לוח שנה ומשימות" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "הסתרת לוח השנה" })).not.toBeInTheDocument();
   });
 
-  it("orders the Desk as header, next step, next deadlines, lectures", async () => {
+  it("orders the Desk as header, next step, tools, next deadlines, lectures", async () => {
     serveFrame({
       courses: [{ ...COURSE, exam_date: "2026-12-22" }],
       lectures: [LECTURE],
@@ -41,11 +65,15 @@ describe("Course Desk", () => {
     renderRoute(ROUTES.course(COURSE.id));
     const heading = await screen.findByRole("heading", { level: 1, name: COURSE.name });
     const next = await screen.findByRole("region", { name: "הצעד הבא" });
+    const tools = await screen.findByRole("region", { name: "כלים" });
     const deadlines = await screen.findByRole("region", { name: "מועדים קרובים" });
     const lectures = await screen.findByRole("region", { name: "הרצאות" });
 
     expect(heading.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(next.compareDocumentPosition(deadlines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(next.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      tools.compareDocumentPosition(deadlines) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(
       deadlines.compareDocumentPosition(lectures) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -185,13 +213,15 @@ describe("Course Desk", () => {
     expect(within(unanalyzedRow).getByText("טרם סוכמה")).toBeInTheDocument();
   });
 
-  it("opens the course materials from the syllabus button", async () => {
-    serveFrame();
+  it("places the syllabus link next to the exam countdown and opens materials", async () => {
+    serveFrame({ courses: [{ ...COURSE, exam_date: "2026-12-22" }] });
     renderRoute(ROUTES.course(COURSE.id));
-    expect(await screen.findByRole("link", { name: "סילבוס" })).toHaveAttribute(
-      "href",
-      ROUTES.section(COURSE.id, "materials"),
-    );
+    const link = await screen.findByRole("link", { name: "סילבוס" });
+    expect(link).toHaveAttribute("href", ROUTES.section(COURSE.id, "materials"));
+    const meta = link.closest(".kh-desk-head-meta");
+    if (!(meta instanceof HTMLElement))
+      throw new Error("expected syllabus inside .kh-desk-head-meta");
+    expect(within(meta).getByLabelText("ספירה לאחור למבחן")).toBeInTheDocument();
   });
 
   it("lists the lectures in a table with a link to open each one", async () => {
