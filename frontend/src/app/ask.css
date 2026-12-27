@@ -87,13 +87,6 @@
   max-inline-size: none;
 }
 
-/* Keep the live progress flat inside the working question card (no box inside a box). */
-.kh-ask-working .kh-answer {
-  padding: 0;
-  background: transparent;
-  border-radius: 0;
-}
-
 .kh-ask-jump {
   display: inline-flex;
   align-items: baseline;

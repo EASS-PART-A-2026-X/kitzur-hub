@@ -162,6 +162,8 @@
   --kh-ll-roll-rise: 3px;
   --kh-ll-pulse: 2.4s;
   --kh-ll-pulse-low: 0.55;
+  /* Ask loader: one pass of the running stage's bar. */
+  --kh-ask-sweep: 1.8s;
   /* Summary topic cards. */
   --kh-sum-term: 160px;
 
