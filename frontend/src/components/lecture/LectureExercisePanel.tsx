@@ -1,7 +1,7 @@
 /**
  * The lecture page's exercise tab: this lecture's practice questions first, and a builder for more.
  */
-import { Button, Stack } from "@mantine/core";
+import { Stack, UnstyledButton } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PracticeQuestion } from "../../api/types";
@@ -124,13 +124,12 @@ export function LectureExercisePanel({ courseId, lectureId }: LectureExercisePan
       {form.expanded || gen.failed ? (
         builder(true)
       ) : (
-        <Button
-          variant="subtle"
-          className="kh-self-start"
+        <UnstyledButton
+          className="kh-text-action kh-self-start"
           onClick={() => setForm({ ...form, expanded: true })}
         >
           {t("practice.builder.createAnother")}
-        </Button>
+        </UnstyledButton>
       )}
     </Stack>
   );

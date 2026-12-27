@@ -120,3 +120,20 @@ test("the setup counts questions and offers to create them for an empty lecture"
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("the practice hub lists per-lecture counts and starts a lecture round in one click", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/courses/1/practice");
+  await expect(page.getByRole("button", { name: "תרגול שאלות קיימות" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "יצירת תרגול חדש" })).toBeVisible();
+  const bank = page.getByRole("region", { name: "מאגר השאלות לפי הרצאה" });
+  await expect(bank).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  await bank.getByRole("button", { name: "תרגול הרצאה" }).first().click();
+  await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible();
+});

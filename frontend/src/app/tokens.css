@@ -178,6 +178,7 @@
   /* Flashcard practice UI: elevated card surface and option letter badge. */
   --kh-flashcard-max: 720px;
   --kh-letter-badge: 28px;
+  --kh-mode-icon: 32px;
   --kh-border-3: 3px;
   /* Zoom import page: narrowest step card before the two steps stack. */
   --kh-step-min: 280px;

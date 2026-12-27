@@ -5,10 +5,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PracticeQuestion } from "../api/types";
 import { PageTitle } from "../components/PageTitle";
-import { ExerciseBuilder } from "../components/practice/ExerciseBuilder";
 import { ExerciseGeneratingView } from "../components/practice/ExerciseGeneratingView";
 import { OpenRoundOffer } from "../components/practice/OpenRoundOffer";
 import { PracticeEmptyRound } from "../components/practice/PracticeEmptyRound";
+import { PracticeHub } from "../components/practice/PracticeHub";
 import { PracticeSession } from "../components/practice/PracticeSession";
 import { PracticeSetup } from "../components/practice/PracticeSetup";
 import { QueryState } from "../components/QueryState";
@@ -22,7 +22,7 @@ import { EMPTY_BUILDER_FORM } from "../lib/practice";
 import type { RoundProgress } from "../lib/practiceRound";
 
 /**
- * Switch between an unfinished round, the builder, the setup of existing questions, generation and
+ * Switch between an unfinished round, the hub, the setup of existing questions, generation and
  * a session. Finished generation opens a session on exactly the questions it wrote, unless one
  * with questions is already open.
  *
@@ -52,7 +52,8 @@ export function PracticePage() {
       });
     },
   });
-  const hasExisting = (summary.data?.questions ?? 0) > 0;
+  const isGenerating = gen.running && (round === null || rounds.isEmpty);
+  const isLanding = !isGenerating && round === null && !unfinished.checking && !unfinished.open;
 
   /**
    * The open round's session.
@@ -76,9 +77,9 @@ export function PracticePage() {
   );
 
   return (
-    <div className="kh-page kh-page-narrow">
+    <div className={isLanding ? "kh-page" : "kh-page kh-page-narrow"}>
       <PageTitle>{t("nav.sections.practice")}</PageTitle>
-      {gen.running && (round === null || rounds.isEmpty) ? (
+      {isGenerating ? (
         <ExerciseGeneratingView progress={gen.progress} />
       ) : round === null && unfinished.checking ? (
         <QueryState query={unfinished.query}>{() => null}</QueryState>
@@ -105,14 +106,17 @@ export function PracticePage() {
                 generation={gen}
               />
             ) : (
-              <ExerciseBuilder
+              <PracticeHub
                 courseId={course.id}
                 form={form}
                 onFormChange={setForm}
                 lectures={items}
-                hasExisting={hasExisting}
                 summary={summary.data}
+                counts={counts.data}
                 onPracticeExisting={() => rounds.setBrowsing(true)}
+                onPracticeLecture={(lectureId) =>
+                  rounds.startRound({ lectureId, answerType: null, questionIds: null })
+                }
                 onGenerate={gen.generate}
                 starting={gen.starting}
                 failed={gen.failed}

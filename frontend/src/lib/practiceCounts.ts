@@ -5,7 +5,7 @@ import { AnswerTypeValues } from "../api/generated";
 import type { AnswerType, PracticeLectureCount } from "../api/types";
 
 /** The questions of one lecture, or of the whole course. */
-interface QuestionCounts {
+export interface QuestionCounts {
   questions: number;
   byType: Record<AnswerType, number>;
 }
@@ -25,6 +25,23 @@ export function questionCounts(
   let questions = 0;
   for (const row of rows) {
     if (lectureId !== null && row.lecture_id !== lectureId) continue;
+    questions += row.questions;
+    for (const type of AnswerTypeValues) byType[type] += row.answer_types[type] ?? 0;
+  }
+  return { questions, byType };
+}
+
+/**
+ * Counts of course-wide questions that do not belong to a specific lecture (`lecture_id === null`).
+ *
+ * @param rows The course's counts per lecture.
+ * @returns The totals for unattached course questions.
+ */
+export function courseOnlyCounts(rows: PracticeLectureCount[]): QuestionCounts {
+  const byType: Record<AnswerType, number> = { choice: 0, final: 0, rubric: 0 };
+  let questions = 0;
+  for (const row of rows) {
+    if (row.lecture_id !== null) continue;
     questions += row.questions;
     for (const type of AnswerTypeValues) byType[type] += row.answer_types[type] ?? 0;
   }

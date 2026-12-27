@@ -117,6 +117,28 @@ const practice = {
     failed: "יצירת התרגול נכשלה. אפשר לנסות שוב.",
     busy: "כבר מתבצעת יצירת תרגול אחרת בקורס. אפשר ליצור כאן אחרי שהיא תסתיים.",
   },
+  hub: {
+    existingDesc: "תרגלו כרטיסיות מהמאגר עם סינון לפי הרצאה, סוג תשובה ומספר שאלות.",
+    existingMeta_one: "שאלה אחת מוכנה",
+    existingMeta_two: "שתי שאלות מוכנות",
+    existingMeta_other: "{{count}} שאלות מוכנות",
+    existingAction: "לפתיחת תרגול",
+    createDesc: "בחרו הרצאה עם תמלול וכמות שאלות לבניית שאלות חדשות.",
+    createMeta_one: "הרצאה אחת עם תמלול",
+    createMeta_two: "שתי הרצאות עם תמלול",
+    createMeta_other: "{{count}} הרצאות עם תמלול",
+    createAction: "לבניית שאלות",
+    createOpen: "טופס היצירה פתוח",
+    bankHeading: "מאגר השאלות לפי הרצאה",
+    bankGeneral: "שאלות כלליות בקורס",
+    bankPractice: "תרגול הרצאה",
+    bankPracticeGeneral: "תרגול מהמאגר",
+    bankCreate: "יצירת שאלות",
+    bankNoQuestionsTranscript: "עוד אין שאלות · יש תמלול זמין",
+    bankNoQuestionsNoTranscript: "עוד אין שאלות · בלי תמלול",
+    bankTypeCount: "{{count}} {{type}}",
+    backToHub: "חזרה לתרגול",
+  },
 } as const;
 
 export default practice;

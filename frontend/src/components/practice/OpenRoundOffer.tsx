@@ -1,7 +1,7 @@
 /**
  * Offer to continue the practice round the student left unfinished.
  */
-import { Button, Group, Stack, Text, Title } from "@mantine/core";
+import { Button, Stack, Text, Title, UnstyledButton } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import type { OpenRound } from "../../lib/practiceRound";
 
@@ -13,7 +13,7 @@ interface OpenRoundOfferProps {
 }
 
 /**
- * Say where the round stopped, and lead with continuing it.
+ * Say where the round stopped, and lead with continuing it inside a Night Studio panel.
  *
  * @param props The open round and the two choices.
  * @returns The offer.
@@ -21,7 +21,7 @@ interface OpenRoundOfferProps {
 export function OpenRoundOffer({ round, onContinue, onDiscard }: OpenRoundOfferProps) {
   const { t } = useTranslation();
   return (
-    <Stack className="kh-practice-end" align="flex-start" gap="lg">
+    <Stack className="kh-practice-panel kh-practice-panel-accent" align="flex-start" gap="lg">
       <Stack gap="xs">
         <Title order={2} size="h3">
           {t("practice.open.title")}
@@ -33,12 +33,12 @@ export function OpenRoundOffer({ round, onContinue, onDiscard }: OpenRoundOfferP
           })}
         </Text>
       </Stack>
-      <Group gap="sm" className="kh-practice-end-actions">
+      <div className="kh-practice-panel-foot">
         <Button onClick={() => onContinue(round)}>{t("practice.open.continue")}</Button>
-        <Button variant="default" onClick={onDiscard}>
+        <UnstyledButton className="kh-text-action" onClick={onDiscard}>
           {t("practice.open.discard")}
-        </Button>
-      </Group>
+        </UnstyledButton>
+      </div>
     </Stack>
   );
 }
