@@ -1,6 +1,8 @@
 /**
  * Phone header bar and start-side navigation Drawer for both course pages and the home page.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -11,6 +13,44 @@ import { serveFrame } from "./msw/frame";
 import { renderRoute } from "./render";
 
 const OTHER: Course = { ...COURSE, id: 2, name: "אלגוריתמים 1", code: "ALG1" };
+
+const APP_DIR = join(process.cwd(), "src/app");
+const PHONE_QUERY = "@media (max-width: 52.5em) {";
+
+/**
+ * Read the declarations of a stylesheet's first rule for a selector.
+ *
+ * @param file Stylesheet name in `src/app`.
+ * @param selector Selector exactly as written.
+ * @param after Text the rule comes after, such as a media query.
+ * @returns The rule body, or an empty string when the rule is missing.
+ */
+function ruleBody(file: string, selector: string, after = ""): string {
+  const css = readFileSync(join(APP_DIR, file), "utf8");
+  const start = css.indexOf(`${selector} {`, Math.max(0, css.indexOf(after)));
+  return start < 0 ? "" : css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
+}
+
+describe("Phone shell containment", () => {
+  it("clips sideways overflow without a scroll container that would break the sticky bar", () => {
+    expect(ruleBody("frame.css", "html,\nbody")).toContain("overflow-x: clip;");
+    expect(ruleBody("frame.css", ".kh-frame", PHONE_QUERY)).toContain("overflow-x: clip;");
+  });
+
+  it("stacks the bar and the page in one full-width column", () => {
+    const frame = ruleBody("frame.css", ".kh-frame", PHONE_QUERY);
+    expect(frame).toContain("flex-direction: column;");
+    expect(frame).toContain("flex-wrap: nowrap;");
+    for (const body of [
+      frame,
+      ruleBody("frame.css", ".kh-content", PHONE_QUERY),
+      ruleBody("theme-shell.css", ".kh-phone-bar", PHONE_QUERY),
+    ]) {
+      expect(body).toMatch(/(^|\s)inline-size: 100%;/);
+      expect(body).toContain("max-inline-size: 100%;");
+    }
+  });
+});
 
 describe("Phone header and navigation drawer", () => {
   it("shows the course name in the sticky bar and opens all course navigation in a drawer", async () => {

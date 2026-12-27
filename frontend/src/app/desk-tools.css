@@ -1,4 +1,11 @@
-/* Course Desk rectangular quick-action tiles and header exam + syllabus cluster. Logical CSS only. */
+/* Course Desk rectangular quick-action tiles and header exam + syllabus cluster, with the Desk's phone layout. Logical CSS only. */
+
+/* Long course names wrap here instead of pushing the exam cluster or the page wider. */
+.kh-desk-head-primary {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
 
 .kh-desk-head-meta {
   display: flex;
@@ -14,7 +21,7 @@
 
 .kh-tools {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(var(--kh-tool-min), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kh-tool-min)), 1fr));
   gap: var(--kh-space-12);
   margin: 0;
   padding: 0;
@@ -77,9 +84,34 @@
   color: var(--kh-muted);
 }
 
-@media (max-width: 37.5em) {
+/* Beside the exam cluster a long name would break word by word on tablets as well as phones. */
+@media (max-width: 52.5em) {
+  .kh-desk-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--kh-space-12);
+  }
+
+  .kh-desk-head-primary {
+    flex: 0 0 auto;
+  }
+
   .kh-desk-head-meta {
     justify-content: flex-start;
+    inline-size: 100%;
+  }
+}
+
+@media (max-width: 37.5em) {
+  .kh-next {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--kh-space-16);
+  }
+
+  .kh-deadline-meta {
+    flex-wrap: wrap;
+    white-space: normal;
   }
 }
 

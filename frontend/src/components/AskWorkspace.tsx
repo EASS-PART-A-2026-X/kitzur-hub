@@ -115,7 +115,8 @@ export function AskWorkspace({
       {lectures?.length === 0 && <AskNoLectures courseId={courseId} />}
       <form ref={form} onSubmit={submit} className="kh-ask-form kh-ask-composer">
         <Textarea
-          variant="unstyled"
+          variant="default"
+          className="kh-ask-field"
           label={t("ask.question")}
           placeholder={t("ask.placeholder")}
           value={question}

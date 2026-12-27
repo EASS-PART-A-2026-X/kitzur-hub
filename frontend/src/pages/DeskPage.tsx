@@ -85,7 +85,7 @@ export function DeskPage() {
     <div className="kh-desk">
       <div className="kh-desk-main">
         <header className="kh-desk-head" data-course-tone={courseTone(course.id)}>
-          <div>
+          <div className="kh-desk-head-primary">
             {/* User values sit in their own direction runs, so "CS-101" never reorders the line. */}
             <p className="kh-muted kh-small kh-facts">
               <span>

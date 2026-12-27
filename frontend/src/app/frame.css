@@ -1,4 +1,13 @@
 /* App frame and course side column (Night Studio). Logical properties only: the UI is RTL. */
+
+/* "clip", not "hidden": hidden makes a scroll container and breaks the sticky phone bar. */
+html,
+body {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  overflow-x: clip;
+}
+
 .kh-frame {
   min-block-size: 100dvh;
   display: flex;
@@ -194,9 +203,13 @@
    column hides and the sticky 56px phone bar + Drawer (theme-shell.css) takes over. */
 @media (max-width: 52.5em) {
   .kh-frame {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    inline-size: 100%;
+    max-inline-size: 100%;
     padding: 0;
     gap: 0;
-    align-content: flex-start;
+    overflow-x: clip;
   }
 
   .kh-side:not(.kh-side-in-drawer) {
@@ -204,9 +217,17 @@
   }
 
   .kh-content {
-    flex-basis: 100%;
+    flex: 1 0 auto;
+    inline-size: 100%;
+    max-inline-size: 100%;
     min-block-size: calc(100dvh - var(--kh-phone-bar-height));
     border-radius: 0;
+  }
+
+  .kh-route-enter {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
   }
 }
 

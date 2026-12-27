@@ -99,6 +99,14 @@ describe("Ask page", () => {
     expect(FakeEventSource.instances).toHaveLength(0);
   });
 
+  it("shows the question as a bordered field, like every other input", async () => {
+    serveAsk([]);
+    renderRoute("/courses/1/ask");
+    const field = await screen.findByRole("textbox", { name: "השאלה שלכם" });
+    expect(field.closest(".mantine-Input-wrapper")).toHaveAttribute("data-variant", "default");
+    expect(field.closest(".kh-ask-field")).toBeInTheDocument();
+  });
+
   it("asks, follows measured progress over SSE and renders cited answers", async () => {
     const jobs: AskJob[] = [];
     let sent: unknown = null;
