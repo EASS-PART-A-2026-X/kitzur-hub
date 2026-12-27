@@ -68,6 +68,17 @@ suggested next step, six tools, the upcoming dates and the syllabus one click aw
 </tr>
 </table>
 
+### Import a lecture from Zoom
+
+Drag one button to the bookmarks bar, once. From then on, a click on it in a Zoom recording that has a
+transcript sends that transcript to KitzurHub, with nothing to download. Pick a course, and the lecture
+is ready to read, ask about and summarize. The transcript travels inside the browser, using your own
+Zoom sign-in.
+
+<p align="center">
+<img src="docs/media/zoom-import.gif" alt="Dragging the KitzurHub button to the bookmarks bar, clicking it on a Zoom recording, choosing a course, and opening the imported lecture" width="860">
+</p>
+
 ### Ask the lecture
 
 Ask in Hebrew and get an answer built only from the transcripts. Every quote is checked against
@@ -151,8 +162,8 @@ that include formulas, tables and graphs. Practice cards are written when you as
 </tr>
 </table>
 
-**Also included:** a lecture added from a YouTube link (its captions become the transcript), Zoom
-import, and a live `/status` page.
+**Also included:** a lecture added from a YouTube link (its captions become the transcript), and a
+live `/status` page.
 
 ## Quick start
 
