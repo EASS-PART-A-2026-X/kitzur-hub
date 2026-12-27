@@ -11,10 +11,11 @@ from sqlmodel import col, select
 
 from app import messages
 from app.deps import ItemId, SessionDep, get_or_404
-from app.mock_exams.grading import apply_results, grade_question
+from app.grading_errors import GradingProblem
+from app.mock_exams.grading import answer_problems, apply_results, grade_question
 from app.models.attempt import PartAnswer, with_ticks
 from app.models.common import saved_id
-from app.models.mock_exam import ExamAttemptStatus, MockExam, MockExamAttempt
+from app.models.mock_exam import ExamAttemptStatus, MockExam, MockExamAttempt, MockExamQuestion
 from app.models.mock_exam_schemas import (
     MockExamAttemptDetail,
     MockExamAttemptSummary,
@@ -46,6 +47,33 @@ def _unknown_question(exam_id: int, question_id: int) -> HTTPException:
         http_status.HTTP_422_UNPROCESSABLE_CONTENT,
         messages.MOCK_EXAM_UNKNOWN_QUESTION.format(exam_id=exam_id, question_id=question_id),
     )
+
+
+def _open_attempt(session: SessionDep, attempt_id: int) -> MockExamAttempt:
+    """Load an attempt that still takes answers.
+
+    Raises:
+        HTTPException: 404 unknown attempt, 409 already submitted.
+    """
+    attempt = get_or_404(session, MockExamAttempt, attempt_id)
+    if attempt.status == ExamAttemptStatus.SUBMITTED:
+        raise HTTPException(http_status.HTTP_409_CONFLICT, messages.MOCK_EXAM_ATTEMPT_SUBMITTED)
+    return attempt
+
+
+def _questions_answered(
+    ordered: list[MockExamQuestion], exam_id: int, body: MockExamSubmitBody
+) -> dict[int, MockExamQuestion]:
+    """Return an exam's questions by id, once every answered one is known to be among them.
+
+    Raises:
+        HTTPException: 422 an answer to a question the exam does not have.
+    """
+    questions = {saved_id(q.id, "mock exam question"): q for q in ordered}
+    unknown = [question_id for question_id in body.answers if question_id not in questions]
+    if unknown:
+        raise _unknown_question(exam_id, unknown[0])
+    return questions
 
 
 @router.post(
@@ -108,6 +136,32 @@ def read_attempt(attempt_id: ItemId, session: SessionDep) -> MockExamAttemptDeta
 
 
 @router.post(
+    "/mock-exam-attempts/{attempt_id}/check",
+    response_model=list[GradingProblem],
+    responses={http_status.HTTP_404_NOT_FOUND: {}, http_status.HTTP_409_CONFLICT: {}},
+)
+def check_answers(
+    attempt_id: ItemId, body: MockExamSubmitBody, session: SessionDep
+) -> list[GradingProblem]:
+    """List every answer the grader could not read, without grading or saving anything.
+
+    The runner calls it when the student leaves an answer field, so a typo shows during the
+    exam. Whether a readable answer is right is never said here.
+
+    Raises:
+        HTTPException: 404 unknown attempt, 409 already submitted, 422 unknown question.
+    """
+    attempt = _open_attempt(session, attempt_id)
+    ordered = exam_questions(session, attempt.mock_exam_id)
+    questions = _questions_answered(ordered, attempt.mock_exam_id, body)
+    return [
+        problem
+        for question_id, question in questions.items()
+        for problem in answer_problems(question, [*body.answers.get(question_id, [])])
+    ]
+
+
+@router.post(
     "/mock-exam-attempts/{attempt_id}/submit",
     response_model=MockExamAttemptDetail,
     responses={
@@ -128,15 +182,10 @@ def submit_attempt(
         GradingError: 422 when an answer names an unknown part or does not fit its part.
     """
     begin_write(session.connection())
-    attempt = get_or_404(session, MockExamAttempt, attempt_id)
-    if attempt.status == ExamAttemptStatus.SUBMITTED:
-        raise HTTPException(http_status.HTTP_409_CONFLICT, messages.MOCK_EXAM_ATTEMPT_SUBMITTED)
+    attempt = _open_attempt(session, attempt_id)
     exam = get_or_404(session, MockExam, attempt.mock_exam_id)
     ordered = exam_questions(session, attempt.mock_exam_id)
-    questions = {saved_id(q.id, "mock exam question"): q for q in ordered}
-    unknown = [question_id for question_id in body.answers if question_id not in questions]
-    if unknown:
-        raise _unknown_question(attempt.mock_exam_id, unknown[0])
+    questions = _questions_answered(ordered, attempt.mock_exam_id, body)
     answers: dict[int, list[PartAnswer]] = {
         question_id: [*body.answers.get(question_id, [])] for question_id in questions
     }

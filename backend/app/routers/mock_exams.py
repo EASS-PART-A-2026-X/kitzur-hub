@@ -11,7 +11,6 @@ from app.deps import ItemId, SessionDep, get_or_404
 from app.job_payloads import GenerateMockExamInput, JobPublic, job_public
 from app.job_submit import JOB_RESPONSES, SubmitJob
 from app.mock_exams.practice import practice_copy, saved_copy
-from app.mock_exams.visibility import shared_stimuli
 from app.models.common import saved_id
 from app.models.course import Course
 from app.models.job import JobKind
@@ -212,8 +211,7 @@ def save_part_to_practice(
             messages.MOCK_EXAM_UNKNOWN_PART.format(question_id=question_id, part_id=part_id),
         )
     by_id = {saved_id(q.id, "mock exam question"): q for q in exam_questions(session, exam_id)}
-    shared = shared_stimuli(question, by_id)
-    copied = practice_copy(session, exam.course_id, question, shared, part)
+    copied = practice_copy(session, exam.course_id, question, by_id, part)
     existing = saved_copy(session, exam.course_id, copied)
     if existing is not None:
         saved = to_public(existing, len(existing.attempts), [])

@@ -10,6 +10,7 @@ from kitzur_contracts.speakers import SPEAKER_LABELS
 
 from app.importers import TranscriptError, UnsupportedFormatError, import_transcript
 from app.importers.common import RawSegment
+from app.importers.filename import describe_filename
 from app.importers.normalize import merge, speaker_roles, split_text
 from app.importers.parsing import hms_to_sec, parse_loose_date
 from app.models.lecture import SourceFormat
@@ -165,3 +166,24 @@ def test_hash_is_unchanged_by_english_roles() -> None:
     transcript = import_transcript("a.md", load("kitzur.transcript.md"))[1]
     legacy = "\n".join(f"{SPEAKER_LABELS[s.speaker]}|{s.text}" for s in transcript.segments)
     assert transcript.sha256 == hashlib.sha256(legacy.encode("utf-8")).hexdigest()
+
+
+@pytest.mark.parametrize(
+    ("stem", "expected"),
+    [
+        ("GMT20261101-080000_Recording.transcript", ("הרצאה 1.11.2026", date(2026, 11, 1))),
+        ("GMT20261101-080000_Recording_1920x1080", ("הרצאה 1.11.2026", date(2026, 11, 1))),
+        # Zoom writes UTC: late in the evening it is already the next day in Israel.
+        ("GMT20261101-230000_Recording", ("הרצאה 2.11.2026", date(2026, 11, 2))),
+        ("GMT20261101-080000 גרפים", ("GMT20261101-080000 גרפים", date(2026, 11, 1))),
+        ("GMT20269999-080000_Recording", ("GMT20269999-080000_Recording", None)),
+        ("algebra 2026-11-01", ("algebra 2026-11-01", date(2026, 11, 1))),
+        ("algebra_01.11.2026.transcript", ("algebra_01.11.2026", date(2026, 11, 1))),
+        ("algebra 31.02.2026", ("algebra 31.02.2026", None)),
+        ("שיעור 3", ("שיעור 3", None)),
+        (".transcript", ("שיעור ללא שם", None)),
+    ],
+)
+def test_describe_filename(stem: str, expected: tuple[str, date | None]) -> None:
+    """A file name gives the date it holds, and Zoom's automatic name gives way to that date."""
+    assert describe_filename(stem) == expected

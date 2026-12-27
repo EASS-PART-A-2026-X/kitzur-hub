@@ -3,13 +3,11 @@
 from datetime import UTC, datetime
 from pathlib import PurePath
 
-from kitzur_contracts.limits import LECTURE_TITLE_MAX
-
 from app import messages
 from app.importers import kitzur_md, txt, vtt, zoom_json
 from app.importers.common import NormalizedTranscript, TranscriptError, UnsupportedFormatError
+from app.importers.filename import describe_filename
 from app.importers.normalize import normalize
-from app.importers.parsing import clean
 from app.models.lecture import Lecture, SourceFormat
 
 PARSERS = {
@@ -18,9 +16,6 @@ PARSERS = {
     ".vtt": (SourceFormat.VTT, vtt.parse),
     ".txt": (SourceFormat.TEXT, txt.parse),
 }
-# Kitzur and Zoom put this before the extension ("name.transcript.md"); it is not part of a title.
-TRANSCRIPT_SUFFIX = ".transcript"
-UNTITLED = "שיעור ללא שם"
 
 __all__ = [
     "TranscriptError",
@@ -35,7 +30,7 @@ def import_transcript(filename: str, data: bytes) -> tuple[SourceFormat, Normali
     """Detect the format from the file extension, then parse and normalize.
 
     Args:
-        filename: Uploaded file name, used for the extension and as a fallback title.
+        filename: Uploaded file name, used for the extension and as a fallback title and date.
         data: Raw file bytes.
 
     Returns:
@@ -56,10 +51,9 @@ def import_transcript(filename: str, data: bytes) -> tuple[SourceFormat, Normali
 
     source_format, parse = entry
     result = normalize(parse(text))
-    if result.title is None:
-        result.title = (
-            clean(path.stem.removesuffix(TRANSCRIPT_SUFFIX))[:LECTURE_TITLE_MAX] or UNTITLED
-        )
+    title, held_on = describe_filename(path.stem)
+    result.title = result.title or title
+    result.held_on = result.held_on or held_on
 
     return source_format, result
 

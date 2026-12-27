@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from kitzur_contracts.questions import POINTS_TOLERANCE, AnswerType
 
 from app.grading import ROUND_DIGITS, grade
-from app.grading_errors import GradingError
+from app.grading_errors import GradingError, GradingProblem
 from app.models.attempt import PartAnswer
 from app.models.common import saved_id
 from app.models.mock_exam import (
@@ -54,6 +54,28 @@ def grade_question(question: MockExamQuestion, answers: list[PartAnswer]) -> Que
         max_points=graded.max_points,
         part_results=graded.part_results,
     )
+
+
+def answer_problems(question: MockExamQuestion, answers: list[PartAnswer]) -> list[GradingProblem]:
+    """Say which answers the grader could not read, all of them at once.
+
+    Developer note: grading stops at the first bad answer. Each answer is graded alone here, so
+    the check and the submit can never disagree about what is readable.
+
+    Args:
+        question: Stored question, with keys.
+        answers: The student's answers to it.
+
+    Returns:
+        One problem per unreadable answer, empty when the question can be graded.
+    """
+    problems: list[GradingProblem] = []
+    for answer in answers:
+        try:
+            grade_question(question, [answer])
+        except GradingError as error:
+            problems.append(error.problem)
+    return problems
 
 
 def topic_scores(results: list[QuestionGradeResult]) -> list[TopicScore]:

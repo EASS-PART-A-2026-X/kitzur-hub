@@ -23,7 +23,7 @@ from app.deps import (
 from app.job_payloads import GeneralAnswerInput, JobPublic, job_public
 from app.job_submit import JOB_RESPONSES, SubmitJob
 from app.models.job import GeneralAnswerCreate, Job, JobEvent, JobEventPublic, JobKind, JobStatus
-from app.queue.enqueue import JobRequest
+from app.queue.enqueue import LECTURE_KEY, JobRequest
 from app.queue.settings import FINISHED
 from app.settings import SQLITE_INT_MAX
 from app.state import EngineDep
@@ -53,16 +53,18 @@ def list_jobs(
     course_id: ItemIdQuery = None,
     status: JobStatus | None = None,
     kind: JobKind | None = None,
+    lecture_id: ItemIdQuery = None,
     limit: Limit = PAGE_SIZE_DEFAULT,
     offset: Offset = 0,
 ) -> list[JobPublic]:
-    """List jobs newest first, optionally filtered by course, status and kind.
+    """List jobs newest first, optionally filtered by course, status, kind and lecture.
 
     Args:
         session: Open session.
         course_id: Optional owning course filter.
         status: Optional lifecycle status filter.
         kind: Optional job kind filter.
+        lecture_id: Optional filter for jobs whose input names this lecture.
         limit: Maximum number of jobs returned.
         offset: Pagination offset.
 
@@ -76,6 +78,8 @@ def list_jobs(
         query = query.where(Job.status == status)
     if kind is not None:
         query = query.where(Job.kind == kind)
+    if lecture_id is not None:
+        query = query.where(col(Job.input)[LECTURE_KEY].as_integer() == lecture_id)
     rows = session.exec(query.order_by(col(Job.id).desc()).offset(offset).limit(limit))
     return [job_public(job) for job in rows]
 

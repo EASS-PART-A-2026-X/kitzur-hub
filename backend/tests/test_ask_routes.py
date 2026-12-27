@@ -1,9 +1,14 @@
 """Ask route checks: one active question per course, validation, queue limit and filters."""
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.job_payloads import AskLectureInput
 from app.main import create_app
+from app.models.job import JobKind
+from app.queue.enqueue import JobRequest, enqueue
 from app.queue.settings import QueueSettings
+from tests.app_helpers import add_lecture, engine_of
 from tests.ask_helpers import QUESTION, FakeAI
 from tests.conftest import COURSE
 from tests.fake_ai import use_ai
@@ -56,3 +61,32 @@ def test_jobs_filter_by_kind(client: TestClient, course_id: int) -> None:
 
     assert [job["id"] for job in listed] == [asked]
     assert len(client.get("/jobs").json()) == 2
+
+
+def test_jobs_filter_by_lecture(client: TestClient, course_id: int) -> None:
+    """A lecture's Ask tab pages through its own questions, however many others are newer."""
+    assert isinstance(client.app, FastAPI)
+    engine = engine_of(client)
+    lecture_id = add_lecture(engine, course_id, ["Docker"], index=False)
+    settings = client.app.state.services.queue_settings
+    scopes = [lecture_id, lecture_id, None, None]
+    jobs = [
+        enqueue(
+            engine,
+            JobRequest(
+                JobKind.ASK_LECTURE,
+                AskLectureInput(question=QUESTION, lecture_id=scope),
+                course_id=course_id,
+            ),
+            settings,
+            client.app.state.services.clock,
+        ).id
+        for scope in scopes
+    ]
+    params = {"kind": "ask_lecture", "lecture_id": lecture_id, "limit": 1}
+
+    newest = client.get("/jobs", params=params).json()
+    older = client.get("/jobs", params={**params, "offset": 1}).json()
+
+    assert [job["id"] for job in newest + older] == [jobs[1], jobs[0]]
+    assert client.get("/jobs", params={"lecture_id": 0}).status_code == 422

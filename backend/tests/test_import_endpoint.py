@@ -55,3 +55,11 @@ def test_error_codes(client: TestClient, course_id: int) -> None:
 def test_missing_file_field_is_422(client: TestClient, course_id: int) -> None:
     """The multipart body must contain a ``file`` field."""
     assert client.post(f"/courses/{course_id}/lectures/import").status_code == 422
+
+
+def test_zoom_file_name_becomes_a_date(client: TestClient, course_id: int) -> None:
+    """A Zoom caption file is listed under its recording date, not under Zoom's file name."""
+    cue = b"WEBVTT\n\n00:00:01.000 --> 00:00:05.000\nhello\n"
+    name = "GMT20261101-080000_Recording.transcript.vtt"
+    body = upload(client, course_id, name, cue).json()
+    assert (body["title"], body["held_on"]) == ("הרצאה 1.11.2026", "2026-11-01")

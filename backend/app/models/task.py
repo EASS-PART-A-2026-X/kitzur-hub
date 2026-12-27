@@ -62,6 +62,15 @@ class TaskCreate(TaskBase):
     model_config = STRICT
 
 
+class LectureTaskRestore(TaskBase):
+    """POST /lectures/{id}/tasks body: a removed lecture task the student wants back."""
+
+    model_config = STRICT
+
+    segment_index: int | None = Field(default=None, ge=0)
+    quote: str | None = Field(default=None, max_length=GROUNDING_QUOTE_MAX)
+
+
 class TaskUpdate(UpdateSchema):
     """PATCH /tasks/{id} body."""
 

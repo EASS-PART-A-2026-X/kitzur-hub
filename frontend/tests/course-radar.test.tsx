@@ -9,7 +9,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { RADAR_SIGNAL_KIND } from "../src/api/generated";
+import { RADAR_SIGNAL_KIND, SPEAKER_ROLE } from "../src/api/generated";
 import type { CourseRadar, CourseRadarHit } from "../src/api/types";
 import { hitsOfTopic } from "../src/lib/radar";
 import { TEMPLATE } from "./examFixtures";
@@ -29,6 +29,7 @@ const HIT: CourseRadarHit = {
   signal_kind: RADAR_SIGNAL_KIND.EXPLICIT_EXAM,
   reason: "המרצה אומר במפורש שזה במבחן.",
   quote: "ובמבחן זו נקודה שבודקים",
+  speaker: SPEAKER_ROLE.LECTURER,
 };
 
 /** Two topics: the busiest one twice (once in other spacing), the other once. */

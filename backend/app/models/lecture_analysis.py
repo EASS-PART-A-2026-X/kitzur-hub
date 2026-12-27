@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from kitzur_contracts.enums import RadarSignalKind
+from kitzur_contracts.enums import RadarSignalKind, SpeakerRole
 from kitzur_contracts.lecture_analysis import RadarTopicHint
 from kitzur_contracts.lecture_summary import (
     ClassQuestion,
@@ -112,9 +112,10 @@ class LectureAnalysisPublic(SQLModel):
 
 
 class CourseRadarHitPublic(RadarHitPublic):
-    """A radar hit in the course-wide rollup, named by its lecture."""
+    """A radar hit in the course-wide rollup, with its lecture's name and who said the quote."""
 
     lecture_title: str
+    speaker: SpeakerRole
 
 
 class CourseRadarPublic(SQLModel):

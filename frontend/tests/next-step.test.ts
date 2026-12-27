@@ -36,6 +36,7 @@ function radarWith(lectureIds: number[]): CourseRadar {
       topic: "נושא",
       reason: "המרצה הדגיש",
       signal_kind: "explicit_exam",
+      speaker: "lecturer",
     })),
     topic_weights: [],
   };

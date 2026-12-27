@@ -323,6 +323,18 @@ def test_summary(client: TestClient, course_id: int) -> None:
     }
 
 
+def test_summary_of_one_lecture(client: TestClient, course_id: int) -> None:
+    """A lecture's totals leave out the course's other questions, and need a lecture of it."""
+    lecture_id = insert_lecture(client, course_id)
+    linked = create(client, course_id, {**ONE_CHOICE, "lecture_id": lecture_id})["id"]
+    attempt(client, create(client, course_id, ONE_RUBRIC)["id"], choice("a", 1))
+    attempt(client, linked, choice("a", 2))
+    url = f"/courses/{course_id}/practice/summary"
+    summary = client.get(url, params={"lecture_id": lecture_id}).json()
+    assert (summary["questions"], summary["attempts"]) == (1, 1)
+    assert client.get(url, params={"lecture_id": 999}).status_code == 404
+
+
 def test_deletes_cascade(client: TestClient, course_id: int) -> None:
     """Deleting a lecture removes its questions; deleting a question removes its attempts."""
     lecture_id = insert_lecture(client, course_id)
@@ -333,6 +345,22 @@ def test_deletes_cascade(client: TestClient, course_id: int) -> None:
     assert client.get(f"/questions/{linked}").status_code == 404
     assert client.delete(f"/questions/{loose}").status_code == 204
     assert client.get(f"/courses/{course_id}/practice/summary").json()["attempts"] == 0
+
+
+def test_counts_per_lecture_and_answer_type(client: TestClient, course_id: int) -> None:
+    """Counts match what each filter finds; a question of two types counts under both."""
+    url = f"/courses/{course_id}/practice/counts"
+    assert client.get(url).json() == []
+    assert client.get("/courses/999/practice/counts").status_code == 404
+    lecture_id = insert_lecture(client, course_id)
+    create(client, course_id, {**ONE_CHOICE, "lecture_id": lecture_id})
+    create(client, course_id, {**ONE_CHOICE, "lecture_id": lecture_id})
+    create(client, course_id, MULTI)
+    rows = {row["lecture_id"]: row for row in client.get(url).json()}
+    assert rows[lecture_id]["questions"] == 2
+    assert rows[lecture_id]["answer_types"] == {"choice": 2, "final": 0, "rubric": 0}
+    assert rows[None]["questions"] == 1
+    assert rows[None]["answer_types"] == {"choice": 1, "final": 1, "rubric": 1}
 
 
 def test_practice_of_another_courses_lecture_is_404(client: TestClient, course_id: int) -> None:

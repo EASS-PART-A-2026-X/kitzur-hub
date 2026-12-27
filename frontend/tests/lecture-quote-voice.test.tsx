@@ -5,7 +5,7 @@
 import { screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
-import { RADAR_SIGNAL_KIND } from "../src/api/generated";
+import { RADAR_SIGNAL_KIND, SPEAKER_ROLE } from "../src/api/generated";
 import { RadarHitRow } from "../src/components/exams/RadarHitRow";
 import { PartRewatch } from "../src/components/practice/PartRewatch";
 import { renderWithProviders } from "./render";
@@ -20,6 +20,7 @@ const HIT = {
   topic: "מקרי בסיס",
   reason: "נאמר במפורש",
   signal_kind: RADAR_SIGNAL_KIND.STUDENT_QA,
+  speaker: SPEAKER_ROLE.UNKNOWN,
 };
 
 describe("A quote with no named speaker", () => {

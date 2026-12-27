@@ -164,3 +164,29 @@ def test_list_reports_analyzed_flag_in_batch(client: TestClient, course_id: int)
     assert client.get(f"/lectures/{summary_id}").json()["analyzed"] is True
     assert client.get(f"/lectures/{cards_id}").json()["analyzed"] is False
     assert client.patch(f"/lectures/{radar_id}", json={"title": "עודכן"}).json()["analyzed"] is True
+
+
+def test_undo_puts_a_removed_lecture_task_back(client: TestClient, course_id: int) -> None:
+    """A restored task is the lecture's own again, with every field it had."""
+    lecture_id = insert_lecture(client, course_id)
+    url = f"/lectures/{lecture_id}/tasks"
+    kept = {
+        "title": "תרגיל 1",
+        "kind": "hw",
+        "due_at": "2026-12-01T23:59:00",
+        "weight_pct": 10,
+        "status": "doing",
+        "segment_index": 1,
+        "quote": "שאלה",
+    }
+    task = client.post(url, json=kept).json()
+    assert client.delete(f"/tasks/{task['id']}").status_code == 204
+    restored = client.post(url, json=kept)
+    assert restored.status_code == 201
+    assert {key: restored.json()[key] for key in kept} == kept
+    assert restored.json()["origin"] == "lecture"
+    assert restored.json()["start_sec"] == 31
+    [listed] = client.get(f"/lectures/{lecture_id}/analysis").json()["tasks"]
+    assert listed == restored.json()
+    assert client.post(url, json={**kept, "segment_index": 2}).status_code == 422
+    assert client.post("/lectures/999/tasks", json=kept).status_code == 404

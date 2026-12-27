@@ -264,7 +264,8 @@ def test_save_part_copies_it_with_shared_stimulus_and_grounding(
 
     assert response.status_code == 201, response.text
     body = response.json()
-    assert (body["prompt"], body["topic"], body["course_id"]) == ("Same bag", "Knapsack", course_id)
+    assert body["prompt"] == "Pack the bag\n\nSame bag"
+    assert (body["topic"], body["course_id"]) == ("Knapsack", course_id)
     assert [s["id"] for s in body["stimuli"]] == ["s1"]
     [part] = body["parts"]
     assert [sub["id"] for sub in part["sub_parts"]] == ["d1", "d2"]

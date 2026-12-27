@@ -983,6 +983,54 @@
         }
       }
     },
+    "/lectures/{lecture_id}/tasks": {
+      "post": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Restore Lecture Task",
+        "description": "Put back a task found in a lecture after the student removed it and pressed undo.\n\nRaises:\n    HTTPException: 404 unknown lecture, 422 a segment the transcript does not have.",
+        "operationId": "restore_lecture_task_lectures__lecture_id__tasks_post",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Lecture Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LectureTaskRestore"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
     "/tasks/{task_id}": {
       "get": {
         "tags": [
@@ -2026,8 +2074,71 @@
           "questions"
         ],
         "summary": "Practice Summary",
-        "description": "Totals over every attempt in a course.",
+        "description": "Totals over every attempt in a course, or only on one lecture's questions.",
         "operationId": "practice_summary_courses__course_id__practice_summary_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "lecture_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 9223372036854775807,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lecture Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courses/{course_id}/practice/counts": {
+      "get": {
+        "tags": [
+          "questions"
+        ],
+        "summary": "Practice Counts",
+        "description": "Count a course's questions per lecture and answer type; lectures without any are absent.",
+        "operationId": "practice_counts_courses__course_id__practice_counts_get",
         "parameters": [
           {
             "name": "course_id",
@@ -2047,7 +2158,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PracticeSummary"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PracticeLectureCount"
+                  },
+                  "title": "Response Practice Counts Courses  Course Id  Practice Counts Get"
                 }
               }
             }
@@ -2712,6 +2827,71 @@
         }
       }
     },
+    "/mock-exam-attempts/{attempt_id}/check": {
+      "post": {
+        "tags": [
+          "mock exams"
+        ],
+        "summary": "Check Answers",
+        "description": "List every answer the grader could not read, without grading or saving anything.\n\nThe runner calls it when the student leaves an answer field, so a typo shows during the\nexam. Whether a readable answer is right is never said here.\n\nRaises:\n    HTTPException: 404 unknown attempt, 409 already submitted, 422 unknown question.",
+        "operationId": "check_answers_mock_exam_attempts__attempt_id__check_post",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Attempt Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MockExamSubmitBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GradingProblem"
+                  },
+                  "title": "Response Check Answers Mock Exam Attempts  Attempt Id  Check Post"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/mock-exam-attempts/{attempt_id}/submit": {
       "post": {
         "tags": [
@@ -2840,7 +3020,7 @@
           "jobs"
         ],
         "summary": "List Jobs",
-        "description": "List jobs newest first, optionally filtered by course, status and kind.\n\nArgs:\n    session: Open session.\n    course_id: Optional owning course filter.\n    status: Optional lifecycle status filter.\n    kind: Optional job kind filter.\n    limit: Maximum number of jobs returned.\n    offset: Pagination offset.\n\nReturns:\n    Matching jobs ordered newest first.",
+        "description": "List jobs newest first, optionally filtered by course, status, kind and lecture.\n\nArgs:\n    session: Open session.\n    course_id: Optional owning course filter.\n    status: Optional lifecycle status filter.\n    kind: Optional job kind filter.\n    lecture_id: Optional filter for jobs whose input names this lecture.\n    limit: Maximum number of jobs returned.\n    offset: Pagination offset.\n\nReturns:\n    Matching jobs ordered newest first.",
         "operationId": "list_jobs_jobs_get",
         "parameters": [
           {
@@ -2891,6 +3071,24 @@
                 }
               ],
               "title": "Kind"
+            }
+          },
+          {
+            "name": "lecture_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 9223372036854775807,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lecture Id"
             }
           },
           {
@@ -4604,6 +4802,9 @@
           "lecture_title": {
             "type": "string",
             "title": "Lecture Title"
+          },
+          "speaker": {
+            "$ref": "#/components/schemas/SpeakerRole"
           }
         },
         "type": "object",
@@ -4617,10 +4818,11 @@
           "signal_kind",
           "id",
           "timestamp",
-          "lecture_title"
+          "lecture_title",
+          "speaker"
         ],
         "title": "CourseRadarHitPublic",
-        "description": "A radar hit in the course-wide rollup, named by its lecture."
+        "description": "A radar hit in the course-wide rollup, with its lecture's name and who said the quote."
       },
       "CourseRadarPublic": {
         "properties": {
@@ -6495,6 +6697,80 @@
         "title": "LectureSummaryPublic",
         "description": "A lecture summary as returned by the API."
       },
+      "LectureTaskRestore": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TaskKind",
+            "default": "other"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "weight_pct": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Pct"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus",
+            "default": "todo"
+          },
+          "segment_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment Index"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "LectureTaskRestore",
+        "description": "POST /lectures/{id}/tasks body: a removed lecture task the student wants back."
+      },
       "LectureUpdate": {
         "properties": {
           "title": {
@@ -8244,6 +8520,43 @@
         ],
         "title": "PracticeGenerated",
         "description": "``cards_saved`` practice questions made on demand were saved for the lecture."
+      },
+      "PracticeLectureCount": {
+        "properties": {
+          "lecture_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lecture Id"
+          },
+          "questions": {
+            "type": "integer",
+            "title": "Questions"
+          },
+          "answer_types": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/AnswerType"
+            },
+            "type": "object",
+            "title": "Answer Types"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lecture_id",
+          "questions",
+          "answer_types"
+        ],
+        "title": "PracticeLectureCount",
+        "description": "How many practice questions one lecture has (``lecture_id`` null: linked to no lecture)."
       },
       "PracticeSummary": {
         "properties": {
