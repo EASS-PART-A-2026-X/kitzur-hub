@@ -9,7 +9,7 @@ import { expect, type Page, test } from "@playwright/test";
 const JOB_ID = 9_002;
 const PRACTICE_JOBS = /\/api\/jobs\?.*kind=generate_practice/;
 const JOB_EVENTS = new RegExp(`/api/jobs/${JOB_ID}/events`);
-const GENERATING = "יוצרים עבורך תרגול חדש";
+const GENERATING = "יוצרים עבורכם תרגול חדש";
 const QUESTION = /שאלה 1 מתוך/;
 /** The browser reopens the served stream every few seconds; this leaves room for two rounds. */
 const FINISH_TIMEOUT_MS = 15_000;
@@ -61,7 +61,7 @@ async function serveGeneration(page: Page, lectureId: number) {
       : { type: "attempt_started", attempt: 1 };
     return route.fulfill({
       contentType: "text/event-stream",
-      body: `event: ${event.type}\ndata: ${JSON.stringify({ data: event })}\n\n`,
+      body: `retry: 100\nevent: ${event.type}\ndata: ${JSON.stringify({ data: event })}\n\n`,
     });
   });
   return () => {

@@ -22,7 +22,7 @@ from kitzur_contracts.questions import (
     public_part,
 )
 from kitzur_contracts.stimuli import Stimulus
-from pydantic import TypeAdapter, model_validator
+from pydantic import FiniteFloat, TypeAdapter, model_validator
 from sqlalchemy import Column
 from sqlmodel import AutoString, Field, Relationship, SQLModel
 
@@ -65,7 +65,7 @@ class Question(QuestionBase, table=True):
     shared_stimulus_from_id: int | None = Field(
         default=None, foreign_key="question.id", ondelete="SET NULL"
     )
-    points: float = Field(gt=0)
+    points: FiniteFloat = Field(gt=0)
     stimuli: list[Stimulus] = Field(sa_column=Column(TypedJson(STIMULI), nullable=False))
     parts: list[PartSpec] = Field(sa_column=Column(TypedJson(PARTS), nullable=False))
     source_quote: str | None = Field(default=None, max_length=SOURCE_QUOTE_MAX)
@@ -119,7 +119,7 @@ class QuestionOut(QuestionBase):
 
     id: int
     course_id: int
-    points: float
+    points: FiniteFloat
     choice_mode: ChoiceMode
     source: QuestionSource
     attempt_count: int = 0
@@ -204,7 +204,7 @@ class PracticeSummary(SQLModel):
     attempted_questions: int
     attempts: int
     correct_attempts: int
-    accuracy: float | None
+    accuracy: FiniteFloat | None
 
 
 class PracticeLectureCount(SQLModel):

@@ -17,8 +17,8 @@ const ALLOWED_HEADING_SIZES = new Set([
   "var(--kh-font-28)",
   "var(--kh-font-44)",
 ]);
-const HEX_PAIR = /(--kh-[a-z-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g;
-const RGBA_PAIR = /(--kh-[a-z-]+)\s*:\s*rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([0-9.]+)\s*\)\s*;/g;
+const HEX_PAIR = /(--kh-[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g;
+const RGBA_PAIR = /(--kh-[a-z0-9-]+)\s*:\s*rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([0-9.]+)\s*\)\s*;/g;
 
 /** WCAG AA contrast for normal text. */
 const AA_TEXT = 4.5;
@@ -236,6 +236,24 @@ describe("Token contrast ratios", () => {
     const surface = hexToRgb(requireHex(hex, "--kh-surface"));
     expect(contrastRatio(blue, surface)).toBeGreaterThanOrEqual(AA_TEXT);
   });
+
+  it.each(SCHEMES)(
+    "checks numbered course (>= 6:1) and timeline (>= 3:1) tokens on %s surface",
+    (scheme) => {
+      const { hex } = readSchemeTokens(scheme);
+      const surface = hexToRgb(requireHex(hex, "--kh-surface"));
+      for (let i = 0; i < 6; i += 1) {
+        expect(
+          contrastRatio(hexToRgb(requireHex(hex, `--kh-course-${i}`)), surface),
+        ).toBeGreaterThanOrEqual(6);
+      }
+      for (let i = 0; i < 4; i += 1) {
+        expect(
+          contrastRatio(hexToRgb(requireHex(hex, `--kh-timeline-${i}`)), surface),
+        ).toBeGreaterThanOrEqual(3);
+      }
+    },
+  );
 
   it("gives --kh-error text at least 4.5:1 contrast across surfaces in both schemes", () => {
     for (const scheme of ["light", "dark"] as const) {

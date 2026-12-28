@@ -40,7 +40,7 @@ export function TimelineMark({ group, onSelectHit }: TimelineMarkProps) {
         title={`${time} · ${hit.topic}`}
         onClick={() => onSelectHit(hit)}
       >
-        <span className="kh-lbar-mark-tick" aria-hidden />
+        <span className="kh-lbar-mark-pin" aria-hidden />
       </UnstyledButton>
     );
   }
@@ -58,7 +58,9 @@ export function TimelineMark({ group, onSelectHit }: TimelineMarkProps) {
           aria-label={label}
           title={label}
         >
-          <span className="kh-lbar-mark-tick" aria-hidden />
+          <span className="kh-lbar-mark-pin kh-lbar-mark-count" aria-hidden>
+            {group.hits.length}
+          </span>
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>

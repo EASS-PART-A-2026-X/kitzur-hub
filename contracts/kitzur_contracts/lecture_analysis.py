@@ -41,7 +41,8 @@ class RadarHitDraft(BaseModel):
     topic: str = Field(min_length=1, max_length=TOPIC_MAX)
     signal_kind: RadarSignalKind
     reason: str = Field(min_length=1, max_length=RADAR_REASON_MAX)
-    quote: str = Field(min_length=1, max_length=GROUNDING_QUOTE_MAX)
+    # No hard max_length here: grounded_quote clips verbatim quotes instead of burning a retry.
+    quote: str = Field(min_length=1)
 
 
 class RadarClassifyDraft(BaseModel):
@@ -60,7 +61,7 @@ class PracticeCardDraft(BaseModel):
     prompt: str = Field(min_length=1, max_length=QUESTION_PROMPT_MAX)
     topic: str = Field(min_length=1, max_length=TOPIC_MAX)
     segment_index: int = Field(ge=0)
-    quote: str = Field(min_length=1, max_length=GROUNDING_QUOTE_MAX)
+    quote: str = Field(min_length=1)
     part: PartSpec
 
     @model_validator(mode="after")
@@ -96,7 +97,7 @@ class LectureTaskDraft(BaseModel):
     due_at: NaiveDatetime | None = None
     weight_pct: int | None = Field(default=None, ge=0, le=TASK_WEIGHT_PCT_MAX)
     segment_index: int = Field(ge=0)
-    quote: str = Field(min_length=1, max_length=GROUNDING_QUOTE_MAX)
+    quote: str = Field(min_length=1)
 
 
 class LectureTasksDraft(BaseModel):

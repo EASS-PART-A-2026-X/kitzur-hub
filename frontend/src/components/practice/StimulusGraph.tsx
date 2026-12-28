@@ -6,7 +6,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { GraphStimulus } from "../../api/types";
 import { GRAPH_ARROW, GRAPH_LAYOUT } from "../../config/graph";
-import { edgeLine, placeNodes } from "../../lib/graphLayout";
+import { layoutEdges, placeNodes } from "../../lib/graphLayout";
 import { byPosition } from "../../lib/keys";
 
 /**
@@ -19,6 +19,8 @@ export function StimulusGraph({ stimulus }: { stimulus: GraphStimulus }) {
   const { t } = useTranslation();
   const arrow = useId();
   const places = placeNodes(stimulus.nodes);
+  const edges = stimulus.edges ?? [];
+  const lines = layoutEdges(edges, places);
   const box = `0 0 ${GRAPH_LAYOUT.VIEW} ${GRAPH_LAYOUT.VIEW}`;
   return (
     <div dir="ltr">
@@ -48,11 +50,9 @@ export function StimulusGraph({ stimulus }: { stimulus: GraphStimulus }) {
             </marker>
           </defs>
         )}
-        {byPosition(stimulus.edges ?? []).map(({ key, value: edge }) => {
-          const from = places.get(edge.source);
-          const to = places.get(edge.target);
-          if (!from || !to) return null;
-          const line = edgeLine(from, to);
+        {byPosition(edges).map(({ key, value: edge }, index) => {
+          const line = lines[index];
+          if (!line) return null;
           return (
             <g key={key} data-edge={`${edge.source}-${edge.target}`}>
               <line

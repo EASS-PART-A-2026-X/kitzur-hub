@@ -2,6 +2,11 @@
  * Constants for drawing graph stimuli in practice and exam questions.
  */
 
+/** Candidate fractions along an edge for weight placement: midpoint first, then shifted off crossing chords. */
+const LABEL_MID = 0.5;
+const LABEL_EARLY = 0.35;
+const LABEL_LATE = 0.65;
+
 /**
  * Graph stimulus drawing, in the units of a 100 x 100 viewBox (node coordinates from the API
  * are percentages of the same box). Nodes without coordinates sit on a circle, first on top.
@@ -18,6 +23,10 @@ export const GRAPH_LAYOUT = {
   START_ANGLE: -Math.PI / 2,
   /** How far a weight label sits off its edge, so the line does not cross the text. */
   LABEL_OFFSET: 4,
+  /** Fractions along an edge tried when the midpoint collides with another edge or label. */
+  LABEL_POSITIONS: [LABEL_MID, LABEL_EARLY, LABEL_LATE],
+  /** Minimum clearance in viewBox units before a weight label shifts away from the midpoint. */
+  LABEL_CLEARANCE: 5.5,
 } as const;
 
 /** The arrowhead of a directed edge: a triangle in its own 10 x 10 box, tip at the line's end. */

@@ -23,6 +23,8 @@ interface ZoomImportFormProps {
   transcript: ZoomTranscript;
   /** The courses to choose from; never empty. */
   courses: Course[];
+  /** Called once the transcript is imported (or matched to an existing lecture). */
+  onComplete?: () => void;
 }
 
 /** A finished import: the lecture, its course, and whether the course had it before. */
@@ -38,7 +40,7 @@ interface FinishedImport {
  * @param props The decoded transcript and the course list.
  * @returns The form.
  */
-export function ZoomImportForm({ transcript, courses }: ZoomImportFormProps) {
+export function ZoomImportForm({ transcript, courses, onComplete }: ZoomImportFormProps) {
   const { t } = useTranslation();
   const notify = useNotify();
   const [courseId, setCourseId] = useCourseChoice(courses);
@@ -57,11 +59,14 @@ export function ZoomImportForm({ transcript, courses }: ZoomImportFormProps) {
         courseId,
         source: transcriptFile(transcript),
       });
+      onComplete?.();
       setFinished({ course, lectureId: lecture.id, existed: false });
     } catch (error) {
       const existing = existingLectureId(error);
-      if (existing !== null) setFinished({ course, lectureId: existing, existed: true });
-      else notify.error(error);
+      if (existing !== null) {
+        onComplete?.();
+        setFinished({ course, lectureId: existing, existed: true });
+      } else notify.error(error);
     }
   };
 

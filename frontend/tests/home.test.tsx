@@ -42,7 +42,7 @@ describe("Control Center", () => {
     expect(within(first).getByText("שתי הרצאות")).toBeInTheDocument();
     expect(within(first).getByText("משימה פתוחה אחת")).toBeInTheDocument();
     const second = within(grid).getByRole("link", { name: new RegExp(OTHER.name) });
-    expect(second.querySelector("[data-soon]")).toHaveTextContent("2 ימים למבחן, 12.12.2026");
+    expect(second.querySelector("[data-soon]")).toHaveTextContent("יומיים למבחן, 12.12.2026");
     expect(within(grid).getByRole("button", { name: "קורס חדש" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(ROUTES.home);
   });

@@ -8,6 +8,8 @@ import type { TimelineTopic } from "../../lib/lectureTimeline";
 
 interface TimelineTopicPieceProps {
   topic: TimelineTopic;
+  /** Colour slot (0..4) that separates neighbouring topics along the track. */
+  tone: number;
   /** The piece that ends the bar has no divider after it. */
   last: boolean;
   /** Jump to the topic; without it the piece is only drawn. */
@@ -20,14 +22,15 @@ interface TimelineTopicPieceProps {
  * Developer note: the button is left out of the Tab order, because a lecture has dozens of topics
  * and they stood between the keyboard user and the tabs. The topic map offers the same jumps.
  *
- * @param props The topic, its place and the select handler.
+ * @param props The topic, its colour slot, its place and the select handler.
  * @returns The piece.
  */
-export function TimelineTopicPiece({ topic, last, onSelect }: TimelineTopicPieceProps) {
+export function TimelineTopicPiece({ topic, tone, last, onSelect }: TimelineTopicPieceProps) {
   const { t } = useTranslation();
   const time = formatClock(topic.startSec);
   const shape = {
     className: "kh-lbar-topic",
+    "data-tone": tone,
     "data-last": last || undefined,
     ms: `${topic.startPct}%`,
     w: `${topic.widthPct}%`,

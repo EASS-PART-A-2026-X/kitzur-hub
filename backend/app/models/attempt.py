@@ -12,7 +12,7 @@ from kitzur_contracts.limits import (
     RUBRIC_ITEMS_MAX,
 )
 from kitzur_contracts.messages import LIST_SEPARATOR
-from kitzur_contracts.questions import AnswerType, RubricItem
+from kitzur_contracts.questions import AnswerType, PartGrounding, RubricItem
 from kitzur_contracts.stimuli import FORBID, ShortId, duplicates
 from pydantic import BaseModel, FiniteFloat, TypeAdapter, model_validator
 from sqlalchemy import Column
@@ -81,6 +81,7 @@ class PartResult(BaseModel):
     model_solution: str | None = None
     rubric: list[RubricItem] = Field(default_factory=list)
     ticked: list[str] = Field(default_factory=list)
+    grounding: PartGrounding | None = None
 
 
 ANSWERS = TypeAdapter(list[PartAnswer])
@@ -93,8 +94,8 @@ class Attempt(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     question_id: int = Field(foreign_key="question.id", index=True, ondelete="CASCADE")
     correct: bool
-    earned_points: float = Field(ge=0)
-    max_points: float = Field(ge=0)
+    earned_points: FiniteFloat = Field(ge=0)
+    max_points: FiniteFloat = Field(ge=0)
     answers: list[PartAnswer] = Field(sa_column=Column(TypedJson(ANSWERS), nullable=False))
     part_results: list[PartResult] = Field(sa_column=Column(TypedJson(RESULTS), nullable=False))
     answered_at: datetime = Field(sa_type=UTCDateTime)
@@ -178,6 +179,6 @@ class AttemptResult(SQLModel):
     id: int
     question_id: int
     correct: bool
-    earned_points: float
-    max_points: float
+    earned_points: FiniteFloat
+    max_points: FiniteFloat
     part_results: list[PartResult]

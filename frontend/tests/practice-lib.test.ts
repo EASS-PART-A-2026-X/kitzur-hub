@@ -8,7 +8,7 @@ import {
 } from "../src/components/practice/practiceSessionHelpers";
 import { GRAPH_LAYOUT } from "../src/config/graph";
 import { formatPoints } from "../src/lib/format";
-import { edgeLine, placeNodes } from "../src/lib/graphLayout";
+import { edgeLine, layoutEdges, placeNodes } from "../src/lib/graphLayout";
 import { byPosition } from "../src/lib/keys";
 import {
   collectAnswers,
@@ -227,5 +227,27 @@ describe("graph layout", () => {
   it("does not divide by zero on two nodes at one place", () => {
     const line = edgeLine({ x: 5, y: 5 }, { x: 5, y: 5 });
     expect(Number.isFinite(line.from.x)).toBe(true);
+  });
+
+  it("shifts weight labels away when two crossing chords meet at the same midpoint", () => {
+    const places = placeNodes([
+      { id: "A", label: "A", x: 10, y: 10 },
+      { id: "B", label: "B", x: 90, y: 90 },
+      { id: "C", label: "C", x: 90, y: 10 },
+      { id: "D", label: "D", x: 10, y: 90 },
+    ]);
+    const [first, second] = layoutEdges(
+      [
+        { source: "A", target: "B", weight: "7" },
+        { source: "C", target: "D", weight: "9" },
+      ],
+      places,
+    );
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    if (first && second) {
+      const gap = Math.hypot(first.label.x - second.label.x, first.label.y - second.label.y);
+      expect(gap).toBeGreaterThan(GRAPH_LAYOUT.LABEL_CLEARANCE);
+    }
   });
 });

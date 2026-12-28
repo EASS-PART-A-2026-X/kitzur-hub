@@ -24,12 +24,12 @@ class QueueSettings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="JOB_", frozen=True)
 
-    workers: int = 2
-    queue_max: int = 20
+    workers: int = Field(default=2, ge=1)
+    queue_max: int = Field(default=20, ge=1)
     # Longer than a silent AI call can last (`ai_client.TIMEOUT`), so a hang never loses the job.
-    lease_seconds: int = 90
-    max_attempts: int = 3
-    poll_seconds: float = 1.0
+    lease_seconds: int = Field(default=90, ge=1)
+    max_attempts: int = Field(default=3, ge=1)
+    poll_seconds: float = Field(default=1.0, gt=0, allow_inf_nan=False)
     recover_on_startup: bool = True
     # Sliding window for the AI limits below: one hour caps what abuse can cost.
     rate_limit_window_seconds: int = Field(default=3600, ge=1)

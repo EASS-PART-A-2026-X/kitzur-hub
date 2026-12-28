@@ -18,6 +18,7 @@ def test_faithful_quote_survives_spacing_and_ellipses() -> None:
     assert grounded_quote(" ...מריץ   קונטיינרים... ", EXCERPT) == "מריץ קונטיינרים"
 
 
+LONG_QUOTE = ("מילה " * 30)[:QUOTE_MAX].strip()
 SEGMENT = RetrievedSegment(
     lecture_id=1,
     lecture_title="שיעור",
@@ -25,7 +26,7 @@ SEGMENT = RetrievedSegment(
     start_sec=180.0,
     end_sec=230.0,
     speaker=SpeakerRole.LECTURER,
-    excerpt="..." + "א" * 200 + "...",
+    excerpt=f"...{LONG_QUOTE} עוד משפט אמיתי בהרצאה...",
 )
 
 
@@ -36,15 +37,15 @@ def test_validator_dedupes_and_trims_quotes() -> None:
         supported=True,
         answer="תשובה",
         citations=[
-            LectureCitation(segment_ref="S1", quote="א" * QUOTE_MAX),
-            LectureCitation(segment_ref="S2", quote="ב"),
+            LectureCitation(segment_ref="S1", quote=LONG_QUOTE),
+            LectureCitation(segment_ref="S2", quote="עוד משפט"),
         ],
     )
 
     result, _ = validate_lecture_result(raw, {"S1": SEGMENT, "S2": SEGMENT})
 
     assert len(result.citations) == 1
-    assert result.citations[0].quote == "א" * QUOTE_MAX
+    assert result.citations[0].quote == LONG_QUOTE
 
 
 def test_an_invented_quote_does_not_hide_a_real_one_for_the_same_segment() -> None:
@@ -54,14 +55,14 @@ def test_an_invented_quote_does_not_hide_a_real_one_for_the_same_segment() -> No
         supported=True,
         answer="תשובה",
         citations=[
-            LectureCitation(segment_ref="S1", quote="מומצא"),
-            LectureCitation(segment_ref="S1", quote="אאא"),
+            LectureCitation(segment_ref="S1", quote="מומצא לגמרי"),
+            LectureCitation(segment_ref="S1", quote="עוד משפט אמיתי"),
         ],
     )
 
     result, dropped = validate_lecture_result(raw, {"S1": SEGMENT})
 
-    assert ([c.quote for c in result.citations], dropped) == (["אאא"], 1)
+    assert ([c.quote for c in result.citations], dropped) == (["עוד משפט אמיתי"], 1)
 
 
 @pytest.mark.parametrize(

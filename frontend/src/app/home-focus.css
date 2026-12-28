@@ -1,10 +1,10 @@
-/* Home's focus column: the gold next-step card and the weekly missions list. */
+/* Home's focus column: the next-step card and the weekly missions list. */
 .kh-home-next {
   flex-wrap: nowrap;
   gap: var(--kh-space-12) var(--kh-space-16);
-  padding: var(--kh-space-12) var(--kh-space-16);
-  background: var(--kh-accent-soft);
-  border-color: var(--kh-scope-line);
+  padding: var(--kh-space-14) var(--kh-space-16);
+  background: var(--kh-surface);
+  border-color: var(--kh-line);
 }
 
 .kh-home-next .kh-next-body {
@@ -26,11 +26,6 @@
   .kh-home-next .kh-next-body {
     flex-basis: 100%;
   }
-}
-
-/* The heading has an icon here, so it drops the dot of the Desk's next step. */
-.kh-home-next .kh-eyebrow::before {
-  content: none;
 }
 
 .kh-home-next h2,
@@ -154,20 +149,8 @@
 }
 
 .kh-home-missions-empty {
-  display: flex;
-  align-items: center;
-  gap: var(--kh-space-10);
   margin: 0;
-  padding: var(--kh-space-8) var(--kh-space-12);
-  background: var(--kh-ok-soft);
-  border: var(--kh-border-1) solid var(--kh-ok-line);
-  color: var(--kh-ok);
-  border-radius: var(--kh-radius);
   font-size: var(--kh-font-14);
-}
-
-.kh-home-missions-empty svg {
-  flex-shrink: 0;
 }
 
 .kh-home-next-deadline {

@@ -13,7 +13,7 @@ from kitzur_contracts.limits import MAX_ANSWERS, TEMPLATE_QUESTIONS_MAX
 from kitzur_contracts.mock_exams import ExamWarning
 from kitzur_contracts.questions import ChoiceMode, PartPublic, choice_mode
 from kitzur_contracts.stimuli import Stimulus
-from pydantic import Field, model_validator
+from pydantic import Field, FiniteFloat, model_validator
 from sqlmodel import SQLModel
 
 from app.mock_exams.grading import is_fully_graded
@@ -46,12 +46,12 @@ class MockExamSummary(SQLModel):
     course_id: int
     title: str
     duration_minutes: int
-    total_points: float
-    cap_points: float
+    total_points: FiniteFloat
+    cap_points: FiniteFloat
     question_count: int
     warning_count: int
     attempt_count: int
-    best_capped_points: float | None
+    best_capped_points: FiniteFloat | None
     active_attempt_id: int | None
     created_at: datetime
 
@@ -72,7 +72,7 @@ class MockExamQuestionPublic(SQLModel):
     choice_mode: ChoiceMode
     shared_stimulus_from_id: int | None
     shared_stimulus_from_position: int | None
-    points: float
+    points: FiniteFloat
     stimuli: list[Stimulus]
     shared_stimuli: list[Stimulus]
     parts: list[PartPublic]
@@ -86,8 +86,8 @@ class MockExamPublic(SQLModel):
     template_id: int | None
     title: str
     duration_minutes: int
-    total_points: float
-    cap_points: float
+    total_points: FiniteFloat
+    cap_points: FiniteFloat
     rules: list[str]
     warnings: list[ExamWarning]
     created_at: datetime
@@ -102,9 +102,9 @@ class MockExamAttemptSummary(SQLModel):
     status: ExamAttemptStatus
     started_at: datetime
     submitted_at: datetime | None
-    earned_points: float | None
-    capped_points: float | None
-    max_points: float
+    earned_points: FiniteFloat | None
+    capped_points: FiniteFloat | None
+    max_points: FiniteFloat
     fully_graded: bool
 
 

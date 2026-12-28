@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import Self
 
 from kitzur_contracts.limits import QUESTION_MAX
+from pydantic import FiniteFloat
 from sqlalchemy import JSON, Column, Index, UniqueConstraint
 from sqlmodel import AutoString, Field, SQLModel
 
@@ -134,6 +135,6 @@ class JobsHealth(SQLModel):
     workers_alive: int
     queued: int
     running: int
-    oldest_queued_seconds: float | None
+    oldest_queued_seconds: FiniteFloat | None
     recovered_on_startup: int
     queue_max: int

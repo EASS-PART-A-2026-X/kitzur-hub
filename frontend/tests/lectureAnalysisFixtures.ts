@@ -12,6 +12,7 @@ import type { AnalyzeLectureJob, LectureAnalysis } from "../src/api/types";
 export function emptyAnalysis(lectureId: number): LectureAnalysis {
   return {
     lecture_id: lectureId,
+    analyzed: false,
     summary: null,
     radar_hits: [],
     tasks: [],
@@ -22,6 +23,7 @@ export function emptyAnalysis(lectureId: number): LectureAnalysis {
 /** Lecture 5 after an analysis: a two-section summary, two radar hits and three cards. */
 export const ANALYSIS: LectureAnalysis = {
   lecture_id: 5,
+  analyzed: true,
   summary: {
     overview: "השיעור מסביר את שיטות HTTP ואת קודי הסטטוס.",
     sections: [

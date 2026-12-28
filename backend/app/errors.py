@@ -20,8 +20,15 @@ from app.grading_errors import GradingError, GradingProblemBody
 from app.importers.common import LinkImportReason
 from app.models.course import Course
 from app.models.job import JobKind
+from app.models.lecture import Lecture
 from app.question_build import QuestionInvalid
-from app.queue.errors import JobActive, JobCourseMissing, QueueFull, RateLimitExceeded
+from app.queue.errors import (
+    JobActive,
+    JobCourseMissing,
+    JobLectureMissing,
+    QueueFull,
+    RateLimitExceeded,
+)
 from app.queue.throttle import RateLimitBody
 
 # Long enough for a running answer to free a slot, short enough that a retry feels immediate.
@@ -129,6 +136,13 @@ def job_course_missing(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(error_body(detail), status_code=status.HTTP_404_NOT_FOUND)
 
 
+def job_lecture_missing(request: Request, exc: Exception) -> JSONResponse:
+    """Answer a job for a lecture deleted during the request like any unknown lecture: 404."""
+    lecture_id = exc.lecture_id if isinstance(exc, JobLectureMissing) else None
+    detail = messages.NOT_FOUND.format(resource=Lecture.__name__, item_id=lecture_id)
+    return JSONResponse(error_body(detail), status_code=status.HTTP_404_NOT_FOUND)
+
+
 def ai_unavailable(request: Request, exc: Exception) -> JSONResponse:
     """Answer a stopped or failing AI service with 503, and log why it failed."""
     logger.warning("AI service unavailable: %s", exc)
@@ -183,6 +197,7 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded)
     app.add_exception_handler(JobActive, job_active)
     app.add_exception_handler(JobCourseMissing, job_course_missing)
+    app.add_exception_handler(JobLectureMissing, job_lecture_missing)
     app.add_exception_handler(RequestValidationError, request_invalid)
     app.add_exception_handler(AIServiceUnavailable, ai_unavailable)
     app.add_exception_handler(GradingError, grading_failed)

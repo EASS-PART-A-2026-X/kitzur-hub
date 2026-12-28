@@ -2,10 +2,11 @@
  * Import a lecture straight from a Zoom recording: the bookmarklet's landing page.
  */
 import { Button, Group, Stack, Text } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { IconArrowRight } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useOutletContext } from "react-router";
+import { Link, useOutletContext } from "react-router";
+import { CourseFormModal } from "../components/CourseFormModal";
 import { InvalidHandoff } from "../components/InvalidHandoff";
 import { PageTitle } from "../components/PageTitle";
 import { QueryState } from "../components/QueryState";
@@ -31,7 +32,7 @@ export function ZoomImportPage() {
   // Only the page inside a course has one; the bookmarklet opens the page outside every course.
   const course = useOutletContext<CourseOutletContext | null>()?.course;
   usePageTitle(t("zoomImport.title"), course?.name);
-  const { hasFragment, query } = useZoomHandoff();
+  const { hasFragment, query, clear } = useZoomHandoff();
   return (
     <Stack className={hasFragment ? "kh-page-narrow" : "kh-zoom-import"}>
       <Group justify="space-between">
@@ -41,6 +42,7 @@ export function ZoomImportPage() {
           to={course ? ROUTES.course(course.id) : ROUTES.home}
           variant="default"
           leftSection={<IconArrowRight size={ICON_SIZE.TEXT} aria-hidden />}
+          onClick={clear}
         >
           {t(course ? "nav.backToCourse" : "zoomImport.back")}
         </Button>
@@ -48,7 +50,11 @@ export function ZoomImportPage() {
       {hasFragment ? (
         <QueryState query={query} skeletonRows={SKELETON_ROWS.SHORT}>
           {(transcript) =>
-            transcript ? <ChooseCourse transcript={transcript} /> : <InvalidHandoff />
+            transcript ? (
+              <ChooseCourse transcript={transcript} onComplete={clear} />
+            ) : (
+              <InvalidHandoff />
+            )
           }
         </QueryState>
       ) : (
@@ -59,24 +65,36 @@ export function ZoomImportPage() {
 }
 
 /**
- * Load the courses and show the import form, or ask for a course first.
+ * Load the courses and show the import form, or open the course modal inline so zero-course users
+ * keep their transcript while creating their first course.
  *
- * @param props The decoded transcript.
+ * @param props The decoded transcript and completion callback.
  * @returns The course step.
  */
-function ChooseCourse({ transcript }: { transcript: ZoomTranscript }) {
+function ChooseCourse({
+  transcript,
+  onComplete,
+}: {
+  transcript: ZoomTranscript;
+  onComplete: () => void;
+}) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const courses = useCourses();
+  const [creating, createModal] = useDisclosure(false);
   return (
-    <QueryState
-      query={courses}
-      skeletonRows={SKELETON_ROWS.SHORT}
-      empty={t("zoomImport.noCourses")}
-      emptyAction={{ label: t("zoomImport.createCourse"), onClick: () => navigate(ROUTES.home) }}
-    >
-      {(items) => <ZoomImportForm transcript={transcript} courses={items} />}
-    </QueryState>
+    <>
+      <QueryState
+        query={courses}
+        skeletonRows={SKELETON_ROWS.SHORT}
+        empty={t("zoomImport.noCourses")}
+        emptyAction={{ label: t("zoomImport.createCourse"), onClick: createModal.open }}
+      >
+        {(items) => (
+          <ZoomImportForm transcript={transcript} courses={items} onComplete={onComplete} />
+        )}
+      </QueryState>
+      <CourseFormModal opened={creating} onClose={createModal.close} />
+    </>
   );
 }
 

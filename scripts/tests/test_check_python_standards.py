@@ -173,3 +173,25 @@ def test_bounded_float_forms_pass(tmp_path: Path) -> None:
         value: float
     """
     assert run_on(tmp_path, source) == []
+
+
+def test_unbounded_float_on_sqlmodel_and_subclasses_fails(tmp_path: Path) -> None:
+    """SQLModel schemas and local subclasses of BaseModel/SQLModel are checked too."""
+    source = """
+    from pydantic import BaseModel, FiniteFloat
+    from sqlmodel import SQLModel
+
+    class BaseRow(SQLModel):
+        good: FiniteFloat
+        bad: float
+
+    class ChildRow(BaseRow):
+        more_bad: float | None = None
+
+    class BaseDto(BaseModel):
+        ok: FiniteFloat
+
+    class ChildDto(BaseDto):
+        leaky: list[float]
+    """
+    assert run_on(tmp_path, source) == ["unbounded-float"] * 3

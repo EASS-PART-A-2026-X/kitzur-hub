@@ -6,7 +6,7 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 
 from app import messages
-from app.deps import ItemId, SessionDep, get_or_404
+from app.deps import ItemId, SessionDep, WriteSessionDep, get_or_404
 from app.job_payloads import ExtractTemplateInput, JobPublic, job_public
 from app.job_submit import JOB_RESPONSES, SubmitJob
 from app.models.course import Course
@@ -78,7 +78,7 @@ def read_template(course_id: ItemId, session: SessionDep) -> ExamTemplateState:
     responses={http_status.HTTP_404_NOT_FOUND: {}, http_status.HTTP_422_UNPROCESSABLE_CONTENT: {}},
 )
 def save_template(
-    course_id: ItemId, body: ExamTemplatePut, session: SessionDep, clock: ClockDep
+    course_id: ItemId, body: ExamTemplatePut, session: WriteSessionDep, clock: ClockDep
 ) -> ExamTemplatePublic:
     """Create or replace the course's template.
 
@@ -103,7 +103,9 @@ def save_template(
 @router.post(
     "/confirm", response_model=ExamTemplatePublic, responses={http_status.HTTP_404_NOT_FOUND: {}}
 )
-def confirm_template(course_id: ItemId, session: SessionDep, clock: ClockDep) -> ExamTemplatePublic:
+def confirm_template(
+    course_id: ItemId, session: WriteSessionDep, clock: ClockDep
+) -> ExamTemplatePublic:
     """Mark the course's template as reviewed, so mock exams can be generated from it."""
     row = template_or_404(session, course_id)
     now = clock()
@@ -166,7 +168,7 @@ def extract_template(
 @router.delete(
     "", status_code=http_status.HTTP_204_NO_CONTENT, responses={http_status.HTTP_404_NOT_FOUND: {}}
 )
-def delete_template(course_id: ItemId, session: SessionDep) -> Response:
+def delete_template(course_id: ItemId, session: WriteSessionDep) -> Response:
     """Delete the course's template."""
     session.delete(template_or_404(session, course_id))
     session.commit()

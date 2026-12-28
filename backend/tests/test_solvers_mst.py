@@ -5,6 +5,7 @@ import random
 import re
 
 import pytest
+from pydantic import ValidationError
 
 from app import messages
 from app.solvers.limits import GRAPH_EDGES_MAX, GRAPH_NODES_MAX, NODE_ID_MAX
@@ -119,7 +120,6 @@ def test_prim_total_is_exact() -> None:
     """0.1 + 0.2 is 0.3, as the student adds it."""
     result = solve_prim(_graph([("a", "b", 0.1), ("b", "c", 0.2)]), "a")
     assert result.total_weight == 0.3
-    assert result.total_weight_key().value == 0.3
 
 
 def test_prim_total_too_large_for_a_float_is_rejected() -> None:
@@ -154,24 +154,13 @@ def test_prim_follows_tie_rule_step_by_step() -> None:
 
 
 def test_prim_keys() -> None:
-    """Edge order, vertex order and weight export as their key shapes."""
+    """Edge order exports as an ordered undirected edge-list key."""
     result = solve_prim(_graph([("a", "b", 2), ("b", "c", 1.5)]), "a")
     assert result.edge_key().model_dump(mode="json") == {
         "format": "edge_list",
         "edges": [["a", "b"], ["b", "c"]],
         "ordered": True,
         "directed": False,
-    }
-    assert result.vertex_key().model_dump(mode="json") == {
-        "format": "sequence",
-        "items": ["a", "b", "c"],
-        "ordered": True,
-        "case_sensitive": False,
-    }
-    assert result.total_weight_key().model_dump(mode="json") == {
-        "format": "number",
-        "value": 3.5,
-        "tolerance": 0.0,
     }
 
 
@@ -199,7 +188,6 @@ def test_single_vertex() -> None:
         (_graph([("a", "b", 1), ("b", "a", 2)]), "a", messages.PARALLEL_EDGE.format(u="b", v="a")),
         (_graph([("a", "q", 1)], "ab"), "a", messages.UNKNOWN_VERTEX.format(vertex="q")),
         (_graph([("a", "b", 1)], "abb"), "a", messages.DUPLICATE_NODE.format(item_id="b")),
-        (_graph([("a", "b", float("nan"))]), "a", messages.NON_FINITE_WEIGHT.format(u="a", v="b")),
         (
             WeightedGraph(nodes=[f"v{i}" for i in range(GRAPH_NODES_MAX + 1)], edges=[]),
             "v0",
@@ -221,6 +209,13 @@ def test_prim_rejects_bad_input(graph: WeightedGraph, start: str, message: str) 
     """Each malformed graph raises the solver error with its message."""
     with pytest.raises(SolverInputError, match=re.escape(message)):
         solve_prim(graph, start)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_weighted_edge_rejects_non_finite_weight(bad: float) -> None:
+    """Non-finite edge weights are rejected at schema validation time."""
+    with pytest.raises(ValidationError):
+        WeightedEdge(u="a", v="b", weight=bad)
 
 
 def test_threshold_exam_style() -> None:
@@ -268,26 +263,14 @@ def test_bridge_is_in_every_mst() -> None:
     assert result.some_mst_condition is None
     assert result.bottleneck_path == []
     assert result.threshold_key() is None
-    assert result.every_mst_key() is None
-    assert result.some_mst_key() is None
 
 
 def test_threshold_keys() -> None:
-    """The threshold is a number key; the condition a string key that ignores spaces."""
+    """The threshold exports as an exact number key."""
     result = solve_mst_edge_threshold(_graph([("a", "b", 3), ("b", "c", 1)]), "a", "c")
     key = result.threshold_key()
     assert key is not None
     assert key.model_dump(mode="json") == {"format": "number", "value": 3.0, "tolerance": 0.0}
-    every, some = result.every_mst_key(), result.some_mst_key()
-    assert every is not None
-    assert some is not None
-    assert every.model_dump(mode="json") == {
-        "format": "exact_string",
-        "value": "X < 3",
-        "case_sensitive": False,
-        "ignore_whitespace": True,
-    }
-    assert some.value == "X <= 3"
 
 
 def test_threshold_matches_brute_force_mst_enumeration() -> None:

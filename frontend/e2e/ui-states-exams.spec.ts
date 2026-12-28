@@ -8,6 +8,9 @@ import { ensureReviewAnalyzed, openDemoSection } from "./demo";
 
 const ANSWER = "התשובה שלכם";
 
+// Two tests below open the same seeded exam's draft attempt, so this file stays serial.
+test.describe.configure({ mode: "serial" });
+
 /**
  * Start an attempt on the demo course's exam.
  *

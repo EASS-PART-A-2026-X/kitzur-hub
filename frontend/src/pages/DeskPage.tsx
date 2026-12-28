@@ -99,8 +99,8 @@ export function DeskPage() {
               </span>
             </p>
             <div className="kh-desk-title-row">
-              <h1 className="kh-desk-title" dir={dirOf(course.name)}>
-                {course.name}
+              <h1 className="kh-desk-title">
+                <bdi dir={dirOf(course.name)}>{course.name}</bdi>
               </h1>
               <RowActionsMenu
                 iconSize={ICON_SIZE.NAV}

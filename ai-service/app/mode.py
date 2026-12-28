@@ -26,7 +26,7 @@ from app.settings import (
     get_settings,
 )
 
-# The live model when AI_MODEL stays "test" but a key is set: it passes all three eval suites.
+# The live model when AI_MODEL stays "test" but a key is set: it passes all four eval suites.
 DEFAULT_LIVE_MODEL = "openrouter:meta/muse-ember-1.1"
 
 

@@ -55,7 +55,6 @@ export function MockExamCard({ exam, onDelete }: MockExamCardProps) {
         )}
         <RowActionsMenu
           label={t("exams.mock.actions", { title: exam.title })}
-          className="kh-mock-card-menu"
           onDelete={onDelete}
         />
       </div>

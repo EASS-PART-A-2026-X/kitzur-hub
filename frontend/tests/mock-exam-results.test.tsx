@@ -6,6 +6,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
+import { queryKeys } from "../src/api/keys";
 import type { MockExamAttemptDetail, MockExamRubricBody } from "../src/api/types";
 import { examDraftKey } from "../src/lib/examDraft";
 import { SAVED_PRACTICE_QUESTION, submittedAttempt } from "./mockExamFixtures";
@@ -308,6 +309,19 @@ describe("Mock exam results", () => {
 
     expect(await within(q1).findByText("נשמר לתרגול")).toBeInTheDocument();
     expect(saved).toEqual(["p1", "p2"]);
+  });
+
+  it("invalidates both practice summary and per-lecture counts after saving to practice", async () => {
+    serveMockExamAttempt(submittedAttempt());
+    const { queryClient } = renderRoute(ATTEMPT_ROUTE);
+    queryClient.setQueryData(queryKeys.practice.summary(1), { total_questions: 0 });
+    queryClient.setQueryData(queryKeys.practice.counts(1), []);
+    const q1 = await screen.findByRole("region", { name: "שאלה 1" });
+    await userEvent.click(within(q1).getByRole("button", { name: /^שאלה 1/ }));
+    await userEvent.click(within(q1).getByRole("button", { name: "שמירה לתרגול" }));
+    await within(q1).findByText("נשמר לתרגול");
+    expect(queryClient.getQueryState(queryKeys.practice.summary(1))?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(queryKeys.practice.counts(1))?.isInvalidated).toBe(true);
   });
 
   it("applies optimistic rubric tick #2 and uncheck while in flight, and rolls back on error", async () => {

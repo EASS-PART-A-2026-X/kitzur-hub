@@ -14,7 +14,10 @@ import { apiUrl, server } from "./msw/server";
 import { renderRoute } from "./render";
 import { fakeZoomPage, ZOOM_INFO } from "./zoom";
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.sessionStorage.clear();
+});
 
 const NO_MESSAGES = { notZoom: "", noId: "", failed: "", noTranscript: "", tooLong: "" };
 
@@ -237,5 +240,26 @@ describe("Zoom import page", () => {
     expect(
       within(screen.getByRole("main")).getByRole("link", { name: "חזרה לקורס" }),
     ).toHaveAttribute("href", ROUTES.course(other.id));
+  });
+
+  it("lets a zero-course user create a course inline without losing the handed-off transcript", async () => {
+    let courses: (typeof COURSE)[] = [];
+    serveFrame({ courses: [] });
+    server.use(
+      http.get(apiUrl("/courses"), () => HttpResponse.json(courses)),
+      http.post(apiUrl("/courses"), () => {
+        courses = [COURSE];
+        return HttpResponse.json(COURSE, { status: 201 });
+      }),
+    );
+    renderRoute(await handoffPath());
+    await userEvent.click(await screen.findByRole("button", { name: "יצירת קורס" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText(/שם הקורס/), COURSE.name);
+    await userEvent.type(within(dialog).getByLabelText(/קוד קורס/), COURSE.code);
+    await userEvent.type(within(dialog).getByLabelText(/סמסטר/), COURSE.semester);
+    await userEvent.click(within(dialog).getByRole("button", { name: "יצירה" }));
+    expect(await screen.findByRole("heading", { name: "התמלול הגיע בהצלחה" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "ייבוא ההרצאה" })).toBeInTheDocument();
   });
 });

@@ -8,11 +8,12 @@ from sqlmodel import Session
 
 from app import messages
 from app.ai_client import AIFactoryDep
-from app.db import get_session
+from app.db import get_session, get_write_session
 from app.models.lecture import Lecture
 from app.settings import SQLITE_INT_MAX
 
 SessionDep = Annotated[Session, Depends(get_session)]
+WriteSessionDep = Annotated[Session, Depends(get_write_session)]
 # One page is enough for a course's lists; a hard cap keeps one request cheap.
 PAGE_SIZE_MAX = 100
 PAGE_SIZE_DEFAULT = 50

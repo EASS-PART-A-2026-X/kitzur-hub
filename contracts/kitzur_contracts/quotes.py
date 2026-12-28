@@ -1,9 +1,39 @@
-"""Quote normalization used to check that a citation repeats the lecturer's words."""
+"""Quote normalization and language guards shared by contracts, backend, AI service and evals."""
 
-from kitzur_contracts.limits import QUOTE_MAX
+import re
+
+from kitzur_contracts.limits import QUOTE_MAX, QUOTE_MIN_WORDS
 
 # Quote marks and ellipses a model adds around or inside a quote.
 QUOTE_TRIM = ".…\"'״׳ "
+# Hebrew attaches single-letter prefixes (ו, ב, כ, ל, מ, ש, ה) directly to the following word.
+HEBREW_PREFIX = "[ובכלמשה]"
+# Scripts that must never leak into Hebrew answers (observed in Qwen4 and MiMo during benchmarks).
+FOREIGN_SCRIPT_RANGES: tuple[tuple[str, str], ...] = (
+    ("\u0400", "\u04ff"),  # Cyrillic
+    ("\u0600", "\u06ff"),  # Arabic
+    ("\u0750", "\u077f"),  # Arabic Supplement
+    ("\u3040", "\u30ff"),  # Hiragana and Katakana
+    ("\u3400", "\u4dbf"),  # CJK Unified Ideographs Extension A
+    ("\u4e00", "\u9fff"),  # CJK Unified Ideographs
+    ("\uac00", "\ud7af"),  # Hangul Syllables
+    ("\ufb50", "\ufdff"),  # Arabic Presentation Forms-A
+    ("\ufe70", "\ufeff"),  # Arabic Presentation Forms-B
+)
+
+
+def has_foreign_script(text: str) -> bool:
+    """Return True when ``text`` contains an Arabic, CJK or Cyrillic character.
+
+    Leaves Hebrew, Latin (English CS terms), Greek math symbols and math operators untouched.
+
+    Args:
+        text: Displayed text to inspect.
+
+    Returns:
+        True when any character falls inside ``FOREIGN_SCRIPT_RANGES``.
+    """
+    return any(first <= char <= last for char in text for first, last in FOREIGN_SCRIPT_RANGES)
 
 
 def normalize_quote(text: str) -> str:
@@ -36,11 +66,11 @@ def clip_quote(quote: str, limit: int = QUOTE_MAX) -> str:
 
 
 def grounded_quote(quote: str, excerpt: str, limit: int = QUOTE_MAX) -> str | None:
-    """Return the quote only if the excerpt really contains it.
+    """Return the quote only if the excerpt really contains it at word boundaries.
 
-    Developer note: a citation shows the quote as the lecturer's words, so a paraphrase or an
-    invented sentence must never pass. Normalizing first lets a faithful quote with different
-    spacing still count.
+    Developer note: a citation shows the quote as the lecturer's words, so a paraphrase, a
+    single-letter match, or a partial-word substring must never pass. A single-word quote is
+    accepted only when it matches the entire normalized excerpt.
 
     Args:
         quote: Quote from the model.
@@ -51,4 +81,11 @@ def grounded_quote(quote: str, excerpt: str, limit: int = QUOTE_MAX) -> str | No
         The normalized quote, at most ``limit`` characters, or None when the excerpt lacks it.
     """
     cleaned = normalize_quote(quote)
-    return clip_quote(cleaned, limit) if cleaned and cleaned in normalize_quote(excerpt) else None
+    norm_excerpt = normalize_quote(excerpt)
+    if not cleaned or not norm_excerpt:
+        return None
+    if len(cleaned.split()) < QUOTE_MIN_WORDS and cleaned != norm_excerpt:
+        return None
+    if re.search(rf"(?<!\w){HEBREW_PREFIX}?{re.escape(cleaned)}(?!\w)", norm_excerpt) is None:
+        return None
+    return clip_quote(cleaned, limit)

@@ -9,7 +9,15 @@ from fastapi import status as http_status
 from sqlmodel import col, select
 
 from app import messages
-from app.deps import PAGE_SIZE_DEFAULT, ItemId, Limit, Offset, SessionDep, get_or_404
+from app.deps import (
+    PAGE_SIZE_DEFAULT,
+    ItemId,
+    Limit,
+    Offset,
+    SessionDep,
+    WriteSessionDep,
+    get_or_404,
+)
 from app.models.course import Course
 from app.models.lecture import Lecture
 from app.models.task import (
@@ -23,6 +31,9 @@ from app.models.task import (
 )
 
 router = APIRouter(tags=["tasks"])
+
+# Content edits mark a task as student-edited so lecture re-analysis preserves it even while todo.
+EDITED_TASK_FIELDS = frozenset({"title", "kind", "due_at", "weight_pct"})
 
 
 @router.get("/courses/{course_id}/tasks", response_model=list[TaskPublic])
@@ -54,7 +65,7 @@ def list_tasks(
     response_model=TaskPublic,
     status_code=http_status.HTTP_201_CREATED,
 )
-def create_task(course_id: ItemId, body: TaskCreate, session: SessionDep) -> Task:
+def create_task(course_id: ItemId, body: TaskCreate, session: WriteSessionDep) -> Task:
     """Create a manual task in a course."""
     get_or_404(session, Course, course_id)
 
@@ -74,7 +85,9 @@ def create_task(course_id: ItemId, body: TaskCreate, session: SessionDep) -> Tas
     status_code=http_status.HTTP_201_CREATED,
     responses={http_status.HTTP_422_UNPROCESSABLE_CONTENT: {}},
 )
-def restore_lecture_task(lecture_id: ItemId, body: LectureTaskRestore, session: SessionDep) -> Task:
+def restore_lecture_task(
+    lecture_id: ItemId, body: LectureTaskRestore, session: WriteSessionDep
+) -> Task:
     """Put back a task found in a lecture after the student removed it and pressed undo.
 
     Raises:
@@ -111,10 +124,13 @@ def read_task(task_id: ItemId, session: SessionDep) -> Task:
 
 
 @router.patch("/tasks/{task_id}", response_model=TaskPublic)
-def update_task(task_id: ItemId, body: TaskUpdate, session: SessionDep) -> Task:
+def update_task(task_id: ItemId, body: TaskUpdate, session: WriteSessionDep) -> Task:
     """Apply only the fields present in the body."""
     task = get_or_404(session, Task, task_id)
-    task.sqlmodel_update(body.model_dump(exclude_unset=True))
+    updates = body.model_dump(exclude_unset=True)
+    task.sqlmodel_update(updates)
+    if updates.keys() & EDITED_TASK_FIELDS:
+        task.edited = True
 
     session.commit()
     session.refresh(task)
@@ -123,7 +139,7 @@ def update_task(task_id: ItemId, body: TaskUpdate, session: SessionDep) -> Task:
 
 
 @router.delete("/tasks/{task_id}", status_code=http_status.HTTP_204_NO_CONTENT)
-def delete_task(task_id: ItemId, session: SessionDep) -> Response:
+def delete_task(task_id: ItemId, session: WriteSessionDep) -> Response:
     """Delete a task."""
     session.delete(get_or_404(session, Task, task_id))
     session.commit()

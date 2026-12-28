@@ -10,6 +10,8 @@ from app.importers.common import TranscriptError
 # A timestamp is MM:SS or HH:MM:SS; each part counts 60 of the next one.
 TIMESTAMP_PARTS = (2, 3)
 SEXAGESIMAL_BASE = 60
+# Longest plausible lecture recording (24 hours): rejects bogus huge timestamps before storage.
+MAX_TIMESTAMP_SECONDS = 86_400.0
 
 HEBREW_MONTHS = {
     "ינואר": 1, "פברואר": 2, "מרץ": 3, "מרס": 3, "אפריל": 4, "מאי": 5, "יוני": 6,
@@ -61,7 +63,7 @@ def hms_to_sec(value: str) -> float:
     for number in numbers:
         seconds = seconds * SEXAGESIMAL_BASE + number
     # float() also reads "nan", "inf" and numbers too long to fit, none of which can be stored.
-    if not math.isfinite(seconds):
+    if not math.isfinite(seconds) or seconds > MAX_TIMESTAMP_SECONDS:
         raise TranscriptError(messages.INVALID_TIMESTAMP.format(value=value))
     return seconds
 

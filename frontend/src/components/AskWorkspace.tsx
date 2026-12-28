@@ -160,7 +160,16 @@ export function AskWorkspace({
       </form>
 
       {workingQuestion && (
-        <AskProgress question={workingQuestion} progress={active ? progress : null} />
+        <>
+          {fixedLectureId !== undefined &&
+            active !== null &&
+            active.input.lecture_id !== fixedLectureId && (
+              <Text size="sm" c="dimmed">
+                {t("ask.activeElsewhere")}
+              </Text>
+            )}
+          <AskProgress question={workingQuestion} progress={active ? progress : null} />
+        </>
       )}
 
       <AskHistory

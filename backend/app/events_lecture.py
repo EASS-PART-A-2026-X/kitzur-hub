@@ -66,7 +66,7 @@ class SummaryWritten(EventDataBase):
 
 
 class TasksExtracted(EventDataBase):
-    """The task extraction step scanned ``candidates`` windows and grounded ``tasks`` tasks."""
+    """The task extraction step scanned ``candidates`` segments and grounded ``tasks`` tasks."""
 
     type: Literal[JobEventType.TASKS_EXTRACTED] = JobEventType.TASKS_EXTRACTED
     candidates: int = Field(ge=0)

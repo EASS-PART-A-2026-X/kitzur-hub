@@ -106,16 +106,13 @@
   padding: var(--kh-space-12) var(--kh-space-16);
   background: var(--kh-surface);
   border: var(--kh-border-1) solid var(--kh-line);
-  border-inline-start: var(--kh-border-3) solid var(--kh-course-accent);
   border-radius: var(--kh-radius);
   color: var(--kh-text);
   text-decoration: none;
 }
 
-/* The spine keeps its course colour on hover; only the hairline darkens. */
 .kh-course-card:hover {
-  border-block-color: var(--kh-muted);
-  border-inline-end-color: var(--kh-muted);
+  border-color: var(--kh-muted);
 }
 
 .kh-course-card:focus-visible {

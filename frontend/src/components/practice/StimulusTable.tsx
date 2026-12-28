@@ -15,7 +15,11 @@ export function StimulusTable({ stimulus }: { stimulus: TableStimulus }) {
   return (
     <div className="kh-stimulus-scroll">
       <table className="kh-stimulus-table kh-figures">
-        {stimulus.caption && <caption dir={dirOf(stimulus.caption)}>{stimulus.caption}</caption>}
+        {stimulus.caption && (
+          <caption>
+            <bdi dir={dirOf(stimulus.caption)}>{stimulus.caption}</bdi>
+          </caption>
+        )}
         <thead>
           <tr>
             {byPosition(stimulus.headers).map(({ key, value }) => (

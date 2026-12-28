@@ -4,13 +4,25 @@
 import { UnstyledButton } from "@mantine/core";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { AnswerTypeValues } from "../../api/generated";
-import type { Lecture, PracticeLectureCount } from "../../api/types";
+import { ANSWER_TYPE, AnswerTypeValues } from "../../api/generated";
+import type { AnswerType, Lecture, PracticeLectureCount } from "../../api/types";
 import { courseOnlyCounts, type QuestionCounts, questionCounts } from "../../lib/practiceCounts";
 import { dirOf } from "../../lib/text";
 
 /** Separator between summary items in a bank row's metadata line. */
 const META_SEP = " · ";
+
+/** Explicit pluralized locale key per answer type, statically checked against `he.ts`. */
+const BANK_TYPE_KEY: Record<
+  AnswerType,
+  | "practice.hub.bankTypeCounts.choice"
+  | "practice.hub.bankTypeCounts.final"
+  | "practice.hub.bankTypeCounts.rubric"
+> = {
+  [ANSWER_TYPE.CHOICE]: "practice.hub.bankTypeCounts.choice",
+  [ANSWER_TYPE.FINAL]: "practice.hub.bankTypeCounts.final",
+  [ANSWER_TYPE.RUBRIC]: "practice.hub.bankTypeCounts.rubric",
+};
 
 interface PracticeLectureBankProps {
   lectures: Lecture[];
@@ -51,7 +63,7 @@ export function PracticeLectureBank({
     for (const type of AnswerTypeValues) {
       const count = item.byType[type];
       if (count > 0) {
-        parts.push(t("practice.hub.bankTypeCount", { count, type: t(`practice.types.${type}`) }));
+        parts.push(t(BANK_TYPE_KEY[type], { count }));
       }
     }
     return parts.join(META_SEP);

@@ -61,6 +61,7 @@ docker run -d --name backend -p 127.0.0.1:8000:8000 -v backend-data:/app/data ki
 | `JOB_RATE_LIMIT_WINDOW_SECONDS` | `3600` | Sliding window duration in seconds for global AI throttling |
 | `JOB_AI_CALLS_PER_WINDOW` | `60` | Maximum AI jobs allowed across all routes per window (`429` `resource_exhausted`) |
 | `JOB_SUMMARIES_PER_WINDOW` | `20` | Maximum lecture summary jobs allowed per window (`429` `resource_exhausted`) |
+| `ALLOW_AI_MODE_SWITCH` | `true` | Allow runtime AI mode toggling via `PUT /ai/mode` (`false` returns `403` on public deployments) |
 
 The hosted setup also needs `SITE_HOST` and `PROXY_SECRET`: see [deploy/azure/README.md](../deploy/azure/README.md). All settings are listed in [`.env.example`](../.env.example). With the default `AI_MODEL=test` no secret is needed. The AI service has no published port: only the backend calls it.
 
@@ -111,9 +112,8 @@ npm run e2e                       # starts a fresh backend (own SQLite file) and
 
 ## Continuous integration
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every pull request and on pushes to `main`. Each job runs one section of `scripts/check_all.sh`, the same script used locally:
-**backend**, **ai-service** and **contracts** (pytest, Ruff), **frontend** (Biome, typecheck, Vitest, build), **repo** (style and standards checks, offline evals) and **e2e** (Playwright).
+**backend**, **ai-service** and **contracts** (pytest, Ruff), **frontend** (Biome, typecheck, Vitest, build), **repo** (style and standards checks, offline evals), **e2e** (Playwright) and **docker** (Compose config and image builds).
 It also fails when `frontend/openapi.json` or `src/api/schema.d.ts` is out of date with the backend code. CI uses no secrets and no real model (`AI_MODEL` stays `test`).
-The Docker build is not in CI.
 
 
 Every guard in the code was removed once to prove a test catches it: see [guards.md](guards.md).
@@ -136,7 +136,7 @@ Browser (http://localhost:8501), with what the user sees:
 | Lectures page "הוספת הרצאה": drop `samples/lecture-03.transcript.md`, reload | The lecture is still listed on the lectures page |
 | Drop the same file again | "הפריט כבר קיים." with a link to the existing lecture |
 | Lectures page "הוספת הרצאה": drop `samples/eass-syllabus.md` | "לא הצלחנו לקרוא את התוכן. בדקו שזה הקובץ הנכון ובפורמט הנכון." (it is not a transcript) |
-| `docker compose stop backend`, then reload | "אין חיבור לשרת. בדקו שהוא פועל ונסו שוב." with a "נסו שוב" button, no stack trace |
+| `docker compose stop backend`, then reload | "אין חיבור לשרת. בדקו את החיבור לאינטרנט ונסו שוב." with a "נסו שוב" button, no stack trace |
 | `docker compose start backend`, then press retry | The page loads again with all data |
 | Practice, "תרגול שאלות קיימות", answer type "בחירה", "התחלת תרגול": answer a question | The correct option gets a bright outline and "נכון" for screen readers, a wrong pick turns red, the explanation appears |
 | Practice, "תרגול שאלות קיימות", answer type "הכל", "התחלת תרגול": reach a showcase question (graph, table, formula, string) | The graph is drawn with its weights, the table and the KaTeX formula render, no model solution is visible before "בדיקה" |

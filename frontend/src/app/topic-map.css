@@ -120,7 +120,8 @@
   color: var(--kh-text);
 }
 
-/* Travels with the reader, in the map's panel or in the narrow bar. */
+/* Travels with the reader, in the map's panel or in the narrow bar, using the Night Studio
+   yellow primary CTA fill so it reads unmistakably as an action button. */
 .kh-ask-cta {
   flex: none;
   display: inline-flex;
@@ -132,16 +133,16 @@
   font: inherit;
   font-size: var(--kh-font-16);
   font-weight: 600;
-  color: var(--kh-text);
+  color: var(--mantine-color-black);
   cursor: pointer;
-  background: var(--kh-accent-soft);
-  border: var(--kh-border-1) solid var(--kh-scope-line);
+  background: var(--mantine-color-accent-6);
+  border: 0;
   border-radius: var(--kh-radius);
-  transition: border-color var(--kh-duration-fast) var(--kh-ease-out);
+  transition: background-color var(--kh-duration-fast) var(--kh-ease-out);
 }
 
 .kh-ask-cta:hover {
-  border-color: var(--kh-accent);
+  background: var(--mantine-color-accent-7);
 }
 
 .kh-ask-cta:focus-visible {
@@ -150,7 +151,7 @@
 }
 
 .kh-ask-cta svg {
-  color: var(--kh-accent);
+  color: var(--mantine-color-black);
 }
 
 /* The list scrolls between its title and the ask button; the line marks where it is cut. */

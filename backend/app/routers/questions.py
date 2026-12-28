@@ -19,6 +19,7 @@ from app.deps import (
     Limit,
     Offset,
     SessionDep,
+    WriteSessionDep,
     get_or_404,
     lecture_in_course,
 )
@@ -28,6 +29,7 @@ from app.models.attempt import Attempt
 from app.models.common import saved_id
 from app.models.course import Course
 from app.models.job import JobKind
+from app.models.lecture import Lecture
 from app.models.question import (
     GeneratePracticeCreate,
     PracticeLectureCount,
@@ -98,7 +100,9 @@ def stimuli_of(session: Session, questions: Sequence[Question]) -> dict[int, lis
     response_model=QuestionDetail,
     status_code=http_status.HTTP_201_CREATED,
 )
-def create_question(course_id: ItemId, body: QuestionCreate, session: SessionDep) -> QuestionDetail:
+def create_question(
+    course_id: ItemId, body: QuestionCreate, session: WriteSessionDep
+) -> QuestionDetail:
     """Add a question to a course, optionally linked to one of its lectures."""
     get_or_404(session, Course, course_id)
     question = build_question(session, course_id, body)
@@ -192,6 +196,13 @@ def generate_practice(
                 http_status.HTTP_422_UNPROCESSABLE_CONTENT,
                 messages.LECTURE_NO_SEGMENTS.format(lecture_id=body.lecture_id),
             )
+    else:
+        lectures = session.exec(select(Lecture).where(Lecture.course_id == course_id)).all()
+        if not any(lecture.segments for lecture in lectures):
+            raise HTTPException(
+                http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+                messages.NO_LECTURES_TO_PRACTICE.format(course_id=course_id),
+            )
     job = submit_job(
         JobRequest(
             JobKind.GENERATE_PRACTICE,
@@ -263,7 +274,7 @@ def read_question(question_id: ItemId, session: SessionDep) -> QuestionDetail:
 
 
 @router.delete("/questions/{question_id}", status_code=http_status.HTTP_204_NO_CONTENT)
-def delete_question(question_id: ItemId, session: SessionDep) -> Response:
+def delete_question(question_id: ItemId, session: WriteSessionDep) -> Response:
     """Delete a question and its attempts; questions sharing its stimuli get copies of them."""
     question = get_or_404(session, Question, question_id)
     detach_dependents(session, question)

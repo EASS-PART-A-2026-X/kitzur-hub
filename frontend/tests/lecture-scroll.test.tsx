@@ -55,16 +55,23 @@ afterEach(() => {
 });
 
 describe("LectureScrollButtons", () => {
-  it("disables each button at its own end of the page", () => {
+  it("disables each button at its own end of the page without dropping focus", () => {
     renderWithProviders(<LectureScrollButtons />);
-    expect(screen.getByRole("button", { name: UP })).toBeDisabled();
-    expect(screen.getByRole("button", { name: DOWN })).toBeEnabled();
+    const up = screen.getByRole("button", { name: UP });
+    const down = screen.getByRole("button", { name: DOWN });
+    expect(up).toHaveAttribute("aria-disabled", "true");
+    expect(down).toHaveAttribute("aria-disabled", "false");
+    // Clicking an aria-disabled button must not scroll.
+    fireEvent.click(up);
+    expect(window.scrollTo).not.toHaveBeenCalled();
     scrollPage(1000);
-    expect(screen.getByRole("button", { name: UP })).toBeEnabled();
-    expect(screen.getByRole("button", { name: DOWN })).toBeEnabled();
+    expect(up).toHaveAttribute("aria-disabled", "false");
+    expect(down).toHaveAttribute("aria-disabled", "false");
+    down.focus();
     scrollPage(BOTTOM);
-    expect(screen.getByRole("button", { name: UP })).toBeEnabled();
-    expect(screen.getByRole("button", { name: DOWN })).toBeDisabled();
+    expect(up).toHaveAttribute("aria-disabled", "false");
+    expect(down).toHaveAttribute("aria-disabled", "true");
+    expect(down).toHaveFocus();
   });
 
   it("stays hidden on a page that barely scrolls, until the page grows", () => {

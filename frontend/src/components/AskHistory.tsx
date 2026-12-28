@@ -31,6 +31,7 @@ interface AskHistoryProps {
 export function AskHistory({ courseId, lectures, history, empty, busy, onRetry }: AskHistoryProps) {
   const { t } = useTranslation();
   const byId = new Map(lectures?.map((lecture) => [lecture.id, lecture]));
+  const knownLectureIds = lectures ? new Set(lectures.map((lecture) => lecture.id)) : undefined;
   return (
     <section className="kh-ask-list">
       <Title order={2} size="h4" className="kh-panel-line">
@@ -47,6 +48,7 @@ export function AskHistory({ courseId, lectures, history, empty, busy, onRetry }
                   courseId={courseId}
                   job={job}
                   scopeTitle={byId.get(job.input.lecture_id ?? 0)?.title}
+                  knownLectureIds={knownLectureIds}
                   nothingToSearch={lectures?.every(
                     (lecture) => Date.parse(lecture.created_at) > Date.parse(job.created_at),
                   )}

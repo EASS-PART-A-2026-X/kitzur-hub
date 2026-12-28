@@ -4,12 +4,7 @@ import heapq
 from dataclasses import dataclass
 from fractions import Fraction
 
-from kitzur_contracts.final_keys import (
-    EdgeListFinalKey,
-    ExactStringFinalKey,
-    NumberFinalKey,
-    SequenceFinalKey,
-)
+from kitzur_contracts.final_keys import EdgeListFinalKey, NumberFinalKey
 from kitzur_contracts.solver_inputs import DEFAULT_VARIABLE_LABEL
 
 from app import messages
@@ -48,14 +43,6 @@ class PrimResult:
             return None
         return solver_key(EdgeListFinalKey, edges=self.edge_order, ordered=True, directed=False)
 
-    def vertex_key(self) -> SequenceFinalKey:
-        """Return the vertex order as an ordered sequence key."""
-        return solver_key(SequenceFinalKey, items=self.vertex_order, ordered=True)
-
-    def total_weight_key(self) -> NumberFinalKey:
-        """Return the tree weight as an exact number key."""
-        return solver_key(NumberFinalKey, value=self.total_weight)
-
 
 @dataclass(frozen=True)
 class MstThresholdResult:
@@ -81,23 +68,6 @@ class MstThresholdResult:
     def threshold_key(self) -> NumberFinalKey | None:
         """Return the threshold as a number key, or None for a bridge."""
         return None if self.threshold is None else solver_key(NumberFinalKey, value=self.threshold)
-
-    def every_mst_key(self) -> ExactStringFinalKey | None:
-        """Return the "in every MST" condition as a string key, or None for a bridge."""
-        return _condition_key(self.every_mst_condition)
-
-    def some_mst_key(self) -> ExactStringFinalKey | None:
-        """Return the "in some MST" condition as a string key, or None for a bridge."""
-        return _condition_key(self.some_mst_condition)
-
-
-def _condition_key(condition: str | None) -> ExactStringFinalKey | None:
-    """Wrap a condition text as a key that ignores case and spaces (``x<5`` is ``X < 5``)."""
-    if condition is None:
-        return None
-    return solver_key(
-        ExactStringFinalKey, value=condition, case_sensitive=False, ignore_whitespace=True
-    )
 
 
 def solve_prim(graph: WeightedGraph, start: str) -> PrimResult:

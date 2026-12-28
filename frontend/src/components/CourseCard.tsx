@@ -30,8 +30,8 @@ export function CourseCard({ course }: { course: Course }) {
         </bdi>
         <bdi dir={dirOf(course.semester)}>{course.semester}</bdi>
       </span>
-      <span className="kh-course-card-name" dir={dirOf(course.name)}>
-        {course.name}
+      <span className="kh-course-card-name">
+        <bdi dir={dirOf(course.name)}>{course.name}</bdi>
       </span>
       {course.exam_date && <ExamBadge examDate={course.exam_date} />}
       {course.next_due_at && (
@@ -73,7 +73,7 @@ function ExamBadge({ examDate }: { examDate: string }) {
       <span>
         {days > 0 ? (
           <>
-            <span className="kh-num">{days}</span> {t("desk.daysToExam", { count: days })},{" "}
+            {t("desk.daysToExamFull", { count: days })},{" "}
             <span className="kh-num">{formatDate(examDate)}</span>
           </>
         ) : (

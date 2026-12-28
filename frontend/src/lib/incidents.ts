@@ -116,7 +116,8 @@ function aiState(ai: boolean | null): ServiceState {
 }
 
 /**
- * Map queue health to a state: a queue at its limit refuses new jobs, so it is degraded.
+ * Map queue health to a state: zero live workers cannot run any job (down), and a full queue
+ * refuses new jobs (degraded).
  *
  * @param jobs Queue health.
  * @returns The queue state.
@@ -124,6 +125,9 @@ function aiState(ai: boolean | null): ServiceState {
 function jobsState(jobs: JobsHealth | null): ServiceState {
   if (!jobs) {
     return SERVICE_STATE.UNKNOWN;
+  }
+  if (jobs.workers_alive <= 0) {
+    return SERVICE_STATE.DOWN;
   }
   return jobs.queued >= jobs.queue_max ? SERVICE_STATE.DEGRADED : SERVICE_STATE.UP;
 }
@@ -197,6 +201,10 @@ export function observe(timeline: StatusTimeline, obs: Observation): StatusTimel
     ...transitionSteps(timeline.known.ai, now.ai, SERVICE_STATE.DOWN, {
       worse: INCIDENT_STEP.AI_DOWN,
       better: INCIDENT_STEP.AI_BACK,
+    }),
+    ...transitionSteps(timeline.known.jobs, now.jobs, SERVICE_STATE.DOWN, {
+      worse: INCIDENT_STEP.WORKERS_DOWN,
+      better: INCIDENT_STEP.WORKERS_BACK,
     }),
     ...transitionSteps(timeline.known.jobs, now.jobs, SERVICE_STATE.DEGRADED, {
       worse: INCIDENT_STEP.QUEUE_FULL,

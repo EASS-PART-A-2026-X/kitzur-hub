@@ -1,5 +1,5 @@
-/* Lecture page: header gear, mode tabs, the ask button's light, featured linked transcript
-   row, quote snippet popup and hero CTA. Logical properties only. */
+/* Lecture page: header gear, mode tabs, linked transcript row, quote snippet popup and hero CTA.
+   The ask button's featured styling and sheen live in ask-cta.css. Logical properties only. */
 
 .kh-lecture-title-row {
   display: flex;
@@ -70,52 +70,8 @@
   border-block-end-color: var(--kh-accent);
 }
 
-/* Asking a question is the feature to notice first, so its tab is tinted even when it is closed. */
-.kh-lecture-tab[data-featured="true"] {
-  padding-inline: var(--kh-space-12);
-  color: var(--kh-text);
-  background: var(--kh-accent-soft);
-  border: var(--kh-border-1) solid var(--kh-scope-line);
-  border-block-end: var(--kh-border-3) solid transparent;
-  border-start-start-radius: var(--kh-radius);
-  border-start-end-radius: var(--kh-radius);
-}
-
-.kh-lecture-tab[data-featured="true"] svg,
 .kh-lecture-tab[data-active="true"] svg {
   color: var(--kh-accent);
-}
-
-.kh-lecture-tab[data-featured="true"][data-active="true"] {
-  border-block-end-color: var(--kh-accent);
-}
-
-/* A strip of light crosses the closed ask tab and the summary's ask button, then rests. */
-.kh-lecture-tab[data-featured="true"],
-.kh-ask-cta {
-  position: relative;
-  overflow: hidden;
-}
-
-/* The strip comes first, so the positioned label and icon paint over it and never fade. */
-.kh-ask-cta > *,
-.kh-lecture-tab[data-featured="true"] > * {
-  position: relative;
-}
-
-.kh-lecture-tab[data-featured="true"]:not([data-active="true"])::before,
-.kh-ask-cta::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  inline-size: 38%;
-  pointer-events: none;
-  background: var(--kh-sheen);
-  /* Edges keep the strip crisp on the pale light-mode tint. */
-  border-inline: var(--kh-border-1) solid var(--kh-scope-line);
-  /* About 0.85s of movement, then 3s of rest. */
-  animation: kh-ask-sheen 3.8s ease-in-out infinite;
 }
 
 .kh-lecture-panel {
@@ -154,7 +110,7 @@
 
   /* Small enough for the three tabs to share one row on a phone. */
   .kh-lecture-tabs .kh-lecture-tab {
-    padding-inline: var(--kh-space-4);
+    padding-inline: var(--kh-space-6);
     font-size: var(--kh-font-14);
   }
 }
@@ -249,18 +205,6 @@
   }
 }
 
-/* Percentages are of the strip's own width: from past the right edge to past the left one. */
-@keyframes kh-ask-sheen {
-  0% {
-    transform: translateX(150%) skewX(-22deg);
-  }
-
-  22%,
-  100% {
-    transform: translateX(-320%) skewX(-22deg);
-  }
-}
-
 @media (pointer: coarse), (max-width: 52.5em) {
   .kh-lecture-tabs {
     gap: var(--kh-space-6);
@@ -272,12 +216,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kh-lecture-tab[data-featured="true"]:not([data-active="true"])::before,
-  .kh-ask-cta::before {
-    content: none;
-    animation: none;
-  }
-
   .kh-lecture-panel {
     animation: none;
   }

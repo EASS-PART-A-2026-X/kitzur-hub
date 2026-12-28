@@ -3,12 +3,11 @@
  * tasks, this week's deadlines, upcoming exams or the last opened course.
  */
 import { Button, Skeleton } from "@mantine/core";
-import { IconBolt } from "@tabler/icons-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { CalendarItem, Course } from "../api/types";
-import { ICON_SIZE, ROUTES } from "../config/constants";
+import { ROUTES } from "../config/constants";
 import { HOME_NEXT_KIND } from "../config/home";
 import { formatDate } from "../lib/dates";
 import { relativeDays } from "../lib/format";
@@ -86,8 +85,8 @@ export function HomeNextStep({
       <section className="kh-next kh-home-next" aria-labelledby={headingId}>
         <div className="kh-next-body">
           <NextStepHeading id={headingId} />
-          <p className="kh-home-next-title" dir={dirOf(course.name)}>
-            {course.name}
+          <p className="kh-home-next-title">
+            <bdi dir={dirOf(course.name)}>{course.name}</bdi>
           </p>
           <p className="kh-muted kh-small kh-facts">
             <span>
@@ -116,8 +115,8 @@ export function HomeNextStep({
     <section className="kh-next kh-home-next" aria-labelledby={headingId}>
       <div className="kh-next-body">
         <NextStepHeading id={headingId} />
-        <p className="kh-home-next-title" dir={dirOf(title)}>
-          {title}
+        <p className="kh-home-next-title">
+          <bdi dir={dirOf(title)}>{title}</bdi>
         </p>
         <p className="kh-muted kh-small kh-facts">
           <span>
@@ -139,7 +138,7 @@ export function HomeNextStep({
 }
 
 /**
- * The card's heading with its icon, the same while loading and once the step is known.
+ * The card's heading, the same while loading and once the step is known.
  *
  * @param props The id that labels the section.
  * @returns The heading.
@@ -148,7 +147,6 @@ function NextStepHeading({ id }: { id: string }) {
   const { t } = useTranslation();
   return (
     <h2 id={id} className="kh-eyebrow">
-      <IconBolt size={ICON_SIZE.NAV} aria-hidden />
       {t("home.nextStepHeading")}
     </h2>
   );

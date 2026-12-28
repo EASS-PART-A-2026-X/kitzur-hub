@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from kitzur_contracts.templates import ExamTemplateSpec, template_total_points
-from pydantic import TypeAdapter
+from pydantic import FiniteFloat, TypeAdapter
 from sqlalchemy import Column
 from sqlmodel import Field, SQLModel
 
@@ -46,7 +46,7 @@ class ExamTemplatePublic(SQLModel):
     id: int
     course_id: int
     spec: ExamTemplateSpec
-    total_points: float
+    total_points: FiniteFloat
     source_material_ids: list[int]
     confirmed: bool
     confirmed_at: datetime | None

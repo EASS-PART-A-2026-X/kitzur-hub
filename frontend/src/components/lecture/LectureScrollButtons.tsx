@@ -118,8 +118,10 @@ export function LectureScrollButtons() {
           type="button"
           className="kh-scroll-button"
           aria-label={top}
-          disabled={atTop}
-          onClick={() => scrollTo(0)}
+          aria-disabled={atTop}
+          onClick={() => {
+            if (!atTop) scrollTo(0);
+          }}
         >
           <IconArrowUp size={ICON_SIZE.MENU} aria-hidden />
         </button>
@@ -129,8 +131,10 @@ export function LectureScrollButtons() {
           type="button"
           className="kh-scroll-button"
           aria-label={bottom}
-          disabled={atBottom}
-          onClick={() => scrollTo(maxScroll())}
+          aria-disabled={atBottom}
+          onClick={() => {
+            if (!atBottom) scrollTo(maxScroll());
+          }}
         >
           <IconArrowDown size={ICON_SIZE.MENU} aria-hidden />
         </button>

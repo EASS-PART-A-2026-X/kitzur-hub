@@ -18,7 +18,7 @@ queue and the rules of each domain object. Interactive docs: http://localhost:80
 | GET                | `/health`                                          | 200           |                         |
 | GET                | `/health/ai` (is the AI service up?)               | 200           | 503                     |
 | GET                | `/health/jobs` (worker count and queue depth)      | 200           |                         |
-| GET                | `/jobs` (`?course_id=&kind=&status=`)              | 200           | 422                     |
+| GET                | `/jobs` (`?course_id=&lecture_id=&kind=&status=`)  | 200           | 422                     |
 | POST               | `/jobs/general-answer`                             | 202           | 422, 429, 503           |
 | POST               | `/courses/{id}/ask`                                | 202           | 404, 409, 422, 429, 503 |
 | GET                | `/jobs/{id}`                                       | 200           | 404                     |
@@ -31,6 +31,7 @@ queue and the rules of each domain object. Interactive docs: http://localhost:80
 | GET, PATCH, DELETE | `/lectures/{id}`                                   | 200, 200, 204 | 404, 422                |
 | POST               | `/lectures/{id}/analyze`                           | 202           | 404, 409, 422, 429, 503 |
 | GET                | `/lectures/{id}/analysis`                          | 200           | 404                     |
+| POST               | `/lectures/{id}/tasks`                             | 201           | 404, 422                |
 | GET                | `/courses/{id}/radar`                              | 200           | 404                     |
 | GET, POST          | `/courses/{id}/tasks` (`?status=`)                 | 200, 201      | 404, 422                |
 | GET, PATCH, DELETE | `/tasks/{id}`                                      | 200, 200, 204 | 404, 422                |
@@ -41,7 +42,8 @@ queue and the rules of each domain object. Interactive docs: http://localhost:80
 | GET, DELETE        | `/questions/{id}`                                  | 200, 204      | 404                     |
 | GET                | `/courses/{id}/practice` (`?count=&lecture_id=&answer_type=&question_id=`) | 200 | 404, 422 |
 | POST               | `/courses/{id}/practice/generate` (`{"count", "lecture_id"}`) | 202 | 404, 409, 422, 429, 503 |
-| GET                | `/courses/{id}/practice/summary`                   | 200           | 404                     |
+| GET                | `/courses/{id}/practice/summary` (`?lecture_id=`)  | 200           | 404                     |
+| GET                | `/courses/{id}/practice/counts`                    | 200           | 404                     |
 | POST               | `/questions/{id}/attempts`                         | 201           | 404, 422                |
 | PATCH              | `/attempts/{id}/rubric`                            | 200           | 404, 422                |
 | GET, PUT, DELETE   | `/courses/{id}/exam-template`                      | 200, 200, 204 | 404, 422                |
@@ -52,10 +54,11 @@ queue and the rules of each domain object. Interactive docs: http://localhost:80
 | GET, DELETE        | `/mock-exams/{id}`                                 | 200, 204      | 404                     |
 | GET, POST          | `/mock-exams/{id}/attempts`                        | 200, 201      | 404                     |
 | GET                | `/mock-exam-attempts/{id}`                         | 200           | 404                     |
+| POST               | `/mock-exam-attempts/{id}/check`                   | 200           | 404, 409, 422           |
 | POST               | `/mock-exam-attempts/{id}/submit`                  | 200           | 404, 409, 422           |
 | PATCH              | `/mock-exam-attempts/{id}/rubric`                  | 200           | 404, 409, 422           |
 | POST               | `/mock-exams/{id}/questions/{qid}/parts/{part}/save-to-practice` | 201 | 404, 422          |
-| GET, PUT           | `/ai/mode` (`{"mode": "offline"}` or `"live"`)     | 200           | 400, 422, 502, 503      |
+| GET, PUT           | `/ai/mode` (`{"mode": "offline"}` or `"live"`)     | 200           | 400, 403, 422, 502, 503 |
 
 Paged lists (courses, lectures, tasks, materials, questions, jobs) accept `limit` (1-100, default 50) and `offset`. An id that is not a positive integer is a 422. Request bodies reject unknown fields. PATCH changes only the fields sent; `null` clears optional fields and is rejected for required ones.
 
@@ -86,7 +89,7 @@ Each real step appends one stored event with a measured fact, never a timer or a
 | `.vtt`    | WebVTT captions, `Speaker: text` cues                                        |
 | `.txt`    | Plain text, one segment per paragraph                                        |
 
-- **Privacy:** only whitelisted fields are read, and speakers are stored as `מרצה` (the speaker with the most text), `סטודנט/ית` or `לא ידוע`, never by name.
+- **Privacy:** only whitelisted fields are read, and speakers are stored as `lecturer` (the speaker with the most text), `student` or `unknown`, never by name (and shown in Hebrew in the UI).
 - **Real transcripts in this repo** (`backend/app/seed_data/`) went through `backend/scripts/anonymize_transcript.py`: speakers become roles, and every participant name in the text, e-mail address and phone number is replaced by a placeholder. The Algorithms 1 lectures were then also edited by hand to remove identifying details. Raw files stay in the gitignored `private/` folder.
 - **Duplicates:** the same transcript uploaded twice to one course returns 409 with the existing `lecture_id`.
 - **Limits:** files are capped at 5 MB and 300,000 characters.

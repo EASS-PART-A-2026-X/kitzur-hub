@@ -1,7 +1,7 @@
 """Size limits of the AI contract and the question model, shared so all sides check one bound.
 
 Developer note: the excerpt and citation limits are token-cost controls (decisions log,
-2026-12-08): five excerpts of at most 2,000 characters and three short quotes keep one
+2026-12-08): ten excerpts of at most 2,000 characters and three short quotes keep one
 answer cheap without losing grounding.
 """
 
@@ -17,8 +17,9 @@ SEGMENT_TEXT_MAX = 2000
 MAX_SEGMENTS = 10
 # Quotes one answer may cite (token-cost control above).
 MAX_CITATIONS = 3
-# A citation is a short quote that can be found in the excerpt, not a paragraph.
+# A citation is a short quote that can be found in the excerpt, not a paragraph or a single letter.
 QUOTE_MAX = 120
+QUOTE_MIN_WORDS = 2
 
 # Question model v2 (stage 3.5). Sized for the Algorithms 1 exam: 4 questions of up to 8 parts,
 # graphs of a dozen vertices, knapsack tables of about 10 x 10, a KMP string of 20 letters.

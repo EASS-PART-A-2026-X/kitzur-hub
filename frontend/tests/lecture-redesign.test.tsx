@@ -112,7 +112,7 @@ describe("Lecture page tabs", () => {
 });
 
 describe("Light crossing the ask buttons", () => {
-  const css = readFileSync(resolve(import.meta.dirname, "../src/app/lecture-page.css"), "utf8");
+  const css = readFileSync(resolve(import.meta.dirname, "../src/app/ask-cta.css"), "utf8");
   const STRIP =
     /\.kh-lecture-tab\[data-featured="true"\]:not\(\[data-active="true"\]\)::before,\s*\.kh-ask-cta::before\s*\{[^}]*/g;
 

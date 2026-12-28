@@ -148,6 +148,7 @@ def grade_leaf(leaf: PartSpec, answer: PartAnswer | None) -> PartResult:
         model_solution=leaf.model_solution,
         rubric=leaf.rubric,
         ticked=answer.ticked if isinstance(answer, RubricAnswer) else [],
+        grounding=leaf.grounding,
     )
 
 

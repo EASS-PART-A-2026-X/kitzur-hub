@@ -189,43 +189,35 @@ def check_edge_count(adjacency: dict[str, list[str]], directed: bool) -> None:
         )
 
 
-class BfsSolverInput(BaseModel):
+class _TraversalSolverInput(BaseModel):
+    """Shared graph-traversal input: ordered neighbour lists, start vertex and edge cap."""
+
+    model_config = FORBID
+
+    nodes: Nodes
+    adjacency: Adjacency
+    directed: bool = False
+    start: EdgeNode
+    title: Title
+
+    @model_validator(mode="after")
+    def edges_fit_drawing(self) -> Self:
+        """The graph has at most ``GRAPH_EDGES_MAX`` edges (``ValueError`` otherwise)."""
+        check_edge_count(self.adjacency, self.directed)
+        return self
+
+
+class BfsSolverInput(_TraversalSolverInput):
     """A graph as ordered neighbour lists and the vertex BFS starts from."""
 
-    model_config = FORBID
-
     kind: Literal[SolverInputKind.BFS]
-    nodes: Nodes
-    adjacency: Adjacency
-    directed: bool = False
-    start: EdgeNode
-    title: Title
-
-    @model_validator(mode="after")
-    def edges_fit_drawing(self) -> Self:
-        """The graph has at most ``GRAPH_EDGES_MAX`` edges (``ValueError`` otherwise)."""
-        check_edge_count(self.adjacency, self.directed)
-        return self
 
 
-class DfsSolverInput(BaseModel):
+class DfsSolverInput(_TraversalSolverInput):
     """A graph as ordered neighbour lists, the start vertex and whether to visit every vertex."""
 
-    model_config = FORBID
-
     kind: Literal[SolverInputKind.DFS]
-    nodes: Nodes
-    adjacency: Adjacency
-    directed: bool = False
-    start: EdgeNode
     visit_all: bool = False
-    title: Title
-
-    @model_validator(mode="after")
-    def edges_fit_drawing(self) -> Self:
-        """The graph has at most ``GRAPH_EDGES_MAX`` edges (``ValueError`` otherwise)."""
-        check_edge_count(self.adjacency, self.directed)
-        return self
 
 
 SolverInput = Annotated[

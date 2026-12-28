@@ -6,6 +6,7 @@ from typing import ClassVar
 
 from kitzur_contracts.enums import SpeakerRole
 from kitzur_contracts.limits import LECTURE_TITLE_MAX
+from pydantic import FiniteFloat
 from sqlalchemy import JSON, Column, Dialect, TypeDecorator, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
@@ -36,8 +37,8 @@ class Segment(SQLModel):
 
     model_config = STRICT
 
-    start_sec: float = Field(ge=0)
-    end_sec: float = Field(ge=0)
+    start_sec: FiniteFloat = Field(ge=0)
+    end_sec: FiniteFloat = Field(ge=0)
     speaker: SpeakerRole
     text: str = Field(min_length=1, max_length=SEGMENT_TEXT_MAX)
 
@@ -102,7 +103,7 @@ class Lecture(LectureBase, table=True):
     course_id: int = Field(foreign_key="course.id", index=True, ondelete="CASCADE")
     source_format: SourceFormat
     segments: list[Segment] = Field(sa_column=Column(SegmentList, nullable=False))
-    duration_sec: float = Field(ge=0)
+    duration_sec: FiniteFloat = Field(ge=0)
     sha256: str = Field(min_length=SHA256_HEX_LENGTH, max_length=SHA256_HEX_LENGTH)
     created_at: datetime = Field(sa_type=UTCDateTime)
 
@@ -130,7 +131,7 @@ class LecturePublic(LectureBase):
     id: int
     course_id: int
     source_format: SourceFormat
-    duration_sec: float
+    duration_sec: FiniteFloat
     segment_count: int
     analyzed: bool
     created_at: datetime

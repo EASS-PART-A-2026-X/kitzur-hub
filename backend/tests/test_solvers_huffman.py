@@ -193,42 +193,6 @@ def test_same_input_same_code() -> None:
     assert _huffman(CLRS) == _huffman(dict(CLRS))
 
 
-def test_encode() -> None:
-    """A text encodes to its symbols' codes back to back."""
-    result = _huffman(CLRS)
-    assert result.encode("fab") == "11000101"
-    assert result.encode("") == ""
-
-
-def test_encode_rejects_unknown_symbol() -> None:
-    """A character without a code is a solver error."""
-    with pytest.raises(
-        SolverInputError, match=re.escape(messages.UNKNOWN_SYMBOL.format(symbol="z"))
-    ):
-        _huffman(CLRS).encode("az")
-
-
-def test_keys() -> None:
-    """Encoding and single codes are exact strings; lengths are number keys."""
-    result = _huffman(CLRS)
-    assert result.encoding_key("fab").model_dump(mode="json") == {
-        "format": "exact_string",
-        "value": "11000101",
-        "case_sensitive": False,
-        "ignore_whitespace": True,
-    }
-    assert result.code_key("e").value == "1101"
-    assert result.weighted_path_length_key().model_dump(mode="json") == {
-        "format": "number",
-        "value": 224.0,
-        "tolerance": 0.0,
-    }
-    with pytest.raises(SolverInputError):
-        result.code_key("q")
-    with pytest.raises(SolverInputError, match="at least 1 character"):
-        result.encoding_key("")
-
-
 def test_average_bits_key_is_rounded_with_a_tolerance() -> None:
     """5/3 bits per symbol: the key shows 1.6667 and accepts a student's 1.67."""
     result = _huffman({"a": 1, "b": 1, "c": 1})
@@ -249,11 +213,10 @@ def test_sum_too_large_for_a_float_is_rejected() -> None:
 
 
 def test_symbols_are_strict() -> None:
-    """A bool or a text is not a frequency."""
-    with pytest.raises(ValidationError):
-        HuffmanSymbol.model_validate({"symbol": "a", "frequency": True})
-    with pytest.raises(ValidationError):
-        HuffmanSymbol.model_validate({"symbol": "a", "frequency": "2"})
+    """A bool, text or non-finite float is not a valid frequency."""
+    for bad in (True, "2", math.nan, math.inf, -math.inf):
+        with pytest.raises(ValidationError):
+            HuffmanSymbol.model_validate({"symbol": "a", "frequency": bad})
 
 
 @pytest.mark.parametrize(
@@ -269,8 +232,6 @@ def test_symbols_are_strict() -> None:
         ({"": 1.0}, messages.EMPTY_SYMBOL),
         ({"A": 0.0}, messages.NON_POSITIVE_FREQUENCY.format(symbol="A", frequency=0.0)),
         ({"A": 2.0, "B": -1.0}, messages.NON_POSITIVE_FREQUENCY.format(symbol="B", frequency=-1.0)),
-        ({"A": math.nan}, messages.NON_POSITIVE_FREQUENCY.format(symbol="A", frequency=math.nan)),
-        ({"A": math.inf}, messages.NON_POSITIVE_FREQUENCY.format(symbol="A", frequency=math.inf)),
     ],
 )
 def test_rejects_bad_input(frequencies: dict[str, float], message: str) -> None:

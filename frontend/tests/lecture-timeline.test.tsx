@@ -248,6 +248,10 @@ describe("LectureTimelineBar on the lecture page", () => {
     expect(within(bar).getByText("1:02:05")).toBeInTheDocument();
     expect(bar.querySelector(".kh-lbar-track")).toHaveAttribute("dir", "ltr");
     expect(bar.querySelector(".kh-lbar-ends")).toHaveAttribute("dir", "ltr");
+    const tones = [...bar.querySelectorAll(".kh-lbar-topic")].map((el) =>
+      el.getAttribute("data-tone"),
+    );
+    expect(tones).toEqual(["0", "1"]);
 
     // Switch to Ask, then pick topic 2 on the bar: returns to summary and scrolls to #kh-sum-s2.
     await userEvent.click(within(tablist).getByRole("tab", { name: "יש לי שאלה" }));
@@ -258,6 +262,7 @@ describe("LectureTimelineBar on the lecture page", () => {
 
     // The two fixture radar hits (61s and 71s in a 3725s lecture) are grouped into one button.
     const grouped = within(bar).getByRole("button", { name: "שני רמזים למבחן סביב 1:01" });
+    expect(grouped).toHaveTextContent("2");
     grouped.focus();
     await userEvent.keyboard("{Enter}");
     const menuItem = await screen.findByRole("menuitem", { name: /PATCH לעומת PUT/ });

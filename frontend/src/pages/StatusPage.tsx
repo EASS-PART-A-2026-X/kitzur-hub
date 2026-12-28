@@ -29,6 +29,7 @@ const GUIDE_KEY = {
   up: "status.guide.up",
   degraded: "status.guide.degraded",
   aiDown: "status.guide.aiDown",
+  jobsDown: "status.guide.jobsDown",
   down: "status.guide.down",
   unknown: "status.guide.unknown",
 } as const;
@@ -42,14 +43,11 @@ const GUIDE_KEY = {
  */
 function guideKeyFor(
   overall: ServiceState,
-  states: { backend: ServiceState; ai: ServiceState } | null,
+  states: { backend: ServiceState; ai: ServiceState; jobs: ServiceState } | null,
 ) {
-  if (
-    overall === SERVICE_STATE.DOWN &&
-    states?.backend === SERVICE_STATE.UP &&
-    states.ai === SERVICE_STATE.DOWN
-  ) {
-    return GUIDE_KEY.aiDown;
+  if (overall === SERVICE_STATE.DOWN && states?.backend === SERVICE_STATE.UP) {
+    if (states.ai === SERVICE_STATE.DOWN) return GUIDE_KEY.aiDown;
+    if (states.jobs === SERVICE_STATE.DOWN) return GUIDE_KEY.jobsDown;
   }
   return GUIDE_KEY[overall];
 }

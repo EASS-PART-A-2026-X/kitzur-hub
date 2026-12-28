@@ -1,6 +1,6 @@
-/* Lecture timeline bar above the tabs: proportional topic segments, gold exam-hint marks and a key.
-   Loaded after theme-shell.css so topic segments keep their proportional inline width while the
-   hint marks get 44px on touch screens. Logical properties only. */
+/* Lecture timeline bar above the tabs: distinct coloured topic segments, gold diamond exam-hint
+   pins and a matching key. Loaded after theme-shell.css so topic segments keep their proportional
+   inline width while hint marks get 44px on touch screens. Logical properties only. */
 
 .kh-lbar {
   display: flex;
@@ -35,10 +35,26 @@
 
 .kh-lbar-key-topic {
   flex: none;
-  inline-size: var(--kh-space-20);
-  block-size: var(--kh-space-12);
+  display: inline-flex;
+  gap: var(--kh-space-2);
+}
+
+.kh-lbar-key-chip {
+  display: block;
+  inline-size: var(--kh-space-8);
+  block-size: var(--kh-space-10);
+  border-radius: var(--kh-space-2);
   background: var(--kh-timeline-topic);
-  border-radius: var(--kh-radius);
+}
+
+.kh-lbar-key-mark {
+  flex: none;
+  display: inline-block;
+  inline-size: var(--kh-space-10);
+  block-size: var(--kh-space-10);
+  background: var(--kh-accent);
+  border-radius: var(--kh-space-2);
+  transform: rotate(45deg);
 }
 
 .kh-lbar-track {
@@ -81,7 +97,30 @@
   border-inline-end: var(--kh-border-2) solid var(--kh-surface);
   border-radius: var(--kh-radius);
   box-sizing: border-box;
-  transition: background-color var(--kh-duration-fast) var(--kh-ease-out);
+  transition: transform var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+[data-tone="0"] .kh-lbar-topic-fill,
+.kh-lbar-key-chip[data-tone="0"] {
+  background: var(--kh-timeline-0);
+}
+
+[data-tone="1"] .kh-lbar-topic-fill,
+.kh-lbar-key-chip[data-tone="1"] {
+  background: var(--kh-timeline-1);
+}
+
+[data-tone="2"] .kh-lbar-topic-fill,
+.kh-lbar-key-chip[data-tone="2"] {
+  background: var(--kh-timeline-2);
+}
+
+[data-tone="3"] .kh-lbar-topic-fill {
+  background: var(--kh-timeline-3);
+}
+
+[data-tone="4"] .kh-lbar-topic-fill {
+  background: var(--kh-timeline-topic);
 }
 
 .kh-lbar-topic[data-last="true"] .kh-lbar-topic-fill {
@@ -89,7 +128,7 @@
 }
 
 .kh-lbar-topic:hover .kh-lbar-topic-fill {
-  background: var(--kh-muted);
+  transform: scaleY(1.25);
 }
 
 .kh-lbar-topic:focus-visible,
@@ -103,7 +142,7 @@
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
-  inline-size: var(--kh-space-20);
+  inline-size: var(--kh-space-24);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -114,24 +153,55 @@
   transform: translateX(-50%);
 }
 
-.kh-lbar-mark-tick {
+/* Exam hint pin: a crisp gold stem with a diamond cap outlined in the page colour so it cuts
+   cleanly across every topic colour behind it. */
+.kh-lbar-mark-pin {
+  position: relative;
   display: block;
   flex: none;
   inline-size: var(--kh-space-4);
-  block-size: var(--kh-space-18);
+  block-size: var(--kh-space-24);
   background: var(--kh-accent);
   border-radius: var(--kh-radius);
-  /* A gap in the page colour, so the mark stands apart from the pieces it crosses. */
   outline: var(--kh-border-2) solid var(--kh-surface);
   transition: transform var(--kh-duration-fast) var(--kh-ease-out);
 }
 
-.kh-lbar-mark[data-grouped="true"] .kh-lbar-mark-tick {
-  inline-size: var(--kh-space-6);
+.kh-lbar-mark-pin::before {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(-1 * var(--kh-space-2));
+  inset-inline-start: 50%;
+  inline-size: var(--kh-space-10);
+  block-size: var(--kh-space-10);
+  background: var(--kh-accent);
+  border: var(--kh-border-2) solid var(--kh-surface);
+  border-radius: var(--kh-space-2);
+  transform: translateX(-50%) rotate(45deg);
 }
 
-.kh-lbar-mark:hover .kh-lbar-mark-tick {
-  transform: scaleY(1.15);
+/* Grouped hints replace the diamond with a gold pill holding the exact hint count. */
+.kh-lbar-mark-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: auto;
+  min-inline-size: var(--kh-space-20);
+  block-size: var(--kh-space-20);
+  padding-inline: var(--kh-space-4);
+  color: var(--kh-on-accent);
+  font-family: var(--kh-font-mono);
+  font-size: var(--kh-font-14);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.kh-lbar-mark-count::before {
+  content: none;
+}
+
+.kh-lbar-mark:hover .kh-lbar-mark-pin {
+  transform: scale(1.12);
 }
 
 .kh-lbar-ends {
@@ -164,11 +234,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .kh-lbar-topic-fill,
-  .kh-lbar-mark-tick {
+  .kh-lbar-mark-pin {
     transition: none;
   }
 
-  .kh-lbar-mark:hover .kh-lbar-mark-tick {
+  .kh-lbar-topic:hover .kh-lbar-topic-fill,
+  .kh-lbar-mark:hover .kh-lbar-mark-pin {
     transform: none;
   }
 }

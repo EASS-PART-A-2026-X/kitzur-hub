@@ -108,7 +108,7 @@ describe("ExerciseBuilder on the practice page", () => {
     await buildAndGenerate();
 
     expect(await screen.findByTestId("practice-generating")).toBeInTheDocument();
-    expect(screen.getByText("יוצרים עבורך תרגול חדש")).toBeInTheDocument();
+    expect(screen.getByText("יוצרים עבורכם תרגול חדש")).toBeInTheDocument();
     expect(screen.queryByText("כמה שאלות ליצור?")).toBeNull();
     expect(sent).toEqual([{ lecture_id: LECTURE.id, count: 5 }]);
     await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));

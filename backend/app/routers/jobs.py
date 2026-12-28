@@ -32,6 +32,7 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 POLL_SECONDS = 0.25
 HEARTBEAT_SECONDS = 15.0
+HEARTBEAT_FRAME = "event: heartbeat\ndata: {}\n\n"
 
 
 class EventStreamResponse(StreamingResponse):
@@ -194,7 +195,7 @@ async def event_stream(
             return
         idle = 0.0 if rows else idle + poll
         if idle >= heartbeat:
-            yield "event: heartbeat\ndata: {}\n\n"
+            yield HEARTBEAT_FRAME
             idle = 0.0
         await asyncio.sleep(poll)
 

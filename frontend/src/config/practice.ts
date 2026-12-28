@@ -52,7 +52,6 @@ export const ARIA_ATTR = {
 /** Text direction tokens for explicit bidi isolation of graded answers and sequences. */
 export const TEXT_DIR = {
   LTR: "ltr",
-  RTL: "rtl",
 } as const;
 
 /** Separator between the student's answer and the revealed key after grading. */

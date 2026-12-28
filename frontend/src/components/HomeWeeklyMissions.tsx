@@ -2,7 +2,7 @@
  * "This week's missions" on the Control Center: open tasks due this week (plus overdue tasks) and
  * imminent course exams across all courses, and the next deadline when it is further away.
  */
-import { IconChecklist, IconCircleCheck } from "@tabler/icons-react";
+import { IconChecklist } from "@tabler/icons-react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
@@ -49,9 +49,8 @@ export function HomeWeeklyMissions({ calendar }: HomeWeeklyMissionsProps) {
               {missions.length > 0 ? (
                 <MissionList missions={missions} />
               ) : (
-                <p className="kh-home-missions-empty">
-                  <IconCircleCheck size={ICON_SIZE.NAV} aria-hidden />
-                  <span>{t(next.length > 0 ? "home.missionsClear" : "home.missionsEmpty")}</span>
+                <p className="kh-home-missions-empty kh-muted">
+                  {t(next.length > 0 ? "home.missionsClear" : "home.missionsEmpty")}
                 </p>
               )}
               {hidden > 0 && (
@@ -105,16 +104,15 @@ function MissionList({ missions }: { missions: HomeMission[] }) {
                     className={
                       isExam ? "kh-home-mission-title kh-on-exam" : "kh-home-mission-title"
                     }
-                    dir={dirOf(title)}
                   >
-                    {title}
+                    <bdi dir={dirOf(title)}>{title}</bdi>
                   </span>
                   <span className="kh-home-mission-course">
                     <bdi className="kh-course-pill" dir={dirOf(mission.courseCode)}>
                       {mission.courseCode}
                     </bdi>
-                    <span className="kh-truncate" dir={dirOf(mission.courseName)}>
-                      {mission.courseName}
+                    <span className="kh-truncate">
+                      <bdi dir={dirOf(mission.courseName)}>{mission.courseName}</bdi>
                     </span>
                   </span>
                 </span>

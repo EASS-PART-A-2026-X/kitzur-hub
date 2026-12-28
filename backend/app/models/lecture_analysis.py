@@ -12,7 +12,7 @@ from kitzur_contracts.lecture_summary import (
     SummarySection,
 )
 from kitzur_contracts.limits import GROUNDING_QUOTE_MAX, RADAR_REASON_MAX, TOPIC_MAX
-from pydantic import TypeAdapter
+from pydantic import FiniteFloat, TypeAdapter
 from sqlalchemy import Column, Text
 from sqlmodel import AutoString, Field, SQLModel
 
@@ -63,7 +63,7 @@ class RadarHitBase(SQLModel):
 
     lecture_id: int
     segment_index: int = Field(ge=0)
-    start_sec: float = Field(ge=0)
+    start_sec: FiniteFloat = Field(ge=0)
     quote: str = Field(max_length=GROUNDING_QUOTE_MAX)
     topic: str = Field(max_length=TOPIC_MAX)
     reason: str = Field(max_length=RADAR_REASON_MAX)
@@ -105,6 +105,7 @@ class LectureAnalysisPublic(SQLModel):
     """GET /lectures/{id}/analysis: what the last analysis saved and whether one is running."""
 
     lecture_id: int
+    analyzed: bool
     summary: LectureSummaryPublic | None
     radar_hits: list[RadarHitPublic]
     tasks: list[TaskPublic] = Field(default_factory=list)

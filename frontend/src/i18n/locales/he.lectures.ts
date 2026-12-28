@@ -5,7 +5,7 @@
 const lectures = {
   listLabel: "רשימת ההרצאות",
   dropTitle: "גררו לכאן תמלולי הרצאות",
-  dropHint: "קבצים נתמכים: \u2066{{formats}}\u2069 (כולל ההורדה מ-Kitzur)",
+  dropHint: "קבצים נתמכים: \u2066{{formats}}\u2069 (כולל ההורדה מ-KitzurHub)",
   fromZoom: "יש לכם הקלטה ב-Zoom? ייבוא בלי קובץ",
   linkLabel: "קישור לסרטון ב-YouTube",
   linkPlaceholder: "https://www.youtube.com/watch?v=...",

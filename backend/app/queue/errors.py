@@ -49,6 +49,20 @@ class JobCourseMissing(Exception):
         self.course_id = course_id
 
 
+class JobLectureMissing(Exception):
+    """Raised when the lecture was deleted between the route's check and the enqueue."""
+
+    def __init__(self, lecture_id: int, kind: JobKind) -> None:
+        """Record which lecture is gone.
+
+        Args:
+            lecture_id: The lecture the job was for.
+            kind: The job kind that was refused, for the log message.
+        """
+        super().__init__(messages.JOB_LECTURE_MISSING.format(lecture_id=lecture_id, kind=kind))
+        self.lecture_id = lecture_id
+
+
 class RateLimitExceeded(Exception):
     """Raised when ``enqueue`` would go over an hourly AI limit."""
 

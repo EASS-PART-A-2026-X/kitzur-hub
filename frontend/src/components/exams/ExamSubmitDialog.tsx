@@ -48,11 +48,16 @@ export function ExamSubmitDialog({
           const counts = progress[index];
           return (
             <li key={question.id} data-complete={isComplete(counts)}>
-              {t("exams.mock.runner.confirmRow", {
-                n: question.position,
-                answered: counts.answered,
-                required: counts.required,
-              })}
+              {t(
+                counts.answered > counts.required
+                  ? "exams.mock.runner.confirmRowExtra"
+                  : "exams.mock.runner.confirmRow",
+                {
+                  n: question.position,
+                  answered: counts.answered,
+                  required: counts.required,
+                },
+              )}
             </li>
           );
         })}

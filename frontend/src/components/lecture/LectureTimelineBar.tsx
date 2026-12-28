@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import type { LectureAnalysis, RadarHit, Segment } from "../../api/types";
 import {
   DESKTOP_MARK_GAP_PCT,
+  TIMELINE_KEY_TONES,
+  TIMELINE_TOPIC_TONE_COUNT,
   TIMELINE_TOUCH_QUERY,
   TOUCH_MARK_GAP_PCT,
 } from "../../config/lectureTimeline";
@@ -64,6 +66,7 @@ export function LectureTimelineBar({
           <TimelineTopicPiece
             key={topic.sectionNumber}
             topic={topic}
+            tone={index % TIMELINE_TOPIC_TONE_COUNT}
             last={index === timeline.topics.length - 1}
             onSelect={touch ? undefined : onSelectTopic}
           />
@@ -79,7 +82,11 @@ export function LectureTimelineBar({
       <ul className="kh-lbar-key">
         {timeline.topics.length > 0 && (
           <li>
-            <span className="kh-lbar-key-topic" aria-hidden />
+            <span className="kh-lbar-key-topic" aria-hidden>
+              {TIMELINE_KEY_TONES.slice(0, timeline.topics.length).map((tone) => (
+                <span key={tone} className="kh-lbar-key-chip" data-tone={tone} />
+              ))}
+            </span>
             {t(
               touch
                 ? "lectureAnalysis.timeline.topicKey"
@@ -89,7 +96,7 @@ export function LectureTimelineBar({
         )}
         {timeline.marks.length > 0 && (
           <li>
-            <span className="kh-lbar-mark-tick" aria-hidden />
+            <span className="kh-lbar-key-mark" aria-hidden />
             {t("lectureAnalysis.timeline.markKey")}
           </li>
         )}

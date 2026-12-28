@@ -18,7 +18,6 @@
   --kh-accent-soft: rgba(122, 96, 0, 0.1);
   --kh-error-soft: rgba(181, 56, 38, 0.08);
   --kh-ok-soft: rgba(43, 118, 62, 0.1);
-  --kh-ok-line: rgba(43, 118, 62, 0.34);
   /* Per-course editorial ink palette (slots 0..5, >= 6:1 on --kh-surface). */
   --kh-course-0: #8c3648;
   --kh-course-0-soft: rgba(140, 54, 72, 0.08);
@@ -38,8 +37,8 @@
   --kh-course-5: #7a5418;
   --kh-course-5-soft: rgba(122, 84, 24, 0.08);
   --kh-course-5-line: rgba(122, 84, 24, 0.28);
-  /* Specular highlight sweep on the featured "Ask a question" trigger. */
-  --kh-sheen: rgba(255, 255, 255, 0.65);
+  /* Specular highlight sweep on the yellow "Ask a question" CTA. */
+  --kh-sheen: rgba(255, 255, 255, 0.55);
   /* Lecture loader wave: a deeper gold, since pale yellow vanishes on the light ground. */
   --kh-wave-front: rgba(214, 178, 24, 0.85);
   --kh-wave-back: rgba(166, 143, 43, 0.42);
@@ -49,7 +48,11 @@
   --kh-scope-faint: rgba(166, 128, 10, 0.18);
   --kh-scope-beam: rgba(214, 178, 24, 0.55);
   --kh-strip-candidate: #b5b0a5;
-  /* Topic pieces of the lecture timeline (>= 3:1 on --kh-surface). */
+  /* Topic pieces of the lecture timeline (>= 3:1 on --kh-surface; gold stays for exam hints). */
+  --kh-timeline-0: #4c7499;
+  --kh-timeline-1: #467a70;
+  --kh-timeline-2: #765c8f;
+  --kh-timeline-3: #a66047;
   --kh-timeline-topic: #8a857b;
   --kh-sum-soft-text: #3a3a3e;
   --kh-on-accent: #ffffff;
@@ -71,7 +74,6 @@
   --kh-accent-soft: rgba(242, 217, 78, 0.1);
   --kh-error-soft: rgba(255, 122, 107, 0.1);
   --kh-ok-soft: rgba(143, 207, 154, 0.12);
-  --kh-ok-line: rgba(143, 207, 154, 0.34);
   /* Per-course editorial ink palette (slots 0..5, >= 6:1 on --kh-surface). */
   --kh-course-0: #e08ea0;
   --kh-course-0-soft: rgba(224, 142, 160, 0.12);
@@ -91,8 +93,8 @@
   --kh-course-5: #dab36d;
   --kh-course-5-soft: rgba(218, 179, 109, 0.12);
   --kh-course-5-line: rgba(218, 179, 109, 0.34);
-  /* Specular highlight sweep on the featured "Ask a question" trigger. */
-  --kh-sheen: rgba(242, 217, 78, 0.28);
+  /* Specular highlight sweep on the yellow "Ask a question" CTA. */
+  --kh-sheen: rgba(255, 255, 255, 0.52);
   /* Lecture loader wave: warm gold and amber. */
   --kh-wave-front: rgba(242, 217, 78, 0.88);
   --kh-wave-back: rgba(217, 166, 46, 0.42);
@@ -102,7 +104,11 @@
   --kh-scope-faint: rgba(242, 217, 78, 0.18);
   --kh-scope-beam: rgba(242, 217, 78, 0.55);
   --kh-strip-candidate: #5b5a52;
-  /* Topic pieces of the lecture timeline (>= 3:1 on --kh-surface). */
+  /* Topic pieces of the lecture timeline (>= 3:1 on --kh-surface; gold stays for exam hints). */
+  --kh-timeline-0: #6b97c2;
+  --kh-timeline-1: #64a396;
+  --kh-timeline-2: #9c82b8;
+  --kh-timeline-3: #c78269;
   --kh-timeline-topic: #6f6c66;
   --kh-sum-soft-text: #d9d4cb;
   --kh-on-accent: #131416;
@@ -177,6 +183,7 @@
   /* Practice stimuli. Graph sizes are in the SVG's 100-unit box (1px = one unit there). */
   --kh-graph-max: 360px;
   --kh-graph-line: 0.6px;
+  --kh-graph-halo: 1.8px;
   --kh-graph-node-font: 5px;
   --kh-graph-weight-font: 4.5px;
   --kh-string-cell: 28px;

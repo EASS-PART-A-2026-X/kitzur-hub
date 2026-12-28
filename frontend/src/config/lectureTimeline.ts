@@ -23,3 +23,9 @@ export const HALF = 2;
 
 /** Full width of the timeline track in percent. */
 export const TRACK_END_PCT = 100;
+
+/** Distinct calm editorial colours cycled across neighbouring timeline topics (gold stays for hints). */
+export const TIMELINE_TOPIC_TONE_COUNT = 5;
+
+/** Tone identifiers shown in the timeline legend, capped at three so the key stays compact. */
+export const TIMELINE_KEY_TONES = ["0", "1", "2"] as const;

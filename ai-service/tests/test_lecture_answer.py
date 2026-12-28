@@ -109,6 +109,19 @@ def test_exhausted_retries_end_with_error_and_no_result(client: TestClient) -> N
     assert all(e["type"] != "result" for e in stream)
 
 
+def test_foreign_script_answer_triggers_validator_retry(client: TestClient) -> None:
+    """Arabic, Cyrillic or CJK characters in the answer trigger a validator retry."""
+    leaked = {**SUPPORTED, "answer": "תשובה עם הדלפה لا 是 лож"}
+    with lecture_agent.override(model=scripted(leaked, SUPPORTED)):
+        stream = events(client, ask())
+
+    retries = [e for e in stream if e["type"] == "validator_retry"]
+    assert len(retries) == 1
+    assert "Arabic" in retries[0]["reason"]
+    assert stream[-1]["type"] == "result"
+    assert stream[-1]["answer"] == SUPPORTED["answer"]
+
+
 def test_retry_event_is_kept_when_the_retry_call_fails(client: TestClient) -> None:
     """A provider failure on the retry request still reports the retry before the error."""
     calls = 0

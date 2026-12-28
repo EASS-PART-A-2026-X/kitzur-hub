@@ -25,10 +25,10 @@ function backend(bootId: string): ServiceHealth {
   return { status: HEALTH_STATUS.OK, boot_id: bootId, started_at: "2026-12-16T09:00:00Z" };
 }
 
-/** Queue health with the given depth and startup recovery count. */
-function jobs(queued = 0, recovered = 0): JobsHealth {
+/** Queue health with the given depth, startup recovery count and live worker count. */
+function jobs(queued = 0, recovered = 0, workersAlive = 1): JobsHealth {
   return {
-    workers_alive: 1,
+    workers_alive: workersAlive,
     queued,
     running: 0,
     oldest_queued_seconds: null,
@@ -158,6 +158,15 @@ describe("observe", () => {
     ]);
   });
 
+  it("tracks zero live workers as a down incident until workers return", () => {
+    const timeline = run(at(0), at(3, { jobs: jobs(0, 0, 0) }), at(6));
+    expect(lastClosedKinds(timeline)).toEqual([
+      INCIDENT_STEP.WORKERS_DOWN,
+      INCIDENT_STEP.WORKERS_BACK,
+      INCIDENT_STEP.ALL_HEALTHY,
+    ]);
+  });
+
   it("adds no duplicate step for repeated identical polls", () => {
     const down = { backend: null, ai: null, jobs: null };
     const timeline = run(at(0), at(3, down), at(6, down), at(9, down));
@@ -187,6 +196,10 @@ describe("serviceStates", () => {
 
   it("marks a queue at its limit as degraded", () => {
     expect(serviceStates(at(0, { jobs: jobs(QUEUE_MAX) })).jobs).toBe(SERVICE_STATE.DEGRADED);
+  });
+
+  it("marks a queue with zero live workers as down", () => {
+    expect(serviceStates(at(0, { jobs: jobs(0, 0, 0) })).jobs).toBe(SERVICE_STATE.DOWN);
   });
 });
 

@@ -67,6 +67,9 @@ test("on a wide screen the tasks page stays narrow with Add task beside the titl
 }) => {
   await page.setViewportSize(WIDE_SCREEN);
   await page.goto("/courses/1/tasks");
+  // Wait for the course breadcrumb and heading to settle before measuring layout boxes.
+  await expect(page.getByRole("navigation", { name: "נתיב ניווט" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "המשימות שלי" })).toBeVisible();
   const title = await page.getByRole("heading", { level: 1 }).boundingBox();
   const add = await page.getByRole("button", { name: "משימה חדשה" }).boundingBox();
   const list = await page.locator(".kh-page-narrow").boundingBox();

@@ -19,6 +19,8 @@ interface AskAnswerCardProps {
   job: AskJob;
   /** Title of the lecture the question was limited to, when it was limited and is still known. */
   scopeTitle?: string;
+  /** Ids of lectures that currently exist in the course; undefined while loading. */
+  knownLectureIds?: ReadonlySet<number>;
   /** The course had no lecture yet when this was asked, so none could have mentioned it. */
   nothingToSearch?: boolean;
   /** Another question is being answered, so this one cannot be asked again now. */
@@ -37,6 +39,7 @@ export function AskAnswerCard({
   courseId,
   job,
   scopeTitle,
+  knownLectureIds,
   nothingToSearch = false,
   busy,
   onRetry,
@@ -54,17 +57,14 @@ export function AskAnswerCard({
           <Text fw={600} dir={dirOf(question)}>
             {question}
           </Text>
-          <Group gap={6}>
-            <Text size="xs" c="dimmed" dir={dirOf(scopeTitle)}>
-              {scopeTitle ? t("ask.scopedTo", { title: scopeTitle }) : unnamedScope}
-            </Text>
-            <Text size="xs" c="dimmed" aria-hidden="true">
-              ·
-            </Text>
-            <Text size="xs" c="dimmed">
-              {formatInstantDateTime(job.created_at)}
-            </Text>
-          </Group>
+          <div className="kh-facts kh-muted kh-small">
+            <span>
+              <bdi dir={dirOf(scopeTitle)}>
+                {scopeTitle ? t("ask.scopedTo", { title: scopeTitle }) : unnamedScope}
+              </bdi>
+            </span>
+            <span className="kh-num">{formatInstantDateTime(job.created_at)}</span>
+          </div>
         </Stack>
         {job.status === FAILED_JOB_STATUS || result === null ? (
           <Group gap="sm">
@@ -97,6 +97,9 @@ export function AskAnswerCard({
                   key={`${citation.lecture_id}-${citation.seg_index}`}
                   courseId={courseId}
                   citation={citation}
+                  deleted={
+                    knownLectureIds !== undefined && !knownLectureIds.has(citation.lecture_id)
+                  }
                 />
               ))}
             </Stack>
@@ -129,27 +132,44 @@ export function AskAnswerCard({
  * @param props The course and the citation.
  * @returns The row.
  */
-function CitationRow({ courseId, citation }: { courseId: number; citation: LectureCitation }) {
+function CitationRow({
+  courseId,
+  citation,
+  deleted,
+}: {
+  courseId: number;
+  citation: LectureCitation;
+  deleted: boolean;
+}) {
   const { t } = useTranslation();
   const to = ROUTES.lectureSegment(courseId, citation.lecture_id, citation.seg_index);
   return (
     <Stack gap={4} className="kh-citation">
       <Group gap="xs">
-        <Link to={to} className="kh-text-action kh-ask-jump">
-          <span>{t("ask.playAt")}</span>{" "}
-          <span className="kh-ts" dir="ltr">
-            {formatClock(citation.start_sec)}
-          </span>
-        </Link>
-        <Anchor
-          component={Link}
-          to={to}
-          size="sm"
-          c="var(--kh-muted)"
-          dir={dirOf(citation.lecture_title)}
-        >
-          {citation.lecture_title}
-        </Anchor>
+        {deleted ? (
+          <Text size="sm" c="var(--kh-muted)">
+            <bdi dir={dirOf(citation.lecture_title)}>{citation.lecture_title}</bdi> (
+            {t("ask.deletedLecture")})
+          </Text>
+        ) : (
+          <>
+            <Link to={to} className="kh-text-action kh-ask-jump">
+              <span>{t("ask.playAt")}</span>{" "}
+              <span className="kh-ts" dir="ltr">
+                {formatClock(citation.start_sec)}
+              </span>
+            </Link>
+            <Anchor
+              component={Link}
+              to={to}
+              size="sm"
+              c="var(--kh-muted)"
+              dir={dirOf(citation.lecture_title)}
+            >
+              {citation.lecture_title}
+            </Anchor>
+          </>
+        )}
       </Group>
       <SpeakerQuote speaker={citation.speaker}>{citation.quote}</SpeakerQuote>
     </Stack>

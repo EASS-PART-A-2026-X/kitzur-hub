@@ -48,6 +48,14 @@ def test_component_limit(tmp_path: Path) -> None:
     assert check_file_length.main([str(tmp_path)]) == 1
 
 
+def test_css_file_limit(tmp_path: Path) -> None:
+    """CSS files follow the 300-line source limit."""
+    write_lines(tmp_path / "src" / "app" / "ok.css", 300)
+    assert check_file_length.main([str(tmp_path)]) == 0
+    write_lines(tmp_path / "src" / "app" / "big.css", 301)
+    assert check_file_length.main([str(tmp_path)]) == 1
+
+
 def test_skips_generated(tmp_path: Path) -> None:
     """Generated files, migrations and dependency folders are not checked."""
     write_lines(tmp_path / "src" / "api" / "schema.d.ts", 900)
