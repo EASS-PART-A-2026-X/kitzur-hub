@@ -56,7 +56,8 @@ jobs:
           cache-dependency-glob: contracts/uv.lock
       - run: scripts/check_all.sh contracts
 
-  frontend:
+  frontend-static:
+    # Lint, types, build and generated API types.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -66,7 +67,36 @@ jobs:
           node-version-file: frontend/.nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: scripts/check_all.sh frontend
+      - run: scripts/check_all.sh frontend-static
+
+  frontend-tests:
+    # The unit tests were the slowest job, so they run in parts, each on its own machine.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # A failing part must not hide failures in the others.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: scripts/check_all.sh frontend-tests ${{ matrix.part }}/${{ strategy.job-total }}
+
+  frontend:
+    # The check that main requires, standing for the jobs above. always(): without it a failed part
+    # would skip this job, and GitHub counts a skipped required check as passed.
+    needs: [frontend-static, frontend-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/check_all.sh jobs-passed ${{ join(needs.*.result, ' ') }}
 
   repo:
     # Em dash, file length, Python standards, suppression budget, docs drift, Ruff on scripts/.

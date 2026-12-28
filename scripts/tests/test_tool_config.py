@@ -72,6 +72,14 @@ def test_ci_runs_only_check_all() -> None:
             assert command.startswith(CHECK_ALL) or command in CI_SETUP, command
 
 
+def test_required_frontend_check_waits_for_every_part() -> None:
+    """Main requires the ``frontend`` job, so it must run even after a failure and see each part."""
+    job = CI.read_text().split("\n  frontend:\n")[1].split("\n\n")[0]
+    assert "needs: [frontend-static, frontend-tests]" in job
+    assert "if: always()" in job
+    assert f"run: {CHECK_ALL} jobs-passed ${{{{ join(needs.*.result, ' ') }}}}" in job
+
+
 def test_ci_on_main_is_never_cancelled() -> None:
     """Each commit on main has its own concurrency group; a PR has one, so a new push cancels."""
     group = "ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}"
