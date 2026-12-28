@@ -146,8 +146,8 @@ export async function openReviewCards(page: Page) {
   await ensureReviewAnalyzed(page);
   await openDemoSection(page, "תרגול");
   await page.getByRole("button", { name: "תרגול שאלות קיימות" }).click();
-  await page.getByRole("combobox", { name: "הרצאה" }).click();
+  await page.getByRole("combobox", { name: "על איזו הרצאה לתרגל?" }).click();
   await page.getByRole("option", { name: REVIEW_LECTURE }).click();
-  await page.getByRole("radiogroup", { name: "סוג תשובה" }).getByText("בחירה").click();
+  await page.getByRole("radiogroup", { name: "סוג השאלות" }).getByText("שאלה אמריקאית").click();
   await page.getByRole("button", { name: "התחלת תרגול" }).click();
 }

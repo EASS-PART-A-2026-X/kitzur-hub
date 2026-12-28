@@ -72,9 +72,9 @@ describe("the setup of existing questions", () => {
     serveCourse();
     renderRoute(PAGE);
     await openSetup();
-    expect(await screen.findByRole("radio", { name: /^תוצאה סופית\s*0$/ })).toBeDisabled();
-    expect(screen.getByRole("radio", { name: /^בחירה\s*3$/ })).toBeEnabled();
-    await userEvent.click(screen.getByRole("combobox", { name: "הרצאה" }));
+    expect(await screen.findByRole("radio", { name: /^תשובה קצרה\s*0$/ })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /^שאלה אמריקאית\s*3$/ })).toBeEnabled();
+    await userEvent.click(screen.getByRole("combobox", { name: "על איזו הרצאה לתרגל?" }));
     expect(
       await screen.findByRole("option", { name: new RegExp(`${LECTURE.title}.*4 שאלות`) }),
     ).toBeInTheDocument();
@@ -88,8 +88,8 @@ describe("the setup of existing questions", () => {
     const { sent } = serveCourse();
     renderRoute(PAGE);
     await openSetup();
-    await userEvent.click(await screen.findByRole("radio", { name: /^בחירה/ }));
-    await userEvent.click(screen.getByRole("combobox", { name: "הרצאה" }));
+    await userEvent.click(await screen.findByRole("radio", { name: /^שאלה אמריקאית/ }));
+    await userEvent.click(screen.getByRole("combobox", { name: "על איזו הרצאה לתרגל?" }));
     await userEvent.click(await screen.findByRole("option", { name: /בלי שאלות/ }));
     expect(screen.queryByRole("button", { name: "התחלת תרגול" })).toBeNull();
     // The answer type the lecture has no questions of does not stay chosen.

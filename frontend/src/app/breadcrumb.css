@@ -16,6 +16,11 @@
   max-inline-size: var(--kh-page-narrow);
 }
 
+/* Inside a page (Practice) the page's own gap sets the space below. */
+.kh-page > .kh-breadcrumb {
+  margin-block-end: 0;
+}
+
 .kh-breadcrumb-back {
   display: flex;
   align-items: center;
@@ -25,11 +30,18 @@
   text-decoration: none;
 }
 
-.kh-breadcrumb-back:hover {
+.kh-breadcrumb-section {
+  font-size: inherit;
+  white-space: nowrap;
+}
+
+.kh-breadcrumb-back:hover,
+.kh-breadcrumb-section:hover {
   color: var(--kh-text);
 }
 
-.kh-breadcrumb-back:focus-visible {
+.kh-breadcrumb-back:focus-visible,
+.kh-breadcrumb-section:focus-visible {
   outline: var(--kh-border-2) solid var(--kh-accent);
   outline-offset: var(--kh-border-2);
 }

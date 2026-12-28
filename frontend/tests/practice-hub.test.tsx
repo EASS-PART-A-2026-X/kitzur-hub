@@ -66,14 +66,14 @@ describe("PracticeHub", () => {
     const rows = within(bank).getAllByRole("listitem");
     expect(rows).toHaveLength(4);
     expect(
-      within(rows[0]).getByText("6 שאלות · 4 שאלות בחירה · שתי שאלות פתוחות"),
+      within(rows[0]).getByText("6 שאלות · 4 שאלות אמריקאיות · שתי שאלות פתוחות"),
     ).toBeInTheDocument();
     expect(within(rows[1]).getByText("עוד אין שאלות · יש תמלול זמין")).toBeInTheDocument();
     expect(within(rows[2]).getByText("עוד אין שאלות · בלי תמלול")).toBeInTheDocument();
     expect(within(rows[2]).queryByRole("button")).toBeNull();
     expect(within(rows[3]).getByText("שאלות כלליות בקורס")).toBeInTheDocument();
     expect(
-      within(rows[3]).getByText("3 שאלות · שאלת בחירה אחת · שתי שאלות תוצאה סופית"),
+      within(rows[3]).getByText("3 שאלות · שאלה אמריקאית אחת · שתי שאלות תשובה קצרה"),
     ).toBeInTheDocument();
 
     // Landing hub uses full page width; starting a round narrows back to flashcard width.
@@ -104,7 +104,7 @@ describe("PracticeHub", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "תרגול שאלות קיימות" }));
     expect(screen.getByRole("button", { name: "התחלת תרגול" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "חזרה לתרגול" }));
+    await userEvent.click(screen.getByRole("button", { name: "חזרה לעמוד התרגול" }));
     expect(
       await screen.findByRole("region", { name: "מאגר השאלות לפי הרצאה" }),
     ).toBeInTheDocument();
