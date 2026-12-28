@@ -19,4 +19,5 @@ export const STORAGE_KEYS = {
   askDraft: "kh.askDraft",
   colorScheme: "kh.colorScheme",
   sidebarCollapsed: "kh.sidebarCollapsed",
+  backgroundThread: "kh.backgroundThread",
 } as const;
