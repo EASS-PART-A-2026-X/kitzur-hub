@@ -6,7 +6,13 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 
 from app import messages
-from app.deps import ItemId, SessionDep, WriteSessionDep, get_or_404
+from app.deps import (
+    ItemId,
+    SessionDep,
+    WriteSessionDep,
+    get_or_404,
+    refuse_demo,
+)
 from app.job_payloads import ExtractTemplateInput, JobPublic, job_public
 from app.job_submit import JOB_RESPONSES, SubmitJob
 from app.models.course import Course
@@ -166,10 +172,14 @@ def extract_template(
 
 
 @router.delete(
-    "", status_code=http_status.HTTP_204_NO_CONTENT, responses={http_status.HTTP_404_NOT_FOUND: {}}
+    "",
+    status_code=http_status.HTTP_204_NO_CONTENT,
+    responses={http_status.HTTP_403_FORBIDDEN: {}, http_status.HTTP_404_NOT_FOUND: {}},
 )
 def delete_template(course_id: ItemId, session: WriteSessionDep) -> Response:
     """Delete the course's template."""
-    session.delete(template_or_404(session, course_id))
+    template = template_or_404(session, course_id)
+    refuse_demo(template)
+    session.delete(template)
     session.commit()
     return Response(status_code=http_status.HTTP_204_NO_CONTENT)

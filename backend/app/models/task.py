@@ -8,7 +8,7 @@ from kitzur_contracts.limits import GROUNDING_QUOTE_MAX, TASK_TITLE_MAX, TASK_WE
 from pydantic import FiniteFloat, NaiveDatetime
 from sqlmodel import Field, SQLModel
 
-from app.models.common import STRICT, UpdateSchema
+from app.models.common import STRICT, DemoFlag, UpdateSchema
 
 
 class TaskStatus(StrEnum):
@@ -42,7 +42,7 @@ class TaskBase(SQLModel):
     status: TaskStatus = TaskStatus.TODO
 
 
-class Task(TaskBase, table=True):
+class Task(TaskBase, DemoFlag, table=True):
     """Something the student has to do for a course."""
 
     id: int | None = Field(default=None, primary_key=True)

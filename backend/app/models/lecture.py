@@ -10,7 +10,14 @@ from pydantic import FiniteFloat
 from sqlalchemy import JSON, Column, Dialect, TypeDecorator, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
-from app.models.common import SHA256_HEX_LENGTH, STRICT, JsonObject, UpdateSchema, UTCDateTime
+from app.models.common import (
+    SHA256_HEX_LENGTH,
+    STRICT,
+    DemoFlag,
+    JsonObject,
+    UpdateSchema,
+    UTCDateTime,
+)
 
 # One transcript block; real blocks are far shorter, longer ones are a broken import.
 SEGMENT_TEXT_MAX = 5000
@@ -89,7 +96,7 @@ class LectureBase(SQLModel):
     held_on: date | None = None
 
 
-class Lecture(LectureBase, table=True):
+class Lecture(LectureBase, DemoFlag, table=True):
     """An imported lecture transcript.
 
     ``created_at`` is a timezone-aware UTC timestamp set by the server.

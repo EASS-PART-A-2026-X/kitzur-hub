@@ -131,6 +131,24 @@ describe("Safe course deletion", () => {
     expect(screen.getByRole("heading", { level: 1, name: COURSE.name })).toBeInTheDocument();
   });
 
+  it("explains in Hebrew that a demo course cannot be deleted, and stays on it", async () => {
+    serveFrame();
+    server.use(
+      http.delete(apiUrl("/courses/1"), () =>
+        HttpResponse.json({ detail: "protected" }, { status: 403 }),
+      ),
+    );
+    const { router } = renderRoute(ROUTES.course(COURSE.id));
+    const dialog = await openCourseDelete();
+    await userEvent.type(
+      within(dialog).getByLabelText(new RegExp(COURSE.code)),
+      `${COURSE.code}{Enter}`,
+    );
+    expect(await screen.findByText(/זה חלק מתוכן ההדגמה/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.state.location.pathname).toBe(ROUTES.course(COURSE.id));
+  });
+
   it.each([
     { stored: "\u200fCS\u200e  101\u2069", typed: "CS 101" },
     { stored: "CS 101", typed: "\u202bCS   101\u202c " },

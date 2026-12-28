@@ -9,6 +9,8 @@ from sqlmodel import Session
 from app import messages
 from app.ai_client import AIFactoryDep
 from app.db import get_session, get_write_session
+from app.models.common import DemoFlag
+from app.models.course import Course
 from app.models.lecture import Lecture
 from app.settings import SQLITE_INT_MAX
 
@@ -46,6 +48,20 @@ def get_or_404[T](session: Session, model: type[T], item_id: int) -> T:
             messages.NOT_FOUND.format(resource=model.__name__, item_id=item_id),
         )
     return item
+
+
+def refuse_demo(item: DemoFlag) -> None:
+    """Refuse to delete a row the seed inserted; what visitors added stays deletable.
+
+    Args:
+        item: The row about to be deleted.
+
+    Raises:
+        HTTPException: 403 when the row is seeded.
+    """
+    if item.is_demo:
+        detail = messages.COURSE_PROTECTED if isinstance(item, Course) else messages.ITEM_PROTECTED
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail)
 
 
 def lecture_in_course(session: Session, course_id: int, lecture_id: int) -> Lecture:

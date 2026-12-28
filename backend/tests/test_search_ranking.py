@@ -12,9 +12,11 @@ from collections.abc import Iterator
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlmodel import Session, select
+from sqlalchemy import update
+from sqlmodel import Session, col, select
 
 from app.main import create_app
+from app.models.course import Course
 from app.models.lecture import Lecture
 from app.search.retrieve import search_segments
 from app.seed import ALG_COURSE
@@ -35,11 +37,16 @@ def seeded(db_url: str) -> Iterator[TestClient]:
 
     Developer note: FTS5 ranks with corpus-wide statistics, so the Algorithms 1 demo lectures
     (added after these values were recorded) would shift the scores. Deleting that course
-    restores the corpus the expected values describe.
+    restores the corpus the expected values describe. The API refuses to delete a demo course,
+    so its mark is cleared first.
     """
     with TestClient(create_app(db_url, seed_demo=True, start_workers=False)) as test_client:
         courses = test_client.get("/courses").json()
         demo = next(c["id"] for c in courses if c["code"] == ALG_COURSE.code)
+        assert isinstance(test_client.app, FastAPI)
+        with Session(test_client.app.state.services.engine) as session:
+            session.exec(update(Course).where(col(Course.id) == demo).values(is_demo=False))
+            session.commit()
         assert test_client.delete(f"/courses/{demo}").status_code == 204
         yield test_client
 

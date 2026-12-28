@@ -101,21 +101,25 @@ def _seed_eass(session: Session) -> None:
     Args:
         session: Open session; the caller commits.
     """
-    course = Course.model_validate(DEMO_COURSE)
+    course = Course.model_validate(DEMO_COURSE, update={"is_demo": True})
     session.add(course)
     session.flush()  # assigns course.id for the tasks below
     lectures = [
         build_lecture(course.id, name, (SEED_DIR / name).read_bytes()) for name in DEMO_LECTURES
     ]
+    for lecture in lectures:
+        lecture.is_demo = True
     session.add_all(lectures)
     session.flush()  # assigns lecture ids for the questions below
     for item in json.loads(DEMO_QUESTIONS.read_text(encoding="utf-8")):
         index = item.pop(LECTURE_INDEX, None)
         lecture_id = None if index is None else lectures[index - 1].id
         body = QuestionCreate.model_validate({**item, "lecture_id": lecture_id})
-        session.add(build_question(session, course.id, body))
+        question = build_question(session, course.id, body)
+        question.is_demo = True
+        session.add(question)
     for task in demo_tasks(datetime.now(LOCAL_TZ).date()):
-        session.add(Task.model_validate(task, update={"course_id": course.id}))
+        session.add(Task.model_validate(task, update={"course_id": course.id, "is_demo": True}))
 
 
 def _seed_algorithms(session: Session) -> None:
@@ -125,13 +129,15 @@ def _seed_algorithms(session: Session) -> None:
         session: Open session; the caller commits.
     """
     exam_date = datetime.now(LOCAL_TZ).date() + timedelta(days=ALG_EXAM_IN_DAYS)
-    course = Course.model_validate(ALG_COURSE, update={"exam_date": exam_date})
+    course = Course.model_validate(ALG_COURSE, update={"exam_date": exam_date, "is_demo": True})
     session.add(course)
     session.flush()  # assigns course.id for the rows below
     course_id = saved_id(course.id, "course")
     lectures = [
         build_lecture(course_id, name, (ALG_DIR / name).read_bytes()) for name in ALG_LECTURES
     ]
+    for lecture in lectures:
+        lecture.is_demo = True
     session.add_all(lectures)
     now = utcnow()
     text = extract_plain((ALG_DIR / ALG_EXAM).read_bytes()).text
@@ -144,6 +150,7 @@ def _seed_algorithms(session: Session) -> None:
         text=text,
         sha256=text_sha256(text),
         created_at=now,
+        is_demo=True,
     )
     session.add(exam)
     session.flush()  # assigns exam.id for the template's source list
@@ -154,6 +161,7 @@ def _seed_algorithms(session: Session) -> None:
         confirmed=True,
         confirmed_at=now,
         updated_at=now,
+        is_demo=True,
     )
     session.add(template)
     session.flush()  # assigns template.id and the lecture ids for the mock exam

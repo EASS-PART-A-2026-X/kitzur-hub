@@ -275,7 +275,7 @@
           "courses"
         ],
         "summary": "Delete Course",
-        "description": "Delete a course with everything it owns, and its search index rows.",
+        "description": "Delete a course with everything it owns, and its search index rows.\n\nRaises:\n    HTTPException: 403 for a seeded demo course, 404 for an unknown one.",
         "operationId": "delete_course_courses__course_id__delete",
         "parameters": [
           {
@@ -293,6 +293,9 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
           },
           "422": {
             "description": "Validation Error",
@@ -557,6 +560,9 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
           },
           "422": {
             "description": "Validation Error",
@@ -1152,6 +1158,9 @@
           "204": {
             "description": "Successful Response"
           },
+          "403": {
+            "description": "Forbidden"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1426,6 +1435,9 @@
           "204": {
             "description": "Successful Response"
           },
+          "403": {
+            "description": "Forbidden"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1555,6 +1567,9 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
           },
           "404": {
             "description": "Not Found"
@@ -2248,6 +2263,9 @@
           "204": {
             "description": "Successful Response"
           },
+          "403": {
+            "description": "Forbidden"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -2603,6 +2621,9 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
           },
           "404": {
             "description": "Not Found"

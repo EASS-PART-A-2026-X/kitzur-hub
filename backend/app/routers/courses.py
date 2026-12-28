@@ -18,6 +18,7 @@ from app.deps import (
     SessionDep,
     WriteSessionDep,
     get_or_404,
+    refuse_demo,
 )
 from app.local_time import LOCAL_TZ
 from app.models.course import Course, CourseCreate, CoursePublic, CourseUpdate
@@ -121,10 +122,20 @@ def update_course(course_id: ItemId, body: CourseUpdate, session: WriteSessionDe
     return with_counts(session, [course])[0]
 
 
-@router.delete("/{course_id}", status_code=http_status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{course_id}",
+    status_code=http_status.HTTP_204_NO_CONTENT,
+    responses={http_status.HTTP_403_FORBIDDEN: {}},
+)
 def delete_course(course_id: ItemId, session: WriteSessionDep) -> Response:
-    """Delete a course with everything it owns, and its search index rows."""
-    session.delete(get_or_404(session, Course, course_id))
+    """Delete a course with everything it owns, and its search index rows.
+
+    Raises:
+        HTTPException: 403 for a seeded demo course, 404 for an unknown one.
+    """
+    course = get_or_404(session, Course, course_id)
+    refuse_demo(course)
+    session.delete(course)
     delete_course_index(session, course_id)
     session.commit()
 

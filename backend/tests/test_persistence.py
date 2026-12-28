@@ -5,10 +5,11 @@ from datetime import datetime
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.messages import COURSE_PROTECTED, ITEM_PROTECTED
 from app.migrate import upgrade_database
 from app.queue.settings import utcnow
 from tests.conftest import COURSE
-from tests.migration_helpers import engine_for
+from tests.migration_helpers import add_rows, engine_for
 
 
 def test_data_survives_restart(db_url: str) -> None:
@@ -29,11 +30,61 @@ def test_seed_is_idempotent(db_url: str) -> None:
         assert len(client.get(f"/courses/{courses[0]['id']}/tasks").json()) == 4
 
 
-def test_deleted_demo_courses_stay_deleted(db_url: str) -> None:
-    """The seed belongs to a new database: an emptied one is not filled again by a restart."""
+def test_demo_courses_cannot_be_deleted(db_url: str) -> None:
+    """Deleting a seeded course is 403 and keeps it, also after a rename."""
     with TestClient(create_app(db_url, start_workers=False)) as client:
-        for course in client.get("/courses").json():
-            assert client.delete(f"/courses/{course['id']}").status_code == 204
+        courses = client.get("/courses").json()
+        for course in courses:
+            url = f"/courses/{course['id']}"
+            assert client.patch(url, json={"name": "Mine", "code": "X"}).status_code == 200
+            response = client.delete(url)
+            assert response.status_code == 403
+            assert response.json() == {"detail": COURSE_PROTECTED}
+            assert client.get(url).json()["lecture_count"] == course["lecture_count"]
+
+
+def test_seeded_items_cannot_be_deleted(db_url: str) -> None:
+    """Every delete route of a seeded item is 403 and keeps the item."""
+    with TestClient(create_app(db_url, start_workers=False)) as client:
+        eass, algorithms = (f"/courses/{c['id']}" for c in client.get("/courses").json())
+        items = {
+            "/lectures": f"{eass}/lectures",
+            "/tasks": f"{eass}/tasks",
+            "/questions": f"{eass}/questions",
+            "/materials": f"{algorithms}/materials",
+            "/mock-exams": f"{algorithms}/mock-exams",
+        }
+        urls = [
+            f"{route}/{client.get(listing).json()[0]['id']}" for route, listing in items.items()
+        ]
+        for url in [*urls, f"{algorithms}/exam-template"]:
+            response = client.delete(url)
+            assert (url, response.status_code) == (url, 403)
+            assert response.json() == {"detail": ITEM_PROTECTED}
+            assert client.get(url).status_code in (200, 405)
+        for listing in items.values():
+            assert client.get(listing).json()
+
+
+def test_items_added_to_a_demo_course_can_be_deleted(db_url: str) -> None:
+    """What a visitor adds to a seeded course is theirs to delete."""
+    with TestClient(create_app(db_url, start_workers=False)) as client:
+        demo = f"/courses/{client.get('/courses').json()[0]['id']}"
+        task = client.post(f"{demo}/tasks", json={"title": "mine"}).json()
+        transcript = b"**[00:00:01] lecturer:** my own lecture"
+        lecture = client.post(
+            f"{demo}/lectures/import", files={"file": ("mine.transcript.md", transcript)}
+        ).json()
+        assert client.delete(f"/tasks/{task['id']}").status_code == 204
+        assert client.delete(f"/lectures/{lecture['id']}").status_code == 204
+
+
+def test_emptied_database_is_not_seeded_again(db_url: str) -> None:
+    """The seed belongs to a new database: an emptied one is not filled again by a restart."""
+    with TestClient(create_app(db_url, start_workers=False)):
+        pass
+    with engine_for(db_url) as engine:
+        add_rows(engine, "DELETE FROM course")
     with TestClient(create_app(db_url, start_workers=False)) as client:
         assert client.get("/courses").json() == []
 

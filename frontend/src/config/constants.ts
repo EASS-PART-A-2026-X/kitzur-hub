@@ -41,6 +41,7 @@ export const KEY = { ENTER: "Enter", ESCAPE: "Escape" } as const;
 export const API_ERROR_KIND = {
   VALIDATION: "validation",
   UNPROCESSABLE: "unprocessable",
+  PROTECTED: "protected",
   NOT_FOUND: "not_found",
   CONFLICT: "conflict",
   TOO_LARGE: "too_large",
@@ -78,6 +79,7 @@ export const NEXT_STEP_KIND = {
 
 /** HTTP statuses the error model tells apart. */
 export const HTTP_STATUS = {
+  FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
   CONTENT_TOO_LARGE: 413,

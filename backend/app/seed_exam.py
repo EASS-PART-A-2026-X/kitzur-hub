@@ -115,6 +115,7 @@ def seed_finished_exam(
         rules=template.spec.rules,
         warnings=[],
         created_at=started,
+        is_demo=True,
     )
     session.add(exam)
     session.flush()  # assigns exam.id for the questions below
