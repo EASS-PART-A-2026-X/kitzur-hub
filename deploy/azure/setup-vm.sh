@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-time setup of the Kitzur Hub backend on an Ubuntu 24.04 Azure VM. Safe to run again.
 # Run from anywhere inside the cloned repo:
-#   bash deploy/azure/setup-vm.sh <vm-dns-name>      e.g. kitzur-hub.israelcentral.cloudapp.azure.com
+#   bash deploy/azure/setup-vm.sh <vm-dns-name>      e.g. kitzur-hub.denmarkeast.cloudapp.azure.com
 set -euo pipefail
 
 SITE_HOST="${1:?usage: bash deploy/azure/setup-vm.sh <vm-dns-name>}"
