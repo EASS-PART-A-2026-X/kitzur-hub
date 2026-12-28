@@ -17,6 +17,7 @@ from app.deps import (
     SessionDep,
     WriteSessionDep,
     get_or_404,
+    refuse_demo,
 )
 from app.models.course import Course
 from app.models.lecture import Lecture
@@ -138,10 +139,16 @@ def update_task(task_id: ItemId, body: TaskUpdate, session: WriteSessionDep) -> 
     return task
 
 
-@router.delete("/tasks/{task_id}", status_code=http_status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/tasks/{task_id}",
+    status_code=http_status.HTTP_204_NO_CONTENT,
+    responses={http_status.HTTP_403_FORBIDDEN: {}},
+)
 def delete_task(task_id: ItemId, session: WriteSessionDep) -> Response:
     """Delete a task."""
-    session.delete(get_or_404(session, Task, task_id))
+    task = get_or_404(session, Task, task_id)
+    refuse_demo(task)
+    session.delete(task)
     session.commit()
 
     return Response(status_code=http_status.HTTP_204_NO_CONTENT)

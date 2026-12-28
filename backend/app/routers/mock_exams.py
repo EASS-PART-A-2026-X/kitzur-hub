@@ -7,7 +7,7 @@ from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from app import messages
-from app.deps import ItemId, SessionDep, get_or_404
+from app.deps import ItemId, SessionDep, get_or_404, refuse_demo
 from app.job_payloads import GenerateMockExamInput, JobPublic, job_public
 from app.job_submit import JOB_RESPONSES, SubmitJob
 from app.mock_exams.practice import practice_copy, saved_copy
@@ -170,11 +170,13 @@ def read_mock_exam(exam_id: ItemId, session: SessionDep) -> MockExamPublic:
 @router.delete(
     "/mock-exams/{exam_id}",
     status_code=http_status.HTTP_204_NO_CONTENT,
-    responses={http_status.HTTP_404_NOT_FOUND: {}},
+    responses={http_status.HTTP_403_FORBIDDEN: {}, http_status.HTTP_404_NOT_FOUND: {}},
 )
 def delete_mock_exam(exam_id: ItemId, session: SessionDep) -> Response:
     """Delete a mock exam with its questions and attempts."""
-    session.delete(get_or_404(session, MockExam, exam_id))
+    exam = get_or_404(session, MockExam, exam_id)
+    refuse_demo(exam)
+    session.delete(exam)
     session.commit()
     return Response(status_code=http_status.HTTP_204_NO_CONTENT)
 

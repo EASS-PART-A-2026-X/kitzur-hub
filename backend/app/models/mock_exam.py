@@ -18,7 +18,7 @@ from sqlalchemy import Column, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 from app.models.attempt import PartAnswer, PartResult
-from app.models.common import JsonObject, TypedJson, UTCDateTime
+from app.models.common import DemoFlag, JsonObject, TypedJson, UTCDateTime
 from app.models.question import STIMULI
 
 # Long enough for a custom name, short enough for a card title.
@@ -89,7 +89,7 @@ QUESTION_RESULTS = TypeAdapter(list[QuestionGradeResult])
 TOPIC_SCORES = TypeAdapter(list[TopicScore])
 
 
-class MockExam(SQLModel, table=True):
+class MockExam(DemoFlag, table=True):
     """A generated exam: the template's frame (duration, cap, rules) and what changed from it.
 
     ``total_points`` and ``cap_points`` are recomputed from the questions that survived

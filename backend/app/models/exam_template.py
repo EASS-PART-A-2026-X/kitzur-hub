@@ -7,13 +7,13 @@ from pydantic import FiniteFloat, TypeAdapter
 from sqlalchemy import Column
 from sqlmodel import Field, SQLModel
 
-from app.models.common import STRICT, TypedJson, UTCDateTime
+from app.models.common import STRICT, DemoFlag, TypedJson, UTCDateTime
 
 EXAM_TEMPLATE_SPEC = TypeAdapter(ExamTemplateSpec)
 INT_LIST = TypeAdapter(list[int])
 
 
-class ExamTemplate(SQLModel, table=True):
+class ExamTemplate(DemoFlag, table=True):
     """A course's exam template, extracted from past exams or written by hand.
 
     ``source_material_ids`` names the past exams an extraction read (empty when written by

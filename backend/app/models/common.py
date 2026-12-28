@@ -12,7 +12,8 @@ from datetime import UTC, datetime
 from typing import Annotated, ClassVar, Self
 
 from pydantic import Field, JsonValue, TypeAdapter, model_validator
-from sqlalchemy import JSON, DateTime, Dialect, TypeDecorator
+from sqlalchemy import JSON, DateTime, Dialect, TypeDecorator, false
+from sqlmodel import Field as ColumnField
 from sqlmodel import SQLModel
 from sqlmodel._compat import SQLModelConfig
 
@@ -99,6 +100,15 @@ class TypedJson[T](TypeDecorator[T]):
     def process_result_value(self, value: JsonValue, dialect: Dialect) -> T | None:
         """Validate stored JSON back into the typed value."""
         return None if value is None else self.adapter.validate_python(value)
+
+
+class DemoFlag(SQLModel):
+    """Marks a row the seed inserted, which visitors of the public demo cannot delete.
+
+    Only table classes inherit it: absent from every API schema, no request can read or clear it.
+    """
+
+    is_demo: bool = ColumnField(default=False, sa_column_kwargs={"server_default": false()})
 
 
 class UpdateSchema(SQLModel):

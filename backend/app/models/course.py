@@ -7,7 +7,7 @@ from kitzur_contracts.limits import COURSE_NAME_MAX
 from pydantic import NaiveDatetime
 from sqlmodel import Field, Relationship, SQLModel
 
-from app.models.common import STRICT, UpdateSchema
+from app.models.common import STRICT, DemoFlag, UpdateSchema
 
 # Field limits, shared by Base and Update. Short enough for one line on a phone.
 CODE_MAX = 20
@@ -29,7 +29,7 @@ class CourseBase(SQLModel):
     exam_date: date | None = None
 
 
-class Course(CourseBase, table=True):
+class Course(CourseBase, DemoFlag, table=True):
     """A university course. Deleting it deletes everything that belongs to it."""
 
     id: int | None = Field(default=None, primary_key=True)

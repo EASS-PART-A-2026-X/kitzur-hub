@@ -27,7 +27,7 @@ from sqlalchemy import Column
 from sqlmodel import AutoString, Field, Relationship, SQLModel
 
 from app.models.attempt import Attempt
-from app.models.common import STRICT, RowId, TypedJson
+from app.models.common import STRICT, DemoFlag, RowId, TypedJson
 
 STIMULI = TypeAdapter(list[Stimulus])
 PARTS = TypeAdapter(list[PartSpec])
@@ -50,7 +50,7 @@ class QuestionBase(SQLModel):
     shared_stimulus_from_id: RowId | None = None
 
 
-class Question(QuestionBase, table=True):
+class Question(QuestionBase, DemoFlag, table=True):
     """A practice question with its stimuli, parts and answer keys.
 
     ``lecture_id`` is optional because course-level questions (for example from past exams)

@@ -22,6 +22,7 @@ from app.deps import (
     WriteSessionDep,
     get_or_404,
     lecture_in_course,
+    refuse_demo,
 )
 from app.job_payloads import GeneratePracticeInput, GeneratePracticeJobPublic
 from app.job_submit import JOB_RESPONSES, SubmitJob
@@ -273,10 +274,15 @@ def read_question(question_id: ItemId, session: SessionDep) -> QuestionDetail:
     return to_detail(question, count)
 
 
-@router.delete("/questions/{question_id}", status_code=http_status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/questions/{question_id}",
+    status_code=http_status.HTTP_204_NO_CONTENT,
+    responses={http_status.HTTP_403_FORBIDDEN: {}},
+)
 def delete_question(question_id: ItemId, session: WriteSessionDep) -> Response:
     """Delete a question and its attempts; questions sharing its stimuli get copies of them."""
     question = get_or_404(session, Question, question_id)
+    refuse_demo(question)
     detach_dependents(session, question)
     session.delete(question)
     session.commit()

@@ -21,6 +21,7 @@ from app.deps import (
     SessionDep,
     WriteSessionDep,
     get_or_404,
+    refuse_demo,
 )
 from app.errors import DuplicateLecture
 from app.importers import TranscriptError, UnsupportedFormatError, build_lecture
@@ -240,13 +241,18 @@ def update_lecture(
     return to_public(lecture, analyzed=lecture_id in _analyzed_lecture_ids(session, [lecture_id]))
 
 
-@router.delete("/lectures/{lecture_id}", status_code=http_status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/lectures/{lecture_id}",
+    status_code=http_status.HTTP_204_NO_CONTENT,
+    responses={http_status.HTTP_403_FORBIDDEN: {}},
+)
 def delete_lecture(lecture_id: ItemId, session: WriteSessionDep, clock: ClockDep) -> Response:
     """Delete a lecture and its search index rows, and end its queued and running jobs.
 
     Its questions go with it; questions sharing their stimuli get copies of them first.
     """
     lecture = get_or_404(session, Lecture, lecture_id)
+    refuse_demo(lecture)
     detach_lecture_questions(session, lecture_id)
     end_lecture_jobs(session, lecture_id, clock())
     session.delete(lecture)

@@ -55,6 +55,13 @@ describe("fromResponse", () => {
   });
 });
 
+describe("403", () => {
+  it("means protected demo content only for a delete", () => {
+    expect(fromResponse(403, { detail: "x" }, "DELETE").kind).toBe("protected");
+    expect(fromResponse(403, { detail: "x" }, "PUT").kind).toBe("server");
+  });
+});
+
 describe("422 without field errors", () => {
   it("is a business-rule failure, not a form mistake", () => {
     const error = fromResponse(422, { detail: "the file contains no transcript text" });

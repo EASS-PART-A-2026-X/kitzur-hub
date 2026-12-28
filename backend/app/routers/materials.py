@@ -19,6 +19,7 @@ from app.deps import (
     SessionDep,
     WriteSessionDep,
     get_or_404,
+    refuse_demo,
 )
 from app.errors import DuplicateMaterial
 from app.materials import (
@@ -207,10 +208,15 @@ def update_material(
     return to_public(material)
 
 
-@router.delete("/materials/{material_id}", status_code=http_status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/materials/{material_id}",
+    status_code=http_status.HTTP_204_NO_CONTENT,
+    responses={http_status.HTTP_403_FORBIDDEN: {}},
+)
 def delete_material(material_id: ItemId, session: WriteSessionDep) -> Response:
     """Delete a material and drop any dangling reference from its course's exam template."""
     material = get_or_404(session, Material, material_id)
+    refuse_demo(material)
     template = session.exec(
         select(ExamTemplate).where(ExamTemplate.course_id == material.course_id)
     ).first()

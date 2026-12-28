@@ -6,6 +6,8 @@ Sentence case, no trailing period. Templates take named fields through ``str.for
 NOT_FOUND = "{resource} {item_id} not found"
 LECTURE_NOT_IN_COURSE = "Lecture {lecture_id} not found in course {course_id}"
 LINKED_LECTURE_NOT_IN_COURSE = "Lecture {lecture_id} is not part of course {course_id}"
+COURSE_PROTECTED = "This course is protected for demonstration purposes"
+ITEM_PROTECTED = "This item is protected for demonstration purposes"
 FILE_TOO_LARGE = "File is larger than {megabytes} MB"
 TRANSCRIPT_DUPLICATE = "This transcript is already imported"
 MATERIAL_DUPLICATE = "This document is already uploaded"

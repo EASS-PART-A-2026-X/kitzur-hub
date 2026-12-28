@@ -124,6 +124,10 @@ export function fromResponse(
       null,
     );
   }
+  // Only seeded demo content refuses a delete; other 403s (switching the AI mode) mean something else.
+  if (status === HTTP_STATUS.FORBIDDEN && method === HTTP_METHOD.DELETE) {
+    return new ApiError(API_ERROR_KIND.PROTECTED, status, detail);
+  }
   const fieldErrors = status === HTTP_STATUS.UNPROCESSABLE ? parseFieldErrors(detail) : [];
   // A 422 without field errors is a business rule ("no transcript in this file"),
   // not a form mistake, so it gets its own message.

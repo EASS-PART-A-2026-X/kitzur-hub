@@ -10,7 +10,7 @@ from kitzur_contracts.limits import EXAM_YEAR_MAX, EXAM_YEAR_MIN, FILENAME_MAX
 from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, Session, SQLModel, select
 
-from app.models.common import SHA256_HEX_LENGTH, UpdateSchema, UTCDateTime
+from app.models.common import SHA256_HEX_LENGTH, DemoFlag, UpdateSchema, UTCDateTime
 
 
 class MaterialKind(StrEnum):
@@ -36,7 +36,7 @@ class MaterialBase(SQLModel):
     exam_term: ExamTerm | None = None
 
 
-class Material(MaterialBase, table=True):
+class Material(MaterialBase, DemoFlag, table=True):
     """A syllabus or past exam, stored as extracted text (the file itself is not kept).
 
     ``sha256`` hashes the extracted text and is unique per course, so the same
