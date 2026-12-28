@@ -1,4 +1,4 @@
-/* The thread that passes behind Home and the course Desk. */
+/* The threads that pass behind Home and the course Desk. */
 
 /* Its own stacking context, so the layer sits above the panel's fill and below its content. */
 .kh-content:has(.kh-thread) {
@@ -31,6 +31,11 @@
   stroke-dasharray: var(--kh-thread-length) 2;
   stroke-dashoffset: var(--kh-thread-length);
   animation: kh-thread-pass var(--kh-thread-pass) linear forwards;
+}
+
+/* The second thread follows a moment later, so the two never move in lockstep. */
+.kh-thread-line + .kh-thread-line {
+  animation-delay: var(--kh-thread-stagger);
 }
 
 @keyframes kh-thread-pass {

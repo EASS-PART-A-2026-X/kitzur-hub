@@ -275,6 +275,7 @@
   /* Background thread: one slow pass, and its length as a share of the curve. */
   --kh-thread-pass: 5s;
   --kh-thread-length: 0.6;
+  --kh-thread-stagger: 0.7s;
 
   /* Brand motion kit loader and mark tokens (exact 33px zero-jump pitch). */
   --kh-loader-sm: 24px;

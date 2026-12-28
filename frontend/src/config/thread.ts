@@ -1,6 +1,9 @@
 /**
- * Constants of the thread that now and then passes behind the Home and Desk content.
+ * Constants of the threads that now and then pass behind the Home and Desk content.
  */
+
+/** Threads in one pass: a single hairline was too easy to miss. */
+export const THREADS_PER_PASS = 2;
 
 /** Pause between two passes: long enough to stay a surprise, never a loop the eye waits for. */
 export const THREAD_PAUSE_MS = { MIN: 4000, MAX: 8000 } as const;

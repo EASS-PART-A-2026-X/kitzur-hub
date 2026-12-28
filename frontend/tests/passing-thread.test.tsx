@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PassingThread } from "../src/components/PassingThread";
 import { ThreadToggle } from "../src/components/sidebar/ThreadToggle";
 import { STORAGE_KEYS } from "../src/config/storage";
-import { THREAD_PAUSE_MS } from "../src/config/thread";
+import { THREAD_PAUSE_MS, THREADS_PER_PASS } from "../src/config/thread";
 import { threadPath } from "../src/lib/thread";
 import { renderWithProviders } from "./render";
 
@@ -14,11 +14,21 @@ const AREA = { left: 100, top: 0, width: 1000, height: 800 };
 const HIDE = "כיבוי החוט ברקע";
 const SHOW = "הפעלת החוט ברקע";
 
-/** The drawn thread, if one is passing. */
-const line = () => document.querySelector(".kh-thread-line");
+/** The threads passing now. */
+const lines = () => [...document.querySelectorAll(".kh-thread-line")];
 
 /** Let the longest possible pause go by. */
 const waitOutPause = () => act(() => vi.advanceTimersByTime(THREAD_PAUSE_MS.MAX));
+
+/**
+ * Finish one thread's animation.
+ *
+ * Developer note: React listens for the prefixed name here, because jsdom has no AnimationEvent.
+ *
+ * @param thread The thread.
+ */
+const endPass = (thread: Element) =>
+  fireEvent(thread, new Event("webkitAnimationEnd", { bubbles: true }));
 
 /** Render the thread beside its switch, as the page and the sidebar do. */
 const renderThread = () =>
@@ -48,30 +58,32 @@ describe("threadPath", () => {
 });
 
 describe("PassingThread", () => {
-  it("passes once, rests, then passes along a new curve", () => {
+  it("sends two threads, waits for both, rests, then passes again", () => {
     renderThread();
-    expect(line()).toBeNull();
+    expect(lines()).toHaveLength(0);
     waitOutPause();
-    const first = line();
-    if (!first) throw new Error("no thread passed");
-    // React listens for the prefixed name here, because jsdom has no AnimationEvent.
-    fireEvent(first, new Event("webkitAnimationEnd", { bubbles: true }));
-    expect(line()).toBeNull();
+    const [first, last] = lines();
+    if (!first || !last) throw new Error("two threads should pass");
+    expect(first.getAttribute("d")).not.toBe(last.getAttribute("d"));
+    endPass(first);
+    expect(lines()).toHaveLength(THREADS_PER_PASS);
+    endPass(last);
+    expect(lines()).toHaveLength(0);
     waitOutPause();
-    expect(line()).not.toBeNull();
+    expect(lines()).toHaveLength(THREADS_PER_PASS);
   });
 
   it("turns off and on from the sidebar, and remembers it", () => {
     renderThread();
     waitOutPause();
     fireEvent.click(screen.getByRole("button", { name: HIDE }));
-    expect(line()).toBeNull();
+    expect(lines()).toHaveLength(0);
     expect(localStorage.getItem(STORAGE_KEYS.backgroundThread)).toBe("false");
     waitOutPause();
-    expect(line()).toBeNull();
+    expect(lines()).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: SHOW }));
     waitOutPause();
-    expect(line()).not.toBeNull();
+    expect(lines()).toHaveLength(THREADS_PER_PASS);
   });
 
   it("stays off, with no switch, for users who ask for less motion", () => {
@@ -82,7 +94,7 @@ describe("PassingThread", () => {
     }));
     renderThread();
     waitOutPause();
-    expect(line()).toBeNull();
+    expect(lines()).toHaveLength(0);
     expect(screen.queryByRole("button", { name: HIDE })).not.toBeInTheDocument();
   });
 });
