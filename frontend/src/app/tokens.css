@@ -18,6 +18,27 @@
   --kh-accent-soft: rgba(122, 96, 0, 0.1);
   --kh-error-soft: rgba(181, 56, 38, 0.08);
   --kh-ok-soft: rgba(43, 118, 62, 0.1);
+  /* Per-course editorial ink palette (slots 0..5, >= 6:1 on --kh-surface). */
+  --kh-course-0: #8c3648;
+  --kh-course-0-soft: rgba(140, 54, 72, 0.08);
+  --kh-course-0-line: rgba(140, 54, 72, 0.28);
+  --kh-course-1: #5e4378;
+  --kh-course-1-soft: rgba(94, 67, 120, 0.08);
+  --kh-course-1-line: rgba(94, 67, 120, 0.28);
+  --kh-course-2: #28527a;
+  --kh-course-2-soft: rgba(40, 82, 122, 0.08);
+  --kh-course-2-line: rgba(40, 82, 122, 0.28);
+  --kh-course-3: #255e54;
+  --kh-course-3-soft: rgba(37, 94, 84, 0.08);
+  --kh-course-3-line: rgba(37, 94, 84, 0.28);
+  --kh-course-4: #96472c;
+  --kh-course-4-soft: rgba(150, 71, 44, 0.08);
+  --kh-course-4-line: rgba(150, 71, 44, 0.28);
+  --kh-course-5: #7a5418;
+  --kh-course-5-soft: rgba(122, 84, 24, 0.08);
+  --kh-course-5-line: rgba(122, 84, 24, 0.28);
+  /* Specular highlight sweep on the yellow "Ask a question" CTA. */
+  --kh-sheen: rgba(255, 255, 255, 0.55);
   /* Lecture loader wave: a deeper gold, since pale yellow vanishes on the light ground. */
   --kh-wave-front: rgba(214, 178, 24, 0.85);
   --kh-wave-back: rgba(166, 143, 43, 0.42);
@@ -27,7 +48,11 @@
   --kh-scope-faint: rgba(166, 128, 10, 0.18);
   --kh-scope-beam: rgba(214, 178, 24, 0.55);
   --kh-strip-candidate: #b5b0a5;
-  /* Topic pieces of the lecture timeline (>= 3:1 on --kh-surface). */
+  /* Topic pieces of the lecture timeline (>= 3:1 on --kh-surface; gold stays for exam hints). */
+  --kh-timeline-0: #4c7499;
+  --kh-timeline-1: #467a70;
+  --kh-timeline-2: #765c8f;
+  --kh-timeline-3: #a66047;
   --kh-timeline-topic: #8a857b;
   --kh-sum-soft-text: #3a3a3e;
   --kh-on-accent: #ffffff;
@@ -49,6 +74,27 @@
   --kh-accent-soft: rgba(242, 217, 78, 0.1);
   --kh-error-soft: rgba(255, 122, 107, 0.1);
   --kh-ok-soft: rgba(143, 207, 154, 0.12);
+  /* Per-course editorial ink palette (slots 0..5, >= 6:1 on --kh-surface). */
+  --kh-course-0: #e08ea0;
+  --kh-course-0-soft: rgba(224, 142, 160, 0.12);
+  --kh-course-0-line: rgba(224, 142, 160, 0.34);
+  --kh-course-1: #bfa3dc;
+  --kh-course-1-soft: rgba(191, 163, 220, 0.12);
+  --kh-course-1-line: rgba(191, 163, 220, 0.34);
+  --kh-course-2: #82b1de;
+  --kh-course-2-soft: rgba(130, 177, 222, 0.12);
+  --kh-course-2-line: rgba(130, 177, 222, 0.34);
+  --kh-course-3: #76c4b6;
+  --kh-course-3-soft: rgba(118, 196, 182, 0.12);
+  --kh-course-3-line: rgba(118, 196, 182, 0.34);
+  --kh-course-4: #e3977c;
+  --kh-course-4-soft: rgba(227, 151, 124, 0.12);
+  --kh-course-4-line: rgba(227, 151, 124, 0.34);
+  --kh-course-5: #dab36d;
+  --kh-course-5-soft: rgba(218, 179, 109, 0.12);
+  --kh-course-5-line: rgba(218, 179, 109, 0.34);
+  /* Specular highlight sweep on the yellow "Ask a question" CTA. */
+  --kh-sheen: rgba(255, 255, 255, 0.52);
   /* Lecture loader wave: warm gold and amber. */
   --kh-wave-front: rgba(242, 217, 78, 0.88);
   --kh-wave-back: rgba(217, 166, 46, 0.42);
@@ -58,7 +104,11 @@
   --kh-scope-faint: rgba(242, 217, 78, 0.18);
   --kh-scope-beam: rgba(242, 217, 78, 0.55);
   --kh-strip-candidate: #5b5a52;
-  /* Topic pieces of the lecture timeline (>= 3:1 on --kh-surface). */
+  /* Topic pieces of the lecture timeline (>= 3:1 on --kh-surface; gold stays for exam hints). */
+  --kh-timeline-0: #6b97c2;
+  --kh-timeline-1: #64a396;
+  --kh-timeline-2: #9c82b8;
+  --kh-timeline-3: #c78269;
   --kh-timeline-topic: #6f6c66;
   --kh-sum-soft-text: #d9d4cb;
   --kh-on-accent: #131416;
@@ -90,12 +140,12 @@
   --kh-space-48: 48px;
 
   /* Type scale for the hand-styled screens (Mantine components use the theme). Five sizes only:
-     small text, body, section title, page title, display number. */
-  --kh-font-14: 14px;
-  --kh-font-16: 16px;
-  --kh-font-20: 20px;
-  --kh-font-28: 28px;
-  --kh-font-44: 44px;
+     small text, body, section title, page title, display number. Tuned for Hebrew cap-height. */
+  --kh-font-14: 15.5px;
+  --kh-font-16: 18px;
+  --kh-font-20: 22px;
+  --kh-font-28: 32px;
+  --kh-font-44: 48px;
   /* The one size of every page's main heading. */
   --kh-page-title: var(--kh-font-28);
 
@@ -133,21 +183,23 @@
   /* Practice stimuli. Graph sizes are in the SVG's 100-unit box (1px = one unit there). */
   --kh-graph-max: 360px;
   --kh-graph-line: 0.6px;
+  --kh-graph-halo: 1.8px;
   --kh-graph-node-font: 5px;
   --kh-graph-weight-font: 4.5px;
   --kh-string-cell: 28px;
 
   /* Lecture analysis liquid-wave loader sizes (its colours sit in the scheme blocks above). */
-  --kh-loader-font: 13px;
+  --kh-loader-font: 15px;
   /* Lecture analysis loader lanes (stage 3.10d). */
   --kh-lane-icon: 64px;
   --kh-lane-text: 150px;
   --kh-scope: 60px;
   --kh-strip-height: 30px;
-  --kh-vessel-size: 64px;
-  --kh-vessel-size-sm: 48px;
+  --kh-vessel-size: 68px;
+  --kh-vessel-size-sm: 56px;
+  --kh-vessel-synthesis-min: 104px;
   --kh-vessel-radius: 10px;
-  --kh-vessel-font: 12px;
+  --kh-vessel-font: 13px;
   --kh-readpage-inline: 44px;
   --kh-readpage-block: 56px;
   --kh-readpage-read: 10px;
@@ -228,4 +280,5 @@ body {
   background: var(--kh-ground);
   color: var(--kh-text);
   font-family: var(--kh-font-ui);
+  font-size: var(--kh-font-16);
 }

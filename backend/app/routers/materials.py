@@ -11,7 +11,15 @@ from kitzur_contracts.limits import EXAM_YEAR_MAX, EXAM_YEAR_MIN, FILENAME_MAX
 from sqlmodel import col, select
 
 from app import messages
-from app.deps import PAGE_SIZE_DEFAULT, ItemId, Limit, Offset, SessionDep, get_or_404
+from app.deps import (
+    PAGE_SIZE_DEFAULT,
+    ItemId,
+    Limit,
+    Offset,
+    SessionDep,
+    WriteSessionDep,
+    get_or_404,
+)
 from app.errors import DuplicateMaterial
 from app.materials import (
     MaterialError,
@@ -20,6 +28,7 @@ from app.materials import (
     text_sha256,
 )
 from app.models.course import Course
+from app.models.exam_template import ExamTemplate
 from app.models.material import (
     Material,
     MaterialDetail,
@@ -177,7 +186,7 @@ def read_material(material_id: ItemId, session: SessionDep) -> MaterialDetail:
     responses={http_status.HTTP_422_UNPROCESSABLE_CONTENT: {}},
 )
 def update_material(
-    material_id: ItemId, body: MaterialUpdate, session: SessionDep
+    material_id: ItemId, body: MaterialUpdate, session: WriteSessionDep
 ) -> MaterialPublic:
     """Change the kind, display name or exam date. The extracted text cannot be edited.
 
@@ -199,8 +208,17 @@ def update_material(
 
 
 @router.delete("/materials/{material_id}", status_code=http_status.HTTP_204_NO_CONTENT)
-def delete_material(material_id: ItemId, session: SessionDep) -> Response:
-    """Delete a material."""
-    session.delete(get_or_404(session, Material, material_id))
+def delete_material(material_id: ItemId, session: WriteSessionDep) -> Response:
+    """Delete a material and drop any dangling reference from its course's exam template."""
+    material = get_or_404(session, Material, material_id)
+    template = session.exec(
+        select(ExamTemplate).where(ExamTemplate.course_id == material.course_id)
+    ).first()
+    if template is not None and material_id in template.source_material_ids:
+        template.source_material_ids = [
+            source_id for source_id in template.source_material_ids if source_id != material_id
+        ]
+        session.add(template)
+    session.delete(material)
     session.commit()
     return Response(status_code=http_status.HTTP_204_NO_CONTENT)

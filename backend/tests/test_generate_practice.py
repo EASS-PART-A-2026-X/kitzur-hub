@@ -118,6 +118,7 @@ def test_one_active_generation_per_course(client: TestClient, course_id: int) ->
     add_transcript(engine_of(client), course_id, TRANSCRIPT)
     use_ai(client, _ai())
     other = client.post("/courses", json=OTHER_COURSE).json()["id"]
+    add_transcript(engine_of(client), other, TRANSCRIPT)
 
     first = client.post(f"/courses/{course_id}/practice/generate", json=TWO_CARDS)
     again = client.post(f"/courses/{course_id}/practice/generate", json=TWO_CARDS)
@@ -142,7 +143,8 @@ def test_generation_adds_grounded_cards_and_keeps_existing_ones(
         json={"prompt": "ידני", "lecture_id": lecture_id, "parts": [CARDS[0]["part"]]},
     ).json()
     body = {"lecture_id": lecture_id, **TWO_CARDS}
-    earlier = _generate(client, course_id, _ai(CARDS[:1]), body)
+    earlier_card = choice_card(3, "זמן הריצה הוא O(nW)", prompt="שאלה קודמת נפרדת")
+    earlier = _generate(client, course_id, _ai([earlier_card]), body)
     assert earlier["status"] == "done", earlier["error"]
     ai = _ai()
 
@@ -190,18 +192,36 @@ def test_no_lecture_uses_the_newest_with_a_transcript(client: TestClient, course
     assert {q.lecture_id for q in _questions(engine)} == {lecture_id}
 
 
-def test_a_course_without_transcripts_fails(client: TestClient, course_id: int) -> None:
-    """No lecture with segments fails the job for good, and nothing is asked or saved."""
+def test_a_course_without_transcripts_is_rejected_upfront(
+    client: TestClient, course_id: int
+) -> None:
+    """No lecture with segments returns 422 before queueing a job or burning rate-limit quota."""
     engine = engine_of(client)
     add_transcript(engine, course_id, [])
     ai = _ai()
+    use_ai(client, ai)
 
-    job = _generate(client, course_id, ai, TWO_CARDS)
+    response = client.post(f"/courses/{course_id}/practice/generate", json=TWO_CARDS)
 
     error = f"Course {course_id} has no lecture transcript to practice from"
-    assert (job["status"], job["error"]) == ("failed", error)
-    assert job_events(engine, job["id"])[-1][1:] == ("failed", {"reason": "no_lectures"})
+    assert response.status_code == 422
+    assert response.json() == {"detail": error}
     assert ai.calls == [] and _questions(engine) == []
+    assert client.get("/jobs").json() == []
+
+
+def test_consecutive_generations_skip_duplicate_prompts(client: TestClient, course_id: int) -> None:
+    """Generating twice with the same card skips prompts already saved for that lecture."""
+    engine = engine_of(client)
+    lecture_id = add_transcript(engine, course_id, TRANSCRIPT)
+    body = {"lecture_id": lecture_id, **TWO_CARDS}
+
+    first = _generate(client, course_id, _ai(CARDS[:1]), body)
+    second = _generate(client, course_id, _ai(CARDS), body)
+
+    assert first["result"]["cards_saved"] == 1
+    assert second["result"]["cards_saved"] == 1
+    assert len(_questions(engine)) == 2
 
 
 def test_a_long_lecture_sends_its_radar_hits_first(client: TestClient, course_id: int) -> None:

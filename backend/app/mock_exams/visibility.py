@@ -29,17 +29,6 @@ def shared_stimuli(
     return [s for s in [*shared_stimuli(parent, by_id), *parent.stimuli] if s.id not in own]
 
 
-def _without_quotes(part: PartPublic) -> PartPublic:
-    """Return a part and its sub-parts without the lecture quotes they are grounded in."""
-    grounding = part.grounding
-    return part.model_copy(
-        update={
-            "grounding": grounding and grounding.model_copy(update={"quote": None}),
-            "sub_parts": [_without_quotes(sub) for sub in part.sub_parts],
-        }
-    )
-
-
 def visible_part(part: PartSpec, *, reveal_quotes: bool) -> PartPublic:
     """Strip a part's keys, and its lecture quotes unless they are revealed.
 
@@ -50,5 +39,4 @@ def visible_part(part: PartSpec, *, reveal_quotes: bool) -> PartPublic:
     Returns:
         The part as the student sees it.
     """
-    public = public_part(part)
-    return public if reveal_quotes else _without_quotes(public)
+    return public_part(part, reveal_quotes=reveal_quotes)

@@ -88,6 +88,14 @@ describe("Exam hint cards of a lecture", () => {
     expect(filter.getByRole("button", { name: /^הכל/ })).toHaveFocus();
   });
 
+  it("says on one compact row that there are no hints", () => {
+    const { radar } = renderHints([]);
+    expect(screen.getByRole("region", { name: "רמזים למבחן" })).toHaveClass("kh-la-radar-empty");
+    expect(radar.getByRole("heading", { level: 2, name: "רמזים למבחן" })).toBeInTheDocument();
+    expect(radar.getByText("בהרצאה הזו לא נמצאו רמזים למבחן.")).toBeInTheDocument();
+    expect(radar.queryByRole("list")).toBeNull();
+  });
+
   it("has no filters when every hint is of one kind", () => {
     const { radar } = renderHints([HIT, { ...HIT, id: 4 }]);
     expect(radar.queryByRole("group")).toBeNull();

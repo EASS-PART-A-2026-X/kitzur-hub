@@ -5,7 +5,7 @@ from typing import ClassVar
 
 from kitzur_contracts.enums import TaskKind
 from kitzur_contracts.limits import GROUNDING_QUOTE_MAX, TASK_TITLE_MAX, TASK_WEIGHT_PCT_MAX
-from pydantic import NaiveDatetime
+from pydantic import FiniteFloat, NaiveDatetime
 from sqlmodel import Field, SQLModel
 
 from app.models.common import STRICT, UpdateSchema
@@ -52,8 +52,9 @@ class Task(TaskBase, table=True):
         default=None, foreign_key="lecture.id", index=True, ondelete="SET NULL"
     )
     segment_index: int | None = Field(default=None, ge=0)
-    start_sec: float | None = Field(default=None, ge=0)
+    start_sec: FiniteFloat | None = Field(default=None, ge=0)
     quote: str | None = Field(default=None, max_length=GROUNDING_QUOTE_MAX)
+    edited: bool = Field(default=False)
 
 
 class TaskCreate(TaskBase):
@@ -91,5 +92,5 @@ class TaskPublic(TaskBase):
     origin: TaskOrigin
     lecture_id: int | None = None
     segment_index: int | None = None
-    start_sec: float | None = None
+    start_sec: FiniteFloat | None = None
     quote: str | None = None

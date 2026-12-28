@@ -1,5 +1,5 @@
-/* Lecture page: header gear, text tabs, featured linked transcript row, quote snippet
-   popup and hero CTA. Logical properties only. */
+/* Lecture page: header gear, mode tabs, linked transcript row, quote snippet popup and hero CTA.
+   The ask button's featured styling and sheen live in ask-cta.css. Logical properties only. */
 
 .kh-lecture-title-row {
   display: flex;
@@ -16,7 +16,12 @@
   overflow-wrap: anywhere;
 }
 
-/* Single row of text tabs with a gold underline on the active mode. No overflow clipping so the
+/* The ask button of the summary lands here, so the tabs clear the sticky phone bar. */
+.kh-lecture-modes {
+  scroll-margin-block-start: var(--kh-space-16);
+}
+
+/* Single row of tabs with a gold underline on the active mode. No overflow clipping so the
    full underline always renders cleanly in both light and dark schemes. */
 .kh-lecture-tabs {
   display: flex;
@@ -29,6 +34,7 @@
 .kh-lecture-tab {
   display: inline-flex;
   align-items: center;
+  gap: var(--kh-space-6);
   min-block-size: var(--kh-space-40);
   padding-block: var(--kh-space-8);
   padding-inline: var(--kh-space-4);
@@ -43,6 +49,10 @@
   border: 0;
   border-block-end: var(--kh-border-3) solid transparent;
   transition: color var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-lecture-tab svg {
+  display: block;
 }
 
 .kh-lecture-tab:hover {
@@ -60,6 +70,10 @@
   border-block-end-color: var(--kh-accent);
 }
 
+.kh-lecture-tab[data-active="true"] svg {
+  color: var(--kh-accent);
+}
+
 .kh-lecture-panel {
   animation: kh-panel-in var(--kh-duration-med) var(--kh-ease-out);
 }
@@ -71,7 +85,6 @@
   z-index: var(--kh-z-sticky);
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--kh-space-12);
   padding-block: var(--kh-space-8);
   background: var(--kh-surface);
@@ -80,6 +93,7 @@
 
 .kh-lecture-transcript-title {
   margin: 0;
+  margin-inline-end: auto;
   font-size: var(--kh-font-16);
   font-weight: 600;
 }
@@ -88,6 +102,16 @@
 @media (max-width: 52.5em) {
   .kh-lecture-transcript-bar {
     inset-block-start: var(--kh-phone-bar-height);
+  }
+
+  .kh-lecture-modes {
+    scroll-margin-block-start: calc(var(--kh-phone-bar-height) + var(--kh-space-8));
+  }
+
+  /* Small enough for the three tabs to share one row on a phone. */
+  .kh-lecture-tabs .kh-lecture-tab {
+    padding-inline: var(--kh-space-6);
+    font-size: var(--kh-font-14);
   }
 }
 
@@ -183,7 +207,7 @@
 
 @media (pointer: coarse), (max-width: 52.5em) {
   .kh-lecture-tabs {
-    gap: var(--kh-space-16);
+    gap: var(--kh-space-6);
   }
 
   .kh-lecture-tab {

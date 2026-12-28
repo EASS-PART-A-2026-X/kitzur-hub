@@ -30,12 +30,15 @@ class Settings(BaseSettings):
     Attributes:
         database_url: SQLAlchemy URL of the database (``DATABASE_URL``).
         ai_service_url: Base URL of the AI service (``AI_SERVICE_URL``).
+        allow_ai_mode_switch: Whether ``PUT /ai/mode`` may change the runtime AI mode
+            (``ALLOW_AI_MODE_SWITCH``; set false on shared public hosts).
     """
 
     model_config = SettingsConfigDict(frozen=True)
 
     database_url: str = DEFAULT_DATABASE_URL
     ai_service_url: str = DEFAULT_AI_SERVICE_URL
+    allow_ai_mode_switch: bool = True
 
 
 @cache

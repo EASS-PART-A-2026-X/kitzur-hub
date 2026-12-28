@@ -76,7 +76,7 @@ export function RubricCheck({ result, ticked, disabled, note, onToggle }: Rubric
       </Stack>
       <Text size="sm" className="kh-figures" aria-live="polite">
         {t("practice.rubricTotal", {
-          earned: formatPoints(result.answered ? result.earned : earned),
+          earned: formatPoints(earned),
           total: formatPoints(total),
         })}
       </Text>

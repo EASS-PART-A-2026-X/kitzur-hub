@@ -97,6 +97,7 @@ const mock = {
     confirmTitle: "הגשת המבחן",
     confirmIntro: "אחרי ההגשה התשובות נבדקות ואי אפשר לשנות אותן.",
     confirmRow: "שאלה {{n}}: נענו {{answered}} מתוך {{required}}",
+    confirmRowExtra: "שאלה {{n}}: נענו {{answered}} סעיפים (נספרים {{required}} הטובים ביותר)",
     confirmAction: "הגשה",
   },
   results: {

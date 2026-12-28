@@ -34,6 +34,8 @@ export const ZOOM_HANDOFF = {
   UNSAFE_NAME_CHARS: /[\\/:*?"<>|]+/g,
   /** URL scheme of a bookmark that runs code. */
   SCHEME: "javascript:",
+  /** SessionStorage key holding a pending handoff across reloads until import finishes. */
+  STORAGE_KEY: "kh:zoom-handoff",
 } as const;
 
 /**

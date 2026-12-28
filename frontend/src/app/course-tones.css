@@ -1,0 +1,39 @@
+/* Maps a deterministic `data-course-tone` slot (0..5) onto local course colour variables so
+   course cards, mission rows, calendar items, sidebar switcher and desk headers share one palette
+   without inline styles. */
+
+[data-course-tone="0"] {
+  --kh-course-accent: var(--kh-course-0);
+  --kh-course-soft: var(--kh-course-0-soft);
+  --kh-course-line: var(--kh-course-0-line);
+}
+
+[data-course-tone="1"] {
+  --kh-course-accent: var(--kh-course-1);
+  --kh-course-soft: var(--kh-course-1-soft);
+  --kh-course-line: var(--kh-course-1-line);
+}
+
+[data-course-tone="2"] {
+  --kh-course-accent: var(--kh-course-2);
+  --kh-course-soft: var(--kh-course-2-soft);
+  --kh-course-line: var(--kh-course-2-line);
+}
+
+[data-course-tone="3"] {
+  --kh-course-accent: var(--kh-course-3);
+  --kh-course-soft: var(--kh-course-3-soft);
+  --kh-course-line: var(--kh-course-3-line);
+}
+
+[data-course-tone="4"] {
+  --kh-course-accent: var(--kh-course-4);
+  --kh-course-soft: var(--kh-course-4-soft);
+  --kh-course-line: var(--kh-course-4-line);
+}
+
+[data-course-tone="5"] {
+  --kh-course-accent: var(--kh-course-5);
+  --kh-course-soft: var(--kh-course-5-soft);
+  --kh-course-line: var(--kh-course-5-line);
+}

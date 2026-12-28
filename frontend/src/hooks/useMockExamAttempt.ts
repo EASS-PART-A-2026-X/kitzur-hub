@@ -180,7 +180,11 @@ export function useSaveExamQuestionToPractice(
       }
     },
     onError: notify.error,
-    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.practice.summary(courseId) }),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.practice.summary(courseId) }),
+        client.invalidateQueries({ queryKey: queryKeys.practice.counts(courseId) }),
+      ]),
   });
   return { save: () => mutate(), saving: isPending, saved: isSuccess };
 }

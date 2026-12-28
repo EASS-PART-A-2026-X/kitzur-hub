@@ -6,8 +6,7 @@
 import { Text } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AIMODE, JOB_STATUS } from "../api/generated";
-import type { ExamTemplatePublic, ExtractTemplateJob } from "../api/types";
+import { AIMODE } from "../api/generated";
 import { CourseRadarSection } from "../components/exams/CourseRadarSection";
 import { ExamsEmptyState } from "../components/exams/ExamsEmptyState";
 import { MockExamHub } from "../components/exams/MockExamHub";
@@ -25,23 +24,8 @@ import { useCurrentCourse } from "../hooks/useCourseRoute";
 import { useExamTemplate, useTemplateExtraction } from "../hooks/useExamTemplate";
 import { useLectures } from "../hooks/useLectures";
 import { usePageTitle } from "../hooks/usePageTitle";
+import { failedSinceSave } from "../lib/lectureJobs";
 import { newTemplate } from "../lib/templateEditor";
-
-/**
- * Whether the newest extraction failed after the template was last saved, so its failure is
- * still news. An older failure is history the saved template already replaced.
- *
- * @param job The newest extraction, if any.
- * @param template The saved template, if any.
- * @returns True when the failure should be shown.
- */
-function failedSinceSave(
-  job: ExtractTemplateJob | null,
-  template: ExamTemplatePublic | null,
-): boolean {
-  if (job?.status !== JOB_STATUS.FAILED) return false;
-  return template === null || Date.parse(job.created_at) > Date.parse(template.updated_at);
-}
 
 /**
  * Show the template's empty state or workspace, with live extraction progress above it; a

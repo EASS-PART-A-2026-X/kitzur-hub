@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from kitzur_contracts.final_keys import EdgeListFinalKey, SequenceFinalKey
+from kitzur_contracts.final_keys import SequenceFinalKey
 
 from app.solvers.types import solver_key
 
@@ -38,18 +38,6 @@ class DfsResult:
     def discovery_key(self) -> SequenceFinalKey:
         """Return the discovery order as an ordered sequence key."""
         return solver_key(SequenceFinalKey, items=self.discovery_order, ordered=True)
-
-    def finish_key(self) -> SequenceFinalKey:
-        """Return the finish order as an ordered sequence key."""
-        return solver_key(SequenceFinalKey, items=self.finish_order, ordered=True)
-
-    def tree_edge_key(self) -> EdgeListFinalKey | None:
-        """Return the tree edges as an ordered edge-list key, or None when no edge was followed."""
-        if not self.tree_edges:
-            return None
-        return solver_key(
-            EdgeListFinalKey, edges=self.tree_edges, ordered=True, directed=self.directed
-        )
 
 
 @dataclass

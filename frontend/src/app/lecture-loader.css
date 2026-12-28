@@ -21,6 +21,31 @@
   margin-inline-start: auto;
 }
 
+/* Indeterminate gold bar: a step with no measurable progress is working. */
+.kh-ll-bar {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  block-size: var(--kh-space-4);
+  border-radius: var(--kh-radius);
+  background: var(--kh-scope-faint);
+  overflow: hidden;
+}
+
+.kh-ll-bar::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 50%;
+  background: var(--kh-wave-front);
+}
+
+.kh-ll-finishing {
+  color: var(--kh-accent);
+  font-weight: 500;
+}
+
 .kh-lanes {
   list-style: none;
   margin: 0;
@@ -137,6 +162,10 @@
   .kh-lane-trace-path {
     animation: kh-ll-trace var(--kh-ll-trace-lap) linear infinite;
   }
+
+  .kh-ll-bar::after {
+    animation: kh-ll-bar var(--kh-ll-sweep) ease-in-out infinite;
+  }
 }
 
 /* Reduced motion: nothing turns; a running lane breathes with a slow fade instead. */
@@ -149,11 +178,26 @@
     stroke-dasharray: none;
     animation: kh-ll-pulse var(--kh-ll-pulse) ease-in-out infinite;
   }
+
+  .kh-ll-bar::after {
+    inline-size: 100%;
+    animation: kh-ll-pulse var(--kh-ll-pulse) ease-in-out infinite;
+  }
 }
 
 @keyframes kh-ll-trace {
   to {
     stroke-dashoffset: -1;
+  }
+}
+
+/* Right to left: the half-width piece enters and leaves out of sight. */
+@keyframes kh-ll-bar {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(-200%);
   }
 }
 

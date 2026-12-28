@@ -74,11 +74,11 @@ def test_bfs_clrs() -> None:
     assert result.tree_edges[:3] == [("s", "r"), ("s", "w"), ("r", "v")]
 
 
-def test_bfs_isolated_start_has_no_tree_edge_key() -> None:
-    """A start with no neighbours: one visited vertex and no edge-list key."""
+def test_bfs_isolated_start_visits_only_itself() -> None:
+    """A start with no neighbours visits only itself with no tree edges."""
     result = solve_bfs(AdjacencyGraph(nodes=["a", "b"], neighbors={}), "a")
     assert result.visit_order == ["a"]
-    assert result.tree_edge_key() is None
+    assert result.tree_edges == []
 
 
 def test_bfs_follows_given_neighbour_order() -> None:
@@ -103,19 +103,13 @@ def test_bfs_directed_reaches_only_forward() -> None:
 
 
 def test_bfs_keys() -> None:
-    """Visit order and tree edges export as ordered keys carrying the graph's direction."""
+    """Visit order exports as an ordered sequence key."""
     result = solve_bfs(_sorted_adjacency(["a", "b"], [("a", "b")], directed=True), "a")
     assert result.visit_key().model_dump(mode="json") == {
         "format": "sequence",
         "items": ["a", "b"],
         "ordered": True,
         "case_sensitive": False,
-    }
-    assert result.tree_edge_key().model_dump(mode="json") == {
-        "format": "edge_list",
-        "edges": [["a", "b"]],
-        "ordered": True,
-        "directed": True,
     }
 
 
@@ -162,7 +156,7 @@ def test_dfs_visit_all_uses_node_order() -> None:
     graph = AdjacencyGraph(nodes=["c", "a", "b"], neighbors={}, directed=True)
     result = solve_dfs(graph, "b", visit_all=True)
     assert result.discovery_order == ["b", "c", "a"]
-    assert result.tree_edge_key() is None
+    assert result.tree_edges == []
 
 
 def test_dfs_undirected_has_only_tree_and_back_edges() -> None:
@@ -184,8 +178,6 @@ def test_dfs_follows_given_neighbour_order() -> None:
     assert result.discovery_order == ["a", "c", "b"]
     assert result.back_edges == [("b", "a")]
     assert result.discovery_key().items == ["a", "c", "b"]
-    assert result.finish_key().items == ["b", "c", "a"]
-    assert result.tree_edge_key().model_dump(mode="json")["directed"] is False
 
 
 def test_undirected_self_loop_is_one_back_edge() -> None:

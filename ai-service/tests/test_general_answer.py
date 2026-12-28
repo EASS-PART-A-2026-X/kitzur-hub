@@ -1,10 +1,11 @@
 """POST /answer/general: the NDJSON contract, run with fake models."""
 
 import json
+from contextlib import asynccontextmanager
 
 import pytest
 from fastapi.testclient import TestClient
-from kitzur_contracts.ai_stream import StreamEvent
+from kitzur_contracts.ai_stream import FailureCode, StreamEvent
 from kitzur_contracts.limits import QUESTION_MAX
 from pydantic import TypeAdapter
 from pydantic_ai.models.function import FunctionModel
@@ -65,12 +66,44 @@ def test_offline_answer_is_the_demo_text(client: TestClient) -> None:
 
 
 def test_model_failure_is_a_final_error_event(client: TestClient) -> None:
-    """A model that fails mid-run ends the stream with an error, never a result."""
+    """A model that fails mid-run ends the stream with a typed provider error, never a result."""
     with general_agent.override(model=failing_model(RuntimeError("provider down"))):
         stream = events(client, "שאלה")
 
     assert stream[0]["type"] == "started"
-    assert stream[-1] == {"type": "error", "detail": messages.RUN_FAILED}
+    assert stream[-1] == {
+        "type": "error",
+        "detail": messages.RUN_FAILED,
+        "code": FailureCode.PROVIDER,
+    }
+    assert all(e["type"] != "result" for e in stream)
+
+
+def test_truncated_general_answer_emits_validation_error(client: TestClient) -> None:
+    """A general answer cut off by finish_reason='length' fails instead of saving a fragment."""
+
+    async def stream_cut(*_args: object):
+        """Stream one truncated sentence."""
+        yield "המשפט נקטע באמצע המי"
+
+    class TruncatedModel(FunctionModel):
+        """Fake streaming model whose response ends with finish_reason='length'."""
+
+        @asynccontextmanager
+        async def request_stream(self, *args: object, **kwargs: object):
+            """Yield the inner streamed response marked truncated by token limit."""
+            async with super().request_stream(*args, **kwargs) as response:
+                response.finish_reason = "length"
+                yield response
+
+    with general_agent.override(model=TruncatedModel(stream_function=stream_cut)):
+        stream = events(client, "שאלה")
+
+    assert stream[-1] == {
+        "type": "error",
+        "detail": messages.ANSWER_TRUNCATED,
+        "code": FailureCode.VALIDATION,
+    }
     assert all(e["type"] != "result" for e in stream)
 
 

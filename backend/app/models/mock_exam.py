@@ -103,8 +103,8 @@ class MockExam(SQLModel, table=True):
     )
     title: str = Field(max_length=MOCK_EXAM_TITLE_MAX)
     duration_minutes: int
-    total_points: float
-    cap_points: float
+    total_points: FiniteFloat
+    cap_points: FiniteFloat
     rules: list[str] = Field(sa_column=Column(TypedJson(RULES), nullable=False))
     warnings: list[ExamWarning] = Field(sa_column=Column(TypedJson(WARNINGS), nullable=False))
     created_at: datetime = Field(sa_type=UTCDateTime)
@@ -129,7 +129,7 @@ class MockExamQuestion(SQLModel, table=True):
     shared_stimulus_from_id: int | None = Field(
         default=None, foreign_key="mockexamquestion.id", ondelete="SET NULL"
     )
-    points: float = Field(gt=0)
+    points: FiniteFloat = Field(gt=0)
     stimuli: list[Stimulus] = Field(sa_column=Column(TypedJson(STIMULI), nullable=False))
     parts: list[PartSpec] = Field(sa_column=Column(TypedJson(EXAM_PARTS), nullable=False))
 
@@ -152,9 +152,9 @@ class MockExamAttempt(SQLModel, table=True):
     question_results: list[QuestionGradeResult] = Field(
         default_factory=list, sa_column=Column(TypedJson(QUESTION_RESULTS), nullable=False)
     )
-    earned_points: float | None = Field(default=None, ge=0)
-    capped_points: float | None = Field(default=None, ge=0)
-    max_points: float = Field(ge=0)
+    earned_points: FiniteFloat | None = Field(default=None, ge=0)
+    capped_points: FiniteFloat | None = Field(default=None, ge=0)
+    max_points: FiniteFloat = Field(ge=0)
     topic_scores: list[TopicScore] = Field(
         default_factory=list, sa_column=Column(TypedJson(TOPIC_SCORES), nullable=False)
     )

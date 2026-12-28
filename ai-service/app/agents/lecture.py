@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from kitzur_contracts.ai_stream import CitationOutput, LectureAnswerOutput
 from kitzur_contracts.limits import MAX_CITATIONS
 from kitzur_contracts.messages import LIST_SEPARATOR
-from kitzur_contracts.quotes import clip_quote, grounded_quote
+from kitzur_contracts.quotes import clip_quote, grounded_quote, has_foreign_script
 from pydantic_ai import Agent, RunContext
 
 from app import prompts
@@ -92,10 +92,14 @@ def check_grounding(
     if not output.supported:
         if not (output.general_answer or "").strip():
             raise rejected(ctx.deps.on_retry, prompts.RETRY_NO_GENERAL_ANSWER)
+        if has_foreign_script(output.general_answer or ""):
+            raise rejected(ctx.deps.on_retry, prompts.RETRY_FOREIGN_SCRIPT)
         return output.model_copy(update={"answer": None, "citations": []})
 
     if not (output.answer or "").strip():
         raise rejected(ctx.deps.on_retry, prompts.RETRY_NO_ANSWER)
+    if has_foreign_script(output.answer or ""):
+        raise rejected(ctx.deps.on_retry, prompts.RETRY_FOREIGN_SCRIPT)
     if not output.citations:
         raise rejected(ctx.deps.on_retry, prompts.RETRY_NO_CITATIONS)
     texts = ctx.deps.texts

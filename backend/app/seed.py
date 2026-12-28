@@ -11,6 +11,7 @@ from sqlmodel import Session, select
 
 from app.db import mark_seed_pending, seed_pending
 from app.importers import build_lecture
+from app.local_time import LOCAL_TZ
 from app.materials import extract_plain, text_sha256
 from app.models.common import saved_id
 from app.models.course import Course, CourseCreate
@@ -113,7 +114,7 @@ def _seed_eass(session: Session) -> None:
         lecture_id = None if index is None else lectures[index - 1].id
         body = QuestionCreate.model_validate({**item, "lecture_id": lecture_id})
         session.add(build_question(session, course.id, body))
-    for task in demo_tasks(utcnow().date()):
+    for task in demo_tasks(datetime.now(LOCAL_TZ).date()):
         session.add(Task.model_validate(task, update={"course_id": course.id}))
 
 
@@ -123,7 +124,7 @@ def _seed_algorithms(session: Session) -> None:
     Args:
         session: Open session; the caller commits.
     """
-    exam_date = utcnow().date() + timedelta(days=ALG_EXAM_IN_DAYS)
+    exam_date = datetime.now(LOCAL_TZ).date() + timedelta(days=ALG_EXAM_IN_DAYS)
     course = Course.model_validate(ALG_COURSE, update={"exam_date": exam_date})
     session.add(course)
     session.flush()  # assigns course.id for the rows below

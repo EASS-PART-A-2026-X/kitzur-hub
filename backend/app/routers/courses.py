@@ -10,7 +10,15 @@ from fastapi import status as http_status
 from sqlalchemy import case, func
 from sqlmodel import Session, col, select
 
-from app.deps import PAGE_SIZE_DEFAULT, ItemId, Limit, Offset, SessionDep, get_or_404
+from app.deps import (
+    PAGE_SIZE_DEFAULT,
+    ItemId,
+    Limit,
+    Offset,
+    SessionDep,
+    WriteSessionDep,
+    get_or_404,
+)
 from app.local_time import LOCAL_TZ
 from app.models.course import Course, CourseCreate, CoursePublic, CourseUpdate
 from app.models.lecture import Lecture
@@ -35,7 +43,10 @@ def with_counts(session: Session, courses: list[Course]) -> list[CoursePublic]:
         Public courses with their counts.
     """
     ids = [c.id for c in courses]
-    now = datetime.now(LOCAL_TZ).replace(tzinfo=None)
+    # Start of today in Israel time, matching HomeWeeklyMissions so today's deadlines stay visible.
+    today_start = datetime.now(LOCAL_TZ).replace(
+        hour=0, minute=0, second=0, microsecond=0, tzinfo=None
+    )
     lectures = dict(
         session.exec(
             select(Lecture.course_id, func.count(col(Lecture.id)))
@@ -52,7 +63,7 @@ def with_counts(session: Session, courses: list[Course]) -> list[CoursePublic]:
             select(
                 open_tasks.c.course_id,
                 func.count(open_tasks.c.id),
-                func.min(case((open_tasks.c.due_at >= now, open_tasks.c.due_at))),
+                func.min(case((open_tasks.c.due_at >= today_start, open_tasks.c.due_at))),
             ).group_by(open_tasks.c.course_id)
         ).all()
     }
@@ -97,7 +108,7 @@ def read_course(course_id: ItemId, session: SessionDep) -> CoursePublic:
 
 
 @router.patch("/{course_id}", response_model=CoursePublic)
-def update_course(course_id: ItemId, body: CourseUpdate, session: SessionDep) -> CoursePublic:
+def update_course(course_id: ItemId, body: CourseUpdate, session: WriteSessionDep) -> CoursePublic:
     """Apply only the fields present in the body."""
     course = get_or_404(session, Course, course_id)
 
@@ -111,7 +122,7 @@ def update_course(course_id: ItemId, body: CourseUpdate, session: SessionDep) ->
 
 
 @router.delete("/{course_id}", status_code=http_status.HTTP_204_NO_CONTENT)
-def delete_course(course_id: ItemId, session: SessionDep) -> Response:
+def delete_course(course_id: ItemId, session: WriteSessionDep) -> Response:
     """Delete a course with everything it owns, and its search index rows."""
     session.delete(get_or_404(session, Course, course_id))
     delete_course_index(session, course_id)

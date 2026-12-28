@@ -1,11 +1,12 @@
 """Agent runs as NDJSON event streams, one function per endpoint."""
 
-import logging
+import contextlib
 from collections.abc import AsyncIterator
 from contextvars import ContextVar
 
 from kitzur_contracts.ai_stream import (
     Failed,
+    FailureCode,
     LectureAnswerRequest,
     LectureResult,
     Result,
@@ -36,11 +37,11 @@ from app.mode import PlannedAgent
 from app.offline_exam_drafts import GENERATE_REQUEST, SOLVE_REQUEST
 from app.prompts import lecture_prompt, template_prompt
 from app.recorded import RUN_REQUEST
-from app.run_events import ProgressThrottle, RetryLog, checked_run_events, line
+from app.run_events import ProgressThrottle, RetryLog, checked_run_events, failure_event, line
 
 NDJSON = "application/x-ndjson"
-
-logger = logging.getLogger(__name__)
+# Provider finish_reason when output was cut short by max_tokens.
+FINISH_REASON_LENGTH = "length"
 
 
 async def general_answer_events(question: str) -> AsyncIterator[str]:
@@ -66,9 +67,12 @@ async def general_answer_events(question: str) -> AsyncIterator[str]:
                 if progress_line := progress.add(len(delta)):
                     yield progress_line
             answer = await run.get_output()
-    except Exception:
-        logger.exception("general answer run failed")
-        yield line(Failed(detail=messages.RUN_FAILED))
+            finish_reason = getattr(run.response, "finish_reason", None)
+    except Exception as exc:
+        yield line(failure_event(exc))
+        return
+    if finish_reason == FINISH_REASON_LENGTH:
+        yield line(Failed(code=FailureCode.VALIDATION, detail=messages.ANSWER_TRUNCATED))
         return
     if final_progress := progress.flush():
         yield final_progress
@@ -132,14 +136,16 @@ async def with_request[R: BaseModel](
     Yields:
         The run's NDJSON lines unchanged.
     """
-    token = var.set(request)
-    run_token = RUN_REQUEST.set(request)
+    var.set(request)
+    RUN_REQUEST.set(request)
     try:
-        async for event in events:
-            yield event
+        async with contextlib.aclosing(events) as stream:
+            async for event in stream:
+                yield event
     finally:
-        RUN_REQUEST.reset(run_token)
-        var.reset(token)
+        # Clear with set(None) rather than token reset so cross-task cancellation never raises.
+        RUN_REQUEST.set(None)
+        var.set(None)
 
 
 async def generate_question_events(body: GenerateQuestionRequest) -> AsyncIterator[str]:

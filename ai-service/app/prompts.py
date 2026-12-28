@@ -107,6 +107,9 @@ RETRY_NO_ANSWER = "supported=true requires a non-empty answer"
 RETRY_NO_CITATIONS = "supported=true requires at least one citation"
 RETRY_UNKNOWN_REF = "unknown segment_ref {unknown}; use only: {allowed}"
 RETRY_NOT_VERBATIM = "quote for {refs} is not verbatim from that excerpt; copy its words"
+RETRY_FOREIGN_SCRIPT = (
+    "answer contains Arabic, Cyrillic or CJK characters; write strictly in Hebrew and English terms"
+)
 
 # A question containing this marker makes the offline demo model answer "not in the lectures".
 OFFLINE_UNSUPPORTED_MARKER = "[offline-unsupported]"

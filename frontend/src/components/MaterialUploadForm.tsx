@@ -70,7 +70,11 @@ export function MaterialUploadForm({
       <FileDropZone
         large
         title={t("materials.dropTitle")}
-        hint={t("materials.dropHint", { formats: MATERIAL_EXTENSIONS.join(" ") })}
+        hint={t("materials.dropHint", {
+          formats: MATERIAL_EXTENSIONS.map((ext) => ext.replace(/^\./, "").toUpperCase()).join(
+            ", ",
+          ),
+        })}
         extensions={MATERIAL_EXTENSIONS}
         onFiles={add}
         onTooLarge={onTooLarge}
@@ -109,14 +113,14 @@ export function MaterialUploadForm({
             </Text>
           )}
           <fieldset
-            className="kh-builder-options kh-plain-fieldset"
+            className="kh-builder-counts kh-plain-fieldset"
             aria-labelledby={kindQuestionId}
           >
             {MaterialKindValues.map((value) => (
               <button
                 key={value}
                 type="button"
-                className="kh-builder-option"
+                className="kh-builder-count"
                 aria-pressed={held.every(({ kind }) => kind === value)}
                 onClick={() => setKind(value)}
               >

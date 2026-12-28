@@ -445,7 +445,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Material
-         * @description Delete a material.
+         * @description Delete a material and drop any dangling reference from its course's exam template.
          */
         delete: operations["delete_material_materials__material_id__delete"];
         options?: never;
@@ -1152,7 +1152,8 @@ export interface paths {
          *         The AI service's mode status after the switch.
          *
          *     Raises:
-         *         HTTPException: 400 live mode without an OpenRouter key, 502 a reply outside the contract.
+         *         HTTPException: 400 live mode without an OpenRouter key, 403 switching disabled on this
+         *             server, 502 a reply outside the contract.
          *         AIServiceUnavailable: The AI service is down (503).
          */
         put: operations["update_mode_ai_mode_put"];
@@ -2295,6 +2296,8 @@ export interface components {
         LectureAnalysisPublic: {
             /** Lecture Id */
             lecture_id: number;
+            /** Analyzed */
+            analyzed: boolean;
             summary: components["schemas"]["LectureSummaryPublic"] | null;
             /** Radar Hits */
             radar_hits: components["schemas"]["RadarHitPublic"][];
@@ -2882,6 +2885,7 @@ export interface components {
             rubric?: components["schemas"]["RubricItem"][];
             /** Ticked */
             ticked?: string[];
+            grounding?: components["schemas"]["PartGrounding"] | null;
         };
         /**
          * PartSpec
@@ -3699,7 +3703,7 @@ export interface components {
         };
         /**
          * TasksExtracted
-         * @description The task extraction step scanned ``candidates`` windows and grounded ``tasks`` tasks.
+         * @description The task extraction step scanned ``candidates`` segments and grounded ``tasks`` tasks.
          */
         TasksExtracted: {
             /**
@@ -6165,6 +6169,13 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

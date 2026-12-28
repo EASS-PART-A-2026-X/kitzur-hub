@@ -65,12 +65,16 @@ describe("PracticeHub", () => {
     const bank = screen.getByRole("region", { name: "מאגר השאלות לפי הרצאה" });
     const rows = within(bank).getAllByRole("listitem");
     expect(rows).toHaveLength(4);
-    expect(within(rows[0]).getByText("6 שאלות · 4 בחירה · 2 שאלה פתוחה")).toBeInTheDocument();
+    expect(
+      within(rows[0]).getByText("6 שאלות · 4 שאלות בחירה · שתי שאלות פתוחות"),
+    ).toBeInTheDocument();
     expect(within(rows[1]).getByText("עוד אין שאלות · יש תמלול זמין")).toBeInTheDocument();
     expect(within(rows[2]).getByText("עוד אין שאלות · בלי תמלול")).toBeInTheDocument();
     expect(within(rows[2]).queryByRole("button")).toBeNull();
     expect(within(rows[3]).getByText("שאלות כלליות בקורס")).toBeInTheDocument();
-    expect(within(rows[3]).getByText("3 שאלות · 1 בחירה · 2 תוצאה סופית")).toBeInTheDocument();
+    expect(
+      within(rows[3]).getByText("3 שאלות · שאלת בחירה אחת · שתי שאלות תוצאה סופית"),
+    ).toBeInTheDocument();
 
     // Landing hub uses full page width; starting a round narrows back to flashcard width.
     const pageBox = screen.getByRole("heading", { level: 1, name: "תרגול" }).closest(".kh-page");

@@ -26,6 +26,8 @@ const ask = {
   generalLabel: "תשובה כללית של מודל AI, לא מתוך ההרצאות ובלי מקורות.",
   sources: "מקורות מההרצאות",
   playAt: "לקטע בתמלול",
+  deletedLecture: "ההרצאה נמחקה",
+  activeElsewhere: "שאלה אחרת בקורס נמצאת כרגע בטיפול:",
   progress: {
     queued: "השאלה שלכם התקבלה",
     queuedNext: "מתחילים ממש עכשיו.",

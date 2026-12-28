@@ -4,10 +4,11 @@
  * Uses native SVG geometry transforms (no inline style props).
  *
  * Developer note: the roll sits on its own group because a CSS transform on `.kh-liquid-level`
- * would replace that group's measured `transform` attribute.
+ * would replace that group's measured `transform` attribute. The rounded corners come from
+ * `.kh-vessel` alone: a second clip inside the SVG would cut the corners at another radius.
  */
 import { IconCheck } from "@tabler/icons-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ICON_SIZE, LIQUID_LOADER, LOADER_STATUS, type LoaderStatus } from "../../config/constants";
 import { prefersReducedMotion } from "../../lib/motion";
 
@@ -92,7 +93,6 @@ interface LiquidVesselProps {
  * @returns The liquid-wave vessel.
  */
 export function LiquidVessel({ label, ariaLabel, status }: LiquidVesselProps) {
-  const clipId = useId();
   const done = status === LOADER_STATUS.DONE;
   const active = status === LOADER_STATUS.ACTIVE;
   const shownFill = useSmoothedFill(done ? 1 : active ? LIQUID_LOADER.ACTIVE_FILL : 0);
@@ -103,28 +103,15 @@ export function LiquidVessel({ label, ariaLabel, status }: LiquidVesselProps) {
       <svg
         className="kh-vessel-svg"
         viewBox={`0 0 ${LIQUID_LOADER.VIEW} ${LIQUID_LOADER.VIEW}`}
+        preserveAspectRatio="none"
         aria-hidden
       >
-        <defs>
-          <clipPath id={clipId}>
-            <rect
-              x="0"
-              y="0"
-              width={LIQUID_LOADER.VIEW}
-              height={LIQUID_LOADER.VIEW}
-              rx={LIQUID_LOADER.CORNER_RADIUS}
-              ry={LIQUID_LOADER.CORNER_RADIUS}
-            />
-          </clipPath>
-        </defs>
-        <g clipPath={`url(#${clipId})`}>
-          <g className="kh-liquid-level" transform={`translate(0 ${yOffset})`}>
-            <g className="kh-liquid-roll">
-              <g transform={`translate(0 -${LIQUID_LOADER.WAVE_BACK_OFFSET})`}>
-                <path className="kh-liquid-wave-back" d={BACK_WAVE_PATH} />
-              </g>
-              <path className="kh-liquid-wave-front" d={FRONT_WAVE_PATH} />
+        <g className="kh-liquid-level" transform={`translate(0 ${yOffset})`}>
+          <g className="kh-liquid-roll">
+            <g transform={`translate(0 -${LIQUID_LOADER.WAVE_BACK_OFFSET})`}>
+              <path className="kh-liquid-wave-back" d={BACK_WAVE_PATH} />
             </g>
+            <path className="kh-liquid-wave-front" d={FRONT_WAVE_PATH} />
           </g>
         </g>
       </svg>

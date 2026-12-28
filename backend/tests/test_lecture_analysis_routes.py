@@ -89,6 +89,7 @@ def test_analysis_before_during_and_after_a_run(client: TestClient, course_id: i
     lecture_id = add_transcript(engine_of(client), course_id, TRANSCRIPT)
     empty = {
         "lecture_id": lecture_id,
+        "analyzed": False,
         "summary": None,
         "radar_hits": [],
         "tasks": [],

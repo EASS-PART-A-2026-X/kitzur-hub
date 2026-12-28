@@ -13,7 +13,7 @@ SOURCE_MAX = 300
 TEST_MAX = 400
 COMPONENT_MAX = 200
 COMPONENT_SUFFIX = ".tsx"
-CHECKED_SUFFIXES = (".py", ".ts", ".tsx")
+CHECKED_SUFFIXES = (".py", ".ts", ".tsx", ".css")
 TEST_DIRS = frozenset({"tests", "e2e"})
 TEST_SUFFIXES = (".test.ts", ".test.tsx")
 # Generated API files, matched by their place in the frontend, not by name alone.

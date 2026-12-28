@@ -10,6 +10,7 @@ Shape (see Kitzur ``lib/transcript.js`` toMarkdown):
 """
 
 import re
+from datetime import date
 
 from app import messages
 from app.importers.common import RawSegment, RawTranscript, TranscriptError
@@ -24,6 +25,22 @@ LENGTH = re.compile(r"^-\s*\*\*אורך:\*\*\s*([\d:]+)\s*$")
 KITZUR_DEFAULT_TITLE = "הקלטת שיעור"
 # A Markdown horizontal rule between blocks; it is layout, not transcript text.
 RULE_LINE = "---"
+
+
+def _parse_header_line(
+    line: str,
+    title: str | None,
+    held_on: date | None,
+    duration: float | None,
+) -> tuple[str | None, date | None, float | None]:
+    """Update title, date or duration from one markdown header line before the first block."""
+    if match := TITLE.match(line):
+        title = None if match[1].strip() == KITZUR_DEFAULT_TITLE else match[1]
+    elif match := DATE.match(line):
+        held_on = parse_loose_date(match[1])
+    elif match := LENGTH.match(line):
+        duration = hms_to_sec(match[1])
+    return title, held_on, duration
 
 
 def parse(text: str) -> RawTranscript:
@@ -42,27 +59,31 @@ def parse(text: str) -> RawTranscript:
     Raises:
         TranscriptError: If no ``**[time] name:**`` block is found.
     """
-    title = held_on = duration = None
+    title: str | None = None
+    held_on: date | None = None
+    duration: float | None = None
     segments: list[RawSegment] = []
+    # Accumulate continuation lines per block in a list so joining stays linear on large files.
+    parts: list[list[str]] = []
 
-    for line in text.splitlines():
-        line = line.strip()
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
         if block := BLOCK.match(line):
             start = hms_to_sec(block["ts"])
             if segments:
                 segments[-1].end_sec = max(segments[-1].start_sec, start)
-            segments.append(RawSegment(start, start, block["name"], block["text"]))
+            segments.append(RawSegment(start, start, block["name"], ""))
+            parts.append([block["text"]])
         elif segments and line and line != RULE_LINE:
-            segments[-1].text += f" {line}"
-        elif not segments and (match := TITLE.match(line)):
-            title = None if match[1].strip() == KITZUR_DEFAULT_TITLE else match[1]
-        elif not segments and (match := DATE.match(line)):
-            held_on = parse_loose_date(match[1])
-        elif not segments and (match := LENGTH.match(line)):
-            duration = hms_to_sec(match[1])
+            parts[-1].append(line)
+        elif not segments:
+            title, held_on, duration = _parse_header_line(line, title, held_on, duration)
 
     if not segments:
         raise TranscriptError(messages.KITZUR_NO_BLOCKS)
+
+    for segment, lines in zip(segments, parts, strict=True):
+        segment.text = " ".join(lines)
 
     if duration is not None:
         segments[-1].end_sec = max(segments[-1].start_sec, duration)

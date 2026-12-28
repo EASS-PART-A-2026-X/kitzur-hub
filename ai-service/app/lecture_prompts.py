@@ -234,7 +234,7 @@ OFFLINE_TASK_CUES: dict[str, TaskKind] = {
 }
 OFFLINE_RADAR_REASON = "הדגמה ממצב לא מקוון: במקטע מופיע הרמז '{cue}'."
 OFFLINE_CHOICE_PROMPT = "איזה מהמשפטים הבאים נאמר בהרצאה בזמן {timestamp} (מקטע {number})?"
-OFFLINE_CHOICE_EXPLANATION = "את המשפט הזה המרצה אמר בזמן {timestamp}."
+OFFLINE_CHOICE_EXPLANATION = "הדגמה ממצב לא מקוון: את המשפט הזה המרצה אמר בזמן {timestamp}."
 # Fill the options of a lecture with too few quotes of its own to serve as distractors.
 OFFLINE_FALLBACK_DISTRACTORS = (
     "נדלג על הנושא הזה ונחזור אליו רק בסוף הקורס.",

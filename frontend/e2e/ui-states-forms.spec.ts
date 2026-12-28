@@ -89,17 +89,23 @@ test("a dated task offers Google Calendar and an .ics download", async ({ page }
 test("on a phone the task buttons have touch size, and finishing can be taken back", async ({
   page,
 }) => {
+  // Use a dedicated course so parallel workers never see a mutated seeded task.
+  const course = await page.request.post("/api/courses", {
+    data: { name: `קורס מגע ${Date.now()}`, code: "TOUCH", semester: "2027A" },
+  });
+  const { id } = await course.json();
+  const title = "משימת מגע";
+  await page.request.post(`/api/courses/${id}/tasks`, { data: { title } });
   await page.setViewportSize(PHONE);
-  await page.goto("/courses/1/tasks");
-  const finish = page.getByRole("button", { name: `סיימתי: ${DATED_TASK}` });
-  const start = page.getByRole("button", { name: `התחלתי: ${DATED_TASK}` });
+  await page.goto(`/courses/${id}/tasks`);
+  const finish = page.getByRole("button", { name: `סיימתי: ${title}` });
+  const start = page.getByRole("button", { name: `התחלתי: ${title}` });
   for (const button of [finish, start]) {
     const box = await button.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(TOUCH_MIN_PX);
   }
   await finish.click();
-  // Put the seeded task back, for the tests that share this database.
-  await page.getByRole("button", { name: `פתיחה מחדש: ${DATED_TASK}` }).click();
+  await page.getByRole("button", { name: `פתיחה מחדש: ${title}` }).click();
   await expect(finish).toBeEnabled();
 });
 

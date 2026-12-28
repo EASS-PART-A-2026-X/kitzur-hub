@@ -135,17 +135,19 @@ export function missedGroundings(
 ): PartGrounding[] {
   const byPart = new Map((result?.part_results ?? []).map((item) => [item.part_id, item]));
   const leaves = leafParts(question.parts).filter((part) => byPart.get(part.id)?.counted !== false);
+  const groundingOf = (part: PracticePart) => byPart.get(part.id)?.grounding ?? part.grounding;
   const missedLeaves = leaves.filter((part) => !byPart.get(part.id)?.correct);
-  const preferred = missedLeaves.filter((part) => hasUsableGrounding(part.grounding));
+  const preferred = missedLeaves.filter((part) => hasUsableGrounding(groundingOf(part)));
   const source = preferred.length > 0 ? preferred : leaves;
   const seen = new Set<string>();
   const out: PartGrounding[] = [];
   for (const part of source) {
-    if (!hasUsableGrounding(part.grounding)) continue;
-    const key = `${part.grounding.lecture_id}:${part.grounding.segment_index}`;
+    const grounding = groundingOf(part);
+    if (!hasUsableGrounding(grounding)) continue;
+    const key = `${grounding.lecture_id}:${grounding.segment_index}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push(part.grounding);
+    out.push(grounding);
   }
   return out;
 }

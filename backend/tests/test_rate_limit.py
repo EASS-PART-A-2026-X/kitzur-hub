@@ -81,6 +81,7 @@ def assert_exhausted(response: httpx.Response, scope: str, limit: int, retry_aft
 def test_ai_cap_counts_every_ai_route(limited: TestClient, clock: FakeClock) -> None:
     """Mixed AI routes share one hourly cap; the next call is 429 ``ai_calls``."""
     first, second = new_course(limited, "A-1"), new_course(limited, "A-2")
+    add_transcript(engine_of(limited), second, TRANSCRIPT, title="שיעור 1")
     assert general(limited).status_code == 202
     clock.advance(STEP_SECONDS)
     assert limited.post(f"/courses/{first}/ask", json=ASK).status_code == 202

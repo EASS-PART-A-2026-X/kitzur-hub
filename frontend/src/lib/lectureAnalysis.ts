@@ -7,19 +7,14 @@ import type { LectureAnalysis, SummarySection } from "../api/types";
 const SECTION_ID_PREFIX = "kh-sum-s";
 
 /**
- * Whether the lecture has any saved analysis output.
- *
- * Developer note: a migration removed summaries in the old format but kept the radar and tasks, so
- * a missing summary alone does not mean the lecture was never analyzed. Practice cards do not
- * count: the student can generate them for a lecture that was never analyzed.
+ * Whether the lecture has any saved analysis output, computed on the server so list and detail
+ * views share one source of truth.
  *
  * @param analysis The saved analysis.
- * @returns True when a summary, radar hit or task exists.
+ * @returns True when the backend marked the lecture analyzed.
  */
 export function hasAnalysis(analysis: LectureAnalysis): boolean {
-  return (
-    analysis.summary !== null || analysis.radar_hits.length > 0 || (analysis.tasks ?? []).length > 0
-  );
+  return analysis.analyzed;
 }
 
 /**

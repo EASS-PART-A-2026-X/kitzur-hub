@@ -3,7 +3,7 @@
 from collections import deque
 from dataclasses import dataclass
 
-from kitzur_contracts.final_keys import EdgeListFinalKey, SequenceFinalKey
+from kitzur_contracts.final_keys import SequenceFinalKey
 
 from app import messages
 from app.solvers.dfs import DfsResult, run_dfs
@@ -35,14 +35,6 @@ class BfsResult:
     def visit_key(self) -> SequenceFinalKey:
         """Return the visit order as an ordered sequence key."""
         return solver_key(SequenceFinalKey, items=self.visit_order, ordered=True)
-
-    def tree_edge_key(self) -> EdgeListFinalKey | None:
-        """Return the tree edges as an ordered edge-list key, or None when the start is alone."""
-        if not self.tree_edges:
-            return None
-        return solver_key(
-            EdgeListFinalKey, edges=self.tree_edges, ordered=True, directed=self.directed
-        )
 
 
 def _checked_neighbors(graph: AdjacencyGraph) -> dict[str, list[str]]:

@@ -49,7 +49,7 @@ Check: `curl https://kitzur-hub.<region>.cloudapp.azure.com/health` -> 200.
 
 ## 4. Cloudflare Pages
 - Root directory `frontend`, build `npm run build`, output `dist`.
-- Environment variables (Production): `NODE_VERSION=22.12`,
+- Environment variables (Production): `NODE_VERSION=22`,
   `BACKEND_ORIGIN=https://kitzur-hub.<region>.cloudapp.azure.com`,
   `PROXY_SECRET=<value the script printed>` (mark it as a secret / Encrypt).
 - Redeploy after setting them. Share the `*.pages.dev` URL with the class.

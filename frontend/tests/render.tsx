@@ -15,13 +15,14 @@ import { routes } from "../src/app/routes";
  * @returns Testing Library's render result plus the router, to read the current URL.
  */
 export function renderRoute(path: string) {
+  const queryClient = createQueryClient();
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const result = render(
-    <Providers queryClient={createQueryClient()} env="test">
+    <Providers queryClient={queryClient} env="test">
       <RouterProvider router={router} />
     </Providers>,
   );
-  return { ...result, router };
+  return { ...result, router, queryClient };
 }
 
 /**

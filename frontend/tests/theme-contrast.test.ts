@@ -17,8 +17,8 @@ const ALLOWED_HEADING_SIZES = new Set([
   "var(--kh-font-28)",
   "var(--kh-font-44)",
 ]);
-const HEX_PAIR = /(--kh-[a-z-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g;
-const RGBA_PAIR = /(--kh-[a-z-]+)\s*:\s*rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([0-9.]+)\s*\)\s*;/g;
+const HEX_PAIR = /(--kh-[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g;
+const RGBA_PAIR = /(--kh-[a-z0-9-]+)\s*:\s*rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([0-9.]+)\s*\)\s*;/g;
 
 /** WCAG AA contrast for normal text. */
 const AA_TEXT = 4.5;
@@ -237,6 +237,24 @@ describe("Token contrast ratios", () => {
     expect(contrastRatio(blue, surface)).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
+  it.each(SCHEMES)(
+    "checks numbered course (>= 6:1) and timeline (>= 3:1) tokens on %s surface",
+    (scheme) => {
+      const { hex } = readSchemeTokens(scheme);
+      const surface = hexToRgb(requireHex(hex, "--kh-surface"));
+      for (let i = 0; i < 6; i += 1) {
+        expect(
+          contrastRatio(hexToRgb(requireHex(hex, `--kh-course-${i}`)), surface),
+        ).toBeGreaterThanOrEqual(6);
+      }
+      for (let i = 0; i < 4; i += 1) {
+        expect(
+          contrastRatio(hexToRgb(requireHex(hex, `--kh-timeline-${i}`)), surface),
+        ).toBeGreaterThanOrEqual(3);
+      }
+    },
+  );
+
   it("gives --kh-error text at least 4.5:1 contrast across surfaces in both schemes", () => {
     for (const scheme of ["light", "dark"] as const) {
       const { hex, rgba } = readSchemeTokens(scheme);
@@ -329,6 +347,7 @@ describe("Shell CSS rules", () => {
 
   it("keeps decorative gold out of owned CSS files", () => {
     const calendarCss = readFileSync(join(APP_DIR, "calendar.css"), "utf8");
+    const identityCss = readFileSync(join(APP_DIR, "course-identity.css"), "utf8");
     const homeCss = readFileSync(join(APP_DIR, "home.css"), "utf8");
     const frameCss = readFileSync(join(APP_DIR, "frame.css"), "utf8");
     const lecturesCss = readFileSync(join(APP_DIR, "lectures.css"), "utf8");
@@ -336,7 +355,7 @@ describe("Shell CSS rules", () => {
 
     expect(calendarCss).not.toMatch(/\.kh-cal-title\s+svg\s*\{[^}]*--kh-accent/);
     expect(calendarCss).not.toMatch(/\.kh-cal-today\s*\{[^}]*--kh-accent/);
-    expect(calendarCss).not.toMatch(/\.kh-cal-course\s*\{[^}]*--kh-accent/);
+    expect(identityCss).not.toMatch(/\.kh-course-pill\s*\{[^}]*--kh-accent/);
     expect(calendarCss).toContain(".kh-cal-bar .mantine-ActionIcon-root");
     expect(homeCss).not.toMatch(/\.kh-course-card:hover\s*\{[^}]*--kh-accent/);
     expect(homeCss).not.toMatch(/\.kh-course-new:hover\s*\{[^}]*--kh-accent/);

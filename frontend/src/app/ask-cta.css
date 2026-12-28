@@ -1,0 +1,90 @@
+/* Ask CTA styling: the filled Night Studio yellow tab button and its one-shot light sweep.
+   Loaded after lecture-page.css. Logical properties only. */
+
+/* Asking a question is the primary CTA while reading or practicing: a filled Night Studio yellow
+   button lifted above the tab hairline so it never reads as an active folder tab. When Ask is the
+   active tab it switches to the standard underlined tab appearance. */
+.kh-lecture-tab[data-featured="true"]:not([data-active="true"]) {
+  align-self: center;
+  min-block-size: 0;
+  margin-block-end: var(--kh-space-4);
+  padding-block: var(--kh-space-6);
+  padding-inline: var(--kh-space-14);
+  color: var(--mantine-color-black);
+  font-weight: 600;
+  background: var(--mantine-color-accent-6);
+  border: 0;
+  border-radius: var(--kh-radius);
+  transition: background-color var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-lecture-tab[data-featured="true"]:not([data-active="true"]):hover {
+  color: var(--mantine-color-black);
+  background: var(--mantine-color-accent-7);
+}
+
+.kh-lecture-tab[data-featured="true"]:not([data-active="true"]) svg {
+  color: var(--mantine-color-black);
+}
+
+/* A strip of light crosses the closed ask CTA and the summary's ask button once, then rests. */
+.kh-lecture-tab[data-featured="true"],
+.kh-ask-cta {
+  position: relative;
+  overflow: hidden;
+}
+
+/* The strip comes first, so the positioned label and icon paint over it and never fade. */
+.kh-ask-cta > *,
+.kh-lecture-tab[data-featured="true"] > * {
+  position: relative;
+}
+
+.kh-lecture-tab[data-featured="true"]:not([data-active="true"])::before,
+.kh-ask-cta::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 38%;
+  pointer-events: none;
+  background: var(--kh-sheen);
+  /* One 3.8s pass stays under WCAG 2.2.2's 5-second auto-animation limit. */
+  animation: kh-ask-sheen 3.8s ease-in-out 1 forwards;
+}
+
+/* Percentages are of the strip's own width: from past the right edge to past the left one. */
+@keyframes kh-ask-sheen {
+  0% {
+    transform: translateX(150%) skewX(-22deg);
+  }
+
+  22%,
+  100% {
+    transform: translateX(-320%) skewX(-22deg);
+  }
+}
+
+@media (max-width: 52.5em) {
+  .kh-lecture-tabs .kh-lecture-tab[data-featured="true"]:not([data-active="true"]) {
+    padding-inline: var(--kh-space-10);
+  }
+}
+
+@media (pointer: coarse), (max-width: 52.5em) {
+  .kh-lecture-tab[data-featured="true"]:not([data-active="true"]) {
+    min-block-size: var(--kh-touch-min);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-lecture-tab[data-featured="true"]:not([data-active="true"])::before,
+  .kh-ask-cta::before {
+    content: none;
+    animation: none;
+  }
+
+  .kh-lecture-tab[data-featured="true"]:not([data-active="true"]) {
+    transition: none;
+  }
+}

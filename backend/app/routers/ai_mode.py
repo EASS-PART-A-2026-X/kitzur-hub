@@ -10,6 +10,7 @@ from kitzur_contracts.ai_mode import AIModeStatus, AIModeUpdate
 from app import messages
 from app.ai_client import AIClient, AIFactoryDep
 from app.ai_errors import AIServiceBadOutput, AIServiceRejected
+from app.settings import get_settings
 
 router = APIRouter(tags=["ai"])
 
@@ -60,7 +61,11 @@ def read_mode(make_ai: AIFactoryDep) -> AIModeStatus:
 @router.put(
     "/ai/mode",
     response_model=AIModeStatus,
-    responses={http_status.HTTP_400_BAD_REQUEST: {}, **AI_MODE_RESPONSES},
+    responses={
+        http_status.HTTP_400_BAD_REQUEST: {},
+        http_status.HTTP_403_FORBIDDEN: {},
+        **AI_MODE_RESPONSES,
+    },
 )
 def update_mode(body: AIModeUpdate, make_ai: AIFactoryDep) -> AIModeStatus:
     """Switch every new AI run to offline or live models.
@@ -73,8 +78,11 @@ def update_mode(body: AIModeUpdate, make_ai: AIFactoryDep) -> AIModeStatus:
         The AI service's mode status after the switch.
 
     Raises:
-        HTTPException: 400 live mode without an OpenRouter key, 502 a reply outside the contract.
+        HTTPException: 400 live mode without an OpenRouter key, 403 switching disabled on this
+            server, 502 a reply outside the contract.
         AIServiceUnavailable: The AI service is down (503).
     """
+    if not get_settings().allow_ai_mode_switch:
+        raise HTTPException(http_status.HTTP_403_FORBIDDEN, messages.AI_MODE_SWITCH_DISABLED)
     with _ai_client(make_ai) as ai:
         return ai.set_mode(body.mode)

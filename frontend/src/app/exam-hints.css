@@ -21,6 +21,30 @@
   margin-inline-start: auto;
 }
 
+/* The lecture page's panel of hints; the accent edge says there is something to read. */
+.kh-la-radar {
+  gap: var(--kh-space-10);
+  border-inline-start: var(--kh-border-3) solid var(--kh-accent);
+}
+
+/* Heading and note on one line. */
+.kh-la-radar-empty {
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: var(--kh-space-4) var(--kh-space-10);
+  padding: var(--kh-space-8) var(--kh-space-14);
+}
+
+.kh-la-radar-empty .kh-la-heading,
+.kh-la-radar-empty .kh-muted {
+  font-size: var(--kh-font-14);
+}
+
+.kh-la-radar-empty .kh-muted {
+  padding-inline-start: var(--kh-space-10);
+  border-inline-start: var(--kh-border-1) solid var(--kh-line);
+}
+
 .kh-hint-pill {
   display: inline-flex;
   align-items: center;
@@ -112,6 +136,11 @@
   border-radius: var(--kh-radius);
 }
 
+.kh-la-radar .kh-hint-card {
+  gap: var(--kh-space-8);
+  padding: var(--kh-space-12);
+}
+
 .kh-hint-card[data-explicit] {
   border-inline-start: var(--kh-border-3) solid var(--kh-accent);
 }
@@ -155,6 +184,18 @@
   border: var(--kh-border-1) dashed var(--kh-line);
   border-radius: var(--kh-radius);
   text-align: center;
+}
+
+/* Small enough for the heading and the note to share one line on a phone. */
+@media (max-width: 52.5em) {
+  .kh-la-radar-empty {
+    column-gap: var(--kh-space-6);
+    padding-inline: var(--kh-space-8);
+  }
+
+  .kh-la-radar-empty .kh-muted {
+    padding-inline-start: var(--kh-space-6);
+  }
 }
 
 @media (pointer: coarse), (max-width: 52.5em) {

@@ -5,7 +5,7 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from kitzur_contracts.final_keys import ExactStringFinalKey, NumberFinalKey
+from kitzur_contracts.final_keys import NumberFinalKey
 from kitzur_contracts.solver_inputs import HuffmanTieRule
 
 from app import messages
@@ -15,8 +15,6 @@ from app.solvers.validation import exact, require_at_most, require_unique_names,
 
 LEFT_BIT = "0"
 RIGHT_BIT = "1"
-# An encoded text is its symbols' codes back to back.
-CODE_JOIN = ""
 # A leaf alone has no bits yet; each merge above it prepends one.
 LEAF_CODE = ""
 # Students round the average code length to two decimals, so it is graded within one hundredth.
@@ -55,50 +53,6 @@ class HuffmanResult:
     average_bits: float
     merge_order: list[tuple[Label, Label, float]]
     tie_broken: bool
-
-    def _code(self, symbol: str) -> str:
-        """Return one symbol's code.
-
-        Raises:
-            SolverInputError: If the symbol has no code.
-        """
-        if symbol not in self.codes:
-            raise SolverInputError(messages.UNKNOWN_SYMBOL.format(symbol=symbol))
-        return self.codes[symbol]
-
-    def encode(self, text: str) -> str:
-        """Encode a text whose symbols are single characters.
-
-        Args:
-            text: The text.
-
-        Returns:
-            The concatenated codes.
-
-        Raises:
-            SolverInputError: If a character has no code.
-        """
-        return CODE_JOIN.join(self._code(symbol) for symbol in text)
-
-    def encoding_key(self, text: str) -> ExactStringFinalKey:
-        """Return the encoding of ``text`` as an exact string key.
-
-        Raises:
-            SolverInputError: If a character has no code, or the encoding is empty or too long.
-        """
-        return solver_key(ExactStringFinalKey, value=self.encode(text))
-
-    def code_key(self, symbol: str) -> ExactStringFinalKey:
-        """Return one symbol's code as an exact string key.
-
-        Raises:
-            SolverInputError: If the symbol has no code.
-        """
-        return solver_key(ExactStringFinalKey, value=self._code(symbol))
-
-    def weighted_path_length_key(self) -> NumberFinalKey:
-        """Return the weighted path length as an exact number key."""
-        return solver_key(NumberFinalKey, value=self.weighted_path_length)
 
     def average_bits_key(self) -> NumberFinalKey:
         """Return the average bits per symbol, graded within ``AVERAGE_BITS_TOLERANCE``."""

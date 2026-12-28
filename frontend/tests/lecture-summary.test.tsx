@@ -37,7 +37,7 @@ const FULL: LectureSummary = {
  * @returns The summary region.
  */
 function renderSummary(summary: LectureSummary) {
-  renderWithProviders(<LectureSummaryView summary={summary} onJump={vi.fn()} />);
+  renderWithProviders(<LectureSummaryView summary={summary} onJump={vi.fn()} onAsk={vi.fn()} />);
   return screen.getByRole("region", { name: "סיכום ההרצאה" });
 }
 
@@ -66,6 +66,7 @@ describe("LectureSummaryView", () => {
       "שאלות מהכיתה",
       "הערות המרצה",
       "בדיקה עצמית",
+      "יש לי שאלה",
     ]);
     const card = document.getElementById("kh-sum-s2");
     expect(card).toHaveTextContent(BASE.sections[1]?.title ?? "");

@@ -31,7 +31,7 @@ case: record again. A call whose request body changed (a new prompt, other excer
 fail: it gets the next recorded reply of its endpoint, and the report counts it under "Replay
 drift", in total and per recording (`--json` lists every recording). Scores of drifted calls judge
 replies to the old request, so record again before trusting them; that needs a paid live run.
-The committed recordings already drift: some calls of `ask`, `mock_exam` and every `radar` case.
+The committed recordings already drift: EASS embeddings, some calls of `ask`, `mock_exam` and every `radar` case.
 
 Each course is seeded once per run into a template database, and the ask and mock exam suites
 embed its lecture chunks once, through `evals/recordings/embeddings/<course>.json.gz` (gzipped:

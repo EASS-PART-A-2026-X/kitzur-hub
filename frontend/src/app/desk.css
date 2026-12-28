@@ -64,9 +64,10 @@
 
 .kh-desk-title-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: var(--kh-space-8);
-  min-inline-size: 0;
+  inline-size: 100%;
   margin-block: var(--kh-space-4) 0;
 }
 
@@ -147,9 +148,18 @@
   overflow-wrap: anywhere;
 }
 
+/* No whitespace separates the facts, so inline they could not wrap and pushed past a 320px page. */
+.kh-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--kh-space-2) 0;
+}
+
 /* Facts are separate spans; the dot between them is decoration, not text. It sits at the fact's
-   own inline start, so left-to-right values (.kh-num, bdi) go inside a plain span. */
-.kh-facts > * + *::before {
+   own inline end, so a wrapped line never opens with it and left-to-right values (.kh-num, bdi)
+   go inside a plain span. */
+.kh-facts > :not(:last-child)::after {
   content: "·";
   margin-inline: var(--kh-space-6);
   color: var(--kh-muted);
@@ -222,6 +232,7 @@
 /* Lecture table. */
 .kh-table {
   inline-size: 100%;
+  max-inline-size: 100%;
   border-collapse: collapse;
   font-size: var(--kh-font-16);
 }
@@ -271,17 +282,6 @@
 .kh-table tr:has(.kh-lecture-title:focus-visible) {
   outline: var(--kh-border-2) solid var(--kh-accent);
   outline-offset: var(--kh-border-2);
-}
-
-/* A line of its own: the title before it may run left to right. */
-.kh-table .kh-facts {
-  display: block;
-}
-
-@media (max-width: 37.5em) {
-  .kh-countdown .kh-countdown-number {
-    font-size: var(--kh-font-44);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -10,6 +10,10 @@
 }
 
 .kh-topic-map-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kh-space-8);
   position: sticky;
   inset-block-start: var(--kh-map-bar-top);
   z-index: var(--kh-z-sticky);
@@ -17,6 +21,10 @@
   padding-block: var(--kh-space-8);
   /* Opaque across the whole column, so the text scrolling under the button is never half cut. */
   background: var(--kh-surface);
+}
+
+.kh-topic-map-bar .kh-scroll-controls {
+  margin-inline-start: auto;
 }
 
 .kh-sum-layout .kh-sum-card,
@@ -89,6 +97,22 @@
   border-radius: var(--kh-radius);
 }
 
+.kh-topic-map-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kh-space-8);
+}
+
+/* Shrinks to the panel, so only the list inside it scrolls. */
+.kh-topic-map-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-8);
+  min-block-size: 0;
+}
+
 .kh-topic-map-title {
   margin: 0;
   font-size: var(--kh-font-16);
@@ -96,7 +120,46 @@
   color: var(--kh-text);
 }
 
-/* The list scrolls under its title. */
+/* Travels with the reader, in the map's panel or in the narrow bar, using the Night Studio
+   yellow primary CTA fill so it reads unmistakably as an action button. */
+.kh-ask-cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kh-space-8);
+  min-block-size: var(--kh-touch-min);
+  padding-inline: var(--kh-space-14);
+  font: inherit;
+  font-size: var(--kh-font-16);
+  font-weight: 600;
+  color: var(--mantine-color-black);
+  cursor: pointer;
+  background: var(--mantine-color-accent-6);
+  border: 0;
+  border-radius: var(--kh-radius);
+  transition: background-color var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-ask-cta:hover {
+  background: var(--mantine-color-accent-7);
+}
+
+.kh-ask-cta:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-space-2);
+}
+
+.kh-ask-cta svg {
+  color: var(--mantine-color-black);
+}
+
+/* The list scrolls between its title and the ask button; the line marks where it is cut. */
+.kh-topic-map-list:not(:last-child) {
+  padding-block-end: var(--kh-space-8);
+  border-block-end: var(--kh-border-1) solid var(--kh-line);
+}
+
 .kh-topic-map-list {
   list-style: none;
   margin: 0;
@@ -193,7 +256,7 @@
   border: 0;
 }
 
-.kh-topic-map-drawer .kh-topic-map-title {
+.kh-topic-map-drawer .kh-topic-map-head {
   display: none;
 }
 
@@ -202,7 +265,21 @@
   min-block-size: var(--kh-touch-min);
 }
 
+/* Small enough for the map, ask and scroll buttons to share one row on a phone. */
+@media (max-width: 52.5em) {
+  .kh-topic-map-bar {
+    gap: var(--kh-space-6);
+  }
+
+  .kh-topic-map-bar .mantine-Button-root,
+  .kh-topic-map-bar .kh-ask-cta {
+    padding-inline: var(--kh-space-8);
+    font-size: var(--kh-font-14);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .kh-ask-cta,
   .kh-topic-map-item {
     transition: none;
   }

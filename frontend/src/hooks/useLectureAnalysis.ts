@@ -5,12 +5,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { api, request } from "../api/client";
-import { JOB_KIND, JOB_STATUS } from "../api/generated";
+import { JOB_KIND } from "../api/generated";
 import { queryKeys } from "../api/keys";
 import { lectureAnalysisQuery } from "../api/queries";
-import type { AnalyzeLectureJob, Job, Lecture, LectureSummary } from "../api/types";
+import type { AnalyzeLectureJob, Job, Lecture } from "../api/types";
 import { HTTP_METHOD, LIST_PAGE_SIZE } from "../config/constants";
-import { isJobOfLecture } from "../lib/lectureJobs";
+import { failedSinceSave, isJobOfLecture } from "../lib/lectureJobs";
 import { useBusyStart } from "./useBusyStart";
 import { useCourseJob } from "./useCourseJob";
 
@@ -22,19 +22,6 @@ import { useCourseJob } from "./useCourseJob";
  */
 export function isAnalyzeLectureJob(job: Job): job is AnalyzeLectureJob {
   return job.kind === JOB_KIND.ANALYZE_LECTURE;
-}
-
-/**
- * Whether the newest analysis failed after the summary was last saved, so its failure is still
- * news. An older failure is history the saved analysis already replaced.
- *
- * @param job The lecture's newest analysis job, if any.
- * @param summary The saved summary, if any.
- * @returns True when the failure should be shown.
- */
-function failedSinceSave(job: AnalyzeLectureJob | null, summary: LectureSummary | null): boolean {
-  if (job?.status !== JOB_STATUS.FAILED) return false;
-  return summary === null || Date.parse(job.created_at) > Date.parse(summary.updated_at);
 }
 
 /**

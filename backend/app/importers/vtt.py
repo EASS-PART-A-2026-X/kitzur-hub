@@ -24,22 +24,28 @@ def _plain(text: str) -> str:
     return html.unescape(TAG.sub("", text)).strip()
 
 
-def _add_line(cue: list[RawSegment], line: str) -> None:
+def _add_line(cue: list[tuple[RawSegment, list[str]]], line: str) -> None:
     """Add one cue line, starting a new segment where a voice tag changes the speaker.
 
     Args:
-        cue: Segments of the current cue, at least one; extended in place.
+        cue: ``(segment, chunks)`` pairs of the current cue, at least one; extended in place.
         line: Cue text as found in the file.
     """
     before, *voices = VOICE.split(line)
     text = _plain(before)
-    if not cue[-1].text and not cue[-1].name and (speaker := SPEAKER.match(text)):
-        cue[-1].name, text = speaker["name"], speaker["text"]
-    cue[-1].text = f"{cue[-1].text} {text}".strip()
+    segment, chunks = cue[-1]
+    if not chunks and not segment.name and (speaker := SPEAKER.match(text)):
+        segment.name, text = speaker["name"], speaker["text"]
+    if text:
+        chunks.append(text)
     for name, spoken in zip(voices[::2], voices[1::2], strict=True):
-        if cue[-1].text:
-            cue.append(RawSegment(cue[-1].start_sec, cue[-1].end_sec, None, ""))
-        cue[-1].name, cue[-1].text = _plain(name), _plain(spoken)
+        if cue[-1][1]:
+            cue.append((RawSegment(segment.start_sec, segment.end_sec, None, ""), []))
+        cur_seg, cur_chunks = cue[-1]
+        cur_seg.name = _plain(name)
+        plain_spoken = _plain(spoken)
+        if plain_spoken:
+            cur_chunks.append(plain_spoken)
 
 
 def parse(text: str) -> RawTranscript:
@@ -58,13 +64,14 @@ def parse(text: str) -> RawTranscript:
     if not lines or not lines[0].strip().startswith("WEBVTT"):
         raise TranscriptError(messages.VTT_NO_HEADER)
 
-    cues: list[list[RawSegment]] = []
+    # Accumulate text chunks in lists so long multi-line cues join in linear time.
+    cues: list[list[tuple[RawSegment, list[str]]]] = []
     in_cue = False
     for line in lines[1:]:
         line = line.strip()
         if timing := CUE_TIME.match(line):
             start, end = hms_to_sec(timing["start"]), hms_to_sec(timing["end"])
-            cues.append([RawSegment(start, end, None, "")])
+            cues.append([(RawSegment(start, end, None, ""), [])])
             in_cue = True
         elif not line:
             in_cue = False
@@ -73,4 +80,10 @@ def parse(text: str) -> RawTranscript:
 
     if not cues:
         raise TranscriptError(messages.VTT_NO_CUES)
-    return RawTranscript(segments=[segment for cue in cues for segment in cue])
+
+    segments: list[RawSegment] = []
+    for cue in cues:
+        for segment, chunks in cue:
+            segment.text = " ".join(chunks)
+            segments.append(segment)
+    return RawTranscript(segments=segments)

@@ -55,22 +55,10 @@ def get_engine(services: AppStateDep) -> Engine:
     return services.engine
 
 
-def get_queue_settings(services: AppStateDep) -> QueueSettings:
-    """Return the app's job queue settings."""
-    return services.queue_settings
-
-
 def get_clock(services: AppStateDep) -> Clock:
     """Return the app's clock."""
     return services.clock
 
 
-def get_workers(services: AppStateDep) -> WorkerPool:
-    """Return the app's worker pool."""
-    return services.workers
-
-
 EngineDep = Annotated[Engine, Depends(get_engine)]
-QueueSettingsDep = Annotated[QueueSettings, Depends(get_queue_settings)]
 ClockDep = Annotated[Clock, Depends(get_clock)]
-WorkersDep = Annotated[WorkerPool, Depends(get_workers)]

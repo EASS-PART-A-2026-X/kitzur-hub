@@ -1,10 +1,24 @@
 # Azure VM override for compose.yaml. Run from the repo root:
 #   docker compose -f compose.yaml -f deploy/azure/compose.azure.yaml up -d --build --wait
 # The frontend lives on Cloudflare Pages, so the VM runs backend + ai-service + Caddy (HTTPS).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   frontend:
     # Not started on the VM. "docker compose up" without this file still runs it locally.
     profiles: ["local-frontend"]
+
+  backend:
+    environment:
+      ALLOW_AI_MODE_SWITCH: "false"
+    logging: *default-logging
+
+  ai-service:
+    logging: *default-logging
 
   caddy:
     image: caddy:2.11.9
@@ -22,6 +36,7 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+    logging: *default-logging
 
 volumes:
   # Caddy keeps its Let's Encrypt certificate here, so a restart does not request a new one.

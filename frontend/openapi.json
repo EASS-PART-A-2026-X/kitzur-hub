@@ -1407,7 +1407,7 @@
           "materials"
         ],
         "summary": "Delete Material",
-        "description": "Delete a material.",
+        "description": "Delete a material and drop any dangling reference from its course's exam template.",
         "operationId": "delete_material_materials__material_id__delete",
         "parameters": [
           {
@@ -3547,7 +3547,7 @@
           "ai"
         ],
         "summary": "Update Mode",
-        "description": "Switch every new AI run to offline or live models.\n\nArgs:\n    body: The mode to switch to.\n    make_ai: Opens an AI service client.\n\nReturns:\n    The AI service's mode status after the switch.\n\nRaises:\n    HTTPException: 400 live mode without an OpenRouter key, 502 a reply outside the contract.\n    AIServiceUnavailable: The AI service is down (503).",
+        "description": "Switch every new AI run to offline or live models.\n\nArgs:\n    body: The mode to switch to.\n    make_ai: Opens an AI service client.\n\nReturns:\n    The AI service's mode status after the switch.\n\nRaises:\n    HTTPException: 400 live mode without an OpenRouter key, 403 switching disabled on this\n        server, 502 a reply outside the contract.\n    AIServiceUnavailable: The AI service is down (503).",
         "operationId": "update_mode_ai_mode_put",
         "requestBody": {
           "content": {
@@ -3572,6 +3572,9 @@
           },
           "400": {
             "description": "Bad Request"
+          },
+          "403": {
+            "description": "Forbidden"
           },
           "502": {
             "description": "Bad Gateway"
@@ -6386,6 +6389,10 @@
             "type": "integer",
             "title": "Lecture Id"
           },
+          "analyzed": {
+            "type": "boolean",
+            "title": "Analyzed"
+          },
           "summary": {
             "anyOf": [
               {
@@ -6425,6 +6432,7 @@
         "type": "object",
         "required": [
           "lecture_id",
+          "analyzed",
           "summary",
           "radar_hits",
           "active_job_id"
@@ -8115,6 +8123,16 @@
             },
             "type": "array",
             "title": "Ticked"
+          },
+          "grounding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartGrounding"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -10413,7 +10431,7 @@
           "tasks"
         ],
         "title": "TasksExtracted",
-        "description": "The task extraction step scanned ``candidates`` windows and grounded ``tasks`` tasks."
+        "description": "The task extraction step scanned ``candidates`` segments and grounded ``tasks`` tasks."
       },
       "TemplatePart-Input": {
         "properties": {

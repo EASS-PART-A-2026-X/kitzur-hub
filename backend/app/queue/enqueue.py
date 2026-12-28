@@ -15,7 +15,14 @@ from app.events import (
 from app.models.common import UnsavedRowError, saved_id
 from app.models.course import Course
 from app.models.job import Job, JobKind, JobStatus
-from app.queue.errors import JobActive, JobCourseMissing, QueueFull, RateLimitExceeded
+from app.models.lecture import Lecture
+from app.queue.errors import (
+    JobActive,
+    JobCourseMissing,
+    JobLectureMissing,
+    QueueFull,
+    RateLimitExceeded,
+)
 from app.queue.lease import Lease
 from app.queue.settings import Clock, QueueSettings
 from app.queue.throttle import check_rate_limit, record_usage
@@ -76,6 +83,12 @@ def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock:
         if course_id is not None and session.get(Course, course_id) is None:
             session.rollback()
             raise JobCourseMissing(course_id, kind)
+        lecture_id = request.one_per_lecture
+        if lecture_id is not None:
+            lecture = session.get(Lecture, lecture_id)
+            if lecture is None or (course_id is not None and lecture.course_id != course_id):
+                session.rollback()
+                raise JobLectureMissing(lecture_id, kind)
         count = session.exec(
             select(func.count()).select_from(Job).where(Job.status == JobStatus.QUEUED)
         ).one()
@@ -98,7 +111,6 @@ def enqueue(engine: Engine, request: JobRequest, settings: QueueSettings, clock:
                     messages.COURSE_JOB_ACTIVE.format(course_id=course_id, kind=kind), kind
                 )
 
-        lecture_id = request.one_per_lecture
         if lecture_id is not None and active_lecture_job(session, kind, lecture_id) is not None:
             session.rollback()
             raise JobActive(

@@ -8,6 +8,7 @@ from sqlmodel import Session, create_engine
 
 from app.settings import SQLITE_DIALECT, SQLITE_FILE_PREFIX, SQLITE_MEMORY
 from app.state import EngineDep
+from app.write_lock import begin_write
 
 # How long a writer waits for the SQLite lock before failing; covers a worker commit burst.
 BUSY_TIMEOUT_MS = 5000
@@ -89,4 +90,21 @@ def get_session(engine: EngineDep) -> Iterator[Session]:
         An open session bound to the app's engine.
     """
     with Session(engine) as session:
+        yield session
+
+
+def get_write_session(engine: EngineDep) -> Iterator[Session]:
+    """FastAPI dependency: one session holding SQLite's write lock before its first lookup.
+
+    Developer note: mutating routes that read a row or parent before writing otherwise race a
+    concurrent delete and raise IntegrityError or StaleDataError (HTTP 500) instead of 404.
+
+    Args:
+        engine: The app's database engine.
+
+    Yields:
+        An open session with an active write transaction.
+    """
+    with Session(engine) as session:
+        begin_write(session.connection())
         yield session

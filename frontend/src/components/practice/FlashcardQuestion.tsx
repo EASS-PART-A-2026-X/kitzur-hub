@@ -140,7 +140,10 @@ export function FlashcardQuestion({
               <FormulaText>{partResult.explanation}</FormulaText>
             </Text>
           )}
-          <PartRewatch courseId={question.course_id} grounding={part.grounding} />
+          <PartRewatch
+            courseId={question.course_id}
+            grounding={partResult.grounding ?? part.grounding}
+          />
         </footer>
       )}
     </article>

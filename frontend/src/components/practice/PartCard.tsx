@@ -185,7 +185,10 @@ export function PartCard(props: PartCardProps) {
             <div className="kh-part-feedback" data-practice-feedback>
               <PartOutcome result={result} />
               {rewatchCourseId !== undefined && (
-                <PartRewatch courseId={rewatchCourseId} grounding={part.grounding} />
+                <PartRewatch
+                  courseId={rewatchCourseId}
+                  grounding={result.grounding ?? part.grounding}
+                />
               )}
             </div>
           )}

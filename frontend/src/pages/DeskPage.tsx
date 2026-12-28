@@ -27,6 +27,7 @@ import { useMockExams } from "../hooks/useMockExams";
 import { useNotify } from "../hooks/useNotify";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useTasks } from "../hooks/useTasks";
+import { courseTone } from "../lib/courseColor";
 import { isFirstTry } from "../lib/query";
 import { dirOf } from "../lib/text";
 
@@ -83,8 +84,8 @@ export function DeskPage() {
   return (
     <div className="kh-desk">
       <div className="kh-desk-main">
-        <header className="kh-desk-head">
-          <div>
+        <header className="kh-desk-head" data-course-tone={courseTone(course.id)}>
+          <div className="kh-desk-head-primary">
             {/* User values sit in their own direction runs, so "CS-101" never reorders the line. */}
             <p className="kh-muted kh-small kh-facts">
               <span>
@@ -92,12 +93,14 @@ export function DeskPage() {
                 <bdi dir={dirOf(course.semester)}>{course.semester}</bdi>
               </span>
               <span>
-                <bdi dir={dirOf(course.code)}>{course.code}</bdi>
+                <bdi className="kh-course-pill" dir={dirOf(course.code)}>
+                  {course.code}
+                </bdi>
               </span>
             </p>
             <div className="kh-desk-title-row">
-              <h1 className="kh-desk-title" dir={dirOf(course.name)}>
-                {course.name}
+              <h1 className="kh-desk-title">
+                <bdi dir={dirOf(course.name)}>{course.name}</bdi>
               </h1>
               <RowActionsMenu
                 iconSize={ICON_SIZE.NAV}

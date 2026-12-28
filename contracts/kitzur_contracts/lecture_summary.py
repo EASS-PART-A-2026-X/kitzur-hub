@@ -15,7 +15,6 @@ from kitzur_contracts.limits import (
     CHUNK_CLASS_QA_MAX,
     CHUNK_NOTES_MAX,
     CLASS_QA_ANSWER_MAX,
-    CLASS_QA_MAX,
     CLASS_QA_QUESTION_MAX,
     GLOSSARY_DEFINITION_MAX,
     GLOSSARY_TERM_MAX,
@@ -164,22 +163,6 @@ class SummaryOverviewDraft(BaseModel):
     overview: str = Field(min_length=1, max_length=SUMMARY_OVERVIEW_MAX)
     glossary: Glossary = Field(default_factory=list)
     admin: list[AdminItem] = Field(default_factory=list, max_length=SUMMARY_ADMIN_MAX)
-    lecturer_notes: list[LecturerNoteGroup] = Field(
-        default_factory=list, max_length=NOTE_GROUPS_MAX
-    )
-    self_check: list[SelfCheckItem] = Field(default_factory=list, max_length=SELF_CHECK_MAX)
-
-
-class LectureSummaryDraft(BaseModel):
-    """A whole lecture summary: overview, sections in lecture order and glossary."""
-
-    model_config = FORBID
-
-    overview: str = Field(min_length=1, max_length=SUMMARY_OVERVIEW_MAX)
-    sections: list[SummarySectionDraft] = Field(min_length=1, max_length=SUMMARY_SECTIONS_MAX)
-    glossary: Glossary = Field(default_factory=list)
-    admin: list[AdminItem] = Field(default_factory=list, max_length=SUMMARY_ADMIN_MAX)
-    class_qa: list[ClassQuestion] = Field(default_factory=list, max_length=CLASS_QA_MAX)
     lecturer_notes: list[LecturerNoteGroup] = Field(
         default_factory=list, max_length=NOTE_GROUPS_MAX
     )

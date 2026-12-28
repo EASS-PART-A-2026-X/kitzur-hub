@@ -1,11 +1,9 @@
 /* Practice session fixed bottom action bar, keyboard hints and end screen. Logical CSS only. */
 
 /* The fixed bar covers the end of the page, and the lecture tab has controls after the session, so
-   the whole panel makes room for it: enough for a bar whose buttons wrap to two rows. */
-@media (max-width: 52.5em) {
-  .kh-content:has(.kh-practice-bar) {
-    padding-block-end: calc(3 * var(--kh-space-48) + env(safe-area-inset-bottom, 0rem));
-  }
+   the whole panel makes room for it on every viewport width. */
+.kh-content:has(.kh-practice-bar) {
+  padding-block-end: calc(3 * var(--kh-space-48) + env(safe-area-inset-bottom, 0rem));
 }
 
 /* A checked answer's explanation scrolls fully above the bar, also when the bar wraps to two rows. */
@@ -31,7 +29,7 @@
   inset-block-end: 0;
   inset-inline: 0;
   z-index: var(--kh-z-sticky);
-  background: var(--kh-surface);
+  background: var(--kh-ground);
   border-block-start: var(--kh-border-1) solid var(--kh-line);
   padding-block: var(--kh-space-12) calc(var(--kh-space-12) + env(safe-area-inset-bottom, 0rem));
   padding-inline: var(--kh-space-24);

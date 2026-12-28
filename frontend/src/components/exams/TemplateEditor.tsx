@@ -76,8 +76,8 @@ export function TemplateEditor(props: TemplateEditorProps) {
         />
         <div>
           <p className="kh-field-label">{t("exams.editor.total")}</p>
-          <p className="kh-template-total kh-num" data-testid="template-total">
-            {formatPoints(templateTotalPoints(spec))}
+          <p className="kh-template-total" data-testid="template-total">
+            <span className="kh-num">{formatPoints(templateTotalPoints(spec))}</span>
           </p>
         </div>
       </div>

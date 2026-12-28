@@ -13,7 +13,15 @@ from sqlalchemy import Engine, union
 from sqlmodel import Session, col, select
 
 from app.ai_client import AIClient, AIFactoryDep
-from app.deps import PAGE_SIZE_DEFAULT, ItemId, Limit, Offset, SessionDep, get_or_404
+from app.deps import (
+    PAGE_SIZE_DEFAULT,
+    ItemId,
+    Limit,
+    Offset,
+    SessionDep,
+    WriteSessionDep,
+    get_or_404,
+)
 from app.errors import DuplicateLecture
 from app.importers import TranscriptError, UnsupportedFormatError, build_lecture
 from app.models.common import saved_id
@@ -218,7 +226,9 @@ def read_lecture(lecture_id: ItemId, session: SessionDep) -> LectureDetail:
 
 
 @router.patch("/lectures/{lecture_id}", response_model=LecturePublic)
-def update_lecture(lecture_id: ItemId, body: LectureUpdate, session: SessionDep) -> LecturePublic:
+def update_lecture(
+    lecture_id: ItemId, body: LectureUpdate, session: WriteSessionDep
+) -> LecturePublic:
     """Rename or re-date a lecture. The transcript cannot be edited."""
     lecture = get_or_404(session, Lecture, lecture_id)
 
@@ -231,7 +241,7 @@ def update_lecture(lecture_id: ItemId, body: LectureUpdate, session: SessionDep)
 
 
 @router.delete("/lectures/{lecture_id}", status_code=http_status.HTTP_204_NO_CONTENT)
-def delete_lecture(lecture_id: ItemId, session: SessionDep, clock: ClockDep) -> Response:
+def delete_lecture(lecture_id: ItemId, session: WriteSessionDep, clock: ClockDep) -> Response:
     """Delete a lecture and its search index rows, and end its queued and running jobs.
 
     Its questions go with it; questions sharing their stimuli get copies of them first.

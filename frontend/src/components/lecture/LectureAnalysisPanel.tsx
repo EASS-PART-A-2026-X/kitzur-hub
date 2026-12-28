@@ -1,5 +1,5 @@
 /**
- * The Summary & Radar tab of a lecture: exam hints first, then tasks and the summary.
+ * The Summary & Radar tab of a lecture: compact exam hints and tasks panels, then the summary.
  */
 import { Stack } from "@mantine/core";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -29,6 +29,8 @@ interface LectureAnalysisPanelProps {
   onDismissTask: (task: Task) => void;
   /** Show the transcript words at a block, highlighting a quote when given. */
   onJump: (segmentIndex: number, quote?: string | null) => void;
+  /** Open the ask tab. */
+  onAsk: () => void;
 }
 
 /**
@@ -49,6 +51,7 @@ export function LectureAnalysisPanel({
   onAnalyze,
   onDismissTask,
   onJump,
+  onAsk,
 }: LectureAnalysisPanelProps) {
   return (
     <QueryState query={analysis} skeletonRows={SKELETON_ROWS.DETAIL}>
@@ -58,19 +61,26 @@ export function LectureAnalysisPanel({
           return running ? null : <AnalyzeCta onAnalyze={onAnalyze} starting={starting} />;
         }
         return (
-          <Stack gap="xl">
-            <LectureRadarList hits={radar_hits} segments={segments} onJump={onJump} />
-            <LectureTasksList
-              courseId={courseId}
-              tasks={tasks ?? []}
-              dismissingId={dismissingTaskId}
-              onDismiss={onDismissTask}
-              onJump={onJump}
-            />
+          <Stack gap="md">
+            <div className="kh-la-pre">
+              <LectureRadarList hits={radar_hits} segments={segments} onJump={onJump} />
+              <LectureTasksList
+                courseId={courseId}
+                tasks={tasks ?? []}
+                dismissingId={dismissingTaskId}
+                onDismiss={onDismissTask}
+                onJump={onJump}
+              />
+            </div>
             {summary !== null ? (
               // A new summary remounts the view, so its scroll-spy targets start over instead of
               // pointing at the replaced topic sections.
-              <LectureSummaryView key={summary.updated_at} summary={summary} onJump={onJump} />
+              <LectureSummaryView
+                key={summary.updated_at}
+                summary={summary}
+                onJump={onJump}
+                onAsk={onAsk}
+              />
             ) : (
               !running && <SummaryFormatNote onAnalyze={onAnalyze} starting={starting} />
             )}

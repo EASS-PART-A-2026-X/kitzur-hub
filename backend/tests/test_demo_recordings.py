@@ -119,7 +119,9 @@ def test_every_click_on_a_seeded_lecture_is_recorded(db_url: str, code: str, num
         jobs = _click_through(client, code, number)
     assert ai.missing == []
     assert [job["status"] for job in jobs] == ["done", "done", "done"]
-    assert [jobs[0]["result"]["cards_saved"], jobs[2]["result"]["cards_saved"]] == [CARDS_ASKED] * 2
+    assert jobs[0]["result"]["cards_saved"] == CARDS_ASKED
+    # Second practice click deduplicates prompts already saved by the first click.
+    assert 1 <= jobs[2]["result"]["cards_saved"] <= CARDS_ASKED
 
 
 def test_no_recording_is_left_unused(db_url: str) -> None:

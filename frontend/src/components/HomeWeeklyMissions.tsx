@@ -10,10 +10,12 @@ import { Link } from "react-router";
 import { CALENDAR_ITEM_KIND } from "../api/generated";
 import type { CalendarItem } from "../api/types";
 import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
+import { courseTone } from "../lib/courseColor";
 import { formatDate } from "../lib/dates";
 import { relativeDays } from "../lib/format";
 import { type HomeMission, weeklyMissions } from "../lib/home";
 import { dirOf } from "../lib/text";
+import { CourseDot } from "./CourseDot";
 import { QueryState } from "./QueryState";
 
 interface HomeWeeklyMissionsProps {
@@ -32,7 +34,7 @@ export function HomeWeeklyMissions({ calendar }: HomeWeeklyMissionsProps) {
   const headingId = useId();
 
   return (
-    <section className="kh-home-block" aria-labelledby={headingId}>
+    <section className="kh-home-block kh-home-panel" aria-labelledby={headingId}>
       <div className="kh-section-head">
         <h2 id={headingId} className="kh-home-section-title">
           <IconChecklist size={ICON_SIZE.TEXT} aria-hidden />
@@ -91,22 +93,27 @@ function MissionList({ missions }: { missions: HomeMission[] }) {
             <Link
               to={to}
               className="kh-home-mission-row"
+              data-course-tone={courseTone(mission.courseId)}
               data-kind={mission.kind}
               data-overdue={isOverdue || undefined}
             >
-              <span className="kh-home-mission-dot" aria-hidden />
+              <CourseDot courseId={mission.courseId} />
               <span className="kh-home-mission-main">
                 <span className="kh-home-mission-text">
                   <span
                     className={
                       isExam ? "kh-home-mission-title kh-on-exam" : "kh-home-mission-title"
                     }
-                    dir={dirOf(title)}
                   >
-                    {title}
+                    <bdi dir={dirOf(title)}>{title}</bdi>
                   </span>
-                  <span className="kh-home-mission-course" dir={dirOf(mission.courseName)}>
-                    {mission.courseName}
+                  <span className="kh-home-mission-course">
+                    <bdi className="kh-course-pill" dir={dirOf(mission.courseCode)}>
+                      {mission.courseCode}
+                    </bdi>
+                    <span className="kh-truncate">
+                      <bdi dir={dirOf(mission.courseName)}>{mission.courseName}</bdi>
+                    </span>
                   </span>
                 </span>
                 <span className="kh-deadline-meta">

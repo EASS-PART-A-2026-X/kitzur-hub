@@ -1,8 +1,8 @@
 /**
  * The seeded "אלגוריתמים 1" demo course, as the specs use it.
  *
- * Nothing in it is analyzed on a fresh database, so a spec that needs a summary asks for one here.
- * Every spec shares one lecture: the backend limits analyses per hour.
+ * The setup project analyzes the shared review lecture once before parallel workers start; calls
+ * here cache the resolved IDs per worker and jump straight to the target route.
  */
 import { expect, type Page } from "@playwright/test";
 
@@ -17,22 +17,50 @@ export const UNANALYZED_LECTURE = /אלגוריתמים 1 שיעור 2:/;
 /** Enough cards for a practice session, inside what one click can ask for. */
 const CARDS = 5;
 
+/** Section labels mapped to their route segments under `/courses/:id/`. */
+const SECTION_PATHS: Record<string, string> = {
+  "הכנה למבחן": "exams",
+  תרגול: "practice",
+  הרצאות: "lectures",
+  "המשימות שלי": "tasks",
+  חומרים: "materials",
+  שאלות: "ask",
+};
+
 /** A row of an API list, as far as this helper reads it. */
 type Row = { id: number; code?: string; title?: string };
 
+/** Per-worker cache of the seeded demo course id and its lectures, to skip repeated lookups. */
+let cachedCourseId: number | null = null;
+let cachedLectures: Row[] | null = null;
+let reviewPrepared = false;
+
 /**
- * Find one row of an API list.
+ * Resolve and cache the seeded demo course's id.
  *
  * @param page Playwright page.
- * @param path The list's path.
- * @param matches Picks the row.
- * @returns The row's id.
+ * @returns The course id.
  */
-async function findId(page: Page, path: string, matches: (row: Row) => boolean): Promise<number> {
-  const rows: Row[] = await (await page.request.get(path)).json();
-  const id = rows.find(matches)?.id;
-  if (id === undefined) throw new Error(`The seed has no matching row in ${path}`);
+async function demoCourseId(page: Page): Promise<number> {
+  if (cachedCourseId !== null) return cachedCourseId;
+  const rows: Row[] = await (await page.request.get("/api/courses")).json();
+  const id = rows.find((row) => row.code === COURSE_CODE)?.id;
+  if (id === undefined) throw new Error("The seed has no matching row in /api/courses");
+  cachedCourseId = id;
   return id;
+}
+
+/**
+ * Resolve and cache the seeded demo course's lecture rows.
+ *
+ * @param page Playwright page.
+ * @returns The lectures of the demo course.
+ */
+async function demoLectures(page: Page): Promise<Row[]> {
+  if (cachedLectures !== null) return cachedLectures;
+  const courseId = await demoCourseId(page);
+  cachedLectures = await (await page.request.get(`/api/courses/${courseId}/lectures`)).json();
+  return cachedLectures ?? [];
 }
 
 /**
@@ -49,6 +77,7 @@ async function runJob(page: Page, path: string, data?: object) {
   await expect
     .poll(async () => (await (await page.request.get(`/api/jobs/${id}`)).json()).status, {
       timeout: ANALYSIS_TIMEOUT_MS,
+      intervals: [50, 100, 200],
     })
     .toBe("done");
 }
@@ -59,10 +88,11 @@ async function runJob(page: Page, path: string, data?: object) {
  * @param page Playwright page.
  */
 export async function ensureReviewAnalyzed(page: Page) {
-  const courseId = await findId(page, "/api/courses", (row) => row.code === COURSE_CODE);
-  const lectureId = await findId(page, `/api/courses/${courseId}/lectures`, (row) =>
-    REVIEW_LECTURE.test(row.title ?? ""),
-  );
+  if (reviewPrepared) return;
+  const courseId = await demoCourseId(page);
+  const lectures = await demoLectures(page);
+  const lectureId = lectures.find((row) => REVIEW_LECTURE.test(row.title ?? ""))?.id;
+  if (lectureId === undefined) throw new Error("The seed has no matching review lecture");
   const saved = await (await page.request.get(`/api/lectures/${lectureId}/analysis`)).json();
   if (saved.summary === null) await runJob(page, `/api/lectures/${lectureId}/analyze`);
   const cards = await page.request.get(
@@ -74,38 +104,37 @@ export async function ensureReviewAnalyzed(page: Page) {
       count: CARDS,
     });
   }
+  reviewPrepared = true;
 }
 
 /**
- * Switch to the demo course and open one of its sections, at desktop width.
+ * Open one section of the demo course at desktop width.
  *
  * @param page Playwright page.
  * @param section The section's side column link name.
  */
 export async function openDemoSection(page: Page, section: string) {
   await page.setViewportSize(DESKTOP);
-  await page.goto("/");
-  await page.getByRole("button", { name: "החלפת קורס" }).click();
-  await page.getByRole("menuitem", { name: /אלגוריתמים 1/ }).click();
-  await page
-    .getByRole("navigation", { name: "הקורס" })
-    .getByRole("link", { name: section, exact: true })
-    .click();
+  const courseId = await demoCourseId(page);
+  const segment = SECTION_PATHS[section];
+  if (!segment) throw new Error(`Unknown demo section: ${section}`);
+  await page.goto(`/courses/${courseId}/${segment}`);
 }
 
 /**
- * Open a lecture of the demo course from its lectures page.
+ * Open a lecture of the demo course directly by its seeded id.
  *
  * @param page Playwright page.
  * @param title The lecture's title.
  */
 export async function openDemoLecture(page: Page, title: RegExp) {
-  await openDemoSection(page, "הרצאות");
-  await page
-    .getByRole("list", { name: "רשימת ההרצאות" })
-    .getByRole("link", { name: title })
-    .click();
-  await expect(page).toHaveURL(/\/courses\/\d+\/lectures\/\d+$/);
+  await page.setViewportSize(DESKTOP);
+  const courseId = await demoCourseId(page);
+  const lectures = await demoLectures(page);
+  const lectureId = lectures.find((row) => title.test(row.title ?? ""))?.id;
+  if (lectureId === undefined) throw new Error(`No demo lecture matching ${title}`);
+  await page.goto(`/courses/${courseId}/lectures/${lectureId}`);
+  await expect(page).toHaveURL(`/courses/${courseId}/lectures/${lectureId}`);
 }
 
 /**

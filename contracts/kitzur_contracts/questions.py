@@ -212,55 +212,33 @@ class PartPublic(PartFields):
     sub_parts: list[PartPublic] = Field(default_factory=list, max_length=MAX_SUB_PARTS)
 
 
-def public_part(part: PartSpec) -> PartPublic:
-    """Strip the answer key from a part and its sub-parts.
+def public_part(part: PartSpec, *, reveal_quotes: bool = False) -> PartPublic:
+    """Strip the answer key from a part and hide grounding quotes unless ``reveal_quotes`` is set.
 
-    Developer note: the public model is built from the shared visible fields only, so a key
-    field added to ``PartSpec`` later stays hidden unless someone adds it to ``PartFields``.
-
-    Args:
-        part: Part with its key.
-
-    Returns:
-        The part without its key.
+    Developer note: built from ``PartFields`` only so new key fields stay hidden by default,
+    and ``grounding.quote`` is cleared until graded so it never leaks the correct option.
     """
     visible = part.model_dump(include=set(PartFields.model_fields))
-    return PartPublic(**visible, sub_parts=[public_part(sub) for sub in part.sub_parts])
+    if not reveal_quotes and visible.get("grounding") is not None:
+        visible["grounding"] = {**visible["grounding"], "quote": None}
+    return PartPublic(
+        **visible,
+        sub_parts=[public_part(sub, reveal_quotes=reveal_quotes) for sub in part.sub_parts],
+    )
 
 
 def leaf_parts(parts: Iterable[PartSpec]) -> list[PartSpec]:
-    """Return the answerable parts: each part without sub-parts, and every sub-part.
-
-    Args:
-        parts: Top-level parts.
-
-    Returns:
-        The leaves in reading order.
-    """
+    """Return the answerable parts: each part without sub-parts, and every sub-part."""
     return [leaf for part in parts for leaf in (part.sub_parts or [part])]
 
 
 def stimulus_refs(parts: Iterable[PartSpec]) -> set[str]:
-    """Return every stimulus id the parts and sub-parts refer to.
-
-    Args:
-        parts: Top-level parts.
-
-    Returns:
-        The referenced ids.
-    """
+    """Return every stimulus id the parts and sub-parts refer to."""
     return {ref for part in parts for item in (part, *part.sub_parts) for ref in item.stimulus_refs}
 
 
 def choice_mode(choose_k: int | None) -> ChoiceMode:
-    """Name the counting rule a question's ``choose_k`` sets.
-
-    Args:
-        choose_k: How many parts count, or None when all do.
-
-    Returns:
-        The choice mode.
-    """
+    """Name the counting rule a question's ``choose_k`` sets."""
     return ChoiceMode.MANDATORY if choose_k is None else ChoiceMode.CHOOSE_K
 
 

@@ -10,7 +10,7 @@ from kitzur_contracts.final_keys import (
     NumberFinalKey,
     SequenceFinalKey,
 )
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, FiniteFloat, ValidationError
 
 from app import messages
 
@@ -48,7 +48,7 @@ class WeightedEdge(_Strict):
 
     u: str
     v: str
-    weight: float
+    weight: FiniteFloat
 
 
 class WeightedGraph(_Strict):
@@ -63,7 +63,7 @@ class HuffmanSymbol(_Strict):
     """One Huffman symbol and its frequency (a count or a probability)."""
 
     symbol: str
-    frequency: float
+    frequency: FiniteFloat
 
 
 class AdjacencyGraph(_Strict):

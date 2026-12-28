@@ -7,8 +7,22 @@
   margin-inline: auto;
 }
 
+/* Home lays white cards and panels on the warm canvas, so its content panel gives up its own fill. */
+.kh-content:has(.kh-home-shell) {
+  background: var(--kh-ground);
+}
+
+/* Tighter than other pages, so the whole dashboard fits one laptop screen. Phones keep the frame's
+   own padding. */
+@media (min-width: 37.5625em) {
+  .kh-content:has(.kh-home-shell) {
+    padding-block: var(--kh-space-18) var(--kh-space-24);
+    padding-inline: var(--kh-space-28);
+  }
+}
+
 .kh-home-head {
-  margin-block-end: var(--kh-space-28);
+  margin-block-end: var(--kh-space-14);
 }
 
 .kh-home-head p {
@@ -16,27 +30,38 @@
 }
 
 .kh-home-title {
-  margin-block: 0 var(--kh-space-6);
+  margin-block: 0 var(--kh-space-2);
   font-size: var(--kh-page-title);
   font-weight: 700;
+  line-height: 1.25;
 }
 
 .kh-home,
 .kh-home-block {
   display: flex;
   flex-direction: column;
-  gap: var(--kh-space-16);
+  gap: var(--kh-space-10);
 }
 
+/* Cards and rows hold short labels, not prose, so they need less leading than body text. */
 .kh-home {
-  gap: var(--kh-space-40);
+  gap: var(--kh-space-18);
+  line-height: 1.3;
 }
 
 .kh-home-board {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(var(--kh-home-side-min), 0.85fr);
   align-items: start;
-  gap: var(--kh-space-40);
+  gap: var(--kh-space-20);
+}
+
+.kh-home-panel {
+  padding: var(--kh-space-14) var(--kh-space-16);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  box-sizing: border-box;
 }
 
 .kh-home-board .kh-cal {
@@ -46,168 +71,15 @@
 .kh-home-focus {
   display: flex;
   flex-direction: column;
-  gap: var(--kh-space-28);
+  gap: var(--kh-space-14);
   min-inline-size: 0;
-}
-
-.kh-home-next {
-  padding: var(--kh-space-20);
-}
-
-.kh-home-next h2,
-.kh-home-next p {
-  margin: 0;
-}
-
-.kh-home-next-title {
-  font-size: var(--kh-font-20);
-  font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.kh-home-section-title {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--kh-space-8);
-  font-size: var(--kh-font-16);
-  font-weight: 600;
-  color: var(--kh-text);
-}
-
-.kh-home-section-title svg {
-  color: var(--kh-muted);
-}
-
-.kh-home-missions {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--kh-space-8);
-}
-
-.kh-home-mission-row {
-  display: flex;
-  align-items: center;
-  gap: var(--kh-space-12);
-  padding: var(--kh-space-12) var(--kh-space-14);
-  background: var(--kh-ground);
-  border: var(--kh-border-1) solid var(--kh-line);
-  border-radius: var(--kh-radius);
-  color: var(--kh-text);
-  text-decoration: none;
-  transition:
-    border-color var(--kh-duration-fast) var(--kh-ease-out),
-    background-color var(--kh-duration-fast) var(--kh-ease-out),
-    transform var(--kh-duration-fast) var(--kh-ease-out);
-}
-
-.kh-home-mission-row:hover {
-  border-color: var(--kh-muted);
-  background: var(--kh-raised);
-  transform: translateY(var(--kh-lift-sm));
-}
-
-.kh-home-mission-row:active {
-  transform: translateY(0);
-}
-
-.kh-home-mission-row:focus-visible {
-  outline: var(--kh-border-2) solid var(--kh-accent);
-  outline-offset: var(--kh-border-2);
-}
-
-.kh-home-mission-row[data-kind="exam"] {
-  background: var(--kh-accent-soft);
-  border-color: var(--kh-scope-line);
-}
-
-.kh-home-mission-row[data-overdue] {
-  background: var(--kh-error-soft);
-  border-color: var(--kh-error);
-}
-
-.kh-home-mission-dot {
-  flex-shrink: 0;
-  inline-size: var(--kh-space-8);
-  block-size: var(--kh-space-8);
-  border-radius: 50%;
-  background: var(--kh-ok);
-}
-
-.kh-home-mission-row[data-kind="exam"] .kh-home-mission-dot {
-  background: var(--kh-accent);
-}
-
-.kh-home-mission-row[data-overdue] .kh-home-mission-dot {
-  background: var(--kh-error);
-}
-
-/* The date moves under the title when the title would get too narrow to read. */
-.kh-home-mission-main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--kh-space-6) var(--kh-space-12);
-  flex: 1;
-  min-inline-size: 0;
-}
-
-.kh-home-mission-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--kh-space-2);
-  flex: 1 1 12rem;
-  min-inline-size: 0;
-}
-
-.kh-home-mission-title {
-  font-size: var(--kh-font-16);
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.kh-home-mission-course {
-  font-size: var(--kh-font-14);
-  color: var(--kh-muted);
-  overflow-wrap: anywhere;
-}
-
-.kh-home-missions-empty {
-  margin: 0;
-  padding: var(--kh-space-18);
-  background: var(--kh-ground);
-  border: var(--kh-border-1) solid var(--kh-raised);
-  border-radius: var(--kh-radius);
-  font-size: var(--kh-font-14);
-}
-
-.kh-home-next-deadline {
-  margin: 0;
-  color: var(--kh-muted);
-  font-size: var(--kh-font-14);
-  font-weight: 500;
 }
 
 /* Stack below 52rem of shell width (accounting for the desktop sidebar), so columns never crush. */
 @container (max-width: 52rem) {
   .kh-home-board {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--kh-space-28);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .kh-home-mission-row {
-    transition: none;
-  }
-
-  .kh-home-mission-row:hover {
-    transform: none;
+    gap: var(--kh-space-20);
   }
 }
 
@@ -217,8 +89,8 @@
 
 .kh-course-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(var(--kh-course-card-min), 1fr));
-  gap: var(--kh-space-16);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kh-course-card-min)), 1fr));
+  gap: var(--kh-space-14);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -227,13 +99,13 @@
 .kh-course-card {
   display: flex;
   flex-direction: column;
-  gap: var(--kh-space-8);
+  gap: var(--kh-space-6);
   block-size: 100%;
   inline-size: 100%;
   box-sizing: border-box;
-  padding: var(--kh-space-18);
-  background: var(--kh-ground);
-  border: var(--kh-border-1) solid var(--kh-raised);
+  padding: var(--kh-space-12) var(--kh-space-16);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
   border-radius: var(--kh-radius);
   color: var(--kh-text);
   text-decoration: none;
@@ -248,9 +120,16 @@
   outline-offset: var(--kh-border-2);
 }
 
+.kh-course-card-code {
+  color: var(--kh-course-accent);
+  font-family: var(--kh-font-figures);
+  font-weight: 600;
+}
+
 .kh-course-card-name {
   font-size: var(--kh-font-20);
   font-weight: 600;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
@@ -262,7 +141,26 @@
 .kh-course-card-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--kh-space-12);
+  align-items: center;
+  gap: var(--kh-space-6) var(--kh-space-12);
+}
+
+.kh-course-card-due,
+.kh-course-card-count,
+.kh-course-card-exam {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kh-space-6);
+}
+
+.kh-course-card svg {
+  flex-shrink: 0;
+}
+
+/* Counts sit on the card's end edge, so they line up across cards of different heights. */
+.kh-course-card-foot {
+  margin-block-start: auto;
+  padding-block-start: var(--kh-space-6);
 }
 
 .kh-course-card-exam {
@@ -284,11 +182,19 @@
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  border-style: dashed;
+  background: transparent;
+  border: var(--kh-border-1) dashed var(--kh-line);
   color: var(--kh-muted);
   font-size: var(--kh-font-16);
 }
 
 .kh-course-new:hover {
+  border-color: var(--kh-muted);
   color: var(--kh-text);
+}
+
+@media (max-width: 37.5em) {
+  .kh-home-panel {
+    padding: var(--kh-space-14);
+  }
 }

@@ -55,21 +55,11 @@ def _keys() -> list[BaseModel | None]:
         knapsack.max_value_key(),
         knapsack.chosen_key(),
         solve_kmp_prefix("abab").sequence_key(),
-        huffman.encoding_key("ab"),
-        huffman.code_key("a"),
-        huffman.weighted_path_length_key(),
         huffman.average_bits_key(),
         solve_bfs(path, "a").visit_key(),
-        solve_bfs(path, "a").tree_edge_key(),
         dfs.discovery_key(),
-        dfs.finish_key(),
-        dfs.tree_edge_key(),
         prim.edge_key(),
-        prim.vertex_key(),
-        prim.total_weight_key(),
         threshold.threshold_key(),
-        threshold.every_mst_key(),
-        threshold.some_mst_key(),
     ]
 
 
@@ -93,6 +83,12 @@ def test_solver_key_turns_a_bound_breach_into_a_solver_error() -> None:
 
 def test_a_node_name_the_contract_refuses_is_a_solver_error() -> None:
     """A dashed node passes the solver input checks but not the edge key: a solver error."""
-    graph = AdjacencyGraph(nodes=["a", DASHED_NODE], neighbors={"a": [DASHED_NODE]}, directed=True)
+    graph = _weighted(
+        "a",
+    )
+    dashed = WeightedGraph(
+        nodes=["a", DASHED_NODE], edges=[WeightedEdge(u="a", v=DASHED_NODE, weight=1)]
+    )
+    assert graph.nodes == ["a"]
     with pytest.raises(SolverInputError):
-        solve_bfs(graph, "a").tree_edge_key()
+        solve_prim(dashed, "a").edge_key()

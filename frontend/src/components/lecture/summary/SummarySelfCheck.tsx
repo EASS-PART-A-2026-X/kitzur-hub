@@ -31,7 +31,7 @@ export function SummarySelfCheck({
           <details key={key} className="kh-sum-check">
             <summary>
               {/* One element: the row is a flex box, where every loose piece becomes a column. */}
-              <span className="kh-sum-check-question" dir={dirOf(item.question)}>
+              <span dir={dirOf(item.question)}>
                 <FormulaText>{item.question}</FormulaText>
               </span>
               <span className="kh-sum-check-cue">

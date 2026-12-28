@@ -18,7 +18,6 @@ from kitzur_contracts.lecture_summary import (
     ChunkSectionsDraft,
     GlossaryTerm,
     LecturerNoteGroup,
-    LectureSummaryDraft,
     SummaryExample,
     SummaryFlow,
     SummaryOverviewDraft,
@@ -98,14 +97,12 @@ def test_summary_request_share_stays_within_the_lecture_cap(share: int) -> None:
         )
 
 
-def test_summary_has_glossary_default_empty() -> None:
-    """A summary carries an overview, sections and a glossary that defaults to empty."""
-    summary = LectureSummaryDraft(overview="סקירה.", sections=[_section()])
+def test_overview_has_glossary_default_empty() -> None:
+    """An overview draft carries an overview and a glossary that defaults to empty."""
+    summary = SummaryOverviewDraft(overview="סקירה.")
     assert summary.glossary == []
     term = GlossaryTerm(term="Memoization", definition="שמירת תוצאות של קריאות.")
-    assert LectureSummaryDraft(
-        overview="סקירה.", sections=[_section()], glossary=[term]
-    ).glossary == [term]
+    assert SummaryOverviewDraft(overview="סקירה.", glossary=[term]).glossary == [term]
 
 
 def test_summary_request_requires_segments() -> None:

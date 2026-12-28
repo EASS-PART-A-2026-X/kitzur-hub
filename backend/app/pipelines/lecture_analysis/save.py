@@ -41,7 +41,7 @@ class LectureAnalysis:
 
 
 def add_cards(session: Session, course_id: int, cards: list[QuestionCreate]) -> list[Question]:
-    """Add practice cards as lecture pipeline questions, keeping every existing question.
+    """Add practice cards as lecture pipeline questions, skipping duplicate prompts in the lecture.
 
     Args:
         session: Open session; the caller flushes and commits.
@@ -49,10 +49,25 @@ def add_cards(session: Session, course_id: int, cards: list[QuestionCreate]) -> 
         cards: The grounded card bodies.
 
     Returns:
-        The added rows, without ids until the session is flushed.
+        The newly added rows, without ids until the session is flushed.
     """
+    existing_keys: dict[int | None, set[str]] = {}
+    lecture_ids = {body.lecture_id for body in cards}
+    for lecture_id in lecture_ids:
+        query = select(Question.prompt).where(Question.course_id == course_id)
+        if lecture_id is None:
+            query = query.where(col(Question.lecture_id).is_(None))
+        else:
+            query = query.where(Question.lecture_id == lecture_id)
+        existing_keys[lecture_id] = {match_key(prompt) for prompt in session.exec(query).all()}
+
     rows = []
     for body in cards:
+        key = match_key(body.prompt)
+        seen = existing_keys.setdefault(body.lecture_id, set())
+        if key in seen:
+            continue
+        seen.add(key)
         row = build_question(session, course_id, body)
         row.source = QuestionSource.LECTURE_PIPELINE
         session.add(row)
@@ -63,11 +78,11 @@ def add_cards(session: Session, course_id: int, cards: list[QuestionCreate]) -> 
 def _replace_tasks(
     session: Session, lecture: LectureSnapshot, tasks: list[LectureTaskDraft]
 ) -> int:
-    """Replace untouched auto-extracted tasks for this lecture, keeping started/done ones.
+    """Replace untouched auto-extracted tasks for this lecture, keeping started/done/edited ones.
 
-    Developer note: tasks already moved to ``doing`` or ``done`` (and all manual/syllabus tasks)
-    are preserved across re-runs; a draft with a preserved task's title, or its
-    segment and quote (the model or the student may have reworded the title), is skipped.
+    Developer note: tasks moved to ``doing`` or ``done``, tasks edited by the student, and all
+    manual/syllabus tasks are preserved across re-runs; a draft matching a preserved task's title
+    or its segment and quote is skipped.
     """
     existing = session.exec(
         select(Task).where(
@@ -78,7 +93,7 @@ def _replace_tasks(
     preserved_titles: set[str] = set()
     preserved_moments: set[tuple[int | None, str | None]] = set()
     for row in existing:
-        if row.status == TaskStatus.TODO:
+        if row.status == TaskStatus.TODO and not row.edited:
             session.delete(row)
         else:
             preserved_titles.add(match_key(row.title))

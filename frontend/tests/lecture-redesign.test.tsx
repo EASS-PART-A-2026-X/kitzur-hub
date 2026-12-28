@@ -1,11 +1,11 @@
 /**
- * Lecture page redesign checks: text tabs with gold active marker (no icons or transcript tab),
+ * Lecture page redesign checks: icon tabs with gold active marker (no transcript tab), asking featured,
  * exam hints above the summary with inline speaker quotes (serif only for the lecturer),
  * featured linked transcript row, and no video play symbols on lecture timestamps.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -39,20 +39,36 @@ function serveLecture(
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("Lecture page text tabs", () => {
-  it("renders one row of three text tabs without icons, descriptions, or a transcript tab", async () => {
+describe("Lecture page tabs", () => {
+  it("renders one row of three icon tabs, only the ask tab featured, without a transcript tab", async () => {
     serveLecture();
     renderRoute(PAGE);
     const tablist = await screen.findByRole("tablist", { name: "מצב תצוגה בהרצאה" });
     const tabs = within(tablist).getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent)).toEqual(["סיכום ההרצאה", "יש לי שאלה", "תרגול"]);
-    expect(tablist.querySelectorAll("svg")).toHaveLength(0);
+    for (const tab of tabs) expect(tab.querySelectorAll("svg[aria-hidden]")).toHaveLength(1);
+    expect(tabs[1]).toHaveAttribute("data-featured", "true");
+    expect(tablist.querySelectorAll("[data-featured]")).toHaveLength(1);
     expect(tabs[0]).toHaveAttribute("data-active", "true");
     expect(tabs[1]).not.toHaveAttribute("data-active");
 
     await userEvent.click(tabs[1]);
     expect(tabs[1]).toHaveAttribute("data-active", "true");
     expect(tabs[0]).not.toHaveAttribute("data-active");
+  });
+
+  it("opens the ask tab from the summary, scrolled to it and ready to type", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    serveLecture();
+    renderRoute(PAGE);
+    const map = await screen.findByRole("navigation", { name: "מפת נושאים" });
+    await userEvent.click(within(map).getByRole("button", { name: "יש לי שאלה" }));
+    const tab = await screen.findByRole("tab", { name: "יש לי שאלה", selected: true });
+    const panel = screen.getByRole("tabpanel", { name: "יש לי שאלה" });
+    await waitFor(() => expect(within(panel).getByRole("textbox")).toHaveFocus());
+    const target = scroll.mock.contexts.at(-1);
+    expect(target).toBe(tab.closest(".kh-lecture-modes"));
+    expect(scroll.mock.lastCall?.[0]).toMatchObject({ block: "start" });
   });
 
   it("names the open panel after its tab and moves between tabs with the arrow keys", async () => {
@@ -92,6 +108,21 @@ describe("Lecture page text tabs", () => {
     expect(times).toHaveLength(LECTURE_DETAIL.segments.length);
     expect(times.length).toBeGreaterThan(1);
     for (const time of times) expect(time).toHaveAttribute("dir", "ltr");
+  });
+});
+
+describe("Light crossing the ask buttons", () => {
+  const css = readFileSync(resolve(import.meta.dirname, "../src/app/ask-cta.css"), "utf8");
+  const STRIP =
+    /\.kh-lecture-tab\[data-featured="true"\]:not\(\[data-active="true"\]\)::before,\s*\.kh-ask-cta::before\s*\{[^}]*/g;
+
+  it("moves on the closed ask tab and the summary's ask button, and stops for reduced motion", () => {
+    const [moving, still, ...others] = css.match(STRIP) ?? [];
+    expect(moving).toMatch(/background: var\(--kh-sheen\);[^}]*animation: kh-ask-sheen/);
+    expect(still).toMatch(/animation: none/);
+    expect(others).toEqual([]);
+    const reduced = css.indexOf("prefers-reduced-motion: reduce");
+    expect(css.lastIndexOf(".kh-ask-cta::before")).toBeGreaterThan(reduced);
   });
 });
 

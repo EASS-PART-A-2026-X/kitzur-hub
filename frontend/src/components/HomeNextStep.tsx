@@ -51,9 +51,7 @@ export function HomeNextStep({
     return (
       <section className="kh-next kh-home-next" aria-labelledby={headingId}>
         <div className="kh-next-body">
-          <h2 id={headingId} className="kh-eyebrow">
-            {t("home.nextStepHeading")}
-          </h2>
+          <NextStepHeading id={headingId} />
           <div
             className="kh-next-body"
             role="status"
@@ -86,11 +84,9 @@ export function HomeNextStep({
     return (
       <section className="kh-next kh-home-next" aria-labelledby={headingId}>
         <div className="kh-next-body">
-          <h2 id={headingId} className="kh-eyebrow">
-            {t("home.nextStepHeading")}
-          </h2>
-          <p className="kh-home-next-title" dir={dirOf(course.name)}>
-            {course.name}
+          <NextStepHeading id={headingId} />
+          <p className="kh-home-next-title">
+            <bdi dir={dirOf(course.name)}>{course.name}</bdi>
           </p>
           <p className="kh-muted kh-small kh-facts">
             <span>
@@ -99,7 +95,7 @@ export function HomeNextStep({
             <span>{t(remembered ? "home.nextCourseHint" : "home.nextCourseFallback")}</span>
           </p>
         </div>
-        <Button component={Link} to={ROUTES.course(course.id)} className="kh-self-start">
+        <Button component={Link} to={ROUTES.course(course.id)} variant="filled" size="sm">
           {t("home.openCourse")}
         </Button>
       </section>
@@ -118,11 +114,9 @@ export function HomeNextStep({
   return (
     <section className="kh-next kh-home-next" aria-labelledby={headingId}>
       <div className="kh-next-body">
-        <h2 id={headingId} className="kh-eyebrow">
-          {t("home.nextStepHeading")}
-        </h2>
-        <p className="kh-home-next-title" dir={dirOf(title)}>
-          {title}
+        <NextStepHeading id={headingId} />
+        <p className="kh-home-next-title">
+          <bdi dir={dirOf(title)}>{title}</bdi>
         </p>
         <p className="kh-muted kh-small kh-facts">
           <span>
@@ -136,9 +130,24 @@ export function HomeNextStep({
           </span>
         </p>
       </div>
-      <Button component={Link} to={to} className="kh-self-start">
+      <Button component={Link} to={to} variant="filled" size="sm">
         {cta}
       </Button>
     </section>
+  );
+}
+
+/**
+ * The card's heading, the same while loading and once the step is known.
+ *
+ * @param props The id that labels the section.
+ * @returns The heading.
+ */
+function NextStepHeading({ id }: { id: string }) {
+  const { t } = useTranslation();
+  return (
+    <h2 id={id} className="kh-eyebrow">
+      {t("home.nextStepHeading")}
+    </h2>
   );
 }

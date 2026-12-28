@@ -8,8 +8,9 @@ Checks application code only (``backend/app``, ``ai-service/app``, ``contracts/k
   ``messages`` module.
 - ``untyped-dict`` (Code standard 4): ``dict[str, object]`` or ``Mapping[str, object]`` in a public
   function signature or a class field. ``typing.Any`` itself is banned by Ruff ``TID251``.
-- ``unbounded-float``: any ``float`` field on a Pydantic ``BaseModel`` schema or ``Annotated``
-  alias must reject ``NaN`` and ``Inf`` via ``Field(..., allow_inf_nan=False)`` or ``FiniteFloat``.
+- ``unbounded-float``: any ``float`` field on a Pydantic ``BaseModel`` or ``SQLModel`` schema (or
+  a local subclass of one) or ``Annotated`` alias must reject ``NaN`` and ``Inf`` via
+  ``Field(..., allow_inf_nan=False)`` or ``FiniteFloat``.
 
 Run: ``python3 scripts/check_python_standards.py [paths...]``. A line may opt out with
 ``# standards: allow <check> - <reason>``, on it or on the line above; every opt-out counts toward
@@ -30,7 +31,7 @@ OPT_OUT = "# standards: allow"
 VENV = ".venv"
 LOOSE_CONTAINERS = frozenset({"dict", "Dict", "Mapping", "MutableMapping"})
 LOOSE_VALUES = frozenset({"object", "Any"})
-BASE_MODEL = "BaseModel"
+BASE_MODELS = frozenset({"BaseModel", "SQLModel"})
 ANNOTATED = "Annotated"
 FLOAT_NAME = "float"
 FIELD_NAME = "Field"
@@ -210,7 +211,7 @@ def _has_unbounded_float(annotation: ast.expr, value: ast.expr | None) -> bool:
 
 
 def unbounded_floats(path: Path, tree: ast.Module) -> list[Finding]:
-    """Find ``float`` fields on ``BaseModel`` or ``Annotated`` aliases lacking finite guards.
+    """Find ``float`` fields on ``BaseModel``/``SQLModel`` or ``Annotated`` aliases lacking guards.
 
     Args:
         path: File being checked.
@@ -220,8 +221,10 @@ def unbounded_floats(path: Path, tree: ast.Module) -> list[Finding]:
         One finding per offending field or alias.
     """
     found: list[Finding] = []
+    model_names = set(BASE_MODELS)
     for node in tree.body:
-        if isinstance(node, ast.ClassDef) and any(_name_of(b) == BASE_MODEL for b in node.bases):
+        if isinstance(node, ast.ClassDef) and any(_name_of(b) in model_names for b in node.bases):
+            model_names.add(node.name)
             for item in node.body:
                 if isinstance(item, ast.AnnAssign) and _has_unbounded_float(
                     item.annotation, item.value

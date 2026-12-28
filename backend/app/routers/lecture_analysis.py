@@ -73,6 +73,7 @@ def analyze_lecture(
         QueueFull: The queue is full (429).
     """
     lecture = get_or_404(session, Lecture, lecture_id)
+    course_id = lecture.course_id
     if not lecture.segments:
         raise HTTPException(
             http_status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -88,7 +89,7 @@ def analyze_lecture(
         JobRequest(
             JobKind.ANALYZE_LECTURE,
             AnalyzeLectureInput(lecture_id=lecture_id),
-            course_id=lecture.course_id,
+            course_id=course_id,
             one_per_lecture=lecture_id,
         )
     )
@@ -118,6 +119,7 @@ def read_analysis(lecture_id: ItemId, session: SessionDep) -> LectureAnalysisPub
     ).all()
     return LectureAnalysisPublic(
         lecture_id=lecture_id,
+        analyzed=summary is not None or bool(hits) or bool(lecture_tasks),
         summary=None if summary is None else LectureSummaryPublic.model_validate(summary),
         radar_hits=[_hit_public(hit) for hit in hits],
         tasks=[TaskPublic.model_validate(task) for task in lecture_tasks],

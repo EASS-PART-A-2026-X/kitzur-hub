@@ -1,9 +1,11 @@
 /**
  * The exam's rules as an editable list of lines.
  */
-import { Group, Stack, TextInput, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Group, Stack, TextInput, UnstyledButton } from "@mantine/core";
+import { IconTrash } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ICON_SIZE } from "../../config/constants";
 import { TEMPLATE_RULE_MAX, TEMPLATE_RULES_MAX } from "../../config/exams";
 
 interface TemplateRulesEditorProps {
@@ -60,9 +62,15 @@ export function TemplateRulesEditor(props: TemplateRulesEditorProps) {
                 onChange(rules.map((r, i) => (i === index ? event.currentTarget.value : r)))
               }
             />
-            <UnstyledButton className="kh-text-action" onClick={() => remove(index)}>
-              {t("exams.editor.removeRule", { n })}
-            </UnstyledButton>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="lg"
+              aria-label={t("exams.editor.removeRule", { n })}
+              onClick={() => remove(index)}
+            >
+              <IconTrash size={ICON_SIZE.MENU} aria-hidden />
+            </ActionIcon>
           </Group>
         );
       })}

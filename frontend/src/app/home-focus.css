@@ -1,0 +1,171 @@
+/* Home's focus column: the next-step card and the weekly missions list. */
+.kh-home-next {
+  flex-wrap: nowrap;
+  gap: var(--kh-space-12) var(--kh-space-16);
+  padding: var(--kh-space-14) var(--kh-space-16);
+  background: var(--kh-surface);
+  border-color: var(--kh-line);
+}
+
+.kh-home-next .kh-next-body {
+  flex: 1;
+  gap: var(--kh-space-2);
+  min-inline-size: 0;
+}
+
+.kh-home-next .mantine-Button-root {
+  flex-shrink: 0;
+}
+
+/* On a narrow shell the button goes under the text instead of squeezing the title. */
+@container (max-width: 34rem) {
+  .kh-home-next {
+    flex-wrap: wrap;
+  }
+
+  .kh-home-next .kh-next-body {
+    flex-basis: 100%;
+  }
+}
+
+.kh-home-next h2,
+.kh-home-next p {
+  margin: 0;
+}
+
+.kh-home-next-title {
+  font-size: var(--kh-font-20);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.kh-home-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kh-space-8);
+  font-size: var(--kh-font-16);
+  font-weight: 600;
+  color: var(--kh-text);
+}
+
+.kh-home-section-title svg {
+  color: var(--kh-muted);
+}
+
+.kh-home-missions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-6);
+}
+
+.kh-home-mission-row {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-12);
+  padding: var(--kh-space-8) var(--kh-space-12);
+  background: var(--kh-surface);
+  border: var(--kh-border-1) solid var(--kh-line);
+  border-radius: var(--kh-radius);
+  color: var(--kh-text);
+  text-decoration: none;
+  transition:
+    border-color var(--kh-duration-fast) var(--kh-ease-out),
+    background-color var(--kh-duration-fast) var(--kh-ease-out),
+    transform var(--kh-duration-fast) var(--kh-ease-out);
+}
+
+.kh-home-mission-row:hover {
+  border-color: var(--kh-muted);
+  background: var(--kh-raised);
+  transform: translateY(var(--kh-lift-sm));
+}
+
+.kh-home-mission-row:active {
+  transform: translateY(0);
+}
+
+.kh-home-mission-row:focus-visible {
+  outline: var(--kh-border-2) solid var(--kh-accent);
+  outline-offset: var(--kh-border-2);
+}
+
+.kh-home-mission-row[data-kind="exam"] {
+  background: var(--kh-accent-soft);
+  border-color: var(--kh-scope-line);
+}
+
+.kh-home-mission-row[data-overdue] {
+  background: var(--kh-error-soft);
+  border-color: var(--kh-error);
+}
+
+/* The date moves under the title when the title would get too narrow to read. */
+.kh-home-mission-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kh-space-6) var(--kh-space-12);
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.kh-home-mission-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--kh-space-2);
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+
+.kh-home-mission-title {
+  font-size: var(--kh-font-16);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.kh-home-mission-course {
+  display: flex;
+  align-items: center;
+  gap: var(--kh-space-8);
+  max-inline-size: 100%;
+  font-size: var(--kh-font-14);
+  color: var(--kh-muted);
+}
+
+.kh-home-mission-course .kh-course-pill {
+  flex-shrink: 0;
+}
+
+/* On a phone a long "overdue by" text goes under the date instead of past the row's edge. */
+.kh-home-mission-row .kh-deadline-meta {
+  flex-wrap: wrap;
+  gap: var(--kh-space-2) var(--kh-space-12);
+}
+
+.kh-home-missions-empty {
+  margin: 0;
+  font-size: var(--kh-font-14);
+}
+
+.kh-home-next-deadline {
+  margin: 0;
+  color: var(--kh-muted);
+  font-size: var(--kh-font-14);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-home-mission-row {
+    transition: none;
+  }
+
+  .kh-home-mission-row:hover {
+    transform: none;
+  }
+}

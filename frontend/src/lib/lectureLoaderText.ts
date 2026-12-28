@@ -2,7 +2,7 @@
  * Localized one-line states of the lecture analysis loader's lanes and its header.
  */
 import type { TFunction } from "i18next";
-import { LOADER_STATUS } from "../config/constants";
+import { LOADER_STATUS, type LoaderStatus } from "../config/constants";
 import { formatClock } from "./format";
 import type { ChunkVessel, LectureLoaderState } from "./lectureLoader";
 
@@ -11,16 +11,17 @@ import type { ChunkVessel, LectureLoaderState } from "./lectureLoader";
  *
  * @param state Derived loader state.
  * @param t Translation function.
- * @returns Queue, retry or how many lanes are still running.
+ * @returns Queue, retry, saving, starting or how many lanes are still running.
  */
 export function headerLine(state: LectureLoaderState, t: TFunction): string {
   if (state.queuePosition !== null) {
     return t("lectureAnalysis.loader.queued", { position: state.queuePosition });
   }
   if (state.retrying) return t("lectureAnalysis.loader.retrying");
+  if (state.finishing) return t("lectureAnalysis.loader.finishing");
   const lanes = [state.radar, state.summary, state.tasks];
   const running = lanes.filter((lane) => lane.status === LOADER_STATUS.ACTIVE).length;
-  if (running === 0) return t("lectureAnalysis.loader.finishing");
+  if (running === 0) return t("lectureAnalysis.loader.starting");
   return t("lectureAnalysis.loader.running", { count: running });
 }
 
@@ -111,4 +112,18 @@ export function chunkAriaLabel(chunk: ChunkVessel, t: TFunction): string {
   return chunk.status === LOADER_STATUS.ACTIVE
     ? t("lectureAnalysis.loader.summary.chunkActive", { time })
     : t("lectureAnalysis.loader.summary.chunkWaiting", { time });
+}
+
+/**
+ * Return the synthesis tile's spoken label for screen readers.
+ *
+ * @param status The synthesis step's status.
+ * @param t Translation function.
+ * @returns The label with the step's state.
+ */
+export function synthesisAriaLabel(status: LoaderStatus, t: TFunction): string {
+  if (status === LOADER_STATUS.DONE) return t("lectureAnalysis.loader.summary.synthesisDone");
+  return status === LOADER_STATUS.ACTIVE
+    ? t("lectureAnalysis.loader.summary.synthesisActive")
+    : t("lectureAnalysis.loader.summary.synthesisWaiting");
 }
