@@ -39,7 +39,13 @@ const renderThread = () =>
     </>,
   );
 
-beforeEach(() => vi.useFakeTimers());
+beforeEach(() => {
+  vi.useFakeTimers();
+  // jsdom has no layout: on a page 0 px wide, two random curves can come out the same.
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(AREA.left, AREA.top, AREA.width, AREA.height),
+  );
+});
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -58,13 +64,14 @@ describe("threadPath", () => {
 });
 
 describe("PassingThread", () => {
-  it("sends two threads, waits for both, rests, then passes again", () => {
+  it("sends its threads, waits for the last, rests, then passes again", () => {
     renderThread();
     expect(lines()).toHaveLength(0);
     waitOutPause();
-    const [first, last] = lines();
-    if (!first || !last) throw new Error("two threads should pass");
-    expect(first.getAttribute("d")).not.toBe(last.getAttribute("d"));
+    expect(new Set(lines().map((line) => line.getAttribute("d"))).size).toBe(THREADS_PER_PASS);
+    const first = lines().at(0);
+    const last = lines().at(-1);
+    if (!first || !last) throw new Error("no threads passed");
     endPass(first);
     expect(lines()).toHaveLength(THREADS_PER_PASS);
     endPass(last);

@@ -3,10 +3,10 @@
  */
 
 /** Threads in one pass: a single hairline was too easy to miss. */
-export const THREADS_PER_PASS = 2;
+export const THREADS_PER_PASS = 3;
 
-/** Pause between two passes: long enough to stay a surprise, never a loop the eye waits for. */
-export const THREAD_PAUSE_MS = { MIN: 4000, MAX: 8000 } as const;
+/** Pause between two passes: a short breath, uneven so it never feels like a loop. */
+export const THREAD_PAUSE_MS = { MIN: 1000, MAX: 2500 } as const;
 
 /** A pass enters and leaves within this share of its edges, so it never hugs a corner. */
 export const THREAD_EDGE_SHARE = { MIN: 0.1, MAX: 0.9 } as const;

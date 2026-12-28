@@ -1,5 +1,5 @@
 /**
- * Two hairline threads that cross the page background every few seconds, each time from
+ * Three hairline threads that cross the page background every few seconds, each time from
  * different places. Decoration only: hidden from screen readers and off with reduced motion.
  */
 import { useReducedMotion } from "@mantine/hooks";

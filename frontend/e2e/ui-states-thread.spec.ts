@@ -7,13 +7,13 @@ import { expect, test } from "@playwright/test";
 const PASS_WAIT_MS = 12_000;
 
 /** Threads in one pass. */
-const THREADS = 2;
+const THREADS = 3;
 
 // The suite runs with reduced motion, which keeps the thread off.
 test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: "no-preference" }));
 
 for (const path of ["/", "/courses/1"]) {
-  test(`two threads pass behind the content of ${path}`, async ({ page }) => {
+  test(`the threads pass behind the content of ${path}`, async ({ page }) => {
     await page.goto(path);
     await expect(page.locator(".kh-thread-line")).toHaveCount(THREADS, { timeout: PASS_WAIT_MS });
     const layer = page.locator(".kh-thread");
