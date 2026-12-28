@@ -11,8 +11,8 @@ import { threadPath } from "../src/lib/thread";
 import { renderWithProviders } from "./render";
 
 const AREA = { left: 100, top: 0, width: 1000, height: 800 };
-const HIDE = "כיבוי החוט ברקע";
-const SHOW = "הפעלת החוט ברקע";
+const HIDE = "כיבוי החוטים ברקע";
+const SHOW = "הפעלת החוטים ברקע";
 
 /** The threads passing now. */
 const lines = () => [...document.querySelectorAll(".kh-thread-line")];

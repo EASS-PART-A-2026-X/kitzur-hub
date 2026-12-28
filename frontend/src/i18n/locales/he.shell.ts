@@ -4,8 +4,8 @@
 const shell = {
   skipToContent: "דילוג לתוכן",
   slowLoading: "הטעינה לוקחת יותר זמן מהרגיל.",
-  hideThread: "כיבוי החוט ברקע",
-  showThread: "הפעלת החוט ברקע",
+  hideThread: "כיבוי החוטים ברקע",
+  showThread: "הפעלת החוטים ברקע",
   toHome: "חזרה לדף הבית",
   toStatus: "בדיקת מצב המערכת",
   sameName: "{{name}} ({{code}}, {{semester}})",
