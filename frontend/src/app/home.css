@@ -182,7 +182,7 @@
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  background: transparent;
+  background: var(--kh-ground);
   border: var(--kh-border-1) dashed var(--kh-line);
   color: var(--kh-muted);
   font-size: var(--kh-font-16);

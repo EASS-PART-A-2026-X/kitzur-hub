@@ -1,6 +1,8 @@
 /**
- * Browser-local memory: the last opened course, which lectures were opened, the sidebar state.
+ * Browser-local memory: the last opened course, which lectures were opened, the sidebar state and
+ * the background thread.
  */
+import { useLocalStorage } from "@mantine/hooks";
 import { useCallback, useState } from "react";
 import { STORAGE_KEYS } from "../config/storage";
 import { readJson, writeJson } from "../lib/storage";
@@ -93,4 +95,22 @@ export function useSidebarCollapsed(): { collapsed: boolean; toggle: () => void 
     });
   }, []);
   return { collapsed, toggle };
+}
+
+/**
+ * Whether the thread passes behind Home and the Desk on this device; on until turned off.
+ *
+ * Developer note: Mantine's hook, because the sidebar switch and the page both read this value and
+ * must change together.
+ *
+ * @returns The stored state (anything but `false` reads as on) and a function that flips it.
+ */
+export function useBackgroundThread(): { shown: boolean; toggle: () => void } {
+  const [stored, setStored] = useLocalStorage<unknown>({
+    key: STORAGE_KEYS.backgroundThread,
+    defaultValue: true,
+    getInitialValueInEffect: false,
+  });
+  const shown = stored !== false;
+  return { shown, toggle: () => setStored(!shown) };
 }

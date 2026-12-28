@@ -1,0 +1,45 @@
+/* The thread that passes behind Home and the course Desk. */
+
+/* Its own stacking context, so the layer sits above the panel's fill and below its content. */
+.kh-content:has(.kh-thread) {
+  position: relative;
+  isolation: isolate;
+}
+
+/* clip-path, not overflow: only clip-path also cuts the fixed canvas at the panel's edges. */
+.kh-thread {
+  position: absolute;
+  inset: 0;
+  z-index: var(--kh-z-behind);
+  clip-path: inset(0);
+  pointer-events: none;
+}
+
+/* Fixed to the screen, so a pass is in view however far a long page is scrolled. */
+.kh-thread-canvas {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* One dash per path: it starts just before the curve and ends just past it. */
+.kh-thread-line {
+  fill: none;
+  stroke: var(--kh-thread);
+  stroke-width: var(--kh-border-1);
+  stroke-dasharray: var(--kh-thread-length) 2;
+  stroke-dashoffset: var(--kh-thread-length);
+  animation: kh-thread-pass var(--kh-thread-pass) linear forwards;
+}
+
+@keyframes kh-thread-pass {
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+
+/* The Desk's lists sit straight on its panel, so they hide the thread like Home's cards do. */
+.kh-desk :is(.kh-deadlines, .kh-table) {
+  background: var(--kh-surface);
+}

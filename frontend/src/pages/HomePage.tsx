@@ -13,6 +13,7 @@ import { HomeNextStep } from "../components/HomeNextStep";
 import { HomeSidebar } from "../components/HomeSidebar";
 import { HomeStart } from "../components/HomeStart";
 import { HomeWeeklyMissions } from "../components/HomeWeeklyMissions";
+import { PassingThread } from "../components/PassingThread";
 import { QueryState } from "../components/QueryState";
 import { ROUTES, SKELETON_ROWS } from "../config/constants";
 import { useCalendar } from "../hooks/useCalendar";
@@ -36,6 +37,7 @@ export function HomePage() {
     <>
       <HomeSidebar courses={courses.data ?? []} />
       <ContentPanel>
+        <PassingThread />
         <div className="kh-home-shell">
           <header className="kh-home-head">
             <h1 className="kh-home-title">{t("home.title")}</h1>

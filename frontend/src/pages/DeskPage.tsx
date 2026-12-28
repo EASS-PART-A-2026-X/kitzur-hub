@@ -14,6 +14,7 @@ import { DeskSyllabusButton } from "../components/DeskSyllabusButton";
 import { DeskToolsHub } from "../components/DeskToolsHub";
 import { ExamCountdown } from "../components/ExamCountdown";
 import { NextStepRow } from "../components/NextStepRow";
+import { PassingThread } from "../components/PassingThread";
 import { QueryState } from "../components/QueryState";
 import { RowActionsMenu } from "../components/RowActionsMenu";
 import { ICON_SIZE, ROUTES, SKELETON_ROWS } from "../config/constants";
@@ -83,6 +84,7 @@ export function DeskPage() {
 
   return (
     <div className="kh-desk">
+      <PassingThread />
       <div className="kh-desk-main">
         <header className="kh-desk-head" data-course-tone={courseTone(course.id)}>
           <div className="kh-desk-head-primary">

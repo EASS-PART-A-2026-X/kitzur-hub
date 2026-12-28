@@ -48,6 +48,8 @@
   --kh-scope-faint: rgba(166, 128, 10, 0.18);
   --kh-scope-beam: rgba(214, 178, 24, 0.55);
   --kh-strip-candidate: #b5b0a5;
+  /* The thread that passes behind Home and the Desk. */
+  --kh-thread: #b5b0a5;
   /* Topic pieces of the lecture timeline (>= 3:1 on --kh-surface; gold stays for exam hints). */
   --kh-timeline-0: #4c7499;
   --kh-timeline-1: #467a70;
@@ -104,6 +106,8 @@
   --kh-scope-faint: rgba(242, 217, 78, 0.18);
   --kh-scope-beam: rgba(242, 217, 78, 0.55);
   --kh-strip-candidate: #5b5a52;
+  /* The thread that passes behind Home and the Desk. */
+  --kh-thread: #5b5a52;
   /* Topic pieces of the lecture timeline (>= 3:1 on --kh-surface; gold stays for exam hints). */
   --kh-timeline-0: #6b97c2;
   --kh-timeline-1: #64a396;
@@ -177,6 +181,8 @@
   --kh-pill-min: 38px;
   --kh-rules-max: 320px;
   --kh-z-sticky: 10;
+  /* Background decoration, inside the content panel's own stacking context. */
+  --kh-z-behind: -1;
   /* Skip link: above the sticky bars. */
   --kh-z-skip: 20;
 
@@ -266,6 +272,9 @@
   --kh-lift-md: -2px;
   --kh-press-y: 1px;
   --kh-stagger: 30ms;
+  /* Background thread: one slow pass, and its length as a share of the curve. */
+  --kh-thread-pass: 5s;
+  --kh-thread-length: 0.6;
 
   /* Brand motion kit loader and mark tokens (exact 33px zero-jump pitch). */
   --kh-loader-sm: 24px;

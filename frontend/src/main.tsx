@@ -28,6 +28,7 @@ import "./app/theme-shell.css";
 import "./app/feedback.css";
 import "./app/motion.css";
 import "./app/desk.css";
+import "./app/passing-thread.css";
 import "./app/desk-tools.css";
 import "./app/calendar.css";
 import "./app/home.css";
