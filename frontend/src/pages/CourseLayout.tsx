@@ -55,6 +55,8 @@ function LoadedCourse({ courseId }: { courseId: number }) {
   const courses = useCourses();
   const { remember } = useLastCourse();
   const onDesk = useMatch(ROUTE_PATTERNS.course) !== null;
+  // Practice has inner screens only it knows about, so that page renders its own breadcrumb.
+  const onPractice = useMatch(ROUTES.section(courseId, "practice")) !== null;
   const focus = useExamFocusMode(courseId);
   const course = query.data ?? courses.data?.find((listed) => listed.id === courseId);
   const found = query.isSuccess;
@@ -89,7 +91,7 @@ function LoadedCourse({ courseId }: { courseId: number }) {
       <ContentPanel>
         {course ? (
           <>
-            {!onDesk && !focus && <CourseBreadcrumb course={course} />}
+            {!onDesk && !onPractice && !focus && <CourseBreadcrumb course={course} />}
             <Outlet context={context} />
           </>
         ) : (

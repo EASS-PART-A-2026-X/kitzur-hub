@@ -99,8 +99,8 @@ test("the setup counts questions and offers to create them for an empty lecture"
   );
   await page.goto("/courses/1/practice");
   await page.getByRole("button", { name: "תרגול שאלות קיימות" }).click();
-  await expect(page.getByRole("radio", { name: /תוצאה סופית/ })).toBeDisabled();
-  await page.getByRole("combobox", { name: "הרצאה" }).click();
+  await expect(page.getByRole("radio", { name: /תשובה קצרה/ })).toBeDisabled();
+  await page.getByRole("combobox", { name: "על איזו הרצאה לתרגל?" }).click();
   await page.getByRole("option", { name: /EASS שיעור 2.*אין שאלות/ }).click();
   await expect(page.getByRole("button", { name: "יצירת 10 שאלות מההרצאה" })).toBeVisible();
   await expect(page.getByRole("button", { name: "התחלת תרגול" })).toHaveCount(0);
@@ -125,4 +125,21 @@ test("the practice hub lists per-lecture counts and starts a lecture round in on
   expect(overflow).toBeLessThanOrEqual(0);
   await bank.getByRole("button", { name: "תרגול הרצאה" }).first().click();
   await expect(page.getByText(/שאלה 1 מתוך/)).toBeVisible();
+});
+
+test("the practice breadcrumb names the setup and leads back to the hub", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/courses/1/practice");
+  await page.getByRole("button", { name: "תרגול שאלות קיימות" }).click();
+  const trail = page.getByRole("navigation", { name: "נתיב ניווט" });
+  await expect(trail.getByText("בחירת שאלות לתרגול")).toHaveAttribute("aria-current", "page");
+  // Opened from further down the hub, the setup still starts at its top.
+  await expect(trail).toBeInViewport({ ratio: 1 });
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  await trail.getByRole("button", { name: "תרגול" }).click();
+  await expect(page.getByRole("button", { name: "תרגול שאלות קיימות" })).toBeVisible();
+  await expect(trail.getByText("תרגול")).toHaveAttribute("aria-current", "page");
 });

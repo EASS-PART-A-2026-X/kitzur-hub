@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PracticeQuestion } from "../api/types";
+import { CourseBreadcrumb } from "../components/CourseBreadcrumb";
 import { PageTitle } from "../components/PageTitle";
 import { ExerciseGeneratingView } from "../components/practice/ExerciseGeneratingView";
 import { OpenRoundOffer } from "../components/practice/OpenRoundOffer";
@@ -18,6 +19,7 @@ import { useGeneratePractice } from "../hooks/useGeneratePractice";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { usePracticeCounts, usePracticeSummary } from "../hooks/usePractice";
 import { usePracticeRounds } from "../hooks/usePracticeRounds";
+import { useTopOnChange } from "../hooks/useTopOnChange";
 import { EMPTY_BUILDER_FORM } from "../lib/practice";
 import type { RoundProgress } from "../lib/practiceRound";
 
@@ -55,6 +57,19 @@ export function PracticePage() {
   const isGenerating = gen.running && (round === null || rounds.isEmpty);
   const isLanding = !isGenerating && round === null && !unfinished.checking && !unfinished.open;
 
+  const inSetup = isLanding && rounds.browsing;
+  const inRound = !isGenerating && round !== null;
+
+  /** Leave the setup or the open round for the hub, which offers an unfinished round again. */
+  const backToHub = () => {
+    if (round !== null) rounds.exitRound();
+    rounds.setBrowsing(false);
+  };
+  const roundLabel = inRound ? t("practice.currentRound") : null;
+  const stepLabel = inSetup ? t("practice.setup.title") : roundLabel;
+  // A screen opened from far down the hub starts at its top, where the breadcrumb is.
+  const headingRef = useTopOnChange<HTMLHeadingElement>(stepLabel ?? t("nav.sections.practice"));
+
   /**
    * The open round's session.
    *
@@ -78,7 +93,13 @@ export function PracticePage() {
 
   return (
     <div className={isLanding ? "kh-page" : "kh-page kh-page-narrow"}>
-      <PageTitle>{t("nav.sections.practice")}</PageTitle>
+      <CourseBreadcrumb
+        course={course}
+        step={stepLabel ? { label: stepLabel, onBack: backToHub } : null}
+      />
+      <PageTitle headingRef={headingRef}>
+        {t(inSetup ? "practice.setup.title" : "nav.sections.practice")}
+      </PageTitle>
       {isGenerating ? (
         <ExerciseGeneratingView progress={gen.progress} />
       ) : round === null && unfinished.checking ? (
@@ -99,7 +120,11 @@ export function PracticePage() {
                 options={options}
                 onChange={rounds.setOptions}
                 onStart={() => rounds.startRound()}
-                onCreateNew={() => rounds.setBrowsing(false)}
+                onBack={backToHub}
+                onCreateNew={() => {
+                  setForm({ ...form, expanded: true });
+                  backToHub();
+                }}
                 lectures={items}
                 summary={summary.data}
                 counts={counts.data}

@@ -2,21 +2,28 @@
  * Hebrew strings of the practice screens, kept apart so `he.ts` stays within its size limit.
  */
 const practice = {
-  summary: "תרגלתם {{attempted}} מתוך {{total}} שאלות, {{accuracy}}% מהתשובות נכונות.",
+  summary:
+    "עניתם עד עכשיו על {{attempted}} מתוך {{total}} השאלות בקורס. אחוז התשובות הנכונות: {{accuracy}}%.",
   summaryFresh_zero: "עוד אין שאלות תרגול בקורס.",
   summaryFresh_one: "שאלה אחת בקורס, עוד לא תרגלתם אותה.",
   summaryFresh_two: "שתי שאלות בקורס, עוד לא תרגלתם אותן.",
   summaryFresh_other: "{{count}} שאלות בקורס, עוד לא תרגלתם אותן.",
-  lecture: "הרצאה",
+  setup: {
+    title: "בחירת שאלות לתרגול",
+    intro: "כאן מתרגלים שאלות שכבר קיימות בקורס. בחרו מה לתרגל ולחצו על התחלה.",
+    createNew: "ליצירת שאלות חדשות מהרצאה",
+  },
+  currentRound: "התרגול הנוכחי",
+  lecture: "על איזו הרצאה לתרגל?",
   allLectures: "כל ההרצאות",
-  type: "סוג תשובה",
+  type: "סוג השאלות",
   types: {
     all: "הכל",
-    choice: "בחירה",
-    final: "תוצאה סופית",
+    choice: "שאלה אמריקאית",
+    final: "תשובה קצרה",
     rubric: "שאלה פתוחה",
   },
-  count: "מספר שאלות",
+  count: "כמה שאלות לתרגל?",
   start: "התחלת תרגול",
   progress: "שאלה {{current}} מתוך {{total}}",
   stop: "סיום עכשיו",
@@ -94,7 +101,7 @@ const practice = {
   optionCount_one: "שאלה אחת",
   optionCount_two: "שתי שאלות",
   optionCount_other: "{{count}} שאלות",
-  noQuestions: "אין עדיין שאלות שמתאימות לבחירה. נסו הרצאה אחרת או סוג תשובה אחר.",
+  noQuestions: "אין עדיין שאלות שמתאימות לבחירה. נסו הרצאה אחרת או סוג שאלות אחר.",
   sources: {
     lecture_pipeline: "מההרצאה",
     mock_exam: "ממבחן לדוגמה",
@@ -118,7 +125,7 @@ const practice = {
     busy: "כבר מתבצעת יצירת תרגול אחרת בקורס. אפשר ליצור כאן אחרי שהיא תסתיים.",
   },
   hub: {
-    existingDesc: "תרגלו כרטיסיות מהמאגר עם סינון לפי הרצאה, סוג תשובה ומספר שאלות.",
+    existingDesc: "תרגלו כרטיסיות מהמאגר עם סינון לפי הרצאה, סוג השאלות וכמות.",
     existingMeta_one: "שאלה אחת מוכנה",
     existingMeta_two: "שתי שאלות מוכנות",
     existingMeta_other: "{{count}} שאלות מוכנות",
@@ -137,17 +144,17 @@ const practice = {
     bankNoQuestionsTranscript: "עוד אין שאלות · יש תמלול זמין",
     bankNoQuestionsNoTranscript: "עוד אין שאלות · בלי תמלול",
     bankTypeCounts: {
-      choice_one: "שאלת בחירה אחת",
-      choice_two: "שתי שאלות בחירה",
-      choice_other: "{{count}} שאלות בחירה",
-      final_one: "שאלת תוצאה סופית אחת",
-      final_two: "שתי שאלות תוצאה סופית",
-      final_other: "{{count}} שאלות תוצאה סופית",
+      choice_one: "שאלה אמריקאית אחת",
+      choice_two: "שתי שאלות אמריקאיות",
+      choice_other: "{{count}} שאלות אמריקאיות",
+      final_one: "שאלת תשובה קצרה אחת",
+      final_two: "שתי שאלות תשובה קצרה",
+      final_other: "{{count}} שאלות תשובה קצרה",
       rubric_one: "שאלה פתוחה אחת",
       rubric_two: "שתי שאלות פתוחות",
       rubric_other: "{{count}} שאלות פתוחות",
     },
-    backToHub: "חזרה לתרגול",
+    backToHub: "חזרה לעמוד התרגול",
   },
 } as const;
 

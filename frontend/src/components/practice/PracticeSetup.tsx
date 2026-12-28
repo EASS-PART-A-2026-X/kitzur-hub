@@ -2,7 +2,7 @@
  * Practice options with how many questions stand behind each, shown before a session starts. A
  * lecture without questions offers to create them instead.
  */
-import { Button, Stack, UnstyledButton } from "@mantine/core";
+import { Button, Stack, Text, UnstyledButton } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { AnswerTypeValues } from "../../api/generated";
 import type { Lecture, PracticeLectureCount, PracticeSummary } from "../../api/types";
@@ -23,7 +23,9 @@ interface PracticeSetupProps {
   options: PracticeOptions;
   onChange: (options: PracticeOptions) => void;
   onStart: () => void;
-  /** Return to the practice hub to pick or create questions. */
+  /** Return to the practice hub. */
+  onBack: () => void;
+  /** Go to the hub with the form that creates questions open. */
   onCreateNew: () => void;
   lectures: Lecture[];
   summary: PracticeSummary | undefined;
@@ -45,6 +47,7 @@ export function PracticeSetup({
   options,
   onChange,
   onStart,
+  onBack,
   onCreateNew,
   lectures,
   summary,
@@ -98,11 +101,12 @@ export function PracticeSetup({
   return (
     <Stack gap="lg">
       <div className="kh-practice-setup-head">
-        {summary && <PracticeSummaryLine summary={summary} />}
-        <UnstyledButton className="kh-text-action" onClick={onCreateNew}>
+        <Text className="kh-builder-intro">{t("practice.setup.intro")}</Text>
+        <UnstyledButton className="kh-text-action" onClick={onBack}>
           {t("practice.hub.backToHub")}
         </UnstyledButton>
       </div>
+      {summary && <PracticeSummaryLine summary={summary} />}
 
       <Stack className="kh-practice-panel" gap="lg">
         <LectureSelect
@@ -149,7 +153,7 @@ export function PracticeSetup({
             </Button>
           )}
           <UnstyledButton className="kh-text-action" onClick={onCreateNew}>
-            {t("practice.builder.createNew")}
+            {t("practice.setup.createNew")}
           </UnstyledButton>
         </div>
       </Stack>

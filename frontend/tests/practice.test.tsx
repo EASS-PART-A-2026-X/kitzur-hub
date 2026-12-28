@@ -210,7 +210,7 @@ describe("Practice page", () => {
     const seen = servePractice([CHOICE_Q]);
     renderRoute("/courses/1/practice");
     await openSetup();
-    await userEvent.click(await screen.findByRole("combobox", { name: "הרצאה" }));
+    await userEvent.click(await screen.findByRole("combobox", { name: "על איזו הרצאה לתרגל?" }));
     await userEvent.click(await screen.findByRole("option", { name: new RegExp(LECTURE.title) }));
     await userEvent.click(screen.getByText("שאלה פתוחה"));
     await userEvent.click(within(screen.getByRole("main")).getByText("5"));
@@ -218,13 +218,12 @@ describe("Practice page", () => {
     await waitFor(() => expect(seen.query).toBe("?count=5&lecture_id=5&answer_type=rubric"));
   });
 
-  it("goes back from the setup to creating new practice", async () => {
+  it("opens the creation form from the setup", async () => {
     servePractice([CHOICE_Q]);
     renderRoute("/courses/1/practice");
     await openSetup();
-    await userEvent.click(await screen.findByRole("button", { name: "יצירת תרגול חדש" }));
+    await userEvent.click(await screen.findByRole("button", { name: "ליצירת שאלות חדשות מהרצאה" }));
     expect(screen.queryByRole("button", { name: "התחלת תרגול" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "יצירת תרגול חדש" }));
     expect(screen.getByText("כמה שאלות ליצור?")).toBeInTheDocument();
     // The open form still leads back to the existing questions.
     await openSetup();
@@ -235,7 +234,7 @@ describe("Practice page", () => {
     servePractice([]);
     renderRoute("/courses/1/practice");
     await openSetup();
-    for (const label of ["הכל", "בחירה", "תוצאה סופית", "שאלה פתוחה"]) {
+    for (const label of ["הכל", "שאלה אמריקאית", "תשובה קצרה", "שאלה פתוחה"]) {
       expect(await screen.findByText(label)).toBeInTheDocument();
     }
   });
@@ -247,7 +246,9 @@ describe("Practice page", () => {
     expect(seen.query).toBe("?count=10&lecture_id=5");
     await waitFor(() => expect(router.state.location.search).toBe(""));
     await userEvent.click(screen.getByRole("button", { name: "סיום עכשיו" }));
-    expect(await screen.findByRole("combobox", { name: "הרצאה" })).toHaveValue(LECTURE.title);
+    expect(await screen.findByRole("combobox", { name: "על איזו הרצאה לתרגל?" })).toHaveValue(
+      LECTURE.title,
+    );
   });
 
   it.each(["abc", "999"])("shows the setup for lecture id %s in the URL", async (id) => {
@@ -255,7 +256,9 @@ describe("Practice page", () => {
     renderRoute(`/courses/1/practice?lectureId=${id}`);
     await openSetup();
     expect(await screen.findByRole("button", { name: "התחלת תרגול" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "הרצאה" })).toHaveValue("כל ההרצאות");
+    expect(screen.getByRole("combobox", { name: "על איזו הרצאה לתרגל?" })).toHaveValue(
+      "כל ההרצאות",
+    );
     expect(seen.query).toBe("");
   });
 
@@ -269,7 +272,9 @@ describe("Practice page", () => {
     });
     renderRoute("/courses/1/practice");
     expect(
-      await screen.findByText("תרגלתם 3 מתוך 8 שאלות, 75% מהתשובות נכונות."),
+      await screen.findByText(
+        "עניתם עד עכשיו על 3 מתוך 8 השאלות בקורס. אחוז התשובות הנכונות: 75%.",
+      ),
     ).toBeInTheDocument();
     for (const label of ["שאלות בקורס", "שאלות שתורגלו", "תשובות", "דיוק"]) {
       expect(screen.queryByRole("group", { name: label })).not.toBeInTheDocument();
