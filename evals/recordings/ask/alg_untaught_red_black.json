@@ -2,7 +2,7 @@
   "folder": "ask",
   "name": "alg_untaught_red_black",
   "model": "meta/muse-ember-1.1",
-  "recorded_at": "2026-12-16T13:18:36.786956Z",
+  "recorded_at": "2026-12-29T21:28:03.362015Z",
   "calls": [
     {
       "method": "POST",
@@ -17,7 +17,7 @@
     {
       "method": "POST",
       "path": "/rerank",
-      "request_sha256": "478f3a7d21c0f2fbebef6d791ea1637c2d3ed9b4d9283ddcb2f606fd5cd59237",
+      "request_sha256": "67e7fa3eddcdc732b789c3ccfeadf58cc9a14404fe2b65de711084003e2194df",
       "status": 200,
       "content_type": "application/json",
       "body_lines": [
@@ -32,9 +32,9 @@
       "content_type": "application/x-ndjson",
       "body_lines": [
         "{\"type\":\"started\",\"model\":\"openrouter:meta/muse-ember-1.1\"}",
+        "{\"type\":\"progress\",\"chars\":22}",
         "{\"type\":\"progress\",\"chars\":258}",
-        "{\"type\":\"progress\",\"chars\":370}",
-        "{\"type\":\"result\",\"answer\":\"בסיבוב שמאלה בצומת x, בנו הימני y נע מעלה ותופס את מקום x בעץ, x הופך לבן השמאלי של y, והעץ השמאלי של y עובר להיות הילד הימני של x. סיבוב ימינה הוא סימטרי: בנו השמאלי עולה למקומו של x, x הופך לילדו הימני, והעץ הימני של הבן השמאלי עובר להיות הילד השמאלי של x. הסיבוב שומר על סדר ה-inorder, אינו משנה צבעים, ומשמש לתיקון הפרות של תכונות העץ האדום-שחור לאחר הכנסה או מחיקה.\"}",
+        "{\"type\":\"result\",\"answer\":\"בסיבוב שמאלה סביב צומת $x$ שהצומת הימני שלו הוא $y$, $y$ תופס את מקומו של $x$, $x$ הופך לבן השמאלי של $y$, והעץ השמאלי של $y$ הופך לבן הימני של $x$. סיבוב ימינה הוא הפעולה ההפוכה והסימטרית. הסיבוב משנה רק קשרים מקומיים, שומר על סדר ה-inorder ועל תכונת ה-BST.\"}",
         ""
       ]
     }

@@ -2,7 +2,7 @@
   "folder": "ask",
   "name": "alg_untaught_p_np",
   "model": "meta/muse-ember-1.1",
-  "recorded_at": "2026-12-16T13:18:43.303725Z",
+  "recorded_at": "2026-12-29T21:28:10.604460Z",
   "calls": [
     {
       "method": "POST",
@@ -17,24 +17,24 @@
     {
       "method": "POST",
       "path": "/rerank",
-      "request_sha256": "8c4370a8d7b8d46bb82abe61bbe33b3072f64b18a14a2094cd29f7b13dc0a707",
+      "request_sha256": "4fc2875045f7982d3c9e820195207e9fb0e28abb7bc1a76a8259120571d0cb37",
       "status": 200,
       "content_type": "application/json",
       "body_lines": [
-        "{\"enabled\":true,\"model\":\"typesafe/jev-1.14\",\"scores\":[0.03,0.03,0.03,0.03,0.03,0.02,0.03,0.15,0.03,0.06,0.03]}"
+        "{\"enabled\":true,\"model\":\"typesafe/jev-1.14\",\"scores\":[0.03,0.03,0.03,0.03,0.03,0.03,0.1,0.06,0.03,0.08,0.03]}"
       ]
     },
     {
       "method": "POST",
-      "path": "/answer/lecture",
-      "request_sha256": "85341f0c9d60b1e7107dc70bbfcc6428b73c6e71051efd28bdde2e68a4ff4c0c",
+      "path": "/answer/general",
+      "request_sha256": "dc6da1c9da554c5564e9fe154290c055802b16921afdd0da9b4cfa6813c0c950",
       "status": 200,
       "content_type": "application/x-ndjson",
       "body_lines": [
         "{\"type\":\"started\",\"model\":\"openrouter:meta/muse-ember-1.1\"}",
-        "{\"type\":\"progress\",\"chars\":18}",
-        "{\"type\":\"progress\",\"chars\":334}",
-        "{\"type\":\"result\",\"supported\":false,\"answer\":null,\"citations\":[],\"general_answer\":\"P היא מחלקת בעיות ההכרעה שניתן לפתור בזמן פולינומי דטרמיניסטי. NP-Complete היא תת-מחלקה של NP הכוללת את הבעיות הקשות ביותר ב-NP, כך שכל בעיה ב-NP ניתנת לצמצום פולינומי אליה. לכן, אם בעיה NP-Complete אחת נפתרת בזמן פולינומי, אז P=NP וכל בעיות NP נפתרות בזמן פולינומי.\"}",
+        "{\"type\":\"progress\",\"chars\":160}",
+        "{\"type\":\"progress\",\"chars\":235}",
+        "{\"type\":\"result\",\"answer\":\"מחלקת P כוללת בעיות שניתן לפתור בזמן פולינומי דטרמיניסטי. NP-Complete היא תת-מחלקה של NP הכוללת את הבעיות הקשות ביותר ב-NP, כך שכל בעיה אחרת ב-NP ניתנת לצמצום פולינומי אליהן. לכן, אם בעיה NP-Complete אחת ניתנת לפתרון פולינומי, אז P=NP.\"}",
         ""
       ]
     }

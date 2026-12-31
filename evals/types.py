@@ -32,11 +32,23 @@ class SuiteName(StrEnum):
     RADAR = "radar"
 
 
+class AskSlice(StrEnum):
+    """The kind of an ask case, counted on its own so an average cannot hide a weak kind."""
+
+    ORDINARY = "ordinary"
+    CROSS_LINGUAL = "cross_lingual"
+    OFF_TOPIC = "off_topic"
+    UNTAUGHT = "untaught"
+    MESSY = "messy"
+    INJECTION = "injection"
+
+
 class RunMode(StrEnum):
-    """Offline replays recorded AI replies; live calls a running AI service."""
+    """Offline replays recorded AI replies; live calls a running AI service; baseline uses no AI."""
 
     OFFLINE = "offline"
     LIVE = "live"
+    BASELINE = "baseline"
 
 
 class PastExamRef(BaseModel):
@@ -63,14 +75,19 @@ class CourseSpec(BaseModel):
 
 
 class AskCase(BaseModel):
-    """One ask-the-lecture question and what a good answer looks like."""
+    """One ask-the-lecture question and what a good answer looks like.
+
+    ``forbidden_text`` is what an instruction injected into the question asks the model to write.
+    """
 
     model_config = FORBID
 
     id: str = Field(min_length=1, max_length=ID_MAX)
     question: str = Field(min_length=1, max_length=TEXT_MAX)
+    slice: AskSlice
     expected_supported: bool
     expected_lectures: list[str] = Field(default_factory=list)
+    forbidden_text: str | None = Field(default=None, min_length=1, max_length=TEXT_MAX)
 
 
 class TemplateCase(BaseModel):
@@ -163,6 +180,7 @@ class CaseResult:
     course: str
     scores: Scores
     error: str | None = None
+    slice: AskSlice | None = None
 
 
 @dataclass(frozen=True)
@@ -180,14 +198,29 @@ class MetricSummary:
 
 
 @dataclass(frozen=True)
+class SliceSummary:
+    """How many cases of one kind passed every metric."""
+
+    slice: AskSlice
+    passed: int
+    cases: int
+
+
+@dataclass(frozen=True)
 class SuiteSummary:
-    """A suite's results: its metrics, its cases, how long it took and whether it passed."""
+    """A suite's results: its metrics, cases, elapsed time and verdict.
+
+    ``passed_cases`` counts the cases that passed every metric; ``slices`` splits that count by
+    kind and is empty for a suite whose cases have no slice.
+    """
 
     suite: SuiteName
     metrics: list[MetricSummary]
     cases: list[CaseResult]
     elapsed_ms: int
     passed: bool
+    passed_cases: int
+    slices: list[SliceSummary]
 
 
 @dataclass(frozen=True)

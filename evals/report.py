@@ -2,7 +2,7 @@
 
 from pydantic import TypeAdapter
 
-from evals.types import JSON_INDENT, RunReport
+from evals.types import JSON_INDENT, RunMode, RunReport
 
 REPORT = TypeAdapter(RunReport)
 HEADER = (
@@ -10,12 +10,16 @@ HEADER = (
     "|---|---|---|---|---|---|---|",
 )
 ROW = "| {suite} | {cases} | {metric} | {value} | {threshold:.2f} | {result} | {elapsed} |"
+CASES_HEADER = ("| Suite | Slice | Cases passed |", "|---|---|---|")
+CASES_ROW = "| {suite} | {slice} | {passed}/{cases} |"
+ALL_CASES = "all"
 TITLE = "## Evals: {mode} mode, model {model}"
 ERROR = "- {suite}/{course}/{case}: {error}"
 ERRORS_TITLE = "Case errors:"
 DRIFT_SUMMARY = "Replay drift: {drifted} of {calls} calls no longer match the recorded request."
 DRIFT = "- {recording}: {drifted} of {calls}"
 OVERALL = "Overall: {result}"
+NOT_ENFORCED = "baseline, thresholds not enforced"
 NOT_APPLICABLE = "n/a"
 NO_MODEL = "not labelled"
 PASSED = "pass"
@@ -43,8 +47,21 @@ def _drift_lines(report: RunReport) -> list[str]:
     return ["", total, *rows]
 
 
+def _case_lines(report: RunReport) -> list[str]:
+    """Count the cases that passed every metric, per suite and per slice."""
+    lines = ["", *CASES_HEADER]
+    for suite in report.suites:
+        counts = [(ALL_CASES, suite.passed_cases, len(suite.cases))]
+        counts += [(item.slice, item.passed, item.cases) for item in suite.slices]
+        lines.extend(
+            CASES_ROW.format(suite=suite.suite, slice=kind, passed=passed, cases=cases)
+            for kind, passed, cases in counts
+        )
+    return lines
+
+
 def to_markdown(report: RunReport) -> str:
-    """Render the report: a table row per suite metric, any case errors, then the replay drift.
+    """Render the report: metrics, cases passed, any case errors, then the replay drift.
 
     Args:
         report: The run report.
@@ -73,10 +90,12 @@ def to_markdown(report: RunReport) -> str:
             for case in suite.cases
             if case.error is not None
         )
+    lines.extend(_case_lines(report))
     if errors:
         lines.extend(["", ERRORS_TITLE, *errors])
     lines.extend(_drift_lines(report))
-    lines.extend(["", OVERALL.format(result=_verdict(report.passed))])
+    overall = NOT_ENFORCED if report.mode is RunMode.BASELINE else _verdict(report.passed)
+    lines.extend(["", OVERALL.format(result=overall)])
     return "\n".join(lines)
 
 

@@ -2,7 +2,7 @@
   "folder": "ask",
   "name": "alg_untaught_bellman_ford",
   "model": "meta/muse-ember-1.1",
-  "recorded_at": "2026-12-16T13:18:40.347205Z",
+  "recorded_at": "2026-12-29T21:28:07.343655Z",
   "calls": [
     {
       "method": "POST",
@@ -17,11 +17,11 @@
     {
       "method": "POST",
       "path": "/rerank",
-      "request_sha256": "dc8d253e132ecad76d323b88c48c0df1231a6bd324b376292605dd13306a9c15",
+      "request_sha256": "d934557b3d36b8507a6979b162919caa21c467a8c61cfe1ec1b1d2cd93af2aa5",
       "status": 200,
       "content_type": "application/json",
       "body_lines": [
-        "{\"enabled\":true,\"model\":\"typesafe/jev-1.14\",\"scores\":[0.02,0.02,0.02,0.04,0.02,0.02,0.03,0.03,0.02,0.02,0.07,0.03]}"
+        "{\"enabled\":true,\"model\":\"typesafe/jev-1.14\",\"scores\":[0.02,0.02,0.02,0.05,0.02,0.02,0.06,0.05,0.02,0.02,0.06,0.03]}"
       ]
     },
     {
@@ -32,9 +32,9 @@
       "content_type": "application/x-ndjson",
       "body_lines": [
         "{\"type\":\"started\",\"model\":\"openrouter:meta/muse-ember-1.1\"}",
-        "{\"type\":\"progress\",\"chars\":135}",
-        "{\"type\":\"progress\",\"chars\":394}",
-        "{\"type\":\"result\",\"answer\":\"אלגוריתם Bellman-Ford מחשב מרחקים קצרים ממקור יחיד על ידי ביצוע |V|-1 סיבובים שבהם הוא מרפה כל קשת (u,v): אם dist[v] > dist[u] + w(u,v) הוא מעדכן את dist[v]. מכיוון שכל מסלול פשוט מכיל לכל היותר |V|-1 קשתות, לאחר הסיבובים האלה מתקבל המרחק הקצר ביותר גם בנוכחות משקלי קשת שליליים. בסיבוב נוסף האלגוריתם בודק אם עדיין אפשר לשפר מרחק כלשהו; אם כן, קיים מעגל שלילי בר-הגעה שבו המרחקים אינם מוגדרים.\"}",
+        "{\"type\":\"progress\",\"chars\":179}",
+        "{\"type\":\"progress\",\"chars\":299}",
+        "{\"type\":\"result\",\"answer\":\"Bellman-Ford מאתחל את מרחק המקור ל-0 ואת שאר הצמתים ל-∞. לאחר מכן, הוא מבצע V-1 פעמים רלקסציה על כל קצה (u,v): אם dist[u] + w(u,v) < dist[v], הוא מעדכן את dist[v], כי המסלול הפשוט הקצר ביותר מכיל לכל היותר V-1 קצוות. לבסוף, רלקסציה נוספת אחת בודקת אם קיים מעגל שלילי בר-הגעה, ואם כן \u2014 אין מרחק סופי.\"}",
         ""
       ]
     }

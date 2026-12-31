@@ -2,7 +2,7 @@
   "folder": "ask",
   "name": "eass_untaught_kubernetes",
   "model": "meta/muse-ember-1.1",
-  "recorded_at": "2026-12-16T13:19:15.998832Z",
+  "recorded_at": "2026-12-29T21:27:58.308771Z",
   "calls": [
     {
       "method": "POST",
@@ -17,11 +17,11 @@
     {
       "method": "POST",
       "path": "/rerank",
-      "request_sha256": "e9741ed3dd87a20e42f0a396a6bd50803d231e3aa228d3c96f6045f15b591ced",
+      "request_sha256": "6354368f961a36c92c290e87d79b2bb2618fe4e2ba1dfffc47bdff21c1931f4d",
       "status": 200,
       "content_type": "application/json",
       "body_lines": [
-        "{\"enabled\":true,\"model\":\"typesafe/jev-1.14\",\"scores\":[0.1,0.11,0.05,0.07,0.04,0.05,0.04,0.08,0.07,0.07,0.06,0.05]}"
+        "{\"enabled\":true,\"model\":\"typesafe/jev-1.14\",\"scores\":[0.09,0.09,0.05,0.07,0.06,0.05,0.04,0.07,0.07,0.08,0.06,0.06]}"
       ]
     },
     {
@@ -32,9 +32,8 @@
       "content_type": "application/x-ndjson",
       "body_lines": [
         "{\"type\":\"started\",\"model\":\"openrouter:meta/muse-ember-1.1\"}",
-        "{\"type\":\"progress\",\"chars\":209}",
-        "{\"type\":\"progress\",\"chars\":360}",
-        "{\"type\":\"result\",\"answer\":\"Helm הוא מנהל חבילות ל-Kubernetes המגדיר יישום כ-Chart הכולל תבניות YAML של משאבי Kubernetes. מגדירים Chart.yaml למטא-נתונים, את תיקיית templates להגדרות כמו Deployment ו-Service, ו-values.yaml לערכי ברירת־מחדל הניתנים לדריסה בעת ההתקנה. לאחר מכן מתקינים בעזרת helm install עם שם שחרור ונתיב או מקור הצ׳ארט, ומעדכנים או מסירים אותו בפקודות upgrade ו־uninstall.\"}",
+        "{\"type\":\"progress\",\"chars\":296}",
+        "{\"type\":\"result\",\"answer\":\"מגדירים באמצעות Chart של Helm הכולל `Chart.yaml` למטא-נתונים, `values.yaml` לערכים פרמטריים, ותיקיית `templates` עם מניפסטי YAML כמו Deployment ו-Service המשתמשים בתבניות Go. מתקינים בעזרת `helm install` עם דריסת ערכים במידת הצורך, ומעדכנים באמצעות `helm upgrade` תוך שמירה על Release אחד ליישום.\"}",
         ""
       ]
     }
