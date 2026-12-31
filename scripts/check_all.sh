@@ -5,6 +5,8 @@
 #   scripts/check_all.sh              every section (what /finish-stage requires)
 #   scripts/check_all.sh fast         scoped lint, types and repo scripts (Stop and pre-commit hooks)
 #   scripts/check_all.sh backend      one section: backend | ai-service | contracts | frontend | repo | e2e
+#   scripts/check_all.sh frontend-static | frontend-tests 1/3    the frontend section in parts, for CI
+#   scripts/check_all.sh jobs-passed success ...    CI: fail unless every listed job result is a success
 #   scripts/check_all.sh pr           commit messages; in CI also PR title and body, and gate files listed
 #   scripts/check_all.sh docker       compose.yaml and the three images (not part of "all")
 #   scripts/check_all.sh drills       failure drills on a throwaway Compose stack (not part of "all")
@@ -129,18 +131,41 @@ warn_node_version() {
   [[ "${have%%.*}" == "$want" ]] || printf 'WARN  frontend: Node %s here, CI uses %s (frontend/.nvmrc)\n' "$have" "$want"
 }
 
-frontend() {
+frontend_install() {
   [[ -n "${CI:-}" ]] || warn_node_version
   if [[ -n "${CI:-}" ]] || node_modules_stale; then
     step frontend "npm ci" npm ci
   fi
+}
+
+frontend_static() {
   step frontend "lint (biome check)" npm run lint
   step frontend "typecheck (tsc -b)" npm run typecheck
   [[ "$MODE" == fast ]] && return
-  step frontend "unit tests" npm test
   step frontend "build" npm run build
   step frontend "generated API types match openapi.json" \
     bash -c 'npm run gen:api && git diff --exit-code src/api/schema.d.ts src/api/generated.ts'
+}
+
+frontend_tests() {
+  # All unit tests, or one part such as "1/3": CI splits them over machines.
+  step frontend "unit tests${1:+ (part $1)}" npm test -- ${1:+"--shard=$1"}
+}
+
+frontend() {
+  frontend_install
+  frontend_static
+  [[ "$MODE" == fast ]] || frontend_tests
+}
+
+jobs_passed() {
+  # CI only: the results of the jobs a required check stands for. A skipped or cancelled job is not
+  # a pass, and no results at all means the workflow is wired wrong.
+  local result
+  (($#)) || FAILED+=("jobs-passed: no job results given")
+  for result in "$@"; do
+    [[ "$result" == success ]] || FAILED+=("jobs-passed: a job ended with '$result'")
+  done
 }
 
 repo() {
@@ -277,6 +302,9 @@ case "$MODE" in
   backend) backend ;;
   ai-service | contracts) python_service "$MODE" ;;
   frontend) frontend ;;
+  frontend-static) frontend_install; frontend_static ;;
+  frontend-tests) frontend_install; frontend_tests "${2:-}" ;;
+  jobs-passed) jobs_passed "${@:2}" ;;
   repo) repo ;;
   e2e) e2e ;;
   pr) pr ;;

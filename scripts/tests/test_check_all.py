@@ -1,8 +1,10 @@
-"""The parallel runner of ``scripts/check_all.sh``, taken out of the script and run alone."""
+"""The parallel runner and the job results check of ``scripts/check_all.sh``."""
 
 import re
 import subprocess
 from pathlib import Path
+
+import pytest
 
 CHECK_ALL = Path(__file__).resolve().parents[1] / "check_all.sh"
 RUNNER = re.compile(r"^run_parallel\(\) \{.*?^\}", re.MULTILINE | re.DOTALL)
@@ -28,3 +30,24 @@ def test_a_crashed_section_fails_the_run() -> None:
     assert failed[0] == "FAILED reports: a step"
     assert failed[1].startswith("FAILED crashes: stopped before its last step")
     assert len(failed) == 2
+
+
+@pytest.mark.parametrize(
+    ("results", "passed"),
+    [
+        (["success", "success"], True),
+        (["success", "failure"], False),
+        (["skipped", "success"], False),
+        (["cancelled"], False),
+        ([], False),
+    ],
+)
+def test_only_successful_jobs_pass(results: list[str], *, passed: bool) -> None:
+    """A required CI check passes only when every job it stands for succeeded."""
+    result = subprocess.run(
+        ["bash", str(CHECK_ALL), "jobs-passed", *results],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (result.returncode == 0) is passed, result.stdout
