@@ -3,8 +3,18 @@
 import time
 
 from evals.harness import EvalEnv
+from evals.scoring import PASS
 from evals.suites import Suite
-from evals.types import CaseResult, CourseSpec, MetricSummary, RunMode, RunReport, SuiteSummary
+from evals.types import (
+    AskSlice,
+    CaseResult,
+    CourseSpec,
+    MetricSummary,
+    RunMode,
+    RunReport,
+    SliceSummary,
+    SuiteSummary,
+)
 
 MS_PER_SECOND = 1000
 
@@ -15,6 +25,21 @@ def summarize_metric(name: str, threshold: float, results: list[CaseResult]) -> 
     value = sum(values) / len(values) if values else None
     passed = value is None or value >= threshold
     return MetricSummary(name, threshold, len(values), value, passed)
+
+
+def case_passed(result: CaseResult) -> bool:
+    """Return True when a case ran without an error and got full marks on every metric."""
+    return result.error is None and all(value >= PASS for value in result.scores.values())
+
+
+def summarize_slices(results: list[CaseResult]) -> list[SliceSummary]:
+    """Count passed cases per slice, in ``AskSlice`` order, leaving out slices with no case."""
+    groups = [(kind, [r for r in results if r.slice is kind]) for kind in AskSlice]
+    return [
+        SliceSummary(kind, sum(map(case_passed, group)), len(group))
+        for kind, group in groups
+        if group
+    ]
 
 
 def run_suite(suite: Suite, env: EvalEnv, courses: list[CourseSpec]) -> SuiteSummary:
@@ -36,7 +61,9 @@ def run_suite(suite: Suite, env: EvalEnv, courses: list[CourseSpec]) -> SuiteSum
     ]
     # A case that errored fails its suite even when the other cases lift the averages.
     passed = all(metric.passed for metric in metrics) and all(r.error is None for r in results)
-    return SuiteSummary(suite.name, metrics, results, elapsed, passed)
+    passed_cases = sum(map(case_passed, results))
+    slices = summarize_slices(results)
+    return SuiteSummary(suite.name, metrics, results, elapsed, passed, passed_cases, slices)
 
 
 def run_all(

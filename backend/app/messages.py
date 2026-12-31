@@ -185,7 +185,8 @@ SOLVER_ENTRY_WITHOUT_SOLVER = (
 SOLVER_BUNDLE_UNUSED = "Solver bundles {ids} are not used by any solver part; remove them"
 SOLVER_PART_FAILED = "Part {part_id!r}: {reason}"
 SOLVER_KEY_MISMATCH = (
-    "Part {part_id!r}: the final_key does not match the {solver} answer for bundle {bundle!r}"
+    "Part {part_id!r}: the final_key does not match the {solver} answer for bundle {bundle!r};"
+    " either the key is miscalculated or the prompt asks for something else than {solver} computes"
 )
 
 # Mock exam generation (stage 3.8a). Question texts are sent back to the AI as retry feedback.

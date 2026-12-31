@@ -18,7 +18,13 @@ RECORDING_NOT_SAVED = (
     " so the committed recording is kept"
 )
 RECORD_NEEDS_LIVE = "--record needs --mode live"
+BASELINE_ONLY_ASK = "--mode baseline runs only the ask suite"
+BASELINE_GENERAL_ANSWER = "הנושא לא נמצא בהרצאות, ואין כאן מודל שיענה מידע כללי."
 AI_NOT_READY = "The AI service at {url} did not answer its health check: {error}"
+AI_OFFLINE = (
+    "The AI service at {url} runs its offline demo model, so a live run would score demo replies."
+    " Start it with OPENROUTER_API_KEY and a real AI_MODEL"
+)
 UNKNOWN_COURSE = "Unknown course {slug}; known: {known}"
 UNKNOWN_PAST_EXAM = "Case {case_id} names past exam {name}, which course {slug} does not list"
 JOB_FAILED = "{reason}: {error}"

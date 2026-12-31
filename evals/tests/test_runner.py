@@ -5,18 +5,21 @@ import shutil
 from pathlib import Path
 
 import pytest
+from app.ai_client import AIClient
+from kitzur_contracts.ai_mode import AIMode, AIModeStatus
 
 import evals.__main__ as cli
 from evals.datasets import RECORDINGS
 from evals.types import SuiteName
 
-LEAKY_CASE = "alg_untaught_p_np"
+# The one refusal whose search still finds a lecture segment, so its answer could cite it.
+LEAKY_CASE = "eass_off_topic_hummus"
 SUPPORTED_CASE = "alg_knapsack_recurrence"
 LEAKY_RESULT = {
     "type": "result",
     "supported": True,
-    "answer": "P ו-NP נלמדו בשיעור 2.",
-    "citations": [{"segment_ref": "S1", "quote": "ומה ההבדל בין BFS ל-DFS בשימוש?"}],
+    "answer": "חומוס נלמד בשיעור 2.",
+    "citations": [{"segment_ref": "S1", "quote": "מחרוזות מאוד מסובכות"}],
     "general_answer": None,
 }
 
@@ -37,13 +40,13 @@ def _report(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, dict]:
 
 
 def test_offline_run_passes_every_suite(capsys: pytest.CaptureFixture[str]) -> None:
-    """All 23 committed cases replay through the real pipelines and meet every threshold."""
+    """All 29 committed cases replay through the real pipelines and meet every threshold."""
     code, report = _report(capsys)
 
     assert code == 0 and report["passed"] is True
     cases = {suite["suite"]: len(suite["cases"]) for suite in report["suites"]}
     assert cases == {
-        SuiteName.ASK: 16,
+        SuiteName.ASK: 22,
         SuiteName.TEMPLATE: 2,
         SuiteName.MOCK_EXAM: 1,
         SuiteName.RADAR: 4,
@@ -71,7 +74,7 @@ def test_course_and_suite_filters(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_leaky_refusal_fails_the_run(recordings: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Break it on purpose: a recorded answer that cites lectures for an untaught topic."""
+    """Break it on purpose: a recorded answer that cites lectures for an off-topic question."""
     path = recordings / SuiteName.ASK / f"{LEAKY_CASE}.json"
     recording = json.loads(path.read_text("utf-8"))
     recording["calls"][-1]["body_lines"][-2] = json.dumps(LEAKY_RESULT, ensure_ascii=False)
@@ -82,7 +85,7 @@ def test_leaky_refusal_fails_the_run(recordings: Path, capsys: pytest.CaptureFix
     assert code == 1 and report["passed"] is False
     metrics = {m["name"]: m for m in report["suites"][0]["metrics"]}
     assert metrics["refusal_cleanliness"]["passed"] is False
-    assert metrics["refusal_cleanliness"]["value"] == pytest.approx(5 / 6)
+    assert metrics["refusal_cleanliness"]["value"] == pytest.approx(7 / 8)
     assert cli.main(["--suite", "ask", "--no-fail"]) == 0
 
 
@@ -161,3 +164,15 @@ def test_one_errored_case_fails_the_run_even_when_averages_pass(
     assert all(metric["passed"] for metric in suite["metrics"])
     [failed] = [case for case in suite["cases"] if case["error"]]
     assert failed["case_id"] == SUPPORTED_CASE and "No recording" in failed["error"]
+
+
+def test_live_mode_refuses_the_offline_demo_model(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A keyless service answers with demo replies, which must not be recorded as a real model's."""
+    status = AIModeStatus(mode=AIMode.OFFLINE, can_go_live=False, active_model="test")
+    monkeypatch.setattr(AIClient, "health", lambda _self: None)
+    monkeypatch.setattr(AIClient, "get_mode", lambda _self: status)
+
+    assert cli.main(["--mode", "live", "--model", "meta/muse-ember-1.1"]) == cli.EXIT_USAGE
+    assert "runs its offline demo model" in capsys.readouterr().err

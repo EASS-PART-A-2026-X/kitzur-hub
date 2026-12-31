@@ -104,8 +104,9 @@ def test_verified_huffman_key_is_the_canonical_rounding() -> None:
 def test_key_mismatch_names_the_part_and_solver() -> None:
     """A wrong AI key is rejected with feedback naming the part and the solver kind."""
     wrong = {**DRAFT_VALUE, "final_key": {"format": "number", "value": 6}}
-    with pytest.raises(ExamSolverError, match=r"Part 'a': .*knapsack_01_value"):
+    with pytest.raises(ExamSolverError, match=r"Part 'a': .*knapsack_01_value") as caught:
         _verify(parts=[wrong, DRAFT_ITEMS, DRAFT_PROOF])
+    assert "prompt asks for something else" in caught.value.reason
 
 
 def test_tie_in_the_shared_bundle_rejects_the_items_part() -> None:

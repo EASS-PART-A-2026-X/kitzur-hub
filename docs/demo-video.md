@@ -150,8 +150,8 @@ the job queue recovers the running job, and the status page shows it finish.
 
 This is the release, tag v1.0.0. CI is green on this exact commit: tests, lint, type checks,
 offline evals and end-to-end tests. These are my evaluation results from [EVAL DATE]: [CASES]
-cases over four suites, recorded live and replayed offline in CI, and every metric passes its
-threshold. And this table lists every guard I broke on purpose, to prove that a test catches it.
+cases over four suites, recorded live and replayed offline in CI. The table lists every live
+attempt, also the one that missed a threshold when the provider failed. And this table lists every guard I broke on purpose, to prove that a test catches it.
 
 **10. Limitation and close (4:35-4:55)**
 
@@ -164,7 +164,7 @@ Thanks for watching.
 - [ ] Run from a clean clone of the tag with its own `COMPOSE_PROJECT_NAME`, and a `.env` with the
       real key. Never open `.env` on screen.
 - [ ] Fill [MODEL], [EVAL DATE] and [CASES] from `.env` and [evals/README.md](../evals/README.md)
-      at tag time (on 2026-12-16 they were `meta/muse-ember-1.1`, 2026-12-16 and 23).
+      at tag time (on 2026-12-29 they were `meta/muse-ember-1.1`, 2026-12-29 and 29).
 - [ ] Demo course ready: exam date set, 3-4 tasks with due dates, every lecture imported except the
       one scene 4 imports.
 - [ ] A synthetic Zoom recording of your own: a short cloud recording where you read part of an

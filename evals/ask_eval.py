@@ -74,5 +74,5 @@ def run_ask(env: EvalEnv, course: CourseSpec) -> list[CaseResult]:
     for case in load_cases(course, CASES_FILE, AskCase):
         evidence, error = attempt(lambda case=case: _evidence(env, course, case))
         scores = score_ask(case, evidence or AskEvidence(None, NOTHING_SHOWN, {}))
-        results.append(CaseResult(case.id, course.slug, scores, error))
+        results.append(CaseResult(case.id, course.slug, scores, error, case.slice))
     return results
