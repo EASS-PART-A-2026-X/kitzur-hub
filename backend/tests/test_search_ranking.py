@@ -4,6 +4,8 @@ The expected values were recorded from the search code before the R3 rewrite of 
 constants and helpers. Excerpts are compared by digest to keep the file short. The fourth query was
 recorded again when "ואימג'", which no segment holds, began to match "אימג'" (segments 304, 262).
 The third query's digest was recorded again when a name in one of its excerpts was redacted.
+Five of the seven were recorded again on 2026-12-29, when a student's segment began to bring the
+lecturer's reply after the hits; the hits themselves and their order did not change.
 """
 
 import hashlib
@@ -83,14 +85,23 @@ def test_lecture_scope_unchanged(seeded: TestClient) -> None:
 
 
 EXPECTED: list[object] = [
-    [[(1, 176), (1, 746), (1, 740), (1, 85), (1, 627)], "00a38fb835b0218d"],
-    [[(0, 219), (0, 222), (1, 581), (1, 1029), (0, 29)], "65f4861375db7039"],
+    [
+        [(1, 176), (1, 746), (1, 740), (1, 85), (1, 627), (1, 747), (1, 741)],
+        "653807f29096990c",
+    ],
+    [
+        [(0, 219), (0, 222), (1, 581), (1, 1029), (0, 29), (0, 223), (0, 30)],
+        "2ac4d253eaa3a815",
+    ],
     [[(0, 3), (0, 4), (0, 5), (0, 16), (0, 17)], "150ab042da7241f4"],
     [[(0, 251), (0, 304), (0, 290), (0, 262), (0, 294)], "759e95f4bf7d9568"],
-    [[(1, 582), (0, 309), (1, 250), (1, 59), (0, 45)], "b6867aecb954fd3d"],
-    [[(1, 534), (0, 320), (1, 535), (0, 321), (1, 89)], "c746fecf1b0c09b3"],
+    [
+        [(1, 582), (0, 309), (1, 250), (1, 59), (0, 45), (1, 583), (0, 310), (1, 251), (0, 46)],
+        "be4485d068292f31",
+    ],
+    [[(1, 534), (0, 320), (1, 535), (0, 321), (1, 89), (1, 90)], "df9c02258335d207"],
 ]
 EXPECTED_SCOPED: list[object] = [
-    [(1, 581), (1, 1029), (1, 330), (1, 58), (1, 91)],
-    "ac266536f473f198",
+    [(1, 581), (1, 1029), (1, 330), (1, 58), (1, 91), (1, 331), (1, 59), (1, 92)],
+    "b5a76ec7ad344211",
 ]

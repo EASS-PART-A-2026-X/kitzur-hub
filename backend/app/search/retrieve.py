@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from kitzur_contracts.enums import SpeakerRole
 from sqlmodel import Session, col, select
 
-from app.models.lecture import Lecture
+from app.models.lecture import Lecture, Segment
 from app.search.bilingual import expand
 from app.search.excerpt import ELLIPSIS, cut, window
 from app.search.hybrid import Key, SearchContext, fuse, refine
@@ -77,7 +77,8 @@ def search_segments(
             wraps its client in ``LeaseKeepingAI``.
 
     Returns:
-        Up to ``RESULT_LIMIT`` segments, strongest first, within ``MAX_TOTAL_CHARS``.
+        Up to ``RESULT_LIMIT`` segments, strongest first, then the lecturer's reply to each
+        student segment among them, all within ``MAX_TOTAL_CHARS``.
     """
     tokens = tokenize(query)
     if not tokens:
@@ -136,6 +137,28 @@ def _candidates(
     return merge_short_hits(hits, lectures, tokens, short, pool)
 
 
+def _with_replies(keys: list[Key], segments: dict[int, list[Segment]]) -> list[Key]:
+    """Add the lecturer's reply to each student segment, after every hit.
+
+    Developer note: a question asked in class often matches the student's words better than the
+    lecturer's answer does, and a question alone gives the model nothing to answer from. Replies
+    come last because one placed among the hits pushed the best passage out of the results.
+
+    Args:
+        keys: Ranked ``(lecture_id, seg_index)`` pairs, strongest first.
+        segments: The segments of each lecture that still exists.
+
+    Returns:
+        The hits in their order, then the replies not already among them.
+    """
+    replies: list[Key] = []
+    for lec_id, idx in keys:
+        pair = [seg.speaker for seg in segments.get(lec_id, [])[idx : idx + 2]]
+        if pair == [SpeakerRole.STUDENT, SpeakerRole.LECTURER]:
+            replies.append((lec_id, idx + 1))
+    return list(dict.fromkeys([*keys, *replies]))
+
+
 def _excerpts(
     session: Session,
     keys: list[Key],
@@ -162,7 +185,8 @@ def _excerpts(
     lectures = {lec_id: (title, segments) for lec_id, title, segments in session.exec(stmt)}
     found: list[RetrievedSegment] = []
     used = 0
-    for lec_id, idx in keys:
+    by_lecture = {lec_id: segments for lec_id, (_, segments) in lectures.items()}
+    for lec_id, idx in _with_replies(keys, by_lecture):
         title, segments = lectures.get(lec_id, ("", []))
         if idx >= len(segments):
             continue
